@@ -1,5 +1,7 @@
 export type MediaVerdict = { logo: boolean; person: boolean; publisher_logo: boolean; branding_name: string | null };
 
+declare const Deno: { env: { get(name: string): string | undefined } };
+const SUPABASE_JS = 'https://esm.sh/@supabase/supabase-js@2';
 const MODEL = 'google/gemini-3-flash-preview';
 const memo = new Map<string, MediaVerdict>();
 
@@ -13,7 +15,7 @@ async function cacheKey(url: string, advertiser: string): Promise<string> {
 async function cacheClient() {
   const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !key) return null;
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+  const { createClient } = await import(/* @vite-ignore */ SUPABASE_JS);
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
