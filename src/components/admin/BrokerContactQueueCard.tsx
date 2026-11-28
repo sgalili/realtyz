@@ -35,6 +35,7 @@ import { activeImportHistoryIds } from '@/lib/importHistoryActivity';
 import { firstContactBody } from '../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { brokerUserError } from '../../../supabase/functions/_shared/brokerRecovery';
+import { matchesPendingBroker, pendingBrokerCounts, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
 
 export type ContactBroker = { created_at?: string; user_id: string; full_name: string; phone: string | null; whatsapp_phone?: string | null; whatsapp_link?: string | null; email: string | null; license_number: string | null; office_name: string | null; office_logo_url?: string | null; avatar_url?: string | null; is_developer?: boolean; profile_license?: string | null; city?: string | null; license_verified?: boolean; registry_no_match?: boolean; gender?: string | null; drafts: number; yad2_total?: number | null; importing?: boolean; yad2_total_projects?: number | null; projects?: number; apartments?: number; contact_status: 'pending_contact' | 'complete'; first_login_at: string | null; email_consent_at: string | null; email_invited_at: string | null };
 
@@ -176,8 +177,11 @@ function BrokerRow({ b, marketing }: { b: ContactBroker; marketing?: MarketingCo
   const regLicense = b.profile_license?.trim() || b.license_number?.trim();
   const hasSelectedGender = b.gender === 'male' || b.gender === 'female';
   const setGender = useMutation({
-    mutationFn: (gender: 'male' | 'female') => invoke('admin-broker-contact', { action: 'save', user_id: b.user_id, gender }),
-    onSuccess: () => { toast.success('המגדר נשמר'); void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); },
+    mutationFn: async (gender: 'male' | 'female') => {
+      const { error } = await supabase.rpc('save_pending_broker_gender', { _broker: b.user_id, _gender: gender });
+      if (error) throw new Error('שמירת המגדר והזיכרון נכשלה');
+    },
+    onSuccess: () => { toast.success('המגדר נשמר ונלמד'); void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); void qc.invalidateQueries({ queryKey: ['broker-gender-remaining'] }); },
     onError: (e: Error) => toast.error(e.message),
   });
   const details = `${importRatioLabel(b.projects, b.yad2_total_projects)} פרויקטים • ${b.apartments ?? 0} דירות במאגר`;
@@ -401,7 +405,7 @@ function PendingInvitations({ search }: { search: ImportSearch }) {
   const q = usePendingInvitations();
   const all = newestImportsFirst(q.data?.brokers ?? []);
   const gate = useAdminGate();
-  const [prioritySort, setPrioritySort] = useState<DiscoverySortMode>('off');
+  const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter>('all');
   const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 15000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const [group, setGroup] = useState<RecipientGroup>(() => readSuperAdminViewState().pendingGroup ?? 'broker');
   useEffect(() => saveSuperAdminViewState({ pendingGroup: group }), [group]);
@@ -414,7 +418,10 @@ function PendingInvitations({ search }: { search: ImportSearch }) {
   const count = (g: RecipientGroup) => all.filter(b => groupOf(b) === g).length;
   const searching = search.text.trim() || search.kind !== 'all' || search.whatsapp !== 'all';
   const filtered = all.filter(b => (searching || groupOf(b) === group) && matchesImportSearch({ ...b, kind: groupOf(b) }, { ...search, channel: 'all' }));
-  const brokers = prioritySort !== 'off' ? sortDiscoveryPriority(filtered, scanner.data?.overview?.rows ?? [], prioritySort) : filtered;
+  const states = new Map((scanner.data?.overview?.rows ?? []).map(row => [row.broker_id, row]));
+  const counts = pendingBrokerCounts(filtered, states);
+  const genderPending = all.filter(row => row.gender !== 'male' && row.gender !== 'female').length;
+  const brokers = filtered.filter(row => matchesPendingBroker(row, pendingFilter, states));
   return <div className="space-y-4">
     {/* The scrollport has 20px top padding and the primary band is 76px high. A 56px
         offset therefore joins this row to it, with an opaque background over passing cards. */}
@@ -423,7 +430,7 @@ function PendingInvitations({ search }: { search: ImportSearch }) {
         <TabsTrigger value="broker" className="px-1">מתווכים ({count('broker')})</TabsTrigger><TabsTrigger value="developer" className="px-1">יזמים ({count('developer')})</TabsTrigger><TabsTrigger value="marketing" className="px-1">חברות שיווק ({count('marketing')})</TabsTrigger>
       </TabsList></Tabs>
     </div>
-    {group === 'broker' && <BrokerScannerPanel prioritySort={prioritySort} onPrioritySort={() => setPrioritySort(nextDiscoverySort)} />}
+    {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={setPendingFilter} filterCounts={counts} totalCount={filtered.length} pendingGender={genderPending} />}
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : brokers.length === 0 ? <p className="text-base text-muted-foreground">אין חשבונות שממתינים להזמנה ראשונה.</p> :
       <ul className="space-y-3">{brokers.map(b => <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} />)}</ul>}
   </div>;

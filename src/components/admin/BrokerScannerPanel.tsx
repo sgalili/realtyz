@@ -16,6 +16,9 @@ import { formatPhoneDisplay } from '@/lib/formatPhone';
 import type { DiscoveryRowState, DiscoverySortMode } from '@/lib/brokerDiscoveryPriority';
 import { scannerDelayReason, scannerFailureReason, scannerWorkerState, workerStateLabels } from '@/lib/brokerScannerState';
 import { BrokerGenderSort } from './BrokerGenderSort';
+import { ManualPendingOffice } from './ManualPendingOffice';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { pendingBrokerOptions, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
 import { useAdminImportJobs } from '@/hooks/useAdminImportJobs';
 import { importEntityProgress, pendingRedLicenses, type WaitingLicense } from '@/lib/brokerAdminMetrics';
 
@@ -26,7 +29,7 @@ export async function scannerCall(body: Record<string, unknown>) {
 }
 const reasons: Record<string, string> = { not_configured: 'טרם הוגדר', configuration_changed: 'ההגדרות השתנו — יש לבדוק ולהפעיל', user_paused: 'הושהה ידנית', scanner_disconnected: 'הקו מנותק', scanner_webhook_not_configured: 'הוובהוק אינו מוגדר בקו', scanner_phone_not_dedicated: 'הקו אינו ייעודי', scanner_instance_in_use_by_workspace: 'הקו כבר משמש חשבון אחר', scanner_credentials_missing: 'חסרים פרטי קו', scanner_phone_is_broker_contact: 'מספר הקו שמור כמספר של מתווך', save_settings_first: 'יש לשמור הגדרות תחילה', scanner_not_ready: 'הקו אינו מוכן' };
 
-export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort }: { prioritySort?: DiscoverySortMode; onPrioritySort?: () => void }) {
+export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filter = 'all', onFilterChange, filterCounts, totalCount = 0, pendingGender }: { prioritySort?: DiscoverySortMode; onPrioritySort?: () => void; filter?: PendingBrokerFilter; onFilterChange?: (filter: PendingBrokerFilter) => void; filterCounts?: Record<Exclude<PendingBrokerFilter, 'all'>, number>; totalCount?: number; pendingGender?: number }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const openImport = () => { saveSuperAdminViewState({ section: 'import', history: 'imports', importStatus: { jobId: '*', expanded: true } }); navigate('/super-admin?section=import&history=imports'); window.setTimeout(() => window.dispatchEvent(new Event('admin-import:expand-status')), 300); };
@@ -82,12 +85,13 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort }: { p
         {!ready && <span role="img" aria-label="קו הסריקה מנותק" title={`קו הסריקה מנותק · ${stateText}`} className="grid h-8 w-7 place-items-center text-destructive"><Unplug className="h-4 w-4" /></span>}
         <Button size="icon" variant="ghost" aria-label="הפעלת הסריקה" title={`הפעלת הסריקה · ${stateText}`} disabled={act.isPending} className="text-lead-whatsapp" onClick={() => setConfirm('resume')}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4 fill-current" />}</Button>
       </div>}
-      <BrokerGenderSort />
+      <BrokerGenderSort pendingCount={pendingGender} />
+      <ManualPendingOffice />
       <div className="ms-auto flex shrink-0 items-center gap-1">
         <span className="inline-flex items-center gap-2 [&>button:first-child]:h-8 [&>button:first-child]:w-7"><BulkBrokerWhatsAppScan /><button type="button" className="shrink-0 tabular-nums text-xs text-muted-foreground hover:text-foreground" dir="ltr" aria-expanded={open} aria-label={`וואטסאפ שהושלמו מתוך התור, ${open ? 'כיווץ' : 'הרחבה'}`} title="וואטסאפ שהושלמו מתוך התור. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{status.data?.overview?.done ?? 0}/{status.data?.overview?.total ?? 0}</button></span>
         <span className="inline-flex items-center gap-0 [&>button]:h-8 [&>button]:w-7"><BulkBrokerRegistryRecheck onProgress={() => undefined} /><span role="status" className="tabular-nums text-xs text-muted-foreground" dir="ltr" title="ממתינים לאימות רישיון, מגן אדום">{redCount ?? '…'}</span></span>
         <span className="inline-flex items-center gap-0"><Button size="icon" variant="ghost" className="h-8 w-7" aria-label="פתיחת כרטיס הייבוא" title="ייבוא מתווכים ויזמים" onClick={openImport}><Download className="h-4 w-4" /></Button>{importProgress && <span role="status" dir="ltr" className="text-xs tabular-nums text-muted-foreground" title="מתווכים ויזמים שעובדו מתוך תהליך הייבוא">{importProgress.done}/{importProgress.total}</span>}</span>
-        {onPrioritySort && <Button size="icon" variant="ghost" className={`h-8 w-7 ${prioritySort !== 'off' ? 'text-primary' : 'text-muted-foreground'}`} aria-label={prioritySort === 'progress' ? 'מיון: עם וואטסאפ קודם' : 'מיון: בתהליך קודם'} title={prioritySort === 'progress' ? 'בתהליך לפי זמן, נמצאו, ממתינים. לחיצה: נמצאו קודם' : prioritySort === 'found' ? 'נמצאו, בתהליך, ממתינים. לחיצה: בתהליך קודם' : 'בתהליך לפי זמן, נמצאו, ממתינים'} aria-pressed={prioritySort !== 'off'} onClick={onPrioritySort}><ArrowDownWideNarrow className="h-4 w-4" /></Button>}
+        {onFilterChange ? <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className={`h-8 w-7 ${filter !== 'all' ? 'text-primary' : 'text-muted-foreground'}`} aria-label="סינון ומיון ממתינים" title="סינון ומיון ממתינים"><ArrowDownWideNarrow className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="max-w-[calc(100vw-1rem)]"><DropdownMenuRadioGroup value={filter} onValueChange={value => onFilterChange(value as PendingBrokerFilter)}><DropdownMenuRadioItem value="all">כל החשבונות ({totalCount})</DropdownMenuRadioItem><DropdownMenuSeparator />{pendingBrokerOptions.map(([key, label]) => <DropdownMenuRadioItem key={key} value={key}>{label} ({filterCounts?.[key] ?? 0})</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu> : onPrioritySort && <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="מיון ממתינים" onClick={onPrioritySort}><ArrowDownWideNarrow className="h-4 w-4" /></Button>}
       </div>
     </div>
     {open && (!status.data?.credentials_ready || w !== 'connected') && <p className="text-xs text-destructive">{[!status.data?.credentials_ready && 'חסרים פרטי קו', w !== 'connected' && workerStateLabels[w]].filter(Boolean).join(' · ')}</p>}

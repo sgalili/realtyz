@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
-type Classification = { processed: number; saved: number; skipped: number; remaining: number };
-export function BrokerGenderSort() {
+type Classification = { processed: number; saved: number; skipped: number; remaining: number; total_pending: number };
+export function BrokerGenderSort({ pendingCount }: { pendingCount?: number | undefined }) {
   const gate = useSuperAdminGate();
   const qc = useQueryClient();
   const alive = useRef(true);
@@ -43,7 +43,7 @@ export function BrokerGenderSort() {
       if (alive.current) { setBusy(false); await Promise.all(['broker-gender-remaining','broker-contact-queue','admin-profiles'].map(k => qc.invalidateQueries({ queryKey: [k] }))); }
     }
   };
-  // Silent background pass over the remaining verified cards; ambiguous names stay for manual choice.
+  // All pending accounts qualify; ambiguous names remain available for manual learning.
   useEffect(() => {
     if (autoRan.current || busy || !gate.enabled || !status.data?.remaining) return;
     autoRan.current = true;
@@ -51,7 +51,8 @@ export function BrokerGenderSort() {
   }, [gate.enabled, status.data?.remaining, busy]);
   if (!gate.enabled) return null;
   return <span className="inline-flex shrink-0 items-center gap-0">
-    <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="מיון מגדר למתווכים מאומתים" title="מיון מגדר למתווכים מאומתים בלבד; סימונים קיימים נשמרים" disabled={busy || status.isPending || status.isError || !status.data?.remaining} onClick={() => void run(false)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Venus className="h-4 w-4 text-gender-female" />}</Button>
-    <span role="status" aria-live="polite" dir="ltr" className="text-xs tabular-nums text-muted-foreground" title="ממתינים למיון מגדר">{busy && progress ? `${progress.done}/${progress.total}` : status.isError ? '…' : status.data?.remaining ?? '…'}</span>
+    <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="הגדרת מגדר לממתינים" title="זיהוי מגדר לכל הממתינים; בחירות שמורות נשמרות" disabled={busy || status.isPending || status.isError || !status.data?.remaining} onClick={() => void run(false)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Venus className="h-4 w-4 text-gender-female" />}</Button>
+    <span role="status" aria-live="polite" dir="ltr" className="text-xs tabular-nums text-muted-foreground" title="כל הממתינים שטרם הוגדר להם מגדר">({pendingCount ?? status.data?.total_pending ?? '…'})</span>
+    {busy && progress && <span role="status" dir="ltr" className="text-xs tabular-nums text-muted-foreground">{progress.done}/{progress.total}</span>}
   </span>;
 }

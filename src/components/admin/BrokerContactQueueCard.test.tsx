@@ -14,6 +14,7 @@ vi.mock('./OfficialBrokerInvitationDialog', () => ({ OfficialBrokerInvitationDia
 vi.mock('./BrokerInvitationTemplateEditor', () => ({ BrokerInvitationTemplateEditor: () => null }));
 vi.mock('./BrokerEmailInvitations', () => ({ BrokerEmailConsentButton: () => null }));
 vi.mock('./BrokerRegistryNameButton', () => ({ BrokerRegistryNameButton: () => null }));
+vi.mock('./ManualPendingOffice', () => ({ ManualPendingOffice: () => null }));
 
 const account = {
   user_id: '00000000-0000-0000-0000-000000000123', full_name: 'Doli Idelson', phone: '972501234567', email: null,
@@ -25,6 +26,10 @@ afterEach(() => { cleanup(); state.invoke.mockReset(); state.rpc.mockReset(); st
 
 function setup(deleteStatus = 'deleted', gender?: string) {
   let savedGender = gender;
+  state.rpc.mockImplementation((name, args) => {
+    if (name === 'save_pending_broker_gender') savedGender = args._gender;
+    return Promise.resolve({ data: [], error: null });
+  });
   state.invoke.mockImplementation((name, { body }) => {
     if (name === 'super-admin-delete-users') return Promise.resolve({ data: { results: [{ user_id: account.user_id, status: deleteStatus }] }, error: null });
     if (body.action === 'list') return Promise.resolve({ data: { brokers: [{...account, gender: savedGender}] }, error: null });
@@ -112,7 +117,7 @@ it('saves an initial broker gender only through its exact account and hides choi
  fireEvent.mouseDown(await screen.findByRole('tab',{name:/^מתווכים/}));
  await screen.findByText('Doli Idelson');
  fireEvent.click(screen.getByRole('radio',{name:'אישה'}));
- await waitFor(()=>expect(state.invoke).toHaveBeenCalledWith('admin-broker-contact',{body:{action:'save',user_id:account.user_id,gender:'female'}}));
+ await waitFor(()=>expect(state.rpc).toHaveBeenCalledWith('save_pending_broker_gender',{_broker:account.user_id,_gender:'female'}));
  await waitFor(()=>expect(screen.queryByRole('radiogroup',{name:'מגדר המתווך'})).toBeNull());
 });
 

@@ -1303,3 +1303,8 @@
 - [x] Run 39 focused tests and isolated authorization/database checks; authenticated waiting cards and mobile demo chat/campaign controls verified with no runtime errors.
 - [ ] Permanent Railway worker deployment remains blocked by unavailable deployment access; true WhatsApp logout requires manual QR reauthorization, and automatic resume has not been enabled.
 - [ ] Nested demo property-detail final confirmation remains incomplete after correcting preserved query parameters; no real external sends, payments or end-to-end full-marketplace changes were exercised.
+
+## Pending import card improvements — November 28
+- [ ] Add seven counted dropdown filters and manual office entry.
+- [ ] Expand safe gender detection and persist manual learned choices with total unknown count.
+- [ ] Test authorized flows and request publication.

@@ -169,6 +169,7 @@ export type Database = {
           license_grace_ends_at: string | null
           license_grace_started_at: string | null
           license_verified_at: string | null
+          manual_request_id: string | null
           user_id: string
           yad2_total_listings: number | null
         }
@@ -198,6 +199,7 @@ export type Database = {
           license_grace_ends_at?: string | null
           license_grace_started_at?: string | null
           license_verified_at?: string | null
+          manual_request_id?: string | null
           user_id: string
           yad2_total_listings?: number | null
         }
@@ -227,6 +229,7 @@ export type Database = {
           license_grace_ends_at?: string | null
           license_grace_started_at?: string | null
           license_verified_at?: string | null
+          manual_request_id?: string | null
           user_id?: string
           yad2_total_listings?: number | null
         }
@@ -7223,6 +7226,35 @@ export type Database = {
           },
         ]
       }
+      learned_broker_genders: {
+        Row: {
+          gender: string
+          learned_by: string
+          name_key: string
+          updated_at: string
+        }
+        Insert: {
+          gender: string
+          learned_by: string
+          name_key: string
+          updated_at?: string
+        }
+        Update: {
+          gender?: string
+          learned_by?: string
+          name_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "learned_broker_genders_learned_by_fkey"
+            columns: ["learned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       listing_favorites: {
         Row: {
           created_at: string
@@ -11914,6 +11946,8 @@ export type Database = {
         }
         Returns: Json
       }
+      broker_gender_dictionary: { Args: { _full: string }; Returns: string }
+      broker_gender_name_key: { Args: { _full: string }; Returns: string }
       broker_license_approved_for: {
         Args: { _number: string; _uid: string }
         Returns: boolean
@@ -12672,6 +12706,18 @@ export type Database = {
       fill_empty_gender_for: { Args: { _uid: string }; Returns: undefined }
       finalize_admin_broker_setup: {
         Args: { _license: string; _user_id: string }
+        Returns: undefined
+      }
+      finalize_manual_pending_office: {
+        Args: {
+          _actor: string
+          _city: string
+          _license: string
+          _name: string
+          _office: string
+          _request: string
+          _user: string
+        }
         Returns: undefined
       }
       finalize_queued_broker_setup: {
@@ -13814,6 +13860,10 @@ export type Database = {
           _order_id: string
           _reference: string
         }
+        Returns: undefined
+      }
+      save_pending_broker_gender: {
+        Args: { _broker: string; _gender: string }
         Returns: undefined
       }
       save_workspace_lead_screening: {
