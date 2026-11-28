@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { BrokerImportWorkspace } from './BrokerImportWorkspace';
 
 vi.mock('@/hooks/useSuperAdminGate', () => ({ useSuperAdminGate: () => ({ enabled: true, uid: 'admin' }) }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useAdminImportJobs', () => ({ useAdminImportJobs: () => ({ data: [] }) }));
 vi.mock('./BrokerBatchImportCard', () => ({ BrokerBatchImportCard: () => <div>סטטוס הייבוא</div> }));
 vi.mock('./BrokerContactQueueCard', () => ({ usePendingInvitations: () => ({ data: { brokers: [] } }), useImportHistoryRows: () => ({ data: { items: [] } }), useSendHistoryRows: () => ({ data: { items: [] } }), BrokerContactQueueCard: ({ view }: { view: string }) => <div data-testid="active-import-view">{view}</div> }));
