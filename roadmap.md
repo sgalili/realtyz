@@ -1315,6 +1315,7 @@
 - [ ] Run focused tests and signed-in flow checks; publish and confirm deployment.
 
 ## Manual save failure and frozen import controls — November 28
-- [ ] Diagnose exact database rejection and fix manual-office atomic saving with safe error details.
-- [ ] Freeze primary six tabs and scanner controls while the pending list scrolls.
-- [ ] Verify saved contact/gender readback and scrolling, clean temporary records, publish.
+- [x] Verified license trigger rejected unverified profile licenses; keep them in onboarding, preserve conflicts and expose sanitized diagnostic errors. Full contact save/readback and learned female mapping passed.
+- [x] Freeze both three-tab rows and scanner within the main scrollport; desktop/mobile positions unchanged after 650px scrolling, no runtime errors.
+- [x] Remove both exact temporary accounts and synthetic learned mapping; request publication to toraff.co.il (HTTP 200).
+- [ ] Production signed-in save/scroll flow remains unverified: the available sign-in helper restores only the local preview session.
