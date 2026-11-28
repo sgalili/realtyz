@@ -70,7 +70,10 @@ Deno.serve(async (req) => {
     payload = JSON.parse(__raw);
     const deliveryId = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(__raw)))).map(byte => byte.toString(16).padStart(2, '0')).join('');
     const stored = await admin.rpc('record_rita_whatsapp_status', { _delivery_id: deliveryId, _payload: payload });
-    if (stored.error) return json({ error: 'Unable to persist WhatsApp delivery' }, 503);
+    if (stored.error) {
+      console.error('[meta-wa-webhook] delivery_persist_failed', { code: stored.error.code });
+      return json({ error: 'Unable to persist WhatsApp delivery' }, 503);
+    }
   } catch {
     return json({ error: 'Unable to validate or persist WhatsApp delivery' }, 503);
   }
@@ -182,7 +185,10 @@ Deno.serve(async (req) => {
           for (const m of msgs) {
             try {
               const from = String(m?.from ?? "").replace(/\D/g, "");
-              if (!from) continue;
+              if (!from) {
+                console.error('[meta-wa-webhook] sender_missing', { message_id: String(m?.id ?? ''), phone_number_id: phoneNumberId });
+                continue;
+              }
               // Only explicitly enrolled journeys use this new lane; all legacy routing remains untouched.
               const replyText=String(m?.text?.body??m?.button?.text??m?.interactive?.button_reply?.title??'');
               if(replyText){
@@ -206,7 +212,7 @@ Deno.serve(async (req) => {
               const visitorText = String(m?.text?.body ?? '');
               if (visitorText && await isVisitorWhatsApp(admin, from, visitorText)) {
                 const work = handleVisitorWhatsApp(admin, {
-                  phone: from, text: visitorText, messageId: String(m?.id ?? ''),
+                  phone: from, text: visitorText, messageId: String(m?.id ?? ''), officialPhoneNumberId: phoneNumberId,
                   name: contacts.find((c: any) => String(c?.wa_id ?? '').replace(/\D/g, '') === from)?.profile?.name,
                 }).catch(() => console.error('[meta-wa-webhook] public visitor processing failed'));
                 EdgeRuntime.waitUntil(work);
@@ -405,6 +411,7 @@ Deno.serve(async (req) => {
                       message_id: String(m?.id ?? ""),
                       text: String(content),
                       sender_name: profileName,
+                      official_phone_number_id: phoneNumberId,
                     });
 
                 const wamid = String(m?.id ?? "");

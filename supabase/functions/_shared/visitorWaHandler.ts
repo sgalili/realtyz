@@ -12,11 +12,15 @@ export async function isVisitorWhatsApp(admin: any, phone: string, text: string)
 }
 
 export async function handleVisitorWhatsApp(admin: any, input: {
-  phone: string; name?: string | null; text: string; messageId?: string;
+  phone: string; name?: string | null; text: string; messageId?: string; officialPhoneNumberId?: string;
 }, request?: Request): Promise<boolean> {
+  const startedAt = Date.now();
   if (!await isVisitorWhatsApp(admin, input.phone, input.text)) return false;
   const introduction = isVisitorIntroduction(input.text);
-  if (!input.messageId || input.text.length > 3000 || !/^[0-9]{8,15}$/.test(input.phone)) return true;
+  if (!input.messageId || input.text.length > 3000 || !/^[0-9]{8,15}$/.test(input.phone)) {
+    console.error('[visitor-whatsapp] invalid_inbound', { has_message_id: Boolean(input.messageId), phone_last4: input.phone.slice(-4) });
+    return true;
+  }
   const { data: claim, error } = await admin.rpc('claim_visitor_whatsapp_message', {
     _phone: input.phone, _name: input.name ?? '', _text: input.text,
     _message_id: input.messageId, _introduction: introduction,
@@ -27,6 +31,28 @@ export async function handleVisitorWhatsApp(admin: any, input: {
     const { error } = await admin.from('visitor_whatsapp_messages').update(values).eq('message_id', input.messageId).eq('phone', input.phone);
     if (error) throw new Error('visitor_result_save_failed');
   };
+  const sendReply = async (reply: string) => {
+    const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}` },
+      body: JSON.stringify({ phone_number: input.phone, message: reply.slice(0, 3900), force_official: true,
+        visitor_reply_message_id: input.messageId, official_phone_number_id: input.officialPhoneNumberId }),
+      signal: AbortSignal.timeout(12000),
+    });
+    const body = await response.json().catch(() => ({}));
+    const accepted = response.ok && body.success === true;
+    await finish(accepted ? { state: 'sent', reply } : { state: 'failed', error_code: String(body.skipped ?? body.error ?? `official_send_${response.status}`).slice(0, 200) });
+    console[accepted ? 'info' : 'error']('[visitor-whatsapp] reply_result', { message_id: input.messageId, phone_last4: input.phone.slice(-4), status: response.status, accepted, elapsed_ms: Date.now() - startedAt, reason: body.skipped ?? null });
+  };
+  // Public, deterministic welcome: no private tools, no AI queue or paid-provider wait.
+  if (introduction) {
+    try {
+      await sendReply('היי, כאן ריטה מ־TORAFF. המערכת מרכזת ניהול נכסים ולידים, שיחות, פרסום, משימות וחתימות דיגיטליות במקום אחד. אשמח לעזור להכיר אותה. מה תחום העיסוק שלך בנדל״ן?');
+    } catch (error) {
+      await finish({ state: 'failed', error_code: 'welcome_send_unresolved' });
+      console.error('[visitor-whatsapp] welcome_send_unresolved', { message_id: input.messageId, phone_last4: input.phone.slice(-4), elapsed_ms: Date.now() - startedAt });
+    }
+    return true;
+  }
   // Paused access survives page reloads/process restarts; no automatic provider probes.
   const { data: blocks, error: blockError } = await admin.from('visitor_whatsapp_messages').select('message_id').eq('state', 'blocked').limit(1);
   if (blockError) throw new Error('visitor_access_check_failed');
@@ -46,14 +72,7 @@ export async function handleVisitorWhatsApp(admin: any, input: {
     }, messages, VISITOR_WA_PROMPT);
     const reply = (await call.text()).trim();
     if (!reply) { await finish({ state: 'failed', error_code: 'empty_or_refused_response' }); return true; }
-    const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}` },
-      body: JSON.stringify({ phone_number: input.phone, message: reply.slice(0, 3900), ai_assisted: true, disclosure_language: 'he' }),
-    });
-    const body = await response.json().catch(() => ({}));
-    await finish(response.ok && body.success === true
-      ? { state: 'sent', reply }
-      : { state: 'failed', error_code: `official_send_${response.status}` });
+    await sendReply(reply);
   } catch (error) {
     const status = Number((error as { statusCode?: number })?.statusCode ?? 0);
     await finish({ state: [402, 403].includes(status) ? 'blocked' : 'failed', error_code: status ? `ai_${status}` : 'visitor_reply_failed' });

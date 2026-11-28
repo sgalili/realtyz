@@ -2,7 +2,9 @@ export const VISITOR_WHATSAPP_INTRO = 'היי ריטה, הגעתי ל־TORAFF ו
 
 /** An explicit property inquiry always retains its existing authorized routing. */
 export function isVisitorIntroduction(text: string): boolean {
-  return text.trim().normalize('NFC') === VISITOR_WHATSAPP_INTRO.normalize('NFC');
+  const clean = text.trim().normalize('NFC');
+  return clean === VISITOR_WHATSAPP_INTRO.normalize('NFC') ||
+    /^היי, כאן [^\n.!?]{1,100}\. אשמח לשמוע עוד על TORAFF[.!]?$/i.test(clean);
 }
 export function hasPropertyIdentity(text: string): boolean {
   return /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(text);

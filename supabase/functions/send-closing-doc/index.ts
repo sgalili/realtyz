@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
       has_workspace_waba: hasWorkspaceWaba,
     });
 
-    const origin = site_url ?? req.headers.get("origin") ?? "https://realtyz.co.il";
+    const origin = site_url ?? req.headers.get("origin") ?? "https://toraff.co.il";
     const signUrl = `${origin.replace(/\/$/, "")}/sign/${doc.sign_token}`;
     const signerName = (doc.signer_name || "").trim();
     // Rita's persona always opens the message, on behalf of the active broker.

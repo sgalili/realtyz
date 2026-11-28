@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FOLLOWUP_DELAY_MS, followupDue, pendingFirstInvitation } from '../../supabase/functions/_shared/importInvitationPolicy';
+import { FOLLOWUP_DELAY_MS, followupDue, pendingFirstInvitation, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
 
 describe('import invitation queue', () => {
+  it('always uses the canonical TORAFF origin rather than legacy configured domains', () => {
+    expect(publicSiteOrigin('https://realtyz.co.il')).toBe('https://toraff.co.il');
+    expect(publicSiteOrigin('https://www.toraff.co.il')).toBe('https://toraff.co.il');
+    expect(publicSiteOrigin('https://example.com')).toBe('https://toraff.co.il');
+  });
   const row = { import_source: 'developer_import', first_login_at: null, first_invitation_at: null };
   it('keeps imported accounts waiting before the first invitation', () => {
     expect(pendingFirstInvitation(row, null)).toBe(true);

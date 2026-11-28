@@ -20,7 +20,7 @@ import { z } from "https://esm.sh/zod@3.23.8";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const PUBLIC_SITE = "https://realtyz.co.il";
+const PUBLIC_SITE = "https://toraff.co.il";
 const TOUR_TEMPLATE =
   Deno.env.get("WA_TOUR_TEMPLATE_ID") ?? "property_viewing_confirmation";
 const TOUR_TEMPLATE_LANG = Deno.env.get("WA_TOUR_TEMPLATE_LANG") ?? "he";

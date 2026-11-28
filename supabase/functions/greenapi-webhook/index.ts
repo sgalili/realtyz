@@ -71,6 +71,7 @@ Deno.serve(async (req) => {
   try {
     payload = await req.json();
   } catch {
+    console.error("[greenapi-webhook] invalid_payload");
     return json({ ok: true, ignored: "unparsable_body" });
   }
 
@@ -82,6 +83,10 @@ Deno.serve(async (req) => {
       return json({ received: true, type, ...result });
     }
 
+    // Never forward unauthenticated Green payloads into Rita or the scanner lane.
+    if (type === 'incomingMessageReceived') {
+      console.error('[greenapi-webhook] incoming_routing_disabled', { webhook_type: type, has_instance: Boolean(payload?.instanceData?.idInstance), has_sender: Boolean(payload?.senderData?.sender) });
+    }
     // Any message-shaped notification is rejected by design.
     console.log(
       `[greenapi-webhook] dropped '${type}' — WhatsApp messaging is Meta Cloud API only`,

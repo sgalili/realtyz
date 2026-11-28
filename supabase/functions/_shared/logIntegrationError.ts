@@ -23,14 +23,15 @@ export async function logIntegrationError(params: {
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return;
     const sb = createClient(url, key, { auth: { persistSession: false } });
-    await sb.from("integration_error_logs").insert({
+    const { error } = await sb.from("integration_error_logs").insert({
       integration: params.integration,
       function_name: params.functionName ?? null,
       error_code: params.errorCode != null ? String(params.errorCode) : null,
       error_message: (params.errorMessage ?? "").slice(0, 2000),
       context: params.context ?? {},
     });
+    if (error) console.error('[integration-log] persist_failed', { function: params.functionName, code: error.code });
   } catch {
-    // Swallow — observability must never break business logic.
+    console.error('[integration-log] persist_exception', { function: params.functionName });
   }
 }

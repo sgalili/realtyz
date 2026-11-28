@@ -297,7 +297,7 @@ export const FacebookGroupBulkPostCard = () => {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">
             <Label className="text-xs">קישור לנכס</Label>
-            <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://realtyz.co.il/..." className="text-sm" dir="ltr" />
+            <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://toraff.co.il/..." className="text-sm" dir="ltr" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs">כתובת תמונה</Label>

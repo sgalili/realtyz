@@ -38,7 +38,7 @@ async function handleShortLink(code: string): Promise<void> {
     longUrl = '';
   }
   if (!longUrl) {
-    window.location.replace('https://realtyz.co.il');
+    window.location.replace('https://toraff.co.il');
     return;
   }
   // Normalise any WhatsApp flavour to the universal link.

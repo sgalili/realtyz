@@ -64,11 +64,11 @@ const DEMO_LABELS: Record<string, string> = {
   whatsapp_green:  'WBA · 054-***-1841',
   whatsapp_wba:    'WBA רשמי · TORAFF Business',
   whatsapp:        'WhatsApp · 054-***-1841',
-  telegram:        '@realtyz_bot',
-  instagram:       '@realtyz.official',
+  telegram:        'TORAFF · Telegram',
+  instagram:       'TORAFF · Instagram',
   facebook:        'TORAFF Page · 12.4K',
-  x:               '@RealtyzAI',
-  tiktok:          '@realtyz.live',
+  x:               'TORAFF · X',
+  tiktok:          'TORAFF · TikTok',
   signal:          'Signal · 054-***-1841',
 };
 

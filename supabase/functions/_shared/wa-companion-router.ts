@@ -16,7 +16,7 @@
 
 import { cleanSqm } from "./measures.ts";
 
-const DASHBOARD_BASE = "https://realtyz.co.il";
+const DASHBOARD_BASE = "https://toraff.co.il";
 
 // TORAFF Master GreenAPI Instance. All owner-companion routing and
 // outbound replies are scoped to this single instance.

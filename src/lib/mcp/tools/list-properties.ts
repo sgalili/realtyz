@@ -38,7 +38,7 @@ export default defineTool({
       floor: r.floor == null ? null : String(r.floor),
       status: (r.status as string | null) ?? null,
       published: Boolean(r.is_published),
-      url: r.slug ? `https://realtyz.co.il/p/${r.slug}` : null,
+      url: r.slug ? `https://toraff.co.il/p/${r.slug}` : null,
     }));
     return { content: [{ type: "text", text: JSON.stringify(properties) }], structuredContent: { properties } };
   },

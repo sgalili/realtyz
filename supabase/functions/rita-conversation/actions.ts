@@ -35,7 +35,7 @@ export async function executeConversationAction(admin: any, client: any, scope: 
     if (kind === 'send_property') {
       const { data: listing, error: listingError } = await client.from('listings').select('id,property_title,address,city,asking_price,slug,status,is_published,affiliate_enabled,distribution_paused').eq('id', payload.listing_id).eq('workspace_owner_id', scope.workspace).maybeSingle();
       if (listingError || !listing || listing.status !== 'live' || (!listing.is_published && !listing.affiliate_enabled) || listing.distribution_paused) throw new Error('הנכס אינו זמין לשיתוף');
-      content = [listing.property_title, [listing.address, listing.city].filter(Boolean).join(', '), listing.asking_price ? `${Number(listing.asking_price).toLocaleString('he-IL')} ₪` : '', `https://realtyz.co.il/p/${listing.slug || listing.id}`].filter(Boolean).join('\n');
+      content = [listing.property_title, [listing.address, listing.city].filter(Boolean).join(', '), listing.asking_price ? `${Number(listing.asking_price).toLocaleString('he-IL')} ₪` : '', `https://toraff.co.il/p/${listing.slug || listing.id}`].filter(Boolean).join('\n');
     }
     const { data, error: sendError } = await admin.functions.invoke('send-whatsapp', { body: { lead_id: scope.target, tenant_id: scope.workspace, message: content, force_official: true, ai_assisted: true } });
     if (sendError || data?.success !== true || !data.message_id) throw new Error('שליחת WhatsApp לא אושרה; יש לבדוק את החיבור והרשאות Meta לפני ניסיון נוסף');

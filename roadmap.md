@@ -1,5 +1,12 @@
 # Roadmap
 
+## Invitation RTL, canonical links and fast WhatsApp replies
+- [x] Enforce inline RTL email alignment and update the WhatsApp CTA without changing prefilled text.
+- [x] Actual Meta trace showed a 20-second owner/AI path ending in HTTP 402 and an onboarding-silenced send; the invitation greeting did not match the public visitor entry. Added a direct deduplicated welcome, service-only persisted-inbound silence exception, exact official sender handoff and safe logging; kept Green/scanner messaging isolated.
+- [x] Canonical invitation/property/notification/shortlink defaults and demo identity labels now use TORAFF; registered OAuth callback URLs and actual legacy mailbox domains are unchanged for connection compatibility. Desktop/mobile actual-email checks and 40 focused tests passed; preview build OK; affected Cloud functions deployed.
+- [ ] Verify real inbound greeting/reply latency: awaiting a fresh message from the user; later AI replies still depend on resolving the observed HTTP 402 provider failure.
+- [x] Website publication requested after the completed security scan; existing critical guest-chat finding remains unchanged outside this task. Signed-in deployed invitation summary returned successfully; unsigned Meta callback rejected with 401. No email or unsolicited WhatsApp sent; real reply latency is still unverified.
+
 ## Pending card presentation November 28
 - [x] Full-row single-line red note preview with downward expansion; solid green verified state without changing verification rules; explicit automatic-remaining and all-unresolved gender counts.
 - [x] Signed-in real-list desktop/394px mobile checks passed: full-width 734/338px note rows, 28px single-line previews, solid green badges at opacity 1, and 0 automatic / 57 unresolved gender counts. Browser-only multiline expansion passed without saved-note edits; 18 existing safeguard tests and build passed. Publication requested below; unrelated guest-chat critical remains unchanged.

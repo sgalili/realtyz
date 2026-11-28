@@ -1972,7 +1972,7 @@ async function scrapePublicListing(pageUrl: string): Promise<{ ogImages: string[
   try {
     const res = await fetch(pageUrl, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; TORAFF-MediaResolver/1.0; +https://realtyz.co.il)",
+        "User-Agent": "Mozilla/5.0 (compatible; TORAFF-MediaResolver/1.0; +https://toraff.co.il)",
         Accept: "text/html,application/xhtml+xml",
       },
       redirect: "follow",

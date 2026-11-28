@@ -22,6 +22,7 @@
  *   details?: unknown
  * }
  */
+import { canReplyToSilentVisitor } from '../_shared/officialReplyPolicy.ts';
 import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 import { resolveGreenCreds } from "../_shared/greenApiCreds.ts";
 import { sendGreenApiText } from "../_shared/greenApi.ts";
@@ -99,6 +100,8 @@ const BodySchema = z
     // OTP / system messages: always leave through the official Meta number,
     // whatever transport the workspace selected.
     force_official: z.boolean().optional(),
+    visitor_reply_message_id: z.string().min(1).max(250).optional(),
+    official_phone_number_id: z.string().regex(/^\d{5,30}$/).optional(),
     audio_url: z.string().url().optional(),
   })
   .refine((v) => !!v.lead_id || !!v.phone_number, {
@@ -174,10 +177,11 @@ async function resolveProvider(
   userId: string | null,
   tenantId: string | null,
   preferCentral = false,
+  expectedPhoneNumberId?: string,
 ): Promise<ResolvedProvider | null> {
   if (preferCentral) {
     const central = centralMetaConfig();
-    if (central) return { name: "WBA", is_official: true, config: central, source: "central" };
+    if (central && (!expectedPhoneNumberId || central.phone_number_id === expectedPhoneNumberId)) return { name: "WBA", is_official: true, config: central, source: "central" };
   }
   const tryRows = async (column: "tenant_id" | "user_id", value: string) => {
 
@@ -197,7 +201,7 @@ async function resolveProvider(
     // that actually carries usable Cloud API credentials.
     for (const row of list) {
       const cfg = row?.config ?? {};
-      if (cfg.phone_number_id && cfg.access_token) {
+      if (cfg.phone_number_id && cfg.access_token && (!expectedPhoneNumberId || String(cfg.phone_number_id) === expectedPhoneNumberId)) {
         return { name: "WBA", is_official: true, config: cfg, source: "workspace" };
       }
     }
@@ -250,7 +254,7 @@ async function resolveProvider(
 
   // Project-level Meta Cloud API secrets.
   const central = centralMetaConfig();
-  if (central) return { name: "WBA", is_official: true, config: central, source: "central" };
+  if (central && (!expectedPhoneNumberId || central.phone_number_id === expectedPhoneNumberId)) return { name: "WBA", is_official: true, config: central, source: "central" };
 
   return null;
 }
@@ -920,7 +924,19 @@ Deno.serve(async (req) => {
     // Owning workspace (credentials + logging). Transport is always Meta Cloud.
     const { data: silent, error: silenceError } = await admin.rpc('admin_onboarding_recipient_silent', { _phone: phone });
     if (silenceError) return json({ success: false, error: 'onboarding_delivery_guard_unavailable' }, 503);
-    if (silent === true) return json({ success: false, skipped: 'admin_onboarding_silent' });
+    if (__caller.kind === 'user' && (parsed.data.visitor_reply_message_id || parsed.data.official_phone_number_id)) return json({ success: false, error: 'Internal reply routing only' }, 403);
+    if (silent === true) {
+      // Silence blocks automatic onboarding outreach, not a claimed customer-initiated reply.
+      let visitorReply = false;
+      if (__caller.kind === 'service' && parsed.data.force_official && parsed.data.visitor_reply_message_id) {
+        const { data: inbound, error: inboundError } = await admin.from('visitor_whatsapp_messages')
+          .select('message_id,phone,state,created_at').eq('message_id', parsed.data.visitor_reply_message_id).eq('phone', phone)
+          .eq('state', 'claimed').gte('created_at', new Date(Date.now() - 86400000).toISOString()).maybeSingle();
+        if (inboundError) return json({ success: false, error: 'visitor_reply_guard_unavailable' }, 503);
+        visitorReply = canReplyToSilentVisitor({ serviceCaller: true, forceOfficial: true, phone, messageId: parsed.data.visitor_reply_message_id, record: inbound, now: Date.now() });
+      }
+      if (!visitorReply) return json({ success: false, skipped: 'admin_onboarding_silent' });
+    }
     const routing = await resolveWorkspaceOwner(admin, userId, routingTenantId);
     if (parsed.data.template_id === 'invitation_to_realestate_brokers') {
       let templateOwner = routingTenantId;
@@ -968,7 +984,7 @@ Deno.serve(async (req) => {
     const greenCreds = wantsPersonal ? await resolveGreenCreds(admin, routing.owner_id) : null;
     const usePersonal = !!greenCreds;
 
-    const provider = await resolveProvider(admin, userId, routingTenantId, true);
+    const provider = await resolveProvider(admin, userId, routingTenantId, true, parsed.data.official_phone_number_id);
 
     if (!provider && !usePersonal) {
       console.error("send-whatsapp no active WBA provider", {

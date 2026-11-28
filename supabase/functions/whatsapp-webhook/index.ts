@@ -778,6 +778,7 @@ async function handleLeadInboxInbound(
     recruitment?: boolean;
     /** Pre-resolved internal sender identity (owner / admin / manager / agent). */
     senderRole?: WaSenderRole | null;
+    officialPhoneNumberId?: string;
   },
 ) {
   const skipStore = opts?.skipStore === true;
@@ -1524,7 +1525,7 @@ async function handleLeadInboxInbound(
     const sendRes = await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}` },
-      body: JSON.stringify({ lead_id: lead.id, message: reply, ai_assisted: true, disclosure_language: "he" }),
+      body: JSON.stringify({ lead_id: lead.id, tenant_id: aiOwnerId, force_official: true, official_phone_number_id: opts?.officialPhoneNumberId, message: reply, ai_assisted: true, disclosure_language: "he" }),
     });
     const sendRaw = await sendRes.text();
     let sendJson: any = {};
@@ -1778,6 +1779,7 @@ Deno.serve(async (req) => {
           skipStore: true,
           leadId: payload?.lead_id ? String(payload.lead_id) : null,
           senderName: payload?.sender_name ? String(payload.sender_name) : null,
+          ...(payload?.official_phone_number_id ? { officialPhoneNumberId: String(payload.official_phone_number_id) } : {}),
         },
       );
       console.log("[autopilot] leg finished", JSON.stringify(result));
@@ -2588,6 +2590,7 @@ async function sendRawWhatsApp(
       phone_number: phone,
       lead_id: leadId ?? undefined,
       tenant_id: opts?.ownerUserId ?? undefined,
+      force_official: true,
       body,
       ai_assisted: opts?.markAi === true,
       disclosure_language: opts?.markAi === true ? "he" : undefined,
@@ -2596,6 +2599,9 @@ async function sendRawWhatsApp(
   const responseJson: any = await res.json().catch(() => ({}));
   if (!res.ok || responseJson?.success === false) {
     console.warn("send-whatsapp confirmation failed:", res.status, JSON.stringify(responseJson).slice(0, 200));
+    await logIntegrationError({ integration: 'whatsapp', functionName: 'whatsapp-webhook', errorCode: res.status,
+      errorMessage: 'Owner reply was not accepted', context: { reason: responseJson?.skipped ?? responseJson?.error ?? 'unknown', phone_last4: phone.slice(-4) } });
+    throw new Error('owner_reply_not_accepted');
   }
   if (opts?.admin && opts.markAi && leadId) {
     const sentId = responseJson?.message_id ? String(responseJson.message_id) : null;

@@ -489,7 +489,7 @@ export const getDemoCandidateSummary = (candidateId?: DemoCandidateId | null) =>
   };
 };
 
-// TORAFF global pricing (matches https://realtyz.co.il/pricing).
+// TORAFF global pricing (matches https://toraff.co.il/pricing).
 // Single source of truth for plan base + setup fee, keeps in-app numbers
 // consistent with the public pricing list across demo + real modes.
 export const REALTYZ_PLANS = {

@@ -207,7 +207,7 @@ function renderPropertySearchAnswer(rows: any[]): string {
     const price = row.asking_price ? `${Number(row.asking_price).toLocaleString("he-IL")} ₪` : "מחיר לא צוין";
     const highlights = [row.neighborhood, row.rooms ? `${row.rooms} חדרים` : null, row.sqm ? `${row.sqm} מ״ר` : null].filter(Boolean).join(", ");
     const description = String(row.short_description || row.description || "").trim().slice(0, 110);
-    const link = row.short_url || `https://realtyz.co.il/p/${row.slug || row.id}`;
+    const link = row.short_url || `https://toraff.co.il/p/${row.slug || row.id}`;
     const note = row.over_budget ? " (מעל התקציב שציינת, חלופה קרובה)" : "";
     return `${index + 1}. ${location}${note}\n${price}${highlights ? ` | ${highlights}` : ""}${description ? `\n${description}` : ""}\n${link}`;
   }).join("\n\n");
