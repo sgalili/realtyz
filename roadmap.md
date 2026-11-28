@@ -1313,3 +1313,8 @@
 - [ ] Extend office form, save separate contact fields, enforce license-only conflicts and learn gender.
 - [ ] Add icon filters and active-note counts, expandable previews and completed toggles.
 - [ ] Run focused tests and signed-in flow checks; publish and confirm deployment.
+
+## Manual save failure and frozen import controls — November 28
+- [ ] Diagnose exact database rejection and fix manual-office atomic saving with safe error details.
+- [ ] Freeze primary six tabs and scanner controls while the pending list scrolls.
+- [ ] Verify saved contact/gender readback and scrolling, clean temporary records, publish.

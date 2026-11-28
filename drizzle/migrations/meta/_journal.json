@@ -2367,6 +2367,13 @@
       "when": 1795900883170,
       "tag": "0337_manual_office_personal_whatsapp_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1795902332043,
+      "tag": "0338_manual_office_keep_license_pending",
+      "breakpoints": true
     }
   ]
 }

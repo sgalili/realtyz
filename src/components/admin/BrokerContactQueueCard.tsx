@@ -426,14 +426,14 @@ function PendingInvitations({ search }: { search: ImportSearch }) {
   const genderPending = all.filter(row => row.gender !== 'male' && row.gender !== 'female').length;
   const brokers = filtered.filter(row => matchesPendingBroker(row, pendingFilter, states));
   return <div className="space-y-4">
-    {/* The scrollport has 20px top padding and the primary band is 76px high. A 56px
-        offset therefore joins this row to it, with an opaque background over passing cards. */}
-    <div data-import-secondary-tabs className="bg-background">
+    {/* Main scrollport inset 20px + primary tab band 60px. Keep both the
+        secondary tabs and scanner in one sticky band, inside the list's scrollport. */}
+    <div data-import-secondary-tabs className="sticky top-[80px] z-20 space-y-4 bg-background pb-4">
       <Tabs value={group} onValueChange={v => setGroup(v as RecipientGroup)} dir="rtl"><TabsList secondary className="grid w-full grid-cols-3">
         <TabsTrigger value="broker" className="px-1">מתווכים ({count('broker')})</TabsTrigger><TabsTrigger value="developer" className="px-1">יזמים ({count('developer')})</TabsTrigger><TabsTrigger value="marketing" className="px-1">חברות שיווק ({count('marketing')})</TabsTrigger>
       </TabsList></Tabs>
+      {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={setPendingFilter} filterCounts={counts} totalCount={filtered.length} pendingGender={genderPending} />}
     </div>
-    {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={setPendingFilter} filterCounts={counts} totalCount={filtered.length} pendingGender={genderPending} />}
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : brokers.length === 0 ? <p className="text-base text-muted-foreground">אין חשבונות שממתינים להזמנה ראשונה.</p> :
       <ul className="space-y-3">{brokers.map(b => <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} />)}</ul>}
   </div>;
