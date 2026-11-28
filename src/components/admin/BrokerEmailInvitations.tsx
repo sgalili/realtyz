@@ -35,17 +35,34 @@ export function BrokerEmailConsentButton({ broker, state }: { broker: { id: stri
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const qc = useQueryClient();
-  const m = useMutation({ mutationFn: (revoke: boolean) => invoke({ action: 'consent', broker_id: broker.id, note: revoke ? 'revoked' : note, revoke }), onSuccess: () => { setOpen(false); void qc.invalidateQueries({ queryKey: ['broker-email-states'] }); void qc.invalidateQueries({ queryKey: ['broker-email-summary'] }); }, onError: e => toast.error(e.message) });
+  const m = useMutation({ mutationFn: (revoke: boolean) => invoke({ action: 'consent', broker_id: broker.id, note: revoke ? 'revoked' : note, revoke }), onSuccess: (_d, revoke) => { setOpen(false); toast.success(revoke ? 'ההסכמה בוטלה' : 'ההסכמה נשמרה'); invalidateConsent(qc); }, onError: e => toast.error(e.message) });
   if (!state) return null;
   const label = state.email_unsubscribed_at ? 'הוסר מדיוור' : state.email_invited_at ? 'אימייל נשלח' : state.email_consent_at ? 'הסכים לאימייל' : 'רישום הסכמה לאימייל';
   return <>
     <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={label} title={label} disabled={!!state.email_unsubscribed_at || !!state.email_invited_at} onClick={() => { setNote(''); setOpen(true); }}>{state.email_consent_at ? <MailCheck className="h-4 w-4" /> : <Mail className="h-4 w-4" />}</Button>
     <Dialog open={open} onOpenChange={v => !m.isPending && setOpen(v)}><DialogContent dir="rtl" className="max-w-md text-right">
-      <DialogHeader><DialogTitle>הסכמה לקבלת אימייל · {broker.full_name || 'מתווך'}</DialogTitle><DialogDescription>אימייל הזמנה יישלח רק אחרי שהמתווך אישר שהוא רוצה לקבל אותו, למשל בשיחה או בתשובה ב־WhatsApp. {broker.email ? `כתובת: ${broker.email}` : 'אין כתובת אימייל במערכת.'}</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>הסכמה לקבלת אימייל · {broker.full_name || 'מתווך'}</DialogTitle><DialogDescription>תיעוד הסכמה הוא רשות ואינו חוסם שליחה ידנית. רישום ההסכמה מאפשר שליחה במנות. {broker.email ? `כתובת: ${broker.email}` : 'אין כתובת אימייל במערכת.'}</DialogDescription></DialogHeader>
       {state.email_consent_at ? <p className="text-sm">ההסכמה נרשמה ב־{new Date(state.email_consent_at).toLocaleString('he-IL')}.</p> : <div className="space-y-2"><Label htmlFor={`consent-${broker.id}`}>איך התקבלה ההסכמה?</Label><Input id={`consent-${broker.id}`} value={note} maxLength={300} placeholder="השיב כן ב־WhatsApp ב־10.11" onChange={e => setNote(e.target.value)} /></div>}
-      <DialogFooter className="flex-row justify-between gap-2 sm:justify-between"><Button variant="outline" onClick={() => setOpen(false)}>ביטול</Button>{state.email_consent_at ? <Button variant="destructive" disabled={m.isPending} onClick={() => m.mutate(true)}>ביטול ההסכמה</Button> : <Button disabled={m.isPending || note.trim().length < 3 || !broker.email} onClick={() => m.mutate(false)}>אישור הסכמה</Button>}</DialogFooter>
+      <DialogFooter className="flex-row justify-between gap-2 sm:justify-between"><Button variant="outline" onClick={() => setOpen(false)}>ביטול</Button>{state.email_consent_at ? <Button variant="destructive" disabled={m.isPending} onClick={() => m.mutate(true)}>ביטול ההסכמה</Button> : <Button disabled={m.isPending || !note.trim()} onClick={() => m.mutate(false)}>אישור הסכמה</Button>}</DialogFooter>
     </DialogContent></Dialog>
   </>;
+}
+
+function invalidateConsent(qc: ReturnType<typeof useQueryClient>) {
+  for (const key of ['broker-email-states', 'broker-email-summary', 'broker-contact-queue']) void qc.invalidateQueries({ queryKey: [key] });
+}
+
+/** Optional consent note inline in the email invite dialog (no nested dialog), saved on the onboarding record. */
+export function InlineEmailConsent({ brokerId, consentAt, onSaved }: { brokerId: string; consentAt: string | null; onSaved: (at: string) => void }) {
+  const [note, setNote] = useState('');
+  const qc = useQueryClient();
+  const m = useMutation({ mutationFn: () => invoke({ action: 'consent', broker_id: brokerId, note: note.trim() }), onSuccess: () => { onSaved(new Date().toISOString()); setNote(''); toast.success('ההסכמה נשמרה'); invalidateConsent(qc); }, onError: e => toast.error(e.message) });
+  if (consentAt) return <p className="flex items-center gap-1 text-sm text-muted-foreground"><MailCheck className="h-4 w-4 shrink-0" />הסכמה תועדה ב־{new Date(consentAt).toLocaleString('he-IL')}</p>;
+  return <div className="space-y-1">
+    <Label htmlFor={`inline-consent-${brokerId}`} className="text-sm">תיעוד הסכמה (רשות)</Label>
+    <div className="flex gap-2"><Input id={`inline-consent-${brokerId}`} className="h-10 min-w-0 flex-1" value={note} maxLength={300} placeholder="השיב כן ב־WhatsApp" onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && note.trim() && !m.isPending) { e.preventDefault(); m.mutate(); } }} />
+    <Button type="button" variant="outline" className="h-10 shrink-0" disabled={m.isPending || !note.trim()} onClick={() => m.mutate()}>אישור הסכמה</Button></div>
+  </div>;
 }
 
 export function BrokerEmailBatchCard() {

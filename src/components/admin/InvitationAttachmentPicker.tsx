@@ -41,8 +41,10 @@ export function InvitationAttachmentPicker({ value, onChange, recipientRole, com
       if (upErr) throw upErr;
       const { data, error } = await supabase.from('invitation_attachments').insert({ storage_path: path, file_name: file.name, mime_type: file.type || null, size_bytes: file.size, created_by: auth.user.id }).select('id').single();
       if (error) throw error;
-      await qc.invalidateQueries({ queryKey: ['invitation-attachments'] });
+      // Show the new file at once (no list blanking), then refresh in the background.
+      qc.setQueryData<Attachment[]>(['invitation-attachments'], prev => [{ id: data.id, file_name: file.name, size_bytes: file.size, created_at: new Date().toISOString(), summary_role: null }, ...(prev ?? [])]);
       choose(data.id); toast.success('הקובץ הועלה וצורף');
+      void qc.invalidateQueries({ queryKey: ['invitation-attachments'] });
     } catch (e) { toast.error(e instanceof Error ? e.message : 'העלאת הקובץ נכשלה'); }
     finally { setBusy(false); if (input.current) input.current.value = ''; }
   };
@@ -67,16 +69,18 @@ export function InvitationAttachmentPicker({ value, onChange, recipientRole, com
         <SelectTrigger aria-label="קובץ מצורף" className="h-10 min-w-0 flex-1"><SelectValue placeholder="ללא קובץ מצורף" /></SelectTrigger>
         <SelectContent dir="rtl" className="w-[var(--radix-select-trigger-width)] min-w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]">
           <SelectGroup><SelectLabel>תקצירי מנהלים</SelectLabel>
-            {SUMMARY_ROLES.map(r => { const f = files.find(a => a.summary_role === r.value); return f
-              ? <FileRow key={r.value} id={f.id} label={`תקציר ${r.label} · ${f.file_name}`} />
-              : <SelectItem key={r.value} value={`missing-${r.value}`} disabled>תקציר {r.label} · טרם הועלה</SelectItem>; })}
+            {list.isLoading && <SelectItem value="loading-summaries" disabled>טוען קבצים…</SelectItem>}
+            {list.isError && <SelectItem value="error-summaries" disabled>טעינת הקבצים נכשלה</SelectItem>}
+            {list.data && SUMMARY_ROLES.flatMap(r => { const fs = files.filter(a => a.summary_role === r.value); return fs.length
+              ? fs.map(f => <FileRow key={f.id} id={f.id} label={`תקציר ${r.label} · ${f.file_name}`} />)
+              : [<SelectItem key={r.value} value={`missing-${r.value}`} disabled>תקציר {r.label} · טרם הועלה</SelectItem>]; })}
           </SelectGroup>
           {others.length > 0 && <SelectGroup><SelectLabel>קבצים נוספים</SelectLabel>{others.map(a => <FileRow key={a.id} id={a.id} label={a.file_name} />)}</SelectGroup>}
         </SelectContent>
       </Select>
       {value && <Button type="button" size="icon" variant="ghost" aria-label="צפייה בקובץ המצורף" title="צפייה בקובץ" onClick={() => void previewAttachment(value)}><ExternalLink className="h-4 w-4" /></Button>}
       {value && <Button type="button" size="icon" variant="ghost" aria-label="הסרת הקובץ המצורף" onClick={() => choose(null)}><X className="h-4 w-4" /></Button>}
-      <input ref={input} type="file" className="hidden" onChange={e => void upload(e.target.files?.[0])} />
+      <input ref={input} type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*,application/pdf" className="hidden" onClick={e => e.stopPropagation()} onChange={e => { const f = e.target.files?.[0]; void upload(f); }} />
       {!compact && <Button type="button" size="icon" variant="outline" disabled={busy} aria-label="העלאת קובץ (אפשר גם לגרור לכאן)" title="העלאת קובץ (אפשר גם לגרור לכאן)" onClick={() => input.current?.click()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}</Button>}
     </div>
     {!compact && selected && <Select value={selected.summary_role ?? 'none'} onValueChange={v => void setSummaryRole(v as SummaryRole | 'none')}>

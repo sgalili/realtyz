@@ -12,7 +12,7 @@ vi.mock('@/hooks/useAdminImportJobs', () => ({ useAdminImportJobs: () => ({ data
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: state.invoke } } }));
 vi.mock('@/hooks/useWorkspace', () => ({ useWorkspace: () => ({ activeWorkspaceId: 'admin', setActiveWorkspace: state.switchWorkspace }) }));
 vi.mock('./OfficialBrokerInvitationDialog', () => ({ OfficialBrokerInvitationDialog: () => null }));
-vi.mock('./BrokerEmailInvitations', () => ({ BrokerEmailConsentButton: () => null }));
+vi.mock('./BrokerEmailInvitations', () => ({ BrokerEmailConsentButton: () => null, InlineEmailConsent: () => null }));
 vi.mock('./BrokerRegistryNameButton', () => ({ BrokerRegistryNameButton: () => null }));
 afterEach(() => { cleanup(); state.invoke.mockReset(); state.switchWorkspace.mockClear(); state.jobs = []; sessionStorage.clear(); });
 const item = { id: 'dev:00000000-0000-0000-0000-000000000001', kind: 'developer', name: 'Owner', workspace_owner_id: 'owner-id', public_user_id: 'owner-id', agency_name: 'Company', logo_url: null, projects: 3, source_url: 'https://www.yad2.co.il/realestate/project/123', imported_at: '2026-11-17', status: 'completed' };

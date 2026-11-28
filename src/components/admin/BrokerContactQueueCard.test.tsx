@@ -12,7 +12,7 @@ vi.mock('@/hooks/useWorkspace', () => ({ useWorkspace: () => ({ activeWorkspaceI
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'admin' } }) }));
 vi.mock('./OfficialBrokerInvitationDialog', () => ({ OfficialBrokerInvitationDialog: () => null, OfficialBrokerInvitationPanel: () => null }));
 vi.mock('./BrokerInvitationTemplateEditor', () => ({ BrokerInvitationTemplateEditor: () => null }));
-vi.mock('./BrokerEmailInvitations', () => ({ BrokerEmailConsentButton: () => null }));
+vi.mock('./BrokerEmailInvitations', () => ({ BrokerEmailConsentButton: () => null, InlineEmailConsent: () => null }));
 vi.mock('./BrokerRegistryNameButton', () => ({ BrokerRegistryNameButton: () => null }));
 vi.mock('./ManualPendingOffice', () => ({ ManualPendingOffice: () => null }));
 

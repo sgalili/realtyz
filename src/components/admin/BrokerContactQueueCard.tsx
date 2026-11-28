@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { InvitationAttachmentPicker } from './InvitationAttachmentPicker';
 import { recipientGroup, type RecipientGroup } from '@/lib/invitationSummaries';
-import { BrokerEmailConsentButton } from './BrokerEmailInvitations';
+import { InlineEmailConsent } from './BrokerEmailInvitations';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { toast } from 'sonner';
 import { useNavigate } from '@/lib/router-compat';
@@ -59,6 +59,17 @@ function EmailSendDialog({ b, contactPhone, contactName }: { b: ContactBroker; c
   const bodyTouched = useRef(false);
   const [subject, setSubject] = useState(DEFAULT_SUBJECT);
   const [attachmentId, setAttachmentId] = useState<string | null>(null);
+  const [consentAt, setConsentAt] = useState<string | null>(b.email_consent_at);
+  useEffect(() => { setConsentAt(b.email_consent_at); }, [b.email_consent_at]);
+  // Draft survives a mobile file-picker page reload in this tab: reopen with the same text and file.
+  const draftKey = `toraff-email-invite-draft:${b.user_id}`;
+  useEffect(() => {
+    try { const d = JSON.parse(sessionStorage.getItem(draftKey) ?? 'null') as { body?: string; subject?: string; email?: string; attachmentId?: string | null } | null;
+      if (!d) return; bodyTouched.current = true; if (d.body) setBody(d.body); if (d.subject) setSubject(d.subject); if (d.email) setEmail(d.email); setAttachmentId(d.attachmentId ?? null); setOpen(true);
+    } catch { sessionStorage.removeItem(draftKey); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { if (open) sessionStorage.setItem(draftKey, JSON.stringify({ body, subject, email, attachmentId })); else sessionStorage.removeItem(draftKey); }, [open, body, subject, email, attachmentId, draftKey]);
   // Same gender-matched default wording as the WhatsApp template, filled with the recipient's first name.
   const sharedText = useQuery({ queryKey: ['broker-template-texts', 'recipient', b.user_id], enabled: open, queryFn: () => invoke<{ email_recipient?: string; demo_link?: string }>('admin-broker-invitation', { action: 'texts', broker_id: b.user_id }) });
   useEffect(() => {
@@ -87,7 +98,6 @@ function EmailSendDialog({ b, contactPhone, contactName }: { b: ContactBroker; c
   const trySend = async () => {
     if (!email.trim()) { toast.error('יש להזין כתובת אימייל'); return; }
     if (emailDirty) { try { await saveEmail.mutateAsync(); } catch { return; } }
-    if (!b.email_consent_at) { toast.error('יש לתעד הסכמה לקבלת מייל לפני השליחה'); return; }
     if (body.trim().length < 10) { toast.error('נוסח המייל קצר מדי'); return; }
     send.mutate();
   };
@@ -101,7 +111,7 @@ function EmailSendDialog({ b, contactPhone, contactName }: { b: ContactBroker; c
           <Input aria-label="כתובת אימייל" className="h-11 text-base" dir="ltr" type="email" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} />
           <Button variant="outline" className="h-11" disabled={!email.trim() || !emailDirty || saveEmail.isPending} onClick={() => saveEmail.mutate()}>{saveEmail.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button>
         </div>
-        {b.email && !b.email_consent_at && <div className="flex items-center gap-2 text-sm text-muted-foreground">נדרשת הסכמה מתועדת לפני שליחה:<BrokerEmailConsentButton broker={{ id: b.user_id, full_name: b.full_name, email: b.email }} state={{ email_consent_at: b.email_consent_at, email_unsubscribed_at: null, email_invited_at: b.email_invited_at }} /></div>}
+        <InlineEmailConsent brokerId={b.user_id} consentAt={consentAt} onSaved={setConsentAt} />
         <label className="block space-y-1"><span className="text-sm font-medium">כותרת המייל</span><Input aria-label="כותרת המייל" className="h-11 text-base" maxLength={200} value={subject} onChange={e => setSubject(e.target.value)} /></label>
         <Textarea aria-label="נוסח המייל" className="min-h-[200px] text-base" value={body} onChange={e => { bodyTouched.current = true; setBody(e.target.value); }} />
         <InvitationAttachmentPicker compact value={attachmentId} onChange={setAttachmentId} recipientRole={contactPhone ? 'marketing_company' : b.is_developer ? 'developer' : 'broker'} />

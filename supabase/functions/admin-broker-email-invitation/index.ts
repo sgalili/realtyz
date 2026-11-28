@@ -9,10 +9,10 @@ import { coldInvitationBody, firstContactBody, fillFirstContact } from '../_shar
 const OFFICIAL_WA = '972537983832';
 const waStart = (firstName: string) => `https://wa.me/${OFFICIAL_WA}?text=${encodeURIComponent(`היי, כאן ${firstName || 'מתווך'}. אשמח לשמוע עוד על TORAFF`)}`;
 
-// Email only to brokers whose consent a Super Admin recorded; never to scraped contacts without consent.
+// Batch email only to brokers with recorded consent; a single send is an explicit Super Admin action.
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('summary') }),
-  z.object({ action: z.literal('consent'), broker_id: z.string().uuid(), note: z.string().trim().min(3).max(300), revoke: z.boolean().optional() }),
+  z.object({ action: z.literal('consent'), broker_id: z.string().uuid(), note: z.string().trim().min(1).max(300), revoke: z.boolean().optional() }),
   z.object({ action: z.literal('send_batch'), broker_id: z.string().uuid().optional(), limit: z.number().int().min(1).max(BROKER_EMAIL_BATCH_MAX).default(BROKER_EMAIL_BATCH_MAX), message: z.string().trim().min(10).max(4000).optional(), demo: z.boolean().optional(), subject: z.string().trim().min(1).max(200).optional(), attachment_id: z.string().uuid().nullable().optional(), outreach:z.boolean().default(false), first_contact: z.boolean().default(false) }),
 ]);
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -46,7 +46,11 @@ Deno.serve(async req => {
     return json({ success: true });
   }
 
-  const { data: rows, error } = await admin.from('admin_broker_onboarding').select('user_id,email_unsubscribe_token,invitation_link_token').not('email_consent_at', 'is', null).is('email_unsubscribed_at', null).is('email_invited_at', null).is('first_invitation_at', null).is('first_login_at', null).limit(500);
+  // Batches still need recorded consent; a single Super Admin-initiated send does not.
+  const single = input.action === 'send_batch' && !!input.broker_id;
+  let q = admin.from('admin_broker_onboarding').select('user_id,email_unsubscribe_token,invitation_link_token').is('email_unsubscribed_at', null).is('email_invited_at', null).is('first_invitation_at', null).is('first_login_at', null);
+  q = single ? q.eq('user_id', input.broker_id!) : q.not('email_consent_at', 'is', null);
+  const { data: rows, error } = await q.limit(500);
   if (error) return json({ error: 'קריאת רשימת המתווכים נכשלה' }, 500);
   const ids = (rows ?? []).map(r => r.user_id);
   const { data: profiles } = ids.length ? await admin.from('profiles').select('id,full_name,email,gender').in('id', ids) : { data: [] };
@@ -61,7 +65,7 @@ Deno.serve(async req => {
   if (input.attachment_id) { try { const a = await loadAttachment(admin, input.attachment_id); if (a) { attachments = [{ filename: a.file_name, content: await attachmentBase64(admin, a) }]; attachmentId = a.id; } } catch (e) { return json({ error: e instanceof Error ? e.message : 'הקובץ המצורף אינו זמין' }, 400); } }
   const attachLink = attachments ? [{ label: `קובץ מצורף: ${attachments[0].filename}`, url: '' }] : [];
   const targets = input.broker_id ? eligible.filter(r => r.user_id === input.broker_id) : eligible;
-  if (input.broker_id && !targets.length) return json({ error: 'המתווך אינו זמין לשליחה: נדרשת הסכמה מתועדת וכתובת אימייל תקינה' }, 400);
+  if (input.broker_id && !targets.length) return json({ error: 'המתווך אינו זמין לשליחה: כבר נשלחה הזמנה, הוסר מדיוור או שאין כתובת אימייל תקינה' }, 400);
   const results: { broker_id: string; status: string; error?: string }[] = [];
   for (const r of targets.slice(0, input.limit)) {
     if(input.outreach){const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('enabled,message_consent_at,opted_out_at').eq('broker_id',r.user_id).maybeSingle();if(je||!j?.enabled||!j.message_consent_at||j.opted_out_at){results.push({broker_id:r.user_id,status:'skipped'});continue;}}

@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/hooks/useAuth';
+import { hydrateSessionQueries, persistSessionQueries } from '@/lib/sessionQueryCache';
+
+// Re-entry renders the last snapshot at once; mounted queries refresh it in the background.
+const CACHED_KEYS = ['broker-contact-queue', 'broker-contact-history', 'broker-import-history', 'broker-email-states', 'admin-broker-import-jobs', 'admin-account-notes', 'admin-import-broker-counts', 'broker-gender-remaining', 'invitation-attachments', 'admin-broker-upgrade-requests', 'marketing-contacts', 'admin-import-last-completed'] as const;
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useSearchParams } from '@/lib/router-compat';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -13,6 +19,10 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export function BrokerImportWorkspace() {
+  const qc = useQueryClient();
+  const uid = useAuth().user?.id ?? null;
+  useState(() => { hydrateSessionQueries(qc, uid); return true; });
+  useEffect(() => persistSessionQueries(qc, uid, CACHED_KEYS), [qc, uid]);
   const [params, setParams] = useSearchParams();
   const pendingCount = usePendingInvitations().data?.brokers.length;
   const imports = useImportHistoryRows();

@@ -52,7 +52,7 @@ export function BrokerGenderSort({ pendingCount }: { pendingCount?: number | und
   if (!gate.enabled) return null;
   return <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1">
     <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="הגדרת מגדר לממתינים" title="זיהוי מגדר לכל הממתינים; בחירות שמורות נשמרות" disabled={busy || status.isPending || status.isError || !status.data?.remaining} onClick={() => void run(false)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Venus className="h-4 w-4 text-gender-female" />}</Button>
-    <span role="status" aria-live="polite" dir="rtl" className="text-xs tabular-nums text-muted-foreground" title="נותרו לזיהוי אוטומטי; בסוגריים כל הממתינים ללא מגדר, בכל מצב אימות">נותרו לזיהוי אוטומטי: <bdi>{status.data?.remaining ?? '…'}</bdi> <bdi>({pendingCount ?? status.data?.total_pending ?? '…'})</bdi></span>
+    <span role="status" aria-live="polite" dir="rtl" className="text-xs tabular-nums text-muted-foreground" title="נותרו לזיהוי אוטומטי; בסוגריים כל הממתינים ללא מגדר, בכל מצב אימות"><bdi>{status.data?.remaining ?? '…'}</bdi> <bdi>({pendingCount ?? status.data?.total_pending ?? '…'})</bdi></span>
     {busy && progress && <span role="status" dir="ltr" className="text-xs tabular-nums text-muted-foreground">{progress.done}/{progress.total}</span>}
   </span>;
 }
