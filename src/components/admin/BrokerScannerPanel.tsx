@@ -24,8 +24,16 @@ import { importEntityProgress, pendingRedLicenses, type WaitingLicense } from '@
 
 export type ScannerSettings = { scanner_phone?: string | null; enabled: boolean; paused: boolean; pause_reason: string | null; daily_cap: number; jitter_min_seconds: number; jitter_max_seconds: number; start_hour: number; end_hour: number; error_threshold: number; max_outstanding?: number; next_send_at?: string | null; connected?: boolean; webhook_ready?: boolean; worker_seen_at?: string | null; worker_rejected_at?: string | null; config_checked_at?: string | null };
 export type ScannerStatus = { overview?: { done: number; total: number; rows: DiscoveryRowState[] }; batch_progress?: { done: number; total: number } | null; settings: ScannerSettings; credentials_ready: boolean; used_today: number; manual_replies: number; queue_ahead?: number; outstanding?: boolean; outstanding_until?: string | null; job?: { id: string; status: string; last_error: string | null; reply_deadline?: string | null; next_source_at?: string | null; lease_until?: string | null; send_reserved_at?: string | null } | null; contact?: { whatsapp_phone: string } | null };
+// Per-card status reads share a small concurrency gate: dozens of parallel calls queued at the service and hit its 25s deadline (503).
+const STATUS_SLOTS = 3; let statusActive = 0; const statusWaiters: Array<() => void> = [];
+async function withStatusSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (statusActive >= STATUS_SLOTS) await new Promise<void>(r => statusWaiters.push(r));
+  statusActive++;
+  try { return await fn(); } finally { statusActive--; statusWaiters.shift()?.(); }
+}
 export async function scannerCall(body: Record<string, unknown>) {
-  return brokerWhatsAppRequest<ScannerStatus & { ok?: boolean; reason?: string; error?: string }>('broker-whatsapp-scanner', body);
+  const call = () => brokerWhatsAppRequest<ScannerStatus & { ok?: boolean; reason?: string; error?: string }>('broker-whatsapp-scanner', body);
+  return body.action === 'status' && body.broker_id ? withStatusSlot(call) : call();
 }
 const reasons: Record<string, string> = { not_configured: 'טרם הוגדר', configuration_changed: 'ההגדרות השתנו — יש לבדוק ולהפעיל', user_paused: 'הושהה ידנית', scanner_disconnected: 'הקו מנותק', scanner_webhook_not_configured: 'הוובהוק אינו מוגדר בקו', scanner_phone_not_dedicated: 'הקו אינו ייעודי', scanner_instance_in_use_by_workspace: 'הקו כבר משמש חשבון אחר', scanner_credentials_missing: 'חסרים פרטי קו', scanner_phone_is_broker_contact: 'מספר הקו שמור כמספר של מתווך', save_settings_first: 'יש לשמור הגדרות תחילה', scanner_not_ready: 'הקו אינו מוכן' };
 const filterIcons = { missing: PhoneOff, found: MessageCircle, waiting: Clock, unverified: ShieldQuestion, verified: ShieldCheck, failed: ShieldX, gender: CircleHelp, note: NotebookPen };
