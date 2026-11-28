@@ -2195,8 +2195,13 @@ Deno.serve(async (req) => {
               owner_phone: senderPhone,
               messages: ownerMessages,
               context: `WhatsApp owner command from ${ownerLabel ?? "workspace owner"}: ${msg.text}`,
-              enable_research: true,
+              // Explicit research directives are already handled by the
+              // master-research interceptor above. Running Firecrawl on every
+              // owner message is what made replies take ~30-60 seconds.
+              enable_research: false,
             }),
+            // A slow model must never leave the owner waiting on a silent socket.
+            signal: AbortSignal.timeout(20000),
           });
           const aiJson: any = await aiRes.json().catch(() => ({}));
           replyText = sanitizeAiReply(extractAiText(aiJson?.content ?? aiJson?.message ?? aiJson?.reply ?? aiJson));

@@ -1,5 +1,11 @@
 # Roadmap
 
+## Fast WhatsApp answer for the requested TORAFF introduction
+- [x] Real inbound from the owner's own number was received and persisted at 23:03:45, but the owner-companion path answered 28 seconds later with the generic failure text; a direct AI-agent reproduction took 40-59 seconds.
+- [x] Added a deterministic about-TORAFF route in the owner router so the requested introduction and short curiosity wording answer instantly; real post/reply/publish commands still fall through. Three new Deno tests pass.
+- [x] Stopped running Firecrawl research on every owner message and capped the model call at 20 seconds so a slow reply can no longer leave the owner waiting on a silent socket; whatsapp-webhook deployed.
+- [ ] Verify reply latency with the user's own test message: awaiting the message they said they would send.
+
 ## Invitation RTL, canonical links and fast WhatsApp replies
 - [x] Enforce inline RTL email alignment and update the WhatsApp CTA without changing prefilled text.
 - [x] Actual Meta trace showed a 20-second owner/AI path ending in HTTP 402 and an onboarding-silenced send; the invitation greeting did not match the public visitor entry. Added a direct deduplicated welcome, service-only persisted-inbound silence exception, exact official sender handoff and safe logging; kept Green/scanner messaging isolated.

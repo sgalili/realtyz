@@ -101,6 +101,38 @@ function stripTrigger(t: string): string {
   return out;
 }
 
+// ----- about-TORAFF / introduction curiosity ----------------------------
+// A short "who are you / tell me about TORAFF" message must never wait on the
+// slow master-agent path: it gets the same deterministic welcome a visitor gets.
+const ABOUT_TORAFF_PATTERNS = [
+  /^היי, כאן [^\n.!?]{1,100}\. אשמח לשמוע עוד על TORAFF[.!]?$/i,
+  /אשמח\s+לשמוע\s+עוד/i,
+  /(ספר|ספרו|תספר|להכיר|הכר)\s+אותי/i,
+  /מה\s+(זה|זו)\s+TORAFF/i,
+  /TORAFF\s+זה\s+מה/i,
+  /(איך|מה)\s+זה\s+עובד/i,
+  /פרטים\s+(נוספים|נוספות)/i,
+];
+// Anything longer, or carrying another command trigger, is real work — not curiosity.
+function isAboutToraaffCuriosity(t: string): boolean {
+  const clean = t.trim();
+  if (!clean || clean.length > 160) return false;
+  if (isPostCommand(clean) || isReplyCommand(clean) || isPublishCommand(clean)) return false;
+  return ABOUT_TORAFF_PATTERNS.some((r) => r.test(clean));
+}
+
+async function handleAboutToraaff(ctx: RouterContext): Promise<RouterResult> {
+  const firstName = await lookupOwnerFirstName(ctx.admin, ctx.ownerUserId, ctx.senderPhone);
+  const greet = firstName ? `היי ${firstName}` : "היי";
+  const reply = [
+    `${greet}, כאן ריטה מ־TORAFF.`,
+    "TORAFF מרכזת ניהול נכסים ולידים, שיחות, פרסום, משימות וחתימות דיגיטליות במקום אחד.",
+    "אפשר לבקש ממני לבדוק אזור, לאתר נכסים, לעדכן מתעניינים, להכין פוסט או לנתח שיחה.",
+    "מה תרצה שאבצע עכשיו?",
+  ].join("\n");
+  return { handled: true, action: "about_toraaff", reply };
+}
+
 // ----- listing resolver -------------------------------------------------
 
 // Hebrew/English stop-words we never want to use as a "street name" token.
@@ -478,6 +510,7 @@ export async function routeOwnerCommand(ctx: RouterContext): Promise<RouterResul
   const t = ctx.text.trim();
   if (!t) return { handled: false };
   if (isGreetingOrSmallTalk(t)) return handleGreeting(ctx);
+  if (isAboutToraaffCuriosity(t)) return handleAboutToraaff(ctx);
   if (isPublishCommand(t)) return handlePublishCommand(ctx);
   if (isPostCommand(t)) return handlePostCommand(ctx);
   if (isReplyCommand(t)) return handleReplyCommand(ctx);
