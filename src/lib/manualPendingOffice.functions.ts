@@ -1,10 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { z } from 'zod';
+import { manualPendingOfficeSchema } from './manualPendingOfficeSchema';
 
 export const addManualPendingOffice = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ requestId: z.string().uuid(), office: z.string().trim().min(2).max(120), name: z.string().trim().max(120), city: z.string().trim().max(100), license: z.string().trim().regex(/^$|^[1-9]\d{3,9}$/) }).parse(input))
+  .inputValidator((input: unknown) => manualPendingOfficeSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { data: allowed, error: roleError } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'super_admin' });
     if (roleError || !allowed) throw new Error('הפעולה זמינה לסופר אדמין בלבד');
@@ -13,22 +13,27 @@ export const addManualPendingOffice = createServerFn({ method: 'POST' })
     if (readError) throw new Error('לא ניתן לבדוק את הרשומה כרגע');
     if (existing) return { userId: existing.user_id };
     const name = data.name || data.office;
-    const { data: duplicate, error: duplicateError } = await supabaseAdmin.from('profiles').select('id').eq('full_name', name).limit(1);
-    if (duplicateError) throw new Error('בדיקת הכפילויות נכשלה');
-    if (duplicate?.length) throw new Error('כבר קיים חשבון בשם זה; יש לערוך את הרשומה הקיימת');
-    // Contactless, unverified identity: no email/SMS sends and no broker-role grant.
+    if (data.license) {
+      const results = await Promise.all([
+        supabaseAdmin.from('profiles').select('id').eq('broker_license_number', data.license).limit(1),
+        supabaseAdmin.from('admin_broker_onboarding').select('user_id').eq('imported_license_number', data.license).limit(1),
+      ]);
+      if (results.some(result => result.error)) throw new Error('בדיקת הרישיון נכשלה');
+      if (results.some(result => result.data?.length)) throw new Error('מספר רישיון התיווך כבר קיים');
+    }
+    // Unverified identity: saved outreach contacts never grant roles or send messages.
     const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({ email: `manual-office-${data.requestId}@broker.invalid`, email_confirm: false, user_metadata: { full_name: name } });
     if (createError || !created.user) throw new Error('הוספת המשרד נכשלה; אפשר לנסות שוב');
     const userId = created.user.id;
-    const { error: saveError } = await supabaseAdmin.rpc('finalize_manual_pending_office', { _actor: context.userId, _user: userId, _request: data.requestId, _name: name, _office: data.office, _city: data.city, _license: data.license });
+    const { error: saveError } = await supabaseAdmin.rpc('finalize_manual_pending_office_contacts', { _actor: context.userId, _user: userId, _request: data.requestId, _name: name, _office: data.office, _city: data.city, _license: data.license, _phone: data.phone, _whatsapp: data.whatsapp, _email: data.email, _gender: data.gender });
     if (saveError) {
-      console.error('manual_pending_office_save_failed', saveError.code, saveError.message);
+      console.error('manual_pending_office_save_failed', saveError.code);
       // A simultaneous identical request may already have completed.
       const { data: completed } = await supabaseAdmin.from('admin_broker_onboarding').select('user_id').eq('manual_request_id', data.requestId).maybeSingle();
       if (completed?.user_id === userId) return { userId };
       await supabaseAdmin.auth.admin.deleteUser(userId);
       if (completed) return { userId: completed.user_id };
-      throw new Error('שמירת המשרד נכשלה; לא נוספה רשומה חלקית');
+      throw new Error(saveError.message.includes('license_conflict') ? 'מספר רישיון התיווך כבר קיים' : 'שמירת המשרד נכשלה; לא נוספה רשומה חלקית');
     }
     return { userId };
   });

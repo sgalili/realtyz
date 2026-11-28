@@ -2353,6 +2353,20 @@
       "when": 1795899772237,
       "tag": "0335_manual_pending_office_profile_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1795900759917,
+      "tag": "0336_pending_office_contacts_and_note_completion",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1795900883170,
+      "tag": "0337_manual_office_personal_whatsapp_fields",
+      "breakpoints": true
     }
   ]
 }

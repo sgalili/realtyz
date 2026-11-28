@@ -26,3 +26,9 @@ it('counts update immediately after a saved change', () => {
   expect(pendingBrokerCounts(next, states).found).toBe(2);
   expect(pendingBrokerCounts(next, states).waiting).toBe(0);
 });
+it('filters active notes and updates the count after completion', () => {
+  const active = rows.map(row => ({ ...row, active_note: row.user_id === 'b' }));
+  expect(pendingBrokerCounts(active, states).note).toBe(1);
+  expect(active.filter(row => matchesPendingBroker(row, 'note', states)).map(row => row.user_id)).toEqual(['b']);
+  expect(pendingBrokerCounts(active.map(row => ({ ...row, active_note: false })), states).note).toBe(0);
+});

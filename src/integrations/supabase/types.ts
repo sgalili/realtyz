@@ -99,18 +99,21 @@ export type Database = {
       }
       admin_account_notes: {
         Row: {
+          completed: boolean
           note: string
           updated_at: string
           updated_by: string | null
           user_id: string
         }
         Insert: {
+          completed?: boolean
           note?: string
           updated_at?: string
           updated_by?: string | null
           user_id: string
         }
         Update: {
+          completed?: boolean
           note?: string
           updated_at?: string
           updated_by?: string | null
@@ -12717,6 +12720,22 @@ export type Database = {
           _office: string
           _request: string
           _user: string
+        }
+        Returns: undefined
+      }
+      finalize_manual_pending_office_contacts: {
+        Args: {
+          _actor: string
+          _city: string
+          _email: string
+          _gender: string
+          _license: string
+          _name: string
+          _office: string
+          _phone: string
+          _request: string
+          _user: string
+          _whatsapp: string
         }
         Returns: undefined
       }

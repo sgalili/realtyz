@@ -25,7 +25,9 @@ import { readSuperAdminViewState, saveSuperAdminViewState } from '@/lib/superAdm
 import { DeveloperLogo } from '@/components/developers/DeveloperLogo';
 import { BrokerWhatsAppContact } from './BrokerWhatsAppContact';
 import { BrokerNumberEditor } from './BrokerNumberEditor';
-import { AdminAccountNotes } from './AdminAccountNotes';
+import { AdminAccountNotes, AdminAccountNotePreview } from './AdminAccountNotes';
+import { useAdminAccountNotes } from '@/hooks/useAdminAccountNotes';
+import { isActiveNote } from '@/lib/accountNoteState';
 import { RitaProfileCall } from '@/components/dealroom/RitaCallSummary';
 import { sortDiscoveryPriority, nextDiscoverySort, type DiscoverySortMode } from '@/lib/brokerDiscoveryPriority';
 import { BrokerScannerPanel, scannerCall } from './BrokerScannerPanel';
@@ -209,9 +211,9 @@ function BrokerRow({ b, marketing }: { b: ContactBroker; marketing?: MarketingCo
         <div className="flex shrink-0 items-center"><AdminAccountNotes userId={b.user_id} name={b.full_name} /><Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-destructive" aria-label={`מחיקת החשבון של ${b.full_name || 'ללא שם'}`} title="מחיקת החשבון" disabled={remove.isPending} onClick={() => setDeleting(true)}><Trash2 className="h-4 w-4" /></Button></div>
         {!b.is_developer && <div data-broker-row="office" className="flex w-full min-w-0 items-center gap-2"><div className="min-w-0"><OfficeNameField b={b} /></div>{b.city && <span className="shrink-0 text-sm text-muted-foreground sm:text-base">{b.city}</span>}</div>}
       </div>
-      <div data-broker-row="contacts" className={b.is_developer ? "flex max-w-full flex-wrap items-center gap-0" : "flex min-w-0 max-w-full flex-nowrap items-center gap-x-1 gap-y-0"}>
+      <div data-broker-row="contacts" className={b.is_developer ? "flex max-w-full flex-wrap items-center gap-0" : "flex min-w-0 max-w-full flex-nowrap items-start gap-x-1 gap-y-0"}>
         {phoneControls}
-        {!b.is_developer && <BrokerWhatsAppContact brokerId={b.user_id} name={b.full_name} phone={b.whatsapp_phone} statusSlot={statusSlot} />}
+        {!b.is_developer && <div className="min-w-0 flex-1"><BrokerWhatsAppContact brokerId={b.user_id} name={b.full_name} phone={b.whatsapp_phone} statusSlot={statusSlot} /><AdminAccountNotePreview userId={b.user_id} /></div>}
         <EmailSendDialog b={b} contactPhone={marketing?.contact_phone} contactName={marketing?.contact_name} />
       </div>
       {!b.is_developer && <div ref={setStatusSlot} data-broker-row="status" className="-mt-1 empty:hidden" />}
@@ -403,7 +405,8 @@ export function usePendingInvitations() {
 
 function PendingInvitations({ search }: { search: ImportSearch }) {
   const q = usePendingInvitations();
-  const all = newestImportsFirst(q.data?.brokers ?? []);
+  const notes = useAdminAccountNotes();
+  const all = newestImportsFirst((q.data?.brokers ?? []).map(row => ({ ...row, active_note: isActiveNote(notes.data?.get(row.user_id)) })));
   const gate = useAdminGate();
   const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter>('all');
   const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 15000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });

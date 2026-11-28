@@ -1308,3 +1308,8 @@
 - [ ] Add seven counted dropdown filters and manual office entry.
 - [ ] Expand safe gender detection and persist manual learned choices with total unknown count.
 - [ ] Test authorized flows and request publication.
+
+## Manual pending office contacts and active notes — November 28
+- [ ] Extend office form, save separate contact fields, enforce license-only conflicts and learn gender.
+- [ ] Add icon filters and active-note counts, expandable previews and completed toggles.
+- [ ] Run focused tests and signed-in flow checks; publish and confirm deployment.

@@ -1,36 +1,34 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, NotebookPen } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Loader2, NotebookPen, Check, RotateCcw, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { useServerFn } from '@tanstack/react-start';
+import { saveAdminAccountNote } from '@/lib/adminAccountNotes.functions';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { accountNotesKey, useAdminAccountNotes, type AccountNote } from '@/hooks/useAdminAccountNotes';
+import { notePreview } from '@/lib/accountNoteState';
 
 /** Super Admin internal note per account; RLS limits rows to super_admin. */
 export function AdminAccountNotes({ userId, name }: { userId: string; name: string }) {
   const qc = useQueryClient();
+  const saveNote = useServerFn(saveAdminAccountNote);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
-  const key = ['admin-account-note', userId];
-  const note = useQuery({ queryKey: key, queryFn: async () => {
-    const { data, error } = await supabase.from('admin_account_notes').select('note').eq('user_id', userId).maybeSingle();
-    if (error) throw error;
-    return data?.note ?? '';
-  } });
-  useEffect(() => { if (open) setText(note.data ?? ''); }, [open, note.data]);
+  const notes = useAdminAccountNotes();
+  const note = notes.data?.get(userId);
+  useEffect(() => { if (open) setText(note?.note ?? ''); }, [open, note?.note]);
   const save = useMutation({
     mutationFn: async () => {
-      const { data: u } = await supabase.auth.getUser();
-      const { error } = await supabase.from('admin_account_notes').upsert({ user_id: userId, note: text.trim(), updated_by: u.user?.id ?? null, updated_at: new Date().toISOString() });
-      if (error) throw error;
+      return saveNote({ data: { action: 'save', userId, note: text.trim() } });
     },
-    onSuccess: () => { toast.success('ההערה נשמרה'); setOpen(false); void qc.invalidateQueries({ queryKey: key }); },
+    onSuccess: saved => { qc.setQueriesData<Map<string, AccountNote>>({ queryKey: accountNotesKey }, previous => new Map(previous).set(saved.user_id, saved)); toast.success('ההערה נשמרה'); setOpen(false); },
     onError: (e: Error) => toast.error(e.message),
   });
-  const has = !!note.data?.trim();
+  const has = !!note?.note.trim();
   return <>
-    <Button size="icon" variant="ghost" className={`h-8 w-8 shrink-0 ${has ? 'text-primary' : 'text-muted-foreground'}`} aria-label={`הערות פנימיות על ${name || 'החשבון'}`} title={has ? note.data ?? '' : 'הוספת הערה פנימית'} onClick={() => setOpen(true)}><NotebookPen className="h-4 w-4" /></Button>
+    <Button size="icon" variant="ghost" className={`h-8 w-8 shrink-0 ${has ? 'text-primary' : 'text-muted-foreground'}`} aria-label={`הערות פנימיות על ${name || 'החשבון'}`} title={has ? note?.note ?? '' : 'הוספת הערה פנימית'} disabled={notes.isLoading || notes.isError} onClick={() => setOpen(true)}><NotebookPen className="h-4 w-4" /></Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-md text-right">
         <DialogHeader><DialogTitle>הערות פנימיות · {name || 'ללא שם'}</DialogTitle></DialogHeader>
@@ -43,4 +41,25 @@ export function AdminAccountNotes({ userId, name }: { userId: string; name: stri
       </DialogContent>
     </Dialog>
   </>;
+}
+
+export function AdminAccountNotePreview({ userId }: { userId: string }) {
+  const qc = useQueryClient();
+  const saveNote = useServerFn(saveAdminAccountNote);
+  const notes = useAdminAccountNotes();
+  const note = notes.data?.get(userId);
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useMutation({ mutationFn: async () => {
+    if (!note) return;
+    return saveNote({ data: { action: 'complete', userId, completed: !note.completed } });
+  }, onSuccess: saved => { if (saved) qc.setQueriesData<Map<string, AccountNote>>({ queryKey: accountNotesKey }, previous => new Map(previous).set(saved.user_id, saved)); }, onError: (error: Error) => toast.error(error.message) });
+  if (!note?.note.trim()) return null;
+  const { first, rest } = notePreview(note.note);
+  return <div className="w-full min-w-0 space-y-1" data-account-note={userId}>
+    <div className="flex min-w-0 items-start gap-1">
+      <Button type="button" variant="ghost" className={`h-auto min-h-7 min-w-0 flex-1 justify-start gap-1 whitespace-normal break-words px-0 text-right text-sm text-destructive ${note.completed ? 'line-through' : ''}`} aria-expanded={expanded} aria-label={`הערה: ${first}`} disabled={!rest} onClick={() => setExpanded(value => !value)}><span className="min-w-0 break-words [overflow-wrap:anywhere]">{first}</span>{rest && <ChevronDown className={`h-3 w-3 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} />}</Button>
+      <Button type="button" size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label={note.completed ? 'סימון כלא בוצע' : 'סימון כבוצע'} title={note.completed ? 'בוצע · סימון כלא בוצע' : 'לא בוצע · סימון כבוצע'} aria-pressed={note.completed} disabled={toggle.isPending} onClick={() => toggle.mutate()}>{toggle.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : note.completed ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" />}</Button>
+    </div>
+    {expanded && rest && <p className="whitespace-pre-wrap break-words text-sm text-destructive [overflow-wrap:anywhere]">{rest}</p>}
+  </div>;
 }

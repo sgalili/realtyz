@@ -7,25 +7,30 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { addManualPendingOffice } from '@/lib/manualPendingOffice.functions';
+import { manualPendingOfficeSchema } from '@/lib/manualPendingOfficeSchema';
+
+const emptyDraft = { office: '', name: '', city: '', license: '', phone: '', whatsapp: '', email: '', gender: 'male' as 'male' | 'female' };
 
 export function ManualPendingOffice() {
   const [open, setOpen] = useState(false);
   const [requestId, setRequestId] = useState('');
-  const [draft, setDraft] = useState({ office: '', name: '', city: '', license: '' });
+  const [draft, setDraft] = useState(emptyDraft);
   const qc = useQueryClient();
   const add = useServerFn(addManualPendingOffice);
-  const save = useMutation({ mutationFn: () => add({ data: { ...draft, requestId } }), onSuccess: async () => {
-    await Promise.all(['broker-contact-queue', 'broker-gender-remaining', 'admin-profiles', 'workspaces'].map(key => qc.invalidateQueries({ queryKey: [key] })));
-    setOpen(false); setDraft({ office: '', name: '', city: '', license: '' });
+  const save = useMutation({ mutationFn: () => add({ data: { ...draft, requestId } }), onSuccess: () => {
+    setOpen(false); setDraft(emptyDraft);
     toast.success('המשרד נוסף לממתינים');
+    void Promise.all(['broker-contact-queue', 'broker-gender-remaining', 'admin-profiles', 'workspaces'].map(key => qc.invalidateQueries({ queryKey: [key] })));
   }, onError: (error: Error) => toast.error(error.message) });
   return <>
     <Button size="icon" variant="ghost" className="h-8 w-7 shrink-0" aria-label="הוספת משרד לממתינים" title="הוספת משרד לממתינים" onClick={() => { setRequestId(crypto.randomUUID()); setOpen(true); }}><Plus className="h-4 w-4" /></Button>
     <Dialog open={open} onOpenChange={value => { if (!save.isPending) setOpen(value); }}>
       <DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right">
         <DialogHeader><DialogTitle>הוספת משרד לממתינים</DialogTitle><DialogDescription>המשרד יישמר ללא אימות וללא שליחת הודעות.</DialogDescription></DialogHeader>
-        <form onSubmit={event => { event.preventDefault(); save.mutate(); }} className="space-y-4">
+        <form onSubmit={event => { event.preventDefault(); const result = manualPendingOfficeSchema.safeParse({ ...draft, requestId }); if (!result.success) { toast.error(result.error.issues[0]?.message ?? 'בדקו את הפרטים'); return; } save.mutate(); }} className="space-y-4">
           {([['office', 'שם משרד התיווך', true], ['name', 'שם איש הקשר', false], ['city', 'עיר', false], ['license', 'מספר רישיון תיווך', false]] as const).map(([key, label, required]) => <label key={key} className="block space-y-1 text-base"><span>{label}</span><Input aria-label={label} required={required} maxLength={key === 'license' ? 10 : 120} minLength={required ? 2 : undefined} dir={key === 'license' ? 'ltr' : 'rtl'} value={draft[key]} onChange={event => setDraft(previous => ({ ...previous, [key]: key === 'license' ? event.target.value.replace(/\D/g, '') : event.target.value }))} /></label>)}
+          {([['phone', 'מספר טלפון', 'tel'], ['whatsapp', 'מספר וואטסאפ', 'tel'], ['email', 'כתובת אימייל', 'email']] as const).map(([key, label, type]) => <label key={key} className="block space-y-1 text-base"><span>{label}</span><Input aria-label={label} dir="ltr" type={type} maxLength={type === 'tel' ? 30 : 254} value={draft[key]} onChange={event => setDraft(previous => ({ ...previous, [key]: event.target.value }))} /></label>)}
+          <fieldset className="space-y-2"><legend className="text-base">זכר / נקבה</legend><div role="radiogroup" aria-label="זכר / נקבה" className="flex gap-2">{([['male', 'זכר'], ['female', 'נקבה']] as const).map(([gender, label]) => <Button key={gender} type="button" role="radio" aria-checked={draft.gender === gender} variant={draft.gender === gender ? 'default' : 'outline'} onClick={() => setDraft(previous => ({ ...previous, gender }))}>{label}</Button>)}</div></fieldset>
           <DialogFooter className="flex-row justify-between sm:justify-between"><Button type="button" variant="outline" disabled={save.isPending} onClick={() => setOpen(false)}>ביטול</Button><Button type="submit" disabled={save.isPending || draft.office.trim().length < 2}>{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}הוספה</Button></DialogFooter>
         </form>
       </DialogContent>
