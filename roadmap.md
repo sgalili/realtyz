@@ -1336,3 +1336,5 @@
 - [x] Freeze both three-tab rows and scanner within the main scrollport; desktop/mobile positions unchanged after 650px scrolling, no runtime errors.
 - [x] Remove both exact temporary accounts and synthetic learned mapping; request publication to toraff.co.il (HTTP 200).
 - [ ] Production signed-in save/scroll flow remains unverified: the available sign-in helper restores only the local preview session.
+Recent AI routing:
+- Listing photo classification uses google/gemini-3-flash-preview with media_vision_cache; was ~all gpt-6-astra volume.

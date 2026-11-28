@@ -8067,6 +8067,27 @@ export type Database = {
         }
         Relationships: []
       }
+      media_vision_cache: {
+        Row: {
+          cache_key: string
+          created_at: string
+          model: string
+          verdict: Json
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          model: string
+          verdict: Json
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          model?: string
+          verdict?: Json
+        }
+        Relationships: []
+      }
       meetings: {
         Row: {
           call_reminder_claimed_at: string | null
