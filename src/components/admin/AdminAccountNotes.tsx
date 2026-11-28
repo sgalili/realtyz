@@ -56,8 +56,8 @@ export function AdminAccountNotePreview({ userId }: { userId: string }) {
   if (!note?.note.trim()) return null;
   const { first, rest } = notePreview(note.note);
   return <div className="w-full min-w-0 space-y-1" data-account-note={userId}>
-    <div className="flex min-w-0 items-start gap-1">
-      <Button type="button" variant="ghost" className={`h-auto min-h-7 min-w-0 flex-1 justify-start gap-1 whitespace-normal break-words px-0 text-right text-sm text-destructive ${note.completed ? 'line-through' : ''}`} aria-expanded={expanded} aria-label={`הערה: ${first}`} disabled={!rest} onClick={() => setExpanded(value => !value)}><span className="min-w-0 break-words [overflow-wrap:anywhere]">{first}</span>{rest && <ChevronDown className={`h-3 w-3 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} />}</Button>
+    <div className="flex w-full min-w-0 items-center gap-1">
+      <Button type="button" variant="ghost" className={`h-7 min-w-0 flex-1 justify-start gap-1 whitespace-nowrap px-0 text-right text-sm text-destructive hover:text-destructive disabled:opacity-100 ${note.completed ? 'line-through' : ''}`} aria-expanded={expanded} aria-label={`הערה: ${first}`} title={first} disabled={!rest} onClick={() => setExpanded(value => !value)}><span className="min-w-0 flex-1 truncate text-right">{first}</span>{rest && <ChevronDown className={`h-3 w-3 shrink-0 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} />}</Button>
       <Button type="button" size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label={note.completed ? 'סימון כלא בוצע' : 'סימון כבוצע'} title={note.completed ? 'בוצע · סימון כלא בוצע' : 'לא בוצע · סימון כבוצע'} aria-pressed={note.completed} disabled={toggle.isPending} onClick={() => toggle.mutate()}>{toggle.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : note.completed ? <RotateCcw className="h-4 w-4" /> : <Check className="h-4 w-4" />}</Button>
     </div>
     {expanded && rest && <p className="whitespace-pre-wrap break-words text-sm text-destructive [overflow-wrap:anywhere]">{rest}</p>}

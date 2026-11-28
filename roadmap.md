@@ -1,5 +1,9 @@
 # Roadmap
 
+## Pending card presentation November 28
+- [x] Full-row single-line red note preview with downward expansion; solid green verified state without changing verification rules; explicit automatic-remaining and all-unresolved gender counts.
+- [x] Signed-in real-list desktop/394px mobile checks passed: full-width 734/338px note rows, 28px single-line previews, solid green badges at opacity 1, and 0 automatic / 57 unresolved gender counts. Browser-only multiline expansion passed without saved-note edits; 18 existing safeguard tests and build passed. Publication requested below; unrelated guest-chat critical remains unchanged.
+
 ## Rita immediate post-answer disconnect November 28
 - [x] Two latest real Twilio calls failed at zero seconds with ElevenLabs code 3000/call_initialization_error, no resolved variables or audio; production initiation logs show no provider request. Twilio assignment intact. Isolated old greeting/prompt still failed; restored all recent improvements and provider readback passed.
 - [x] Exact voice/model/dictionary TTS returned quota_exceeded: 4 credits remained, minimal greeting required 5. Subscription confirms 87872/87876 credits used and usage extension disabled. Native mocked one-turn provider validation passed, ruling out a prompt validation failure in that test; no telephone call placed.
