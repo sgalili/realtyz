@@ -42,7 +42,7 @@ export function BrokerImportWorkspace() {
   };
 
   return <div dir="rtl" className="min-w-0">
-    {searchOpen && <div className="space-y-2 py-2">
+    {searchOpen && <div className="space-y-2 pb-2 pt-[6px]">
       <div className="flex items-center gap-2"><Input autoFocus aria-label="חיפוש בייבוא ובשליחות" placeholder="שם, משרד, עיר, טלפון או רישיון" value={search.text} onChange={e => setSearch(s => ({ ...s, text: e.target.value }))} />
         <Button variant="ghost" size="icon" aria-label="חיפוש מתקדם" aria-expanded={advanced} onClick={() => setAdvanced(v => !v)}><SlidersHorizontal className="h-4 w-4" /></Button>
         <Button variant="ghost" size="icon" aria-label="סגירת החיפוש" onClick={() => { setSearchOpen(false);setSearch(emptyImportSearch); }}><X className="h-4 w-4" /></Button>
@@ -54,11 +54,9 @@ export function BrokerImportWorkspace() {
       </div>}
     </div>}
     <Tabs value={activeTab} onValueChange={selectTab} dir="rtl" className="min-w-0">
-      {/* The page's scroll container keeps a 20px top padding and 15px side gutters, so the
-          sticky tab band is pulled up into that padding and widened past the gutters: while
-          scrolling, the white band hides the cards passing behind it instead of letting them
-          peek above and beside the tabs. */}
-      <div data-import-tabs className="sticky top-5 z-30 bg-background py-2 before:absolute before:inset-x-0 before:-top-5 before:h-5 before:bg-background before:content-['']">
+      {/* The import page owns an exact 6px gap below the blue hero. The opaque
+          pseudo-element masks that gap while the tabs remain stuck 6px down. */}
+      <div data-import-tabs className="sticky top-[6px] z-30 bg-background pb-4 before:absolute before:inset-x-0 before:-top-[6px] before:h-[6px] before:bg-background before:content-['']">
         <TabsList secondary className="grid w-full min-w-0 grid-cols-3">
           <TabsTrigger value="pending" className="px-1 text-base">ממתינים ({pendingCount ?? 0})</TabsTrigger>
           <TabsTrigger value="sends" className="px-1 text-base">נשלחו ({sendCount})</TabsTrigger>

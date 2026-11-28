@@ -427,9 +427,9 @@ function PendingInvitations({ search }: { search: ImportSearch }) {
   const genderPending = all.filter(row => row.gender !== 'male' && row.gender !== 'female').length;
   const brokers = filtered.filter(row => matchesPendingBroker(row, pendingFilter, states));
   return <div className="space-y-4">
-    {/* Main scrollport inset 20px + primary tab band 60px. Keep both the
-        secondary tabs and scanner in one sticky band, inside the list's scrollport. */}
-    <div data-import-secondary-tabs className="sticky top-[80px] z-20 space-y-4 bg-background pb-4">
+    {/* Exact 6px hero gap + 60px primary tab band. Keep both the secondary
+        tabs and scanner in one opaque sticky band inside the list scrollport. */}
+    <div data-import-secondary-tabs className="sticky top-[66px] z-20 space-y-4 bg-background pb-4">
       <Tabs value={group} onValueChange={v => setGroup(v as RecipientGroup)} dir="rtl"><TabsList secondary className="grid w-full grid-cols-3">
         <TabsTrigger value="broker" className="px-1">מתווכים ({count('broker')})</TabsTrigger><TabsTrigger value="developer" className="px-1">יזמים ({count('developer')})</TabsTrigger><TabsTrigger value="marketing" className="px-1">חברות שיווק ({count('marketing')})</TabsTrigger>
       </TabsList></Tabs>

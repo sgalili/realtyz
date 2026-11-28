@@ -56,6 +56,7 @@ import { friendlyUserDisplayName } from '@/lib/friendlyUserDisplayName';
 // DemoModeToggle removed from app
 import { PageHero } from '@/components/PageHero';
 import { PageLoadingRegion } from '@/components/ui/full-page-loading';
+import { adminSectionFromParams } from '@/lib/superAdminViewState';
 import { FacebookConnectionBanner } from '@/components/social/FacebookConnectionBanner';
 import { FacebookConnectionDialog } from '@/components/social/FacebookConnectionDialog';
 
@@ -478,6 +479,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const headerLogo = headerIdentity.logo || '';
   const brokersOnly = useBrokersOnly();
   const brokerGuestHome = brokersOnly && !user && location.pathname === '/';
+  const isAdminImport = location.pathname.startsWith('/super-admin') && adminSectionFromParams(new URLSearchParams(location.search).get('section')) === 'import';
   const headerName = headerIdentity.name;
   const headerUserName = friendlyUserDisplayName({ user_metadata: { full_name: activeWorkspace && !activeWorkspace.is_self ? activeWorkspace.owner_full_name : headerUserProfile?.full_name, name: friendlyUserDisplayName(user, '') } }, 'ללא שם');
 
@@ -521,7 +523,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
           </header>
           {!brokerGuestHome && <PageHero />}
-          <PageLoadingRegion as="main" className={`realtyz-main-surface min-h-0 flex-1 overscroll-contain overflow-x-hidden px-[15px] ${location.pathname.startsWith('/properties') ? 'pt-0' : /^\/(broker|agency)\//.test(location.pathname) ? 'pt-[15px]' : location.pathname === '/profile' ? 'pt-0' : 'pt-[20px]'} ${brokerGuestHome ? 'overflow-y-auto pb-6' : location.pathname === '/' || location.pathname === '/public-listings' || location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? 'overflow-y-hidden pb-0' : 'overflow-y-auto pb-6'}`}>
+          <PageLoadingRegion as="main" className={`realtyz-main-surface min-h-0 flex-1 overscroll-contain overflow-x-hidden px-[15px] ${isAdminImport ? 'pt-0' : location.pathname.startsWith('/properties') ? 'pt-0' : /^\/(broker|agency)\//.test(location.pathname) ? 'pt-[15px]' : location.pathname === '/profile' ? 'pt-0' : 'pt-[20px]'} ${brokerGuestHome ? 'overflow-y-auto pb-6' : location.pathname === '/' || location.pathname === '/public-listings' || location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? 'overflow-y-hidden pb-0' : 'overflow-y-auto pb-6'}`}>
             <div key={`${user?.id}:${activeWorkspaceId}`} className={`app-content-width w-full ${location.pathname === '/' || location.pathname === '/public-listings' ? '!flex h-full min-h-0 flex-col' : location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? 'h-full' : ''}`}>
               <FacebookConnectionBanner />
               {user && workspaceLoading ? <div role="status" className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : children}
