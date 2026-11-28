@@ -16,8 +16,11 @@ const live = ['pending_source','reading_source','ready','sending','awaiting_repl
 export function BrokerScannerInquiry({ brokerId, name = 'מתווך', hasWhatsApp, lookupStatus, lookupError, statusSlot }: { brokerId: string; name?: string; hasWhatsApp: boolean; lookupStatus?: string; lookupError?: string | null; statusSlot?: HTMLElement | null }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const status = useQuery({ queryKey: ['broker-wa-scanner-job', brokerId], retry: false, enabled: !hasWhatsApp, queryFn: () => scannerCall({ action: 'status', broker_id: brokerId }),
-    refetchInterval: q => q.state.error || live.includes(q.state.data?.job?.status ?? '') ? 15000 : false });
+  // Only cards on screen ask for status: hundreds of pending rows polling at once overloaded the scanner service (503 deadlines).
+  const [visible, setVisible] = useState(!statusSlot || typeof IntersectionObserver === 'undefined');
+  useEffect(() => { if (!statusSlot || typeof IntersectionObserver === 'undefined') { setVisible(true); return; } const io = new IntersectionObserver(([e]) => setVisible(!!e?.isIntersecting), { rootMargin: '200px' }); io.observe(statusSlot); return () => io.disconnect(); }, [statusSlot]);
+  const status = useQuery({ queryKey: ['broker-wa-scanner-job', brokerId], retry: false, staleTime: 15000, enabled: !hasWhatsApp && visible, queryFn: () => scannerCall({ action: 'status', broker_id: brokerId }),
+    refetchInterval: q => q.state.error ? 120000 : live.includes(q.state.data?.job?.status ?? '') ? 15000 : false });
   const job = status.data?.job;
   // A correlated reply saved the number: refresh the card so it switches to the invitation button.
   useEffect(() => { if (job?.status === 'completed' || status.data?.contact) void qc.invalidateQueries({ queryKey: ['broker-whatsapp-job', brokerId] }); }, [job?.status, status.data?.contact, brokerId, qc]);
