@@ -37,12 +37,12 @@ export async function generateBrokerRitaScript(context: Awaited<ReturnType<typeo
   const run=createLovableAiGatewayRunIdFetch();
   const provider=createOpenAI({baseURL:'https://ai.gateway.lovable.dev/v1',apiKey:key,headers:{'Lovable-API-Key':key,'X-Lovable-AIG-SDK':'vercel-ai-sdk'},fetch:run.fetch});
   const result=streamText({model:provider.responses('openai/gpt-6-astra'),
-    instructions:context.system+'\nכתבי הקלטת היכרות חד כיוונית בלבד, עד 100 מילים בעברית. בלי שאלות, כותרות, סימני עיצוב, קישורים, מספרי טלפון, מספר בית או מקפים. התחילי בשם הפרטי ובזיהוי ריטה. הזכירי רק את הקשר הנכס שסופק ואת סיכום TORAFF, טיוטות רק כשיש טיוטות, ואת האפשרות לכתוב לריטה ישירות בוואטסאפ לתמיכה. אין אזכור שיחת טלפון עתידית. אין הבטחות חינם, מחירים או ביצוע פעולות.',
+    instructions:context.system+'\nכתבי הקלטת היכרות חד כיוונית בלבד, עד 100 מילים בעברית. בלי שאלות, כותרות, סימני עיצוב, קישורים, מספרי טלפון, מספר בית או מקפים. התחילי בשם הפרטי ובזיהוי ריטה. צייני שחסכת למתווך המוזמן את העבודה החוזרת והמייגעת, שיצרת חשבון ושכבר ייבאת נכסים שמחכים בתוכו. לעולם אל תבקשי להוסיף או לייבא נכס ראשון ואין לומר נתחיל בהוספת נכס ראשון. הזכירי רק את הקשר הנכס שסופק ואת סיכום TORAFF, ואת האפשרות לכתוב לריטה ישירות בוואטסאפ לתמיכה. אין אזכור שיחת טלפון עתידית. אין הבטחות חינם, מחירים או ביצוע פעולות.',
     messages:[{role:'user',content:`עובדות מאומתות בלבד:\n${context.facts}\nבסיס להקלטה:\n${brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext)}`}],
     output:Output.object({schema:z.object({text:z.string()}).strict()}),maxRetries:0,
     providerOptions:{openai:{forceReasoning:true,reasoningEffort:'low',reasoningSummary:'auto',store:false,include:['reasoning.encrypted_content']}},
   });
   const parsed=await result.output;
-  if(typeof parsed.text!=='string'||!parsed.text.trim()||parsed.text.length>1600||parsed.text.trim().split(/\s+/).length>110||/https?:|\d|[—–]|--|```/.test(parsed.text))throw new Error('נוסח ההקלטה אינו מתאים לקריינות; נדרשת בדיקה');
+  if(typeof parsed.text!=='string'||!parsed.text.trim()||parsed.text.length>1600||parsed.text.trim().split(/\s+/).length>110||/https?:|\d|[—–]|--|```|נכס\s+ראשון|הוספת\s+נכס|ייבוא\s+נכס|לייבא\s+נכס/.test(parsed.text))throw new Error('נוסח ההקלטה אינו מתאים לקריינות; נדרשת בדיקה');
   return parsed.text.trim();
 }

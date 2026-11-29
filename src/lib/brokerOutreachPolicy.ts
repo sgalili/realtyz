@@ -17,27 +17,27 @@ export const BROKER_LOGIN_CTA_LABEL = 'כניסה לחשבון בחינם';
 
 export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, loginLink: string, sameLoginPhone = true, includeLoginLink = true) {
   const context = brokerPostInviteContext(gender, null, draftCount, sameLoginPhone);
-  const inventory = context.hasSavedProperties ? `חסכתי לך את העבודה החוזרת והמייגעת: חלק מהנכסים שלך כבר הועלו כטיוטות` : 'כבר יצרתי עבורך חשבון כדי לחסוך לך זמן בתחילת העבודה';
+  const inventory = 'חסכתי לך את העבודה החוזרת והמייגעת: יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו';
   const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n${inventory}, והחשבון שלך כבר מוכן.\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות כדי לראות את כל הנכסים ולקבל גישה מלאה לכלי העבודה.${link}`);
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n${inventory}.\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות דרך קישור הכניסה כדי לראות את הנכסים ולקבל גישה מלאה לכלי העבודה.${link}`);
 }
 
 export function brokerFollowupText(firstName: string, gender: unknown, loginLink: string, includeLoginLink = true): string {
   const female = normalizeRitaGender(gender) === 'female';
   const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, ${female ? 'כדאי שתיכנסי' : 'כדאי שתיכנס'} עכשיו: החשבון שלך כבר מוכן, וההרשמה חינם. כדאי לך לראות את הנכסים ולהתחיל לעבוד עם הפרסום האוטומטי, סינון הלידים וההתאמות החכמות. זו הצעה חד פעמית מריטה, והיא לא תישלח שוב.${link}`);
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, ${female ? 'כדאי שתיכנסי' : 'כדאי שתיכנס'} עכשיו: החשבון שלך כבר מוכן, וייבאתי נכסים שמחכים לך בתוכו. ההרשמה חינם. כדאי לך להתחיל לעבוד עם הפרסום האוטומטי, סינון הלידים וההתאמות החכמות. זו הצעה חד פעמית מריטה, והיא לא תישלח שוב.${link}`);
 }
 
-export function brokerVoiceIntro(firstName: string, gender: string | null, draftCount: number, _propertyContext = '', sameLoginPhone = true, hasLoggedIn = false): string {
+export function brokerVoiceIntro(firstName: string, gender: string | null, _draftCount: number, _propertyContext = '', sameLoginPhone = true, hasLoggedIn = false): string {
   gender = normalizeRitaGender(gender);
   const greeting = firstName.trim().split(/\s+/)[0] || 'שלום';
   const female = gender === 'female';
-  const inventory = draftCount > 0 ? 'חלק מהנכסים שלך כבר הועלו לחשבון כטיוטות, כדי לחסוך לך זמן ועבודה מיותרת' : 'החשבון שלך מוכן להתחלת העבודה';
+  const inventory = 'חסכתי לך את העבודה החוזרת והמייגעת: יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו';
   const phone = sameLoginPhone ? 'מספר הטלפון הזה' : 'מספר הטלפון הרשום לחשבון';
-  const welcome = female ? 'ברוכה הבאה, שמחה שהצטרפת! התחילי' : 'ברוך הבא, שמחה שהצטרפת! התחל';
+  const welcome = female ? 'ברוכה הבאה, שמחה שהצטרפת!' : 'ברוך הבא, שמחה שהצטרפת!';
   const next = hasLoggedIn
-    ? `${welcome} להשתמש בכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
-    : `אני מחכה לך בחשבון שכבר יצרנו. ${inventory}. ${female ? 'היכנסי' : 'היכנס'} עם ${phone} וקוד אימות כדי להתחיל לעבוד. ההצטרפות ללא עלות.`;
+    ? `${welcome} ${inventory}. ${female ? 'התחילי' : 'התחל'} להשתמש בכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
+    : `${inventory}. ${female ? 'היכנסי' : 'היכנס'} עם ${phone} וקוד אימות דרך קישור הכניסה כדי להתחיל לעבוד. ההצטרפות ללא עלות.`;
   return stripHebrewNiqqud(`שלום ${greeting}, אני ריטה מTORAFF. ${next} ${female ? 'תרצי' : 'תרצה'} שאתקשר אליך בטלפון לשיחת הדגמה קצרה איתי?`);
 }
 
@@ -46,8 +46,8 @@ export function invitedBrokerDemoCall(firstName: string, gender: string | null, 
   const female = gender === 'female';
   const voice = brokerVoiceIntro(firstName, gender, draftCount);
   return {
-    firstMessage: stripHebrewNiqqud(`שלום ${firstName.trim().split(/\s+/)[0] || ''}, אני ריטה מTORAFF. ביקשת שיחת הדגמה קצרה בעקבות ההזמנה. החשבון מוכן, ואפשר להיכנס ולהתחיל לעבוד עכשיו.`),
-    prompt: stripHebrewNiqqud(`מגדר הנמען נעול: ${female ? 'נקבה בלבד: את, היכנסי, תרצי, לך, שלך' : 'זכר בלבד: אתה, היכנס, תרצה, לך, שלך'}. אין ניחוש או ניסוח ניטרלי במקום המגדר. כל התשובות בעברית בלי ניקוד. מסלול ייעודי למתווך שקיבל הזמנה ועדיין לא התחבר. זו שיחת הדגמה שאושרה בוואטסאפ, עד ${BROKER_DEMO_MAX_SECONDS} שניות. אין להציג כניסה שכבר התרחשה. עובדות הכניסה והנכסים: ${voice} אל תחזרי על הצעת השיחה שכבר מתקיימת. הסבירי בקצרה פרסום נכסים בקבוצות פייסבוק, חימום לידים, התאמת נכסים וריכוז העבודה. הזמיני להיכנס עם המספר הרשום וקוד אימות ולהתחיל עכשיו. אין שאלות עיסוק, שותפים או רשת שותפים. אל תמציאי נכסים או פעולה שהצליחה. אין כלי שינוי או שליחה במסלול הזה. אם מבקשים להפסיק, סיימי מיד.`),
+    firstMessage: stripHebrewNiqqud(`שלום ${firstName.trim().split(/\s+/)[0] || ''}, אני ריטה מTORAFF. ביקשת שיחת הדגמה קצרה בעקבות ההזמנה. החשבון מוכן, והנכסים שייבאתי כבר מחכים לך בתוכו. אפשר להיכנס ולהתחיל לעבוד עכשיו.`),
+    prompt: stripHebrewNiqqud(`מגדר הנמען נעול: ${female ? 'נקבה בלבד: את, היכנסי, תרצי, לך, שלך' : 'זכר בלבד: אתה, היכנס, תרצה, לך, שלך'}. אין ניחוש או ניסוח ניטרלי במקום המגדר. כל התשובות בעברית בלי ניקוד. מסלול ייעודי למתווך שקיבל הזמנה ועדיין לא התחבר. זו שיחת הדגמה שאושרה בוואטסאפ, עד ${BROKER_DEMO_MAX_SECONDS} שניות. אין להציג כניסה שכבר התרחשה. עובדות הכניסה והנכסים: ${voice} לעולם אל תבקשי מהמתווך להוסיף או לייבא נכס ראשון ואין לומר נתחיל בהוספת נכס ראשון. הנכסים כבר מחכים בחשבון והצעד הבא היחיד הוא כניסה עם המספר הרשום וקוד אימות דרך קישור הכניסה. אל תחזרי על הצעת השיחה שכבר מתקיימת. הסבירי בקצרה פרסום נכסים בקבוצות פייסבוק, חימום לידים, התאמת נכסים וריכוז העבודה. אין שאלות עיסוק, שותפים או רשת שותפים. אל תמציאי נכסים או פעולה שהצליחה. אין כלי שינוי או שליחה במסלול הזה. אם מבקשים להפסיק, סיימי מיד.`),
     maxDurationSeconds: BROKER_DEMO_MAX_SECONDS,
   };
 }

@@ -34,11 +34,22 @@ describe('broker outreach rules', () => {
     expect(canOverrideDemoCall('pending','2026-11-24T12:01:00Z',Date.parse('2026-11-24T12:01:00Z'))).toBe(false);
     expect(canOverrideDemoCall('dispatching','2026-11-24T12:01:00Z',Date.parse('2026-11-24T12:00:00Z'))).toBe(false);
   });
-  it('never promises draft properties when none were saved', () => expect(brokerVoiceIntro('דנה כהן','female',0)).not.toContain('טיוטות הנכסים'));
+  it.each([{gender:'female',expected:'את רק צריכה'},{gender:'male',expected:'אתה רק צריך'},{gender:null,expected:'אתה רק צריך'}])('tells every invited broker that prepared properties are already waiting: $gender',({gender,expected})=>{
+    for(const draftCount of [0,2]){
+      const text=brokerPostInviteText('דנה כהן',gender,draftCount,'https://toraff.co.il/i/token');
+      expect(text).toContain('חסכתי לך את העבודה החוזרת והמייגעת');
+      expect(text).toContain('יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו');
+      expect(text).toContain(expected);
+      expect(text).not.toMatch(/נכס\s+ראשון|הוספת\s+נכס|ייבוא\s+נכס|לייבא\s+נכס/);
+    }
+  });
   it('removes all niqqud and never teases a forthcoming voice note',()=>{
     const text=brokerPostInviteText('דנה כהן','female',2,'https://toraff.co.il/invite?token=abc');
-    expect(text).not.toMatch(/[\u0591-\u05C7]/);expect(text).not.toContain('מיד מצרפת');
+    expect(text).not.toMatch(/[\u0591-\u05C7]/);expect(text).not.toContain('מיד מצרפת');expect(text).not.toContain('הודעה קולית קצרה');
     for(const script of [brokerVoiceIntro('דנה','female',2,'',true,true),invitedBrokerDemoCall('דנה','female',2).prompt,shortBrokerDemoCall('דנה','female').prompt])expect(stripHebrewNiqqud(script)).toBe(script);
+    const invited=invitedBrokerDemoCall('דנה','female',2);
+    for(const outbound of [brokerVoiceIntro('דנה','female',2,'',true,true),invited.firstMessage,shortBrokerDemoCall('דנה','female').firstMessage])expect(outbound).not.toMatch(/נכס\s+ראשון|הוספת\s+נכס|ייבוא\s+נכס|לייבא\s+נכס/);
+    expect(brokerVoiceIntro('דנה','female',0,'',true,true)).toContain('כבר ייבאתי נכסים שמחכים לך בתוכו');
   });
   it('uses a gendered one-time follow-up with the login link',()=>{
     expect(brokerFollowupText('דנה','female','https://toraff.co.il/i/token')).toContain('כדאי שתיכנסי');

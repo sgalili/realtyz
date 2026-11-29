@@ -26,4 +26,11 @@ describe('anonymous Rita input boundary', () => {
   it('rejects caller-supplied system instructions', () => {
     expect(visitorBody.safeParse({ messages: [{ ...message, role: 'system' }] }).success).toBe(false);
   });
+  it('forbids first-property requests for invited brokers and points to the prepared account', () => {
+    expect(BROKER_VISITOR_PROMPT.includes('אין לבקש מהמתווך המוזמן להוסיף או לייבא נכס ראשון')).toBe(true);
+    expect(BROKER_VISITOR_PROMPT.includes('נתחיל בהוספת נכס ראשון?')).toBe(true);
+    expect(BROKER_VISITOR_PROMPT.includes('כבר ייבאנו נכסים שמחכים בתוכו')).toBe(true);
+    expect(BROKER_VISITOR_PROMPT.includes('אין ניקוד בטקסט שנשלח')).toBe(true);
+    expect(BROKER_VISITOR_PROMPT.includes('כשמגדר המתווך המוזמן אינו שמור, השתמשי בלשון זכר')).toBe(true);
+  });
 });
