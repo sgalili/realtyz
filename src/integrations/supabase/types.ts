@@ -2789,6 +2789,8 @@ export type Database = {
           updated_at: string
           variation_index: number | null
           variations: Json
+          wa_instance_id: string | null
+          wa_risk_acknowledged_at: string | null
           workspace_owner_id: string
         }
         Insert: {
@@ -2819,6 +2821,8 @@ export type Database = {
           updated_at?: string
           variation_index?: number | null
           variations?: Json
+          wa_instance_id?: string | null
+          wa_risk_acknowledged_at?: string | null
           workspace_owner_id: string
         }
         Update: {
@@ -2849,6 +2853,8 @@ export type Database = {
           updated_at?: string
           variation_index?: number | null
           variations?: Json
+          wa_instance_id?: string | null
+          wa_risk_acknowledged_at?: string | null
           workspace_owner_id?: string
         }
         Relationships: []
@@ -8875,6 +8881,53 @@ export type Database = {
           },
         ]
       }
+      personal_whatsapp_campaign_limits: {
+        Row: {
+          attempts: number
+          day: string
+          instance_id: string
+          next_batch_at: string
+          next_send_at: string
+          pause_reason: string | null
+          paused: boolean
+          status_attempts: number
+          updated_at: string
+          workspace_owner_id: string
+        }
+        Insert: {
+          attempts?: number
+          day?: string
+          instance_id: string
+          next_batch_at?: string
+          next_send_at?: string
+          pause_reason?: string | null
+          paused?: boolean
+          status_attempts?: number
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          attempts?: number
+          day?: string
+          instance_id?: string
+          next_batch_at?: string
+          next_send_at?: string
+          pause_reason?: string | null
+          paused?: boolean
+          status_attempts?: number
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "personal_whatsapp_campaign_limits_workspace_owner_id_fkey"
+            columns: ["workspace_owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       personal_whatsapp_requests: {
         Row: {
           admin_notified_at: string | null
@@ -12306,6 +12359,7 @@ export type Database = {
       claim_market_scrape_slot: { Args: { _source?: string }; Returns: Json }
       claim_monthly_free_credits: { Args: never; Returns: number }
       claim_payment_sms: { Args: { _order_id: string }; Returns: boolean }
+      claim_personal_wa_job: { Args: { _instance: string }; Returns: Json }
       claim_published_post_footer: {
         Args: { _publication_key: string; _workspace: string }
         Returns: number
@@ -12556,6 +12610,8 @@ export type Database = {
           updated_at: string
           variation_index: number | null
           variations: Json
+          wa_instance_id: string | null
+          wa_risk_acknowledged_at: string | null
           workspace_owner_id: string
         }[]
         SetofOptions: {
@@ -12671,6 +12727,18 @@ export type Database = {
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
+      }
+      enqueue_personal_wa_campaign: {
+        Args: {
+          _ack: boolean
+          _batch: string
+          _instance: string
+          _kind: string
+          _message: string
+          _owner: string
+          _targets: Json
+        }
+        Returns: Json
       }
       ensure_affiliate_onboarding_access: {
         Args: { _affiliate_user_id: string }
@@ -12841,6 +12909,15 @@ export type Database = {
           _token: string
         }
         Returns: undefined
+      }
+      finish_personal_wa_job: {
+        Args: {
+          _claim: string
+          _error: string
+          _job: string
+          _provider_id: string
+        }
+        Returns: boolean
       }
       finish_rita_whatsapp_links: {
         Args: {
@@ -14124,6 +14201,8 @@ export type Database = {
           updated_at: string
           variation_index: number | null
           variations: Json
+          wa_instance_id: string | null
+          wa_risk_acknowledged_at: string | null
           workspace_owner_id: string
         }[]
         SetofOptions: {

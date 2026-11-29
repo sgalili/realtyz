@@ -2,7 +2,7 @@
 
 ## Personal WhatsApp group and Status safeguards November 29
 - [x] Add an accessible Hebrew risk disclosure and safe-usage guide to the WhatsApp campaign flow; verified signed-in in the browser, WhatsApp selection and eight channel-policy tests pass, build OK. Five existing Facebook/Instagram/back-control test failures remain outside this change.
-- [ ] Build personal Green API group/Status sending, durable caps, paced queue/countdown and per-launch acknowledgment: awaiting approval for custom rate limiting because no standard backend primitive exists.
+- [ ] Build personal Green API group/Status sending, durable caps, paced queue/countdown and per-launch acknowledgment: custom safeguards approved November 29.
 - [ ] Verify the authenticated group/Status queue without unsolicited sends and publish https://toraff.co.il after safeguard approval and implementation.
 
 ## Short WhatsApp login links and CTA November 29

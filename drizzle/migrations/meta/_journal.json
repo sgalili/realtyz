@@ -2437,6 +2437,27 @@
       "when": 1795951438778,
       "tag": "0347_broker_reply_live_signature_alignment",
       "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1795954971046,
+      "tag": "0348_personal_whatsapp_campaign_safeguards",
+      "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1795955140927,
+      "tag": "0349_personal_whatsapp_delivery_gate_alignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1795955495984,
+      "tag": "0350_personal_whatsapp_uuid_claim_alignment",
+      "breakpoints": true
     }
   ]
 }

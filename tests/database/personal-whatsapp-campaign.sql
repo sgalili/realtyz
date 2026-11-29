@@ -1,0 +1,48 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SELECT set_config('request.jwt.claim.role','service_role',true);
+DO $$
+DECLARE owner_id uuid; batch uuid:=gen_random_uuid(); ids jsonb; first_job jsonb; second_job jsonb; rejected boolean; gap double precision;
+BEGIN
+ SELECT p.id INTO owner_id FROM public.profiles p WHERE NOT EXISTS(SELECT 1 FROM public.workspace_whatsapp_settings w WHERE w.workspace_owner_id=p.id) LIMIT 1;
+ IF owner_id IS NULL THEN RAISE EXCEPTION 'No isolated fixture owner available'; END IF;
+ INSERT INTO public.workspace_whatsapp_settings(workspace_owner_id,connection_type,qr_status,green_api_instance_id,green_api_token,qr_phone) VALUES(owner_id,'qr_session','connected','999999987654','test-token','972501111111');
+ IF has_function_privilege('authenticated','public.claim_personal_wa_job(text)','execute') THEN RAISE EXCEPTION 'Client can claim sends'; END IF;
+ IF has_function_privilege('anon','public.enqueue_personal_wa_campaign(uuid,text,uuid,text,jsonb,text,boolean)','execute') THEN RAISE EXCEPTION 'Public can launch'; END IF;
+ rejected:=false;
+ BEGIN PERFORM public.enqueue_personal_wa_campaign(owner_id,'999999987654',batch,'group','[{"id":"12001@g.us","name":"group"}]','test',false); EXCEPTION WHEN OTHERS THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Launch without risk consent'; END IF;
+ ids:=public.enqueue_personal_wa_campaign(owner_id,'999999987654',batch,'group','[{"id":"12001@g.us","name":"one"},{"id":"12002@g.us","name":"two"}]','test',true);
+ IF jsonb_array_length(ids->'ids')<>2 THEN RAISE EXCEPTION 'Expected two persisted jobs'; END IF;
+ IF (SELECT count(*) FROM public.campaign_activity_queue WHERE wa_instance_id='999999987654')<>2 THEN RAISE EXCEPTION 'Unexpected job count'; END IF;
+ IF (public.enqueue_personal_wa_campaign(owner_id,'999999987654',batch,'group','[{"id":"12001@g.us","name":"one"}]','test',true)->>'duplicate')<>'true' THEN RAISE EXCEPTION 'Duplicate launch requeued'; END IF;
+ SELECT extract(epoch FROM max(scheduled_for)-min(scheduled_for)) INTO gap FROM public.campaign_activity_queue WHERE wa_instance_id='999999987654';
+ IF gap<120 OR gap>300 THEN RAISE EXCEPTION 'Wrong paced gap: %',gap; END IF;
+ IF EXISTS(SELECT 1 FROM public.campaign_activity_queue WHERE wa_instance_id='999999987654' AND runner<>'personal_green') THEN RAISE EXCEPTION 'Shared worker can reclaim personal sends'; END IF;
+ first_job:=public.claim_personal_wa_job('999999987654');
+ IF first_job IS NULL THEN RAISE EXCEPTION 'First job not claimed'; END IF;
+ IF public.claim_personal_wa_job('999999987654') IS NOT NULL THEN RAISE EXCEPTION 'Double/burst claim'; END IF;
+ IF NOT public.finish_personal_wa_job((first_job->>'id')::uuid,first_job->>'claimed_by','accepted-test','') THEN RAISE EXCEPTION 'Acceptance not recorded'; END IF;
+ IF (SELECT status FROM public.campaign_activity_queue WHERE id=(first_job->>'id')::uuid)<>'completed' THEN RAISE EXCEPTION 'Accepted job not completed'; END IF;
+ IF (SELECT next_send_at FROM public.personal_whatsapp_campaign_limits WHERE instance_id='999999987654')<clock_timestamp()+interval '119 seconds' THEN RAISE EXCEPTION 'No post-send spacing'; END IF;
+ UPDATE public.personal_whatsapp_campaign_limits SET attempts=20,next_send_at=now() WHERE instance_id='999999987654';
+ UPDATE public.campaign_activity_queue SET scheduled_for=now() WHERE wa_instance_id='999999987654' AND status='pending';
+ IF public.claim_personal_wa_job('999999987654') IS NOT NULL THEN RAISE EXCEPTION 'Daily cap exceeded'; END IF;
+ UPDATE public.personal_whatsapp_campaign_limits SET attempts=0,next_send_at=now(),next_batch_at=now() WHERE instance_id='999999987654';
+ UPDATE public.campaign_activity_queue SET scheduled_for=now() WHERE wa_instance_id='999999987654' AND status='pending';
+ second_job:=public.claim_personal_wa_job('999999987654');
+ PERFORM public.finish_personal_wa_job((second_job->>'id')::uuid,second_job->>'claimed_by','','uncertain_delivery_review');
+ IF NOT (SELECT paused FROM public.personal_whatsapp_campaign_limits WHERE instance_id='999999987654') THEN RAISE EXCEPTION 'Uncertain delivery did not pause'; END IF;
+ UPDATE public.personal_whatsapp_campaign_limits SET paused=false,status_attempts=3,attempts=0,next_send_at=now(),next_batch_at=now() WHERE instance_id='999999987654';
+ PERFORM public.enqueue_personal_wa_campaign(owner_id,'999999987654',gen_random_uuid(),'status','[{"id":"status","name":"status"}]','test',true);
+ IF public.claim_personal_wa_job('999999987654') IS NOT NULL THEN RAISE EXCEPTION 'Fourth Status attempt allowed'; END IF;
+ UPDATE public.personal_whatsapp_campaign_limits SET status_attempts=0,next_send_at=now() WHERE instance_id='999999987654';
+ UPDATE public.campaign_activity_queue SET scheduled_for=now() WHERE wa_instance_id='999999987654' AND status='pending';
+ PERFORM set_config('request.jwt.claim.role','authenticated',true);
+ rejected:=false;
+ BEGIN UPDATE public.campaign_activity_queue SET scheduled_for=now()-interval '1 day' WHERE wa_instance_id='999999987654'; EXCEPTION WHEN OTHERS THEN rejected:=true; END;
+ IF NOT rejected THEN RAISE EXCEPTION 'Client can remove pacing'; END IF;
+ PERFORM set_config('request.jwt.claim.role','service_role',true);
+END $$;
+ROLLBACK;
+SELECT 'Personal WhatsApp durable consent, caps, pacing, deduplication and uncertainty checks passed' AS result;

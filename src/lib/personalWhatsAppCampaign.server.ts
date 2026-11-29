@@ -1,0 +1,63 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database, Json } from '@/integrations/supabase/types';
+import type { PersonalWaCampaignInput } from './personalWhatsAppCampaignPolicy';
+import { personalWaNextTime } from './personalWhatsAppCampaignPolicy';
+import { checkPersonalGreen, personalGreenGroups, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
+
+type Client = SupabaseClient<Database>;
+export async function authorizePersonalWa(client: Client, userId: string, workspace: string) {
+  const { data: active, error } = await client.rpc('current_workspace_owner');
+  const { data: allowed, error: accessError } = await client.rpc('ws_current_access', { _ws: workspace });
+  if (error || accessError || !allowed || active !== workspace || workspace !== userId) throw new Error('קמפיין אישי זמין רק בחשבון שלך ובחיבור הוואטסאפ שלך');
+}
+export async function loadPersonalConnection(admin: Client, owner: string): Promise<PersonalGreenConnection> {
+  const { data, error } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token,qr_phone,qr_status,connection_type').eq('workspace_owner_id', owner).maybeSingle();
+  if (error || data?.connection_type !== 'qr_session' || data.qr_status !== 'connected' || !data.green_api_instance_id || !data.green_api_token || !data.qr_phone) throw new Error('יש לחבר את הוואטסאפ האישי שלך תחת חיבורים');
+  const { count, error: duplicateError } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id).neq('workspace_owner_id', owner);
+  if (duplicateError || count) throw new Error('החיבור האישי אינו ייחודי לחשבון שלך');
+  return { instance: data.green_api_instance_id, token: data.green_api_token, phone: data.qr_phone };
+}
+export async function readPersonalQueue(client: Client, workspace: string) {
+  const { data: limits, error: limitsError } = await client.from('personal_whatsapp_campaign_limits').select('instance_id,next_send_at,paused,pause_reason,attempts,status_attempts,day').eq('workspace_owner_id', workspace).order('updated_at', { ascending: false }).limit(10);
+  const { data: jobs, error } = await client.from('campaign_activity_queue').select('id,wa_instance_id,target_label,status,scheduled_for,last_error,payload').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null).order('created_at', { ascending: false }).limit(100);
+  if (error || limitsError) throw new Error('טעינת תור הוואטסאפ נכשלה');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return { limits: (limits ?? []).map(limit => ({ ...limit, attempts: limit.day === today ? limit.attempts : 0, status_attempts: limit.day === today ? limit.status_attempts : 0 })), jobs: (jobs ?? []).map(job => ({ id: job.id, target: job.target_label ?? 'סטורי', status: job.status, scheduled: personalWaNextTime(job.scheduled_for, limits?.find(limit => limit.instance_id === job.wa_instance_id)?.next_send_at ?? null), error: job.last_error })) };
+}
+export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCampaignInput) {
+  const connection = await loadPersonalConnection(admin, input.workspace);
+  await checkPersonalGreen(connection);
+  if (input.kind === 'group') {
+    const groups = await personalGreenGroups(connection);
+    if (input.targets.some(target => !groups.some(group => group.id === target.id))) throw new Error('בחרו רק קבוצות שמופיעות בחיבור האישי שלך');
+  }
+  const { data, error } = await admin.rpc('enqueue_personal_wa_campaign', { _owner: input.workspace, _instance: connection.instance, _batch: input.batch, _kind: input.kind, _targets: input.targets, _message: input.message, _ack: input.acknowledged });
+  if (error) throw new Error('לא ניתן להוסיף לתור: בדקו את החיבור, ההשהיה והמכסה (עד 10 יעדים בקמפיין ועד 20 בתור)');
+  return data;
+}
+export async function dispatchPersonalCampaigns(admin: Client) {
+  const { data: due, error } = await admin.from('campaign_activity_queue').select('wa_instance_id').not('wa_instance_id', 'is', null).in('status', ['pending', 'processing']).lte('scheduled_for', new Date().toISOString()).order('scheduled_for').limit(100);
+  if (error) throw new Error('Queue unavailable');
+  const instances = [...new Set((due ?? []).map(job => job.wa_instance_id).filter((id): id is string => Boolean(id)))].slice(0, 5);
+  let processed = 0;
+  for (const instance of instances) {
+    const { data, error: claimError } = await admin.rpc('claim_personal_wa_job', { _instance: instance });
+    if (claimError) throw new Error('Claim failed');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) continue;
+    const job = data as Record<string, Json | undefined>;
+    const payload = job['payload'];
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof job['id'] !== 'string' || typeof job['claimed_by'] !== 'string' || typeof job['workspace_owner_id'] !== 'string') throw new Error('Invalid claimed job');
+    let providerId = ''; let failure = '';
+    try {
+      const connection = await loadPersonalConnection(admin, job['workspace_owner_id']);
+      if (connection.instance !== instance) throw new Error('connection_changed');
+      const kind = payload['wa_kind']; const message = payload['body'];
+      if ((kind !== 'group' && kind !== 'status') || typeof message !== 'string' || typeof job['target_ref'] !== 'string') throw new Error('invalid_campaign');
+      providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], message);
+    } catch (error) { failure = error instanceof Error ? error.message : 'uncertain_delivery_review'; }
+    const { error: finishError } = await admin.rpc('finish_personal_wa_job', { _job: job['id'], _claim: job['claimed_by'], _provider_id: providerId, _error: failure });
+    if (finishError) throw new Error('Delivery outcome could not be recorded');
+    processed++;
+  }
+  return { processed };
+}

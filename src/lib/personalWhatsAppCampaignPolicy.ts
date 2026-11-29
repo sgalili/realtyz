@@ -1,0 +1,19 @@
+import { z } from 'zod';
+
+export const PERSONAL_WA_LIMITS = { batch: 10, daily: 20, statusDaily: 3, minGapSeconds: 120, maxGapSeconds: 300, campaignGapMinutes: 30 } as const;
+export const personalWaCampaignInput = z.object({
+  workspace: z.string().uuid(), batch: z.string().uuid(), kind: z.enum(['group', 'status']),
+  targets: z.array(z.object({ id: z.string().max(100), name: z.string().max(200) })).min(1).max(PERSONAL_WA_LIMITS.batch),
+  message: z.string().trim().min(1).max(4000), acknowledged: z.literal(true),
+}).superRefine((value, context) => {
+  if (value.kind === 'status' && (value.targets.length !== 1 || value.targets[0]?.id !== 'status' || value.message.length > 500)) context.addIssue({ code: 'custom', message: 'סטורי מוגבל ל-500 תווים ולפרסום אחד' });
+  if (value.kind === 'group' && value.targets.some(target => !/^[\d-]+@g\.us$/.test(target.id))) context.addIssue({ code: 'custom', message: 'יש לבחור קבוצות מחוברות בלבד' });
+  if (new Set(value.targets.map(target => target.id)).size !== value.targets.length) context.addIssue({ code: 'custom', message: 'אין לבחור קבוצה פעמיים' });
+});
+export type PersonalWaCampaignInput = z.infer<typeof personalWaCampaignInput>;
+export function personalWaGap(random: number) {
+  return PERSONAL_WA_LIMITS.minGapSeconds + Math.floor(Math.max(0, Math.min(0.999999, random)) * 181);
+}
+export function personalWaNextTime(scheduled: string, gate: string | null) {
+  return new Date(Math.max(Date.parse(scheduled), gate ? Date.parse(gate) : 0)).toISOString();
+}

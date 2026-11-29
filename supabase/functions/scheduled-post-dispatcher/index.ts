@@ -249,6 +249,18 @@ Deno.serve(async (req) => {
   if (__caller instanceof Response) return __caller;
 
   const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
+  // Personal WhatsApp uses the existing tick, never a parallel timer or burst loop.
+  const { count: personalWaDue } = await admin.from('campaign_activity_queue')
+    .select('id', { count: 'exact', head: true }).not('wa_instance_id', 'is', null)
+    .in('status', ['pending', 'processing']).lte('scheduled_for', new Date().toISOString());
+  if (personalWaDue) {
+    try {
+      const response = await fetch('https://toraff.co.il/api/public/campaigns/personal-whatsapp-tick', {
+        method: 'POST', headers: { Authorization: `Bearer ${SERVICE}` }, signal: AbortSignal.timeout(30000),
+      });
+      if (!response.ok) console.error('[personal-wa-tick]', response.status);
+    } catch { console.error('[personal-wa-tick] delivery review required'); }
+  }
   // Reuse this existing minute tick; the follow-up becomes due after 60 seconds and is sent only once.
   const { data: followups, error: followupError } = await admin.from('import_invitation_followups')
     .select('user_id').eq('channel', 'whatsapp').in('status', ['scheduled', 'pending'])

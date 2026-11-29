@@ -1,0 +1,44 @@
+export type PersonalGreenConnection = { instance: string; token: string; phone: string };
+export class PersonalGreenError extends Error {
+  constructor(public readonly reason: string) { super(reason === 'provider_permission_or_restriction' ? 'הספק סירב לפעולה (403). ייתכן שנדרשת הרשאת סטורי או שיש הגבלה בחיבור; התור נעצר לבדיקה.' : reason === 'provider_rate_limit' ? 'הספק ביקש להאט (429). התור נעצר להגנה על המספר האישי.' : reason === 'provider_backlog_stop' ? 'יש שליחות ממתינות אצל הספק. התור נעצר כדי למנוע שליחה מרוכזת.' : 'לא ניתן לשלוח בבטחה מהחיבור האישי. בדקו את החיבור והאזהרות בטלפון; אין ניסיון חוזר אוטומטי.'); }
+}
+export async function personalGreenRequest(connection: PersonalGreenConnection, method: string, body?: Record<string, unknown>, request: typeof fetch = fetch): Promise<unknown> {
+  if (!/^\d+$/.test(connection.instance) || !connection.token) throw new PersonalGreenError('connection_unavailable');
+  try {
+    const response = await request(`https://api.green-api.com/waInstance${connection.instance}/${method}/${encodeURIComponent(connection.token)}`, {
+      method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new PersonalGreenError(response.status === 429 ? 'provider_rate_limit' : response.status === 403 ? 'provider_permission_or_restriction' : `provider_http_${response.status}`);
+    return await response.json();
+  } catch (error) {
+    if (error instanceof PersonalGreenError) throw error;
+    throw new PersonalGreenError('uncertain_provider_response');
+  }
+}
+function record(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
+export async function checkPersonalGreen(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
+  const state = record(await personalGreenRequest(connection, 'getStateInstance', undefined, request));
+  if (state['stateInstance'] !== 'authorized') throw new PersonalGreenError('whatsapp_not_authorized_or_warning');
+  const settings = record(await personalGreenRequest(connection, 'getWaSettings', undefined, request));
+  const livePhone = String(settings['wid'] ?? settings['phone'] ?? '').replace(/\D/g, '');
+  if (!livePhone || livePhone !== connection.phone.replace(/\D/g, '')) throw new PersonalGreenError('linked_phone_changed');
+  const queue = await personalGreenRequest(connection, 'showMessagesQueue', undefined, request);
+  if (!Array.isArray(queue) || queue.length) throw new PersonalGreenError('provider_backlog_stop');
+}
+export async function personalGreenGroups(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
+  const contacts = await personalGreenRequest(connection, 'getContacts', undefined, request);
+  if (!Array.isArray(contacts)) throw new PersonalGreenError('group_list_unavailable');
+  return contacts.map(record).filter(contact => /^[\d-]+@g\.us$/.test(String(contact['id'] ?? '')))
+    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] ?? contact['id']) })).slice(0, 500);
+}
+export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status', target: string, message: string, request: typeof fetch = fetch) {
+  await checkPersonalGreen(connection, request);
+  if (kind === 'group') {
+    const groups = await personalGreenGroups(connection, request);
+    if (!groups.some(group => group.id === target)) throw new PersonalGreenError('group_no_longer_available');
+  }
+  const result = record(await personalGreenRequest(connection, kind === 'status' ? 'sendTextStatus' : 'sendMessage', kind === 'status' ? { message, participants: [] } : { chatId: target, message, linkPreview: false }, request));
+  if (typeof result['idMessage'] !== 'string' || !result['idMessage']) throw new PersonalGreenError('uncertain_delivery_review');
+  return result['idMessage'];
+}

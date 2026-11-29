@@ -56,6 +56,7 @@ Deno.serve(async (req) => {
   const { data: due, error } = await admin
     .from("campaign_activity_queue")
     .select("*")
+    .is("wa_instance_id", null)
     .eq("status", "pending")
     .lte("scheduled_for", now)
     .order("scheduled_for", { ascending: true })
@@ -231,6 +232,7 @@ Deno.serve(async (req) => {
       .update({ scheduled_for: nextWaveAt })
       .eq("workspace_owner_id", ws)
       .eq("status", "pending")
+      .is("wa_instance_id", null)
       .lt("scheduled_for", nextWaveAt);
 
     const { count: remaining } = await admin

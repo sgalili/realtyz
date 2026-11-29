@@ -1,0 +1,41 @@
+import { describe, expect, it, vi } from 'vitest';
+import { sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
+const connection = { instance: '123456', token: 'test-token', phone: '972501111111' };
+function provider(state = 'authorized', backlog: unknown[] = [], phone = connection.phone) {
+  return vi.fn<typeof fetch>(async (url) => {
+    const method = String(url).split('/')[4];
+    return Response.json(method === 'getStateInstance' ? { stateInstance: state } : method === 'getWaSettings' ? { wid: `${phone}@c.us` } : method === 'showMessagesQueue' ? backlog : method === 'getContacts' ? [{ id: '120001@g.us', name: 'קבוצה' }] : { idMessage: 'accepted-id' });
+  });
+}
+describe('personal Green API campaign dispatch', () => {
+  it('sends one group message using only the saved personal instance', async () => {
+    const request = provider();
+    expect(await sendPersonalGreenCampaign(connection, 'group', '120001@g.us', 'נכס חדש', request)).toBe('accepted-id');
+    const sends = request.mock.calls.filter(([url]) => String(url).includes('/sendMessage/'));
+    expect(sends).toHaveLength(1);
+    expect(JSON.parse(String(sends[0]?.[1]?.body))).toEqual({ chatId: '120001@g.us', message: 'נכס חדש', linkPreview: false });
+  });
+  it('uses sendTextStatus rather than official Meta or direct messaging for Status', async () => {
+    const request = provider(); await sendPersonalGreenCampaign(connection, 'status', 'status', 'סטורי חדש', request);
+    expect(request.mock.calls.filter(([url]) => String(url).includes('/sendTextStatus/'))).toHaveLength(1);
+    expect(request.mock.calls.some(([url]) => String(url).includes('/sendMessage/'))).toBe(false);
+  });
+  it.each(['yellowCard', 'blocked', 'notAuthorized'])('does not send when WhatsApp state is %s', async state => {
+    const request = provider(state); await expect(sendPersonalGreenCampaign(connection, 'status', 'status', 'תוכן', request)).rejects.toThrow();
+    expect(request.mock.calls).toHaveLength(1);
+  });
+  it('does not send when the provider has a backlog', async () => {
+    const request = provider('authorized', [{ messageID: 'pending' }]); await expect(sendPersonalGreenCampaign(connection, 'status', 'status', 'תוכן', request)).rejects.toThrow();
+    expect(request.mock.calls.filter(([url]) => String(url).includes('/sendTextStatus/'))).toHaveLength(0);
+  });
+  it('does not send after the linked phone changes', async () => {
+    const request = provider('authorized', [], '972502222222'); await expect(sendPersonalGreenCampaign(connection, 'status', 'status', 'תוכן', request)).rejects.toThrow();
+    expect(request.mock.calls).toHaveLength(2);
+  });
+  it('does not retry an ambiguous provider acceptance', async () => {
+    const fallback = provider();
+    const request = vi.fn<typeof fetch>(async (url, init) => String(url).includes('/sendTextStatus/') ? Response.json({}) : fallback(url, init));
+    await expect(sendPersonalGreenCampaign(connection, 'status', 'status', 'תוכן', request)).rejects.toThrow();
+    expect(request.mock.calls.filter(([url]) => String(url).includes('/sendTextStatus/'))).toHaveLength(1);
+  });
+});
