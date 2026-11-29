@@ -67,11 +67,17 @@ async function resolveGeneralContext(admin: RitaAdmin, input: ReturnType<typeof 
   if (service && (input.call_role === 'broker_invite' || input.hat === 'broker_invite')) {
     const brokerId = input.workspace_owner_id;
     if (!brokerId) throw new Error('חסר המתווך המוזמן');
-    const { data: journey, error } = await admin.from('broker_outreach_journeys').select('enabled,call_consent_at,interested_at,opted_out_at,cancel_requested_at,otp_verified_phone').eq('broker_id', brokerId).single();
-    if (error || !journey?.enabled || !journey.call_consent_at || !journey.interested_at || journey.opted_out_at || journey.cancel_requested_at || ritaPhoneE164(journey.otp_verified_phone) !== ritaPhoneE164(input.phone_number)) throw new Error('שיחת הזמנה דורשת הסכמה ומספר מאומת של המתווך');
+    const { data: journey, error } = await admin.from('broker_outreach_journeys').select('enabled,stage,call_consent_at,interested_at,opted_out_at,cancel_requested_at,otp_verified_phone').eq('broker_id', brokerId).single();
+    let callPhone=journey?.otp_verified_phone??'';
+    if(journey?.stage==='invited_demo'){
+      const {data:replyPhone,error:replyError}=await admin.rpc('invited_broker_call_phone',{_broker:brokerId});
+      if(replyError)throw new Error('לא ניתן לאמת את הסכמת השיחה');
+      callPhone=replyPhone??'';
+    }
+    if (error || !journey?.enabled || !journey.call_consent_at || !journey.interested_at || journey.opted_out_at || journey.cancel_requested_at || !ritaPhoneE164(callPhone) || ritaPhoneE164(callPhone) !== ritaPhoneE164(input.phone_number)) throw new Error('שיחת הזמנה דורשת הסכמה ומספר מאומת של המתווך');
     const { data: profile, error: profileError } = await admin.from('profiles').select('full_name').eq('id', brokerId).single();
     if (profileError || !profile?.full_name) throw new Error('שם המתווך אינו זמין');
-    return { workspaceId: brokerId, leadId: null, propertyId: null, fullName: profile.full_name, phone: ritaPhoneE164(journey.otp_verified_phone), ...(await identity(admin, brokerId)), property: {}, gender: await profileGender(admin, brokerId) };
+    return { workspaceId: brokerId, leadId: null, propertyId: null, fullName: profile.full_name, phone: ritaPhoneE164(callPhone), ...(await identity(admin, brokerId)), property: {}, gender: await profileGender(admin, brokerId) };
   }
   if (!service && input.demo) {
     const { data: profile, error } = await admin.from('profiles').select('full_name,phone').eq('id', userId ?? '').maybeSingle();

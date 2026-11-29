@@ -1,5 +1,12 @@
 # Roadmap
 
+## Invited broker immediate voice and pre-login demo
+- [x] Initial text precedes grounded Rita audio; saved invitation/personal-WhatsApp identity enrolls the existing outreach journey, with claims preventing duplicates and stored delivery callbacks preserving real outcomes.
+- [x] Explicit post-audio consent selects the dedicated pre-login call frame; first login never re-arms that call, and OTP/login/roles remain unchanged. Joining is free, without promising unlimited paid usage.
+- [x] 62 focused tests passed, including durable database guards and mocked reply/audio/demo dispatch. Live ElevenLabs prompt read back with voice/tools preserved; generated Rita audio was transcribed through the final Hebrew demo question (18.64 seconds). First longer sample was incomplete, so narration was shortened and verified.
+- [ ] Real recipient WhatsApp/audio/demo verification: waiting for the user to identify an invited, not-yet-logged-in broker authorized for the test; no recipient contacted or phone call placed.
+- [ ] Publish and deploy the compatible Meta receiver: website publication remains to be verified; existing critical guest-chat finding is outside this task and unchanged.
+
 ## Broker-focused Rita WhatsApp and chat
 - [x] Aligned public introductions, broker recruitment and authenticated chat with shared grounded broker-only messaging; persisted public mode and existing broker context affect presentation only.
 - [x] 36 focused tests passed (17 routing/public boundaries, 10 app isolation/invitation, 9 conversation/WhatsApp guards). Deployed chat and real homepage send returned all five Hebrew emoji benefits and one access-link question; line breaks verified visually. Official WhatsApp send/readback exercised with a mocked provider only, no unsolicited messages.

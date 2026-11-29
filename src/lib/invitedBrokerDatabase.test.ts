@@ -1,0 +1,86 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+const broker='00000000-0000-0000-0000-000000000034';
+let db:PGlite;
+beforeAll(async()=>{
+  db=new PGlite();
+  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE SCHEMA auth; CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS 'SELECT ''service_role''::text';
+    CREATE TABLE public.profiles(id uuid,full_name text);
+    CREATE TABLE public.admin_broker_onboarding(user_id uuid,created_by uuid,first_login_at timestamptz,invited_at timestamptz,email_invited_at timestamptz,invitation_message_id text,email_message_id text,imported_license_number text);
+    CREATE TABLE public.broker_whatsapp_contacts(broker_id uuid,workspace_owner_id uuid,whatsapp_phone text);
+    CREATE TABLE public.demo_view_accounts(user_id uuid);
+    CREATE TABLE public.user_roles(user_id uuid,role text);
+    CREATE TABLE public.notifications(user_id uuid,event_type text,title text,body text,deep_link text,channel text,delivered boolean);
+    CREATE TABLE public.broker_outreach_journeys(broker_id uuid PRIMARY KEY,workspace_owner_id uuid,created_by uuid,enabled boolean DEFAULT false,message_consent_at timestamptz,call_consent_at timestamptz,consent_note text,stage text DEFAULT 'prepared',outreach_message_id text,outreach_channel text,interested_at timestamptz,opted_out_at timestamptz,otp_verified_at timestamptz,otp_verified_phone text,first_otp_login_at timestamptz,call_due_at timestamptz,call_status text DEFAULT 'not_scheduled',cancel_requested_at timestamptz,call_provider_id text,voice_status text DEFAULT 'not_requested',voice_message_id text,last_error text,updated_at timestamptz,call_provider text);
+    CREATE TABLE public.broker_outreach_events(broker_id uuid,workspace_owner_id uuid,event_key text UNIQUE,kind text,detail jsonb DEFAULT '{}',created_at timestamptz DEFAULT now());
+    CREATE TABLE public.rita_whatsapp_status_inbox(delivery_id text PRIMARY KEY,payload jsonb,received_at timestamptz DEFAULT now());
+    CREATE FUNCTION public.reconcile_rita_whatsapp_statuses() RETURNS integer LANGUAGE sql AS 'SELECT 0';`);
+  for(const name of ['0341_invited_broker_voice_demo','0342_invited_broker_email_entry_evidence','0343_invited_broker_voice_delivery'])await db.exec(readFileSync(`drizzle/migrations/${name}.sql`,'utf8'));
+},30000);
+beforeEach(async()=>{
+  await db.exec(`DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox;
+    INSERT INTO public.broker_whatsapp_contacts VALUES('${broker}','${broker}','972500000034');
+    INSERT INTO public.admin_broker_onboarding(user_id,created_by,email_invited_at,email_message_id,imported_license_number) VALUES('${broker}','${broker}',now(),'email-invite','123');`);
+});
+afterAll(async()=>{await db.close();});
+async function value(sql:string){return (await db.query<{value:unknown}>(sql)).rows[0]?.value;}
+async function offer(){
+  await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");
+  await db.exec("UPDATE public.broker_outreach_journeys SET voice_status='accepted',voice_message_id='voice',interested_at=now()");
+}
+async function consent(phone='972500000034',reply='voice',text='כן'){
+  return value(`SELECT public.accept_invited_broker_demo('${broker}','${phone}','yes-message','${text}','${reply}') AS value`);
+}
+async function status(delivery:string,state:string,time='1795910400'){
+  const payload=JSON.stringify({entry:[{changes:[{value:{statuses:[{id:'voice',status:state,timestamp:time}]}}]}]});
+  return value(`SELECT public.record_rita_whatsapp_status('${delivery}','${payload}'::jsonb) AS value`);
+}
+
+describe('durable invited-broker consent and delivery',()=>{
+  it('requires saved invitation evidence before enrolling an imported contact',async()=>{
+    await db.exec('UPDATE public.admin_broker_onboarding SET email_invited_at=NULL,email_message_id=NULL');
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value")).toBeNull();
+  });
+  it('accepts an email-invited broker on their exact saved WhatsApp number without login',async()=>{
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value")).toMatchObject({broker_id:broker,first_otp_login_at:null,otp_verified_phone:null});
+  });
+  it('never treats first interest before the voice offer as call consent',async()=>{
+    await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");
+    expect(await consent()).toBe(false);
+  });
+  it('claims an accepted pre-login demo once without setting OTP or first login',async()=>{
+    await offer();expect(await consent()).toBe(true);
+    expect(await value(`SELECT public.claim_rita_broker_demo('${broker}') AS value`)).toMatchObject({call_phone:'972500000034',otp_verified_phone:null,first_otp_login_at:null,stage:'invited_demo'});
+    expect(await value(`SELECT public.claim_rita_broker_demo('${broker}') AS value`)).toBeNull();
+    expect(await consent()).toBe(false);
+  });
+  it('rejects a different recipient, an unrelated quote or an information request',async()=>{
+    await offer();expect(await consent('972500000099')).toBe(false);expect(await consent('972500000034','other')).toBe(false);expect(await consent('972500000034','voice','שלחי פרטים')).toBe(false);
+  });
+  it('accepts a reply to the saved access link tied to the voice offer',async()=>{
+    await offer();await db.exec(`INSERT INTO public.broker_outreach_events VALUES('${broker}','${broker}','link','login_link_accepted','{"message_id":"link-message","voice_message_id":"voice"}',now())`);
+    expect(await consent('972500000034','link-message')).toBe(true);
+  });
+  it('does not enroll or call an account that already logged in',async()=>{
+    await db.exec('UPDATE public.admin_broker_onboarding SET first_login_at=now()');
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value")).toBeNull();
+  });
+  it('reconciles an early callback once the voice message id is saved',async()=>{
+    await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");
+    expect(await status('early','delivered')).toBe(0);
+    await db.exec("UPDATE public.broker_outreach_journeys SET voice_status='accepted',voice_message_id='voice'");
+    expect(await value('SELECT public.reconcile_broker_voice_statuses() AS value')).toBe(1);
+    expect(await value('SELECT voice_status AS value FROM public.broker_outreach_journeys')).toBe('delivered');
+  });
+  it('preserves delivery order and deduplicates status receipts with provider time',async()=>{
+    await offer();expect(await status('delivered','delivered')).toBe(1);expect(await status('delivered','delivered')).toBe(0);await status('older','sent','1795910390');
+    expect(await value('SELECT voice_status AS value FROM public.broker_outreach_journeys')).toBe('delivered');
+    expect(await value("SELECT detail->>'provider_timestamp' AS value FROM public.broker_outreach_events WHERE event_key='voice-status:delivered:voice:delivered'")).toBe('1795910400');
+  });
+  it('keeps all invitation consent and phone lookup functions service-only',async()=>{
+    for(const fn of ['prepare_invited_broker_reply(text,text)','accept_invited_broker_demo(uuid,text,text,text,text)','invited_broker_call_phone(uuid)'])expect(await value(`SELECT has_function_privilege('authenticated','public.${fn}','EXECUTE') AS value`)).toBe(false);
+  });
+});

@@ -11825,6 +11825,16 @@ export type Database = {
     }
     Functions: {
       accept_affiliate_terms: { Args: { _version: string }; Returns: Json }
+      accept_invited_broker_demo: {
+        Args: {
+          _broker: string
+          _message: string
+          _phone: string
+          _reply_to: string
+          _text: string
+        }
+        Returns: boolean
+      }
       account_owned_files: {
         Args: { _uid: string }
         Returns: {
@@ -13422,6 +13432,7 @@ export type Database = {
       }
       inquiry_is_suspicious: { Args: { _phone: string }; Returns: boolean }
       internal_call_headers: { Args: never; Returns: Json }
+      invited_broker_call_phone: { Args: { _broker: string }; Returns: string }
       is_admin_or_above: { Args: { _uid: string }; Returns: boolean }
       is_affiliate: { Args: { _user_id?: string }; Returns: boolean }
       is_ai_autopilot_enabled: { Args: { _user_id: string }; Returns: boolean }
@@ -13669,6 +13680,10 @@ export type Database = {
         }
         Returns: Json
       }
+      prepare_invited_broker_reply: {
+        Args: { _message: string; _phone: string }
+        Returns: Json
+      }
       profile_management_access: { Args: { _user: string }; Returns: boolean }
       promote_broker_wa_scanner_job: {
         Args: { _actor: string; _job: string }
@@ -13708,6 +13723,7 @@ export type Database = {
           read_ct: number
         }[]
       }
+      reconcile_broker_voice_statuses: { Args: never; Returns: number }
       reconcile_rita_whatsapp_statuses: { Args: never; Returns: number }
       record_broker_outreach_reply: {
         Args: {

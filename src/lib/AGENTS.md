@@ -9,3 +9,5 @@
 - Rita test calls cap at 60s plus one 120s extension (RITA_TEST_MAX_SECONDS); unknown gender defaults to male via normalizeRitaGender. Why: graceful bounded demos and consistent Hebrew.
 - Outbound Rita checks provider startup balance after authorization and before context creation or dialing; unavailable balance fails closed and calls never auto-replay. The startup floor is not a full-call estimate. Why: prevent ringing calls that cannot initialize audio.
 - Rita link sends require a stored non-test call, confirmed consent, the stored phone and server-recorded public search results; service-only claims/status inbox prevent replay and preserve actual delivery evidence. Why: no arbitrary recipients, private listings or duplicate sends.
+
+- Invited-broker WhatsApp replies reuse durable outreach claims, grounded voice scripts and explicit post-audio call consent; pre-login calls use the invited frame and never set OTP or grant access. Why: immediate guidance without false login, unsolicited calls or duplicate sends.

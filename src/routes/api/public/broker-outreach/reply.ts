@@ -11,5 +11,5 @@ export const Route=createFileRoute('/api/public/broker-outreach/reply')({server:
   if(Number(request.headers.get('content-length')??0)>20000)return new Response('Too large',{status:413});
   const input=z.object({phone:z.string().regex(/^9725\d{8}$/),messageId:z.string().min(1).max(300),replyTo:z.string().max(300).nullable(),text:z.string().max(4000)}).safeParse(await request.json());
   if(!input.success)return new Response('Invalid input',{status:400});
-  return Response.json(await handleBrokerOutreachReply(input.data));
+  return Response.json({...await handleBrokerOutreachReply(input.data),flow_version:2});
 }}}});

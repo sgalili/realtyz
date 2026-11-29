@@ -3,11 +3,23 @@ export const BROKER_DEMO_MAX_SECONDS = 90;
 
 export { outreachReply } from '../../supabase/functions/_shared/brokerOutreachReply';
 
-export function brokerVoiceIntro(firstName: string, gender: string | null, draftCount: number, propertyContext = ''): string {
+export function brokerVoiceIntro(firstName: string, gender: string | null, draftCount: number, _propertyContext = '', sameLoginPhone = true): string {
   const greeting = firstName.trim().split(/\s+/)[0] || 'שלום';
-  const invitation = gender === 'male' ? 'אתה מוזמן' : gender === 'female' ? 'את מוזמנת' : 'אפשר';
-  const inventory = draftCount > 0 ? `בחשבון שלך שמורות טיוטות נכסים${propertyContext ? `, ובהן נכס ב${propertyContext}` : ''}` : 'אפשר להכיר את המערכת בחשבון שלך';
-  return `שלום ${greeting}, אני ריטה, סוכנת ה-AI של TORAFF. המערכת מרכזת נכסים, פניות, משימות, חתימות וקמפיינים במקום אחד. ${inventory}. ${invitation} להיכנס עם מספר הטלפון שלך וקוד אימות. אפשר לכתוב לי ישירות בוואטסאפ הרשמי לתמיכה ולבקשות. נכסים לא מתפרסמים ללא אישור שלך.`;
+  const yours = gender === 'female' ? 'שֶׁלָּךְ' : 'שֶׁלְּךָ';
+  const forYou = gender === 'female' ? 'לָךְ' : 'לְךָ';
+  const want = gender === 'female' ? 'תִּרְצִי' : 'תִּרְצֶה';
+  const inventory = draftCount > 0 ? `חלק מהנכסים ${yours} כבר הועלו לחשבון כטיוטות, כדי לחסוך ${forYou} זמן ועבודה מיותרת` : `החשבון ${yours} מוכן להתחלת העבודה`;
+  const phone = sameLoginPhone ? 'מספר הטלפון הזה' : 'מספר הטלפון הרשום לחשבון';
+  return `שלום ${greeting}, אני ריטה מטוֹרָאף. ${inventory}. נכנסים עם ${phone} וקוד אימות, רואים את כל הנכסים ומקבלים גישה לכל כלי המערכת ללא עלות הצטרפות. ${want} שאתקשר ${forYou} לשיחת הדגמה קצרה?`;
+}
+
+export function invitedBrokerDemoCall(firstName: string, gender: string | null, draftCount: number) {
+  const voice = brokerVoiceIntro(firstName, gender, draftCount);
+  return {
+    firstMessage: `שלום ${firstName.trim().split(/\s+/)[0] || ''}, אני ריטה מטוֹרָאף. ביקשת שיחת הדגמה קצרה בעקבות ההזמנה. החשבון מוכן, ואפשר להיכנס ולהתחיל לעבוד עכשיו.`,
+    prompt: `מסלול ייעודי למתווך שקיבל הזמנה ועדיין לא התחבר. זו שיחת הדגמה שביקש בוואטסאפ, עד ${BROKER_DEMO_MAX_SECONDS} שניות. אין להציג אותו כמי שכבר התחבר. עובדות הכניסה והנכסים: ${voice} אל תחזרי על הצעת השיחה שכבר מתקיימת. הסבירי בקצרה פרסום נכסים בקבוצות פייסבוק, חימום לידים, התאמת נכסים וריכוז העבודה. הזמיני להיכנס עם המספר הרשום וקוד אימות ולהתחיל עכשיו. אין שאלות עיסוק, שותפים או רשת שותפים. אל תמציאי נכסים או פעולה שהצליחה. אין כלי שינוי או שליחה במסלול הזה. אם מבקשים להפסיק, סיימי מיד.`,
+    maxDurationSeconds: BROKER_DEMO_MAX_SECONDS,
+  };
 }
 
 export function shortBrokerDemoCall(firstName: string, gender: string | null) {

@@ -2,6 +2,7 @@ import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { outreachReply } from './brokerOutreachPolicy';
+import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
 
 const brokerInput=z.object({brokerId:z.string().uuid()});
 export const configureBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({brokerId:z.string().uuid(),enabled:z.boolean(),messageConsent:z.boolean(),callConsent:z.boolean(),note:z.string().max(500)}).parse(input)).handler(async({data,context})=>{
@@ -74,17 +75,28 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   const {data:contacts,error:ce}=await admin.from('broker_whatsapp_contacts').select('broker_id,workspace_owner_id').eq('whatsapp_phone',input.phone);
   if(ce)throw ce;if(contacts?.length!==1)return {handled:false};
   const contact=contacts[0];if(!contact||contact.broker_id!==contact.workspace_owner_id)return {handled:false};
+  const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:input.phone,_message:input.messageId});
+  if(prepareError)throw prepareError;
   const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();
   if(je)throw je;
   if(!j?.enabled||j.outreach_channel!=='whatsapp'||!j.outreach_message_id||j.opted_out_at)return {handled:false};
-  if(input.replyTo&&input.replyTo!==j.outreach_message_id)return {handled:false};
-  const kind=outreachReply(input.text);
+  const voiceAccepted=['accepted','sent','delivered','read'].includes(j.voice_status);
+  if(acceptsInvitedBrokerCall(input.text,voiceAccepted)){
+    const {data:accepted,error:consentError}=await admin.rpc('accept_invited_broker_demo',{_broker:j.broker_id,_phone:input.phone,_message:input.messageId,_text:input.text,_reply_to:input.replyTo??j.voice_message_id??''});
+    if(consentError)throw consentError;
+    if(accepted){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');await dispatchBrokerDemo(admin,j.broker_id);}
+    return {handled:true};
+  }
+  if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id)return {handled:false};
+  const initial=!j.first_otp_login_at&&['not_requested','pending'].includes(j.voice_status);
+  const classification=outreachReply(input.text);
+  const kind=initial&&classification==='unknown'?'positive':classification;
   if(kind==='unknown')return {handled:false};
-  const {data:saved,error:ue}=await admin.rpc('record_broker_outreach_reply',{_broker:j.broker_id,_message:input.messageId,_kind:kind,_text:input.text,_reply_to:input.replyTo??j.outreach_message_id});
+  const {data:saved,error:ue}=await admin.rpc('record_broker_outreach_reply',{_broker:j.broker_id,_message:input.messageId,_kind:kind,_text:input.text,_reply_to:j.outreach_message_id});
   if(ue)throw ue;if(!saved)return {handled:false};
   if(kind==='positive'){
     const {sendBrokerVoice}=await import('./brokerOutreach.server');
-    try{await sendBrokerVoice(admin,j.broker_id);}catch(error){
+    try{await sendBrokerVoice(admin,j.broker_id,initial?input:undefined);}catch(error){
       const reason=error instanceof Error?error.message:'יצירת ההודעה הקולית לא הושלמה';
       const {error:se}=await admin.from('broker_outreach_journeys').update({last_error:reason}).eq('broker_id',j.broker_id);if(se)throw se;
       throw error;
