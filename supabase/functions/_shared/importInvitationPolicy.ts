@@ -20,6 +20,14 @@ export function invitationLink(origin: string, userId: string, token: string) {
   return `${site.origin}/auth?broker=${encodeURIComponent(userId)}&invitation=${encodeURIComponent(token)}`;
 }
 
+/** Short WhatsApp entry; the server redirect restores the existing invitation query before OTP. */
+export function shortInvitationLink(origin: string, token: string) {
+  const site = new URL(origin);
+  if (site.protocol !== 'https:' || /lovable\./.test(site.hostname)) throw new Error('Invalid public site');
+  if (!/^[0-9a-f-]{36}$/i.test(token)) throw new Error('Invalid invitation token');
+  return `${site.origin}/i/${encodeURIComponent(token)}`;
+}
+
 export type InvitationDemoType = 'broker' | 'marketing' | 'developer' | 'owner' | 'buyer' | 'affiliate';
 
 /** Specific professional roles win over the generic partner role; unknown roles choose their own demo. */

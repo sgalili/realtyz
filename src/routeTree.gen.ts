@@ -89,6 +89,7 @@ import { Route as DemoTypeRouteImport } from './routes/demo/$type'
 import { Route as DeveloperUserIdRouteImport } from './routes/developer/$userId'
 import { Route as GoIndexRouteImport } from './routes/go/index'
 import { Route as GoCodeIdRouteImport } from './routes/go/$codeId'
+import { Route as ITokenRouteImport } from './routes/i/$token'
 import { Route as LeadCrmIndexRouteImport } from './routes/lead-crm/index'
 import { Route as LeadCrmLeadIdRouteImport } from './routes/lead-crm/$leadId'
 import { Route as LeadProfileLeadIdRouteImport } from './routes/lead-profile/$leadId'
@@ -534,6 +535,11 @@ const GoCodeIdRoute = GoCodeIdRouteImport.update({
   path: '/go/$codeId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ITokenRoute = ITokenRouteImport.update({
+  id: '/i/$token',
+  path: '/i/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LeadCrmIndexRoute = LeadCrmIndexRouteImport.update({
   id: '/lead-crm/',
   path: '/lead-crm/',
@@ -841,6 +847,7 @@ export interface FileRoutesByFullPath {
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
+  '/i/$token': typeof ITokenRoute
   '/lead-crm/$leadId': typeof LeadCrmLeadIdRoute
   '/lead-profile/$leadId': typeof LeadProfileLeadIdRoute
   '/oauth/callback': typeof OauthCallbackRoute
@@ -967,6 +974,7 @@ export interface FileRoutesByTo {
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
+  '/i/$token': typeof ITokenRoute
   '/lead-crm/$leadId': typeof LeadCrmLeadIdRoute
   '/lead-profile/$leadId': typeof LeadProfileLeadIdRoute
   '/oauth/callback': typeof OauthCallbackRoute
@@ -1094,6 +1102,7 @@ export interface FileRoutesById {
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
+  '/i/$token': typeof ITokenRoute
   '/lead-crm/$leadId': typeof LeadCrmLeadIdRoute
   '/lead-profile/$leadId': typeof LeadProfileLeadIdRoute
   '/oauth/callback': typeof OauthCallbackRoute
@@ -1222,6 +1231,7 @@ export interface FileRouteTypes {
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
+    | '/i/$token'
     | '/lead-crm/$leadId'
     | '/lead-profile/$leadId'
     | '/oauth/callback'
@@ -1348,6 +1358,7 @@ export interface FileRouteTypes {
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
+    | '/i/$token'
     | '/lead-crm/$leadId'
     | '/lead-profile/$leadId'
     | '/oauth/callback'
@@ -1474,6 +1485,7 @@ export interface FileRouteTypes {
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
+    | '/i/$token'
     | '/lead-crm/$leadId'
     | '/lead-profile/$leadId'
     | '/oauth/callback'
@@ -1601,6 +1613,7 @@ export interface RootRouteChildren {
   DemoTypeRoute: typeof DemoTypeRoute
   DeveloperUserIdRoute: typeof DeveloperUserIdRoute
   GoCodeIdRoute: typeof GoCodeIdRoute
+  ITokenRoute: typeof ITokenRoute
   LeadCrmLeadIdRoute: typeof LeadCrmLeadIdRoute
   LeadProfileLeadIdRoute: typeof LeadProfileLeadIdRoute
   OauthCallbackRoute: typeof OauthCallbackRoute
@@ -2212,6 +2225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GoCodeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/i/$token': {
+      id: '/i/$token'
+      path: '/i/$token'
+      fullPath: '/i/$token'
+      preLoaderRoute: typeof ITokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lead-crm/': {
       id: '/lead-crm/'
       path: '/lead-crm'
@@ -2601,6 +2621,7 @@ const rootRouteChildren: RootRouteChildren = {
   DemoTypeRoute: DemoTypeRoute,
   DeveloperUserIdRoute: DeveloperUserIdRoute,
   GoCodeIdRoute: GoCodeIdRoute,
+  ITokenRoute: ITokenRoute,
   LeadCrmLeadIdRoute: LeadCrmLeadIdRoute,
   LeadProfileLeadIdRoute: LeadProfileLeadIdRoute,
   OauthCallbackRoute: OauthCallbackRoute,

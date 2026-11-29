@@ -41,8 +41,16 @@ describe('broker outreach rules', () => {
     for(const script of [brokerVoiceIntro('דנה','female',2,'',true,true),invitedBrokerDemoCall('דנה','female',2).prompt,shortBrokerDemoCall('דנה','female').prompt])expect(stripHebrewNiqqud(script)).toBe(script);
   });
   it('uses a gendered one-time follow-up with the login link',()=>{
-    expect(brokerFollowupText('דנה','female','https://toraff.co.il/invite?token=abc')).toContain('כדאי שתיכנסי');
-    expect(brokerFollowupText('דני',null,'https://toraff.co.il/invite?token=abc')).toContain('כדאי שתיכנס');
-    expect(brokerFollowupText('דני',null,'https://toraff.co.il/invite?token=abc')).toContain('לא תישלח שוב');
+    expect(brokerFollowupText('דנה','female','https://toraff.co.il/i/token')).toContain('כדאי שתיכנסי');
+    expect(brokerFollowupText('דני',null,'https://toraff.co.il/i/token')).toContain('כדאי שתיכנס');
+    expect(brokerFollowupText('דני',null,'https://toraff.co.il/i/token')).toContain('לא תישלח שוב');
+  });
+  it('keeps the short link in plain text but removes it from a CTA-button body',()=>{
+    const link='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
+    const plain=brokerPostInviteText('דנה','female',2,link);
+    expect(plain).toContain(`כניסה לחשבון בחינם:\n${link}`);
+    expect(plain).not.toContain('?broker=');
+    expect(brokerPostInviteText('דנה','female',2,link,true,false)).not.toContain('https://');
+    expect(brokerFollowupText('דנה','female',link,false)).not.toContain('https://');
   });
 });

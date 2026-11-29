@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sendBrokerVoice, dispatchBrokerDemo } from './brokerOutreach.server';
+import { sendBrokerVoice, dispatchBrokerDemo, sendBrokerFollowup } from './brokerOutreach.server';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
 import { brokerPostInviteText, brokerVoiceIntro, invitedBrokerDemoCall, shortBrokerDemoCall, stripHebrewNiqqud } from './brokerOutreachPolicy';
 
@@ -18,7 +18,7 @@ function client(profilePhone='972500000034') {
     q['update']=(v:Record<string,unknown>)=>{updates.push(v);if(table==='broker_outreach_journeys')Object.assign(journey,v);return q;};
     q['insert']=async(v:Record<string,unknown>)=>{if(table==='broker_outreach_events'&&v['kind']==='initial_reply_accepted')initialEvent=v;return {error:null};};
     q['single']=async()=>({data:table==='profiles'?{full_name:'דנה כהן',gender:'female',email:null,phone:profilePhone}:table==='broker_whatsapp_contacts'?{whatsapp_phone:'972500000034'}:journey,error:null});
-    q['maybeSingle']=async()=>({data:table==='admin_broker_onboarding'?{invitation_link_token:'token'}:table==='broker_outreach_events'?initialEvent:journey,error:null});
+    q['maybeSingle']=async()=>({data:table==='admin_broker_onboarding'?{invitation_link_token:'11111111-1111-4111-8111-111111111111'}:table==='broker_outreach_events'?initialEvent:journey,error:null});
     q['then']=(resolve:(v:unknown)=>void)=>resolve({data:table==='wa_providers'?[{config:{display_phone_number:'972537983832',phone_number_id:'official',access_token:'test',api_version:'v25.0'}}]:null,error:null});
     return q;
   },storage:{from:()=>({upload:async()=>({error:null}),createSignedUrl:async()=>({data:{signedUrl:'https://storage.example/storage/v1/object/sign/ivr-audio/sender/test.mp3'},error:null})})}};
@@ -43,8 +43,11 @@ describe('invited WhatsApp reply → verified login → voice → accepted demo'
     await sendBrokerVoice(admin as never,'broker',{phone:'972500000034',messageId:'inbound-id',text:'שלום'});
     expect(steps).toEqual(['text']);
     const actualText=String(written[0]?.['message']);
-    const actualLink=actualText.match(/https:\/\/[^\s]+/)?.[0]??'';
-    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,actualLink,true));
+    const shortLink='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
+    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,shortLink,true,false));
+    expect(actualText).not.toContain('https://');
+    expect(written[0]?.['cta_url']).toBe(shortLink);
+    expect(written[0]?.['cta_label']).toBe('כניסה לחשבון בחינם');
     expect(actualText).not.toContain('מיד מצרפת');
     journey.first_otp_login_at=new Date().toISOString();
     await sendBrokerVoice(admin as never,'broker');
@@ -86,6 +89,17 @@ describe('invited WhatsApp reply → verified login → voice → accepted demo'
     outbound.mockResolvedValue({conversation_id:'demo-id'});
     expect(await dispatchBrokerDemo(admin as never,'broker')).toEqual({dispatched:true});
     expect(outbound.mock.calls[0]?.[0]?.rawInput.call_role).toBe('broker_invite');
+  });
+
+  it('uses the same short CTA for the one-time follow-up',async()=>{
+    vi.stubEnv('SUPABASE_URL','https://storage.example');vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','test');
+    const link='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
+    const admin={rpc:vi.fn(async(name:string)=>({data:name==='claim_import_invitation_followup'?{phone:'972500000034',full_name:'דנה',gender:'female',created_by:'sender',invitation_link_token:'11111111-1111-4111-8111-111111111111'}:true,error:null}))};
+    let sent:Record<string,unknown>={};
+    vi.stubGlobal('fetch',vi.fn(async(_url:string,init?:RequestInit)=>{sent=JSON.parse(String(init?.body)) as Record<string,unknown>;return Response.json({success:true,message_id:'followup-id'});}));
+    expect(await sendBrokerFollowup(admin as never,'broker')).toEqual({handled:true,sent:true,message_id:'followup-id'});
+    expect(sent['message']).not.toContain('https://');
+    expect(sent['cta_url']).toBe(link);expect(sent['cta_label']).toBe('כניסה לחשבון בחינם');
   });
 
   it('does not send an initial reply or audio to a different personal number',async()=>{

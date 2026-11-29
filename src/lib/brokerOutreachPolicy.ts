@@ -13,15 +13,19 @@ export function brokerPostInviteContext(gender: unknown, firstLoginAt: unknown, 
   return { gender: normalizeRitaGender(gender), hasLoggedIn: typeof firstLoginAt === 'string' && firstLoginAt.length > 0, hasSavedProperties: draftCount > 0, loginPhone: sameLoginPhone ? 'מספר הטלפון הזה' : 'מספר הטלפון הרשום לחשבון' };
 }
 
-export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, loginLink: string, sameLoginPhone = true) {
+export const BROKER_LOGIN_CTA_LABEL = 'כניסה לחשבון בחינם';
+
+export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, loginLink: string, sameLoginPhone = true, includeLoginLink = true) {
   const context = brokerPostInviteContext(gender, null, draftCount, sameLoginPhone);
   const inventory = context.hasSavedProperties ? `חסכתי לך את העבודה החוזרת והמייגעת: חלק מהנכסים שלך כבר הועלו כטיוטות` : 'כבר יצרתי עבורך חשבון כדי לחסוך לך זמן בתחילת העבודה';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n${inventory}, והחשבון שלך כבר מוכן.\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות כדי לראות את כל הנכסים ולקבל גישה מלאה לכלי העבודה:\n${loginLink}`);
+  const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n${inventory}, והחשבון שלך כבר מוכן.\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות כדי לראות את כל הנכסים ולקבל גישה מלאה לכלי העבודה.${link}`);
 }
 
-export function brokerFollowupText(firstName: string, gender: unknown, loginLink: string): string {
+export function brokerFollowupText(firstName: string, gender: unknown, loginLink: string, includeLoginLink = true): string {
   const female = normalizeRitaGender(gender) === 'female';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, ${female ? 'כדאי שתיכנסי' : 'כדאי שתיכנס'} עכשיו: החשבון שלך כבר מוכן, וההרשמה חינם. כדאי לך לראות את הנכסים ולהתחיל לעבוד עם הפרסום האוטומטי, סינון הלידים וההתאמות החכמות. זו הצעה חד פעמית מריטה, והיא לא תישלח שוב.\n${loginLink}`);
+  const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, ${female ? 'כדאי שתיכנסי' : 'כדאי שתיכנס'} עכשיו: החשבון שלך כבר מוכן, וההרשמה חינם. כדאי לך לראות את הנכסים ולהתחיל לעבוד עם הפרסום האוטומטי, סינון הלידים וההתאמות החכמות. זו הצעה חד פעמית מריטה, והיא לא תישלח שוב.${link}`);
 }
 
 export function brokerVoiceIntro(firstName: string, gender: string | null, draftCount: number, _propertyContext = '', sameLoginPhone = true, hasLoggedIn = false): string {

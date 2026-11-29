@@ -1,8 +1,8 @@
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES, IVR_MODEL_ID, IVR_VOICE_SETTINGS } from '../../supabase/functions/_shared/ivrVoices';
-import { invitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
+import { invitationLink, shortInvitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
 import { loadBrokerRitaContext, generateBrokerRitaScript } from './brokerRitaContext.server';
 
 type Admin = (typeof import('@/integrations/supabase/client.server'))['supabaseAdmin'];
@@ -95,6 +95,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
   const {data:onboarding,error:onboardingError}=await admin.from('admin_broker_onboarding').select('invitation_link_token').eq('user_id',brokerId).maybeSingle();
   if(onboardingError)throw onboardingError;
   const loginLink=onboarding?.invitation_link_token?invitationLink(publicSiteOrigin(process.env['PUBLIC_SITE_URL']??''),brokerId,onboarding.invitation_link_token):null;
+  const whatsAppLoginLink=onboarding?.invitation_link_token?shortInvitationLink(publicSiteOrigin(process.env['PUBLIC_SITE_URL']??''),onboarding.invitation_link_token):null;
   const context=await loadBrokerRitaContext(admin,brokerId);
 
   if(inbound&&!emailReply){
@@ -104,10 +105,10 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     if(inbound.phone!==contact?.whatsapp_phone)throw new Error('מספר התשובה אינו תואם למתווך');
     const {data:replyClaim,error:replyError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:inbound.phone,_name:p.full_name??'',_text:inbound.text,_message_id:inbound.messageId,_introduction:true});
     if(replyError||replyClaim!=='claimed')throw new Error('לא ניתן לתבוע את הודעת ההזמנה');
-    if(!loginLink)throw new Error('קישור הכניסה האישי אינו זמין; נדרש תיקון לפני שליחה');
-    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,loginLink,true);
+    if(!loginLink||!whatsAppLoginLink)throw new Error('קישור הכניסה האישי אינו זמין; נדרש תיקון לפני שליחה');
+    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,whatsAppLoginLink,true,false);
     try{
-      const initialId=await officialOutreachSend(admin,j.created_by,{phone_number:inbound.phone,message:reply,visitor_reply_message_id:inbound.messageId});
+      const initialId=await officialOutreachSend(admin,j.created_by,{phone_number:inbound.phone,message:reply,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL,visitor_reply_message_id:inbound.messageId});
       await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:initialId,inbound_message_id:inbound.messageId,body:reply});
       const {error:replySaveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',inbound.messageId).eq('phone',inbound.phone);
       if(replySaveError)throw replySaveError;
@@ -185,10 +186,10 @@ export async function sendBrokerFollowup(admin: Admin, brokerId: string) {
   if(error)throw error;
   const claim=data as unknown as {phone:string;full_name:string|null;gender:string|null;created_by:string;invitation_link_token:string}|null;
   if(!claim)return {handled:false,sent:false};
-  const link=invitationLink(publicSiteOrigin(process.env['PUBLIC_SITE_URL']??''),brokerId,claim.invitation_link_token);
-  const text=brokerFollowupText(claim.full_name??'',claim.gender,link);
+  const link=shortInvitationLink(publicSiteOrigin(process.env['PUBLIC_SITE_URL']??''),claim.invitation_link_token);
+  const text=brokerFollowupText(claim.full_name??'',claim.gender,link,false);
   try{
-    const messageId=await officialOutreachSend(admin,claim.created_by,{phone_number:claim.phone,message:text});
+    const messageId=await officialOutreachSend(admin,claim.created_by,{phone_number:claim.phone,message:text,cta_url:link,cta_label:BROKER_LOGIN_CTA_LABEL});
     await admin.rpc('finish_import_invitation_followup',{_user:brokerId,_message:text,_message_id:messageId,_error:''});
     return {handled:true,sent:true,message_id:messageId};
   }catch(error){

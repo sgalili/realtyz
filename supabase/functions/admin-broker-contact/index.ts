@@ -4,7 +4,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
-import { invitationLink, pendingFirstInvitation, publicSiteOrigin } from '../_shared/importInvitationPolicy.ts';
+import { shortInvitationLink, pendingFirstInvitation, publicSiteOrigin } from '../_shared/importInvitationPolicy.ts';
 import { readAllRows } from '../_shared/readAllRows.ts';
 import { scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 
@@ -86,7 +86,7 @@ Deno.serve(async req => {
       const fastBrokerFollowup = row.channel === 'whatsapp' && platform?.platform_mode === 'brokers_only' && Boolean(onboarding?.imported_license_number);
       if (!onboarding || onboarding.first_login_at || (!fastBrokerFollowup && onboarding.invitation_clicked_at) || auth?.user?.last_sign_in_at || (row.channel === 'email' && (!onboarding.email_consent_at || onboarding.email_unsubscribed_at))) {
         await admin.from('import_invitation_followups').update({ status: 'cancelled' }).eq('user_id', row.user_id);
-      } else items.push({ ...row, message: `${row.message}\n${invitationLink(publicSiteOrigin(), row.user_id, onboarding.invitation_link_token)}`, full_name: profile?.full_name ?? '' });
+      } else items.push({ ...row, message: `${row.message}\n${shortInvitationLink(publicSiteOrigin(), onboarding.invitation_link_token)}`, full_name: profile?.full_name ?? '' });
     }
     return json({ items });
   }

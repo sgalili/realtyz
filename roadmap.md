@@ -1,5 +1,10 @@
 # Roadmap
 
+## Short WhatsApp login links and CTA November 29
+- [ ] Replace long invitation query URLs in outbound WhatsApp with a short redirect that preserves invitation and OTP attribution.
+- [ ] Send a Hebrew CTA URL button on Meta's interactive path and a clean short-link text fallback elsewhere.
+- [ ] Run focused regressions, verify the redirect, deploy the WhatsApp sender and publish https://toraff.co.il without changing the invite/OTP/voice/call rules.
+
 ## Broker invite, timed follow-up and post-login voice November 29
 - [x] Remove niqqud and voice-note teasers; preserve gender-matched broker-only wording and spaced benefit bullets.
 - [x] Send account/access details only after positive interest; send one durable 60-second follow-up only while there is no reply or verified login.

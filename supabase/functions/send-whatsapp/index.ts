@@ -32,6 +32,7 @@ import { appendDisclosure } from "../_shared/compliance.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 import { profileGenderByAddress, personalizeMessage } from '../_shared/personalLanguage.ts';
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
+import { whatsappCtaFallbackText, whatsappCtaPayload } from '../_shared/whatsappCta.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -103,12 +104,17 @@ const BodySchema = z
     visitor_reply_message_id: z.string().min(1).max(250).optional(),
     official_phone_number_id: z.string().regex(/^\d{5,30}$/).optional(),
     audio_url: z.string().url().optional(),
+    cta_url: z.string().url().max(600).refine(value => value.startsWith('https://'), 'CTA URL must use HTTPS').optional(),
+    cta_label: z.string().trim().min(1).max(20).optional(),
   })
   .refine((v) => !!v.lead_id || !!v.phone_number, {
     message: "lead_id or phone_number is required",
   })
   .refine((v) => !!v.message || !!v.body || !!v.template_id || !!v.audio_url, {
     message: "message or template_id is required",
+  })
+  .refine((v) => !!v.cta_url === !!v.cta_label, {
+    message: "cta_url and cta_label are required together",
   });
 
 type StdResponse = {
@@ -431,6 +437,7 @@ async function sendViaWba(
   message: string | null,
   file?: { base64: string; file_name: string; caption?: string; mime_type?: string },
   template?: { id: string; language?: string; components?: unknown[] },
+  cta?: { url: string; label: string },
 ): Promise<StdResponse> {
   const phoneNumberId = String(cfg.phone_number_id ?? "");
   const accessToken = String(cfg.access_token ?? "");
@@ -466,12 +473,7 @@ async function sendViaWba(
           components: template.components ?? [],
         },
       }
-    : {
-        messaging_product: "whatsapp",
-        to: phone,
-        type: "text",
-        text: { body: message ?? "" },
-      };
+    : whatsappCtaPayload(phone, message ?? "", cta);
 
   let textRes: Response;
   let textJson: any = {};
@@ -1097,7 +1099,7 @@ Deno.serve(async (req) => {
       const sent = await sendGreenApiText(
         { instance_id: greenCreds.instance_id, token: greenCreds.token },
         phone,
-        outboundMessage,
+        whatsappCtaFallbackText(outboundMessage, parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined),
       );
       result = {
         success: sent.success,
@@ -1113,6 +1115,7 @@ Deno.serve(async (req) => {
         outboundMessage,
         parsed.data.file,
         template,
+        parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined,
       );
     }
 
