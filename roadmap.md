@@ -5,7 +5,7 @@
 - [x] Immediate text carries the personal access link and grounded saved-draft facts, then login-status-specific Rita audio and a gendered consent-only demo offer. Both email/WhatsApp invitation evidence and saved personal WhatsApp identity remain required; invitation OTP permits this number without changing the saved login phone.
 - [x] 105 focused/regression tests passed across both lifecycle/gender branches, exact phone identity, delivery order, consent and durable deduplication; preview build OK. Four real Rita TTS samples were generated and transcribed through the final demo question. Masculine welcome pronunciation was tightened and reverified with exact IVR settings (17.52 seconds). Live canonical phone prompt, gender/lifecycle locks and Rita voice read back unchanged; prompt override stays disabled.
 - [x] Existing meta-wa-webhook deployed; service-only eligibility updates applied and permissions read back.
-- [ ] Publish to toraff.co.il and verify the production reply endpoint version.
+- [x] Published to https://toraff.co.il; production verified service handoff returned flow_version 3 with handled=false for an unassigned test number, and unsigned handoff returned 401. Existing critical public-chat finding remains unchanged. No broker message or call was sent.
 - [ ] Real recipient delivery/call verification awaits an eligible broker replying and explicitly accepting a call; no unsolicited send or call.
 
 ## Invited broker immediate voice and pre-login demo
