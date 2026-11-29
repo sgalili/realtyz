@@ -5,6 +5,7 @@ import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
 import { FacebookPageSelector } from './FacebookPageSelector';
 import { inventoryToolLocked, showInventoryComingSoon } from '@/lib/inventoryCollection';
+import { WhatsAppSafeUsageGuide } from './WhatsAppSafeUsageGuide';
 
 export const DISTRIBUTION_CHANNELS = [
   { id: 'facebook', label: 'Facebook' },
@@ -41,6 +42,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
             ? 'לפרסום נדרש עמוד פייסבוק מחובר או חשבון ענן פעיל. הפוסטים נכנסים לתור ומתפרסמים בהדרגה לפי המכסה היומית שהוגדרה, כך שמועד הפרסום בפועל עשוי להשתנות.'
             : 'השליחה נעשית רק דרך מספר הוואטסאפ הרשמי ובתבניות מאושרות. ההודעות נכנסות לתור ונשלחות בהדרגה לפי המכסה היומית.'}
         </p>}
+        {channel?.id === 'whatsapp' && <WhatsAppSafeUsageGuide />}
       </div>
       {!channel && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {DISTRIBUTION_CHANNELS.map((item) => {

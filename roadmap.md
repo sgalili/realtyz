@@ -1,5 +1,10 @@
 # Roadmap
 
+## Personal WhatsApp group and Status safeguards November 29
+- [x] Add an accessible Hebrew risk disclosure and safe-usage guide to the WhatsApp campaign flow; verified signed-in in the browser, WhatsApp selection and eight channel-policy tests pass, build OK. Five existing Facebook/Instagram/back-control test failures remain outside this change.
+- [ ] Build personal Green API group/Status sending, durable caps, paced queue/countdown and per-launch acknowledgment: awaiting approval for custom rate limiting because no standard backend primitive exists.
+- [ ] Verify the authenticated group/Status queue without unsolicited sends and publish https://toraff.co.il after safeguard approval and implementation.
+
 ## Short WhatsApp login links and CTA November 29
 - [x] Replace long invitation query URLs in outbound WhatsApp with a short redirect that preserves invitation and OTP attribution.
 - [x] Send a Hebrew CTA URL button on Meta's interactive path and a clean short-link text fallback elsewhere.
