@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startRitaOutboundCall } from './ritaVoiceOutbound.server';
+import { ritaOpeningGreeting } from './ritaVoice';
 
 const LEAD_ID = '00000000-0000-0000-0000-000000000001';
 const PROPERTY_ID = '00000000-0000-0000-0000-000000000002';
 const BROKER_ID = '00000000-0000-0000-0000-000000000003';
 
-function mockClients(brokerAccount = true) {
+function mockClients(brokerAccount = true, gender: string | null = null) {
   const contexts: Array<Record<string, unknown>> = [];
   const admin = { from: (table: string) => {
     const query: Record<string, unknown> = {};
@@ -15,7 +16,7 @@ function mockClients(brokerAccount = true) {
       : table === 'listings'
         ? { id: PROPERTY_ID, property_title: 'דירת גן', city: 'הרצליה', neighborhood: 'המרכז', rooms: 4, asking_price: 2500000, deal_type: 'sale', workspace_owner_id: BROKER_ID }
         : table === 'profiles'
-          ? { full_name: 'דני לוי', broker_byline: null, phone: '972501234567' }
+          ? { full_name: 'דני לוי', broker_byline: null, phone: '972501234567', gender }
           : table === 'white_label_settings'
             ? { agency_name: 'משרד הדוגמה' }
             : null, error: null });
@@ -45,6 +46,24 @@ function mockClients(brokerAccount = true) {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe('Rita outbound context', () => {
+  it.each([
+    {gender:'male',joined:false,expected:'male'},{gender:'female',joined:false,expected:'female'},{gender:null,joined:false,expected:'male'},
+    {gender:'male',joined:true,expected:'male'},{gender:'female',joined:true,expected:'female'},{gender:null,joined:true,expected:'male'},
+  ])('locks provider template and gender $expected with joined=$joined',async({gender,joined,expected})=>{
+    vi.stubEnv('ELEVENLABS_API_KEY','test-key');
+    const request=vi.fn(async(url:string,_init?:RequestInit)=>Response.json(url.endsWith('/user/subscription')?{character_count:0,character_limit:1000,can_extend_character_limit:false}:{success:true,conversation_id:'voice-test'}));
+    vi.stubGlobal('fetch',request);
+    const {admin,userClient}=mockClients(true,gender);
+    const result=await startRitaOutboundCall({admin,userClient,userId:null,service:true,...(joined?{brokerStage:'onboarded_welcome' as const}:{}),rawInput:{workspace_owner_id:BROKER_ID,phone_number:'+972501234567',call_role:'broker_invite',gender:expected==='female'?'male':'female'}});
+    expect(result.dynamic_variables.gender).toBe(expected);
+    expect(result.dynamic_variables.broker_stage).toBe(joined?'onboarded_welcome':'invited');
+    const args=request.mock.calls.find(call=>call[0].endsWith('/outbound-call'));
+    // Capture the provider request through the spy, without depending on marketing copy.
+    const body=JSON.parse(String(args?.[1]?.body));
+    expect(body.conversation_initiation_client_data.dynamic_variables.gender).toBe(expected);
+    expect(body.conversation_initiation_client_data.conversation_config_override.agent.prompt).toBeUndefined();
+    expect(body.conversation_initiation_client_data.conversation_config_override.agent.first_message).toBe(ritaOpeningGreeting(result.dynamic_variables));
+  });
   it('resolves real broker, lead and property facts and sends them to ElevenLabs', async () => {
     vi.stubEnv('ELEVENLABS_API_KEY', 'test-key');
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(_url.endsWith('/user/subscription') ? { character_count: 0, character_limit: 1000, can_extend_character_limit: false } : { success: true, conversation_id: 'conversation-a', callSid: 'call-a' })));

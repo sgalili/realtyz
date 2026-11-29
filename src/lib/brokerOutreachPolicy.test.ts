@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { BROKER_CALL_DELAY_MS, BROKER_DEMO_MAX_SECONDS, canOverrideDemoCall, outreachReply, brokerVoiceIntro } from './brokerOutreachPolicy';
+import { BROKER_CALL_DELAY_MS, BROKER_DEMO_MAX_SECONDS, canOverrideDemoCall, outreachReply, brokerVoiceIntro, brokerPostInviteContext } from './brokerOutreachPolicy';
 import { brokerReplyContext } from '../../supabase/functions/_shared/brokerOutreachReply';
 describe('broker outreach rules', () => {
+  it('defaults an unset broker gender strictly to masculine without inferring from the name',()=>{
+    expect(brokerPostInviteContext(null,null,2).gender).toBe('male');
+    expect(brokerPostInviteContext('unknown',null,2).gender).toBe('male');
+  });
+  it('resolves explicit Hebrew feminine and masculine gender for every invite template',()=>{
+    expect(brokerPostInviteContext('נקבה',null,2).gender).toBe('female');
+    expect(brokerPostInviteContext('זכר',null,2).gender).toBe('male');
+  });
+  it('branches only from saved first-login evidence',()=>{
+    expect(brokerPostInviteContext('female',null,2).hasLoggedIn).toBe(false);
+    expect(brokerPostInviteContext('female','2026-11-29T01:13:00Z',2).hasLoggedIn).toBe(true);
+  });
+  it('claims uploaded inventory only for a positive saved count',()=>{
+    expect(brokerPostInviteContext('male',null,0).hasSavedProperties).toBe(false);
+    expect(brokerPostInviteContext('male',null,2).hasSavedProperties).toBe(true);
+  });
   it('waits exactly 60 seconds after OTP', () => expect(BROKER_CALL_DELAY_MS).toBe(60_000));
   it('bounds the short demo to 90 seconds', () => expect(BROKER_DEMO_MAX_SECONDS).toBe(90));
   it('accepts explicit interest, not an ambiguous reply', () => {

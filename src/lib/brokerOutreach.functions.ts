@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { outreachReply } from './brokerOutreachPolicy';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
+import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 
 const brokerInput=z.object({brokerId:z.string().uuid()});
 export const configureBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({brokerId:z.string().uuid(),enabled:z.boolean(),messageConsent:z.boolean(),callConsent:z.boolean(),note:z.string().max(500)}).parse(input)).handler(async({data,context})=>{
@@ -88,7 +89,8 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     return {handled:true};
   }
   if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id)return {handled:false};
-  const initial=!j.first_otp_login_at&&['not_requested','pending'].includes(j.voice_status);
+  const brokerOnly=await readRitaPlatformMode({rpc:()=>admin.rpc('get_public_platform_settings')})==='brokers_only';
+  const initial=(brokerOnly||!j.first_otp_login_at)&&['not_requested','pending'].includes(j.voice_status);
   const classification=outreachReply(input.text);
   const kind=initial&&classification==='unknown'?'positive':classification;
   if(kind==='unknown')return {handled:false};

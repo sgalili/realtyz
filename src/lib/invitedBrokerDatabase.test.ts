@@ -9,6 +9,8 @@ beforeAll(async()=>{
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE SCHEMA auth; CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS 'SELECT ''service_role''::text';
     CREATE TABLE public.profiles(id uuid,full_name text);
+    CREATE TABLE public.platform_system_settings(id boolean PRIMARY KEY,platform_mode text);
+    INSERT INTO public.platform_system_settings VALUES(true,'brokers_only');
     CREATE TABLE public.admin_broker_onboarding(user_id uuid,created_by uuid,first_login_at timestamptz,invited_at timestamptz,email_invited_at timestamptz,invitation_message_id text,email_message_id text,imported_license_number text);
     CREATE TABLE public.broker_whatsapp_contacts(broker_id uuid,workspace_owner_id uuid,whatsapp_phone text);
     CREATE TABLE public.demo_view_accounts(user_id uuid);
@@ -18,10 +20,10 @@ beforeAll(async()=>{
     CREATE TABLE public.broker_outreach_events(broker_id uuid,workspace_owner_id uuid,event_key text UNIQUE,kind text,detail jsonb DEFAULT '{}',created_at timestamptz DEFAULT now());
     CREATE TABLE public.rita_whatsapp_status_inbox(delivery_id text PRIMARY KEY,payload jsonb,received_at timestamptz DEFAULT now());
     CREATE FUNCTION public.reconcile_rita_whatsapp_statuses() RETURNS integer LANGUAGE sql AS 'SELECT 0';`);
-  for(const name of ['0341_invited_broker_voice_demo','0342_invited_broker_email_entry_evidence','0343_invited_broker_voice_delivery'])await db.exec(readFileSync(`drizzle/migrations/${name}.sql`,'utf8'));
+  for(const name of ['0341_invited_broker_voice_demo','0342_invited_broker_email_entry_evidence','0343_invited_broker_voice_delivery','0344_invited_broker_logged_in_reply','0345_invited_broker_email_whatsapp_handoff'])await db.exec(readFileSync(`drizzle/migrations/${name}.sql`,'utf8'));
 },30000);
 beforeEach(async()=>{
-  await db.exec(`DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox;
+  await db.exec(`UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox;
     INSERT INTO public.broker_whatsapp_contacts VALUES('${broker}','${broker}','972500000034');
     INSERT INTO public.admin_broker_onboarding(user_id,created_by,email_invited_at,email_message_id,imported_license_number) VALUES('${broker}','${broker}',now(),'email-invite','123');`);
 });
@@ -64,9 +66,27 @@ describe('durable invited-broker consent and delivery',()=>{
     await offer();await db.exec(`INSERT INTO public.broker_outreach_events VALUES('${broker}','${broker}','link','login_link_accepted','{"message_id":"link-message","voice_message_id":"voice"}',now())`);
     expect(await consent('972500000034','link-message')).toBe(true);
   });
-  it('does not enroll or call an account that already logged in',async()=>{
+  it('allows a logged-in invited broker in broker-only mode, still requiring post-audio consent',async()=>{
     await db.exec('UPDATE public.admin_broker_onboarding SET first_login_at=now()');
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value")).toMatchObject({broker_id:broker,otp_verified_phone:null});
+    expect(await consent()).toBe(false);
+    await offer();expect(await consent()).toBe(true);
+    expect(await value(`SELECT public.claim_rita_broker_demo('${broker}') AS value`)).toMatchObject({call_phone:'972500000034'});
+  });
+  it('preserves full-marketplace exclusion for already logged-in invitation accounts',async()=>{
+    await db.exec("UPDATE public.platform_system_settings SET platform_mode='full_marketplace'; UPDATE public.admin_broker_onboarding SET first_login_at=now()");
     expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value")).toBeNull();
+  });
+  it('hands an untouched email journey to its exact saved personal WhatsApp reply',async()=>{
+    await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");
+    await db.exec("UPDATE public.broker_outreach_journeys SET outreach_channel='email'");
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','wa-reply') AS value")).toMatchObject({outreach_channel:'whatsapp',outreach_message_id:'email-invite'});
+  });
+  it('never restarts a voice that was already sent or an opted-out email journey',async()=>{
+    await offer();await db.exec("UPDATE public.broker_outreach_journeys SET outreach_channel='email'");
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','wa-reply') AS value")).toMatchObject({outreach_channel:'email',voice_status:'accepted'});
+    await db.exec('UPDATE public.broker_outreach_journeys SET opted_out_at=now()');
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','another-reply') AS value")).toBeNull();
   });
   it('reconciles an early callback once the voice message id is saved',async()=>{
     await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");

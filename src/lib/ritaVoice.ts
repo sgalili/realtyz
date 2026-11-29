@@ -169,7 +169,7 @@ export function ritaOpeningGreeting(variables: RitaDynamicVariables): string {
   const agency = variables.agency_name.replace(/\bTORAFF?\b/gi, 'טוֹרָאף');
   const office = agency === 'טוֹרָאף' ? `המשרד ${yours}` : `משרד ${agency}`;
   const frame = ritaOpeningFrame(variables);
-  if (frame === 'broker_invite') return `${hello} אני ריטה מטוֹרָאף, ואני מתקשרת לשיחת ההדגמה הקצרה שביקשת בעקבות ההזמנה. אפשר להיכנס עם מספר הטלפון הרשום וקוד אימות ולהתחיל לעבוד עכשיו. אפשר להתחיל?`;
+  if (frame === 'broker_invite') return `${hello} אני ריטה מטוֹרָאף, ואני מתקשרת לשיחת ההדגמה הקצרה ${variables.gender === 'female' ? 'שֶׁבִּקַּשְׁתְּ' : 'שֶׁבִּקַּשְׁתָּ'} בעקבות ההזמנה. ${variables.gender === 'female' ? 'היכנסי' : 'היכנס'} עם מספר הטלפון הרשום וקוד אימות כדי להתחיל לעבוד עכשיו. אפשר להתחיל?`;
   if (frame === 'broker_onboarded') return `${hello} אני ריטה מטוֹרָאף, העוזרת הדיגיטלית ${yours}, ואני מתקשרת להיכרות ממוקדת של כדקה בעקבות הצטרפות ${office} לפלטפורמה. ${variables.gender === 'female' ? 'ברוכה הבאה' : 'ברוך הבא'} לטוֹרָאף! אני זמינה ${forYou} גם בתפריט הצדדי באפליקציה. אפשר להתחיל?`;
   if (frame === 'broker_support') return `${hello} אני ריטה מטוֹרָאף, העוזרת הדיגיטלית של ${office}, ואני כאן לעזור עם הנכסים בשיווק, הלידים או מרחב העבודה ${yours}. במה נתמקד היום?`;
   const property = 'title' in variables.property_context ? variables.property_context.title : '';

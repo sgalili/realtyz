@@ -1,5 +1,13 @@
 # Roadmap
 
+## Gender-matched broker-only post-invite flow November 29
+- [x] Match saved gender across text/audio/call scripts, strictly male when unknown.
+- [x] Immediate text carries the personal access link and grounded saved-draft facts, then login-status-specific Rita audio and a gendered consent-only demo offer. Both email/WhatsApp invitation evidence and saved personal WhatsApp identity remain required; invitation OTP permits this number without changing the saved login phone.
+- [x] 105 focused/regression tests passed across both lifecycle/gender branches, exact phone identity, delivery order, consent and durable deduplication; preview build OK. Four real Rita TTS samples were generated and transcribed through the final demo question. Masculine welcome pronunciation was tightened and reverified with exact IVR settings (17.52 seconds). Live canonical phone prompt, gender/lifecycle locks and Rita voice read back unchanged; prompt override stays disabled.
+- [x] Existing meta-wa-webhook deployed; service-only eligibility updates applied and permissions read back.
+- [ ] Publish to toraff.co.il and verify the production reply endpoint version.
+- [ ] Real recipient delivery/call verification awaits an eligible broker replying and explicitly accepting a call; no unsolicited send or call.
+
 ## Invited broker immediate voice and pre-login demo
 - [x] Initial text precedes grounded Rita audio; saved invitation/personal-WhatsApp identity enrolls the existing outreach journey, with claims preventing duplicates and stored delivery callbacks preserving real outcomes.
 - [x] Explicit post-audio consent selects the dedicated pre-login call frame; first login never re-arms that call, and OTP/login/roles remain unchanged. Joining is free, without promising unlimited paid usage.

@@ -2409,6 +2409,20 @@
       "when": 1795911602265,
       "tag": "0343_invited_broker_voice_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 344,
+      "version": "7",
+      "when": 1795914882614,
+      "tag": "0344_invited_broker_logged_in_reply",
+      "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1795914961858,
+      "tag": "0345_invited_broker_email_whatsapp_handoff",
+      "breakpoints": true
     }
   ]
 }

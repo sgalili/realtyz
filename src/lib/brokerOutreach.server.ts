@@ -1,7 +1,5 @@
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
-import { brokerIntroduction } from '../../supabase/functions/_shared/ritaBrokerMessaging';
-import { normalizeRitaPhone } from './ritaVoice';
 import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES, IVR_MODEL_ID, IVR_VOICE_SETTINGS } from '../../supabase/functions/_shared/ivrVoices';
 import { invitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
@@ -36,7 +34,7 @@ export async function dispatchBrokerDemo(admin: Admin, brokerId: string) {
     const context = await loadBrokerRitaContext(admin, brokerId);
     const dueAt = typeof claimed['call_due_at'] === 'string' ? Date.parse(claimed['call_due_at']) : NaN;
     if (!Number.isFinite(dueAt) || Date.now() > dueAt + 90_000) throw new Error('חלון השיחה חלף בטעינת ההקשר; נדרש אישור חדש');
-    const stage = invitedBrokerCallStage(claimed['first_otp_login_at']);
+    const stage = context.hasLoggedIn ? 'onboarded_welcome' : invitedBrokerCallStage(claimed['first_otp_login_at']);
     const script = stage === 'invited' ? invitedBrokerDemoCall(context.firstName, context.gender, context.draftCount) : shortBrokerDemoCall(context.firstName, context.gender);
     const { startRitaOutboundCall } = await import('./ritaVoiceOutbound.server');
     const result = await startRitaOutboundCall({ admin, userClient: admin, userId: null, service: true, ...(stage === 'onboarded_welcome' ? { brokerStage: stage } : {}), rawInput: {
@@ -95,18 +93,23 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
   const {data:p,error:pe}=await admin.from('profiles').select('full_name,gender,email,phone').eq('id',brokerId).single();
   if(ce||pe)throw ce??pe;
   // The login link is sent only now, after the broker replied positively to the first contact.
-  const {data:onboarding}=await admin.from('admin_broker_onboarding').select('invitation_link_token').eq('user_id',brokerId).maybeSingle();
+  const {data:onboarding,error:onboardingError}=await admin.from('admin_broker_onboarding').select('invitation_link_token').eq('user_id',brokerId).maybeSingle();
+  if(onboardingError)throw onboardingError;
   const loginLink=onboarding?.invitation_link_token?invitationLink(publicSiteOrigin(process.env['PUBLIC_SITE_URL']??''),brokerId,onboarding.invitation_link_token):null;
   const {data:claim,error:claimError}=await admin.from('broker_outreach_journeys').update({voice_status:'generating'}).eq('broker_id',brokerId).eq('voice_status','pending').is('opted_out_at',null).select('broker_id').maybeSingle();
   if(claimError)throw claimError;if(!claim)return;
   try {
+    let initialReplyId:string|null=null;
     const context=await loadBrokerRitaContext(admin,brokerId);
     if(inbound && !emailReply){
       if(inbound.phone!==contact?.whatsapp_phone)throw new Error('מספר התשובה אינו תואם למתווך');
       const {data:replyClaim,error:replyError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:inbound.phone,_name:p.full_name??'',_text:inbound.text,_message_id:inbound.messageId,_introduction:true});
       if(replyError||replyClaim!=='claimed')throw new Error('לא ניתן לתבוע את הודעת ההזמנה');
-      const reply=brokerIntroduction(context.firstName).replace('לשלוח לך קישור כניסה?','מצרפת מיד הסבר קולי קצר.');
+      if(!loginLink)throw new Error('קישור הכניסה האישי אינו זמין; נדרש תיקון לפני שליחה');
+      // Personal invitation login verifies this exact saved WhatsApp via OTP without changing Auth phone.
+      const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,loginLink,true);
       const initialId=await officialOutreachSend(admin,j.created_by,{phone_number:inbound.phone,message:reply,visitor_reply_message_id:inbound.messageId});
+      initialReplyId=initialId;
       await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:initialId,inbound_message_id:inbound.messageId});
       const {error:replySaveError}=await admin.from('visitor_whatsapp_messages').update({reply}).eq('message_id',inbound.messageId).eq('phone',inbound.phone);
       if(replySaveError)throw replySaveError;
@@ -116,7 +119,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     if(emailReply){
       const aiKey=process.env['LOVABLE_API_KEY'];if(!aiKey)throw new Error('מנוע הנוסח של ריטה אינו זמין');
       text=await generateBrokerRitaScript(context,aiKey);
-    }else text=brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,normalizeRitaPhone(p.phone)===contact?.whatsapp_phone);
+    }else text=brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,true,context.hasLoggedIn);
     const response=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text,model_id:IVR_MODEL_ID,voice_settings:IVR_VOICE_SETTINGS}),signal:AbortSignal.timeout(30_000)});
     if(!response.ok){const body=await response.text();console.error('[broker-outreach-voice]',response.status,body.slice(0,2000));throw new Error(`ElevenLabs דחה יצירת הקלטה (${response.status})`);}
     const reader=response.body?.getReader();if(!reader)throw new Error('הספק לא החזיר הקלטה');
@@ -143,8 +146,9 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       messageId=await officialOutreachSend(admin,j.created_by,{phone_number:contact.whatsapp_phone,audio_url:signed.signedUrl});
       // Save the offer before sending the link: a quick reply can arrive immediately.
       const {error:offerError}=await admin.from('broker_outreach_journeys').update({voice_status:'accepted',voice_message_id:messageId,last_error:null}).eq('broker_id',brokerId);if(offerError)throw offerError;
+      if(initialReplyId)await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:initialReplyId,voice_message_id:messageId});
       if(loginLink){try{
-        const linkId=await officialOutreachSend(admin,j.created_by,{phone_number:contact.whatsapp_phone,message:`כאן אפשר להיכנס לחשבון האישי שלך ב-TORAFF:\n${loginLink}\n\nאם מתאימה לך שיחת הדגמה קצרה מריטה, אפשר להשיב ״כן״.\nלהסרה מהודעות המשך אפשר להשיב ״הסרה״.`,...(inbound?{visitor_reply_message_id:inbound.messageId}:{})});
+        const linkId=await officialOutreachSend(admin,j.created_by,{phone_number:contact.whatsapp_phone,message:`${context.gender==='female'?'תִּרְצִי':'תִּרְצֶה'} שאתקשר ${context.gender==='female'?'לָךְ':'לְךָ'} בטלפון לשיחת הדגמה קצרה איתי?\n${context.gender==='female'?'השיבי':'השב'} ״כן״ לאישור השיחה.\nקישור הכניסה לחשבון ${context.gender==='female'?'שֶׁלָּךְ':'שֶׁלְּךָ'}:\n${loginLink}\nלהסרה מהודעות המשך אפשר להשיב ״הסרה״.`,...(inbound?{visitor_reply_message_id:inbound.messageId}:{})});
         await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkId,voice_message_id:messageId});
       }catch(linkError){console.error('[broker-outreach-link]',linkError instanceof Error?linkError.message:linkError);}}
     }

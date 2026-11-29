@@ -2,6 +2,7 @@ import { buildRitaOutreachPrompt, RITA_OFFICIAL_WA } from '../../supabase/functi
 import type { Database } from '@/integrations/supabase/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { brokerVoiceIntro } from './brokerOutreachPolicy';
+import { normalizeRitaGender } from './ritaVoice';
 import { createOpenAI } from '@ai-sdk/openai';
 import { Output, streamText } from 'ai';
 import { z } from 'zod';
@@ -10,23 +11,25 @@ import { createLovableAiGatewayRunIdFetch } from './ritaGatewayRunId.server';
 type Admin = SupabaseClient<Database>;
 export async function loadBrokerRitaContext(admin: Admin, brokerId: string) {
   // No active-workspace resolution, private KB or another broker's persona: this is platform Rita.
-  const [profile, property, inventory, brain] = await Promise.all([
+  const [profile, property, inventory, brain, onboarding] = await Promise.all([
     admin.from('profiles').select('full_name,gender').eq('id',brokerId).single(),
     admin.from('listings').select('address,city,property_title').eq('workspace_owner_id',brokerId).eq('is_published',false).order('created_at',{ascending:false}).limit(1).maybeSingle(),
     admin.from('listings').select('id',{count:'exact',head:true}).eq('workspace_owner_id',brokerId).eq('is_published',false),
     admin.from('global_ai_documents').select('raw_text').order('created_at',{ascending:true}).limit(40),
+    admin.from('admin_broker_onboarding').select('first_login_at').eq('user_id',brokerId).maybeSingle(),
   ]);
-  for(const result of [profile,property,inventory,brain])if(result.error)throw result.error;
+  for(const result of [profile,property,inventory,brain,onboarding])if(result.error)throw result.error;
   if(!profile.data)throw new Error('פרופיל המתווך אינו זמין');
   const firstName=profile.data.full_name?.trim().split(/\s+/)[0]??'';
-  const gender=profile.data.gender;
+  const gender=normalizeRitaGender(profile.data.gender);
+  const hasLoggedIn=!!onboarding.data?.first_login_at;
   const street=property.data?.address?.replace(/\d+/g,'').replace(/\s+/g,' ').trim()??'';
   const city=property.data?.city?.trim()??'';
   const propertyContext=[street,city].filter(Boolean).join(', ');
   const globalBrain=(brain.data??[]).map(row=>row.raw_text.slice(0,4000)).join('\n\n').slice(0,20000);
   const system=buildRitaOutreachPrompt(globalBrain);
-  const facts=JSON.stringify({firstName,gender:gender==='male'?'גבר':gender==='female'?'אישה':'לא ידוע, ניסוח ניטרלי',propertyContext,draftCount:inventory.count??0,summary:'TORAFF מרכזת נכסים, פניות, משימות, חתימות וקמפיינים',support:`תמיכה ישירה מריטה בוואטסאפ הרשמי ${RITA_OFFICIAL_WA}`,publication:'נכסים אינם מתפרסמים ללא אישור'});
-  return {firstName,gender,propertyContext,draftCount:inventory.count??0,system,facts};
+  const facts=JSON.stringify({firstName,gender:gender==='female'?'נקבה':'זכר',hasLoggedIn,propertyContext,draftCount:inventory.count??0,summary:'TORAFF מרכזת נכסים, פניות, משימות, חתימות וקמפיינים',support:`תמיכה ישירה מריטה בוואטסאפ הרשמי ${RITA_OFFICIAL_WA}`,publication:'נכסים אינם מתפרסמים ללא אישור'});
+  return {firstName,gender,hasLoggedIn,propertyContext,draftCount:inventory.count??0,system,facts};
 }
 
 /** ElevenLabs narrates text; Rita's brain/persona must shape that text before TTS. */
