@@ -20,6 +20,7 @@ import { alertImportBalance } from '../_shared/importBalanceAlert.ts';
 const schema = z.discriminatedUnion('action', [
   z.object({action:z.literal('start'),target_brokers:z.number().int().min(1).max(100),min_listings:z.number().int().min(1).max(10),max_listings:z.number().int().min(1).max(50)}).strict(),
   z.object({action:z.literal('start_urls'),urls:z.array(z.string().max(500)).min(1).max(100),max_listings:z.number().int().min(1).max(50).optional(),expected_projects:z.number().int().min(1).max(100).optional(),max_projects:z.number().int().min(1).max(100).optional()}).strict(),
+  z.object({action:z.literal('start_target_broker'),user_id:z.string().uuid(),url:z.string().max(500).optional(),max_listings:z.number().int().min(1).max(50)}).strict(),
   z.object({action:z.literal('start_auto_developers'),target_developers:z.number().int().min(1).max(100),max_projects:z.number().int().min(1).max(100)}).strict(),
   z.object({action:z.enum(['pause','resume','reset_cooldown','step']),job_id:z.string().uuid()}).strict(),
 ]);
@@ -74,6 +75,28 @@ Deno.serve(async req => {
       const {data,error}=await admin.rpc('start_fresh_broker_import_job',{_actor:caller.userId,_target:input.target_developers,_min:1,_max:10,_checkpoint:checkpoint});
       if(error){ const busy=await activeJobFor(admin,caller.userId,error); if(busy) return json({job_id:busy,attached:true,already_running:true}); throw new Error(error.code==='23505'?'כבר קיים ייבוא פעיל':error.message); }
       return json({job_id:data,accepted:input.target_developers,developers:input.target_developers,automatic:true});
+    }
+    if(input.action==='start_target_broker') {
+      if(caller.kind!=='user') return json({error:'forbidden'},403);
+      // Imports into one existing pending broker account; Yad2 has no license search, so the source page comes from the given URL or earlier scans of this exact account/license.
+      const [{data:onb,error:oe},{data:prof,error:pe}]=await Promise.all([admin.from('admin_broker_onboarding').select('user_id,imported_license_number').eq('user_id',input.user_id).maybeSingle(),admin.from('profiles').select('broker_license_number').eq('id',input.user_id).maybeSingle()]);
+      if(oe||pe) throw oe??pe; if(!onb) return json({error:'החשבון אינו ברשימת הממתינים'},404);
+      const license=String(prof?.broker_license_number??onb.imported_license_number??'').trim()||null;
+      let url=input.url?agencyUrl(input.url.trim()):null;
+      if(input.url&&!url) return json({error:'הקישור אינו עמוד משרד/מתווך תקין ביד2'},400);
+      if(!url){
+        for(const probe of [{brokerResults:[{broker_id:input.user_id}]},...(license?[{brokerResults:[{license_number:license}]},{brokers:[{license_number:license}]}]:[])]){
+          const {data,error}=await admin.from('broker_import_jobs').select('checkpoint').contains('checkpoint',probe).order('created_at',{ascending:false}).limit(1);if(error)throw error;
+          const key=Object.keys(probe)[0];const rows=((data?.[0]?.checkpoint as Record<string,any>)?.[key]??[]) as Record<string,any>[];
+          const hit=rows.find(r=>r.broker_id===input.user_id||(license&&String(r.license_number??'').trim()===license));
+          const candidate=hit?agencyUrl(String(hit.source_url??hit.listing_urls?.[0]??'')):null;if(candidate){url=candidate;break;}
+        }
+      }
+      if(!url) return json({needs_url:true,license_searched:Boolean(license)});
+      const checkpoint={...freshImportCheckpoint(),execution:'external',requestType:'brokers',source:'urls',phase:'enriching',enrichUrls:[url],developerUrls:[],developerIndex:0,developerResults:[],totalBrokerUrls:1,totalDeveloperUrls:0,enriched:0,invalidUrls:0,targetBroker:{user_id:input.user_id,license}};
+      const {data,error}=await admin.rpc('start_fresh_broker_import_job',{_actor:caller.userId,_target:1,_min:1,_max:input.max_listings,_checkpoint:checkpoint});
+      if(error){ if(error.code==='23505'||await activeJobFor(admin,caller.userId,error)) return json({busy:true}); throw new Error(error.message); }
+      return json({job_id:data,url});
     }
     if(input.action==='start_urls') {
       if(caller.kind!=='user') return json({error:'forbidden'},403);

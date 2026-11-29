@@ -42,6 +42,8 @@ export async function commitExternalEntity(admin: Admin, job: any, body: any) {
     const url = body.kind === 'developer' ? developerImportUrl(body.url) : agencyUrl(body.url);
     if (!url) throw new Error('invalid_source_url');
     const own=(c.externalPendingDeveloper?.source_url===url?c.externalPendingDeveloper:null)||(c.developerResults??[]).find((r:any)=>r.source_url===url)||(c.brokerResults??[]).find((r:any)=>r.source_url===url);
+    // A targeted import fills the chosen existing account, so its own license is expected to be known.
+    if (c.targetBroker?.user_id && body.kind !== 'developer') return { ok: true, known: false };
     return { ok: true, known: own ? false : await knownExternalEntity(admin, body.kind, url, body.license) };
   }
   if (body.action === 'broker') {
@@ -60,6 +62,15 @@ export async function commitExternalEntity(admin: Admin, job: any, body: any) {
     if (!b) return { ok: true, skipped: true, reason: 'missing_identity_or_below_minimum' };
     const prior = (c.brokerResults ?? []).find((r: any) => r.source_url === url);
     if (prior) return { ok: true, broker: { ...b, broker_id: prior.broker_id }, replay: true };
+    const target = c.targetBroker as { user_id: string; license: string | null } | undefined;
+    if (target?.user_id) {
+      // Never attach another person's page: a page license must equal the account license when both exist.
+      if (target.license && b.license_number && String(b.license_number).trim() !== target.license) return { ok: true, skipped: true, reason: 'license_mismatch' };
+      const results = [...(c.brokerResults ?? []), { broker_id: target.user_id, full_name: b.full_name, office_name: b.office_name, source_url: url, license_number: b.license_number, listing_urls: b.listing_urls }];
+      const { error } = await admin.from('broker_import_jobs').update({ checkpoint: { ...c, brokerResults: results, brokerId: target.user_id }, updated_at: new Date().toISOString() }).eq('id', job.id).eq('lease_token', job.lease_token);
+      if (error) throw error;
+      return { ok: true, broker: { ...b, broker_id: target.user_id }, brokerResults: results };
+    }
     if (await knownExternalEntity(admin, 'broker', url, b.license_number)) return { ok: true, skipped: true, reason: 'already_imported' };
     const created = await internalImportCall('super-admin-create-user', { full_name: b.full_name, ...(b.phone ? { phone_e164: b.phone } : {}), broker_license_number: b.license_number, approve_broker: false, import_job_id: job.id, import_source_url: url, user_type: 'broker', initial_balance_agorot: 2500 });
     if (!created.user_id) throw new Error('account_not_saved');

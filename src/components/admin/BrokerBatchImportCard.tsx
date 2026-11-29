@@ -42,12 +42,12 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
   const [mode, setMode] = useState<'brokers' | 'developers'>('brokers');
   const [autoDiscovery, setAutoDiscovery] = useState(true);
   const [targetDevelopers, setTargetDevelopers] = useState(5);
-  const [target, setTarget] = useState(10);
-  const [min, setMin] = useState(3);
-  const [max, setMax] = useState(10);
+  const [target, setTarget] = useState(100);
+  const [min, setMin] = useState(1);
+  const [max, setMax] = useState(5);
   const [links, setLinksState] = useState(() => { try { return localStorage.getItem(LINKS_KEY) ?? ''; } catch { return ''; } });
   const setLinks = (value: string) => { setLinksState(value); try { value ? localStorage.setItem(LINKS_KEY, value) : localStorage.removeItem(LINKS_KEY); } catch { /* storage unavailable */ } };
-  const [linkLimit, setLinkLimitState] = useState(() => { const n = Number((() => { try { return localStorage.getItem(LIMIT_KEY); } catch { return null; } })()); return n >= 1 && n <= 50 ? n : 10; });
+  const [linkLimit, setLinkLimitState] = useState(() => { const n = Number((() => { try { return localStorage.getItem(LIMIT_KEY); } catch { return null; } })()); return n >= 1 && n <= 50 ? n : 5; });
   const setLinkLimit = (value: number) => { setLinkLimitState(value); try { localStorage.setItem(LIMIT_KEY, String(value)); } catch { /* storage unavailable */ } };
   const [expectedProjects, setExpectedProjectsState] = useState(() => { const n = Number((() => { try { return localStorage.getItem(EXPECTED_PROJECTS_KEY); } catch { return null; } })()); return n >= 1 && n <= 100 ? n : 1; });
   const setExpectedProjects = (value: number) => { setExpectedProjectsState(value); try { localStorage.setItem(EXPECTED_PROJECTS_KEY, String(value)); } catch { /* storage unavailable */ } };
@@ -190,7 +190,7 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
   useEffect(() => {
     const openNewImport = () => {
       if (busy || (autonomousDeveloper && current?.status === 'running')) return;
-      setError(''); setTarget(10); setMin(3); setMax(10); setOpen(true);
+      setError(''); setTarget(100); setMin(1); setMax(5); setOpen(true);
     };
     window.addEventListener('admin-broker-import:new', openNewImport);
     return () => window.removeEventListener('admin-broker-import:new', openNewImport);
@@ -203,7 +203,7 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
   const automaticallyRecovering = current?.status === 'paused' && checkpoint?.autoContinue === true && checkpoint.pauseReason !== 'user';
   const canToggle = Boolean(current && !automaticallyRecovering && (current.status === 'running' || (current.status === 'paused' && checkpoint?.pauseReason === 'user')));
   const stopControl = canToggle ? <Button variant="ghost" size="icon" className="h-12 w-12 shrink-0 border-0 bg-transparent shadow-none" aria-label={automaticallyRecovering ? 'המשך אוטומטי' : current?.status === 'running' ? 'עצירה' : 'המשך'} title={automaticallyRecovering ? 'המשך אוטומטי' : current?.status === 'running' ? 'עצירה' : 'המשך'} disabled={!canToggle || busy || (checkpoint?.waitReason === 'rate_limit' && waitSeconds > 0 && current?.status !== 'running')} onClick={() => void action(current?.status === 'running' ? 'pause' : 'resume')}>{automaticallyRecovering ? <Loader2 className="!h-7 !w-7 animate-spin" /> : current?.status === 'running' ? <Pause className="!h-7 !w-7" /> : <Play className="!h-7 !w-7" />}</Button> : null;
-  const importButton = <Button variant="ghost" size="icon" className="h-12 w-12 shrink-0 border-0 bg-transparent shadow-none" aria-label="איתור וייבוא" title="איתור וייבוא" onClick={() => { setError(''); setTarget(10); setMin(3); setMax(10); setOpen(true); }}><ScanSearch className="!h-7 !w-7" /></Button>;
+  const importButton = <Button variant="ghost" size="icon" className="h-12 w-12 shrink-0 border-0 bg-transparent shadow-none" aria-label="איתור וייבוא" title="איתור וייבוא" onClick={() => { setError(''); setTarget(100); setMin(1); setMax(5); setOpen(true); }}><ScanSearch className="!h-7 !w-7" /></Button>;
   const repeatButton = <Button type="button" variant="ghost" size="icon" className={`h-10 w-10 shrink-0 border-0 bg-transparent shadow-none hover:bg-transparent ${repeatEnabled ? 'text-foreground' : 'text-muted-foreground'}`} aria-label={repeatEnabled ? 'חזרתיות פעילה' : 'חזרתיות כבויה'} title={repeatEnabled ? 'חזרתיות פעילה' : 'חזרתיות כבויה'} aria-pressed={repeatEnabled} disabled={repeatBusy || !gate.enabled} onClick={() => setRepeatConfirm(true)}>{repeatBusy ? <Loader2 className="!h-6 !w-6 animate-spin" /> : <Repeat2 className="!h-6 !w-6" />}</Button>;
   const repeatDialog = <AlertDialog open={repeatConfirm} onOpenChange={setRepeatConfirm}><AlertDialogContent dir="rtl" className="text-right">
     <AlertDialogHeader><AlertDialogTitle className="text-right">{repeatEnabled ? 'לכבות חזרתיות?' : 'להפעיל חזרתיות?'}</AlertDialogTitle>
