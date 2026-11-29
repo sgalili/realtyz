@@ -4,3 +4,8 @@ export function outreachReply(text: string): 'positive' | 'opt_out' | 'unknown' 
   if(/^(כן|מעוניין|מעוניינת|אשמח לשמוע|שלחי פרטים|שלחו פרטים|נשמע מעניין)$/i.test(value))return 'positive';
   return 'unknown';
 }
+
+/** A known sender's opt-out applies even when they quote the access link. */
+export function brokerReplyContext(text: string, replyTo: string | null): string | null {
+  return outreachReply(text) === 'opt_out' ? null : replyTo;
+}
