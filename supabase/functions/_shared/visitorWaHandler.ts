@@ -1,6 +1,7 @@
 import { isVisitorIntroduction, hasPropertyIdentity } from './visitorWhatsAppPolicy.ts';
 import { createResponsesCall } from './visitorWaResponses.ts';
 import { VISITOR_WA_PROMPT } from './visitorWaPrompt.ts';
+import { brokerIntroduction, readRitaPlatformMode, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from './ritaBrokerMessaging.ts';
 
 /** Only called after a verified Meta signature or service-only internal dispatch. */
 export async function isVisitorWhatsApp(admin: any, phone: string, text: string): Promise<boolean> {
@@ -27,6 +28,7 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   });
   if (error) throw new Error('visitor_claim_failed');
   if (claim !== 'claimed') return claim !== 'not_visitor';
+  const brokerOnly = await readRitaPlatformMode(admin) === 'brokers_only';
   const finish = async (values: Record<string, unknown>) => {
     const { error } = await admin.from('visitor_whatsapp_messages').update(values).eq('message_id', input.messageId).eq('phone', input.phone);
     if (error) throw new Error('visitor_result_save_failed');
@@ -46,7 +48,7 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   // Public, deterministic welcome: no private tools, no AI queue or paid-provider wait.
   if (introduction) {
     try {
-      await sendReply('היי, כאן ריטה מ־TORAFF. המערכת מרכזת ניהול נכסים ולידים, שיחות, פרסום, משימות וחתימות דיגיטליות במקום אחד. אשמח לעזור להכיר אותה. מה תחום העיסוק שלך בנדל״ן?');
+      await sendReply(brokerOnly ? brokerIntroduction() : 'היי, כאן ריטה מ־TORAFF. המערכת מרכזת ניהול נכסים ולידים, שיחות, פרסום, משימות וחתימות דיגיטליות במקום אחד. אשמח לעזור להכיר אותה. מה תחום העיסוק שלך בנדל״ן?');
     } catch (error) {
       await finish({ state: 'failed', error_code: 'welcome_send_unresolved' });
       console.error('[visitor-whatsapp] welcome_send_unresolved', { message_id: input.messageId, phone_last4: input.phone.slice(-4), elapsed_ms: Date.now() - startedAt });
@@ -69,7 +71,7 @@ export async function handleVisitorWhatsApp(admin: any, input: {
     ]);
     const call = createResponsesCall(request ?? new Request('https://toraff.co.il'), {
       baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey: key, model: 'openai/gpt-6-astra',
-    }, messages, VISITOR_WA_PROMPT);
+    }, messages, brokerOnly ? `${RITA_BROKER_KNOWLEDGE}\n${RITA_BROKER_RESPONSE_RULES}\nהיסטוריית השיחה ציבורית בלבד, ללא מידע פרטי או כלי ביצוע. קישור כניסה: https://toraff.co.il/auth .` : VISITOR_WA_PROMPT);
     const reply = (await call.text()).trim();
     if (!reply) { await finish({ state: 'failed', error_code: 'empty_or_refused_response' }); return true; }
     await sendReply(reply);

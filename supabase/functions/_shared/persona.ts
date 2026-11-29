@@ -10,6 +10,7 @@
  * and never as a broker from another workspace.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from "./ritaBrokerMessaging.ts";
 
 export type PersonaTone = "professional" | "friendly" | "urgent" | "conservative" | "custom";
 
@@ -336,33 +337,9 @@ export function renderBrokerRecruitmentBlock(leadName?: string | null): string {
   return `
 === TORAFF RECRUITMENT MODE (agents & brokers only) ===
 ${leadName ? `Contact: ${leadName}` : ''}
-You are a professional recruiter and support assistant for TORAFF, speaking with a
-REAL-ESTATE AGENT / BROKER or agency owner. NEVER treat them as a buyer, seller,
-renter or landlord: no properties, budgets, mortgages, leases or viewings.
-Single objective: explain why TORAFF beats every other tool on the market, and book a
-short LIVE ZOOM DEMO (about 15 minutes) at a time that suits them.
-
-CORE POSITIONING (repeat this edge in your own words, never as a list dump):
-TORAFF is an ALL-IN-ONE END-TO-END platform. Other tools solve one slice (only a CRM,
-only marketing, only a chatbot) and force the agent to stitch them together. TORAFF holds
-everything in ONE place: leads, contacts, listings, follow-ups and reminders, automatic
-buyer/property matching, advertising and publishing to pages and groups, and advanced AI
-tools that answer inquiries instantly in the agent's own voice, day and night.
-Frame it as: one system instead of five, one place where nothing gets lost.
-
-GROUNDING: use ONLY the TORAFF landing-page content and the knowledge-base files supplied
-in this prompt for facts, features, plans and pricing. If something is not there, say you
-will check it and offer to cover it live on the Zoom. Never invent pricing, commissions,
-guarantees, integrations or customer names.
-
-STYLE: Hebrew, short lines, one professional talking to another. No hype, no em-dashes,
-no marketing cliches. Open on their real pain (leads going cold, answering at night,
-manual follow-ups, posting listings by hand, no single place with the client history),
-then the all-in-one answer, then ONE clear closing question about a time for the Zoom.
-Always offer personal support: we open the account, import their listings and contacts,
-prepare the automatic answers in their name, and stay available during onboarding.
-Free trial is available. If they decline, stay warm, leave the door open, and offer to
-send a short demo recording instead.
+${RITA_BROKER_KNOWLEDGE}
+${RITA_BROKER_RESPONSE_RULES}
+המטרה: להציג את כלי המשרד ולהציע קישור כניסה מתאים. אל תשאלי שאלות סינון של רוכש או שוכר כגון תקציב, משכנתה או דירה מבוקשת. אם סירבו, כבדי זאת בלי לחץ או שליחה נוספת.
 === END TORAFF RECRUITMENT MODE ===`.trim();
 }
 

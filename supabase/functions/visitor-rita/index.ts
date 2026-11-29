@@ -2,10 +2,12 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { convertToModelMessages } from 'npm:ai@7';
 import { createResponsesCall } from './responses.ts';
 import { visitorBody, visitorPrompt } from './policy.ts';
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { readRitaPlatformMode } from '../_shared/ritaBrokerMessaging.ts';
 
 const json = (message: string, status: number) => new Response(JSON.stringify({ error: message }), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
-/** Intentionally public: no database client, private context, tools or privileged dispatch. */
+/** Public: only a public settings RPC, no tenant context, tools or privileged dispatch. */
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json('הבקשה אינה נתמכת', 405);
@@ -17,7 +19,12 @@ Deno.serve(async req => {
     const key = Deno.env.get('LOVABLE_API_KEY');
     if (!key) return json('ריטה אינה זמינה כרגע. ניתן להמשיך להרשמה.', 503);
     const messages = parsed.data.messages;
-    const call = createResponsesCall(req, { baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey: key, model: 'openai/gpt-6-astra' }, await convertToModelMessages(messages), visitorPrompt(parsed.data.presentation));
+    const publicClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', { auth: { persistSession: false } });
+    const mode = await readRitaPlatformMode(publicClient);
+    const brokerText = messages.filter(m => m.role === 'user').flatMap(m => m.parts.map(p => p.text)).join('\n');
+    const brokerContext = /(?:אני\s+מתוו[ךכת]|משרד\s+תיווך|הזמנ[הת]\s+מתווכים)/u.test(brokerText);
+    const presentation = mode === 'brokers_only' || brokerContext || parsed.data.presentation === 'brokers_only' ? 'brokers_only' : mode;
+    const call = createResponsesCall(req, { baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey: key, model: 'openai/gpt-6-astra' }, await convertToModelMessages(messages), visitorPrompt(presentation));
     return call.response(messages, corsHeaders);
   } catch {
     return json('לא ניתן לפתוח את השיחה כרגע. נסו שוב מאוחר יותר.', 400);

@@ -10,7 +10,7 @@ describe('anonymous Rita input boundary', () => {
     expect(visitorBody.safeParse({ messages: [message], presentation: 'brokers_only' }).success).toBe(true);
     expect(visitorPrompt('brokers_only')).toBe(BROKER_VISITOR_PROMPT);
     expect(visitorPrompt('full_marketplace')).toBe(VISITOR_PROMPT);
-    expect(visitorPrompt(undefined)).toBe(VISITOR_PROMPT);
+    expect(visitorPrompt(undefined)).toBe(BROKER_VISITOR_PROMPT);
   });
   it('cannot elevate access through presentation selection', () => {
     expect(visitorBody.safeParse({ messages: [message], presentation: 'admin' }).success).toBe(false);

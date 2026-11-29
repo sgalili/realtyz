@@ -1,5 +1,10 @@
 # Roadmap
 
+## Broker-focused Rita WhatsApp and chat
+- [ ] Align public introductions, broker recruitment and authenticated chat with shared grounded broker-only messaging, preserving marketplace behavior and authorization.
+- [ ] Run focused routing tests and deployed chat/WhatsApp response checks without unsolicited messages.
+- [ ] Deploy affected services and request publication; live WhatsApp transport timing requires a real inbound test.
+
 ## Fast WhatsApp answer for the requested TORAFF introduction
 - [x] Real inbound from the owner's own number was received and persisted at 23:03:45, but the owner-companion path answered 28 seconds later with the generic failure text; a direct AI-agent reproduction took 40-59 seconds.
 - [x] Added a deterministic about-TORAFF route in the owner router so the requested introduction and short curiosity wording answer instantly; real post/reply/publish commands still fall through. Three new Deno tests pass.

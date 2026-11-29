@@ -15,6 +15,7 @@
 // ============================================================
 
 import { cleanSqm } from "./measures.ts";
+import { brokerIntroduction } from './ritaBrokerMessaging.ts';
 
 const DASHBOARD_BASE = "https://toraff.co.il";
 
@@ -123,13 +124,7 @@ function isAboutToraaffCuriosity(t: string): boolean {
 
 async function handleAboutToraaff(ctx: RouterContext): Promise<RouterResult> {
   const firstName = await lookupOwnerFirstName(ctx.admin, ctx.ownerUserId, ctx.senderPhone);
-  const greet = firstName ? `היי ${firstName}` : "היי";
-  const reply = [
-    `${greet}, כאן ריטה מ־TORAFF.`,
-    "TORAFF מרכזת ניהול נכסים ולידים, שיחות, פרסום, משימות וחתימות דיגיטליות במקום אחד.",
-    "אפשר לבקש ממני לבדוק אזור, לאתר נכסים, לעדכן מתעניינים, להכין פוסט או לנתח שיחה.",
-    "מה תרצה שאבצע עכשיו?",
-  ].join("\n");
+  const reply = brokerIntroduction(firstName);
   return { handled: true, action: "about_toraaff", reply };
 }
 

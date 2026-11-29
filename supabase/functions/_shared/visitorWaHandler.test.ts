@@ -16,3 +16,38 @@ Deno.test('duplicate webhook claim cannot generate or send another reply', async
   }, from: () => { throw new Error('duplicate must not call model/send'); } };
   assertEquals(await handleVisitorWhatsApp(admin, { phone: '972500000000', text: VISITOR_WHATSAPP_INTRO, messageId: 'test-message' }), true);
 });
+
+Deno.test('claimed broker-only introduction uses one official send and saves its result without AI', async () => {
+  const originalFetch = globalThis.fetch;
+  const sends: Array<Record<string, unknown>> = [];
+  const updates: Array<Record<string, unknown>> = [];
+  const admin = {
+    rpc: async (name: string) => ({ data: name === 'get_public_platform_settings'
+      ? [{ platform_mode: 'brokers_only' }] : 'claimed', error: null }),
+    from: (table: string) => {
+      assertEquals(table, 'visitor_whatsapp_messages');
+      return { update: (values: Record<string, unknown>) => {
+        updates.push(values);
+        const chain = { eq: (_key: string, _value: unknown) => chain,
+          then: (resolve: (value: unknown) => void) => resolve({ error: null }) };
+        return chain;
+      } };
+    },
+  };
+  globalThis.fetch = async (_url, init) => {
+    sends.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  };
+  try {
+    assertEquals(await handleVisitorWhatsApp(admin, { phone: '972500000000',
+      text: VISITOR_WHATSAPP_INTRO, messageId: 'broker-intro-test', officialPhoneNumberId: 'official-test' }), true);
+    assertEquals(sends.length, 1);
+    assertEquals(sends[0]?.['force_official'], true);
+    assertEquals(sends[0]?.['visitor_reply_message_id'], 'broker-intro-test');
+    assertEquals(sends[0]?.['official_phone_number_id'], 'official-test');
+    assertEquals(updates[0]?.['state'], 'sent');
+    assertEquals(updates[0]?.['reply'], sends[0]?.['message']);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

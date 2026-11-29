@@ -1,4 +1,5 @@
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
+import { readRitaPlatformMode, useBrokerMessaging, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
 import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 import { safeTool, logToolFailure, GRACEFUL_TOOL_FALLBACK_HE, GRACEFUL_ACTION_FALLBACK_HE } from "../_shared/safeToolError.ts";
 import { fetchWorkspaceCrmCounts, renderCrmCountsAnswer } from "../_shared/crmCounts.ts";
@@ -1110,6 +1111,8 @@ serve(async (req) => {
       presentationRoles = (ownerRoles ?? []).map((row: { role: string }) => row.role);
       personalDirective = '\n\n' + accountPersonalization(ownerProfile, presentationRoles);
     }
+    const brokerMessaging = useBrokerMessaging(await readRitaPlatformMode(supabase),
+      Boolean(lead_id && isBrokerLead) || presentationRoles.includes('broker'));
     // The mode preference only changes wording; verified roles and the server
     // license check remain the authority for sensitive closing information.
     let canViewClosing = false;
@@ -1897,7 +1900,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     ].join("\n");
 
 
-    const systemPrompt = masterDirective + "\n\n" + RITA_PLATFORM_KNOWLEDGE + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
+    const systemPrompt = masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
       ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
@@ -1917,7 +1920,8 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
           + "\n\n[GROUNDING + ADAPTIVE CROSS-SELL DIRECTIVE]\n"
           + "1. BASELINE GROUNDING: Anchor the conversation on the specific property the lead asked about. Use the PROPERTY ANCHOR block as ground truth — never say you need to 'check the system'. Answer their direct questions about THIS property first, using the workspace KB and the listings block above. Never invent attributes that aren't in the anchor, KB, or listings table.\n"
           + "2. ADAPTIVE CROSS-SELL: The moment the lead signals friction (price too high / too low, wrong rooms, wrong area, asks for 'other options', 'משהו אחר', 'יותר זול', 'יקר מדי', 'אולי משהו דומה'), pivot smoothly and surface 1-2 alternatives from the MATCHING LISTINGS block — same deal_type only, within ±15% budget.\n"
-          + "3. MATCHMAKING GOAL: Keep the lead engaged turn after turn. After each answer, weave in ONE high-yield qualification question to tighten the match (timeline, budget ceiling, parking, floor, move-in date). Never interrogate — one question per reply, conversational.");
+          + "3. MATCHMAKING GOAL: Keep the lead engaged turn after turn. After each answer, weave in ONE high-yield qualification question to tighten the match (timeline, budget ceiling, parking, floor, move-in date). Never interrogate — one question per reply, conversational.")
+          + (brokerMessaging ? "\n\n" + RITA_BROKER_RESPONSE_RULES : "");
 
 
     // Persist WhatsApp Pivot agreement: if the Lead's latest inbound says "yes"

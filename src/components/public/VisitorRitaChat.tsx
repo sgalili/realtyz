@@ -139,7 +139,7 @@ function VisitorRitaConversation({ brokersOnly, scope, dialogOnly, onClose }: { 
             {mine
               ? <RitaUserAvatar className="mt-0.5 h-7 w-7 shrink-0 border border-border" />
               : <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />}
-            <MessageContent className="rounded-lg bg-muted px-3 py-2 text-xs group-[.is-user]:ml-0 group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">{message.parts.map((part, i) => part.type === 'text' ? brokersOnly && !mine ? <div key={i}><MessageResponse>{part.text}</MessageResponse><BrokerVisitorNextSteps text={part.text} /></div> : <MessageResponse key={i}>{part.text}</MessageResponse> : null)}</MessageContent>
+            <MessageContent className="rounded-lg bg-muted px-3 py-2 text-xs group-[.is-user]:ml-0 group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">{message.parts.map((part, i) => part.type === 'text' ? brokersOnly && !mine ? <div key={i}><MessageResponse className="[&_p]:whitespace-pre-line">{part.text}</MessageResponse><BrokerVisitorNextSteps text={part.text} /></div> : <MessageResponse key={i}>{part.text}</MessageResponse> : null)}</MessageContent>
           </div>;
         })}
         {status === 'submitted' && <Shimmer>ריטה חושבת…</Shimmer>}
