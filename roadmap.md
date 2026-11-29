@@ -2,8 +2,9 @@
 
 ## Personal WhatsApp group and Status safeguards November 29
 - [x] Add an accessible Hebrew risk disclosure and safe-usage guide to the WhatsApp campaign flow; verified signed-in in the browser, WhatsApp selection and eight channel-policy tests pass, build OK. Five existing Facebook/Instagram/back-control test failures remain outside this change.
-- [ ] Build personal Green API group/Status sending, durable caps, paced queue/countdown and per-launch acknowledgment: custom safeguards approved November 29.
-- [ ] Verify the authenticated group/Status queue without unsolicited sends and publish https://toraff.co.il after safeguard approval and implementation.
+- [x] Build personal Green API group/text-Status sending, service-controlled caps, paced queue/countdown and per-launch acknowledgement. Owner-only saved connection, 10-target batch, 20 daily attempts/3 Status, 2–5-minute gaps/30-minute campaign gap; provider warning/backlog/uncertainty pauses without replay. Reuses the existing minute dispatcher.
+- [x] Verify 26 focused tests, durable database consent/caps/deduplication/pacing/uncertainty tests with rollback, signed-in own-account acknowledgement and desktop/mobile presentation; build OK. Existing five unrelated Facebook/Instagram/back-control tests still fail. Deploy two existing dispatchers; publication requested for https://toraff.co.il, completion not confirmed; existing unrelated critical guest-chat finding unchanged.
+- [ ] Live personal group/Status provider acceptance: blocked by no connected personal WhatsApp on the requesting user's own account; no real message or Status was sent. Status provider permission also needs live verification.
 
 ## Short WhatsApp login links and CTA November 29
 - [x] Replace long invitation query URLs in outbound WhatsApp with a short redirect that preserves invitation and OTP attribution.

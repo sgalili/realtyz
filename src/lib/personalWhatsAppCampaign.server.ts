@@ -13,6 +13,7 @@ export async function authorizePersonalWa(client: Client, userId: string, worksp
 export async function loadPersonalConnection(admin: Client, owner: string): Promise<PersonalGreenConnection> {
   const { data, error } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token,qr_phone,qr_status,connection_type').eq('workspace_owner_id', owner).maybeSingle();
   if (error || data?.connection_type !== 'qr_session' || data.qr_status !== 'connected' || !data.green_api_instance_id || !data.green_api_token || !data.qr_phone) throw new Error('יש לחבר את הוואטסאפ האישי שלך תחת חיבורים');
+  if (data.green_api_instance_id === process.env['GREEN_SCANNER_INSTANCE_ID']) throw new Error('מספר הסריקה אינו זמין לקמפיינים אישיים');
   const { count, error: duplicateError } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id).neq('workspace_owner_id', owner);
   if (duplicateError || count) throw new Error('החיבור האישי אינו ייחודי לחשבון שלך');
   return { instance: data.green_api_instance_id, token: data.green_api_token, phone: data.qr_phone };
