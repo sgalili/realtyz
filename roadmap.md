@@ -1,9 +1,10 @@
 # Roadmap
 
 ## Broker-focused Rita WhatsApp and chat
-- [ ] Align public introductions, broker recruitment and authenticated chat with shared grounded broker-only messaging, preserving marketplace behavior and authorization.
-- [ ] Run focused routing tests and deployed chat/WhatsApp response checks without unsolicited messages.
-- [ ] Deploy affected services and request publication; live WhatsApp transport timing requires a real inbound test.
+- [x] Aligned public introductions, broker recruitment and authenticated chat with shared grounded broker-only messaging; persisted public mode and existing broker context affect presentation only.
+- [x] 36 focused tests passed (17 routing/public boundaries, 10 app isolation/invitation, 9 conversation/WhatsApp guards). Deployed chat and real homepage send returned all five Hebrew emoji benefits and one access-link question; line breaks verified visually. Official WhatsApp send/readback exercised with a mocked provider only, no unsolicited messages.
+- [x] Deployed whatsapp-webhook, meta-wa-webhook, visitor-rita, ai-agent and rita-conversation; publishing to https://toraff.co.il scheduled. Known guest-chat critical finding remains unchanged.
+- [ ] Verify live WhatsApp reply and timing: awaiting a fresh inbound test from the user; production publication completion is not yet confirmed.
 
 ## Fast WhatsApp answer for the requested TORAFF introduction
 - [x] Real inbound from the owner's own number was received and persisted at 23:03:45, but the owner-companion path answered 28 seconds later with the generic failure text; a direct AI-agent reproduction took 40-59 seconds.
