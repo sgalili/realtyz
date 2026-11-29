@@ -1,4 +1,5 @@
 export const FOLLOWUP_DELAY_MS = 48 * 60 * 60 * 1000;
+export const BROKER_FOLLOWUP_DELAY_MS = 60 * 1000;
 
 export function pendingFirstInvitation(row: { import_source: string | null; first_login_at: string | null; first_invitation_at: string | null }, lastSignIn: string | null) {
   return !!row.import_source && !row.first_login_at && !row.first_invitation_at && !lastSignIn;

@@ -5,48 +5,55 @@ export const BROKER_DEMO_MAX_SECONDS = 90;
 
 export { outreachReply } from '../../supabase/functions/_shared/brokerOutreachReply';
 
+export function stripHebrewNiqqud(value: string): string {
+  return value.normalize('NFKC').replace(/[\u0591-\u05C7]/g, '');
+}
+
 export function brokerPostInviteContext(gender: unknown, firstLoginAt: unknown, draftCount: number, sameLoginPhone = true) {
   return { gender: normalizeRitaGender(gender), hasLoggedIn: typeof firstLoginAt === 'string' && firstLoginAt.length > 0, hasSavedProperties: draftCount > 0, loginPhone: sameLoginPhone ? 'מספר הטלפון הזה' : 'מספר הטלפון הרשום לחשבון' };
 }
 
 export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, loginLink: string, sameLoginPhone = true) {
   const context = brokerPostInviteContext(gender, null, draftCount, sameLoginPhone);
-  const yours = context.gender === 'female' ? 'שֶׁלָּךְ' : 'שֶׁלְּךָ';
-  const forYou = context.gender === 'female' ? 'לָךְ' : 'לְךָ';
-  const inventory = context.hasSavedProperties ? `חסכנו ${forYou} את העבודה החוזרת והמייגעת: חלק מהנכסים ${yours} כבר הועלו כטיוטות` : `כבר יצרנו ${forYou} חשבון כדי לחסוך זמן בתחילת העבודה`;
-  return `היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מ־TORAFF.\n${inventory}, והחשבון ${yours} כבר מוכן.\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות:\n${loginLink}\nמיד מצרפת הודעה קולית קצרה.`;
+  const inventory = context.hasSavedProperties ? `חסכתי לך את העבודה החוזרת והמייגעת: חלק מהנכסים שלך כבר הועלו כטיוטות` : 'כבר יצרתי עבורך חשבון כדי לחסוך לך זמן בתחילת העבודה';
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n${inventory}, והחשבון שלך כבר מוכן.\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות כדי לראות את כל הנכסים ולקבל גישה מלאה לכלי העבודה:\n${loginLink}`);
+}
+
+export function brokerFollowupText(firstName: string, gender: unknown, loginLink: string): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, ${female ? 'כדאי שתיכנסי' : 'כדאי שתיכנס'} עכשיו: החשבון שלך כבר מוכן, וההרשמה חינם. כדאי לך לראות את הנכסים ולהתחיל לעבוד עם הפרסום האוטומטי, סינון הלידים וההתאמות החכמות. זו הצעה חד פעמית מריטה, והיא לא תישלח שוב.\n${loginLink}`);
 }
 
 export function brokerVoiceIntro(firstName: string, gender: string | null, draftCount: number, _propertyContext = '', sameLoginPhone = true, hasLoggedIn = false): string {
   gender = normalizeRitaGender(gender);
   const greeting = firstName.trim().split(/\s+/)[0] || 'שלום';
-  const yours = gender === 'female' ? 'שֶׁלָּךְ' : 'שֶׁלְּךָ';
-  const forYou = gender === 'female' ? 'לָךְ' : 'לְךָ';
-  const want = gender === 'female' ? 'תִּרְצִי' : 'תִּרְצֶה';
-  const inventory = draftCount > 0 ? `חלק מהנכסים ${yours} כבר הועלו לחשבון כטיוטות, כדי לחסוך ${forYou} זמן ועבודה מיותרת` : `החשבון ${yours} מוכן להתחלת העבודה`;
+  const female = gender === 'female';
+  const inventory = draftCount > 0 ? 'חלק מהנכסים שלך כבר הועלו לחשבון כטיוטות, כדי לחסוך לך זמן ועבודה מיותרת' : 'החשבון שלך מוכן להתחלת העבודה';
   const phone = sameLoginPhone ? 'מספר הטלפון הזה' : 'מספר הטלפון הרשום לחשבון';
-  const welcome = gender === 'female' ? 'בְּרוּכָה הַבָּאָה, שמחה שהצטרפת! הַתְחִילִי' : 'בָּרוּךְ הַבָּא, שמחה שהצטרפת! הַתְחֵל';
+  const welcome = female ? 'ברוכה הבאה, שמחה שהצטרפת! התחילי' : 'ברוך הבא, שמחה שהצטרפת! התחל';
   const next = hasLoggedIn
-    ? `${welcome} להשתמש בכלים שהכנו ${forYou}: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה ${forYou} במערכת.`
-    : `אני מחכה ${forYou} בחשבון שכבר יצרנו. ${inventory}. ${gender === 'female' ? 'היכנסי' : 'היכנס'} עם ${phone} וקוד אימות כדי להתחיל לעבוד. ההצטרפות ללא עלות.`;
-  return `שלום ${greeting}, אני ריטה מטוֹרָאף. ${next} ${want} שאתקשר ${forYou} בטלפון לשיחת הדגמה קצרה איתי?`;
+    ? `${welcome} להשתמש בכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
+    : `אני מחכה לך בחשבון שכבר יצרנו. ${inventory}. ${female ? 'היכנסי' : 'היכנס'} עם ${phone} וקוד אימות כדי להתחיל לעבוד. ההצטרפות ללא עלות.`;
+  return stripHebrewNiqqud(`שלום ${greeting}, אני ריטה מTORAFF. ${next} ${female ? 'תרצי' : 'תרצה'} שאתקשר אליך בטלפון לשיחת הדגמה קצרה איתי?`);
 }
 
 export function invitedBrokerDemoCall(firstName: string, gender: string | null, draftCount: number) {
   gender = normalizeRitaGender(gender);
+  const female = gender === 'female';
   const voice = brokerVoiceIntro(firstName, gender, draftCount);
   return {
-    firstMessage: `שלום ${firstName.trim().split(/\s+/)[0] || ''}, אני ריטה מטוֹרָאף. ביקשת שיחת הדגמה קצרה בעקבות ההזמנה. החשבון מוכן, ואפשר להיכנס ולהתחיל לעבוד עכשיו.`,
-    prompt: `מגדר הנמען נעול: ${gender === 'female' ? 'נקבה בלבד: את, היכנסי, תִּרְצִי, לָךְ, שֶׁלָּךְ' : 'זכר בלבד: אתה, היכנס, תִּרְצֶה, לְךָ, שֶׁלְּךָ'}. אין ניחוש או ניסוח ניטרלי במקום המגדר. מסלול ייעודי למתווך שקיבל הזמנה ועדיין לא התחבר. זו שיחת הדגמה שאושרה בוואטסאפ, עד ${BROKER_DEMO_MAX_SECONDS} שניות. אין להציג כניסה שכבר התרחשה. עובדות הכניסה והנכסים: ${voice} אל תחזרי על הצעת השיחה שכבר מתקיימת. הסבירי בקצרה פרסום נכסים בקבוצות פייסבוק, חימום לידים, התאמת נכסים וריכוז העבודה. הזמיני להיכנס עם המספר הרשום וקוד אימות ולהתחיל עכשיו. אין שאלות עיסוק, שותפים או רשת שותפים. אל תמציאי נכסים או פעולה שהצליחה. אין כלי שינוי או שליחה במסלול הזה. אם מבקשים להפסיק, סיימי מיד.`,
+    firstMessage: stripHebrewNiqqud(`שלום ${firstName.trim().split(/\s+/)[0] || ''}, אני ריטה מTORAFF. ביקשת שיחת הדגמה קצרה בעקבות ההזמנה. החשבון מוכן, ואפשר להיכנס ולהתחיל לעבוד עכשיו.`),
+    prompt: stripHebrewNiqqud(`מגדר הנמען נעול: ${female ? 'נקבה בלבד: את, היכנסי, תרצי, לך, שלך' : 'זכר בלבד: אתה, היכנס, תרצה, לך, שלך'}. אין ניחוש או ניסוח ניטרלי במקום המגדר. כל התשובות בעברית בלי ניקוד. מסלול ייעודי למתווך שקיבל הזמנה ועדיין לא התחבר. זו שיחת הדגמה שאושרה בוואטסאפ, עד ${BROKER_DEMO_MAX_SECONDS} שניות. אין להציג כניסה שכבר התרחשה. עובדות הכניסה והנכסים: ${voice} אל תחזרי על הצעת השיחה שכבר מתקיימת. הסבירי בקצרה פרסום נכסים בקבוצות פייסבוק, חימום לידים, התאמת נכסים וריכוז העבודה. הזמיני להיכנס עם המספר הרשום וקוד אימות ולהתחיל עכשיו. אין שאלות עיסוק, שותפים או רשת שותפים. אל תמציאי נכסים או פעולה שהצליחה. אין כלי שינוי או שליחה במסלול הזה. אם מבקשים להפסיק, סיימי מיד.`),
     maxDurationSeconds: BROKER_DEMO_MAX_SECONDS,
   };
 }
 
 export function shortBrokerDemoCall(firstName: string, gender: string | null) {
   gender = normalizeRitaGender(gender);
+  const female = gender === 'female';
   return {
-    firstMessage: `שלום ${firstName.trim().split(/\s+/)[0] || ''}, אני ריטה, העוזרת של TORAFF. זו שיחת הדגמה קצרה עם בינה מלאכותית, רק כדי לתת טעימה מהשיחה איתי. זה לא ייקח הרבה זמן. מה דעתך על המערכת עד עכשיו?`,
-    prompt: `מגדר הנמען נעול: ${gender === 'female' ? 'נקבה בלבד: את, התחילי, תִּרְצִי, לָךְ, שֶׁלָּךְ' : 'זכר בלבד: אתה, התחל, תִּרְצֶה, לְךָ, שֶׁלְּךָ'}. את ריטה, עוזרת דיגיטלית של טוֹרָאף. זו שיחת הדגמה שאושרה אחרי ההודעה הקולית, עד ${BROKER_DEMO_MAX_SECONDS} שניות, למתווך שכבר התחבר. ברכי על ההצטרפות והזמיני להתחיל להשתמש בכלים, לא להירשם מחדש. הסבירי פרסום בפייסבוק, סינון לידים, התאמת נכסים, סיכומי שיחות ומעקב וריטה במערכת. אין שאלות עיסוק, שותפים או רשת שותפים. לעולם אל תנחשי מגדר מהשם או מהקול. דברי בעברית קצרה וטבעית. סיימי בתודה ובהזמנה לכתוב לריטה במערכת. אם מבקשים להפסיק, סיימי מיד. אל תעדכני פרופיל, אל תשלחי הודעות ואל תפעילי כלים. אל תמציאי מידע. אין מקפים כפולים.`,
+    firstMessage: stripHebrewNiqqud(`שלום ${firstName.trim().split(/\s+/)[0] || ''}, אני ריטה, העוזרת של TORAFF. זו שיחת הדגמה קצרה עם בינה מלאכותית, רק כדי לתת טעימה מהשיחה איתי. זה לא ייקח הרבה זמן. מה דעתך על המערכת עד עכשיו?`),
+    prompt: stripHebrewNiqqud(`מגדר הנמען נעול: ${female ? 'נקבה בלבד: את, התחילי, תרצי, לך, שלך' : 'זכר בלבד: אתה, התחל, תרצה, לך, שלך'}. את ריטה, עוזרת דיגיטלית של TORAFF. כל התשובות בעברית בלי ניקוד. זו שיחת הדגמה שאושרה אחרי ההודעה הקולית, עד ${BROKER_DEMO_MAX_SECONDS} שניות, למתווך שכבר התחבר. ברכי על ההצטרפות והזמיני להתחיל להשתמש בכלים, לא להירשם מחדש. הסבירי פרסום בפייסבוק, סינון לידים, התאמת נכסים, סיכומי שיחות ומעקב וריטה במערכת. אין שאלות עיסוק, שותפים או רשת שותפים. לעולם אל תנחשי מגדר מהשם או מהקול. דברי בעברית קצרה וטבעית. סיימי בתודה ובהזמנה לכתוב לריטה במערכת. אם מבקשים להפסיק, סיימי מיד. אל תעדכני פרופיל, אל תשלחי הודעות ואל תפעילי כלים. אל תמציאי מידע. אין מקפים כפולים.`),
     maxDurationSeconds: BROKER_DEMO_MAX_SECONDS,
   };
 }

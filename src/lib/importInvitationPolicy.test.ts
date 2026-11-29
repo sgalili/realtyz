@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOLLOWUP_DELAY_MS, followupDue, pendingFirstInvitation, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
+import { BROKER_FOLLOWUP_DELAY_MS, FOLLOWUP_DELAY_MS, followupDue, pendingFirstInvitation, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
 
 describe('import invitation queue', () => {
   it('always uses the canonical TORAFF origin rather than legacy configured domains', () => {
@@ -15,6 +15,9 @@ describe('import invitation queue', () => {
   });
   it('does not include accounts that have already logged in', () => {
     expect(pendingFirstInvitation(row, '2026-11-17T00:00:00Z')).toBe(false);
+  });
+  it('uses exactly 60 seconds for the broker-only WhatsApp nudge', () => {
+    expect(BROKER_FOLLOWUP_DELAY_MS).toBe(60_000);
   });
   it('queues at exactly 48 hours, never earlier', () => {
     const sent = '2026-11-17T00:00:00Z';

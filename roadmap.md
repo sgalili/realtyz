@@ -1,5 +1,13 @@
 # Roadmap
 
+## Broker invite, timed follow-up and post-login voice November 29
+- [ ] Remove niqqud and voice-note teasers; preserve gender-matched broker-only wording and spaced benefit bullets.
+- [ ] Send account/access details only after positive interest; send one durable 60-second follow-up only while there is no reply or verified login.
+- [ ] Treat fresh invited-link OTP completion as onboarding for the named Super Admin test number without changing roles, phones or Auth verification.
+- [ ] Send post-login Rita audio with a gendered demo-call question; dispatch the matching call template only after explicit approval, with durable deduplication.
+- [ ] Run focused regression and delivery-order tests, then send the approved live WhatsApp test to 0546811841; place no call before its explicit yes.
+- [ ] Deploy affected handlers, publish https://toraff.co.il and report any unverified live step or unrelated existing security finding.
+
 ## Gender-matched broker-only post-invite flow November 29
 - [x] Match saved gender across text/audio/call scripts, strictly male when unknown.
 - [x] Immediate text carries the personal access link and grounded saved-draft facts, then login-status-specific Rita audio and a gendered consent-only demo offer. Both email/WhatsApp invitation evidence and saved personal WhatsApp identity remain required; invitation OTP permits this number without changing the saved login phone.

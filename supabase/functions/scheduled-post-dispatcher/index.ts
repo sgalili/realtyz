@@ -249,6 +249,20 @@ Deno.serve(async (req) => {
   if (__caller instanceof Response) return __caller;
 
   const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
+  // Reuse this existing minute tick; the follow-up becomes due after 60 seconds and is sent only once.
+  const { data: followups, error: followupError } = await admin.from('import_invitation_followups')
+    .select('user_id').eq('channel', 'whatsapp').in('status', ['scheduled', 'pending'])
+    .lte('due_at', new Date().toISOString()).order('due_at', { ascending: true }).limit(25);
+  if (followupError) console.error('[broker-followup-tick]', followupError.message);
+  for (const followup of followups ?? []) {
+    try {
+      const response = await fetch('https://toraff.co.il/api/public/broker-outreach/followup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE}` },
+        body: JSON.stringify({ user_id: followup.user_id }), signal: AbortSignal.timeout(30000),
+      });
+      if (!response.ok) console.error('[broker-followup-dispatch]', response.status);
+    } catch (error) { console.error('[broker-followup-dispatch]', error instanceof Error ? error.message : 'Request failed'); }
+  }
   // Reuse this existing minute tick; invitations never add a permanent timer.
   // Only newly queued ElevenLabs journeys qualify; historical provider IDs are not replayed.
   const { data: invitations, error: invitationError } = await admin.from('broker_outreach_journeys')

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startRitaOutboundCall } from './ritaVoiceOutbound.server';
 import { ritaOpeningGreeting } from './ritaVoice';
+import { stripHebrewNiqqud } from './brokerOutreachPolicy';
 
 const LEAD_ID = '00000000-0000-0000-0000-000000000001';
 const PROPERTY_ID = '00000000-0000-0000-0000-000000000002';
@@ -62,7 +63,8 @@ describe('Rita outbound context', () => {
     const body=JSON.parse(String(args?.[1]?.body));
     expect(body.conversation_initiation_client_data.dynamic_variables.gender).toBe(expected);
     expect(body.conversation_initiation_client_data.conversation_config_override.agent.prompt).toBeUndefined();
-    expect(body.conversation_initiation_client_data.conversation_config_override.agent.first_message).toBe(ritaOpeningGreeting(result.dynamic_variables));
+    expect(body.conversation_initiation_client_data.conversation_config_override.agent.first_message).toBe(stripHebrewNiqqud(ritaOpeningGreeting(result.dynamic_variables)));
+    expect(body.conversation_initiation_client_data.conversation_config_override.agent.first_message).not.toMatch(/[\u0591-\u05C7]/);
   });
   it('resolves real broker, lead and property facts and sends them to ElevenLabs', async () => {
     vi.stubEnv('ELEVENLABS_API_KEY', 'test-key');

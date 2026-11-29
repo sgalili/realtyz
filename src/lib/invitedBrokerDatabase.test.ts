@@ -8,7 +8,12 @@ beforeAll(async()=>{
   db=new PGlite();
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE SCHEMA auth; CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS 'SELECT ''service_role''::text';
-    CREATE TABLE public.profiles(id uuid,full_name text);
+    CREATE TABLE public.profiles(id uuid,full_name text,gender text);
+    CREATE TABLE auth.users(id uuid,last_sign_in_at timestamptz);
+    CREATE TABLE public.import_invitation_followups(user_id uuid PRIMARY KEY,channel text,due_at timestamptz,message text,status text,cron_job_id bigint);
+    CREATE FUNCTION public.schedule_import_invitation_followup(_user uuid,_due timestamptz,_message text) RETURNS void LANGUAGE sql AS $$ INSERT INTO public.import_invitation_followups(user_id,channel,due_at,message,status) VALUES(_user,'whatsapp',_due,_message,'scheduled') ON CONFLICT(user_id) DO UPDATE SET due_at=EXCLUDED.due_at,message=EXCLUDED.message,status='scheduled' $$;
+    CREATE FUNCTION public.prepare_invited_broker_reply(text) RETURNS jsonb LANGUAGE sql AS 'SELECT NULL::jsonb';
+    CREATE FUNCTION public.record_broker_outreach_reply(uuid,text,text,text) RETURNS void LANGUAGE sql AS 'SELECT';
     CREATE TABLE public.platform_system_settings(id boolean PRIMARY KEY,platform_mode text);
     INSERT INTO public.platform_system_settings VALUES(true,'brokers_only');
     CREATE TABLE public.admin_broker_onboarding(user_id uuid,created_by uuid,first_login_at timestamptz,invited_at timestamptz,email_invited_at timestamptz,invitation_message_id text,email_message_id text,imported_license_number text);
@@ -20,10 +25,10 @@ beforeAll(async()=>{
     CREATE TABLE public.broker_outreach_events(broker_id uuid,workspace_owner_id uuid,event_key text UNIQUE,kind text,detail jsonb DEFAULT '{}',created_at timestamptz DEFAULT now());
     CREATE TABLE public.rita_whatsapp_status_inbox(delivery_id text PRIMARY KEY,payload jsonb,received_at timestamptz DEFAULT now());
     CREATE FUNCTION public.reconcile_rita_whatsapp_statuses() RETURNS integer LANGUAGE sql AS 'SELECT 0';`);
-  for(const name of ['0341_invited_broker_voice_demo','0342_invited_broker_email_entry_evidence','0343_invited_broker_voice_delivery','0344_invited_broker_logged_in_reply','0345_invited_broker_email_whatsapp_handoff'])await db.exec(readFileSync(`drizzle/migrations/${name}.sql`,'utf8'));
+  for(const name of ['0341_invited_broker_voice_demo','0342_invited_broker_email_entry_evidence','0343_invited_broker_voice_delivery','0344_invited_broker_logged_in_reply','0345_invited_broker_email_whatsapp_handoff','0347_broker_reply_live_signature_alignment'])await db.exec(readFileSync(`drizzle/migrations/${name}.sql`,'utf8'));
 },30000);
 beforeEach(async()=>{
-  await db.exec(`UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox;
+  await db.exec(`UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
     INSERT INTO public.broker_whatsapp_contacts VALUES('${broker}','${broker}','972500000034');
     INSERT INTO public.admin_broker_onboarding(user_id,created_by,email_invited_at,email_message_id,imported_license_number) VALUES('${broker}','${broker}',now(),'email-invite','123');`);
 });
@@ -99,6 +104,27 @@ describe('durable invited-broker consent and delivery',()=>{
     await offer();expect(await status('delivered','delivered')).toBe(1);expect(await status('delivered','delivered')).toBe(0);await status('older','sent','1795910390');
     expect(await value('SELECT voice_status AS value FROM public.broker_outreach_journeys')).toBe('delivered');
     expect(await value("SELECT detail->>'provider_timestamp' AS value FROM public.broker_outreach_events WHERE event_key='voice-status:delivered:voice:delivered'")).toBe('1795910400');
+  });
+  it('allows a legitimately invited Super Admin test account without changing roles',async()=>{
+    await db.exec(`INSERT INTO public.user_roles VALUES('${broker}','super_admin')`);
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','super-admin-reply') AS value")).toMatchObject({broker_id:broker});
+    expect(await value(`SELECT role AS value FROM public.user_roles WHERE user_id='${broker}'`)).toBe('super_admin');
+  });
+  it('schedules one 60-second WhatsApp nudge after a positive reply',async()=>{
+    await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");
+    expect(await value(`SELECT public.record_broker_outreach_reply('${broker}','positive-1','positive','אשמח','email-invite') AS value`)).toMatchObject({broker_id:broker});
+    const due=Number(await value("SELECT round(extract(epoch FROM due_at-now())) AS value FROM public.import_invitation_followups"));
+    expect(due).toBeGreaterThanOrEqual(55);expect(due).toBeLessThanOrEqual(65);
+    expect(await value("SELECT status AS value FROM public.import_invitation_followups")).toBe('scheduled');
+    await value(`SELECT public.record_broker_outreach_reply('${broker}','positive-1','positive','אשמח','email-invite') AS value`);
+    expect(await value("SELECT count(*) AS value FROM public.broker_outreach_events WHERE event_key='whatsapp:positive-1'")).toBe(1);
+  });
+  it('cancels a pending nudge on opt-out',async()=>{
+    await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");
+    await value(`SELECT public.record_broker_outreach_reply('${broker}','positive-2','positive','אשמח','email-invite') AS value`);
+    await db.exec("UPDATE public.broker_outreach_journeys SET enabled=true,opted_out_at=NULL,outreach_message_id='email-invite'");
+    await value(`SELECT public.record_broker_outreach_reply('${broker}','optout-1','opt_out','הסרה','email-invite') AS value`);
+    expect(await value("SELECT status AS value FROM public.import_invitation_followups")).toBe('cancelled');
   });
   it('keeps all invitation consent and phone lookup functions service-only',async()=>{
     for(const fn of ['prepare_invited_broker_reply(text,text)','accept_invited_broker_demo(uuid,text,text,text,text)','invited_broker_call_phone(uuid)'])expect(await value(`SELECT has_function_privilege('authenticated','public.${fn}','EXECUTE') AS value`)).toBe(false);

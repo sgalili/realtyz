@@ -6192,8 +6192,11 @@ export type Database = {
           channel: string
           created_at: string
           due_at: string
+          last_error: string | null
           message: string
+          provider_message_id: string | null
           queued_at: string | null
+          sent_at: string | null
           status: string
           user_id: string
         }
@@ -6201,8 +6204,11 @@ export type Database = {
           channel: string
           created_at?: string
           due_at: string
+          last_error?: string | null
           message: string
+          provider_message_id?: string | null
           queued_at?: string | null
+          sent_at?: string | null
           status?: string
           user_id: string
         }
@@ -6210,8 +6216,11 @@ export type Database = {
           channel?: string
           created_at?: string
           due_at?: string
+          last_error?: string | null
           message?: string
+          provider_message_id?: string | null
           queued_at?: string | null
+          sent_at?: string | null
           status?: string
           user_id?: string
         }
@@ -12290,6 +12299,10 @@ export type Database = {
         Args: { _job: string; _recipient: string }
         Returns: boolean
       }
+      claim_import_invitation_followup: {
+        Args: { _user: string }
+        Returns: Json
+      }
       claim_market_scrape_slot: { Args: { _source?: string }; Returns: Json }
       claim_monthly_free_credits: { Args: never; Returns: number }
       claim_payment_sms: { Args: { _order_id: string }; Returns: boolean }
@@ -12806,6 +12819,15 @@ export type Database = {
           _key: string
           _token: string
           _workspace: string
+        }
+        Returns: undefined
+      }
+      finish_import_invitation_followup: {
+        Args: {
+          _error: string
+          _message: string
+          _message_id: string
+          _user: string
         }
         Returns: undefined
       }
@@ -13680,10 +13702,9 @@ export type Database = {
         }
         Returns: Json
       }
-      prepare_invited_broker_reply: {
-        Args: { _message: string; _phone: string }
-        Returns: Json
-      }
+      prepare_invited_broker_reply:
+        | { Args: { _phone: string }; Returns: Json }
+        | { Args: { _message: string; _phone: string }; Returns: Json }
       profile_management_access: { Args: { _user: string }; Returns: boolean }
       promote_broker_wa_scanner_job: {
         Args: { _actor: string; _job: string }
@@ -13725,16 +13746,26 @@ export type Database = {
       }
       reconcile_broker_voice_statuses: { Args: never; Returns: number }
       reconcile_rita_whatsapp_statuses: { Args: never; Returns: number }
-      record_broker_outreach_reply: {
-        Args: {
-          _broker: string
-          _kind: string
-          _message: string
-          _reply_to: string
-          _text: string
-        }
-        Returns: Json
-      }
+      record_broker_outreach_reply:
+        | {
+            Args: {
+              _broker: string
+              _kind: string
+              _message: string
+              _reply_to: string
+              _text: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _broker: string
+              _message: string
+              _reply_to: string
+              _text: string
+            }
+            Returns: undefined
+          }
       record_broker_wa_scanner_error: {
         Args: { _immediate?: boolean; _kind: string; _reason: string }
         Returns: undefined
@@ -13946,6 +13977,10 @@ export type Database = {
       scanner_reply_phone: {
         Args: { _excluded: string[]; _text: string }
         Returns: string
+      }
+      schedule_import_invitation_followup: {
+        Args: { _due: string; _message: string; _user: string }
+        Returns: undefined
       }
       schedule_workspace_call: {
         Args: {

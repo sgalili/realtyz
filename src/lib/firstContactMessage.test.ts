@@ -22,7 +22,9 @@ describe('fixed first-outreach WhatsApp template', () => {
     const { FIRST_CONTACT_WHATSAPP } = await import('../../supabase/functions/_shared/brokerInvitationTemplate');
     expect(FIRST_CONTACT_WHATSAPP.startsWith('היי {{1}},')).toBe(true);
     expect(FIRST_CONTACT_WHATSAPP).toContain('ראיתי את המודעה שלך ב{{2}}');
-    expect(FIRST_CONTACT_WHATSAPP).toContain('גישה בחינם');
+    expect(FIRST_CONTACT_WHATSAPP).toContain('ההצטרפות חינם');
+    expect(FIRST_CONTACT_WHATSAPP).toContain('🚀 פרסום אוטומטי לקבוצות פייסבוק בלחיצה\n\n🎯 סינון לידים');
+    expect(FIRST_CONTACT_WHATSAPP).toContain('🏠 התאמות חכמות בין נכסים ללידים\n\n✍️ יצירת חתימה דיגיטלית');
     expect(FIRST_CONTACT_WHATSAPP.trim().endsWith('ריטה | TORAFF')).toBe(true);
   });
 });

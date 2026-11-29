@@ -13,17 +13,17 @@ describe('admin broker onboarding', () => {
     expect(invitation.link).toBe('https://toraff.co.il/auth?broker=broker-id');
     expect(new URL(invitation.link).searchParams.has('token')).toBe(false);
   });
-  it('invitation copy is the fixed wording with name and link filled in', () => {
+  it('keeps the personal login link out of the initial invitation copy', () => {
     expect(BROKER_INVITATION_TEMPLATE).toContain('{brokerName}');
-    expect(BROKER_INVITATION_TEMPLATE).toContain('{authLink}');
+    expect(BROKER_INVITATION_TEMPLATE).not.toContain('{authLink}');
     const invitation = brokerInvitation({ id: 'broker-id', full_name: 'דולי אידלסון' });
-    expect(invitation.message).toContain(invitation.link);
+    expect(invitation.message).not.toContain(invitation.link);
     expect(invitation.message).not.toContain('{');
   });
-  it('invitation greeting stays clean without a broker name', () => {
+  it('invitation greeting stays clean without a broker name or premature login link', () => {
     const message = renderBrokerInvitation(BROKER_INVITATION_TEMPLATE, { brokerName: '  ', authLink: 'https://toraff.co.il/auth?broker=x' });
     expect(message).not.toContain('{brokerName}');
-    expect(message).toContain('https://toraff.co.il/auth?broker=x');
+    expect(message).not.toContain('https://toraff.co.il/auth?broker=x');
   });
   it('only server first-login destination changes normal homepage routing', () => {
     expect(firstBrokerDestination('/properties')).toBe('/properties');

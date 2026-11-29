@@ -4,6 +4,7 @@ import { RITA_TEST_MAX_SECONDS, normalizeRitaGender, buildRitaDynamicVariables, 
 import { ritaPronunciationLocators } from './ritaHebrewSpeech';
 import { getRitaRuntime, type RitaAdmin } from './ritaVoiceSecurity.server';
 import { requireRitaStartupBalance } from './ritaVoiceQuota.server';
+import { stripHebrewNiqqud } from './brokerOutreachPolicy';
 
 const LEAD_COLUMNS = 'id,full_name,phone_number,workspace_owner_id,linked_listing_id,deal_type,city,preferences';
 const PROPERTY_COLUMNS = 'id,property_title,address,city,neighborhood,rooms,asking_price,deal_type,workspace_owner_id';
@@ -200,6 +201,10 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
   }).select('*').single();
   if (contextError || !context) throw new Error('שמירת הקשר השיחה נכשלה');
   const dynamicVariables: RitaDynamicVariables = { ...variables, rita_call_context_id: context.id };
+  if (callRole === 'broker_invite') {
+    dynamicVariables.custom_instructions = stripHebrewNiqqud(dynamicVariables.custom_instructions);
+    dynamicVariables.invite_context = stripHebrewNiqqud(dynamicVariables.invite_context);
+  }
 
   let provider: Awaited<ReturnType<typeof elevenLabsOutbound>> | null = null;
   let failure: unknown = null;
@@ -215,7 +220,7 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
         conversation_config_override: {
           ...(testRole ? { conversation: { max_duration_seconds: RITA_TEST_MAX_SECONDS } } : callRole === 'broker_invite' ? { conversation: { max_duration_seconds: 90 } } : {}),
           agent: {
-            first_message: ritaOpeningGreeting(dynamicVariables),
+            first_message: callRole === 'broker_invite' ? stripHebrewNiqqud(ritaOpeningGreeting(dynamicVariables)) : ritaOpeningGreeting(dynamicVariables),
           },
           tts: { ...(input.voice_id ? { voice_id: input.voice_id } : {}), pronunciation_dictionary_locators: ritaPronunciationLocators(runtime.pronunciation_dictionaries, dynamicVariables.gender) },
         },

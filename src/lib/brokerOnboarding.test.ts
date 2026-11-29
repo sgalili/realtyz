@@ -28,7 +28,8 @@ describe('official broker invitation rules', () => {
   });
   it('validates the name and destination variables', () => {
     const body = templateBody(BROKER_TEMPLATE_BODY);
-    expect(body.match(/\{\{\d\}\}/g)).toEqual(['{{1}}', '{{2}}']);
+    expect(body.match(/\{\{\d\}\}/g)).toEqual(['{{1}}']);
+    expect(body).not.toContain('{{2}}');
     expect(() => templateBody(BROKER_TEMPLATE_BODY.replace('{brokerName}', ''))).toThrow();
     expect(() => templateBody(BROKER_TEMPLATE_BODY + ' {unknown}')).toThrow();
     expect(() => templateBody('{authLink} ' + BROKER_TEMPLATE_BODY.replace('{authLink}', ''))).toThrow();

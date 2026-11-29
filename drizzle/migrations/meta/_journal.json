@@ -2423,6 +2423,20 @@
       "when": 1795914961858,
       "tag": "0345_invited_broker_email_whatsapp_handoff",
       "breakpoints": true
+    },
+    {
+      "idx": 346,
+      "version": "7",
+      "when": 1795951137539,
+      "tag": "0346_broker_invite_followup_and_login_voice",
+      "breakpoints": true
+    },
+    {
+      "idx": 347,
+      "version": "7",
+      "when": 1795951438778,
+      "tag": "0347_broker_reply_live_signature_alignment",
+      "breakpoints": true
     }
   ]
 }

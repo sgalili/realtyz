@@ -3,9 +3,19 @@ export const BROKER_TEMPLATE_LANGUAGE = 'he';
 /** Fixed first-outreach WhatsApp (Meta template body): {{1}} first name, {{2}} property address. Never edited from email screens. */
 export const FIRST_CONTACT_WHATSAPP = `היי {{1}},
 
-ראיתי את המודעה שלך ב{{2}} ורציתי לשאול בקצרה: האם יעניין אותך לקבל גישה בחינם למערכת AI מתקדמת למתווכים, שמרכזת נכסים, לידים וקמפיינים במקום אחד?
+ראיתי את המודעה שלך ב{{2}}. כאן ריטה מTORAFF, מערכת עבודה למתווכים.
 
-אם כן, פשוט השב ״כן״ ונמשיך מכאן.
+🚀 פרסום אוטומטי לקבוצות פייסבוק בלחיצה
+
+🎯 סינון לידים כדי להתמקד בפניות הרלוונטיות
+
+🏠 התאמות חכמות בין נכסים ללידים
+
+✍️ יצירת חתימה דיגיטלית בקלות
+
+⏱️ פחות עבודה שחורה ויותר זמן לעסקאות
+
+ההצטרפות חינם. אם כן, פשוט השב ״כן״ ונמשיך מכאן.
 אם לא מתאים, אפשר להשיב ״הסרה״ ולא נפנה שוב.
 
 ריטה | TORAFF`;
@@ -16,9 +26,19 @@ export function firstContactBody(channel: 'whatsapp' | 'email' = 'email') {
   if (channel === 'whatsapp') return FIRST_CONTACT_WHATSAPP.replace('{{1}}', '{brokerName}').replace('{{2}}', '{propertyAddress}');
   return `היי {brokerName},
 
-ראיתי את המודעה שלך ב{propertyAddress} ורציתי לשאול: האם יעניין אותך לקבל גישה בחינם למערכת AI מתקדמת למתווכים, שמרכזת נכסים, לידים וקמפיינים במקום אחד?
+ראיתי את המודעה שלך ב{propertyAddress}. כאן ריטה מTORAFF, מערכת עבודה למתווכים.
 
-אם כן, הכי פשוט לשלוח לנו הודעת וואטסאפ קצרה בלחיצה על הכפתור למטה, ונמשיך משם.
+🚀 פרסום אוטומטי לקבוצות פייסבוק בלחיצה
+
+🎯 סינון לידים כדי להתמקד בפניות הרלוונטיות
+
+🏠 התאמות חכמות בין נכסים ללידים
+
+✍️ יצירת חתימה דיגיטלית בקלות
+
+⏱️ פחות עבודה שחורה ויותר זמן לעסקאות
+
+ההצטרפות חינם. אם כן, הכי פשוט לשלוח לנו הודעת וואטסאפ קצרה בלחיצה על הכפתור למטה, ונמשיך משם.
 אם לא מתאים, אפשר להשיב ״הסרה״ ולא נפנה שוב.
 
 ריטה
@@ -29,20 +49,13 @@ export const fillFirstContact = (text: string, firstName: string, address: strin
 
 export function coldInvitationBody(gender: unknown, roles: readonly string[] = [], channel: 'whatsapp' | 'email' = 'whatsapp') {
   const broker = !roles.some(r => ['marketing_company','developer','property_owner','property_seeker','affiliate'].includes(r)) || roles.some(r => ['agent','lead_agent','managing_broker','junior_agent'].includes(r));
-  if (broker) return `היי {brokerName},
-
-TORAFF היא המערכת היחידה שכל מתווך חייב: מערכת הפעלה אחת לניהול כל העסק במקום אחד.
-
-יצירת נכסים ועריכתם, שיווק ופרסום, ניהול לידים ושיחות, וואטסאפ וריטה AI, קמפיינים בפייסבוק, ייבוא מיד2, משימות, סיורים וחתימות דיגיטליות.
-
-הנכסים שהכנו עבורך מחכים לבדיקה ולניהול במרחב האישי. פרסום ושליחת הודעות נעשים רק באישור שלך.
-
-לחצו כאן כדי לצפות:
-{authLink}
-
-בכל שאלה אני כאן,
-שי גלילי
-TORAFF`;
+  if (broker) {
+    const female = gender === 'female';
+    const action = channel === 'email'
+      ? `${female ? 'את יכולה' : 'אתה יכול'} להיכנס לחשבון שכבר יצרתי עבורך:\n{authLink}`
+      : `אם ${female ? 'תרצי' : 'תרצה'} לראות את הנכסים ולהתחיל לעבוד, שלח${female ? 'י' : ''} לי הודעה ואשלח קישור כניסה אישי.`;
+    return `היי {brokerName}, כאן ריטה מTORAFF, מערכת עבודה למתווכים.\n\n🚀 פרסום אוטומטי לקבוצות פייסבוק בלחיצה\n\n🎯 סינון לידים כדי להתמקד בפניות הרלוונטיות\n\n🏠 התאמות חכמות בין נכסים ללידים\n\n✍️ יצירת חתימה דיגיטלית בקלות\n\n⏱️ פחות עבודה שחורה ויותר זמן לעסקאות\n\nההצטרפות חינם. הנכסים שהכנו עבורך מחכים לבדיקה ולניהול במרחב האישי. פרסום ושליחת הודעות נעשים רק באישור שלך.\n\n${action}\n\nבכל שאלה אני כאן,\nריטה\nTORAFF`;
+  }
   const audience = roles.includes('marketing_company') ? 'חברות שיווק נדל״ן' : roles.includes('developer') ? 'יזמים וחברות בנייה' : roles.includes('property_owner') ? 'מוכרים ומשכירים פרטיים' : roles.includes('property_seeker') ? 'קונים ומחפשי נכסים' : roles.includes('affiliate') && !roles.some(r => ['agent','lead_agent','managing_broker','junior_agent'].includes(r)) ? 'שותפים לשיווק נכסים' : 'מתווכים ואנשי נדל״ן';
   const invitation = gender === 'female' ? 'את מוזמנת' : gender === 'male' ? 'אתה מוזמן' : 'אפשר';
   return `היי {brokerName},
@@ -62,7 +75,6 @@ ${invitation} לצפות במרחב ההדגמה המותאם לך:
 }
 export const BROKER_TEMPLATE_BODY = coldInvitationBody(null);
 
-// The requested wording has no gendered verbs; the female variant is kept separate so it can diverge when edited.
 export const BROKER_TEMPLATE_BODY_FEMALE = coldInvitationBody('female');
 
 /** Fixed, non-editable invitation wording for the recipient's saved gender (unknown uses the default). */

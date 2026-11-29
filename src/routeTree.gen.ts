@@ -125,6 +125,7 @@ import { Route as MyAdsIdEditRouteImport } from './routes/my-ads/$id/edit'
 import { Route as SharePropertyTokenRouteImport } from './routes/share/property/$token'
 import { Route as SuperAdminBrokerBrokerIdRouteImport } from './routes/super-admin_.broker.$brokerId'
 import { Route as ApiPublicBrokerOutreachEmailReplyRouteImport } from './routes/api/public/broker-outreach/email-reply'
+import { Route as ApiPublicBrokerOutreachFollowupRouteImport } from './routes/api/public/broker-outreach/followup'
 import { Route as ApiPublicBrokerOutreachReplyRouteImport } from './routes/api/public/broker-outreach/reply'
 import { Route as ApiPublicRitaBrokerDispatchRouteImport } from './routes/api/public/rita/broker-dispatch'
 import { Route as ApiPublicRitaConversationInitiationRouteImport } from './routes/api/public/rita/conversation-initiation'
@@ -715,6 +716,12 @@ const ApiPublicBrokerOutreachEmailReplyRoute =
     path: '/api/public/broker-outreach/email-reply',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicBrokerOutreachFollowupRoute =
+  ApiPublicBrokerOutreachFollowupRouteImport.update({
+    id: '/api/public/broker-outreach/followup',
+    path: '/api/public/broker-outreach/followup',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicBrokerOutreachReplyRoute =
   ApiPublicBrokerOutreachReplyRouteImport.update({
     id: '/api/public/broker-outreach/reply',
@@ -873,6 +880,7 @@ export interface FileRoutesByFullPath {
   '/share/property/$token': typeof SharePropertyTokenRoute
   '/super-admin/broker/$brokerId': typeof SuperAdminBrokerBrokerIdRoute
   '/api/public/broker-outreach/email-reply': typeof ApiPublicBrokerOutreachEmailReplyRoute
+  '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -998,6 +1006,7 @@ export interface FileRoutesByTo {
   '/share/property/$token': typeof SharePropertyTokenRoute
   '/super-admin/broker/$brokerId': typeof SuperAdminBrokerBrokerIdRoute
   '/api/public/broker-outreach/email-reply': typeof ApiPublicBrokerOutreachEmailReplyRoute
+  '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1124,6 +1133,7 @@ export interface FileRoutesById {
   '/share/property/$token': typeof SharePropertyTokenRoute
   '/super-admin_/broker/$brokerId': typeof SuperAdminBrokerBrokerIdRoute
   '/api/public/broker-outreach/email-reply': typeof ApiPublicBrokerOutreachEmailReplyRoute
+  '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1251,6 +1261,7 @@ export interface FileRouteTypes {
     | '/share/property/$token'
     | '/super-admin/broker/$brokerId'
     | '/api/public/broker-outreach/email-reply'
+    | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/reply'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1376,6 +1387,7 @@ export interface FileRouteTypes {
     | '/share/property/$token'
     | '/super-admin/broker/$brokerId'
     | '/api/public/broker-outreach/email-reply'
+    | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/reply'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1501,6 +1513,7 @@ export interface FileRouteTypes {
     | '/share/property/$token'
     | '/super-admin_/broker/$brokerId'
     | '/api/public/broker-outreach/email-reply'
+    | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/reply'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1627,6 +1640,7 @@ export interface RootRouteChildren {
   SharePropertyTokenRoute: typeof SharePropertyTokenRoute
   SuperAdminBrokerBrokerIdRoute: typeof SuperAdminBrokerBrokerIdRoute
   ApiPublicBrokerOutreachEmailReplyRoute: typeof ApiPublicBrokerOutreachEmailReplyRoute
+  ApiPublicBrokerOutreachFollowupRoute: typeof ApiPublicBrokerOutreachFollowupRoute
   ApiPublicBrokerOutreachReplyRoute: typeof ApiPublicBrokerOutreachReplyRoute
   ApiPublicRitaBrokerDispatchRoute: typeof ApiPublicRitaBrokerDispatchRoute
   ApiPublicRitaConversationInitiationRoute: typeof ApiPublicRitaConversationInitiationRoute
@@ -2450,6 +2464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBrokerOutreachEmailReplyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/broker-outreach/followup': {
+      id: '/api/public/broker-outreach/followup'
+      path: '/api/public/broker-outreach/followup'
+      fullPath: '/api/public/broker-outreach/followup'
+      preLoaderRoute: typeof ApiPublicBrokerOutreachFollowupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/broker-outreach/reply': {
       id: '/api/public/broker-outreach/reply'
       path: '/api/public/broker-outreach/reply'
@@ -2620,6 +2641,7 @@ const rootRouteChildren: RootRouteChildren = {
   SuperAdminBrokerBrokerIdRoute: SuperAdminBrokerBrokerIdRoute,
   ApiPublicBrokerOutreachEmailReplyRoute:
     ApiPublicBrokerOutreachEmailReplyRoute,
+  ApiPublicBrokerOutreachFollowupRoute: ApiPublicBrokerOutreachFollowupRoute,
   ApiPublicBrokerOutreachReplyRoute: ApiPublicBrokerOutreachReplyRoute,
   ApiPublicRitaBrokerDispatchRoute: ApiPublicRitaBrokerDispatchRoute,
   ApiPublicRitaConversationInitiationRoute:

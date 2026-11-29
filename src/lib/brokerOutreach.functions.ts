@@ -46,17 +46,17 @@ export const completeBrokerOutreachLogin=createServerFn({method:'POST'}).middlew
   const {data:journey,error}=await supabaseAdmin.rpc('activate_broker_outreach_login',{_broker:context.userId});
   if(error)throw new Error('רישום הכניסה למסלול הפנייה נכשל');
   if(!journey){
-    // Recover only an existing, not-yet-submitted schedule; never repeat a provider request of uncertain outcome.
-    const {data:pending,error:pe}=await supabaseAdmin.from('broker_outreach_journeys').select('call_status,call_due_at').eq('broker_id',context.userId).maybeSingle();
+    const {data:pending,error:pe}=await supabaseAdmin.from('broker_outreach_journeys').select('call_status,call_due_at,first_otp_login_at,voice_status').eq('broker_id',context.userId).maybeSingle();
     if(pe)throw pe;
     if(pending?.call_status==='ready_to_schedule'&&pending.call_due_at&&Date.parse(pending.call_due_at)>Date.now()){
       const {scheduleBrokerDemo}=await import('./brokerOutreach.server');await scheduleBrokerDemo(supabaseAdmin,context.userId);
     }
+    if(pending?.first_otp_login_at){const {sendBrokerVoice}=await import('./brokerOutreach.server');await sendBrokerVoice(supabaseAdmin,context.userId);}
     return {activated:false};
   }
-  const {scheduleBrokerDemo,officialOutreachSend,outreachEvent}=await import('./brokerOutreach.server');
+  const {scheduleBrokerDemo,sendBrokerVoice,officialOutreachSend,outreachEvent}=await import('./brokerOutreach.server');
   await scheduleBrokerDemo(supabaseAdmin,context.userId);
-  // Persisted in-app alerts are transactional with activation. WhatsApp failures remain separate and visible.
+  const voice=await sendBrokerVoice(supabaseAdmin,context.userId);
   const {data:roles,error:re}=await supabaseAdmin.from('user_roles').select('user_id').eq('role','super_admin');
   if(re)throw re;
   const {data:profile}=await supabaseAdmin.from('profiles').select('full_name').eq('id',context.userId).single();
@@ -67,8 +67,27 @@ export const completeBrokerOutreachLogin=createServerFn({method:'POST'}).middlew
       await outreachEvent(supabaseAdmin,context.userId,'admin_whatsapp_accepted',{recipient:admin.user_id,message_id:messageId});
     }catch(e){await outreachEvent(supabaseAdmin,context.userId,'admin_whatsapp_failed',{recipient:admin.user_id,reason:e instanceof Error?e.message:'שליחת ההתראה נכשלה'});}
   }
-  return {activated:true};
+  return {activated:true,voice};
 });
+
+export async function handleBrokerFollowupRequest(request: Request): Promise<Response> {
+  try {
+    const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+    const secret=request.headers.get('x-cron-secret')??'';
+    if(secret){
+      const {data:allowed,error}=await supabaseAdmin.rpc('verify_internal_secret',{_secret:secret});
+      if(error||!allowed)return Response.json({error:'Unauthorized'},{status:401});
+    }else{
+      const {requireServiceBearer}=await import('./ritaVoiceSecurity.server');requireServiceBearer(request);
+    }
+    const input=z.object({user_id:z.string().uuid()}).strict().parse(await request.json());
+    const {sendBrokerFollowup}=await import('./brokerOutreach.server');
+    return Response.json(await sendBrokerFollowup(supabaseAdmin,input.user_id));
+  }catch(error){
+    const status=error instanceof z.ZodError||error instanceof SyntaxError?400:error instanceof Error&&error.message==='Unauthorized'?401:500;
+    return Response.json({error:status===400?'Invalid request':status===401?'Unauthorized':'Follow-up failed'},{status});
+  }
+}
 
 /** Only called by a verified provider handoff; no browser-callable RPC. */
 export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:string;messageId:string;replyTo:string|null;text:string})=>{
@@ -93,13 +112,16 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   const initial=(brokerOnly||!j.first_otp_login_at)&&['not_requested','pending'].includes(j.voice_status);
   const classification=outreachReply(input.text);
   const kind=initial&&classification==='unknown'?'positive':classification;
-  if(kind==='unknown')return {handled:false};
+  if(kind==='unknown'){
+    await admin.from('import_invitation_followups').update({status:'cancelled'}).eq('user_id',j.broker_id).in('status',['scheduled','pending']);
+    return {handled:false};
+  }
   const {data:saved,error:ue}=await admin.rpc('record_broker_outreach_reply',{_broker:j.broker_id,_message:input.messageId,_kind:kind,_text:input.text,_reply_to:j.outreach_message_id});
   if(ue)throw ue;if(!saved)return {handled:false};
   if(kind==='positive'){
     const {sendBrokerVoice}=await import('./brokerOutreach.server');
     try{await sendBrokerVoice(admin,j.broker_id,initial?input:undefined);}catch(error){
-      const reason=error instanceof Error?error.message:'יצירת ההודעה הקולית לא הושלמה';
+      const reason=error instanceof Error?error.message:'שליחת הודעת הכניסה לא הושלמה';
       const {error:se}=await admin.from('broker_outreach_journeys').update({last_error:reason}).eq('broker_id',j.broker_id);if(se)throw se;
       throw error;
     }

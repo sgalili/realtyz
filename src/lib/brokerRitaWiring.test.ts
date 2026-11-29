@@ -5,7 +5,7 @@ vi.mock('./brokerRitaContext.server',()=>({loadBrokerRitaContext:vi.fn(async()=>
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 function client(){
  const due=new Date(Date.now()+60_000).toISOString();
- const journey={enabled:true,call_consent_at:'saved',interested_at:new Date().toISOString(),call_due_at:due,cancel_requested_at:null,otp_verified_phone:'972500000000',voice_status:'pending',outreach_channel:'whatsapp',created_by:'admin'};
+ const journey={enabled:true,call_consent_at:'saved',interested_at:new Date().toISOString(),first_otp_login_at:new Date().toISOString(),call_due_at:due,cancel_requested_at:null,otp_verified_phone:'972500000000',voice_status:'pending',outreach_channel:'whatsapp',created_by:'admin'};
  const admin={rpc:vi.fn(async()=>({data:true,error:null})),from:(table:string)=>{
   const q:any={select:()=>q,eq:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q};
   q.update=()=>q;q.insert=async()=>({error:null});

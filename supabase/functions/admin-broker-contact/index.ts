@@ -76,13 +76,15 @@ Deno.serve(async req => {
     const { data: rows, error } = await admin.from('import_invitation_followups').select('user_id,channel,due_at,status,message').eq('status', 'pending').order('due_at');
     if (error) return json({ error: 'קריאת התזכורות נכשלה' }, 500);
     const items = [];
+    const { data: platform } = await admin.rpc('get_public_platform_settings');
     for (const row of rows ?? []) {
       const [{ data: onboarding }, { data: auth }, { data: profile }] = await Promise.all([
-        admin.from('admin_broker_onboarding').select('first_login_at,invitation_clicked_at,email_consent_at,email_unsubscribed_at,invitation_link_token').eq('user_id', row.user_id).maybeSingle(),
+        admin.from('admin_broker_onboarding').select('first_login_at,invitation_clicked_at,email_consent_at,email_unsubscribed_at,invitation_link_token,imported_license_number').eq('user_id', row.user_id).maybeSingle(),
         admin.auth.admin.getUserById(row.user_id),
         admin.from('profiles').select('full_name').eq('id', row.user_id).maybeSingle(),
       ]);
-      if (!onboarding || onboarding.first_login_at || onboarding.invitation_clicked_at || auth?.user?.last_sign_in_at || (row.channel === 'email' && (!onboarding.email_consent_at || onboarding.email_unsubscribed_at))) {
+      const fastBrokerFollowup = row.channel === 'whatsapp' && platform?.platform_mode === 'brokers_only' && Boolean(onboarding?.imported_license_number);
+      if (!onboarding || onboarding.first_login_at || (!fastBrokerFollowup && onboarding.invitation_clicked_at) || auth?.user?.last_sign_in_at || (row.channel === 'email' && (!onboarding.email_consent_at || onboarding.email_unsubscribed_at))) {
         await admin.from('import_invitation_followups').update({ status: 'cancelled' }).eq('user_id', row.user_id);
       } else items.push({ ...row, message: `${row.message}\n${invitationLink(publicSiteOrigin(), row.user_id, onboarding.invitation_link_token)}`, full_name: profile?.full_name ?? '' });
     }
