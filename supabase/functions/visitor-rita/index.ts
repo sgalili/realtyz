@@ -18,6 +18,12 @@ Deno.serve(async req => {
     if (!parsed.success) return json('ניתן לשלוח לריטה הודעות טקסט בלבד.', 400);
     const key = Deno.env.get('LOVABLE_API_KEY');
     if (!key) return json('ריטה אינה זמינה כרגע. ניתן להמשיך להרשמה.', 503);
+    const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
+    const ip = (req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim();
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
+    const clientKey = Array.from(new Uint8Array(digest)).slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+    const { data: allowed, error: quotaError } = await admin.rpc('consume_visitor_rita_quota', { p_client: clientKey });
+    if (quotaError || allowed !== true) return json('הגעתם למגבלת השיחות כרגע. אפשר להמשיך בהרשמה חינם או לנסות שוב מאוחר יותר.', 429);
     const messages = parsed.data.messages;
     const publicClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', { auth: { persistSession: false } });
     const mode = await readRitaPlatformMode(publicClient);

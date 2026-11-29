@@ -11289,6 +11289,24 @@ export type Database = {
           },
         ]
       }
+      visitor_rita_rate_limits: {
+        Row: {
+          bucket: string
+          hits: number
+          window_start: string
+        }
+        Insert: {
+          bucket: string
+          hits?: number
+          window_start: string
+        }
+        Update: {
+          bucket?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
       visitor_whatsapp_messages: {
         Row: {
           content: string
@@ -12575,6 +12593,10 @@ export type Database = {
       confirm_listing_availability: {
         Args: { _available?: boolean; _listing: string }
         Returns: Json
+      }
+      consume_visitor_rita_quota: {
+        Args: { p_client: string }
+        Returns: boolean
       }
       continue_group_post_jobs: {
         Args: {
