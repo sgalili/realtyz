@@ -20,16 +20,14 @@ export function InviteSimulationCard() {
   const [friendOpen, setFriendOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const start = async () => {
-    // Reserve the tab during the click so mobile browsers do not block it after the request.
-    const tab = window.open('about:blank', '_blank');
-    if (tab) tab.opener = null;
     setBusy(true);
     try {
       const result = await arm();
-      if (tab) tab.location.href = result.whatsappUrl;
-      else window.location.assign(result.whatsappUrl);
+      // Same-tab universal link avoids empty popup windows and mobile popup blocking.
+      const destination = new URL(result.whatsappUrl);
+      if (destination.protocol !== 'https:' || destination.hostname !== 'wa.me' || !destination.searchParams.get('text')) throw new Error('invalid_whatsapp_link');
+      window.location.assign(destination.href);
     } catch {
-      tab?.close();
       toast.error('לא ניתן להפעיל את הסימולציה כרגע');
     } finally { setBusy(false); }
   };

@@ -214,7 +214,7 @@ function BrokerRow({ b, marketing }: { b: ContactBroker; marketing?: MarketingCo
     <div className={b.is_developer ? "flex flex-wrap items-center gap-1" : "flex flex-col gap-2"}>
       <div data-broker-row="identity" className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-2 gap-y-1">
         <div className="flex min-w-0 flex-1 items-center gap-1">
-        {b.license_verified ? <ShieldCheck className="h-4 w-4 shrink-0 fill-success text-success-foreground opacity-100" aria-label="אומת מול המאגר הממשלתי" /> : !b.is_developer && <BrokerRegistryNameButton compact userId={b.user_id} license={regLicense??''} noMatch={b.registry_no_match ?? false} onUpdated={() => void qc.invalidateQueries({queryKey:['broker-contact-queue']})} />}
+        {b.license_verified ? <ShieldCheck className="h-4 w-4 shrink-0 fill-none text-success opacity-100" aria-label="אומת מול המאגר הממשלתי" /> : !b.is_developer && <BrokerRegistryNameButton compact userId={b.user_id} license={regLicense??''} noMatch={b.registry_no_match ?? false} onUpdated={() => void qc.invalidateQueries({queryKey:['broker-contact-queue']})} />}
         <button type="button" onClick={() => void openWs(b.user_id, b.is_developer)} className="flex min-w-0 items-center gap-2 rounded-lg text-right hover:opacity-90" aria-label={`מעבר אל ${dest} של ${b.full_name}`}>
           {b.is_developer ? <DeveloperLogo name={b.full_name} logoUrl={b.office_logo_url} className="h-9 w-9" /> : b.avatar_url ? <img src={b.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : null}
           <span className="flex min-w-0 items-center gap-1 text-base sm:text-lg"><span className="min-w-0 break-words font-bold">{b.full_name || 'ללא שם'}</span>{!b.is_developer && regLicense && <span dir="ltr" className="shrink-0 whitespace-nowrap text-sm font-normal text-muted-foreground sm:text-base">{regLicense}</span>}{!b.is_developer && <span dir="ltr" title="יובאו / סה״כ ביד2" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-normal tabular-nums text-muted-foreground sm:text-base">{importRatioLabel(b.drafts, b.yad2_total)}{b.importing && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary motion-reduce:animate-none" aria-label="הייבוא פעיל" />}</span>}</span>
@@ -293,7 +293,7 @@ function SendHistory({ search }: { search: ImportSearch }) {
   const q = useSendHistoryRows();
   const gate = useAdminGate();
   const [prioritySort, setPrioritySort] = useState<DiscoverySortMode>('off');
-  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 15000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
+  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const items = threadInvitationHistory(q.data?.items ?? []);
   const ownerIds = Array.from(new Set(items.map(i => i.user_id))).sort();
   const contacts = useQuery({ queryKey: ['marketing-contacts', ownerIds.join(',')], enabled: ownerIds.length > 0, queryFn: async () => {
@@ -424,8 +424,9 @@ function PendingInvitations({ search }: { search: ImportSearch }) {
   const notes = useAdminAccountNotes();
   const all = newestImportsFirst((q.data?.brokers ?? []).map(row => ({ ...row, active_note: isActiveNote(notes.data?.get(row.user_id)) })));
   const gate = useAdminGate();
-  const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter>('all');
-  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 15000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
+  const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter>(() => readSuperAdminViewState().pendingFilter ?? 'all');
+  useEffect(() => saveSuperAdminViewState({ pendingFilter }), [pendingFilter]);
+  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const [group, setGroup] = useState<RecipientGroup>(() => readSuperAdminViewState().pendingGroup ?? 'broker');
   useEffect(() => saveSuperAdminViewState({ pendingGroup: group }), [group]);
   const devIds = all.filter(b => b.is_developer).map(b => b.user_id);

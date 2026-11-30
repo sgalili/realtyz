@@ -27,7 +27,12 @@
 - Blocked import jobs (provider 407/client_10020, or 429/504 cooldowns) are classified by src/lib/importJobBlock.ts and shown in an always-visible alert with Super Admin retry/dismiss via control_blocked_import_job. Why: a stuck 0/N job must never look like a normal wait.
 - Single Super Admin email invites send without recorded consent; batch sends still require it. Consent is recorded inline in the invite dialog (no nested dialog). Why: user-approved manual sends; nested dialogs swallowed the consent click.
 - The import page snapshots selected query results to sessionStorage (src/lib/sessionQueryCache.ts, user-checked) and refreshes in the background; the email invite draft persists per broker so a mobile file-picker reload restores it. Why: instant re-entry without blank screens.
-- Manual pending brokers import via start_target_broker into their existing account (URL given, else prior scans by exact account/license; page license must match), default cap 5 with a per-card "הוספה" for 5 more; invitations stay locked until drafts exist (src/lib/brokerInviteGate.ts) unless the Super Admin overrides. Why: no empty-account invites or borrowed identities.
+- Manual pending brokers import via start_target_broker into their existing account (URL given, else prior scans by exact account/license; page license must match), default cap 5 with additional imports managed outside the cards; invitations stay locked until drafts exist (src/lib/brokerInviteGate.ts) unless the Super Admin overrides. Why: no empty-account invites or borrowed identities.
 
 - Super Admin invite simulation (InviteSimulationCard) arms a 30-minute invite_simulation_runs row for the caller's own account only, opens Rita WhatsApp first, supports manual friend sharing without signup, reuses existing OTP screens and sends Rita's first-login recording to the admin's own phone; never touches broker journeys, contacts or listings. Why: rehearsal without creating brokers or bypassing OTP.
 - InviteSimulationCard mounts collapsed only in Rita chats; toggling never sends or cancels. Why: safe demos.
+
+- Discovery eligibility refresh merges only newly seen IDs into saved selections, retains deselections and drops ineligible IDs; scoped cache snapshots preserve status while server authorization remains mandatory. Why: quick returns without duplicate discovery or stale-target writes.
+- Rita demo arms the existing protected simulation before same-tab navigation to its validated WhatsApp link; never reserve an empty popup. Why: no blank mobile windows or OTP bypass.
+
+- Global Super Admin read gates depend on the verified signed-in account role, not unrelated workspace-loading state; endpoints still reauthorize. Why: prevent empty loading screens without granting permissions.

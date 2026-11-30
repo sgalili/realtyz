@@ -30,6 +30,7 @@
 
   --color-gender-male: hsl(var(--gender-male));
   --color-gender-female: hsl(var(--gender-female));
+  --color-registry-unmatched: hsl(var(--registry-unmatched));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
@@ -300,6 +301,7 @@ button.publication-limit-link:focus-visible {
     --loader-surface: 0 0% 100%;
     --gender-male: 214 90% 48%;
     --gender-female: 337 79% 54%;
+    --registry-unmatched: 215 10% 55%;
     --loader-ink: 0 0% 0%;
     --chat-tick-muted: 203 12% 58%;
     --chat-tick-read: 197 79% 62%;

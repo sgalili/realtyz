@@ -3,6 +3,12 @@ import { adminHistoryFromParams, adminSectionFromParams, readSuperAdminViewState
 
 describe('Super Admin view restoration', () => {
   beforeEach(() => sessionStorage.clear());
+  it('retains the scan filter and expansion across returns', () => {
+    saveSuperAdminViewState({ pendingFilter: 'waiting', scannerExpanded: true });
+    saveSuperAdminViewState({ section: 'users' });
+    expect(readSuperAdminViewState().pendingFilter).toBe('waiting');
+    expect(readSuperAdminViewState().scannerExpanded).toBe(true);
+  });
 
   it('defaults to pending invitations and restores an explicit pending selection', () => {
     expect(adminHistoryFromParams(null)).toBe('pending');

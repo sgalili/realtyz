@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownWideNarrow, Download, Loader2, Play, RefreshCw, Unplug, PhoneOff, MessageCircle, Clock, ShieldQuestion, ShieldCheck, ShieldX, Users, NotebookPen, CircleHelp } from 'lucide-react';
+import { ArrowDownWideNarrow, Download, Loader2, Play, RefreshCw, Unplug, Users } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
-import { saveSuperAdminViewState } from '@/lib/superAdminViewState';
+import { readSuperAdminViewState, saveSuperAdminViewState } from '@/lib/superAdminViewState';
 import { BulkBrokerWhatsAppScan } from './BulkBrokerWhatsAppScan';
 import { BulkBrokerRegistryRecheck } from './BulkBrokerRegistryRecheck';
 import { toast } from 'sonner';
@@ -18,6 +18,7 @@ import { scannerDelayReason, scannerFailureReason, scannerWorkerState, workerSta
 import { BrokerGenderSort } from './BrokerGenderSort';
 import { ManualPendingOffice } from './ManualPendingOffice';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { PendingBrokerFilterIcon } from './PendingBrokerFilterIcon';
 import { pendingBrokerOptions, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
 import { useAdminImportJobs } from '@/hooks/useAdminImportJobs';
 import { importEntityProgress, pendingRedLicenses, type WaitingLicense } from '@/lib/brokerAdminMetrics';
@@ -36,14 +37,13 @@ export async function scannerCall(body: Record<string, unknown>) {
   return body.action === 'status' && body.broker_id ? withStatusSlot(call) : call();
 }
 const reasons: Record<string, string> = { not_configured: 'טרם הוגדר', configuration_changed: 'ההגדרות השתנו — יש לבדוק ולהפעיל', user_paused: 'הושהה ידנית', scanner_disconnected: 'הקו מנותק', scanner_webhook_not_configured: 'הוובהוק אינו מוגדר בקו', scanner_phone_not_dedicated: 'הקו אינו ייעודי', scanner_instance_in_use_by_workspace: 'הקו כבר משמש חשבון אחר', scanner_credentials_missing: 'חסרים פרטי קו', scanner_phone_is_broker_contact: 'מספר הקו שמור כמספר של מתווך', save_settings_first: 'יש לשמור הגדרות תחילה', scanner_not_ready: 'הקו אינו מוכן' };
-const filterIcons = { missing: PhoneOff, found: MessageCircle, waiting: Clock, unverified: ShieldQuestion, verified: ShieldCheck, failed: ShieldX, gender: CircleHelp, note: NotebookPen };
 
 export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filter = 'all', onFilterChange, filterCounts, totalCount = 0, pendingGender }: { prioritySort?: DiscoverySortMode; onPrioritySort?: () => void; filter?: PendingBrokerFilter; onFilterChange?: (filter: PendingBrokerFilter) => void; filterCounts?: Record<Exclude<PendingBrokerFilter, 'all'>, number>; totalCount?: number; pendingGender?: number }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const openImport = () => { saveSuperAdminViewState({ section: 'import', history: 'imports', importStatus: { jobId: '*', expanded: true } }); navigate('/super-admin?section=import&history=imports'); window.setTimeout(() => window.dispatchEvent(new Event('admin-import:expand-status')), 300); };
   const gate = useSuperAdminGate();
-  const status = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, throwOnError: false, staleTime: 15000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
+  const status = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, throwOnError: false, staleTime: 30000, gcTime: 1800000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const waiting = useQuery({ queryKey: ['broker-contact-queue', gate.uid], enabled: gate.enabled, staleTime: 30000, queryFn: () => brokerWhatsAppRequest<{ brokers: WaitingLicense[] }>('admin-broker-contact', { action: 'list' }), refetchInterval: 60000 });
   const imports = useAdminImportJobs();
   const importProgress = importEntityProgress(imports.data);
@@ -64,7 +64,8 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
       window.setTimeout(() => { avatarRun.current = false; }, 60000);
     })();
   }, [gate.enabled, waiting.data, missingAvatars, qc]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => readSuperAdminViewState().scannerExpanded ?? false);
+  useEffect(() => saveSuperAdminViewState({ scannerExpanded: open }), [open]);
   const [confirm, setConfirm] = useState<'pause' | 'resume' | 'configure' | null>(null);
   const [draft, setDraft] = useState<Partial<ScannerSettings>>({});
   const value = (key: keyof ScannerSettings) => Number(draft[key] ?? s?.[key] ?? 0);
@@ -94,13 +95,13 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
         {!ready && <span role="img" aria-label="קו הסריקה מנותק" title={`קו הסריקה מנותק · ${stateText}`} className="grid h-8 w-7 place-items-center text-destructive"><Unplug className="h-4 w-4" /></span>}
         <Button size="icon" variant="ghost" aria-label="הפעלת הסריקה" title={`הפעלת הסריקה · ${stateText}`} disabled={act.isPending} className="text-lead-whatsapp" onClick={() => setConfirm('resume')}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4 fill-current" />}</Button>
       </div>}
-      <BrokerGenderSort pendingCount={pendingGender} />
       <ManualPendingOffice />
+      <BrokerGenderSort pendingCount={pendingGender} />
       <div className="ms-auto flex shrink-0 items-center gap-1">
         <span className="inline-flex items-center gap-2 [&>button:first-child]:h-8 [&>button:first-child]:w-7"><BulkBrokerWhatsAppScan /><button type="button" className="shrink-0 tabular-nums text-xs text-muted-foreground hover:text-foreground" dir="ltr" aria-expanded={open} aria-label={`וואטסאפ שהושלמו מתוך התור, ${open ? 'כיווץ' : 'הרחבה'}`} title="וואטסאפ שהושלמו מתוך התור. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{status.data?.overview?.done ?? 0}/{status.data?.overview?.total ?? 0}</button></span>
         <span className="inline-flex items-center gap-0 [&>button]:h-8 [&>button]:w-7"><BulkBrokerRegistryRecheck onProgress={() => undefined} /><span role="status" className="tabular-nums text-xs text-muted-foreground" dir="ltr" title="ממתינים לאימות רישיון, מגן אדום">{redCount ?? '…'}</span></span>
         <span className="inline-flex items-center gap-0"><Button size="icon" variant="ghost" className="h-8 w-7" aria-label="פתיחת כרטיס הייבוא" title="ייבוא מתווכים ויזמים" onClick={openImport}><Download className="h-4 w-4" /></Button>{importProgress && <span role="status" dir="ltr" className="text-xs tabular-nums text-muted-foreground" title="מתווכים ויזמים שעובדו מתוך תהליך הייבוא">{importProgress.done}/{importProgress.total}</span>}</span>
-        {onFilterChange ? <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className={`h-8 w-7 ${filter !== 'all' ? 'text-primary' : 'text-muted-foreground'}`} aria-label="סינון ומיון ממתינים" title="סינון ומיון ממתינים"><ArrowDownWideNarrow className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="max-w-[calc(100vw-1rem)]"><DropdownMenuRadioGroup value={filter} onValueChange={value => onFilterChange(value as PendingBrokerFilter)}><DropdownMenuRadioItem value="all"><Users className="me-2 h-4 w-4 shrink-0" />כל החשבונות ({totalCount})</DropdownMenuRadioItem><DropdownMenuSeparator />{pendingBrokerOptions.map(([key, label]) => { const Icon = filterIcons[key]; return <DropdownMenuRadioItem key={key} value={key}><Icon className="me-2 h-4 w-4 shrink-0" />{label} ({filterCounts?.[key] ?? 0})</DropdownMenuRadioItem>; })}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu> : onPrioritySort && <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="מיון ממתינים" onClick={onPrioritySort}><ArrowDownWideNarrow className="h-4 w-4" /></Button>}
+        {onFilterChange ? <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className={`h-8 w-7 ${filter !== 'all' ? 'text-primary' : 'text-muted-foreground'}`} aria-label="סינון ומיון ממתינים" title="סינון ומיון ממתינים"><ArrowDownWideNarrow className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="max-w-[calc(100vw-1rem)]"><DropdownMenuRadioGroup value={filter} onValueChange={value => onFilterChange(value as PendingBrokerFilter)}><DropdownMenuRadioItem value="all"><Users className="me-2 h-4 w-4 shrink-0" />כל החשבונות ({totalCount})</DropdownMenuRadioItem><DropdownMenuSeparator />{pendingBrokerOptions.map(([key, label]) => { return <DropdownMenuRadioItem key={key} value={key}><PendingBrokerFilterIcon filter={key} />{label} ({filterCounts?.[key] ?? 0})</DropdownMenuRadioItem>; })}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu> : onPrioritySort && <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="מיון ממתינים" onClick={onPrioritySort}><ArrowDownWideNarrow className="h-4 w-4" /></Button>}
       </div>
     </div>
     {open && (!status.data?.credentials_ready || w !== 'connected') && <p className="text-xs text-destructive">{[!status.data?.credentials_ready && 'חסרים פרטי קו', w !== 'connected' && workerStateLabels[w]].filter(Boolean).join(' · ')}</p>}

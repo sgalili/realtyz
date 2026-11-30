@@ -1,4 +1,5 @@
 import { resolveAdminSection, type AdminSection } from './superAdminSections';
+import type { PendingBrokerFilter } from './pendingBrokerFilters';
 
 const STORAGE_KEY = 'toraff-super-admin-view';
 export type AdminHistoryTab = 'pending' | 'imports' | 'sends';
@@ -11,6 +12,8 @@ export type SuperAdminViewState = {
   pendingGroup?: AdminRecipientGroup;
   sendGroup?: AdminRecipientGroup;
   importKind?: 'broker' | 'developer';
+  pendingFilter?: PendingBrokerFilter;
+  scannerExpanded?: boolean;
 };
 
 export function readSuperAdminViewState(): SuperAdminViewState {

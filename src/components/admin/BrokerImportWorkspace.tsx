@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { hydrateSessionQueries, persistSessionQueries } from '@/lib/sessionQueryCache';
 
 // Re-entry renders the last snapshot at once; mounted queries refresh it in the background.
-const CACHED_KEYS = ['broker-contact-queue', 'broker-contact-history', 'broker-import-history', 'broker-email-states', 'admin-broker-import-jobs', 'admin-account-notes', 'admin-import-broker-counts', 'broker-gender-remaining', 'invitation-attachments', 'admin-broker-upgrade-requests', 'marketing-contacts', 'admin-import-last-completed'] as const;
+const CACHED_KEYS = ['broker-contact-queue', 'broker-contact-history', 'broker-import-history', 'broker-email-states', 'admin-broker-import-jobs', 'admin-account-notes', 'admin-import-broker-counts', 'broker-gender-remaining', 'invitation-attachments', 'admin-broker-upgrade-requests', 'marketing-contacts', 'admin-import-last-completed', 'broker-wa-scanner', 'broker-whatsapp-batch', 'broker-whatsapp-bulk-targets', 'broker-whatsapp-selection'] as const;
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useSearchParams } from '@/lib/router-compat';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';

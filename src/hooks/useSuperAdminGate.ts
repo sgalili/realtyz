@@ -3,7 +3,9 @@ import { useAuth } from '@/hooks/useAuth';
 
 /** Super Admin-only background reads run only for a confirmed Super Admin and are keyed by the signed-in user. */
 export function useSuperAdminGate() {
-  const { isSuperAdmin, loading } = useUserRole();
+  const { isSuperAdmin } = useUserRole();
   const { user } = useAuth();
-  return { enabled: !loading && isSuperAdmin && !!user, uid: user?.id ?? 'anon' };
+  // This flag comes from the signed-in account's verified role query, not the
+  // unrelated workspace owner's loading state. Every endpoint rechecks it.
+  return { enabled: isSuperAdmin && !!user, uid: user?.id ?? 'anon' };
 }

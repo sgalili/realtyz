@@ -1,5 +1,10 @@
 # Roadmap
 
+## Discovery and Rita demo refinements November 30
+- [x] Added new eligible-card refresh, retained selections/filter/expansion and scoped cached status; verified account admin reads no longer wait for unrelated workspace loading.
+- [x] Matched outline shield sizes/colors and WhatsApp/gender filters, swapped strip controls, removed card additions and replaced blank-popup Rita launch with validated same-tab handoff.
+- [x] 74 unique focused regressions passed; preview build OK and basic security scan clean. Real signed-in cards (686+) and desktop/mobile filter/modal controls checked; protected Rita handoff succeeded without a blank window or message send. Latest repeat handoff timed out; live eligible-target loading is slow, incremental-selection rules verified in tests, no queue dispatch performed. Publication requested; completion unconfirmed.
+
 ## Scanner status timeout recovery November 30
 - [x] Parallelize independent authorized scanner status reads and cancel them at the existing deadline; defer deadline retries to polling and keep initial failures locally recoverable.
 - [x] All 48 focused checks passed; scanner deployed, authorized live status returned 200 in 8.4s versus 16.3s before, invalid auth returned 401. Signed-in mobile recovered an injected deadline with real status and zero scanner mutations/page errors; preview build OK. Website UI publishing was not requested in this error-fix turn.

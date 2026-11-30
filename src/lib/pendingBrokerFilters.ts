@@ -8,7 +8,7 @@ export const pendingBrokerOptions = [
   ['unverified', 'חשבונות שלא אומתו'],
   ['verified', 'רק חשבונות שאומתו'],
   ['failed', 'חשבונות שלא הצלחנו לאמת'],
-  ['gender', 'ועדיין לא הוגדר זכר נקבה'],
+  ['gender', 'לא הוגדר מגדר'],
   ['note', 'הערה פעילה'],
 ] as const;
 export type PendingBrokerFilter = 'all' | typeof pendingBrokerOptions[number][0];
