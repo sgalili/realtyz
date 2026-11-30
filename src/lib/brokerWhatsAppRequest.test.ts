@@ -17,6 +17,11 @@ it('bounds exhausted status retries and emits a sanitized error', async()=>{
   await vi.runAllTimersAsync();
   expect(state.invoke).toHaveBeenCalledTimes(3);expect((await result).message).not.toMatch(/connection reset|127\.0\.0\.1|443/);
 });
+it('defers an exhausted scanner deadline to the next poll instead of replaying long reads', async()=>{
+  state.invoke.mockResolvedValue({data:null,error:{context:new Response(JSON.stringify({error:'החיבור לשירות נקטע זמנית. נסו שוב בעוד רגע.',retryable:true,code:'scanner_request_deadline'}),{status:503})}});
+  await expect(brokerWhatsAppRequest('broker-whatsapp-scanner',{action:'status'})).rejects.toBeInstanceOf(Error);
+  expect(state.invoke).toHaveBeenCalledTimes(1);
+});
 it.each(['enqueue','save_contact','start_batch','enqueue_missing','resume','send','register','save_text'])('never replays a %s mutation on a network error',async(action)=>{
   state.invoke.mockRejectedValue(new TypeError('connection reset'));
   await expect(brokerWhatsAppRequest('broker-whatsapp-worker',{action})).rejects.toBeInstanceOf(Error);

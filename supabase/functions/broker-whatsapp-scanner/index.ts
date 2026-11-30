@@ -6,6 +6,7 @@ import { extractYad2Inquiry, scannerDefaults, scannerJitter } from '../_shared/b
 import { checkScannerConnection, processScannerEvent, scannerCredentials, scannerError, scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 import { continueBrokerScanner } from '../_shared/brokerScannerContinuation.ts';
 import { brokerFailure, brokerUserError, transientBrokerConnectionError } from '../_shared/brokerRecovery.ts';
+import { readBrokerScannerStatus } from '../_shared/brokerScannerStatus.ts';
 
 const schema = z.discriminatedUnion('action',[
   z.object({action:z.literal('status'),broker_id:z.string().uuid().optional()}).strict(),
@@ -47,31 +48,15 @@ Deno.serve(async req=>{
   const machineAction=['claim_source','source_result','source_failure','tick'].includes(body.action);
   if(machine!==machineAction)return json({error:'forbidden_action'},403);
   // Browser actions get a hard deadline so a stalled provider/database call returns a retryable answer instead of a 150s gateway timeout.
+  const statusController = new AbortController();
   const run=async():Promise<Response>=>{
+    if(body.action==='status') {
+      const snapshot = await readBrokerScannerStatus(admin, body.broker_id, statusController.signal);
+      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date());
+      return json({...snapshot,settings:snapshot.settings??{...scannerDefaults,enabled:false,paused:true,pause_reason:'not_configured'},credentials_ready:!!scannerCredentials(),used_today:snapshot.settings?.budget_day===today?snapshot.settings.day_attempts:0});
+    }
     const {data:settings,error:se}=await admin.from('broker_wa_scanner_settings').select('*').eq('id',true).maybeSingle();
     if(se)throw brokerFailure('scanner_settings_read_failed',se);
-    if(body.action==='status') {
-      const {data:job,error:je}=body.broker_id?await admin.from('broker_wa_scanner_jobs').select('id,status,last_error,provider_status,reply_deadline,updated_at,created_at,queue_priority,next_source_at,lease_until,send_reserved_at').eq('broker_id',body.broker_id).order('created_at',{ascending:false}).limit(1).maybeSingle():{data:null,error:null};
-      if(je)throw brokerFailure('scanner_job_read_failed',je);
-      const {count,error:ce}=await admin.from('broker_wa_scanner_events').select('id',{head:true,count:'exact'}).eq('status','needs_manual');
-      if(ce)throw brokerFailure('scanner_event_count_failed',ce);
-      const {data:contact,error:co}=body.broker_id?await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',body.broker_id).eq('workspace_owner_id',body.broker_id).maybeSingle():{data:null,error:null};
-      if(co)throw brokerFailure('scanner_contact_read_failed',co);
-      // Queue order for the live countdown: jobs created earlier that will consume a send slot first.
-      let queue_ahead=0, outstanding=false, outstanding_until:string|null=null;
-      if(job&&['pending_source','reading_source','ready'].includes(job.status)){
-        const {count:ahead,error:ae}=await admin.from('broker_wa_scanner_jobs').select('id',{head:true,count:'exact'}).in('status',['pending_source','reading_source','ready']).or(`queue_priority.gt.${job.queue_priority},and(queue_priority.eq.${job.queue_priority},created_at.lt.${job.created_at}),and(queue_priority.eq.${job.queue_priority},created_at.eq.${job.created_at},id.lt.${job.id})`);
-        if(ae)throw brokerFailure('scanner_queue_read_failed',ae);queue_ahead=ahead??0;
-      }
-      // Global panel needs the same serial-line blocker as an individual queued row.
-      const {data:busy,error:be}=await admin.from('broker_wa_scanner_jobs').select('status,reply_deadline,send_reserved_at').in('status',['sending','awaiting_reply']).limit(1).maybeSingle();
-      if(be)throw brokerFailure('scanner_queue_read_failed',be);outstanding=!!busy;
-      outstanding_until=busy?.status==='awaiting_reply'?busy.reply_deadline:busy?.send_reserved_at?new Date(Date.parse(busy.send_reserved_at)+90000).toISOString():null;
-      const overview = !body.broker_id ? await admin.rpc('get_broker_discovery_overview') : {data:undefined,error:null};
-      if(overview.error)throw brokerFailure('scanner_overview_failed',overview.error);
-      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date());
-      return json({overview:overview.data,queue_ahead,outstanding,outstanding_until,settings:settings??{...scannerDefaults,enabled:false,paused:true,pause_reason:'not_configured'},credentials_ready:!!scannerCredentials(),used_today:settings?.budget_day===today?settings.day_attempts:0,manual_replies:count??0,job,contact});
-    }
     if(body.action==='configure') {
       if(body.jitter_max_seconds<body.jitter_min_seconds)return json({ok:false,error:'טווח ההשהיה אינו תקין'});
       const {action,...values}=body;
@@ -199,7 +184,7 @@ Deno.serve(async req=>{
   try {
     if(machine)return await run();
     let timer:number|undefined;
-    const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(new Error('scanner_request_deadline'),{status:503,transient:true})),25000);});
+    const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{reject(Object.assign(new Error('scanner_request_deadline'),{status:503,transient:true}));if(body.action==='status')statusController.abort();},25000);});
     try { return await Promise.race([run(),deadline]); } finally { clearTimeout(timer); }
   } catch(error) {
     console.error('[broker-wa-scanner]',{action:body.action,error:(error as Error).message});
@@ -207,6 +192,6 @@ Deno.serve(async req=>{
     // A failed infrastructure read is not evidence of a disconnected line or a failed send.
     // Actual send failures still take the reserved-send/manual-review path above and retain the circuit breaker.
     if(!transient&&(machineAction||body.action==='test_connection'||body.action==='resume'))await scannerError('send','scanner_operation_error',true,admin).catch(()=>{});
-    return json({error:brokerUserError(error,'פעולת קו הסריקה לא הושלמה. נסו שוב בעוד רגע.'),retryable:transient},transient?503:500);
+    return json({error:brokerUserError(error,'פעולת קו הסריקה לא הושלמה. נסו שוב בעוד רגע.'),retryable:transient,...((error as Error).message==='scanner_request_deadline'?{code:'scanner_request_deadline'}:{})},transient?503:500);
   }
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownWideNarrow, Download, Loader2, Play, Unplug, PhoneOff, MessageCircle, Clock, ShieldQuestion, ShieldCheck, ShieldX, Users, NotebookPen, CircleHelp } from 'lucide-react';
+import { ArrowDownWideNarrow, Download, Loader2, Play, RefreshCw, Unplug, PhoneOff, MessageCircle, Clock, ShieldQuestion, ShieldCheck, ShieldX, Users, NotebookPen, CircleHelp } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { saveSuperAdminViewState } from '@/lib/superAdminViewState';
 import { BulkBrokerWhatsAppScan } from './BulkBrokerWhatsAppScan';
@@ -43,7 +43,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const navigate = useNavigate();
   const openImport = () => { saveSuperAdminViewState({ section: 'import', history: 'imports', importStatus: { jobId: '*', expanded: true } }); navigate('/super-admin?section=import&history=imports'); window.setTimeout(() => window.dispatchEvent(new Event('admin-import:expand-status')), 300); };
   const gate = useSuperAdminGate();
-  const status = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 15000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
+  const status = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, throwOnError: false, staleTime: 15000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const waiting = useQuery({ queryKey: ['broker-contact-queue', gate.uid], enabled: gate.enabled, staleTime: 30000, queryFn: () => brokerWhatsAppRequest<{ brokers: WaitingLicense[] }>('admin-broker-contact', { action: 'list' }), refetchInterval: 60000 });
   const imports = useAdminImportJobs();
   const importProgress = importEntityProgress(imports.data);
@@ -81,7 +81,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
     void qc.invalidateQueries({ queryKey: ['broker-wa-scanner-job'] });
   }, onError: (e: Error) => report(false, e.message) });
   if (status.isLoading) return <Loader2 className="h-4 w-4 animate-spin" aria-label="טוען קו סריקה" />;
-  if (!s) return <p className="text-sm text-destructive">לא ניתן לקרוא את מצב קו הסריקה</p>;
+  if (!s) return <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><span>מצב קו הסריקה אינו זמין זמנית. התור לא השתנה.</span><Button variant="ghost" size="icon" aria-label="רענון מצב קו הסריקה" title="רענון מצב קו הסריקה" disabled={status.isFetching} onClick={() => void status.refetch()}><RefreshCw className={`h-4 w-4 ${status.isFetching ? 'animate-spin' : ''}`} /></Button></div>;
   const field = (key: keyof ScannerSettings, label: string, min: number, max: number) => <label className="flex items-center gap-1 text-sm">{label}<Input type="number" min={min} max={max} className="h-8 w-16" value={value(key)} onChange={e => setDraft(d => ({ ...d, [key]: Number(e.target.value) }))} /></label>;
   const active = s.enabled && !s.paused;
   const ready = !!(s.connected && s.webhook_ready && status.data?.credentials_ready);

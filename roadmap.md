@@ -1,5 +1,9 @@
 # Roadmap
 
+## Scanner status timeout recovery November 30
+- [x] Parallelize independent authorized scanner status reads and cancel them at the existing deadline; defer deadline retries to polling and keep initial failures locally recoverable.
+- [x] All 48 focused checks passed; scanner deployed, authorized live status returned 200 in 8.4s versus 16.3s before, invalid auth returned 401. Signed-in mobile recovered an injected deadline with real status and zero scanner mutations/page errors; preview build OK. Website UI publishing was not requested in this error-fix turn.
+
 ## Rita chats demo placement November 30
 - [x] Move the complete demo section from Imports to Rita chats; start collapsed and preserve existing action handlers and messaging safeguards.
 - [x] Signed-in desktop/mobile collapse, expansion, friend modal dismissal and absence from Imports verified; all 46 invitation/message/call safeguards passed, without sending messages or calls.

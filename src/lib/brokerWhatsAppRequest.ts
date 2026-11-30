@@ -9,14 +9,18 @@ export async function brokerWhatsAppRequest<T = any>(fn: string, body: Record<st
   const backoff = [250, 750];
   for (let attempt = 0; ; attempt++) {
     let reason: unknown;
+    let scannerDeadline = false;
     try {
       const { data, error } = await supabase.functions.invoke(fn, { body });
       if (!error && !data?.error) return data as T;
       const context = (error as { context?: Response } | null)?.context;
       const detail = data?.error ? data : await context?.clone().json().catch(() => null);
+      // An exhausted server deadline should recover on the next poll, not start
+      // two more 25-second reads while the service is already overloaded.
+      scannerDeadline = fn === 'broker-whatsapp-scanner' && body.action === 'status' && detail?.code === 'scanner_request_deadline';
       reason = { message: detail?.error ?? error?.message, status: detail?.retryable === false ? undefined : context?.status };
     } catch (error) { reason = error; }
-    if (!readOnly || !transientBrokerConnectionError(reason) || attempt >= backoff.length) {
+    if (scannerDeadline || !readOnly || !transientBrokerConnectionError(reason) || attempt >= backoff.length) {
       const safe = brokerUserError(reason);
       // A lost send response is uncertain, not permission to resend; preserve explicit server receipt warnings.
       const message = body.action === 'send' && transientBrokerConnectionError(reason) && safe !== (reason as {message?:string})?.message

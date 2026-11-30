@@ -22,6 +22,17 @@ it('preserves last known quota and available controls after a background status 
   expect(client.getQueryData(key)).toEqual(activeLine);
   expect(screen.getByTitle('וואטסאפ שהושלמו מתוך התור. לחיצה לפרטים')).toHaveTextContent('0/0');
 });
+it('recovers an initial failed status read through a read-only refresh',async()=>{
+  const client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity,retry:false}}});
+  const key=['broker-wa-scanner','admin'];
+  client.setQueryData(['broker-contact-queue','admin'],{brokers:[]});
+  api.invoke.mockResolvedValueOnce({data:{error:'אין הרשאה לביצוע הפעולה',retryable:false}}).mockResolvedValue({data:activeLine});
+  render(<QueryClientProvider client={client}><BrokerScannerPanel/></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button',{name:'רענון מצב קו הסריקה'}));
+  await waitFor(()=>expect(client.getQueryData(key)).toEqual(activeLine));
+  expect(api.invoke.mock.calls.every(([,args])=>args.body.action==='status')).toBe(true);
+  expect(api.invoke).toHaveBeenCalledTimes(2);
+});
 it('keeps no red stop square on an active line: the green square is the only stop control',()=>{
   const client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity}}});
   client.setQueryData(['broker-wa-scanner','admin'],activeLine);

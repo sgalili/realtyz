@@ -2,3 +2,4 @@
 - Listing photo vision uses Gemini Flash plus media_vision_cache keyed by URL+advertiser. Why: it was the dominant repeated gpt-6-astra cost.
 
 - Rita broker introductions and prompts share ritaBrokerMessaging; public mode and existing broker context select wording only, never roles or entitlements. Why: consistent grounded WhatsApp/chat replies without multi-role leakage.
+- brokerScannerStatus performs independent read-only queries in parallel with the endpoint's abort signal; authorization stays in the endpoint. Why: reduce status deadlines without retrying sends or exposing scanner data.
