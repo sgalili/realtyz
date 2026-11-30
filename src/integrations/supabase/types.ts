@@ -6636,6 +6636,44 @@ export type Database = {
           },
         ]
       }
+      invite_simulation_runs: {
+        Row: {
+          armed_at: string
+          last_error: string | null
+          logged_in_at: string | null
+          updated_at: string
+          user_id: string
+          voice_message_id: string | null
+          voice_status: string
+        }
+        Insert: {
+          armed_at?: string
+          last_error?: string | null
+          logged_in_at?: string | null
+          updated_at?: string
+          user_id: string
+          voice_message_id?: string | null
+          voice_status?: string
+        }
+        Update: {
+          armed_at?: string
+          last_error?: string | null
+          logged_in_at?: string | null
+          updated_at?: string
+          user_id?: string
+          voice_message_id?: string | null
+          voice_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invite_simulation_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invite_verified_deals: {
         Row: {
           approved_at: string | null

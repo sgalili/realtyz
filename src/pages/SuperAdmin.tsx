@@ -17,6 +17,7 @@ import { ShieldAlert, Bot, ExternalLink, PlugZap, AlertTriangle, RefreshCw, Chec
 import { FinanceTab } from '@/components/admin/FinanceTab';
 import { GrowPaymentSettings } from '@/components/admin/GrowPaymentSettings';
 import { BrokerUpgradeRequestsCard } from '@/components/admin/BrokerUpgradeRequestsCard';
+import { InviteSimulationCard } from '@/components/admin/InviteSimulationCard';
 import { BrokerImportWorkspace } from '@/components/admin/BrokerImportWorkspace';
 import { SuperAdminDeleteUsersCard } from '@/components/admin/SuperAdminDeleteUsersCard';
 import { SuperAdminUsersTable } from '@/components/admin/SuperAdminUsersTable';
@@ -165,7 +166,7 @@ const SuperAdmin = () => {
       {section === 'rita-chats' && <RitaChatsManager />}
       {section === 'qr' && <DynamicQrManager />}
 
-      {(importVisited || section === 'import') && <div hidden={section !== 'import'}><BrokerImportWorkspace /></div>}
+      {(importVisited || section === 'import') && <div hidden={section !== 'import'} className="space-y-4"><InviteSimulationCard /><BrokerImportWorkspace /></div>}
 
       {section === 'deletion' && (
         <div className="space-y-4">

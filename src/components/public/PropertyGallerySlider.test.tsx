@@ -1,10 +1,28 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PropertyGallerySlider from './PropertyGallerySlider';
 
 vi.mock('@/components/properties/ImageSequenceDialog', () => ({ ImageSequenceDialog: ({ current }: { current: string | null }) => current ? <img alt="enlarged" src={current} /> : null }));
 beforeEach(() => { HTMLElement.prototype.scrollTo = vi.fn(); });
 describe('shared property image navigation', () => {
+  it('auto-advances every 5 seconds in a loop and pauses while held', () => {
+    vi.useFakeTimers();
+    const { container } = render(<PropertyGallerySlider compact photos={['one.jpg','two.jpg']} alt="property" />);
+    act(() => { vi.advanceTimersByTime(4999); });
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.getByText('2/2')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    const track = container.querySelector('[data-property-gallery]')!;
+    fireEvent.pointerDown(track, { clientX: 10, clientY: 10 });
+    act(() => { vi.advanceTimersByTime(15000); });
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    fireEvent.pointerUp(track, { clientX: 10, clientY: 10 });
+    act(() => { vi.advanceTimersByTime(5000); });
+    expect(screen.getByText('2/2')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
   it('advances and wraps without opening the parent property', () => {
     const open = vi.fn();
     render(<div onClick={open}><PropertyGallerySlider compact photos={['one.jpg','two.jpg']} alt="property" /></div>);

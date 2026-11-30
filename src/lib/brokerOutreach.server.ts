@@ -197,3 +197,25 @@ export async function sendBrokerFollowup(admin: Admin, brokerId: string) {
     return {handled:true,sent:false,status:'needs_review'};
   }
 }
+
+/**
+ * Super Admin invite simulation: sends the same first-login Rita recording to the
+ * Super Admin's own saved phone. Touches no broker journey, listing or other tenant.
+ */
+export async function sendInviteSimulationVoice(admin: Admin, userId: string) {
+  const key=process.env['ELEVENLABS_API_KEY'];const voiceId=IVR_DEFAULT_VOICES[0].voice_id;
+  if(!key||!voiceId)throw new Error('נדרש חיבור ElevenLabs וקול ריטה שמור');
+  const {data:p,error:pe}=await admin.from('profiles').select('phone').eq('id',userId).single();
+  if(pe)throw pe;
+  if(!p.phone)throw new Error('לא נשמר מספר טלפון בחשבון');
+  const context=await loadBrokerRitaContext(admin,userId);
+  const text=stripHebrewNiqqud(brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,true,true));
+  const response=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text,model_id:IVR_MODEL_ID,voice_settings:IVR_VOICE_SETTINGS}),signal:AbortSignal.timeout(30_000)});
+  if(!response.ok){console.error('[invite-simulation-voice]',response.status,(await response.text()).slice(0,1000));throw new Error(`יצירת ההקלטה נכשלה (${response.status})`);}
+  const audio=new Uint8Array(await response.arrayBuffer());
+  if(audio.byteLength>5*1024*1024)throw new Error('ההקלטה גדולה מדי');
+  const path=`${userId}/invite-simulation/${crypto.randomUUID()}.mp3`;
+  const {error:uploadError}=await admin.storage.from('ivr-audio').upload(path,audio,{contentType:'audio/mpeg'});if(uploadError)throw uploadError;
+  const {data:signed,error:signError}=await admin.storage.from('ivr-audio').createSignedUrl(path,300);if(signError||!signed?.signedUrl)throw signError??new Error('ההקלטה אינה זמינה');
+  return officialOutreachSend(admin,userId,{phone_number:p.phone,audio_url:signed.signedUrl});
+}

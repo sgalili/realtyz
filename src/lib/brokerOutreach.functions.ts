@@ -56,7 +56,9 @@ export const completeBrokerOutreachLogin=createServerFn({method:'POST'}).middlew
   }
   const {scheduleBrokerDemo,sendBrokerVoice,officialOutreachSend,outreachEvent}=await import('./brokerOutreach.server');
   await scheduleBrokerDemo(supabaseAdmin,context.userId);
-  const voice=await sendBrokerVoice(supabaseAdmin,context.userId);
+  let voice=await sendBrokerVoice(supabaseAdmin,context.userId);
+  // One bounded retry so a transient provider failure does not skip Rita's first-login recording.
+  if(voice.status==='pending'){await new Promise(r=>setTimeout(r,3000));voice=await sendBrokerVoice(supabaseAdmin,context.userId);}
   const {data:roles,error:re}=await supabaseAdmin.from('user_roles').select('user_id').eq('role','super_admin');
   if(re)throw re;
   const {data:profile}=await supabaseAdmin.from('profiles').select('full_name').eq('id',context.userId).single();
@@ -144,4 +146,42 @@ export const handleBrokerOutreachEmailReply=createServerOnlyFn(async(input:{emai
   if(kind==='positive')await sendBrokerVoice(admin,j.broker_id);
   else if(j.call_due_at&&Date.parse(j.call_due_at)>Date.now())await cancelBrokerDemo(admin,j.broker_id);
   return {handled:true};
+});
+
+async function requireSuperAdmin(userId:string){
+  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+  const {data,error}=await supabaseAdmin.from('user_roles').select('role').eq('user_id',userId).eq('role','super_admin').maybeSingle();
+  if(error||!data)throw new Error('Forbidden');
+  return supabaseAdmin;
+}
+
+/** Arms a 30-minute first-time invite simulation for the calling Super Admin's own account only. */
+export const armInviteSimulation=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+  const admin=await requireSuperAdmin(context.userId);
+  const now=new Date().toISOString();
+  const {error}=await admin.from('invite_simulation_runs').upsert({user_id:context.userId,armed_at:now,logged_in_at:null,voice_status:'armed',voice_message_id:null,last_error:null,updated_at:now});
+  if(error)throw new Error('הפעלת הסימולציה נכשלה');
+  return {armed:true,path:'/auth?simulate=invite'};
+});
+
+/** Called after sign-in; sends Rita's recording once per armed run, keeping failures retryable. */
+export const completeInviteSimulation=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+  const admin=await requireSuperAdmin(context.userId).catch(()=>null);
+  if(!admin)return {simulated:false};
+  const fresh=new Date(Date.now()-30*60_000).toISOString();
+  const stale=new Date(Date.now()-120_000).toISOString();
+  const now=new Date().toISOString();
+  const {data:claim,error}=await admin.from('invite_simulation_runs').update({voice_status:'sending',logged_in_at:now,updated_at:now}).eq('user_id',context.userId).gt('armed_at',fresh).or(`voice_status.in.(armed,failed),and(voice_status.eq.sending,updated_at.lt.${stale})`).select('user_id').maybeSingle();
+  if(error)throw new Error('עדכון הסימולציה נכשל');
+  if(!claim)return {simulated:false};
+  const {sendInviteSimulationVoice}=await import('./brokerOutreach.server');
+  try{
+    const messageId=await sendInviteSimulationVoice(admin,context.userId);
+    await admin.from('invite_simulation_runs').update({voice_status:'accepted',voice_message_id:messageId,last_error:null,updated_at:new Date().toISOString()}).eq('user_id',context.userId);
+    return {simulated:true,voice:'accepted' as const};
+  }catch(e){
+    const reason=e instanceof Error?e.message:'שליחת ההקלטה נכשלה';
+    await admin.from('invite_simulation_runs').update({voice_status:'failed',last_error:reason,updated_at:new Date().toISOString()}).eq('user_id',context.userId);
+    return {simulated:true,voice:'failed' as const,error:reason};
+  }
 });

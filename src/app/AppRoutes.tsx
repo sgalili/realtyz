@@ -4,7 +4,7 @@
  * the old <Route element={...}> entries did.
  */
 import { ImportedLicenseGate } from '@/components/onboarding/ImportedLicenseGate';
-import { completeBrokerOutreachLogin } from '@/lib/brokerOutreach.functions';
+import { completeBrokerOutreachLogin, completeInviteSimulation } from '@/lib/brokerOutreach.functions';
 import { useServerFn } from '@tanstack/react-start';
 import * as React from 'react';
 import { HelmetProvider } from 'react-helmet-async';
@@ -441,6 +441,9 @@ export function AuthRoute() {
     let next: string | null = null;
     try { next = window.localStorage.getItem('realtyz-pending-oauth-consent'); } catch { /* */ }
     if (next && next.startsWith('/.lovable/oauth/consent')) return <Navigate to={next} replace />;
+    // An invitation (or its Super Admin simulation) opened with an active session goes straight to the account's properties.
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('broker') || params.get('invitation') || params.get('simulate') === 'invite') return <Navigate to="/properties" replace />;
     return <Navigate to="/" replace />;
   }
   return <Auth />;
@@ -448,6 +451,7 @@ export function AuthRoute() {
 
 export function AdminBrokerFirstEntry({ children }: { children: React.ReactNode }) {
   const recordOutreachLogin = useServerFn(completeBrokerOutreachLogin);
+  const runInviteSimulation = useServerFn(completeInviteSimulation);
   const { user } = useAuth();
   const location = useLocation();
   const { setActiveWorkspace, loading: workspaceLoading } = useWorkspace();
@@ -471,6 +475,11 @@ export function AdminBrokerFirstEntry({ children }: { children: React.ReactNode 
       // Optional outreach failure never blocks a valid sign-in or its existing redirect.
       // The outreach RPC re-verifies the consumed OTP and completed onboarding server-side.
       void recordOutreachLogin().catch(() => console.warn('רישום מסלול הפנייה לא הושלם'));
+      void runInviteSimulation().then(result => {
+        if (!result.simulated) return;
+        if (result.voice === 'accepted') toast.success('סימולציה: ההודעה הקולית של ריטה נשלחה לוואטסאפ שלך');
+        else toast.error(`סימולציה: שליחת ההודעה הקולית נכשלה. ${result.error ?? ''}`);
+      }).catch(() => console.warn('סימולציית ההזמנה לא הושלמה'));
       if (currentUser.current === uid) setEntry({ userId: uid, path: !error && data === '/properties' ? '/properties' : '/' });
     }).catch(() => { if (currentUser.current === uid) setEntry({ userId: uid, path: '/' }); }).finally(() => { if (running.current === uid) running.current = null; });
   }, [user?.id, workspaceLoading, setActiveWorkspace, entry?.userId]);

@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ImageSequenceDialog } from '@/components/properties/ImageSequenceDialog';
 
+export const GALLERY_AUTOPLAY_MS = 5000;
+
 /** Horizontal snap slider with arrows, counter and thumbnail strip (RTL safe). */
 export default function PropertyGallerySlider({ photos, alt, onFavorite, overlay, share, isMine = false, compact = false }: { photos: string[]; alt: string; onFavorite?: () => void; overlay?: ReactNode; share?: ReactNode; isMine?: boolean; compact?: boolean }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -24,6 +26,17 @@ export default function PropertyGallerySlider({ photos, alt, onFavorite, overlay
     return () => el.removeEventListener('scroll', onScroll);
   }, [photos.length]);
 
+  // Auto-advance every 5s in a loop; pressing and holding pauses, as does the open lightbox.
+  const [held, setHeld] = useState(false);
+  const goToRef = useRef<(i: number) => void>(() => {});
+  const indexRef = useRef(0);
+  indexRef.current = index;
+  useEffect(() => {
+    if (photos.length < 2 || held || enlarged) return;
+    const timer = window.setInterval(() => { if (!document.hidden) goToRef.current(indexRef.current + 1); }, GALLERY_AUTOPLAY_MS);
+    return () => window.clearInterval(timer);
+  }, [photos.length, held, enlarged, index]);
+
   const goTo = (i: number) => {
     const el = trackRef.current;
     if (!el || !photos.length) return;
@@ -32,6 +45,7 @@ export default function PropertyGallerySlider({ photos, alt, onFavorite, overlay
     if (slide) el.scrollTo({ left: -next * el.clientWidth, behavior: 'smooth' });
     setIndex(next);
   };
+  goToRef.current = goTo;
 
   if (!photos.length) {
     return (
@@ -51,6 +65,7 @@ export default function PropertyGallerySlider({ photos, alt, onFavorite, overlay
           onPointerDown={event => {
             let owner = event.currentTarget.parentElement;
             while (owner && !(owner.scrollHeight > owner.clientHeight && /auto|scroll/.test(getComputedStyle(owner).overflowY))) owner = owner.parentElement;
+            setHeld(true);
             gesture.current = { x: event.clientX, y: event.clientY, top: owner?.scrollTop ?? 0, owner, moved: false };
             suppressClick.current = false;
           }}
@@ -65,13 +80,15 @@ export default function PropertyGallerySlider({ photos, alt, onFavorite, overlay
             }
           }}
           onPointerUp={event => {
+            setHeld(false);
             const start = gesture.current; gesture.current = null;
             if (!start) return;
             const dx = event.clientX - start.x, dy = event.clientY - start.y;
             if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { suppressClick.current = true; goTo(index + (dx > 0 ? 1 : -1)); }
             else if (Math.abs(dy) > 6) suppressClick.current = true;
           }}
-          onPointerCancel={() => { gesture.current = null; suppressClick.current = true; }}
+          onPointerLeave={() => { if (!gesture.current) setHeld(false); }}
+          onPointerCancel={() => { setHeld(false); gesture.current = null; suppressClick.current = true; }}
           onClickCapture={event => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
           {photos.map((src, i) => (
             <div key={`${src}-${i}`} className="h-full w-full shrink-0 snap-start">
