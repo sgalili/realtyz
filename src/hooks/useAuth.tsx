@@ -57,8 +57,30 @@ const LiveAuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
 
+  // Never blocks the UI: release any dialog/menu scroll or pointer lock at once, cap the
+  // network call at 2s, and always clear the local session so callers can redirect.
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      document.body.style.pointerEvents = '';
+      document.body.style.overflow = '';
+      document.body.removeAttribute('data-scroll-locked');
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    } catch { /* noop */ }
+    try {
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise(resolve => window.setTimeout(resolve, 2000)),
+      ]);
+    } catch { /* fall through to local cleanup */ }
+    finally {
+      try { await Promise.race([supabase.auth.signOut({ scope: 'local' }), new Promise(r => window.setTimeout(r, 500))]); } catch { /* noop */ }
+      try {
+        for (const key of Object.keys(window.localStorage)) if (/^sb-.*-auth-token/.test(key)) window.localStorage.removeItem(key);
+        window.localStorage.setItem('realtyz-authenticated-session', 'false');
+      } catch { /* noop */ }
+      setSession(null);
+      setUser(null);
+    }
   };
 
   return (

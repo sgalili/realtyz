@@ -58,7 +58,7 @@ export function ConnectedWorkspaceCard() {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/auth');
+    window.location.replace('/auth');
   };
 
   return (

@@ -67,6 +67,7 @@ export function ProfileCapsule() {
   };
 
   const confirmSignOut = async () => {
+    setOpen(false);
     window.localStorage.setItem(DEMO_EXIT_PENDING_KEY, 'true');
     window.localStorage.setItem('realtyz-demo-mode', 'false');
     window.localStorage.setItem('realtyz-authenticated-session', 'false');
