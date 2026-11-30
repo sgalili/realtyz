@@ -33,6 +33,7 @@ import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 import { profileGenderByAddress, personalizeMessage } from '../_shared/personalLanguage.ts';
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
 import { whatsappCtaFallbackText, whatsappCtaPayload } from '../_shared/whatsappCta.ts';
+import { ritaImagePayload } from '../_shared/ritaOpeningFlow.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -104,13 +105,15 @@ const BodySchema = z
     visitor_reply_message_id: z.string().min(1).max(250).optional(),
     official_phone_number_id: z.string().regex(/^\d{5,30}$/).optional(),
     audio_url: z.string().url().optional(),
+    // Public immutable brand media only; no arbitrary URLs or caption field.
+    image_url: z.string().url().refine(value => /^https:\/\/toraff\.co\.il\/og-(brokers|market)\.png(?:\?v=\d+)?$/.test(value), 'Invalid opening image').optional(),
     cta_url: z.string().url().max(600).refine(value => value.startsWith('https://'), 'CTA URL must use HTTPS').optional(),
     cta_label: z.string().trim().min(1).max(20).optional(),
   })
   .refine((v) => !!v.lead_id || !!v.phone_number, {
     message: "lead_id or phone_number is required",
   })
-  .refine((v) => !!v.message || !!v.body || !!v.template_id || !!v.audio_url, {
+  .refine((v) => !!v.message || !!v.body || !!v.template_id || !!v.audio_url || !!v.image_url, {
     message: "message or template_id is required",
   })
   .refine((v) => !!v.cta_url === !!v.cta_label, {
@@ -438,6 +441,7 @@ async function sendViaWba(
   file?: { base64: string; file_name: string; caption?: string; mime_type?: string },
   template?: { id: string; language?: string; components?: unknown[] },
   cta?: { url: string; label: string },
+  imageUrl?: string,
 ): Promise<StdResponse> {
   const phoneNumberId = String(cfg.phone_number_id ?? "");
   const accessToken = String(cfg.access_token ?? "");
@@ -462,7 +466,7 @@ async function sendViaWba(
   const baseUrl = `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`;
 
   // Choose payload: template (preferred when provided) vs free-text.
-  const payload = template
+  const payload = imageUrl ? ritaImagePayload(phone, imageUrl) : template
     ? {
         messaging_product: "whatsapp",
         to: phone,
@@ -926,7 +930,8 @@ Deno.serve(async (req) => {
     // Owning workspace (credentials + logging). Transport is always Meta Cloud.
     const { data: silent, error: silenceError } = await admin.rpc('admin_onboarding_recipient_silent', { _phone: phone });
     if (silenceError) return json({ success: false, error: 'onboarding_delivery_guard_unavailable' }, 503);
-    if (__caller.kind === 'user' && (parsed.data.visitor_reply_message_id || parsed.data.official_phone_number_id)) return json({ success: false, error: 'Internal reply routing only' }, 403);
+    if (__caller.kind === 'user' && (parsed.data.visitor_reply_message_id || parsed.data.official_phone_number_id || parsed.data.image_url)) return json({ success: false, error: 'Internal reply routing only' }, 403);
+    if (parsed.data.image_url && (!parsed.data.force_official || parsed.data.message || parsed.data.body || parsed.data.template_id || parsed.data.file || parsed.data.audio_url || parsed.data.cta_url)) return json({ error: 'Opening image must be a separate official message without a caption' }, 400);
     if (silent === true) {
       // Silence blocks automatic onboarding outreach, not a claimed customer-initiated reply.
       let visitorReply = false;
@@ -1116,6 +1121,7 @@ Deno.serve(async (req) => {
         parsed.data.file,
         template,
         parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined,
+        parsed.data.image_url,
       );
     }
 

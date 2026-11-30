@@ -3,13 +3,17 @@ import { dispatchBrokerDemo } from './brokerOutreach.server';
 const start = vi.hoisted(() => vi.fn());
 vi.mock('./ritaVoiceOutbound.server', () => ({ startRitaOutboundCall: start }));
 vi.mock('./brokerRitaContext.server', () => ({ loadBrokerRitaContext: async () => ({ firstName: 'דנה', gender: 'female', draftCount: 2, system: 'Rita', facts: 'ביקוש בהרצליה' }) }));
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {vi.clearAllMocks();vi.unstubAllGlobals();vi.unstubAllEnvs();});
 function client(claim: unknown) {
   const updates: unknown[] = [];
-  return { updates, admin: { rpc: vi.fn(async () => ({ data: claim, error: null })), from: () => {
+  vi.stubEnv('SUPABASE_URL','https://storage.example');vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','test');
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({success:true,message_id:'dialing-id'})));
+  return { updates, admin: { rpc: vi.fn(async (name:string) => ({ data: name==='claim_rita_ordered_send'?{claimed:true}:claim, error: null })), from: () => {
     const q: Record<string, unknown> = {};
     q['update'] = (value: unknown) => { updates.push(value); return q; };
     q['eq'] = () => q;
+    q['select'] = () => q;
+    q['single'] = async () => ({data:{created_by:'sender'},error:null});
     q['insert'] = async () => ({ error: null });
     q['then'] = (resolve: (value: unknown) => void) => resolve({ error: null });
     return q;

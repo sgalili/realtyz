@@ -2,6 +2,7 @@ import { isVisitorIntroduction, hasPropertyIdentity } from './visitorWhatsAppPol
 import { createResponsesCall } from './visitorWaResponses.ts';
 import { VISITOR_WA_PROMPT } from './visitorWaPrompt.ts';
 import { brokerIntroduction, readRitaPlatformMode, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from './ritaBrokerMessaging.ts';
+import { sendRitaOpening } from './ritaOpeningFlow.ts';
 
 /** Only called after a verified Meta signature or service-only internal dispatch. */
 export async function isVisitorWhatsApp(admin: any, phone: string, text: string): Promise<boolean> {
@@ -28,7 +29,8 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   });
   if (error) throw new Error('visitor_claim_failed');
   if (claim !== 'claimed') return claim !== 'not_visitor';
-  const brokerOnly = await readRitaPlatformMode(admin) === 'brokers_only';
+  const mode = await readRitaPlatformMode(admin);
+  const brokerOnly = mode === 'brokers_only';
   const finish = async (values: Record<string, unknown>) => {
     const { error } = await admin.from('visitor_whatsapp_messages').update(values).eq('message_id', input.messageId).eq('phone', input.phone);
     if (error) throw new Error('visitor_result_save_failed');
@@ -48,7 +50,16 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   // Public, deterministic welcome: no private tools, no AI queue or paid-provider wait.
   if (introduction) {
     try {
-      await sendReply(brokerOnly ? brokerIntroduction() : 'היי, כאן ריטה מ־TORAFF. המערכת מרכזת ניהול נכסים ולידים, שיחות, פרסום, משימות וחתימות דיגיטליות במקום אחד. אשמח לעזור להכיר אותה. מה תחום העיסוק שלך בנדל״ן?');
+      const reply=(brokerOnly ? brokerIntroduction() : 'היי, כאן ריטה מ־TORAFF.\n\n🏠 לוח נכסים ושיתופי פעולה במקום אחד\n\n💬 ניהול פניות ושיחות\n\n📢 פרסום וקמפיינים\n\n📋 משימות וחתימות דיגיטליות\n\n🤖 ריטה כאן כדי לעזור לך להכיר את המערכת')+'\n\nכניסה לTORAFF:\nhttps://toraff.co.il/auth';
+      await sendRitaOpening(admin,{flow:`visitor-opening:${input.messageId}`,phone:input.phone,owner:null,mode,text:reply,routing:{force_official:true,visitor_reply_message_id:input.messageId,...(input.officialPhoneNumberId?{official_phone_number_id:input.officialPhoneNumberId}:{})}},async payload=>{
+        const response=await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+        const raw=await response.text();
+        if(!response.ok)throw new Error(`WhatsApp rejected (${response.status}): ${raw}`);
+        const result=JSON.parse(raw);
+        if(!result.success||!result.message_id)throw new Error(result.error??'missing_message_id');
+        return result.message_id;
+      });
+      await finish({state:'sent',reply});
     } catch (error) {
       await finish({ state: 'failed', error_code: 'welcome_send_unresolved' });
       console.error('[visitor-whatsapp] welcome_send_unresolved', { message_id: input.messageId, phone_last4: input.phone.slice(-4), elapsed_ms: Date.now() - startedAt });

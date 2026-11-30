@@ -1,5 +1,8 @@
 import { selectOutreachSender } from './outreachSender';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL } from './brokerOutreachPolicy';
+import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
+import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
+import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES, IVR_MODEL_ID, IVR_VOICE_SETTINGS } from '../../supabase/functions/_shared/ivrVoices';
@@ -37,6 +40,11 @@ export async function dispatchBrokerDemo(admin: Admin, brokerId: string) {
     if (!Number.isFinite(dueAt) || Date.now() > dueAt + 90_000) throw new Error('חלון השיחה חלף בטעינת ההקשר; נדרש אישור חדש');
     const stage = context.hasLoggedIn ? 'onboarded_welcome' : invitedBrokerCallStage(claimed['first_otp_login_at']);
     const script = stage === 'invited' ? invitedBrokerDemoCall(context.firstName, context.gender, context.draftCount) : shortBrokerDemoCall(context.firstName, context.gender);
+    const { data: sender, error: senderError } = await admin.from('broker_outreach_journeys').select('created_by').eq('broker_id', brokerId).single();
+    if (senderError || !sender?.created_by) throw senderError ?? new Error('Missing authorized sender');
+    await orderedRitaSend(admin, { flow: `broker-call:${brokerId}:${String(claimed['call_due_at'])}`, step: 'dialing', phone: verifiedPhone, owner: sender.created_by,
+      payload: { phone_number: verifiedPhone, message: brokerDialingText(context.gender) },
+    }, payload => officialOutreachSend(admin, sender.created_by, payload));
     const { startRitaOutboundCall } = await import('./ritaVoiceOutbound.server');
     const result = await startRitaOutboundCall({ admin, userClient: admin, userId: null, service: true, ...(stage === 'onboarded_welcome' ? { brokerStage: stage } : {}), rawInput: {
       workspace_owner_id: brokerId, phone_number: verifiedPhone,
@@ -126,10 +134,12 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     const {data:replyClaim,error:replyError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:inbound.phone,_name:p.full_name??'',_text:inbound.text,_message_id:inbound.messageId,_introduction:true});
     if(replyError||replyClaim!=='claimed')throw new Error('לא ניתן לתבוע את הודעת ההזמנה');
     if(!loginLink||!whatsAppLoginLink)throw new Error('קישור הכניסה האישי אינו זמין; נדרש תיקון לפני שליחה');
-    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,whatsAppLoginLink,true,false);
+    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,whatsAppLoginLink,true,true);
     try{
-      const initialId=await officialOutreachSend(admin,j.created_by,{phone_number:inbound.phone,message:reply,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL,visitor_reply_message_id:inbound.messageId});
-      await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:initialId,inbound_message_id:inbound.messageId,body:reply});
+      const mode=await readRitaPlatformMode({rpc:()=>admin.rpc('get_public_platform_settings')});
+      const opening=await sendRitaOpening(admin,{flow:`broker-opening:${brokerId}:${j.outreach_message_id}`,phone:inbound.phone,owner:j.created_by,mode,text:reply,routing:{visitor_reply_message_id:inbound.messageId}},payload=>officialOutreachSend(admin,j.created_by,payload));
+      const initialId=opening.textId;
+      await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:initialId,image_message_id:opening.imageId,inbound_message_id:inbound.messageId,body:reply});
       const {error:replySaveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',inbound.messageId).eq('phone',inbound.phone);
       if(replySaveError)throw replySaveError;
       await admin.from('broker_outreach_journeys').update({voice_status:'pending',last_error:null,updated_at:new Date().toISOString()}).eq('broker_id',brokerId);
@@ -252,16 +262,51 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
   if(!profile)return {handled:false};
   const {data:role,error:roleError}=await admin.from('user_roles').select('user_id').eq('user_id',profile.id).eq('role','super_admin').maybeSingle();
   if(roleError)throw roleError;if(!role)return {handled:false};
-  const {data:run,error:runError}=await admin.from('invite_simulation_runs').select('armed_at,voice_status').eq('user_id',profile.id).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).eq('voice_status','armed').maybeSingle();
+  const {data:run,error:runError}=await admin.from('invite_simulation_runs').select('armed_at,voice_status,voice_message_id').eq('user_id',profile.id).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).in('voice_status',['armed','accepted']).maybeSingle();
   if(runError)throw runError;if(!run)return {handled:false};
   if(/^(הסרה|לא|לא מעוניין|לא מעוניינת)[.!?]*$/u.test(input.text.trim()))return {handled:false};
+  if(run.voice_status==='accepted'){
+    if(!run.voice_message_id||!acceptsInvitedBrokerCall(input.text,true))return {handled:false};
+    const context=await loadBrokerRitaContext(admin,profile.id);
+    const flow=`simulation-call:${profile.id}:${run.armed_at}`;
+    await orderedRitaSend(admin,{flow,step:'dialing',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:brokerDialingText(context.gender)}},payload=>officialOutreachSend(admin,profile.id,payload));
+    await orderedRitaSend(admin,{flow,step:'text',phone:input.phone,owner:profile.id,payload:{}},async()=>{
+      const {startRitaOutboundCall}=await import('./ritaVoiceOutbound.server');
+      const script=shortBrokerDemoCall(context.firstName,context.gender);
+      const result=await startRitaOutboundCall({admin,userClient:admin,userId:null,service:true,brokerStage:'onboarded_welcome',simulationRun:run.armed_at,rawInput:{workspace_owner_id:profile.id,phone_number:input.phone,source:'broker_invitation',call_role:'broker_invite',instructions:stripHebrewNiqqud(script.prompt).slice(0,1500)}});
+      if(!result.conversation_id)throw new Error('outreach_send_uncertain: missing call id');
+      return result.conversation_id;
+    });
+    return {handled:true};
+  }
   const {data:claim,error:claimError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:input.phone,_name:profile.full_name??'',_text:input.text,_message_id:input.messageId,_introduction:true});
   if(claimError)throw claimError;if(claim!=='claimed')return {handled:true};
   const context=await loadBrokerRitaContext(admin,profile.id);
   const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,'https://toraff.co.il/auth?simulate=invite');
-  const id=await officialOutreachSend(admin,profile.id,{phone_number:input.phone,message:reply,visitor_reply_message_id:input.messageId});
+  const mode=await readRitaPlatformMode({rpc:()=>admin.rpc('get_public_platform_settings')});
+  const {textId:id}=await sendRitaOpening(admin,{flow:`simulation-opening:${profile.id}:${run.armed_at}`,phone:input.phone,owner:profile.id,mode,text:reply,routing:{visitor_reply_message_id:input.messageId}},payload=>officialOutreachSend(admin,profile.id,payload));
   const {error:saveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',input.messageId).eq('phone',input.phone);
   if(saveError)throw saveError;
   await outreachEvent(admin,profile.id,'simulation_reply_accepted',{message_id:id,inbound_message_id:input.messageId});
   return {handled:true};
+}
+
+/** Invoked only after verified signed call completion; identity/destination come from stored context. */
+export async function sendBrokerPostCall(admin: Admin, context: {workspace_owner_id:string|null;lead_phone:string|null;conversation_id:string|null;dynamic_variables:Json}) {
+  if(!context.workspace_owner_id||!context.conversation_id||!context.lead_phone)return;
+  const phone=context.lead_phone.replace(/\D/g,'');
+  const {data:journey,error}=await admin.from('broker_outreach_journeys').select('created_by,call_provider_id,enabled,opted_out_at').eq('broker_id',context.workspace_owner_id).eq('call_provider_id',context.conversation_id).maybeSingle();
+  if(error)throw error;
+  let owner=journey?.enabled&&!journey.opted_out_at?journey.created_by:null;
+  if(!owner){
+    const {data:call,error:callError}=await admin.from('rita_ordered_whatsapp_sends').select('workspace_owner_id').eq('provider_message_id',context.conversation_id).eq('workspace_owner_id',context.workspace_owner_id).eq('phone',phone).eq('status','accepted').like('flow_key','simulation-call:%').eq('step','text').maybeSingle();
+    if(callError)throw callError;owner=call?.workspace_owner_id??null;
+  }
+  if(!owner)return;
+  const {data:profile,error:profileError}=await admin.from('profiles').select('gender').eq('id',context.workspace_owner_id).single();
+  if(profileError)throw profileError;
+  const messages=brokerPostCallMessages(profile.gender);
+  for(const [index,step] of (['thanks','menu'] as const).entries()){
+    await orderedRitaSend(admin,{flow:`post-call:${context.conversation_id}`,step,phone,owner,payload:{phone_number:phone,message:messages[index]}},payload=>officialOutreachSend(admin,owner,payload));
+  }
 }

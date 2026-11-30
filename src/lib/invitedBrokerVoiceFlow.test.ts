@@ -12,7 +12,7 @@ afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.clearAllMocks();conte
 function client(profilePhone='972500000034') {
   const journey={broker_id:'broker',enabled:true,interested_at:new Date().toISOString(),opted_out_at:null,voice_status:'pending',outreach_channel:'whatsapp',created_by:'sender',voice_message_id:null as string|null,first_otp_login_at:null as string|null,call_due_at:new Date().toISOString(),call_status:'scheduling'};
   const updates:Record<string,unknown>[]=[];let initialEvent:Record<string,unknown>|null=null;
-  const admin={rpc:vi.fn(async(name:string)=>({data:name==='claim_visitor_whatsapp_message'?'claimed':name==='claim_rita_broker_demo'?{...journey,call_phone:'972500000034'}:true,error:null})),from:(table:string)=>{
+  const admin={rpc:vi.fn(async(name:string)=>({data:name==='claim_rita_ordered_send'?{claimed:true}:name==='get_public_platform_settings'?[{platform_mode:'brokers_only'}]:name==='claim_visitor_whatsapp_message'?'claimed':name==='claim_rita_broker_demo'?{...journey,call_phone:'972500000034'}:true,error:null})),from:(table:string)=>{
     const q:Record<string,unknown>={};
     for(const method of ['select','eq','is','order','limit','lt'])q[method]=()=>q;
     q['update']=(v:Record<string,unknown>)=>{updates.push(v);if(table==='broker_outreach_journeys')Object.assign(journey,v);return q;};
@@ -37,21 +37,21 @@ describe('invited WhatsApp reply → verified login → voice → accepted demo'
       const body=JSON.parse(String(init?.body)) as Record<string,unknown>;
       if(url.includes('/text-to-speech/')){steps.push('generate');speech=body;return new Response(new Uint8Array([1,2,3]));}
       if(body['type']==='audio'){steps.push('audio');return Response.json({messages:[{id:'voice-id'}]});}
-      steps.push('text');written.push(body);return Response.json({success:true,message_id:'text-id'});
+      steps.push(body['image_url']?'image':'text');written.push(body);return Response.json({success:true,message_id:body['image_url']?'image-id':'text-id'});
     }));
     const {admin,journey,updates}=client('972500000099');
     await sendBrokerVoice(admin as never,'broker',{phone:'972500000034',messageId:'inbound-id',text:'שלום'});
-    expect(steps).toEqual(['text']);
-    const actualText=String(written[0]?.['message']);
+    expect(steps).toEqual(['image','text']);
+    expect(written[0]?.['image_url']).toBe('https://toraff.co.il/og-brokers.png?v=20261130');
+    expect(written[0]).not.toHaveProperty('caption');
+    const actualText=String(written[1]?.['message']);
     const shortLink='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
-    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,shortLink,true,false));
-    expect(actualText).not.toContain('https://');
-    expect(written[0]?.['cta_url']).toBe(shortLink);
-    expect(written[0]?.['cta_label']).toBe('כניסה לחשבון בחינם');
+    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,shortLink,true,true));
+    expect(actualText).toContain(shortLink);
     expect(actualText).not.toContain('מיד מצרפת');
     journey.first_otp_login_at=new Date().toISOString();
     await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toEqual(['text','generate','audio']);
+    expect(steps).toEqual(['image','text','generate','audio']);
     expect(speech['text']).toBe(brokerVoiceIntro('דנה',gender,2,context.propertyContext,true,true));
     expect(stripHebrewNiqqud(String(speech['text']))).toBe(speech['text']);
     expect(updates.some(update=>'phone' in update||'whatsapp_phone' in update||'otp_verified_phone' in update)).toBe(false);
@@ -73,18 +73,18 @@ describe('invited WhatsApp reply → verified login → voice → accepted demo'
       const body=JSON.parse(String(init?.body)) as Record<string,unknown>;
       if(url.includes('/text-to-speech/')){steps.push('generate_voice');return new Response(new Uint8Array([1,2,3]));}
       if(body['type']==='audio'){steps.push('send_voice');return Response.json({messages:[{id:'voice-id'}]});}
-      steps.push('send_login_link');return Response.json({success:true,message_id:'text-id'});
+      steps.push(body['image_url']?'send_image':'send_login_link');return Response.json({success:true,message_id:body['image_url']?'image-id':'text-id'});
     }));
     const {admin,journey,updates}=client();
     await sendBrokerVoice(admin as never,'broker',{phone:'972500000034',messageId:'inbound-id',text:'אשמח לשמוע'});
-    expect(steps).toEqual(['send_login_link']);
+    expect(steps).toEqual(['send_image','send_login_link']);
     journey.first_otp_login_at=new Date().toISOString();
     await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toEqual(['send_login_link','generate_voice','send_voice']);
+    expect(steps).toEqual(['send_image','send_login_link','generate_voice','send_voice']);
     expect(journey.voice_status).toBe('accepted');expect(journey.voice_message_id).toBe('voice-id');
     expect(updates).toContainEqual({reply:expect.not.stringContaining('מיד מצרפת'),state:'sent'});
     await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toHaveLength(3);
+    expect(steps).toHaveLength(4);
     expect(acceptsInvitedBrokerCall('כן',true)).toBe(true);
     outbound.mockResolvedValue({conversation_id:'demo-id'});
     expect(await dispatchBrokerDemo(admin as never,'broker')).toEqual({dispatched:true});

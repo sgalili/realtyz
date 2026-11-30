@@ -1394,3 +1394,8 @@ Recent AI routing:
 - [x] Deployed existing WhatsApp receiver and Rita shared-message consumers.
 - [x] Publication requested for https://toraff.co.il; deployment completion not yet confirmed.
 - [ ] Real incoming WhatsApp → OTP login → recipient voice delivery needs the user's initiating WhatsApp message; no real message or call was sent during verification.
+
+## November 30 — image-first Rita opening and call follow-ups
+- [ ] Mode-matched caption-free opening image then separate full text, using durable send guards.
+- [ ] Preserve immediate gender-matched login voice, explicit call consent, friend handoff and dismissible dialogs; add dialing and signed post-call follow-ups.
+- [ ] Run focused flow regressions, deploy and publish; disclose any live delivery verification limitations.

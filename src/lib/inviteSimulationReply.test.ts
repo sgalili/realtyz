@@ -5,9 +5,9 @@ vi.mock('./brokerRitaContext.server',()=>({loadBrokerRitaContext:async()=>contex
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 function fixture(role:boolean, armed:boolean, profileCount=1) {
  const updates: string[] = [];
- const admin = { rpc:vi.fn(async()=>({data:'claimed',error:null})), from:(table:string)=>{
+ const admin = { rpc:vi.fn(async(name:string)=>({data:name==='claim_rita_ordered_send'?{claimed:true}:name==='get_public_platform_settings'?[{platform_mode:'brokers_only'}]:'claimed',error:null})), from:(table:string)=>{
   const q:Record<string,unknown>={};
-  for(const method of ['select','eq','gt','limit'])q[method]=()=>q;
+  for(const method of ['select','eq','gt','limit','in'])q[method]=()=>q;
   q['update']=()=>{updates.push(table);return q;};
   q['insert']=async()=>({error:null});
   const value=()=>({error:null,data:table==='profiles'?Array.from({length:profileCount},()=>({id:'admin',phone:'972500000034'})):table==='user_roles'?(role?{user_id:'admin'}:null):table==='invite_simulation_runs'?(armed?{user_id:'admin',voice_status:'armed'}:null):null});
@@ -28,6 +28,6 @@ describe('existing-account rehearsal authorization',()=>{
   vi.stubGlobal('fetch',vi.fn(async(_url:string,init?:RequestInit)=>{body=JSON.parse(String(init?.body));return Response.json({success:true,message_id:'reply-id'});}));
   expect(await handleInviteSimulationReply(admin as never,{phone:'972500000034',messageId:'incoming',text:'היי ריטה'})).toEqual({handled:true});
   expect(body['phone_number']).toBe('972500000034');expect(body['tenant_id']).toBe('admin');expect(body['visitor_reply_message_id']).toBe('incoming');
-  expect(updates).toEqual(['visitor_whatsapp_messages']);
+  expect(updates).toEqual(['rita_ordered_whatsapp_sends','rita_ordered_whatsapp_sends','visitor_whatsapp_messages']);
  });
 });

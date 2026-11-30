@@ -116,7 +116,7 @@ async function elevenLabsOutbound(key: string, payload: Record<string, unknown>)
   return JSON.parse(raw) as { success?: boolean; message?: string; conversation_id?: string; callSid?: string };
 }
 
-export async function startRitaOutboundCall({ admin, userClient, userId, rawInput, service = false, brokerStage }: {
+export async function startRitaOutboundCall({ admin, userClient, userId, rawInput, service = false, brokerStage, simulationRun }: {
   admin: RitaAdmin;
   userClient: Client;
   userId: string | null;
@@ -124,6 +124,8 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
   service?: boolean;
   /** Trusted dispatcher only, after the first-login consent claim. Never accepted from HTTP input. */
   brokerStage?: 'onboarded_welcome';
+  /** Internal dispatcher only; independently verified against saved consent below. */
+  simulationRun?: string;
 }) {
   const input = ritaOutboundInputSchema.parse(rawInput);
   if (!service && !userId) throw new Error('נדרשת התחברות');
@@ -133,7 +135,17 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
   let resolved: ResolvedContext;
   let testRole: RitaCallRole | null = null;
   let testInstructions = '';
-  if (!service && input.test_scenario) {
+  if (simulationRun) {
+    const owner = input.workspace_owner_id;
+    if (!service || !owner || requestedRole !== 'broker_invite') throw new Error('Invalid simulation caller');
+    const { data: role, error: roleError } = await admin.from('user_roles').select('user_id').eq('user_id', owner).eq('role', 'super_admin').maybeSingle();
+    const { data: run, error: runError } = await admin.from('invite_simulation_runs').select('voice_status,voice_message_id,armed_at').eq('user_id', owner).eq('armed_at', simulationRun).gt('armed_at', new Date(Date.now()-30*60_000).toISOString()).maybeSingle();
+    const { data: profile, error: profileError } = await admin.from('profiles').select('full_name,phone,gender').eq('id', owner).single();
+    const phone = ritaPhoneE164(profile?.phone);
+    const { data: consent, error: consentError } = await admin.from('rita_ordered_whatsapp_sends').select('flow_key').eq('flow_key', `simulation-call:${owner}:${simulationRun}`).eq('step', 'dialing').eq('workspace_owner_id', owner).eq('phone', phone.replace(/\D/g,'' )).eq('status','accepted').maybeSingle();
+    if (roleError || runError || profileError || consentError || !role || run?.voice_status !== 'accepted' || !run.voice_message_id || !consent || !phone || phone !== ritaPhoneE164(input.phone_number) || !profile?.full_name) throw new Error('Simulation requires saved admin identity and explicit post-voice consent');
+    resolved = { workspaceId: owner, leadId: null, propertyId: null, fullName: profile.full_name, phone, ...(await identity(admin, owner)), property: {}, gender: profile.gender };
+  } else if (!service && input.test_scenario) {
     const { data: allowed, error } = await userClient.rpc('has_role', { _user_id: userId ?? '', _role: 'super_admin' });
     if (error || !allowed) throw new Error('שיחות בדיקה למספר חופשי זמינות למנהל המערכת בלבד');
     const phone = ritaPhoneE164(input.phone_number);

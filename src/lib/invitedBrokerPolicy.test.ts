@@ -8,6 +8,10 @@ describe('invited broker call selection', () => {
   it('accepts a yes only after a voice offer', () => {
     expect(acceptsInvitedBrokerCall('כן', true)).toBe(true);
   });
+  it.each(['כן','תתקשרי','יאללה','בטח'])('requires the voice offer before dialing for %s', text => {
+    expect(acceptsInvitedBrokerCall(text,true)).toBe(true);
+    expect(acceptsInvitedBrokerCall(text,false)).toBe(false);
+  });
   it('does not treat a request for information or refusal as phone consent', () => {
     expect(acceptsInvitedBrokerCall('שלחי פרטים', true)).toBe(false);
     expect(acceptsInvitedBrokerCall('לא מעוניין', true)).toBe(false);

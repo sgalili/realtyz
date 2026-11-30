@@ -26,6 +26,7 @@ beforeAll(async()=>{
     CREATE TABLE public.rita_whatsapp_status_inbox(delivery_id text PRIMARY KEY,payload jsonb,received_at timestamptz DEFAULT now());
     CREATE FUNCTION public.reconcile_rita_whatsapp_statuses() RETURNS integer LANGUAGE sql AS 'SELECT 0';`);
   for(const name of ['0341_invited_broker_voice_demo','0342_invited_broker_email_entry_evidence','0343_invited_broker_voice_delivery','0344_invited_broker_logged_in_reply','0345_invited_broker_email_whatsapp_handoff','0347_broker_reply_live_signature_alignment'])await db.exec(readFileSync(`drizzle/migrations/${name}.sql`,'utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0355_rita_ordered_whatsapp_sends.sql','utf8'));
 },30000);
 beforeEach(async()=>{
   await db.exec(`UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
@@ -57,6 +58,10 @@ describe('durable invited-broker consent and delivery',()=>{
   it('never treats first interest before the voice offer as call consent',async()=>{
     await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");
     expect(await consent()).toBe(false);
+  });
+  it.each(['כן','תתקשרי','יאללה','בטח'])('accepts %s only with the saved post-voice consent context',async text=>{
+    expect(await consent('972500000034','voice',text)).toBe(false);
+    await offer();expect(await consent('972500000034','voice',text)).toBe(true);
   });
   it('claims an accepted pre-login demo once without setting OTP or first login',async()=>{
     await offer();expect(await consent()).toBe(true);

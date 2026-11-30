@@ -37,7 +37,7 @@ export function brokerVoiceIntro(firstName: string, gender: string | null, _draf
   const phone = sameLoginPhone ? 'מספר הטלפון הזה' : 'מספר הטלפון הרשום לחשבון';
   const welcome = female ? 'ברוכה הבאה, שמחה שהצטרפת!' : 'ברוך הבא, שמחה שהצטרפת!';
   const next = hasLoggedIn
-    ? `${welcome} ראיתי שנכנסת לחשבון שלך. אנחנו נהיה צוות מנצח, ויחד ניתן לך יתרון משמעותי מול המתחרים. ${inventory}. ${female ? 'התחילי' : 'התחל'} להשתמש בכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
+    ? `${welcome} ראיתי שנכנסת לחשבון שלך, ואני שמחה שאנחנו יוצאים לדרך יחד. אנחנו נהיה צוות מנצח, ויחד ניתן לך יתרון משמעותי מול המתחרים. ${inventory}. ${female ? 'את מוכנה' : 'אתה מוכן'} לצאת לדרך עם הכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
     : `${inventory}. ${female ? 'היכנסי' : 'היכנס'} עם ${phone} וקוד אימות דרך קישור הכניסה כדי להתחיל לעבוד. ההצטרפות ללא עלות.`;
   return stripHebrewNiqqud(`היי ${greeting}, כאן ריטה מTORAFF. ${next} ${female ? 'תרצי' : 'תרצה'} שאתקשר אליך בטלפון לשיחת הדגמה קצרה איתי?`);
 }
@@ -65,4 +65,16 @@ export function shortBrokerDemoCall(firstName: string, gender: string | null) {
 
 export function canOverrideDemoCall(status: string, dueAt: string | null, now = Date.now()) {
   return status === 'pending' && dueAt !== null && now < Date.parse(dueAt);
+}
+
+export function brokerDialingText(gender: unknown): string {
+  return `אני ממש מתרגשת להכיר, אני כבר מחייגת ${normalizeRitaGender(gender) === 'female' ? 'אלייך' : 'אליך'} עכשיו.`;
+}
+
+export function brokerPostCallMessages(gender: unknown): [string, string] {
+  const female = normalizeRitaGender(gender) === 'female';
+  return [
+    'שמחתי לשוחח איתך ולהכיר. אני שמחה שאנחנו יוצאים לדרך יחד.',
+    `אני תמיד איתך בתפריט הימני של האפליקציה. ${female ? 'כשתצטרכי עזרה, כתבי' : 'כשתצטרך עזרה, כתוב'} לי שם ונמשיך יחד.`,
+  ];
 }

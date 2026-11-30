@@ -10015,6 +10015,42 @@ export type Database = {
         }
         Relationships: []
       }
+      rita_ordered_whatsapp_sends: {
+        Row: {
+          created_at: string
+          error: string | null
+          flow_key: string
+          phone: string
+          provider_message_id: string | null
+          status: string
+          step: string
+          updated_at: string
+          workspace_owner_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          flow_key: string
+          phone: string
+          provider_message_id?: string | null
+          status?: string
+          step: string
+          updated_at?: string
+          workspace_owner_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          flow_key?: string
+          phone?: string
+          provider_message_id?: string | null
+          status?: string
+          step?: string
+          updated_at?: string
+          workspace_owner_id?: string | null
+        }
+        Relationships: []
+      }
       rita_voice_runtime: {
         Row: {
           agent_id: string
@@ -12421,6 +12457,10 @@ export type Database = {
         Returns: number
       }
       claim_rita_broker_demo: { Args: { _broker: string }; Returns: Json }
+      claim_rita_ordered_send: {
+        Args: { _flow: string; _owner?: string; _phone: string; _step: string }
+        Returns: Json
+      }
       claim_scraping_response: {
         Args: { _key: string; _ttl_seconds: number }
         Returns: Json

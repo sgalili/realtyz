@@ -245,5 +245,9 @@ export async function handleRitaPostCall(admin: RitaAdmin, rawBody: string, sign
     }),
   });
   if (error) throw error;
+  if (callRole === 'broker_invite' && duration > 0) {
+    const { sendBrokerPostCall } = await import('./brokerOutreach.server');
+    await sendBrokerPostCall(admin, context);
+  }
   return result;
 }
