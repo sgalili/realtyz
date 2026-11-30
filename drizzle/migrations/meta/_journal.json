@@ -2465,6 +2465,13 @@
       "when": 1795956876305,
       "tag": "0351_visitor_rita_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1796002912267,
+      "tag": "0352_harden_workspace_security",
+      "breakpoints": true
     }
   ]
 }
