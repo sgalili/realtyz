@@ -1392,5 +1392,5 @@ Recent AI routing:
 - [x] Simplified admin WhatsApp rehearsal and typed-number friend sharing without account creation; signed-in phone/desktop dismissal and friend handoff verified.
 - [x] Scoped audio sender, zero artificial login delay, gender-matched voice and airy feature explanation; 52 focused regressions passed, preview builds clean.
 - [x] Deployed existing WhatsApp receiver and Rita shared-message consumers.
-- [ ] Publish the updated site.
+- [x] Publication requested for https://toraff.co.il; deployment completion not yet confirmed.
 - [ ] Real incoming WhatsApp → OTP login → recipient voice delivery needs the user's initiating WhatsApp message; no real message or call was sent during verification.
