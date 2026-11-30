@@ -163,10 +163,10 @@ const SuperAdmin = () => {
       )}
 
       {section === 'messages' && <RotatingMessagesManager />}
-      {section === 'rita-chats' && <RitaChatsManager />}
+      {section === 'rita-chats' && <div className="space-y-4"><InviteSimulationCard /><RitaChatsManager /></div>}
       {section === 'qr' && <DynamicQrManager />}
 
-      {(importVisited || section === 'import') && <div hidden={section !== 'import'} className="space-y-4"><InviteSimulationCard /><BrokerImportWorkspace /></div>}
+      {(importVisited || section === 'import') && <div hidden={section !== 'import'} className="space-y-4"><BrokerImportWorkspace /></div>}
 
       {section === 'deletion' && (
         <div className="space-y-4">

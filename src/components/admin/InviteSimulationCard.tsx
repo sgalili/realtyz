@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { MessageCircle, PlayCircle, Send, Users } from 'lucide-react';
+import { ChevronDown, MessageCircle, PlayCircle, Send, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,6 +16,7 @@ export function InviteSimulationCard() {
   const arm = useServerFn(armInviteSimulation);
   const complete = useServerFn(completeInviteSimulation);
   const [busy, setBusy] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const start = async () => {
@@ -49,12 +51,25 @@ export function InviteSimulationCard() {
     setFriendOpen(false);
   };
   return <Card dir="rtl">
-    <CardHeader><CardTitle className="text-lg">הדגמת TORAFF עם ריטה</CardTitle></CardHeader>
+    <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
+    <CardHeader className="p-0">
+      <CardTitle className="text-lg">
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" className="h-auto w-full justify-between gap-3 whitespace-normal p-6 text-start text-lg font-semibold">
+            <span>הדגמת TORAFF עם ריטה</span>
+            <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} />
+          </Button>
+        </CollapsibleTrigger>
+      </CardTitle>
+    </CardHeader>
+    <CollapsibleContent>
     <CardContent className="flex flex-wrap gap-2">
       <Button disabled={busy} onClick={() => void start()} className="gap-2"><MessageCircle className="h-4 w-4" />שיחה עם ריטה בוואטסאפ</Button>
       <Button variant="outline" onClick={() => setFriendOpen(true)} className="gap-2"><Users className="h-4 w-4" />הדגמה לחבר</Button>
       <Button variant="outline" disabled={busy} onClick={() => void replay()} className="gap-2"><PlayCircle className="h-4 w-4" />בדיקת ההקלטה בחיבור הקיים</Button>
     </CardContent>
+    </CollapsibleContent>
+    </Collapsible>
     <Dialog open={friendOpen} onOpenChange={setFriendOpen}>
       <DialogContent dir="rtl" className="w-[calc(100%-2rem)]">
         <DialogHeader><DialogTitle>הדגמה לחבר</DialogTitle></DialogHeader>

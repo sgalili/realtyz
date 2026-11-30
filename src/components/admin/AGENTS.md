@@ -30,3 +30,4 @@
 - Manual pending brokers import via start_target_broker into their existing account (URL given, else prior scans by exact account/license; page license must match), default cap 5 with a per-card "הוספה" for 5 more; invitations stay locked until drafts exist (src/lib/brokerInviteGate.ts) unless the Super Admin overrides. Why: no empty-account invites or borrowed identities.
 
 - Super Admin invite simulation (InviteSimulationCard) arms a 30-minute invite_simulation_runs row for the caller's own account only, opens Rita WhatsApp first, supports manual friend sharing without signup, reuses existing OTP screens and sends Rita's first-login recording to the admin's own phone; never touches broker journeys, contacts or listings. Why: rehearsal without creating brokers or bypassing OTP.
+- InviteSimulationCard mounts collapsed only in Rita chats; toggling never sends or cancels. Why: safe demos.
