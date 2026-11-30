@@ -2472,6 +2472,13 @@
       "when": 1796002912267,
       "tag": "0352_harden_workspace_security",
       "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1796003849232,
+      "tag": "0353_fix_missing_broker_email_consents_ref",
+      "breakpoints": true
     }
   ]
 }
