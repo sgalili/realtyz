@@ -132,6 +132,60 @@ function advanceExternalFailedSource(c, url) {
   return true;
 }
 
+// sourceRecovery.ts
+async function retrySourceRead(read, wait = delay, random = Math.random) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read();
+    } catch (error) {
+      const failure = error;
+      if (attempt >= 2 || !(failure.status === 504 || failure.name === "TimeoutError")) throw error;
+      await wait((attempt + 1) * 1e3 + Math.floor(random() * 500));
+    }
+  }
+}
+function deferTimeoutSource(c, url, now = Date.now()) {
+  if (c.timeoutRecoveryUrls?.includes(url)) return false;
+  const context = c.activeBroker?.listing_urls?.includes(url) ? { broker: { ...c.activeBroker, listing_urls: [url] } } : c.workerDeveloper?.pendingUrls?.includes(url) ? { developer: structuredClone(c.workerDeveloper), saved: c.workerDeveloperSaved } : c.workerBrokerPageUrls?.includes(url) ? { page: true, entity: c.workerEntities?.find((e) => e.url === c.workerBrokerSourceUrl) } : c.workerFrontier?.includes(url) ? { directory: true } : { entity: c.workerEntities?.find((e) => e.url === url) };
+  if (!advanceExternalFailedSource(c, url)) return false;
+  c.deferredSources ??= [];
+  if (!c.deferredSources.some((item) => item.url === url)) c.deferredSources.push({ url, readyAt: now + 3e4, ...context });
+  if (c.itemRetries) delete c.itemRetries[url];
+  c.recoveryBatchSize = 1;
+  c.waitUntil = null;
+  c.waitReason = null;
+  return true;
+}
+function restoreDeferredSource(c, now = Date.now()) {
+  const items = c.deferredSources ?? [];
+  if (!items.length) return "none";
+  const index = items.findIndex((item2) => item2.readyAt <= now);
+  if (index < 0) {
+    c.waitUntil = Math.min(...items.map((item2) => item2.readyAt));
+    c.waitReason = "transient_retry";
+    return "waiting";
+  }
+  const [item] = items.splice(index, 1);
+  c.timeoutRecoveryUrls = [.../* @__PURE__ */ new Set([...c.timeoutRecoveryUrls ?? [], item.url])];
+  c.activeTimeoutRecovery = item.url;
+  if (item.broker) {
+    c.activeBroker = item.broker;
+    c.workerListingDoneUrls = [];
+  } else if (item.developer) {
+    c.workerDeveloper = structuredClone(c.completedDeveloperWork?.[item.developer.url] ?? item.developer);
+    c.workerDeveloper.pendingUrls = [item.url];
+    c.workerDeveloperSaved = c.workerDeveloperTotals?.[item.developer.url] ?? item.saved;
+    c.workerProcessed = c.workerProcessed.filter((url) => url !== item.developer.url);
+  } else if (item.directory) c.workerFrontier.push(item.url);
+  else if (item.entity) {
+    c.workerProcessed = c.workerProcessed.filter((url) => url !== item.entity.url);
+    if (item.page) c.workerBrokerFailedPages = (c.workerBrokerFailedPages ?? []).filter((url) => url !== item.url);
+  }
+  c.waitUntil = null;
+  c.waitReason = null;
+  return "restored";
+}
+
 // ../supabase/functions/_shared/brokerBatchImport.ts
 function batchPhone(v) {
   const d = String(v ?? "").replace(/\D/g, "");
@@ -903,7 +957,7 @@ async function startImportWorker() {
     return result;
   };
   const gate = new RequestGate(config.interval);
-  const readSource = async (url) => {
+  const readSourceOnce = async (url) => {
     const target = new URL(url);
     if (target.protocol !== "https:" || !/(^|\.)yad2\.co\.il$/.test(target.hostname) || target.username || target.password) throw new WorkerError("invalid_source_url", 400, 0, url);
     await gate.enter();
@@ -940,6 +994,7 @@ async function startImportWorker() {
     if (html.length > 8e6) throw new WorkerError("Source page exceeds safe size limit", 413, 0, url);
     return html;
   };
+  const readSource = (url) => retrySourceRead(() => readSourceOnce(url));
   const runJob = async (job) => {
     const c = structuredClone(job.checkpoint);
     c.autoContinue = true;
@@ -967,6 +1022,7 @@ async function startImportWorker() {
     };
     const successful = (url) => {
       if (url && c.itemRetries) delete c.itemRetries[url];
+      if (url === c.activeTimeoutRecovery) delete c.activeTimeoutRecovery;
       c.transientRetries = 0;
       c.lastSuccessfulActionAt = (/* @__PURE__ */ new Date()).toISOString();
       c.waitUntil = null;
@@ -991,7 +1047,7 @@ async function startImportWorker() {
           stage = "importing";
           const broker = c.activeBroker;
           c.workerListingDoneUrls ??= broker.listing_urls.slice(0, c.workerListingIndex ?? 0);
-          const urls = [...new Set(broker.listing_urls)].filter((url) => !c.workerListingDoneUrls.includes(url)).slice(0, config.concurrency);
+          const urls = [...new Set(broker.listing_urls)].filter((url) => !c.workerListingDoneUrls.includes(url)).slice(0, c.recoveryBatchSize ?? config.concurrency);
           if (!urls.length) {
             c.workerEnrichedIds.push(broker.broker_id);
             c.activeBroker = null;
@@ -1016,7 +1072,16 @@ async function startImportWorker() {
           });
           continue;
         }
-        if (counts.brokers_done + counts.developers_done >= job.target_brokers) {
+        if (counts.brokers_done + counts.developers_done >= job.target_brokers && !c.activeTimeoutRecovery) {
+          const recovery = restoreDeferredSource(c);
+          if (recovery === "restored") {
+            await progress();
+            continue;
+          }
+          if (recovery === "waiting") {
+            await progress("running", true);
+            break;
+          }
           stage = "completed";
           await progress("completed", true);
           break;
@@ -1025,13 +1090,14 @@ async function startImportWorker() {
         if (entity) {
           stage = entity.kind === "developer" ? "developer_scanning" : "creating";
           const known = await api({ action: "known", ...scope, ...entity });
-          if (known.known) {
+          if (known.known && !c.workerDeveloper && !c.workerBrokerFailedPages?.length) {
             c.workerProcessed.push(entity.url);
             counts.skipped++;
             await progress();
             continue;
           }
           if (entity.kind === "broker") {
+            c.workerBrokerSourceUrl = entity.url;
             const html = await readSource(entity.url);
             let saved2;
             try {
@@ -1066,6 +1132,7 @@ async function startImportWorker() {
             c.workerProcessed.push(entity.url);
             c.workerBrokerPageUrls = null;
             c.workerBrokerFailedPages = null;
+            delete c.activeTimeoutRecovery;
             successful(entity.url);
             await progress();
             continue;
@@ -1073,7 +1140,7 @@ async function startImportWorker() {
           c.workerDeveloper ??= newDeveloperQueueWork(entity.url, c.expectedProjects ?? 1, c.maxProjects ?? void 0);
           const work = c.workerDeveloper;
           if (work.pendingUrls.length) {
-            const candidates = work.pendingUrls.slice(0, config.concurrency);
+            const candidates = work.pendingUrls.slice(0, c.recoveryBatchSize ?? config.concurrency);
             const cappedInventory = candidates.every((url) => work.inventoryParents?.[url] || work.projects.some((p) => p.source_url === url));
             const urls = work.developer.company_name && (!work.maxProjects || cappedInventory) ? candidates : candidates.slice(0, 1);
             await readAndCommit(urls, readSource, async (url, html) => {
@@ -1098,6 +1165,8 @@ async function startImportWorker() {
                   counts.projects_done += Math.max(0, saved2.result.projects - c.workerDeveloperSaved.projects);
                   counts.units_done += Math.max(0, saved2.result.units - c.workerDeveloperSaved.units);
                   c.workerDeveloperSaved = { projects: saved2.result.projects, units: saved2.result.units };
+                  c.workerDeveloperTotals ??= {};
+                  c.workerDeveloperTotals[entity.url] = c.workerDeveloperSaved;
                 }
               }
               successful(url);
@@ -1117,6 +1186,10 @@ async function startImportWorker() {
             counts.projects_done += Math.max(0, (saved.result?.projects ?? 0) - (c.workerDeveloperSaved?.projects ?? 0));
             counts.units_done += Math.max(0, (saved.result?.units ?? 0) - (c.workerDeveloperSaved?.units ?? 0));
           }
+          c.completedDeveloperWork ??= {};
+          c.completedDeveloperWork[entity.url] = structuredClone(work);
+          c.workerDeveloperTotals ??= {};
+          c.workerDeveloperTotals[entity.url] = { projects: saved.result?.projects ?? c.workerDeveloperSaved?.projects ?? 0, units: saved.result?.units ?? c.workerDeveloperSaved?.units ?? 0 };
           c.workerProcessed.push(entity.url);
           c.workerDeveloper = null;
           c.workerDeveloperSaved = null;
@@ -1125,13 +1198,22 @@ async function startImportWorker() {
           await progress();
           continue;
         }
-        if (counts.brokers_done + counts.developers_done >= job.target_brokers || !c.workerFrontier.length) {
+        if (!c.workerFrontier.length) {
+          const recovery = restoreDeferredSource(c);
+          if (recovery === "restored") {
+            await progress();
+            continue;
+          }
+          if (recovery === "waiting") {
+            await progress("running", true);
+            break;
+          }
           stage = "completed";
           await progress("completed", true);
           break;
         }
         stage = c.autoDevelopers ? "developer_discovering" : "scanning";
-        await readAndCommit(c.workerFrontier.slice(0, config.concurrency), readSource, async (url, html) => {
+        await readAndCommit(c.workerFrontier.slice(0, c.recoveryBatchSize ?? config.concurrency), readSource, async (url, html) => {
           alive();
           const parsed = c.autoDevelopers ? parseDeveloperDirectory(html, url) : parseAgencies(cheerio.load(html), url);
           const entities = c.autoDevelopers ? parsed.urls.map((url2) => ({ kind: "developer", url: url2 })) : parsed.results.filter((r) => agencyVolumeAllowed(r, job.min_listings)).map((r) => ({ kind: "broker", url: r.source_url, ...r.publisher?.broker_license_number ? { license: r.publisher.broker_license_number } : {} }));
@@ -1160,13 +1242,16 @@ async function startImportWorker() {
         await progress("failed", true, e.message);
       } else if (e.sourceUrl) {
         const failure = recordImportItemFailure(c, e.sourceUrl, e.message, e.status);
-        if (failure.retry) {
+        if (e.status === 504 && deferTimeoutSource(c, e.sourceUrl)) {
+          await progress("running", true);
+        } else if (failure.retry) {
           c.transientRetries = Math.max(Number(c.transientRetries ?? 0), failure.attempt);
           c.rateRetries = e.status === 429 ? failure.attempt : 0;
           c.waitUntil = Date.now() + retryDelay(failure.attempt, e.retryAfterMs);
           c.waitReason = e.status === 429 ? "rate_limit" : "transient_retry";
           await progress("running", true);
         } else if (advanceExternalFailedSource(c, e.sourceUrl)) {
+          delete c.activeTimeoutRecovery;
           finishFailedImportItem(c);
           counts.skipped++;
           await progress("running", true);

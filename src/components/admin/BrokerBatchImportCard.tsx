@@ -92,14 +92,14 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
   };
   // A repeating job that stays current after completion means the server could not queue its successor.
   const repeatStuck = Boolean(current && current.status === 'completed' && current.repeat_enabled && Date.now() - Date.parse(current.updated_at) > 20000);
-  const lastCompleted = useQuery({ queryKey: ['admin-import-last-completed', gate.uid, current?.updated_at], enabled: gate.enabled, queryFn: async () => {
+  const lastCompleted = useQuery({ queryKey: ['admin-import-last-completed', gate.uid, current?.id, current?.status], enabled: gate.enabled, staleTime: 60000, queryFn: async () => {
     const { data, error } = await supabase.from('broker_import_jobs').select('updated_at').eq('status', 'completed').order('updated_at', { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
     return data;
   } });
   const completed = lastCompleted.data ?? jobs?.find(job => job.status === 'completed');
   const [statusExpanded, setStatusExpanded] = useState(false);
-  const savedCounts = useQuery({ queryKey: ['admin-import-broker-counts', gate.uid, current?.id, current?.updated_at], enabled: gate.enabled && statusExpanded && Boolean(current?.id), queryFn: async () => {
+  const savedCounts = useQuery({ queryKey: ['admin-import-broker-counts', gate.uid, current?.id, current?.listings_done, current?.brokers_done, current?.status], enabled: gate.enabled && statusExpanded && Boolean(current?.id), staleTime: 4000, queryFn: async () => {
     if (!current) return [];
     const { data, error: countError } = await supabase.rpc('get_import_broker_property_counts', { _id: current.id });
     if (countError) throw countError;
@@ -110,7 +110,7 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
     const saved = readSuperAdminViewState().importStatus;
     const wanted = !!current?.id && !!saved?.expanded && saved.jobId === '*';
     setStatusExpanded(wanted);
-    if (wanted) saveSuperAdminViewState({ importStatus: { jobId: current!.id, expanded: false } });
+    if (wanted && current) saveSuperAdminViewState({ importStatus: { jobId: current.id, expanded: false } });
   }, [current?.id]);
   useEffect(() => {
     const open = () => { if (current?.id) setStatusExpanded(true); };
@@ -125,7 +125,7 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
   // Each saved checkpoint (including final completion) may add inventory for an account.
   useEffect(() => {
     if (current?.id && current.updated_at) void refreshImportedInventory(qc);
-  }, [current?.id, current?.updated_at, qc]);
+  }, [current?.id, current?.listings_done, current?.brokers_done, current?.developers_done, current?.projects_done, current?.units_done, current?.status, qc]);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (!current || current.status === 'completed') return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [current?.status]);
 
@@ -156,7 +156,7 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
   };
 
   const checkpoint = current?.checkpoint as {
-    execution?: string; autoContinue?: boolean; pauseReason?: string | null; failedSourceVersion?: number; lastError?: { message?: string; status?: number | null; at?: string; stage?: string }; autoDevelopers?: boolean; workerId?: string; workerHeartbeatAt?: string; waitUntil?: number; waitReason?: string; rateRetries?: number; transientRetries?: number; brokers?: { listing_urls: string[] }[];
+    execution?: string; deferredSources?: { url: string }[]; itemRetries?: Record<string, number>; autoContinue?: boolean; pauseReason?: string | null; failedSourceVersion?: number; lastError?: { message?: string; status?: number | null; at?: string; stage?: string }; autoDevelopers?: boolean; workerId?: string; workerHeartbeatAt?: string; waitUntil?: number; waitReason?: string; rateRetries?: number; transientRetries?: number; brokers?: { listing_urls: string[] }[];
     brokerIndex?: number; listingIndex?: number; page?: number; deal?: string; source?: string; rows?: unknown[];
     enriched?: number; enrichUrls?: string[]; cacheHits?: number; liveFetches?: number; timeoutSkips?: number;
     developerUrls?: string[]; developerIndex?: number; expectedProjects?: number; totalDeveloperUrls?: number; totalBrokerUrls?: number;
@@ -222,6 +222,7 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
         <div className="flex flex-row justify-between gap-2"><Button type="button" size="sm" disabled={blockBusy} onClick={() => void controlBlocked('retry')}>{blockBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'ניסיון חוזר'}</Button><Button type="button" size="sm" variant="outline" disabled={blockBusy} onClick={() => void controlBlocked('dismiss')}>ביטול הייבוא</Button></div>
       </div>}
       {current && statusExpanded && <div id="import-status-details" className="space-y-3">
+      <p aria-live="polite" className="flex flex-wrap gap-x-4 text-sm tabular-nums text-muted-foreground"><span>{current.listings_done} יובאו</span><span>{(checkpoint?.deferredSources?.length ?? 0) + Object.keys(checkpoint?.itemRetries ?? {}).length} ממתינים לניסיון חוזר</span><span>{checkpoint?.failedSourceVersion ?? 0} נכשלו לאחר ניסיונות חוזרים</span></p>
       {targetKind === 'brokers' && <p className="text-base text-muted-foreground">תקרת הריצה: עד {current.max_listings} נכסים למתווך</p>}
       <details><summary className="cursor-pointer text-sm text-muted-foreground">מתווכים שיובאו ({savedCounts.data?.length ?? 0})</summary><div className="max-h-48 space-y-1 overflow-y-auto">{savedCounts.data?.map(broker => <p key={broker.broker_id} className="text-sm text-muted-foreground">{((current.checkpoint as { brokerResults?: { broker_id: string; full_name?: string }[] })?.brokerResults ?? []).find(item => item.broker_id === broker.broker_id)?.full_name ?? 'מתווך'} · {broker.saved_count} נכסים נשמרו</p>)}</div></details>
       {savedCounts.isError && <p role="alert" className="text-sm text-muted-foreground">ספירת הנכסים אינה זמינה כרגע</p>}

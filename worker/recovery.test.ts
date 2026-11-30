@@ -28,12 +28,12 @@ test('existing entity is skipped before any paid source read',async()=>{
   });
   assert.equal(reads,0);assert.equal(final.counts.skipped,1);assert.equal(final.counts.brokers_done,0);
 });
-test('an exhausted source is skipped and the next broker continues without a resume',async()=>{
+test('an exhausted non-timeout source is skipped and the next broker continues without a resume',async()=>{
   let claims=0;let final:any;
   let checkpoint:any={source:'urls',itemRetries:{'https://www.yad2.co.il/realestate/agency/1234':2},enrichUrls:['https://www.yad2.co.il/realestate/agency/1234','https://www.yad2.co.il/realestate/agency/5678']};
   let skipped:any;
   await withFetch(async(body,source)=>{
-    if(source)throw new DOMException('Timed out','TimeoutError');
+    if(source)return new Response('Bad gateway', { status: 502 });
     if(body.action==='claim'){claims++;return {job:{id:'j',lease_token:'l',target_brokers:2,skipped:skipped?1:0,checkpoint}};}
     if(body.action==='known'&&body.url.endsWith('5678'))return {known:true};
     if(body.action==='known')return {known:false};

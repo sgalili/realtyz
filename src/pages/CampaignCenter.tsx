@@ -130,6 +130,9 @@ import { publicUrl } from '@/lib/publicUrl';
 import { PageAvatarIcon } from '@/components/campaigns/PageAvatarIcon';
 import { CameraPlusIcon } from '@/components/campaigns/CameraPlusIcon';
 import { useRefreshFacebookHealth } from '@/hooks/useFacebookHealth';
+import { savePendingSocialPost, removePendingSocialPost } from '@/lib/pendingSocialPosts.functions';
+import { pendingPostDraft, socialPublishReady, type PendingSocialPost } from '@/lib/pendingSocialPosts';
+import { PendingSocialPosts } from '@/components/campaigns/PendingSocialPosts';
 import { useRefreshMetaPageBinding, useMetaPageBinding } from '@/hooks/useMetaPageBinding';
 
 import { searchAllSources } from '@/lib/propertySearch';
@@ -874,13 +877,14 @@ const draftKeyFor = (b: { listing?: string | null; variant?: number }, idx: numb
 
 const InlineComposer = ({
   channel, brandName, socialProfiles = [], onConfirm, onOpenScheduleCalendar,
-  presetListingId, presetScheduleIso, presetVariant, presetVariants, instanceId, onStatus,
+  presetListingId, presetScheduleIso, presetVariant, presetVariants, instanceId, onStatus, onPending,
   onRegisterPublish, bulkGroupIds, bulkScheduleIso, onBulkGroupIdsChange, hideBottomBar, initialDraft, editorMode = false,
 }: {
   channel: ChannelCard;
   brandName: string;
   socialProfiles?: SocialAccountProfile[];
   onConfirm: (payload: ConfirmPayload) => void;
+  onPending?: (payload: ConfirmPayload) => void;
   onOpenScheduleCalendar?: () => void;
   presetListingId?: string | null;
   presetScheduleIso?: string | null;
@@ -1178,7 +1182,7 @@ const InlineComposer = ({
     () => socialProfiles.filter((p) => p.platform === channel.id || (channel.id === 'x' && p.platform === 'twitter')),
     [socialProfiles, channel.id],
   );
-  const [selectedProfileIds, setSelectedProfileIds] = useState<string[]>([]);
+  const [selectedProfileIds, setSelectedProfileIds] = useState<string[]>(initial.selectedProfileIds ?? []);
   useEffect(() => {
     if (channel.id !== 'facebook') { setSelectedProfileIds([]); return; }
     const activeIds = platformProfiles.map((p) => p.id);
@@ -1530,6 +1534,7 @@ const InlineComposer = ({
   // Search is client-side so the dropdown always shows every listing by default.
   // The query relies on backend RLS for tenant/workspace isolation.
   useEffect(() => {
+    if (!listingPickerOpen && !usesGroupTopics) return;
     let cancelled = false;
     (async () => {
       setListingsLoading(true);
@@ -1572,7 +1577,7 @@ const InlineComposer = ({
       }
     })();
     return () => { cancelled = true; };
-  }, [listingPickerOpen, workspaceOwnerId, isPartnerMode, level4Unlocked]);
+  }, [listingPickerOpen, workspaceOwnerId, isPartnerMode, level4Unlocked, usesGroupTopics]);
 
   // The full listing list is only loaded when the picker opens, so a deep-linked
   // draft fetches its own row. That way the card title shows the REAL property
@@ -2277,13 +2282,13 @@ const InlineComposer = ({
   const hasSelectedPagesNow = (editorMode && !publishToPage) || channel.id !== 'facebook' || platformProfiles.length === 0 || selectedProfileIds.length > 0;
   const canPublish = hasBody && scheduledValidNow && hasSelectedPagesNow;
 
-  const submitDraft = useCallback((opts?: { skipImagePrompt?: boolean }): boolean => {
+  const submitDraft = useCallback((opts?: { skipImagePrompt?: boolean; pending?: boolean }): boolean => {
     const sd = scheduledLocal ? new Date(scheduledLocal) : null;
     const valid = mode === 'now' || (!!sd && sd.getTime() > Date.now());
     const pagesOk = (editorMode && !publishToPage) || channel.id !== 'facebook' || platformProfiles.length === 0 || selectedProfileIds.length > 0;
-    if (!body.trim() || !valid || !pagesOk) return false;
+    if (!body.trim() || (!opts?.pending && (!valid || !pagesOk))) return false;
     // No images attached: ask the user whether to add some before publishing.
-    if (!opts?.skipImagePrompt && attachments.filter((a) => a.kind === 'image').length === 0) {
+    if (!opts?.pending && !opts?.skipImagePrompt && attachments.filter((a) => a.kind === 'image').length === 0) {
       setAskImages(true);
       return false;
     }
@@ -2293,7 +2298,7 @@ const InlineComposer = ({
     const effectiveGroupIds = editorMode || groupIds.length > 0
       ? groupIds
       : loadCampaignGroups(workspaceOwnerId);
-    onConfirm({
+    (opts?.pending && onPending ? onPending : onConfirm)({
       body,
       original_ai_body: originalAiBody,
       listing_id: isProjectTarget(selectedListingId) ? null : selectedListingId || null,
@@ -2333,7 +2338,7 @@ const InlineComposer = ({
     });
     return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [body, originalAiBody, selectedListingId, mode, attachments, scheduledLocal, groupIds, publishToPage, workspaceOwnerId, selectedProfileIds, attachWaLink, firstComment, firstCommentEnabled, attachMsngrLink, channel.id, platformProfiles.length, ytTitle, ytTags, ytPrivacy, ytCategory, ytMadeForKids, editorMode, groupTextVariation]);
+  }, [body, originalAiBody, selectedListingId, mode, attachments, scheduledLocal, groupIds, publishToPage, workspaceOwnerId, selectedProfileIds, attachWaLink, firstComment, firstCommentEnabled, attachMsngrLink, channel.id, platformProfiles.length, ytTitle, ytTags, ytPrivacy, ytCategory, ytMadeForKids, editorMode, groupTextVariation, onPending, onConfirm]);
 
   useEffect(() => {
     onRegisterPublish?.(submitDraft);
@@ -2856,6 +2861,7 @@ const InlineComposer = ({
                 {calendarLocked ? `פרסם ב-${scheduledLabel}` : (mode === 'scheduled' ? 'פרסם בזמן שנבחר' : 'פרסם עכשיו')}
               </Button>
               <div className="flex items-stretch gap-2">
+              {onPending && <Button variant="outline" size="icon" type="button" disabled={!hasBody} title="שמירה בממתין לפרסום" aria-label="שמירה בממתין לפרסום" onClick={() => submitDraft({ pending: true })}><Save className="h-4 w-4" /></Button>}
               <Button variant="ghost"
                 type="button"
                 onClick={() => { void saveDraftNow(); }}
@@ -3275,7 +3281,7 @@ const StackedComposerSection = ({
 
 
 const ConfirmDispatchDialog = ({
-  open, onClose, channel, body, originalAiBody, listingId, brandName, mediaUrls, scheduledAt, groupIds: groupIdsProp, publishToPage = true, selectedProfileIds, attachWaLink, firstComment, onConfirmed, autoConfirm = false, youtube = null,
+  open, onClose, channel, body, originalAiBody, listingId, brandName, mediaUrls, scheduledAt, groupIds: groupIdsProp, publishToPage = true, selectedProfileIds, attachWaLink, firstComment, onConfirmed, onPending, pendingSettings, autoConfirm = false, youtube = null,
 
 }: {
   open: boolean;
@@ -3295,6 +3301,8 @@ const ConfirmDispatchDialog = ({
   /** YouTube upload metadata — routed to the YouTube Data API, never to Meta. */
   youtube?: ConfirmPayload['youtube'] | null;
   onConfirmed: () => void;
+  onPending?: (payload: ConfirmPayload) => Promise<void>;
+  pendingSettings?: ConfirmPayload | null;
   /** Bulk mode: dispatch immediately, with no confirmation UI at all. */
   autoConfirm?: boolean;
 }) => {
@@ -3505,6 +3513,22 @@ const ConfirmDispatchDialog = ({
     const ownerScope = workspaceOwnerId ?? user.id;
     setIsBroadcasting(true);
     try {
+      if (onPending && (channel.id === 'facebook' || channel.id === 'instagram')) {
+        const state = channel.id === 'facebook' ? await getCloudSessionState() : null;
+        const { data: health, error: healthError } = await supabase.functions.invoke('meta-page-connect', { body: { action: 'health', owner_id: ownerScope } });
+        const selectedGroups = groupIds.map(id => id.replace(/^(ext:|manual:)/, ''));
+        const { data: groups, error: groupError } = selectedGroups.length ? await supabase.from('fb_user_groups')
+          .select('group_id,is_blocked,cloud_join_state,join_status,pool_status,rules_accepted')
+          .eq('workspace_owner_id', ownerScope).in('group_id', selectedGroups) : { data: [], error: null };
+        const readyGroups = (groups ?? []).filter(group => !group.is_blocked && group.rules_accepted && group.pool_status === 'active' && (group.cloud_join_state === 'joined' || group.join_status === 'joined' || group.join_status === 'member')).map(group => group.group_id);
+        const ready = socialPublishReady({ channel: channel.id, cloudActive: state?.active === true, workerReady: state?.workerReady === true,
+          pageReady: !healthError && !!health?.page?.id && !health?.needs_reconnect, instagramReady: !healthError && !!health?.instagram?.id,
+          publishToPage, groupIds, readyGroupIds: groupError ? [] : readyGroups });
+        if (!ready) {
+          await onPending({ ...pendingSettings, body, original_ai_body: originalAiBody, listing_id: listingId, mode: scheduledAt ? 'scheduled' : 'now', media_urls: mediaUrls, scheduled_at: scheduledAt, group_ids: groupIds, publish_to_page: publishToPage, selected_profile_ids: selectedProfileIds, attach_wa_link: attachWaLink, first_comment: firstComment, first_comment_enabled: pendingSettings?.first_comment_enabled ?? !!firstComment, attach_msngr_link: pendingSettings?.attach_msngr_link ?? false });
+          onClose(); return;
+        }
+      }
       if (useCloudPublishing) {
         const state = await getCloudSessionState();
         setCloudConnection(state);
@@ -5132,7 +5156,7 @@ const PublishedFeed = ({
     // Saved comment rows are the safest floor for default card counters.
     // Hydrate them before first render so collapsed cards never show 0/old
     // values while comments already exist in the database.
-    const postIdsForCounts = Array.from(new Set(merged.map((r) => r.provider_message_id).filter((v): v is string => !!v)));
+    const postIdsForCounts = Array.from(new Set(merged.slice(0, 50).map((r) => r.provider_message_id).filter((v): v is string => !!v)));
     if (postIdsForCounts.length > 0) {
       try {
         const { data: eventRows } = await supabase
@@ -7556,6 +7580,11 @@ const DraftCollapsibleCard = ({
 /* ───────────── Page ───────────── */
 
 const CampaignCenter = () => {
+  const savePending = useServerFn(savePendingSocialPost);
+  const removePending = useServerFn(removePendingSocialPost);
+  const pendingClient = useQueryClient();
+  const [pendingEdit, setPendingEdit] = useState<PendingSocialPost | null>(null);
+  const pendingSaveBusy = useRef(false);
   const inspectVoice = useServerFn(inspectRitaVoiceInfrastructure);
   const brokersOnlyMode = useBrokersOnlyMode();
   // Own-account Super Admin role, so the test panel also shows while viewing another workspace.
@@ -8444,6 +8473,7 @@ const CampaignCenter = () => {
   const selectWizardChannel = (channel: DistributionChannel) => {
     if (showInventoryComingSoon(channel)) return;
     setWizardChannel(channel);
+    setPendingEdit(null);
     setFbReady(false);
     const next = new URLSearchParams(searchParams);
     next.set('channel', channel);
@@ -8454,6 +8484,23 @@ const CampaignCenter = () => {
       setPickedChannelIds(selectedCampaignChannels(channel));
     }
     setSearchParams(next, { replace: true });
+  };
+
+  const saveToPending = async (payload: ConfirmPayload) => {
+    if (!workspaceOwnerId || !pickedChannel || !['facebook', 'instagram'].includes(pickedChannel.id) || pendingSaveBusy.current) return;
+    const workspace = workspaceOwnerId;
+    pendingSaveBusy.current = true;
+    try {
+      const result = await savePending({ data: { workspace, ...(pendingEdit ? { id: pendingEdit.id } : {}), channel: pickedChannel.id as 'facebook' | 'instagram', payload } });
+      await pendingClient.invalidateQueries({ queryKey: ['pending-social-posts', workspace] });
+      setPendingEdit({ id: result.id, channel: pickedChannel.id as 'facebook' | 'instagram', payload: { ...payload, publish_to_page: payload.publish_to_page ?? true, group_text_variation: payload.group_text_variation ?? false }, updated_at: new Date().toISOString() });
+      setConfirmPayload(null);
+      toast.success('נשמר בממתין לפרסום. לא נשלח דבר.');
+      if (bulkSilent) { activeDraftKeyRef.current = null; advanceBulkQueue(); }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'שמירת הפוסט הממתין נכשלה');
+      throw error;
+    } finally { pendingSaveBusy.current = false; }
   };
 
   // Any scheduling flow (composer or EditRepostDialog) can request that the
@@ -8778,7 +8825,7 @@ const CampaignCenter = () => {
             }}
           />
           </div>
-          {(wizardChannel === 'facebook' || wizardChannel === 'instagram') && fbReady && pickedChannel?.id === wizardChannel && pickedChannelIds.has(wizardChannel) && (() => {
+          {(wizardChannel === 'facebook' || wizardChannel === 'instagram') && pickedChannel?.id === wizardChannel && pickedChannelIds.has(wizardChannel) && (() => {
             let propertyIds = propertyCampaignSelection(searchParams);
             const explicitPropertyAction = propertyIds.length > 0 && !searchParams.get('schedule');
             let assignments: ComposerAssignment[] = [];
@@ -8801,7 +8848,9 @@ const CampaignCenter = () => {
             if (propertyIds.length <= 1 && assignments.length <= 1) {
                 return (
                   <InlineComposer
-                    key={`composer-${workspaceOwnerId}-${pickedChannel?.id ?? 'none'}-${propertyIds[0] ?? 'general'}-${composerResetTick}`}
+                    key={`composer-${workspaceOwnerId}-${pickedChannel?.id ?? 'none'}-${pendingEdit?.id ?? propertyIds[0] ?? 'general'}-${composerResetTick}`}
+                    initialDraft={pendingEdit ? pendingPostDraft(pendingEdit) : undefined}
+                    onPending={payload => { void saveToPending(payload).catch(() => {}); }}
                     presetListingId={propertyIds[0]}
                     channel={pickedChannel}
                     brandName={brandName}
@@ -8875,6 +8924,7 @@ const CampaignCenter = () => {
                       brandName={brandName}
                       socialProfiles={socialAccountProfiles}
                       onConfirm={(p) => { activeDraftKeyRef.current = key; setConfirmPayload(p); }}
+                      onPending={payload => { void saveToPending(payload).catch(() => {}); }}
                       onOpenScheduleCalendar={() => handleChange('calendar')}
                       presetListingId={b.listing}
                       presetScheduleIso={b.iso}
@@ -9104,6 +9154,13 @@ const CampaignCenter = () => {
           </InventoryToolSoftLock>
         </TabsContent>
         <TabsContent value="published" className="mt-6">
+          {workspaceOwnerId && !demoView.type && <PendingSocialPosts key={workspaceOwnerId} workspace={workspaceOwnerId} onRelease={post => {
+            setPendingEdit(post); setWizardChannel(post.channel);
+            const card = CHANNEL_CARDS.find(item => item.id === post.channel);
+            if (!card) return;
+            setPickedChannel(card); setPickedChannelIds(selectedCampaignChannels(post.channel));
+            const next = new URLSearchParams(searchParams); next.set('tab', 'create'); next.set('channel', post.channel); next.delete('properties'); next.delete('listing'); next.delete('schedule'); setSearchParams(next);
+          }} />}
           
           {demoView.loading ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : demoView.type ? <DemoCampaignHistory /> : <PublishedFeed
             subTab={historyTab}
@@ -9200,8 +9257,15 @@ const CampaignCenter = () => {
         firstComment={confirmPayload?.first_comment ?? ''}
         youtube={confirmPayload?.youtube ?? null}
         autoConfirm={bulkSilent}
+        pendingSettings={confirmPayload}
+        onPending={saveToPending}
 
         onConfirmed={async () => {
+          if (pendingEdit && workspaceOwnerId) {
+            await removePending({ data: { workspace: workspaceOwnerId, id: pendingEdit.id } }).catch(() => toast.error('הפוסט נשלח, אך הסרתו מהתור נכשלה. אין לשלוח אותו שוב.'));
+            setPendingEdit(null);
+            void pendingClient.invalidateQueries({ queryKey: ['pending-social-posts', workspaceOwnerId] });
+          }
           const body = confirmPayload?.body ?? '';
           const shouldEmail = alsoEmail && pickedChannel?.id !== 'email' && connectedChannels.has('email') && body.trim().length > 0;
           const publishedChannelId = pickedChannel?.id;

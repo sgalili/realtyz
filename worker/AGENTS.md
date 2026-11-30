@@ -1,4 +1,5 @@
 # External import execution
+- Retry only source 504 reads briefly, defer exact failed-source contexts for one later single-item pass, and preserve sibling saves/developer totals; never retry uncertain machine writes. Why: recover timeouts without dropping inventory or duplicating saves.
 - Drain saved-broker inventory before more identity discovery, retaining active cursors and recovered backlogs. Why: immediate properties without resetting live progress.
 - Railway owns native Bright Data discovery and recursive page reads; the app only enqueues/polls, while fenced machine actions reuse existing private inventory savers and server license checks. Why: long scans must not run in browsers or short-lived Cloud requests.
 - Never use a Cloud service-role key outside Cloud or expose the import shared secret to the browser; Railway uses the dedicated machine endpoint. Why: a worker credential must not grant arbitrary database access.

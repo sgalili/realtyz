@@ -12,6 +12,7 @@ export function setInventoryBrokersOnly(value: boolean) { brokersOnlyMode = valu
 export function inventoryBrokersOnly() { return brokersOnlyMode; }
 
 export function inventoryToolLocked(tool: string): boolean {
+  if (tool === 'facebook' || tool === 'instagram') return false;
   if (!INVENTORY_COLLECTION_PHASE) return false;
   return brokersOnlyMode ? BROKERS_ONLY_LOCKED.has(tool) : NETWORK_TOOLS.has(tool);
 }

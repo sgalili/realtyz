@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { configuration, retryDelay } from './policy.ts';
 import { delay, RequestGate, readAndCommit, activatePendingInventory } from './concurrency.ts';
+import { retrySourceRead, deferTimeoutSource, restoreDeferredSource } from './sourceRecovery.ts';
 import { advanceExternalFailedSource, fatalImportFailure, finishFailedImportItem, recordImportItemFailure } from '../supabase/functions/_shared/importItemFailure.ts';
 import { parseAgencies, agencyDirectoryUrl, agencyVolumeAllowed } from '../supabase/functions/_shared/yad2Agencies.ts';
 import { parseDeveloperDirectory, DEVELOPER_DIRECTORY_URL } from '../supabase/functions/_shared/yad2DeveloperDirectory.ts';
@@ -30,7 +31,7 @@ export async function startImportWorker() {
     return result;
   };
   const gate = new RequestGate(config.interval);
-  const readSource = async (url: string) => {
+  const readSourceOnce = async (url: string) => {
     const target = new URL(url);
     if (target.protocol !== 'https:' || !/(^|\.)yad2\.co\.il$/.test(target.hostname) || target.username || target.password) throw new WorkerError('invalid_source_url',400,0,url);
     await gate.enter();
@@ -60,6 +61,7 @@ export async function startImportWorker() {
     if (html.length>8000000) throw new WorkerError('Source page exceeds safe size limit',413,0,url);
     return html;
   };
+  const readSource = (url: string) => retrySourceRead(() => readSourceOnce(url));
 
   const runJob = async (job: Job) => {
     const c = structuredClone(job.checkpoint);
@@ -80,7 +82,7 @@ export async function startImportWorker() {
       if(r.stop)lost=true;
     };
     const alive = () => { if(lost)throw new WorkerError('stale_worker_lease',409); };
-    const successful = (url?: string) => { if(url&&c.itemRetries)delete c.itemRetries[url];c.transientRetries=0;c.lastSuccessfulActionAt=new Date().toISOString();c.waitUntil=null;c.waitReason=null; };
+    const successful = (url?: string) => { if(url&&c.itemRetries)delete c.itemRetries[url];if(url===c.activeTimeoutRecovery)delete c.activeTimeoutRecovery;c.transientRetries=0;c.lastSuccessfulActionAt=new Date().toISOString();c.waitUntil=null;c.waitReason=null; };
     try {
       c.workerFrontier ??= c.autoDevelopers?[DEVELOPER_DIRECTORY_URL]:c.source==='urls'?[]:[agencyDirectoryUrl(c.directoryQuery??'')];
       c.workerVisited ??=[];
@@ -102,7 +104,7 @@ export async function startImportWorker() {
           stage='importing';
           const broker=c.activeBroker;
           c.workerListingDoneUrls??=broker.listing_urls.slice(0,c.workerListingIndex??0);
-          const urls=[...new Set<string>(broker.listing_urls)].filter(url=>!c.workerListingDoneUrls.includes(url)).slice(0,config.concurrency);
+          const urls=[...new Set<string>(broker.listing_urls)].filter(url=>!c.workerListingDoneUrls.includes(url)).slice(0,c.recoveryBatchSize??config.concurrency);
           if(!urls.length){c.workerEnrichedIds.push(broker.broker_id);c.activeBroker=null;c.workerListingDoneUrls=null;c.workerListingIndex=0;await progress();continue;}
           await readAndCommit(urls,readSource,async(url,html)=>{
             alive();let saved:any;
@@ -113,13 +115,19 @@ export async function startImportWorker() {
             c.workerListingDoneUrls.push(url);successful(url);await progress();
           });continue;
         }
-        if(counts.brokers_done+counts.developers_done>=job.target_brokers){stage='completed';await progress('completed',true);break;}
+        if(counts.brokers_done+counts.developers_done>=job.target_brokers&&!c.activeTimeoutRecovery) {
+          const recovery=restoreDeferredSource(c);
+          if(recovery==='restored') { await progress(); continue; }
+          if(recovery==='waiting') { await progress('running',true); break; }
+          stage='completed';await progress('completed',true);break;
+        }
         const entity=c.workerEntities.find((e:any)=>!c.workerProcessed.includes(e.url));
         if(entity) {
           stage=entity.kind==='developer'?'developer_scanning':'creating';
           const known=await api({action:'known',...scope,...entity});
-          if(known.known){c.workerProcessed.push(entity.url);counts.skipped++;await progress();continue;}
+          if(known.known&&!c.workerDeveloper&&!c.workerBrokerFailedPages?.length){c.workerProcessed.push(entity.url);counts.skipped++;await progress();continue;}
           if(entity.kind==='broker') {
+            c.workerBrokerSourceUrl=entity.url;
             const html=await readSource(entity.url);
             let saved:any;
             try {saved=await api({action:'broker',...scope,url:entity.url,html});
@@ -127,13 +135,13 @@ export async function startImportWorker() {
             catch(e){if([400,409,422].includes((e as WorkerError).status)&&!/(lease|job_not_running)/.test((e as Error).message)){recordImportItemFailure(c,entity.url,(e as Error).message,(e as WorkerError).status);finishFailedImportItem(c);c.workerProcessed.push(entity.url);counts.skipped++;console.log(JSON.stringify({event:'broker_rejected',url:entity.url,error:(e as Error).message}));await progress();continue;}throw e;}
             if(saved.skipped){counts.skipped++;console.log(JSON.stringify({event:'entity_skipped',url:entity.url,reason:saved.reason}));}
             else{c.workerEnrichment.push(saved.broker);counts.brokers_done=Math.max(counts.brokers_done,saved.brokerResults?.length??c.brokerResults?.length??counts.brokers_done+1);}
-            c.workerProcessed.push(entity.url);c.workerBrokerPageUrls=null;c.workerBrokerFailedPages=null;successful(entity.url);await progress();continue;
+            c.workerProcessed.push(entity.url);c.workerBrokerPageUrls=null;c.workerBrokerFailedPages=null;delete c.activeTimeoutRecovery;successful(entity.url);await progress();continue;
           }
           c.workerDeveloper ??= newDeveloperQueueWork(entity.url,c.expectedProjects??1,c.maxProjects??undefined);
           const work=c.workerDeveloper;
           if(work.pendingUrls.length) {
             // Respect first-project source order; parallelize inventory after the profile/cap is known.
-            const candidates=work.pendingUrls.slice(0,config.concurrency);
+            const candidates=work.pendingUrls.slice(0,c.recoveryBatchSize??config.concurrency);
             const cappedInventory=candidates.every((url:string)=>work.inventoryParents?.[url]||work.projects.some((p:any)=>p.source_url===url));
             const urls=work.developer.company_name&&(!work.maxProjects||cappedInventory)?candidates:candidates.slice(0,1);
             await readAndCommit(urls,readSource,async(url,html)=>{
@@ -149,6 +157,7 @@ export async function startImportWorker() {
                   counts.projects_done+=Math.max(0,saved.result.projects-c.workerDeveloperSaved.projects);
                   counts.units_done+=Math.max(0,saved.result.units-c.workerDeveloperSaved.units);
                   c.workerDeveloperSaved={projects:saved.result.projects,units:saved.result.units};
+                  c.workerDeveloperTotals??={};c.workerDeveloperTotals[entity.url]=c.workerDeveloperSaved;
                 }
               }
               successful(url);await progress();
@@ -160,11 +169,18 @@ export async function startImportWorker() {
           const saved=await api({action:'developer',...scope,url:entity.url,developer:work.developer,projects:work.projects,units:work.projects.reduce((n:number,p:any)=>n+detailedUnitCount(p),0)});
           if(saved.skipped)counts.skipped++;
           else {counts.developers_done=saved.developerResults?.length??counts.developers_done+1;counts.projects_done+=Math.max(0,(saved.result?.projects??0)-(c.workerDeveloperSaved?.projects??0));counts.units_done+=Math.max(0,(saved.result?.units??0)-(c.workerDeveloperSaved?.units??0));}
+          c.completedDeveloperWork??={};c.completedDeveloperWork[entity.url]=structuredClone(work);
+          c.workerDeveloperTotals??={};c.workerDeveloperTotals[entity.url]={projects:saved.result?.projects??c.workerDeveloperSaved?.projects??0,units:saved.result?.units??c.workerDeveloperSaved?.units??0};
           c.workerProcessed.push(entity.url);c.workerDeveloper=null;c.workerDeveloperSaved=null;delete c.externalPendingDeveloper;successful(entity.url);await progress();continue;
         }
-        if(counts.brokers_done+counts.developers_done>=job.target_brokers||!c.workerFrontier.length){stage='completed';await progress('completed',true);break;}
+        if(!c.workerFrontier.length){
+          const recovery=restoreDeferredSource(c);
+          if(recovery==='restored') { await progress(); continue; }
+          if(recovery==='waiting') { await progress('running',true); break; }
+          stage='completed';await progress('completed',true);break;
+        }
         stage=c.autoDevelopers?'developer_discovering':'scanning';
-        await readAndCommit(c.workerFrontier.slice(0,config.concurrency),readSource,async(url,html)=>{
+        await readAndCommit(c.workerFrontier.slice(0,c.recoveryBatchSize??config.concurrency),readSource,async(url,html)=>{
           alive();const parsed=c.autoDevelopers?parseDeveloperDirectory(html,url):parseAgencies(cheerio.load(html),url);
           const entities=c.autoDevelopers?(parsed as any).urls.map((url:string)=>({kind:'developer',url})):(parsed as any).results.filter((r:any)=>agencyVolumeAllowed(r,job.min_listings)).map((r:any)=>({kind:'broker',url:r.source_url,...(r.publisher?.broker_license_number?{license:r.publisher.broker_license_number}:{})}));
           for(const e of entities)if(!c.workerEntities.some((x:any)=>x.url===e.url))c.workerEntities.push(e);
@@ -187,12 +203,15 @@ export async function startImportWorker() {
         await progress('failed',true,e.message);
       } else if(e.sourceUrl) {
         const failure=recordImportItemFailure(c,e.sourceUrl,e.message,e.status);
-        if(failure.retry) {
+        if(e.status===504&&deferTimeoutSource(c,e.sourceUrl)) {
+          await progress('running',true);
+        } else if(failure.retry) {
           // A finite provider cooldown is automatic, never a manual pause.
           c.transientRetries=Math.max(Number(c.transientRetries??0),failure.attempt);c.rateRetries=e.status===429?failure.attempt:0;
           c.waitUntil=Date.now()+retryDelay(failure.attempt,e.retryAfterMs);c.waitReason=e.status===429?'rate_limit':'transient_retry';
           await progress('running',true);
         } else if(advanceExternalFailedSource(c,e.sourceUrl)) {
+          delete c.activeTimeoutRecovery;
           finishFailedImportItem(c);counts.skipped++;
           await progress('running',true);
         } else {

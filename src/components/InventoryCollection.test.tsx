@@ -1,17 +1,16 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { InventoryComingSoonHost, InventoryToolSoftLock } from './InventoryCollection';
-import { FacebookCloudConnectGate } from './social/FacebookCloudConnectGate';
+import { setInventoryBrokersOnly } from '@/lib/inventoryCollection';
 import { Button } from './ui/button';
 
-afterEach(cleanup);
-it('stops Facebook pointer actions before external handlers run', () => {
+beforeEach(() => setInventoryBrokersOnly(false));
+afterEach(() => { cleanup(); setInventoryBrokersOnly(true); });
+it('opens Facebook drafting pointer actions in full marketplace mode', () => {
   const external = vi.fn();
   render(<><InventoryComingSoonHost /><InventoryToolSoftLock tool="facebook"><Button onClick={external}>Connect</Button></InventoryToolSoftLock></>);
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-  expect(external).not.toHaveBeenCalled();
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'הבנתי' }));
+  expect(external).toHaveBeenCalledOnce();
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 it('stops keyboard edits to GoLogin settings', () => {
@@ -28,8 +27,9 @@ it('allows draft actions without preparation prompts', () => {
   expect(edit).toHaveBeenCalledOnce();
   expect(screen.queryByRole('dialog')).toBeNull();
 });
-it('cloud connection remains clickable without mounting remote session logic', () => {
-  render(<><InventoryComingSoonHost /><FacebookCloudConnectGate alwaysVisible /></>);
-  fireEvent.click(screen.getByRole('button', { name: /חיבור באמצעות פייסבוק/ }));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+it('opens Instagram drafting without a preparation gate', () => {
+  const edit = vi.fn();
+  render(<InventoryToolSoftLock tool="instagram"><Button onClick={edit}>Edit Instagram</Button></InventoryToolSoftLock>);
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Instagram' }));
+  expect(edit).toHaveBeenCalledOnce();
 });

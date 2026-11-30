@@ -108,7 +108,7 @@ function CloudPostingSessionContent() {
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
           החיבור נשמר בצורה מוצפנת. הפעלה דורשת חיבור תקין ושירות פרסום פעיל;
-          כלי פייסבוק המסומנים ״בקרוב״ עדיין אינם זמינים.
+          אפשר להכין פוסטים ולשמור בממתין לפרסום גם לפני החיבור. הפרסום מתחיל רק לאחר שחרור באישור שלך.
         </p>
 
         {state === 'active' && !workerReady && (

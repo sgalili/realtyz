@@ -1,5 +1,13 @@
 # Roadmap
 
+## Responsive imports and disconnected social drafts November 30
+- [x] Reduced picker mount fetches, first-page engagement hydration, duplicate import refreshes and checkpoint-key churn; no tenant/OTP/invitation changes. Broad concurrent-user load testing was not performed.
+- [x] Short source-only 504 retries, one later exact-context recovery pass, single-item recovery batches and pending/failed counters; preserved 100/1/5 and invite gating. Worker-only packaged runtime and 16 focused checks pass.
+- [x] Facebook/Instagram composers open before connection in both modes; authenticated workspace-checked pending slots never dispatch on connection. Actual requester save/reload/restore/delete for both channels verified, mobile disconnected confirmation saved pending with zero provider send attempts. Temporary cloud fixtures removed.
+- [ ] Deploy the rebuilt standalone worker on Railway; external deployment access is unavailable, so live import speed/recovery cannot yet be verified.
+- [ ] Verify real connected Facebook/Instagram release and scheduling with approved targets; requester has no ready connection, no post was sent.
+- [ ] Publish toraff.co.il after 73 relevant app regressions and compile/browser checks; record publication result below.
+
 ## Personal WhatsApp group and Status safeguards November 29
 - [x] Add an accessible Hebrew risk disclosure and safe-usage guide to the WhatsApp campaign flow; verified signed-in in the browser, WhatsApp selection and eight channel-policy tests pass, build OK. Five existing Facebook/Instagram/back-control test failures remain outside this change.
 - [x] Build personal Green API group/text-Status sending, service-controlled caps, paced queue/countdown and per-launch acknowledgement. Owner-only saved connection, 10-target batch, 20 daily attempts/3 Status, 2–5-minute gaps/30-minute campaign gap; provider warning/backlog/uncertainty pauses without replay. Reuses the existing minute dispatcher.

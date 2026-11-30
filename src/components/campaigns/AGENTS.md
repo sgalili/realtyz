@@ -1,4 +1,5 @@
 # Campaign rules
+- Pending social posts use authenticated workspace-checked campaign_composer_sessions slots, with explicit release through the full composer and live target checks; connection changes never dispatch them. Why: disconnected drafting must not send, leak tenants or lose options.
 - Personal Green API campaigns reuse campaign_activity_queue and the existing dispatcher; atomic service-only account caps/claims, owner-only connections, per-launch risk consent and paused uncertain sends prevent bursts, duplicate retries and number fallback. Why: personal-number safeguards survive refresh without a second scheduler.
 - Group jobs reserve workspace-serialized daily group/page/account slots in the existing queue; insert/reschedule triggers issue once-daily per-channel in-app backlog advice. Why: durable overflow without a second scheduler or repeated notifications.
 - Dedicated email selection gates recipients until scoped sender readback, and dispatch honors alias/Gmail without fallback; IVR phone-only targets resolve through workspace RLS and retain explicit resolution errors. Why: no wrong sender, fake success or unscoped dialing.

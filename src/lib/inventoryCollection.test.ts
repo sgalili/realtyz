@@ -12,9 +12,13 @@ describe('inventory collection phase', () => {
     setInventoryBrokersOnly(true);
     expect(inventoryToolLocked('partner-network')).toBe(true);
   });
-  it.each(['facebook', 'facebook-groups', 'instagram', 'gologin', 'partner-network'])('soft-locks %s in the full marketplace before network launch', tool => {
+  it.each(['facebook-groups', 'gologin', 'partner-network'])('soft-locks %s in the full marketplace before network launch', tool => {
     setInventoryBrokersOnly(false);
     expect(inventoryToolLocked(tool)).toBe(true);
+  });
+  it.each(['facebook', 'instagram'])('opens %s drafting in full marketplace mode', tool => {
+    setInventoryBrokersOnly(false);
+    expect(inventoryToolLocked(tool)).toBe(false);
   });
   it.each(['yad2', 'homely', 'properties', 'drafts', 'public-publication', 'email', 'whatsapp'])('keeps %s available for inventory workflows', tool => {
     setInventoryBrokersOnly(false);
@@ -24,7 +28,7 @@ describe('inventory collection phase', () => {
     setInventoryBrokersOnly(false);
     const listener = vi.fn();
     window.addEventListener(INVENTORY_TOOL_EVENT, listener);
-    expect(showInventoryComingSoon('facebook')).toBe(true);
+    expect(showInventoryComingSoon('partner-network')).toBe(true);
     expect(listener).toHaveBeenCalledOnce();
     expect(showInventoryComingSoon('yad2')).toBe(false);
     expect(listener).toHaveBeenCalledOnce();
