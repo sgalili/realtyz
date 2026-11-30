@@ -1399,5 +1399,5 @@ Recent AI routing:
 - [x] Customer-initiated openings send the unchanged 1200×630 mode image without a caption, then separate full text/link; service-only durable step claims retain accepted IDs and never replay uncertain sends. Cold outbound invitations retain Meta-approved templates outside an active conversation window.
 - [x] Immediate saved-gender login voice, explicit post-voice call consent (כן/תתקשרי/יאללה/בטח), own-account simulation call authorization, dialing notice and signed completed-call thanks/menu messages. No brokers, listings, login phones or roles are changed by the simulation.
 - [x] 107 focused app checks and 11 receiver checks passed; clean preview, unauthenticated handoff returns 401, signed-in desktop/mobile friend number field and X dismissal verified. Deployed send-whatsapp, meta-wa-webhook and whatsapp-webhook.
-- [ ] Publish to https://toraff.co.il and verify deployment completion.
+- [x] Publication requested for https://toraff.co.il; scheduling confirmed, deployment completion not yet verified.
 - [ ] Real image/text → OTP → voice → consented call → post-call recipient delivery needs a customer-initiated WhatsApp test; no real message, OTP or phone call was sent during verification.
