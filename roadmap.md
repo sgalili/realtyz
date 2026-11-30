@@ -3,7 +3,7 @@
 ## Rita chats demo placement November 30
 - [x] Move the complete demo section from Imports to Rita chats; start collapsed and preserve existing action handlers and messaging safeguards.
 - [x] Signed-in desktop/mobile collapse, expansion, friend modal dismissal and absence from Imports verified; all 46 invitation/message/call safeguards passed, without sending messages or calls.
-- [ ] Publish to toraff.co.il after the clean basic security scan; deep scan remains stale.
+- [x] Publication requested for https://toraff.co.il after the clean basic security scan; deployment completion is unconfirmed and deep scan remains stale.
 
 ## Responsive imports and disconnected social drafts November 30
 - [x] Reduced picker mount fetches, first-page engagement hydration, duplicate import refreshes and checkpoint-key churn; no tenant/OTP/invitation changes. Broad concurrent-user load testing was not performed.
