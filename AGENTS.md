@@ -63,5 +63,3 @@
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app holds guards/providers, pages render client-side, /demo is a router rewrite, links use router-compat. Why: same guards, demo isolation.
 
-- Super Admin invite simulation arms a 30-minute invite_simulation_runs row for the caller's own account (server-rechecked super_admin), reuses the normal WhatsApp OTP screens via /auth?simulate=invite and sends Rita's first-login recording to the admin's own phone; it never touches broker journeys, contacts or listings. Why: end-to-end rehearsal without creating brokers or bypassing OTP.
-- Property galleries auto-advance every 5s (GALLERY_AUTOPLAY_MS) and pause while held or while the full-screen swipe lightbox is open. Why: one shared gallery behavior.
