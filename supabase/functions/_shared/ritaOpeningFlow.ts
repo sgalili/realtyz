@@ -1,4 +1,4 @@
-import type { RitaPlatformMode } from './ritaBrokerMessaging';
+import type { RitaPlatformMode } from './ritaBrokerMessaging.ts';
 
 /** Immutable, already-framed share assets: never regenerate or alter the logo. */
 export function ritaShareImage(mode: RitaPlatformMode): string {

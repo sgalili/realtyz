@@ -39,7 +39,7 @@ export function brokerVoiceIntro(firstName: string, gender: string | null, _draf
   const next = hasLoggedIn
     ? `${welcome} ראיתי שנכנסת לחשבון שלך, ואני שמחה שאנחנו יוצאים לדרך יחד. אנחנו נהיה צוות מנצח, ויחד ניתן לך יתרון משמעותי מול המתחרים. ${inventory}. ${female ? 'את מוכנה' : 'אתה מוכן'} לצאת לדרך עם הכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
     : `${inventory}. ${female ? 'היכנסי' : 'היכנס'} עם ${phone} וקוד אימות דרך קישור הכניסה כדי להתחיל לעבוד. ההצטרפות ללא עלות.`;
-  return stripHebrewNiqqud(`היי ${greeting}, כאן ריטה מTORAFF. ${next} ${female ? 'תרצי' : 'תרצה'} שאתקשר אליך בטלפון לשיחת הדגמה קצרה איתי?`);
+  return stripHebrewNiqqud(`היי ${greeting}, כאן ריטה מTORAFF. ${next} ${female ? 'תרצי שאתקשר אלייך' : 'תרצה שאתקשר אליך'} בטלפון לשיחת הדגמה קצרה איתי?`);
 }
 
 export function invitedBrokerDemoCall(firstName: string, gender: string | null, draftCount: number) {

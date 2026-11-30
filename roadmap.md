@@ -1396,6 +1396,8 @@ Recent AI routing:
 - [ ] Real incoming WhatsApp → OTP login → recipient voice delivery needs the user's initiating WhatsApp message; no real message or call was sent during verification.
 
 ## November 30 — image-first Rita opening and call follow-ups
-- [ ] Mode-matched caption-free opening image then separate full text, using durable send guards.
-- [ ] Preserve immediate gender-matched login voice, explicit call consent, friend handoff and dismissible dialogs; add dialing and signed post-call follow-ups.
-- [ ] Run focused flow regressions, deploy and publish; disclose any live delivery verification limitations.
+- [x] Customer-initiated openings send the unchanged 1200×630 mode image without a caption, then separate full text/link; service-only durable step claims retain accepted IDs and never replay uncertain sends. Cold outbound invitations retain Meta-approved templates outside an active conversation window.
+- [x] Immediate saved-gender login voice, explicit post-voice call consent (כן/תתקשרי/יאללה/בטח), own-account simulation call authorization, dialing notice and signed completed-call thanks/menu messages. No brokers, listings, login phones or roles are changed by the simulation.
+- [x] 107 focused app checks and 11 receiver checks passed; clean preview, unauthenticated handoff returns 401, signed-in desktop/mobile friend number field and X dismissal verified. Deployed send-whatsapp, meta-wa-webhook and whatsapp-webhook.
+- [ ] Publish to https://toraff.co.il and verify deployment completion.
+- [ ] Real image/text → OTP → voice → consented call → post-call recipient delivery needs a customer-initiated WhatsApp test; no real message, OTP or phone call was sent during verification.

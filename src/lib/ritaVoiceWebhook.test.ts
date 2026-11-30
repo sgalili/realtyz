@@ -1,6 +1,9 @@
 import { createHmac } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleRitaPostCall } from './ritaVoiceWebhook.server';
+const followup=vi.hoisted(()=>vi.fn(async()=>{}));
+vi.mock('./brokerOutreach.server',()=>({sendBrokerPostCall:followup}));
+afterEach(()=>vi.clearAllMocks());
 function client(role: string) {
   const reads: string[] = [];
   const writes: Array<{ table: string; value: unknown }> = [];
@@ -33,5 +36,22 @@ describe('role-specific signed post-call processing', () => {
     const { admin, writes } = client('property_lead');
     await expect(handleRitaPostCall(admin, JSON.stringify({ type:'post_call_transcription',data:{ agent_id:'agent-a',conversation_id:'conversation-a' } }), 't=0,v0=invalid')).rejects.toThrow('Unauthorized');
     expect(writes).toEqual([]);
+    expect(followup).not.toHaveBeenCalled();
+  });
+  it('runs follow-up only after a signed completed broker call, using stored context',async()=>{
+    const {admin}=client('broker_invite');
+    const payload=JSON.stringify({type:'post_call_transcription',data:{agent_id:'agent-a',conversation_id:'conversation-a',metadata:{call_duration_secs:20},transcript:[]}});
+    const timestamp=Math.floor(Date.now()/1000);
+    const signature=createHmac('sha256','test-secret').update(`${timestamp}.${payload}`).digest('hex');
+    await handleRitaPostCall(admin,payload,`t=${timestamp},v0=${signature}`);
+    expect(followup).toHaveBeenCalledWith(admin,expect.objectContaining({conversation_id:'conversation-a',lead_phone:'+972500000034',workspace_owner_id:'00000000-0000-0000-0000-000000000034'}));
+  });
+  it('does not send post-call thanks for a signed initiation failure',async()=>{
+    const {admin}=client('broker_invite');
+    const payload=JSON.stringify({type:'call_initiation_failure',data:{agent_id:'agent-a',conversation_id:'conversation-a',failure_reason:'no answer'}});
+    const timestamp=Math.floor(Date.now()/1000);
+    const signature=createHmac('sha256','test-secret').update(`${timestamp}.${payload}`).digest('hex');
+    await handleRitaPostCall(admin,payload,`t=${timestamp},v0=${signature}`);
+    expect(followup).not.toHaveBeenCalled();
   });
 });

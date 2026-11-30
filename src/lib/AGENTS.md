@@ -13,3 +13,5 @@
 - Invited-broker WhatsApp replies reuse durable claims and deterministic text/audio templates; saved onboarding login evidence selects welcome versus invitation, and post-audio consent gates calls with server-owned instructions under the locked provider prompt. Never set OTP or grant access. Why: matching lifecycle/gender without unsolicited calls, tenant mixing or duplicate sends.
 
 - Rita outreach audio resolves only sender-owned WBA rows, explicit platform credentials or the official system line owned by a server-verified Super Admin without a tenant; verified login launches audio before optional scheduling. Why: correct configured sender without borrowed credentials or artificial delays.
+- Opening replies use service-only ordered send claims: mode-image without caption, then full text; stored signed call completion gates thanks/menu messages. Why: no out-of-order content, duplicate uncertain sends or tenant crossing.
+- Simulation calls verify the caller's own Super Admin identity, fresh accepted voice run and persisted post-voice dialing consent again at dispatch. Why: no broker creation or OTP/phone bypass.

@@ -209,7 +209,7 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
     property_context: json(resolved.property),
     dynamic_variables: json(variables),
     status: 'pending',
-    source_context: json({ demo: input.demo, test_scenario: input.test_scenario ?? null, requested_by: service ? 'trusted_service' : userId }),
+    source_context: json({ demo: input.demo, test_scenario: input.test_scenario ?? null, simulation_run: simulationRun ?? null, requested_by: service ? 'trusted_service' : userId }),
   }).select('*').single();
   if (contextError || !context) throw new Error('שמירת הקשר השיחה נכשלה');
   const dynamicVariables: RitaDynamicVariables = { ...variables, rita_call_context_id: context.id };

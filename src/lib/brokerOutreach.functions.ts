@@ -1,4 +1,3 @@
-import { BROKER_LOGIN_VOICE_DELAY_MS } from './outreachSender';
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
@@ -56,7 +55,6 @@ export const completeBrokerOutreachLogin=createServerFn({method:'POST'}).middlew
     return {activated:false};
   }
   const {scheduleBrokerDemo,sendBrokerVoice,officialOutreachSend,outreachEvent}=await import('./brokerOutreach.server');
-  if(BROKER_LOGIN_VOICE_DELAY_MS>0)await new Promise(resolve=>setTimeout(resolve,BROKER_LOGIN_VOICE_DELAY_MS));
   let voice=await sendBrokerVoice(supabaseAdmin,context.userId);
   // One bounded retry so a transient provider failure does not skip Rita's first-login recording.
   if(voice.status==='pending')voice=await sendBrokerVoice(supabaseAdmin,context.userId);

@@ -112,7 +112,6 @@ export async function officialOutreachSend(admin: Admin, ownerId: string, payloa
 /** With an inbound reply this sends only the account text. Audio is sent later by the verified login trigger. */
 export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: { phone: string; messageId: string; text: string }) {
   const key=process.env['ELEVENLABS_API_KEY'];const voiceId=IVR_DEFAULT_VOICES[0].voice_id;
-  if(!key||!voiceId)throw new Error('נדרש חיבור ElevenLabs וקול ריטה שמור');
   const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',brokerId).single();
   if(je)throw je;
   if(!j.enabled||!j.interested_at||j.opted_out_at)return {sent:false,status:'not_eligible'};
@@ -151,6 +150,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
   }
 
   if(!emailReply&&!j.first_otp_login_at)return {sent:false,status:'login_required'};
+  if(!key||!voiceId)throw new Error('נדרש חיבור ElevenLabs וקול ריטה שמור');
   if(!['pending','generating'].includes(j.voice_status))return {sent:false,status:'duplicate'};
   if(!emailReply&&Date.parse(j.interested_at)<Date.now()-86_400_000)throw new Error('חלון התגובה של WhatsApp הסתיים; נדרשת שיחה חדשה לפני שליחת הקלטה');
   const now=new Date().toISOString();
@@ -273,7 +273,7 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
     await orderedRitaSend(admin,{flow,step:'text',phone:input.phone,owner:profile.id,payload:{}},async()=>{
       const {startRitaOutboundCall}=await import('./ritaVoiceOutbound.server');
       const script=shortBrokerDemoCall(context.firstName,context.gender);
-      const result=await startRitaOutboundCall({admin,userClient:admin,userId:null,service:true,brokerStage:'onboarded_welcome',simulationRun:run.armed_at,rawInput:{workspace_owner_id:profile.id,phone_number:input.phone,source:'broker_invitation',call_role:'broker_invite',instructions:stripHebrewNiqqud(script.prompt).slice(0,1500)}});
+      const result=await startRitaOutboundCall({admin,userClient:admin,userId:null,service:true,brokerStage:'onboarded_welcome',simulationRun:run.armed_at,rawInput:{workspace_owner_id:profile.id,phone_number:input.phone,source:'broker_invitation',call_role:'broker_invite',record_call:false,instructions:stripHebrewNiqqud(script.prompt).slice(0,1500)}});
       if(!result.conversation_id)throw new Error('outreach_send_uncertain: missing call id');
       return result.conversation_id;
     });
@@ -292,14 +292,19 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
 }
 
 /** Invoked only after verified signed call completion; identity/destination come from stored context. */
-export async function sendBrokerPostCall(admin: Admin, context: {workspace_owner_id:string|null;lead_phone:string|null;conversation_id:string|null;dynamic_variables:Json}) {
+export async function sendBrokerPostCall(admin: Admin, context: {workspace_owner_id:string|null;lead_phone:string|null;conversation_id:string|null;dynamic_variables:Json;source_context?:Json}) {
   if(!context.workspace_owner_id||!context.conversation_id||!context.lead_phone)return;
   const phone=context.lead_phone.replace(/\D/g,'');
-  const {data:journey,error}=await admin.from('broker_outreach_journeys').select('created_by,call_provider_id,enabled,opted_out_at').eq('broker_id',context.workspace_owner_id).eq('call_provider_id',context.conversation_id).maybeSingle();
+  const source=context.source_context&&typeof context.source_context==='object'&&!Array.isArray(context.source_context)?context.source_context:null;
+  const {data:journey,error}=await admin.from('broker_outreach_journeys').select('created_by,call_provider_id,call_status,enabled,opted_out_at').eq('broker_id',context.workspace_owner_id).maybeSingle();
   if(error)throw error;
-  let owner=journey?.enabled&&!journey.opted_out_at?journey.created_by:null;
+  const matched=journey?.call_provider_id===context.conversation_id||(!journey?.call_provider_id&&journey?.call_status==='scheduling'&&source?.['requested_by']==='trusted_service');
+  let owner=matched&&journey?.enabled&&!journey.opted_out_at?journey.created_by:null;
   if(!owner){
-    const {data:call,error:callError}=await admin.from('rita_ordered_whatsapp_sends').select('workspace_owner_id').eq('provider_message_id',context.conversation_id).eq('workspace_owner_id',context.workspace_owner_id).eq('phone',phone).eq('status','accepted').like('flow_key','simulation-call:%').eq('step','text').maybeSingle();
+    const run=source?.['simulation_run'];
+    if(typeof run!=='string')return;
+    // Signed stored context ties even an early completion to the already-claimed simulation call.
+    const {data:call,error:callError}=await admin.from('rita_ordered_whatsapp_sends').select('workspace_owner_id').eq('flow_key',`simulation-call:${context.workspace_owner_id}:${run}`).eq('workspace_owner_id',context.workspace_owner_id).eq('phone',phone).in('status',['sending','accepted']).eq('step','text').maybeSingle();
     if(callError)throw callError;owner=call?.workspace_owner_id??null;
   }
   if(!owner)return;

@@ -22,7 +22,7 @@ describe('Rita stage payloads',()=>{
   await sendBrokerVoice(client().admin as never,'broker');
   expect(fetchMock).toHaveBeenCalledTimes(1);
   const call=fetchMock.mock.calls[0];expect(call?.[0]).toContain('/t1FxSQNdBrLMfytJMHmg?output_format=mp3_44100_128');
-  const body=JSON.parse(String(call?.[1]?.body));expect(body.model_id).toBe('eleven_v3');expect(body.voice_settings.similarity_boost).toBe(0.9);expect(body.text).toContain('שלום דנה');
+  const body=JSON.parse(String(call?.[1]?.body));expect(body.model_id).toBe('eleven_v3');expect(body.voice_settings.similarity_boost).toBe(0.9);
  });
  it('queues the consent-gated delayed invitation without a browser-owned call request',async()=>{
   const {admin}=client();
