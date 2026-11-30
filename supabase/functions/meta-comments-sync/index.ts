@@ -12,7 +12,7 @@
 //   reply  → { ok, reply_id }   POST /{comment-id}/comments
 //   delete → { ok, deleted_ids } DELETE /{comment-id}, then archive locally
 //   status → { connected, page }
-import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
+import { requireCaller, enforceRequestScope, canAccessWorkspace } from "../_shared/authz.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
   graphCall,
@@ -101,7 +101,9 @@ Deno.serve(async (req) => {
         .select("active_workspace_owner_id")
         .eq("id", callerId)
         .maybeSingle();
-      ownerId = String((profile as any)?.active_workspace_owner_id || callerId);
+      const pointer = (profile as any)?.active_workspace_owner_id as string | null;
+      // Never trust the profile pointer without a server-side membership check.
+      ownerId = pointer && (await canAccessWorkspace(callerId, pointer, admin as any)) ? String(pointer) : callerId;
     }
     // Server-to-server invocations pass an explicit user_id.
     if (!callerId && typeof body?.user_id === "string") ownerId = body.user_id;
@@ -197,6 +199,7 @@ Deno.serve(async (req) => {
             .from("engagement_events")
             .select("id, external_id")
             .eq("id", target)
+            .eq("user_id", ownerId)
             .maybeSingle();
           if (!ev?.external_id) return json({ error: "comment_not_found" }, 404);
           eventRowId = String((ev as any).id);

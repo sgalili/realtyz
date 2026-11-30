@@ -17,6 +17,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { corsHeaders } from "../_shared/cors.ts";
+import { canAccessWorkspace } from "../_shared/authz.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const DEFAULT_API_VERSION = "v21.0";
@@ -119,7 +120,8 @@ Deno.serve(async (req) => {
       .maybeSingle();
     const owner = ((prof as any)?.active_workspace_owner_id ??
       (prof as any)?.workspace_owner_id) as string | null;
-    if (owner) ownerId = owner;
+    // Never trust the profile's workspace pointer: verify membership server-side.
+    if (owner && (owner === userId || await canAccessWorkspace(userId, owner, admin as any))) ownerId = owner;
   }
 
   // ── Load (or create) the tenant's WBA provider row.

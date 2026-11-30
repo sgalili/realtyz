@@ -2462,7 +2462,12 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       const exec = await safeTool(
         { functionName: "ai-agent", tool: "execute_readonly_query", context: { query } },
         async () => {
-          const { data, error } = await supabase.rpc("execute_readonly_query", { query_text: query });
+          // Run AI-written SQL as the caller (RLS applies); only trusted service calls use the admin client.
+          if (!isServiceRequest && !requestAuthHeader.startsWith("Bearer ")) throw new Error("unauthorized");
+          const sqlClient = isServiceRequest
+            ? supabase
+            : createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: requestAuthHeader } } });
+          const { data, error } = await sqlClient.rpc("execute_readonly_query", { query_text: query });
           if (error) throw new Error(error.message);
           return data;
         },

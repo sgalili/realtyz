@@ -249,7 +249,12 @@ Deno.serve(async (req) => {
       let callId: string | null = null;
       let conversationId: string | null = null;
       let callContextId: string | null = null;
-      try {
+      // Security: an unauthenticated visitor's phone is not verified, so we never
+      // place an automated outbound call to it. The request is saved as a
+      // callback task for the broker instead (needs_callback below).
+      const phoneVerified = false;
+      if (!phoneVerified) callError = "awaiting_broker_callback";
+      if (phoneVerified) try {
         const appUrl = (Deno.env.get("PUBLIC_SITE_URL") || "https://toraff.co.il").replace(/\/$/, "");
         const response = await fetch(`${appUrl}/api/public/rita/outbound`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}` }, body: JSON.stringify({ lead_id: leadId, property_id: listing.id, instructions, workspace_owner_id: ownerId, call_role: "property_lead", source: "property_landing_callback", record_call: false }) });
         const callData = await response.json().catch(() => ({}));
@@ -276,7 +281,7 @@ Deno.serve(async (req) => {
         elevenlabs_conversation_id: conversationId,
         metadata: { listing_id: listing.id, affiliate_id: affiliateId, lead_name: name, address: addressLabel, provider: "elevenlabs", provider_call_id: callId, rita_call_context_id: callContextId, error: callOk ? null : callError },
       });
-      if (!callOk) {
+      if (!callOk && callError !== "awaiting_broker_callback") {
         console.error("[public-lead-gate] ai call failed", callError);
         await admin.from("integration_error_logs").insert({ integration: "elevenlabs", function_name: "rita-outbound", error_message: callError.slice(0, 500), context: { lead_id: leadId, listing_id: listing.id, workspace_owner_id: ownerId } }).then(() => {}, () => {});
       }

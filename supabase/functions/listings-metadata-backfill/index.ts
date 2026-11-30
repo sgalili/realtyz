@@ -143,7 +143,8 @@ Deno.serve(async (req) => {
   // the item page does. This costs BrightData credits, so it is opt-in
   // ({ deep: true, deep_limit: n }) and hard-capped.
   // ---------------------------------------------------------------------
-  const deep = Boolean(body?.deep);
+  // Deep (paid, cross-workspace) pass is reserved for service/cron callers only.
+  const deep = Boolean(body?.deep) && __caller.kind !== 'user';
   const deepLimit = Math.min(25, Math.max(1, Number(body?.deep_limit) || 10));
   let deepScraped = 0;
   let deepFilled = 0;
@@ -161,7 +162,12 @@ Deno.serve(async (req) => {
     for (const row of deepRows ?? []) {
       if (Date.now() - started > BUDGET_MS) break;
       const url = String(row.source_url ?? '');
-      if (!/yad2\.co\.il\/realestate\/item\//i.test(url)) continue;
+      let okHost = false;
+      try {
+        const u = new URL(url);
+        okHost = u.protocol === 'https:' && /^(www\.)?yad2\.co\.il$/i.test(u.hostname) && /^\/realestate\/item\//i.test(u.pathname);
+      } catch { okHost = false; }
+      if (!okHost) continue;
       try {
         const r = await fetch(`${SUPABASE_URL}/functions/v1/yad2-unlocker`, {
           method: 'POST',
