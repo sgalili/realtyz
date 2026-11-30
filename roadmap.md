@@ -6,7 +6,7 @@
 - [x] Facebook/Instagram composers open before connection in both modes; authenticated workspace-checked pending slots never dispatch on connection. Actual requester save/reload/restore/delete for both channels verified, mobile disconnected confirmation saved pending with zero provider send attempts. Temporary cloud fixtures removed.
 - [ ] Deploy the rebuilt standalone worker on Railway; external deployment access is unavailable, so live import speed/recovery cannot yet be verified.
 - [ ] Verify real connected Facebook/Instagram release and scheduling with approved targets; requester has no ready connection, no post was sent.
-- [ ] Publish toraff.co.il after 73 relevant app regressions and compile/browser checks; record publication result below.
+- [x] Requested publication to toraff.co.il after 73 app and 20 worker checks, error-free preview and signed-in desktop/mobile verification; scheduling succeeded but live completion is unconfirmed. Nine existing critical security findings remain unchanged, disclosed to the user.
 
 ## Personal WhatsApp group and Status safeguards November 29
 - [x] Add an accessible Hebrew risk disclosure and safe-usage guide to the WhatsApp campaign flow; verified signed-in in the browser, WhatsApp selection and eight channel-policy tests pass, build OK. Five existing Facebook/Instagram/back-control test failures remain outside this change.
