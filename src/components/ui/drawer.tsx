@@ -1,11 +1,14 @@
+import { DismissLayer, useDismissibleLayer } from './dismissible-layer';
+import { X } from 'lucide-react';
 import * as React from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "@/lib/utils";
 
-const Drawer = ({ shouldScaleBackground = true, ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
-  <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
-);
+const Drawer = ({ shouldScaleBackground = true, ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) => {
+  const layer = useDismissibleLayer(props);
+  return <DismissLayer.Provider value={layer.dismiss}><DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} dismissible open={layer.open} onOpenChange={layer.onOpenChange} /></DismissLayer.Provider>;
+};
 Drawer.displayName = "Drawer";
 
 const DrawerTrigger = DrawerPrimitive.Trigger;
@@ -25,9 +28,11 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  const dismiss = React.useContext(DismissLayer);
+  return (
   <DrawerPortal>
-    <DrawerOverlay />
+    <DrawerOverlay onPointerDown={event => { if (event.target === event.currentTarget) dismiss(); }} />
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
@@ -35,13 +40,18 @@ const DrawerContent = React.forwardRef<
         className,
       )}
       {...props}
+      onPointerDownOutside={dismiss}
+      onInteractOutside={() => {}}
+      onEscapeKeyDown={dismiss}
       data-site-dialog
     >
       <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
+      <div className="absolute end-3 top-3"><DrawerPrimitive.Close aria-label="סגירה" onClick={dismiss} className="flex h-9 w-9 items-center justify-center text-muted-foreground"><X className="h-4 w-4" /></DrawerPrimitive.Close></div>
       {children}
     </DrawerPrimitive.Content>
   </DrawerPortal>
-));
+);
+});
 DrawerContent.displayName = "DrawerContent";
 
 const DrawerHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

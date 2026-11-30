@@ -212,6 +212,22 @@ Deno.serve(async (req) => {
                 }
               }
 
+              // Admin rehearsal uses the existing verified handoff, never creates broker records.
+              if(replyText&&!hasPropertyIdentity(replyText)){
+                const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(2);
+                if(simulationProfileError)throw simulationProfileError;
+                const simulationUser=simulationProfiles?.length===1?simulationProfiles[0]?.id:null;
+                if(simulationUser){
+                  const {data:simulation,error:simulationError}=await admin.from('invite_simulation_runs').select('user_id').eq('user_id',simulationUser).eq('voice_status','armed').gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).maybeSingle();
+                  if(simulationError)throw simulationError;
+                  if(simulation){
+                    const work=fetch(`${Deno.env.get('BROKER_OUTREACH_APP_URL')??'https://toraff.co.il'}/api/public/broker-outreach/reply`,{method:'POST',headers:{Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:JSON.stringify({phone:from,messageId:String(m?.id??''),replyTo:null,text:replyText}),signal:AbortSignal.timeout(50000)}).then(async response=>{if(!response.ok)throw new Error(`simulation_reply_http_${response.status}`);}).catch(error=>console.error('[invite-simulation-handoff]',String(error)));
+                    EdgeRuntime.waitUntil(work);
+                    continue;
+                  }
+                }
+              }
+
               // Public contact conversations never enter tenant routing or private CRM tools.
               const visitorText = String(m?.text?.body ?? '');
               if (visitorText && await isVisitorWhatsApp(admin, from, visitorText)) {

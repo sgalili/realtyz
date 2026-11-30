@@ -1,4 +1,5 @@
 import { normalizeRitaGender } from './ritaVoice';
+import { RITA_BROKER_BENEFITS } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 
 export const BROKER_CALL_DELAY_MS = 60_000;
 export const BROKER_DEMO_MAX_SECONDS = 90;
@@ -19,7 +20,7 @@ export function brokerPostInviteText(firstName: string, gender: string | null, d
   const context = brokerPostInviteContext(gender, null, draftCount, sameLoginPhone);
   const inventory = 'חסכתי לך את העבודה החוזרת והמייגעת: יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו';
   const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n${inventory}.\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות דרך קישור הכניסה כדי לראות את הנכסים ולקבל גישה מלאה לכלי העבודה.${link}`);
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n\n${RITA_BROKER_BENEFITS.join('\n\n')}\n\n${inventory}.\n\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות דרך קישור הכניסה כדי לראות את הנכסים ולקבל גישה מלאה לכלי העבודה.${link}`);
 }
 
 export function brokerFollowupText(firstName: string, gender: unknown, loginLink: string, includeLoginLink = true): string {
@@ -36,9 +37,9 @@ export function brokerVoiceIntro(firstName: string, gender: string | null, _draf
   const phone = sameLoginPhone ? 'מספר הטלפון הזה' : 'מספר הטלפון הרשום לחשבון';
   const welcome = female ? 'ברוכה הבאה, שמחה שהצטרפת!' : 'ברוך הבא, שמחה שהצטרפת!';
   const next = hasLoggedIn
-    ? `${welcome} ${inventory}. ${female ? 'התחילי' : 'התחל'} להשתמש בכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
+    ? `${welcome} ראיתי שנכנסת לחשבון שלך. אנחנו נהיה צוות מנצח, ויחד ניתן לך יתרון משמעותי מול המתחרים. ${inventory}. ${female ? 'התחילי' : 'התחל'} להשתמש בכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
     : `${inventory}. ${female ? 'היכנסי' : 'היכנס'} עם ${phone} וקוד אימות דרך קישור הכניסה כדי להתחיל לעבוד. ההצטרפות ללא עלות.`;
-  return stripHebrewNiqqud(`שלום ${greeting}, אני ריטה מTORAFF. ${next} ${female ? 'תרצי' : 'תרצה'} שאתקשר אליך בטלפון לשיחת הדגמה קצרה איתי?`);
+  return stripHebrewNiqqud(`היי ${greeting}, כאן ריטה מTORAFF. ${next} ${female ? 'תרצי' : 'תרצה'} שאתקשר אליך בטלפון לשיחת הדגמה קצרה איתי?`);
 }
 
 export function invitedBrokerDemoCall(firstName: string, gender: string | null, draftCount: number) {

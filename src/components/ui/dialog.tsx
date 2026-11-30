@@ -1,3 +1,4 @@
+import { DismissLayer, useDismissibleLayer } from './dismissible-layer';
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -5,7 +6,10 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePersonalLanguage, localizeControlNode } from '@/i18n/personalLanguage';
 
-const Dialog = DialogPrimitive.Root;
+const Dialog = (props: React.ComponentProps<typeof DialogPrimitive.Root>) => {
+  const layer = useDismissibleLayer(props);
+  return <DismissLayer.Provider value={layer.dismiss}><DialogPrimitive.Root {...props} open={layer.open} onOpenChange={layer.onOpenChange} /></DismissLayer.Provider>;
+};
 
 const DialogTrigger = DialogPrimitive.Trigger;
 
@@ -31,9 +35,11 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { overlayClassName?: string }
->(({ className, children, overlayClassName, ...props }, ref) => (
+>(({ className, children, overlayClassName, ...props }, ref) => {
+  const dismiss = React.useContext(DismissLayer);
+  return (
   <DialogPortal>
-    <DialogOverlay className={overlayClassName} />
+    <DialogOverlay className={overlayClassName} onPointerDown={event => { if (event.target === event.currentTarget) dismiss(); }} />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
@@ -41,16 +47,20 @@ const DialogContent = React.forwardRef<
         className,
       )}
       {...props}
+      onPointerDownOutside={dismiss}
+      onInteractOutside={() => {}}
+      onEscapeKeyDown={dismiss}
       data-site-dialog
     >
-      <DialogPrimitive.Close className="sticky top-0 z-50 -mb-11 flex h-11 w-11 items-center justify-center justify-self-end bg-transparent border-none shadow-none text-muted-foreground opacity-90 transition-opacity hover:opacity-100 hover:bg-transparent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
+      <div className="sticky top-0 z-50 -mb-11 justify-self-end"><DialogPrimitive.Close onClick={dismiss} className="sticky top-0 z-50 -mb-11 flex h-11 w-11 items-center justify-center justify-self-end bg-transparent border-none shadow-none text-muted-foreground opacity-90 transition-opacity hover:opacity-100 hover:bg-transparent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
         <X className="h-[18px] w-[18px]" />
         <span className="sr-only">סגירה</span>
-      </DialogPrimitive.Close>
+      </DialogPrimitive.Close></div>
       {children}
     </DialogPrimitive.Content>
   </DialogPortal>
-));
+);
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

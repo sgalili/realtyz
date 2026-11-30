@@ -1,10 +1,13 @@
 import * as React from "react";
-import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
+import * as AlertDialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog as DismissibleDialog } from './dialog';
+import { DismissLayer } from './dismissible-layer';
+import { X } from 'lucide-react';
 
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
-const AlertDialog = AlertDialogPrimitive.Root;
+const AlertDialog = DismissibleDialog;
 
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 
@@ -28,9 +31,11 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  const dismiss = React.useContext(DismissLayer);
+  return (
   <AlertDialogPortal>
-    <AlertDialogOverlay />
+    <AlertDialogOverlay onPointerDown={event => { if (event.target === event.currentTarget) dismiss(); }} />
     <AlertDialogPrimitive.Content
       ref={ref}
       className={cn(
@@ -38,10 +43,18 @@ const AlertDialogContent = React.forwardRef<
         className,
       )}
       {...props}
+      role="alertdialog"
+      onPointerDownOutside={dismiss}
+      onInteractOutside={() => {}}
+      onEscapeKeyDown={dismiss}
       data-site-dialog
-    />
+    >
+      <div className="absolute end-3 top-3"><AlertDialogPrimitive.Close aria-label="סגירה" onClick={dismiss} className="flex h-9 w-9 items-center justify-center text-muted-foreground"><X className="h-4 w-4" /></AlertDialogPrimitive.Close></div>
+      {children}
+    </AlertDialogPrimitive.Content>
   </AlertDialogPortal>
-));
+);
+});
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
 
 const AlertDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
@@ -71,24 +84,24 @@ const AlertDialogDescription = React.forwardRef<
 AlertDialogDescription.displayName = AlertDialogPrimitive.Description.displayName;
 
 const AlertDialogAction = React.forwardRef<
-  React.ElementRef<typeof AlertDialogPrimitive.Action>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Action>
+  React.ElementRef<typeof AlertDialogPrimitive.Close>,
+  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Close>
 >(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive.Action ref={ref} className={cn(buttonVariants(), className)} {...props} />
+  <AlertDialogPrimitive.Close ref={ref} className={cn(buttonVariants(), className)} {...props} />
 ));
-AlertDialogAction.displayName = AlertDialogPrimitive.Action.displayName;
+AlertDialogAction.displayName = AlertDialogPrimitive.Close.displayName;
 
 const AlertDialogCancel = React.forwardRef<
-  React.ElementRef<typeof AlertDialogPrimitive.Cancel>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Cancel>
+  React.ElementRef<typeof AlertDialogPrimitive.Close>,
+  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Close>
 >(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive.Cancel
+  <AlertDialogPrimitive.Close
     ref={ref}
     className={cn(buttonVariants({ variant: "outline" }), className)}
     {...props}
   />
 ));
-AlertDialogCancel.displayName = AlertDialogPrimitive.Cancel.displayName;
+AlertDialogCancel.displayName = AlertDialogPrimitive.Close.displayName;
 
 export {
   AlertDialog,

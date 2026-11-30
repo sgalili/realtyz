@@ -1,3 +1,4 @@
+import { BROKER_LOGIN_VOICE_DELAY_MS } from './outreachSender';
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
@@ -55,10 +56,11 @@ export const completeBrokerOutreachLogin=createServerFn({method:'POST'}).middlew
     return {activated:false};
   }
   const {scheduleBrokerDemo,sendBrokerVoice,officialOutreachSend,outreachEvent}=await import('./brokerOutreach.server');
-  await scheduleBrokerDemo(supabaseAdmin,context.userId);
+  if(BROKER_LOGIN_VOICE_DELAY_MS>0)await new Promise(resolve=>setTimeout(resolve,BROKER_LOGIN_VOICE_DELAY_MS));
   let voice=await sendBrokerVoice(supabaseAdmin,context.userId);
   // One bounded retry so a transient provider failure does not skip Rita's first-login recording.
-  if(voice.status==='pending'){await new Promise(r=>setTimeout(r,3000));voice=await sendBrokerVoice(supabaseAdmin,context.userId);}
+  if(voice.status==='pending')voice=await sendBrokerVoice(supabaseAdmin,context.userId);
+  await scheduleBrokerDemo(supabaseAdmin,context.userId);
   const {data:roles,error:re}=await supabaseAdmin.from('user_roles').select('user_id').eq('role','super_admin');
   if(re)throw re;
   const {data:profile}=await supabaseAdmin.from('profiles').select('full_name').eq('id',context.userId).single();
@@ -94,8 +96,12 @@ export async function handleBrokerFollowupRequest(request: Request): Promise<Res
 /** Only called by a verified provider handoff; no browser-callable RPC. */
 export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:string;messageId:string;replyTo:string|null;text:string})=>{
   const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
+  const {handleInviteSimulationReply}=await import('./brokerOutreach.server');
+  const simulation=await handleInviteSimulationReply(admin,input);
+  if(simulation.handled)return simulation;
   const {data:contacts,error:ce}=await admin.from('broker_whatsapp_contacts').select('broker_id,workspace_owner_id').eq('whatsapp_phone',input.phone);
-  if(ce)throw ce;if(contacts?.length!==1)return {handled:false};
+  if(ce)throw ce;
+  if(contacts?.length!==1)return {handled:false};
   const contact=contacts[0];if(!contact||contact.broker_id!==contact.workspace_owner_id)return {handled:false};
   const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:input.phone,_message:input.messageId});
   if(prepareError)throw prepareError;
@@ -148,40 +154,43 @@ export const handleBrokerOutreachEmailReply=createServerOnlyFn(async(input:{emai
   return {handled:true};
 });
 
-async function requireSuperAdmin(userId:string){
-  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
-  const {data,error}=await supabaseAdmin.from('user_roles').select('role').eq('user_id',userId).eq('role','super_admin').maybeSingle();
+async function requireSuperAdmin(userId:string, client: (typeof import('@/integrations/supabase/client.server'))['supabaseAdmin']){
+  const {data,error}=await client.rpc('has_role',{_user_id:userId,_role:'super_admin'});
   if(error||!data)throw new Error('Forbidden');
+  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
   return supabaseAdmin;
 }
 
 /** Arms a 30-minute first-time invite simulation for the calling Super Admin's own account only. */
 export const armInviteSimulation=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
-  const admin=await requireSuperAdmin(context.userId);
+  const admin=await requireSuperAdmin(context.userId,context.supabase);
   const now=new Date().toISOString();
+  const {data:existing,error:existingError}=await admin.from('invite_simulation_runs').select('voice_status').eq('user_id',context.userId).maybeSingle();
+  if(existingError)throw existingError;
+  if(existing?.voice_status==='sending'||existing?.voice_status==='needs_review')throw new Error('שליחה קודמת עדיין בבדיקה; אין להפעיל שוב');
   const {error}=await admin.from('invite_simulation_runs').upsert({user_id:context.userId,armed_at:now,logged_in_at:null,voice_status:'armed',voice_message_id:null,last_error:null,updated_at:now});
   if(error)throw new Error('הפעלת הסימולציה נכשלה');
-  return {armed:true,path:'/auth?simulate=invite'};
+  return {armed:true,path:'/auth?simulate=invite',whatsappUrl:'https://wa.me/972537983832?text='+encodeURIComponent('היי ריטה, אשמח לקבל הסבר מלא על TORAFF')};
 });
 
 /** Called after sign-in; sends Rita's recording once per armed run, keeping failures retryable. */
 export const completeInviteSimulation=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
-  const admin=await requireSuperAdmin(context.userId).catch(()=>null);
+  const admin=await requireSuperAdmin(context.userId,context.supabase).catch(()=>null);
   if(!admin)return {simulated:false};
   const fresh=new Date(Date.now()-30*60_000).toISOString();
-  const stale=new Date(Date.now()-120_000).toISOString();
   const now=new Date().toISOString();
-  const {data:claim,error}=await admin.from('invite_simulation_runs').update({voice_status:'sending',logged_in_at:now,updated_at:now}).eq('user_id',context.userId).gt('armed_at',fresh).or(`voice_status.in.(armed,failed),and(voice_status.eq.sending,updated_at.lt.${stale})`).select('user_id').maybeSingle();
+  const {data:claim,error}=await admin.from('invite_simulation_runs').update({voice_status:'sending',logged_in_at:now,updated_at:now}).eq('user_id',context.userId).gt('armed_at',fresh).in('voice_status',['armed','failed']).select('user_id').maybeSingle();
   if(error)throw new Error('עדכון הסימולציה נכשל');
   if(!claim)return {simulated:false};
   const {sendInviteSimulationVoice}=await import('./brokerOutreach.server');
   try{
     const messageId=await sendInviteSimulationVoice(admin,context.userId);
-    await admin.from('invite_simulation_runs').update({voice_status:'accepted',voice_message_id:messageId,last_error:null,updated_at:new Date().toISOString()}).eq('user_id',context.userId);
+    const {error:saveError}=await admin.from('invite_simulation_runs').update({voice_status:'accepted',voice_message_id:messageId,last_error:null,updated_at:new Date().toISOString()}).eq('user_id',context.userId);
+    if(saveError)throw new Error('outreach_send_uncertain: accepted message could not be saved');
     return {simulated:true,voice:'accepted' as const};
   }catch(e){
     const reason=e instanceof Error?e.message:'שליחת ההקלטה נכשלה';
-    await admin.from('invite_simulation_runs').update({voice_status:'failed',last_error:reason,updated_at:new Date().toISOString()}).eq('user_id',context.userId);
+    await admin.from('invite_simulation_runs').update({voice_status:reason.startsWith('outreach_send_uncertain:')?'needs_review':'failed',last_error:reason,updated_at:new Date().toISOString()}).eq('user_id',context.userId);
     return {simulated:true,voice:'failed' as const,error:reason};
   }
 });

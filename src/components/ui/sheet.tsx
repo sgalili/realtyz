@@ -1,3 +1,4 @@
+import { DismissLayer, useDismissibleLayer } from './dismissible-layer';
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
@@ -5,7 +6,10 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Sheet = SheetPrimitive.Root;
+const Sheet = (props: React.ComponentProps<typeof SheetPrimitive.Root>) => {
+  const layer = useDismissibleLayer(props);
+  return <DismissLayer.Provider value={layer.dismiss}><SheetPrimitive.Root {...props} open={layer.open} onOpenChange={layer.onOpenChange} /></DismissLayer.Provider>;
+};
 
 const SheetTrigger = SheetPrimitive.Trigger;
 
@@ -59,12 +63,15 @@ interface SheetContentProps
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, children, overlayClassName, overlayStyle, closeClassName, closeStyle, closeAriaLabel = "Close", ...props }, ref) => (
+  ({ side = "right", className, children, overlayClassName, overlayStyle, closeClassName, closeStyle, closeAriaLabel = "סגירה", ...props }, ref) => {
+    const dismiss = React.useContext(DismissLayer);
+    return (
     <SheetPortal>
-      <SheetOverlay className={overlayClassName} style={overlayStyle} />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} data-site-dialog>
+      <SheetOverlay className={overlayClassName} style={overlayStyle} onPointerDown={event => { if (event.target === event.currentTarget) dismiss(); }} />
+      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} onPointerDownOutside={dismiss} onInteractOutside={() => {}} onEscapeKeyDown={dismiss} data-site-dialog>
         {children}
         <SheetPrimitive.Close
+          onClick={dismiss}
           aria-label={closeAriaLabel}
           style={closeStyle}
           className={cn("absolute right-[calc(1rem+5px)] top-[calc(1rem-5px)] bg-transparent border-none shadow-none opacity-70 transition-opacity hover:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none", closeClassName)}
@@ -74,7 +81,8 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>
     </SheetPortal>
-  ),
+  );
+  },
 );
 SheetContent.displayName = SheetPrimitive.Content.displayName;
 

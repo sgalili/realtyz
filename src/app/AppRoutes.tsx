@@ -468,10 +468,6 @@ export function AdminBrokerFirstEntry({ children }: { children: React.ReactNode 
     running.current = uid;
     void Promise.resolve(supabase.rpc('complete_admin_broker_first_login')).then(async ({ data, error }) => {
       if (currentUser.current !== uid) return;
-      if (!error && data === '/properties') {
-        await setActiveWorkspace(user.id);
-        writeAppMode('broker', user.id);
-      }
       // Optional outreach failure never blocks a valid sign-in or its existing redirect.
       // The outreach RPC re-verifies the consumed OTP and completed onboarding server-side.
       void recordOutreachLogin().catch(() => console.warn('רישום מסלול הפנייה לא הושלם'));
@@ -480,6 +476,10 @@ export function AdminBrokerFirstEntry({ children }: { children: React.ReactNode 
         if (result.voice === 'accepted') toast.success('סימולציה: ההודעה הקולית של ריטה נשלחה לוואטסאפ שלך');
         else toast.error(`סימולציה: שליחת ההודעה הקולית נכשלה. ${result.error ?? ''}`);
       }).catch(() => console.warn('סימולציית ההזמנה לא הושלמה'));
+      if (!error && data === '/properties') {
+        await setActiveWorkspace(user.id);
+        writeAppMode('broker', user.id);
+      }
       if (currentUser.current === uid) setEntry({ userId: uid, path: !error && data === '/properties' ? '/properties' : '/' });
     }).catch(() => { if (currentUser.current === uid) setEntry({ userId: uid, path: '/' }); }).finally(() => { if (running.current === uid) running.current = null; });
   }, [user?.id, workspaceLoading, setActiveWorkspace, entry?.userId]);

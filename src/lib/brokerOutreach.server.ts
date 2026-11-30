@@ -1,3 +1,4 @@
+import { selectOutreachSender } from './outreachSender';
 import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import type { Json } from '@/integrations/supabase/types';
@@ -58,16 +59,35 @@ export async function dispatchBrokerDemo(admin: Admin, brokerId: string) {
 export async function officialOutreachSend(admin: Admin, ownerId: string, payload: Record<string, unknown>) {
   if (typeof payload['message'] === 'string') payload = { ...payload, message: stripHebrewNiqqud(payload['message']) };
   if(typeof payload['audio_url']==='string'){
-    const {data:rows,error}=await admin.from('wa_providers').select('config').eq('provider_name','WBA').eq('is_official',true).eq('is_active',true).order('updated_at',{ascending:false});
-    if(error)throw error;
-    const cfg=(rows??[]).map(row=>row.config as Record<string,unknown>).find(c=>String(c['display_phone_number']??c['phone_number']??'').replace(/\D/g,'')==='972537983832');
-    const token=cfg?.['access_token']??process.env['META_WA_ACCESS_TOKEN'];
-    const version=String(cfg?.['api_version']??'v25.0');
-    if(!cfg?.['phone_number_id']||!token||!/^v\d+\.0$/.test(version))throw new Error('המספר הרשמי אינו מוגדר לשליחת הקלטה');
+    const configs: Record<string,unknown>[] = [];
+    for (const column of ['tenant_id','user_id'] as const) {
+      const {data:rows,error}=await admin.from('wa_providers').select('config').eq(column,ownerId).eq('provider_name','WBA').eq('is_active',true).order('updated_at',{ascending:false}).limit(20);
+      if(error)throw error;
+      configs.push(...(rows??[]).map(row=>row.config as Record<string,unknown>));
+    }
+    // The shared TORAFF line is system-owned, never an arbitrary other tenant's WBA.
+    if (!selectOutreachSender(configs,{})) {
+      const {data:owners,error:ownerError}=await admin.from('user_roles').select('user_id').eq('role','super_admin').limit(100);
+      if(ownerError)throw ownerError;
+      const ids=(owners??[]).map(row=>row.user_id);
+      if(ids.length){
+        const {data:rows,error}=await admin.from('wa_providers').select('config').in('user_id',ids).is('tenant_id',null).eq('provider_name','WBA').eq('is_active',true).eq('is_official',true).order('updated_at',{ascending:false}).limit(20);
+        if(error)throw error;
+        for(const row of rows??[]){
+          const cfg=row.config as Record<string,unknown>;
+          if(String(cfg['display_phone_number']??cfg['phone_number']??'').replace(/\D/g,'')==='972537983832')configs.push({...cfg,access_token:process.env['META_WA_ACCESS_TOKEN']??cfg['access_token']});
+        }
+      }
+    }
+    const sender=selectOutreachSender(configs,{
+      phone_number_id:process.env['META_WA_PHONE_NUMBER_ID']??process.env['META_PHONE_NUMBER_ID'],
+      access_token:process.env['META_WA_ACCESS_TOKEN']??process.env['META_ACCESS_TOKEN'],
+    });
+    if(!sender)throw new Error('לא מוגדר ערוץ WhatsApp פעיל במרחב המורשה או במערכת');
     const audio=new URL(payload['audio_url']);const appStorage=process.env['SUPABASE_URL'];
     if(!appStorage||audio.origin!==new URL(appStorage).origin||!audio.pathname.startsWith(`/storage/v1/object/sign/ivr-audio/${ownerId}/`))throw new Error('ההקלטה אינה שייכת לשולח המורשה');
-    const response=await fetch(`https://graph.facebook.com/${version}/${cfg['phone_number_id']}/messages`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:payload['phone_number'],type:'audio',audio:{link:payload['audio_url']}}),signal:AbortSignal.timeout(15_000)});
-    const raw=await response.text();if(!response.ok){console.error('[broker-outreach-audio]',response.status,raw.slice(0,2000));throw new Error(`Meta דחתה שליחת הקלטה (${response.status})`);}
+    const response=await fetch(`https://graph.facebook.com/${sender.version}/${sender.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${sender.token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:payload['phone_number'],type:'audio',audio:{link:payload['audio_url']}}),signal:AbortSignal.timeout(15_000)}).catch(()=>{throw new Error('outreach_send_uncertain: לא ניתן לאשר אם ההקלטה נשלחה; נדרשת בדיקה לפני ניסיון נוסף');});
+    const raw=await response.text();if(!response.ok){console.error('[broker-outreach-audio]',response.status,raw.slice(0,2000));throw new Error(`Meta דחתה שליחת הקלטה (${response.status}): ${raw}`);}
     const body=JSON.parse(raw) as {messages?:{id?:string}[]};const id=body.messages?.[0]?.id;if(!id)throw new Error('השליחה לא החזירה מזהה הודעה');return id;
   }
   const key=process.env['SUPABASE_SERVICE_ROLE_KEY']; const url=process.env['SUPABASE_URL'];
@@ -208,6 +228,9 @@ export async function sendInviteSimulationVoice(admin: Admin, userId: string) {
   const {data:p,error:pe}=await admin.from('profiles').select('phone').eq('id',userId).single();
   if(pe)throw pe;
   if(!p.phone)throw new Error('לא נשמר מספר טלפון בחשבון');
+  const {data:inbound,error:inboundError}=await admin.from('visitor_whatsapp_messages').select('message_id').eq('phone',p.phone).eq('state','sent').gte('created_at',new Date(Date.now()-86_400_000).toISOString()).limit(1);
+  if(inboundError)throw inboundError;
+  if(!inbound?.length)throw new Error('יש לשלוח לריטה הודעה בוואטסאפ תחילה כדי לפתוח את חלון התגובה להקלטה');
   const context=await loadBrokerRitaContext(admin,userId);
   const text=stripHebrewNiqqud(brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,true,true));
   const response=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text,model_id:IVR_MODEL_ID,voice_settings:IVR_VOICE_SETTINGS}),signal:AbortSignal.timeout(30_000)});
@@ -218,4 +241,27 @@ export async function sendInviteSimulationVoice(admin: Admin, userId: string) {
   const {error:uploadError}=await admin.storage.from('ivr-audio').upload(path,audio,{contentType:'audio/mpeg'});if(uploadError)throw uploadError;
   const {data:signed,error:signError}=await admin.storage.from('ivr-audio').createSignedUrl(path,300);if(signError||!signed?.signedUrl)throw signError??new Error('ההקלטה אינה זמינה');
   return officialOutreachSend(admin,userId,{phone_number:p.phone,audio_url:signed.signedUrl});
+}
+
+
+/** Trusted inbound WhatsApp only; simulation identity remains the admin's own account. */
+export async function handleInviteSimulationReply(admin: Admin, input: {phone:string;messageId:string;text:string}) {
+  const {data:profiles,error:profileError}=await admin.from('profiles').select('id,full_name,gender').eq('phone',input.phone).limit(2);
+  if(profileError)throw profileError;
+  const profile=profiles?.length===1?profiles[0]:null;
+  if(!profile)return {handled:false};
+  const {data:role,error:roleError}=await admin.from('user_roles').select('user_id').eq('user_id',profile.id).eq('role','super_admin').maybeSingle();
+  if(roleError)throw roleError;if(!role)return {handled:false};
+  const {data:run,error:runError}=await admin.from('invite_simulation_runs').select('armed_at,voice_status').eq('user_id',profile.id).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).eq('voice_status','armed').maybeSingle();
+  if(runError)throw runError;if(!run)return {handled:false};
+  if(/^(הסרה|לא|לא מעוניין|לא מעוניינת)[.!?]*$/u.test(input.text.trim()))return {handled:false};
+  const {data:claim,error:claimError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:input.phone,_name:profile.full_name??'',_text:input.text,_message_id:input.messageId,_introduction:true});
+  if(claimError)throw claimError;if(claim!=='claimed')return {handled:true};
+  const context=await loadBrokerRitaContext(admin,profile.id);
+  const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,'https://toraff.co.il/auth?simulate=invite');
+  const id=await officialOutreachSend(admin,profile.id,{phone_number:input.phone,message:reply,visitor_reply_message_id:input.messageId});
+  const {error:saveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',input.messageId).eq('phone',input.phone);
+  if(saveError)throw saveError;
+  await outreachEvent(admin,profile.id,'simulation_reply_accepted',{message_id:id,inbound_message_id:input.messageId});
+  return {handled:true};
 }
