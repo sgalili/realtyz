@@ -2558,9 +2558,16 @@ svg.lucide-megaphone {
 .broker-guest-ambient span:nth-child(3) { width: 260px; height: 260px; left: -90px; bottom: -110px; animation-delay: -8s; }
 .broker-guest-ambient span:nth-child(4) { width: 90px; height: 90px; right: 30%; bottom: 12%; animation-delay: -2s; animation-duration: 11s; }
 .broker-guest-ambient span:nth-child(5) { width: 120px; height: 120px; left: 22%; top: 6%; animation-delay: -6s; animation-duration: 16s; }
+.broker-guest-wave { position: absolute; inset-inline: -10%; bottom: 0; width: 120%; height: 45%; fill: rgb(255 255 255 / .06); animation: broker-guest-wave 16s ease-in-out infinite alternate; }
+.broker-guest-wave-2 { height: 35%; fill: rgb(255 255 255 / .05); animation-duration: 22s; animation-direction: alternate-reverse; }
+.broker-guest-mist { position: absolute; inset: -20%; background: radial-gradient(40% 30% at 30% 40%, rgb(255 255 255 / .07), transparent 70%), radial-gradient(35% 25% at 75% 70%, rgb(255 255 255 / .05), transparent 70%); animation: broker-guest-mist 24s ease-in-out infinite alternate; }
+.broker-guest-slide-icon { color: var(--guest-on-stage); opacity: .16; animation: broker-guest-drift 10s ease-in-out infinite alternate; }
+.broker-guest-slide-icon * { vector-effect: non-scaling-stroke; }
+@keyframes broker-guest-wave { to { transform: translate3d(6%, 4px, 0); } }
+@keyframes broker-guest-mist { to { transform: translate3d(-5%, 3%, 0) scale(1.05); } }
 @keyframes broker-guest-drift { to { transform: translate3d(12px, -16px, 0) rotate(8deg); } }
 @keyframes broker-guest-ticker { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
-@media (prefers-reduced-motion: reduce) { .broker-guest-ambient span, .broker-guest-track { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .broker-guest-ambient span, .broker-guest-wave, .broker-guest-mist, .broker-guest-slide-icon, .broker-guest-track { animation: none; } }
 .btn-metallic {
   background: linear-gradient(180deg, hsl(0 0% 98%) 0%, hsl(220 9% 86%) 55%, hsl(220 8% 78%) 100%);
   color: hsl(var(--foreground));
