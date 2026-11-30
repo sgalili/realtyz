@@ -119,6 +119,7 @@ import { Route as SignTokenRouteImport } from './routes/sign/$token'
 import { Route as SocialEngagementRouteImport } from './routes/social/engagement'
 import { Route as TourConfirmTokenRouteImport } from './routes/tour-confirm/$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
+import { Route as ApiPublicOgImageRouteImport } from './routes/api/public/og-image'
 import { Route as CommunityOfficeUserIdRouteImport } from './routes/community/office/$userId'
 import { Route as CommunityProfileUserIdRouteImport } from './routes/community/profile/$userId'
 import { Route as CrmProfileIdRouteImport } from './routes/crm/profile/$id'
@@ -686,6 +687,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOgImageRoute = ApiPublicOgImageRouteImport.update({
+  id: '/api/public/og-image',
+  path: '/api/public/og-image',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CommunityOfficeUserIdRoute = CommunityOfficeUserIdRouteImport.update({
   id: '/community/office/$userId',
   path: '/community/office/$userId',
@@ -887,6 +893,7 @@ export interface FileRoutesByFullPath {
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
   '/crm/profile/$id': typeof CrmProfileIdRoute
@@ -1015,6 +1022,7 @@ export interface FileRoutesByTo {
   '/my-ads': typeof MyAdsIndexRoute
   '/properties': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
   '/crm/profile/$id': typeof CrmProfileIdRoute
@@ -1144,6 +1152,7 @@ export interface FileRoutesById {
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
   '/crm/profile/$id': typeof CrmProfileIdRoute
@@ -1274,6 +1283,7 @@ export interface FileRouteTypes {
     | '/my-ads/'
     | '/properties/'
     | '/.lovable/oauth/consent'
+    | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
     | '/crm/profile/$id'
@@ -1402,6 +1412,7 @@ export interface FileRouteTypes {
     | '/my-ads'
     | '/properties'
     | '/.lovable/oauth/consent'
+    | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
     | '/crm/profile/$id'
@@ -1530,6 +1541,7 @@ export interface FileRouteTypes {
     | '/my-ads/'
     | '/properties/'
     | '/.lovable/oauth/consent'
+    | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
     | '/crm/profile/$id'
@@ -1659,6 +1671,7 @@ export interface RootRouteChildren {
   MyAdsIndexRoute: typeof MyAdsIndexRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicOgImageRoute: typeof ApiPublicOgImageRoute
   CommunityOfficeUserIdRoute: typeof CommunityOfficeUserIdRoute
   CommunityProfileUserIdRoute: typeof CommunityProfileUserIdRoute
   CrmProfileIdRoute: typeof CrmProfileIdRoute
@@ -2449,6 +2462,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/og-image': {
+      id: '/api/public/og-image'
+      path: '/api/public/og-image'
+      fullPath: '/api/public/og-image'
+      preLoaderRoute: typeof ApiPublicOgImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/community/office/$userId': {
       id: '/community/office/$userId'
       path: '/community/office/$userId'
@@ -2675,6 +2695,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyAdsIndexRoute: MyAdsIndexRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicOgImageRoute: ApiPublicOgImageRoute,
   CommunityOfficeUserIdRoute: CommunityOfficeUserIdRoute,
   CommunityProfileUserIdRoute: CommunityProfileUserIdRoute,
   CrmProfileIdRoute: CrmProfileIdRoute,

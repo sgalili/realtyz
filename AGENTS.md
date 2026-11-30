@@ -63,3 +63,4 @@
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app holds guards/providers, pages render client-side, /demo is a router rewrite, links use router-compat. Why: same guards, demo isolation.
 
+- Share image: og:image points at /api/public/og-image, which redirects to og-brokers.png or og-market.png by platform_system_settings.platform_mode. Why: previews follow the mode switch without a redeploy.
