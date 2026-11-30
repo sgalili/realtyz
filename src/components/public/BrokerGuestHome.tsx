@@ -93,7 +93,7 @@ export function BrokerGuestHome() {
               style={{ shapeOutside: `url(${s.art!.shape ?? s.art!.src})`, shapeMargin: '14px', shapeImageThreshold: 0.5 }}
               className={`broker-guest-rita-float pointer-events-none h-[418px] w-auto max-w-[44%] sm:-mt-4 sm:h-[474px] ${right ? 'float-right -ms-1 me-4' : 'float-left -me-1 ms-4'}`} />}
             <div className={reclining ? 'max-w-full sm:max-w-[46%]' : ''}>
-              <p className="mt-1 text-[30px] font-extrabold leading-tight sm:text-5xl">{s.title}<br /><span className="text-guest-sun">{s.accent}</span></p>
+              <p className="mt-1 text-[30px] font-extrabold leading-tight sm:text-5xl">{s.title}<br /><span className={`text-guest-sun ${right ? "inline-block whitespace-nowrap ps-2 text-[clamp(22px,6.4vw,30px)] sm:text-5xl" : ""}`}>{s.accent}</span></p>
               <p className="mt-3 text-[19px] leading-relaxed sm:text-[24px]">{s.text}</p>
             </div>
             {(n === 0 || n === count - 1) && <div className="mt-5">
