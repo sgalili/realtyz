@@ -6,6 +6,12 @@ import ritaProperties from '@/assets/rita-hero/rita-properties.webp.asset.json';
 import ritaGroups from '@/assets/rita-hero/rita-groups.webp.asset.json';
 import ritaDay from '@/assets/rita-hero/rita-day.webp.asset.json';
 import ritaInquiries from '@/assets/rita-hero/rita-inquiries.webp.asset.json';
+import ritaShapeIntro from '@/assets/rita-hero/rita-shape-intro.png.asset.json';
+import ritaShapeProperties from '@/assets/rita-hero/rita-shape-properties.png.asset.json';
+import ritaShapeGroups from '@/assets/rita-hero/rita-shape-groups.png.asset.json';
+import ritaShapeInquiries from '@/assets/rita-hero/rita-shape-inquiries.png.asset.json';
+import ritaShapeClient from '@/assets/rita-hero/rita-shape-client.png.asset.json';
+import ritaShapeSignature from '@/assets/rita-hero/rita-shape-signature.png.asset.json';
 import ritaIntro from '@/assets/rita-hero/rita-intro.webp.asset.json';
 import ritaClient from '@/assets/rita-hero/rita-client.webp.asset.json';
 import ritaSignature from '@/assets/rita-hero/rita-signature.webp.asset.json';
@@ -14,17 +20,17 @@ import { PLATFORMS } from '@/components/landing/LogoTickers';
 import { VisitorRitaChat } from './VisitorRitaChat';
 
 type Pose = 'standing' | 'reclining';
-type Slide = { icon?: LucideIcon; title: string; accent: string; text: string; rita?: 'pointing'; art?: { src: string; pose: Pose; alt: string; side?: 'right' } };
+type Slide = { icon?: LucideIcon; title: string; accent: string; text: string; rita?: 'pointing'; art?: { src: string; shape?: string; pose: Pose; alt: string; side?: 'right' } };
 
 /** Slide 0 is the main pitch; each following slide matches one feature card below, in the same order and color. */
-const intro: Slide = { title: 'פחות ניירת.', accent: 'יותר עסקאות.', text: 'ללא מנוי חודשי וללא התחייבות', rita: 'pointing', icon: Sparkles, art: { src: ritaIntro.url, pose: 'standing', alt: 'ריטה, סוכנת ה-AI של TORAFF' } };
+const intro: Slide = { title: 'פחות ניירת.', accent: 'יותר עסקאות.', text: 'ללא מנוי חודשי וללא התחייבות', rita: 'pointing', icon: Sparkles, art: { src: ritaIntro.url, shape: ritaShapeIntro.url, pose: 'standing', alt: 'ריטה, סוכנת ה-AI של TORAFF' } };
 const benefits: (Slide & { icon: LucideIcon; card: string; cardText: string })[] = [
-  { icon: Building2, card: 'כל הנכסים שלך, מסודרים', cardText: 'ייבוא בקליק אחד וניהול נוח של כל תיק הנכסים.', title: 'כל הנכסים.', accent: 'בקליק אחד.', text: 'מייבאים את כל הנכסים בקליק אחד ומנהלים אותם בקלות וביעילות בממשק של טוראף.', art: { src: ritaProperties.url, pose: 'standing', alt: 'ריטה מציגה קוביית זכוכית עם בית' } },
-  { icon: Megaphone, card: 'קבוצות פייסבוק על אוטומט', cardText: 'ריטה כותבת, מפרסמת, מגיבה ומחממת לידים.', title: 'הקבוצות', accent: 'עובדות בשבילך.', text: 'ריטה כותבת ומעצבת פוסטים, מפרסמת ומפיצה בקבוצות, עונה לתגובות ומחממת לידים עד שהם מוכנים לשיחה.', art: { src: ritaGroups.url, pose: 'standing', alt: 'ריטה מחזיקה קוביות של פייסבוק, אינסטגרם ווואטסאפ', side: 'right' } },
+  { icon: Building2, card: 'כל הנכסים שלך, מסודרים', cardText: 'ייבוא בקליק אחד וניהול נוח של כל תיק הנכסים.', title: 'כל הנכסים.', accent: 'בקליק אחד.', text: 'מייבאים את כל הנכסים בקליק אחד ומנהלים אותם בקלות וביעילות בממשק של טוראף.', art: { src: ritaProperties.url, shape: ritaShapeProperties.url, pose: 'standing', alt: 'ריטה מציגה קוביית זכוכית עם בית' } },
+  { icon: Megaphone, card: 'קבוצות פייסבוק על אוטומט', cardText: 'ריטה כותבת, מפרסמת, מגיבה ומחממת לידים.', title: 'הקבוצות', accent: 'עובדות בשבילך.', text: 'ריטה כותבת ומעצבת פוסטים, מפרסמת ומפיצה בקבוצות, עונה לתגובות ומחממת לידים עד שהם מוכנים לשיחה.', art: { src: ritaGroups.url, shape: ritaShapeGroups.url, pose: 'standing', alt: 'ריטה מחזיקה קוביות של פייסבוק, אינסטגרם ווואטסאפ', side: 'right' } },
   { icon: ClipboardList, card: 'יום עבודה בשליטה', cardText: 'משימות, סיורים ותזכורות שמסודרים בשבילך.', title: 'היום שלך,', accent: 'בשליטה מלאה.', text: 'משימות, סיורים ותזכורות מסודרים מראש, כדי שתתפנה למה שחשוב באמת: לסגור עסקאות.', art: { src: ritaDay.url, pose: 'reclining', alt: 'ריטה שוכבת ומחזיקה קוביית לוח שנה' } },
-  { icon: MessageCircle, card: 'ריטה מטפלת בפניות', cardText: 'מענה מיידי, בירור צרכים ומעקב אחר כל ליד.', title: 'אף פנייה', accent: 'לא נופלת.', text: 'ריטה עונה מיד, מבררת מה הלקוח מחפש ומעבירה אליך רק לידים רציניים.', art: { src: ritaInquiries.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית טלפון והודעה' } },
-  { icon: Users, card: 'כרטיס לקוח אחד לכל הערוצים', cardText: 'וואטסאפ, מייל, פייסבוק ושיחות במסך אחד.', title: 'לקוח אחד,', accent: 'כרטיס אחד.', text: 'לכל לקוח יש כרטיס אחד שמרכז את כל השיחות מכל הערוצים, כך שהכול מול העיניים במסך אחד.', art: { src: ritaClient.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית כרטיס לקוח' } },
-  { icon: FileSignature, card: 'חתימה דיגיטלית בלי ניירת', cardText: 'שליחת מסמכים לחתימה ומעקב אחר כל שלב.', title: 'חתימה דיגיטלית', accent: 'בתוך דקות.', text: 'שולחים מסמך, הלקוח חותם מהנייד ואתם רואים כל שלב. בלי מנוי, משלמים רק כשמשתמשים.', art: { src: ritaSignature.url, pose: 'standing', alt: 'ריטה מציגה קוביית חתימה דיגיטלית' } },
+  { icon: MessageCircle, card: 'ריטה מטפלת בפניות', cardText: 'מענה מיידי, בירור צרכים ומעקב אחר כל ליד.', title: 'אף פנייה', accent: 'לא נופלת.', text: 'ריטה עונה מיד, מבררת מה הלקוח מחפש ומעבירה אליך רק לידים רציניים.', art: { src: ritaInquiries.url, shape: ritaShapeInquiries.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית טלפון והודעה' } },
+  { icon: Users, card: 'כרטיס לקוח אחד לכל הערוצים', cardText: 'וואטסאפ, מייל, פייסבוק ושיחות במסך אחד.', title: 'לקוח אחד,', accent: 'כרטיס אחד.', text: 'לכל לקוח יש כרטיס אחד שמרכז את כל השיחות מכל הערוצים, כך שהכול מול העיניים במסך אחד.', art: { src: ritaClient.url, shape: ritaShapeClient.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית כרטיס לקוח' } },
+  { icon: FileSignature, card: 'חתימה דיגיטלית בלי ניירת', cardText: 'שליחת מסמכים לחתימה ומעקב אחר כל שלב.', title: 'חתימה דיגיטלית', accent: 'בתוך דקות.', text: 'שולחים מסמך, הלקוח חותם מהנייד ואתם רואים כל שלב. בלי מנוי, משלמים רק כשמשתמשים.', art: { src: ritaSignature.url, shape: ritaShapeSignature.url, pose: 'standing', alt: 'ריטה מציגה קוביית חתימה דיגיטלית' } },
 ];
 const slides: Slide[] = [intro, ...benefits];
 /** One background color per slide, in slide order. */
@@ -67,7 +73,7 @@ export function BrokerGuestHome() {
   };
 
   return <section dir="rtl" data-no-hero-wave className="broker-guest-welcome mx-auto w-full max-w-5xl pb-5">
-    <div ref={banner} className="broker-guest-intro relative isolate overflow-hidden" style={{ background: SLIDE_COLORS[active] }}>
+    <div ref={banner} className="broker-guest-intro relative isolate overflow-hidden rounded-[24px] sm:rounded-[28px]" style={{ background: SLIDE_COLORS[active] }}>
       <div aria-hidden="true" className="broker-guest-ambient pointer-events-none absolute inset-0 overflow-hidden"><span /><span /><span /><span /><span />
         <svg className="broker-guest-wave" viewBox="0 0 1440 200" preserveAspectRatio="none"><path d="M0 120 C 240 60 480 180 720 120 S 1200 60 1440 120 V200 H0Z" /></svg>
         <svg className="broker-guest-wave broker-guest-wave-2" viewBox="0 0 1440 200" preserveAspectRatio="none"><path d="M0 140 C 300 90 540 190 840 130 S 1260 100 1440 140 V200 H0Z" /></svg>
@@ -78,21 +84,26 @@ export function BrokerGuestHome() {
         onContextMenu={e => { if (held) e.preventDefault(); }}>
         <div className="flex" style={{ transform: `translateX(${index * 100}%)`, transition: animate ? 'transform 700ms cubic-bezier(.22,.8,.25,1)' : 'none' }} onTransitionEnd={onTrackEnd}>
         {[...slides, slides[0]].map((s, i) => { const clone = i === count; const n = i % count; const reclining = s.art?.pose === 'reclining'; const right = s.art?.side === 'right'; const Icon = s.icon;
-          return <div key={i} role="group" aria-roledescription="שקופית" aria-hidden={clone || n !== active} aria-label={`${n + 1} מתוך ${count}`} className="relative flex min-h-[420px] w-full shrink-0 flex-col px-5 pb-12 pt-7 sm:min-h-[470px] sm:px-10 sm:pt-10">
-          {Icon && <Icon aria-hidden="true" strokeWidth={1.5} className={`broker-guest-slide-icon pointer-events-none absolute bottom-16 hidden h-12 w-12 sm:block ${right ? 'left-[12%]' : 'left-[40%]'}`} />}
-          <div className={`relative z-10 ${reclining ? 'max-w-full sm:max-w-[50%]' : `max-w-[61%] sm:max-w-[68%] ${right ? 'ms-auto' : ''}`}`}>
-            <p className="mt-1 text-[30px] font-extrabold leading-tight sm:text-5xl">{s.title}<br /><span className="text-guest-sun">{s.accent}</span></p>
-            <p className="mt-3 max-w-2xl text-lg leading-relaxed sm:text-[22px]">{s.text}</p>
+          const standing = s.art && !reclining;
+          return <div key={i} role="group" aria-roledescription="שקופית" aria-hidden={clone || n !== active} aria-label={`${n + 1} מתוך ${count}`} className="relative flex h-[460px] w-full shrink-0 flex-col overflow-hidden px-5 pt-7 sm:h-[510px] sm:px-10 sm:pt-10">
+          {Icon && <Icon aria-hidden="true" strokeWidth={1.5} className={`broker-guest-slide-icon pointer-events-none absolute bottom-16 hidden h-12 w-12 sm:block ${right ? 'left-[10%]' : 'left-[44%]'}`} />}
+          <div className="relative z-10 min-h-0 flex-1">
+            {/* Standing Rita floats with her own silhouette as the wrap shape, so each text line follows her contour. */}
+            {standing && <img src={s.art!.src} alt={s.art!.alt} draggable={false} crossOrigin="anonymous"
+              style={{ shapeOutside: `url(${s.art!.shape ?? s.art!.src})`, shapeMargin: '14px', shapeImageThreshold: 0.5 }}
+              className={`broker-guest-rita-float pointer-events-none h-[418px] w-auto max-w-[44%] sm:-mt-4 sm:h-[474px] ${right ? 'float-right -ms-1 me-4' : 'float-left -me-1 ms-4'}`} />}
+            <div className={reclining ? 'max-w-full sm:max-w-[46%]' : ''}>
+              <p className="mt-1 text-[30px] font-extrabold leading-tight sm:text-5xl">{s.title}<br /><span className="text-guest-sun">{s.accent}</span></p>
+              <p className="mt-3 text-[19px] leading-relaxed sm:text-[24px]">{s.text}</p>
+            </div>
+            {(n === 0 || n === count - 1) && <div className="mt-5">
+              <Button asChild className="h-12 gap-2 bg-guest-sun px-5 text-lg font-bold text-guest-ink hover:bg-guest-sun/90"><Link to="/auth?mode=signup" tabIndex={clone ? -1 : undefined}><UserPlus className="h-5 w-5" />הרשמה חינם</Link></Button>
+            </div>}
+            {s.rita === 'pointing' && <div className="pt-5">
+              <Button variant="link" className="h-auto p-0 text-lg font-bold text-guest-on-stage" tabIndex={clone ? -1 : undefined} onClick={() => setChat(true)}><MessageCircle className="me-2 h-5 w-5" />דברו עם ריטה</Button>
+            </div>}
           </div>
-          {(n === 0 || n === count - 1) && <div className={`relative z-10 mt-5 flex ${right ? "justify-end" : ""}`}>
-            <Button asChild className="h-12 gap-2 bg-guest-sun px-5 text-lg font-bold text-guest-ink hover:bg-guest-sun/90"><Link to="/auth?mode=signup" tabIndex={clone ? -1 : undefined}><UserPlus className="h-5 w-5" />הרשמה חינם</Link></Button>
-          </div>}
-          {s.rita === 'pointing' && <div className="relative z-10 mt-auto pb-2 pt-4">
-            <Button variant="link" className="h-auto p-0 text-lg font-bold text-guest-on-stage" tabIndex={clone ? -1 : undefined} onClick={() => setChat(true)}><MessageCircle className="me-2 h-5 w-5" />דברו עם ריטה</Button>
-          </div>}
-                    {s.art && (reclining
-            ? <img src={s.art.src} alt={s.art.alt} width={1200} height={561} draggable={false} className="pointer-events-none relative z-0 mt-auto w-[82%] self-end object-contain sm:absolute sm:bottom-12 sm:left-6 sm:w-[46%]" />
-            : <img src={s.art.src} alt={s.art.alt} draggable={false} className={`pointer-events-none absolute bottom-3 z-0 h-[350px] w-auto max-w-[37%] object-contain object-bottom sm:h-[430px] ${right ? 'right-3 sm:right-10' : 'left-3 sm:left-10'}`} />)}
+          {reclining && <img src={s.art!.src} alt={s.art!.alt} width={1200} height={561} draggable={false} className="pointer-events-none absolute bottom-7 left-[2%] z-0 w-[96%] object-contain sm:bottom-8 sm:left-[3%] sm:w-[60%]" />}
         </div>; })}
         </div>
       </div>
