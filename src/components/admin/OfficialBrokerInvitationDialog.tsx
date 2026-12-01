@@ -67,6 +67,7 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   const mutation = useMutation({ mutationFn: (action: 'send') => invoke({ action, broker_id: broker.id, ...(outreach?{outreach:true}:{}), ...(action === 'send' ? { request_id: requestId.current, consent, demo, attachment_id: effectiveAttachment ?? null, use_discovered_whatsapp: useDiscoveredWhatsApp } : {}) }), onSuccess: async (d: { attachment_status?: string } | null) => {
     setFeedback(`Meta קיבלה את ההזמנה. מסירה לנמען טרם אומתה.${d?.attachment_status === 'failed' ? ' הקובץ המצורף לא נשלח: Meta מאפשרת קובץ רק בשיחה פתוחה מ-24 השעות האחרונות.' : d?.attachment_status === 'sent' ? ' הקובץ המצורף נשלח.' : ''}`); onSent?.(); await qc.invalidateQueries({ queryKey: ['broker-onboarding'] });
     await qc.invalidateQueries({ queryKey: ['broker-contact-history'] });
+    void qc.invalidateQueries({ queryKey: ['broker-onboarding', broker.id] });
   }, onError: e => setFeedback(e.message) });
   const registration = useMutation({ mutationFn: () => invoke({ action: 'register', broker_id: broker.id, ...(outreach?{outreach:true}:{}) }), onSuccess: () => { void state.refetch(); }, onError: (error: Error) => setFeedback(error.message) });
   const status = state.data?.status;
@@ -83,7 +84,7 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
       {!whatsappEligibility.isLoading && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">שליחת הזמנה ב־WhatsApp אפשרית רק לאחר שמירת מספר וואטסאפ אישי. לא נעשה שימוש בטלפון איש הקשר או בטלפון הכניסה.</p>}
       {attachmentId === undefined && <InvitationAttachmentPicker compact value={ownAttachment} onChange={setOwnAttachment} recipientRole="broker" />}
       {feedback && <p role="status" className="break-words text-sm">{feedback}</p>}
-      <div className="flex flex-row justify-between gap-2"><Button variant="outline" disabled={mutation.isPending || registration.isPending} onClick={onClose}>ביטול</Button>{status === 'APPROVED' ? <Button disabled={!consent || !hasSavedWhatsApp || whatsappEligibility.isFetching || !!validation || mutation.isPending || !onboarding.data || !!feedback} onClick={() => mutation.mutate('send')}><Send className="h-4 w-4" />{mutation.isPending ? 'שולח…' : 'שליחת הזמנה'}</Button> : status === 'NOT_REGISTERED' ? <Button disabled={registration.isPending || state.isFetching} onClick={() => registration.mutate()}>הגשת הנוסח לאישור Meta</Button> : <span className="text-sm text-muted-foreground">השליחה תתאפשר לאחר אישור התבנית</span>}</div>
+      <div className="flex flex-row justify-between gap-2"><Button variant="outline" disabled={mutation.isPending || registration.isPending} onClick={onClose}>ביטול</Button>{status === 'APPROVED' ? <Button disabled={!consent || !hasSavedWhatsApp || whatsappEligibility.isFetching || !!validation || mutation.isPending || mutation.isSuccess || feedback.startsWith('לא ניתן לאשר')} onClick={() => { setFeedback(''); mutation.mutate('send'); }}><Send className="h-4 w-4" />{mutation.isPending ? 'שולח…' : 'שליחת הזמנה'}</Button> : status === 'NOT_REGISTERED' ? <Button disabled={registration.isPending || state.isFetching} onClick={() => registration.mutate()}>הגשת הנוסח לאישור Meta</Button> : <span className="text-sm text-muted-foreground">השליחה תתאפשר לאחר אישור התבנית</span>}</div>
     </div>;
 }
 
