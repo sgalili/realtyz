@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Label } from '@/components/ui/label';
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { BROKER_STAGE_LABELS, type BrokerOnboardingStatus } from '@/lib/brokerOnboarding';
-import { getOfficialWaNumber } from '@/lib/officialWa';
+import { getOfficialWaNumber, OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
+import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { agorotToCredits } from '@/lib/credits';
 import { publicUrl } from '@/lib/publicUrl';
@@ -47,7 +48,7 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id);
   const hasSavedWhatsApp = whatsappEligibility.data === true;
   // Fixed wording only; the server picks the variant from the recipient's saved gender.
-  const state = useQuery({ queryKey: ['official-broker-template', broker.id, outreach], enabled: open, retry: false, staleTime: 0, refetchInterval: query => ['PENDING', 'NOT_REGISTERED'].includes(String((query.state.data as { status?: string } | undefined)?.status)) ? 20000 : false, refetchOnWindowFocus: true,
+  const state = useQuery({ queryKey: ['official-broker-template', broker.id, outreach], enabled: open, retry: 1, retryDelay: 1500, staleTime: 0, refetchInterval: query => ['PENDING', 'NOT_REGISTERED'].includes(String((query.state.data as { status?: string } | undefined)?.status)) ? 20000 : false, refetchOnWindowFocus: true,
     // A hung status call must end in a retryable error, never an endless "checking" state.
     queryFn: () => Promise.race([invoke({ action: 'status', broker_id: broker.id, ...(outreach?{outreach:true}:{}) }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('בדיקת אישור Meta לא הסתיימה בזמן. לחצו על רענון.')), 25000))]) });
   // Only the fixed short opt-in template is ever previewed; no legacy long text fallback.
@@ -61,7 +62,8 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
     if (error) throw error;
     return data as BrokerOnboardingStatus | null;
   } });
-  const sender = useQuery({ queryKey: ['official-wa-number'], enabled: open, queryFn: getOfficialWaNumber });
+  // The official number is a fixed platform constant; show it immediately instead of a blank label while the lookup runs.
+  const sender = useQuery({ queryKey: ['official-wa-number'], enabled: open, queryFn: getOfficialWaNumber, placeholderData: OFFICIAL_WABA_PHONE });
   const mutation = useMutation({ mutationFn: (action: 'send') => invoke({ action, broker_id: broker.id, ...(outreach?{outreach:true}:{}), ...(action === 'send' ? { request_id: requestId.current, consent, demo, attachment_id: effectiveAttachment ?? null, use_discovered_whatsapp: useDiscoveredWhatsApp } : {}) }), onSuccess: async (d: { attachment_status?: string } | null) => {
     setFeedback(`Meta קיבלה את ההזמנה. מסירה לנמען טרם אומתה.${d?.attachment_status === 'failed' ? ' הקובץ המצורף לא נשלח: Meta מאפשרת קובץ רק בשיחה פתוחה מ-24 השעות האחרונות.' : d?.attachment_status === 'sent' ? ' הקובץ המצורף נשלח.' : ''}`); onSent?.(); await qc.invalidateQueries({ queryKey: ['broker-onboarding'] });
     await qc.invalidateQueries({ queryKey: ['broker-contact-history'] });
@@ -70,7 +72,7 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   const status = state.data?.status;
   const labels: Record<string, string> = { NOT_REGISTERED: 'הנוסח טרם הוגש ל-Meta', PENDING: 'ממתין לאישור Meta', APPROVED: 'תבנית מאושרת', REJECTED: 'Meta דחתה את התבנית', PAUSED: 'התבנית מושהית', DISABLED: 'התבנית אינה פעילה' };
   return <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">נשלח בתבנית Meta מאושרת מהמספר הרשמי {sender.data ? `+${sender.data}` : ''}.</p>
+      <p className="text-sm text-muted-foreground">נשלח בתבנית Meta מאושרת מהמספר הרשמי <span dir="ltr">{formatPhoneDisplay(sender.data ?? OFFICIAL_WABA_PHONE)}</span>.</p>
       {onboarding.data && <p role="status" className="text-sm text-primary">{BROKER_STAGE_LABELS[onboarding.data.stage]}{onboarding.data.pending_properties > 0 ? ` · ${onboarding.data.pending_properties} נכסים לבדיקה` : ''}</p>}
       {onboarding.isError && <p role="alert" className="text-destructive">לא ניתן לקרוא את שלב ההצטרפות</p>}
       <Label>תצוגת ההודעה לנמען</Label>
