@@ -63,4 +63,3 @@
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app holds guards/providers, pages render client-side, /demo is a router rewrite, links use router-compat. Why: same guards, demo isolation.
 
-- Server fetches of caller- or page-supplied URLs go through supabase/functions/_shared/safeFetch.ts (public-address check per redirect hop, size caps). Why: prevent SSRF.
