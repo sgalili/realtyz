@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from '@/lib/router-compat';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Loader2, Send, UserRound, Hand } from 'lucide-react';
+import { Bot, Loader2, Send, UserRound, Hand, MessageCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,8 @@ import { RitaAvatar } from '@/components/RitaAvatar';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string };
+type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
+type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null };
 type Profile = { id: string; full_name: string | null; avatar_url: string | null };
 type Msg = { id: string; role: 'user' | 'assistant' | 'admin'; content: string; created_at: string };
 
@@ -31,22 +32,40 @@ function Linkified({ text }: { text: string }) {
   return <>{out}</>;
 }
 
+/** Short Hebrew progress label for an invited broker's onboarding journey. */
+export function invitationStatus(j?: Journey): string | null {
+  if (!j) return null;
+  if (j.opted_out_at) return 'הסיר את עצמו';
+  if (j.first_otp_login_at) return 'נכנס לחשבון';
+  if (['completed', 'done', 'ended'].includes(j.call_status ?? '')) return 'שיחה הסתיימה';
+  if (['dialing', 'in_progress', 'queued', 'ready_to_schedule', 'scheduled'].includes(j.call_status ?? '')) return 'שיחת הדגמה';
+  if (['sent', 'delivered', 'read', 'accepted'].includes(j.voice_status ?? '')) return 'הודעה קולית נשלחה';
+  if (j.stage === 'interested' || j.stage === 'positive_reply') return 'הגיב בחיוב';
+  if (j.stage === 'outreach_accepted') return 'הזמנה נשלחה';
+  return j.stage ? 'בתהליך הצטרפות' : null;
+}
+
 const when = (iso: string) => new Date(iso).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function useSessions() {
   return useQuery({
     queryKey: ['rita-live-sessions'],
-    refetchInterval: 10_000,
+    refetchInterval: 4000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
-      const { data, error } = await supabase.from('rita_live_sessions').select('id,user_id,visitor_token_hash,mode,last_message,last_role,last_message_at').order('last_message_at', { ascending: false }).limit(200);
+      const { data, error } = await supabase.from('rita_live_sessions').select('id,user_id,visitor_token_hash,mode,last_message,last_role,last_message_at,channel').order('last_message_at', { ascending: false }).limit(200);
       if (error) throw error;
       const sessions = (data ?? []) as Session[];
       const ids = [...new Set(sessions.map(s => s.user_id).filter(Boolean))] as string[];
-      const { data: profiles } = ids.length ? await supabase.from('profiles').select('id,full_name,avatar_url').in('id', ids) : { data: [] };
+      const waIds = [...new Set(sessions.filter(s => s.channel === 'whatsapp' && s.user_id).map(s => s.user_id!))];
+      const [{ data: profiles }, { data: journeys }] = await Promise.all([
+        ids.length ? supabase.from('profiles').select('id,full_name,avatar_url').in('id', ids) : Promise.resolve({ data: [] }),
+        waIds.length ? supabase.from('broker_outreach_journeys').select('broker_id,stage,voice_status,call_status,opted_out_at,first_otp_login_at').in('broker_id', waIds) : Promise.resolve({ data: [] }),
+      ]);
       // One card per person: signed-in users by account, anonymous visitors by their browser token.
       const groups = new Map<string, Session[]>();
-      for (const s of sessions) { const k = s.user_id ? `u:${s.user_id}` : s.visitor_token_hash ? `v:${s.visitor_token_hash}` : `s:${s.id}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
-      return { sessions: [...groups.values()].map(g => ({ ...g[0]!, sessionIds: g.map(x => x.id) })), profiles: new Map(((profiles ?? []) as Profile[]).map(p => [p.id, p])) };
+      for (const s of sessions) { const k = s.channel === 'whatsapp' ? `w:${s.id}` : s.user_id ? `u:${s.user_id}` : s.visitor_token_hash ? `v:${s.visitor_token_hash}` : `s:${s.id}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
+      return { sessions: [...groups.values()].map(g => ({ ...g[0]!, sessionIds: g.map(x => x.id) })), profiles: new Map(((profiles ?? []) as Profile[]).map(p => [p.id, p])), journeys: new Map(((journeys ?? []) as Journey[]).map(j => [j.broker_id, j])) };
     },
   });
 }
@@ -56,7 +75,8 @@ function Identity({ profile, guest, size = 'h-11 w-11' }: { profile?: Profile; g
   return <span className={cn(size, 'flex shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground')}><UserRound className="h-5 w-5" /></span>;
 }
 
-function Transcript({ session, profile, onClose }: { session: Card; profile?: Profile; onClose: () => void }) {
+function Transcript({ session, profile, status, onClose }: { session: Card; profile?: Profile; status?: string | null; onClose: () => void }) {
+  const wa = session.channel === 'whatsapp';
   const qc = useQueryClient();
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
@@ -64,7 +84,7 @@ function Transcript({ session, profile, onClose }: { session: Card; profile?: Pr
   const name = guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום';
   const msgs = useQuery({
     queryKey: ['rita-live-messages', session.id, session.sessionIds.length],
-    refetchInterval: 3000,
+    refetchInterval: 2500,
     queryFn: async () => {
       const { data, error } = await supabase.from('rita_live_messages').select('id,role,content,created_at').in('session_id', session.sessionIds).order('created_at').limit(1000);
       if (error) throw error;
@@ -85,8 +105,8 @@ function Transcript({ session, profile, onClose }: { session: Card; profile?: Pr
   return <Dialog open onOpenChange={o => !o && onClose()}>
     <DialogContent dir="rtl" className="flex h-[88dvh] max-w-2xl flex-col gap-3">
       <DialogHeader className="text-right">
-        <DialogTitle className="flex items-center gap-3"><Identity profile={profile} guest={guest} />{name}</DialogTitle>
-        <DialogDescription className={human ? undefined : 'sr-only'}>{human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה'}</DialogDescription>
+        <DialogTitle className="flex min-w-0 items-center gap-3"><Identity profile={profile} guest={guest} /><span className="min-w-0 truncate">{name}</span>{wa && <MessageCircle aria-label="WhatsApp" className="h-5 w-5 shrink-0 text-[#25D366]" />}{status && <Badge variant="secondary" className="shrink-0">{status}</Badge>}</DialogTitle>
+        <DialogDescription className={human || wa ? undefined : 'sr-only'}>{wa ? 'שיחת הזמנה והצטרפות ב-WhatsApp' : human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה'}</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-muted/40 p-3">
         {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map(m => {
@@ -100,12 +120,12 @@ function Transcript({ session, profile, onClose }: { session: Card; profile?: Pr
         })}
         <div ref={endRef} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {!wa && <div className="flex flex-wrap items-center justify-between gap-2">
         {human
           ? <Button variant="outline" disabled={mode.isPending} onClick={() => mode.mutate('ai')}><Bot className="h-4 w-4" />החזרה לריטה</Button>
           : <Button variant="outline" disabled={mode.isPending} onClick={() => mode.mutate('human')}><Hand className="h-4 w-4" />השתלטות על השיחה</Button>}
-      </div>
-      {human && <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); if (text.trim()) reply.mutate(); }}>
+      </div>}
+      {human && !wa && <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); if (text.trim()) reply.mutate(); }}>
         <Textarea aria-label="מענה ידני למשתמש" rows={2} className="min-h-12 text-base" value={text} onChange={e => setText(e.target.value)} placeholder="כתיבת מענה ידני (ישהה את ריטה)" />
         <Button type="submit" size="icon" className="h-12 w-12 shrink-0" aria-label="שליחת מענה" disabled={!text.trim() || reply.isPending}>{reply.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
       </form>}
@@ -126,17 +146,21 @@ export function RitaChatsManager() {
       <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">{sessions.map(s => {
         const profile = s.user_id ? q.data!.profiles.get(s.user_id) : undefined;
         const guest = !s.user_id;
+        const wa = s.channel === 'whatsapp';
+        const status = wa && s.user_id ? invitationStatus(q.data!.journeys.get(s.user_id)) : null;
         return <li key={s.id} className="min-w-0"><button type="button" onClick={() => setOpen(s.id)} className="flex w-full min-w-0 max-w-full items-center gap-3 overflow-hidden rounded-xl border border-border/70 p-3 text-right transition-colors hover:bg-muted/50">
           <Identity profile={profile} guest={guest} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2"><span className="truncate text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}</span><span className="shrink-0 text-xs text-muted-foreground">{when(s.last_message_at)}</span></div>
             <p className="line-clamp-2 break-words [overflow-wrap:anywhere] text-sm text-muted-foreground">{s.last_role === 'assistant' ? 'ריטה: ' : s.last_role === 'admin' ? 'אתה: ' : ''}{s.last_message}</p>
           </div>
+          {wa && <MessageCircle aria-label="WhatsApp" className="h-4 w-4 shrink-0 text-[#25D366]" />}
+          {status && <Badge variant="secondary" className="shrink-0">{status}</Badge>}
           {guest && <Badge variant="secondary" className="shrink-0">אורח</Badge>}
           {s.sessionIds.length > 1 && <Badge variant="outline" className="shrink-0">{s.sessionIds.length}</Badge>}
           {s.mode === 'human' && <Badge className="shrink-0">ידני</Badge>}
         </button></li>;
       })}</ul>}
-    {open && <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} onClose={() => setOpen(null)} />}
+    {open && <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id)) : null} onClose={() => setOpen(null)} />}
   </section>;
 }

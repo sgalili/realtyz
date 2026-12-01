@@ -187,6 +187,10 @@ Deno.serve(async req => {
     const { error: sendError } = await admin.from('broker_invitation_sends').update({ status: 'accepted', message_id: messageId }).eq('request_id', input.request_id);
     const { error: trackError } = await admin.from('admin_broker_onboarding').update({ invited_at: new Date().toISOString(), invitation_message_id: messageId }).eq('user_id', broker.id);
     if (sendError || trackError) return json({ error: 'Meta קיבלה את ההודעה אך עדכון שלב ההצטרפות נכשל. אין לשלוח שוב.', message_id: messageId }, 500);
+    { const first = (contact?.name || broker.full_name)?.trim().split(/\s+/)[0] || 'מתווך';
+      const shown = String(body ?? '').replace(/\{\{1\}\}/g, first).replace(/\{\{2\}\}/g, firstContact ? (outreachAddress ?? '') : '');
+      const { error: logError } = await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: shown || `[תבנית ${name}]`, _external_id: messageId, _kind: 'invitation', _user: broker.id });
+      if (logError) console.error('[rita-transcript] invitation', logError.message); }
     if(input.outreach){
       const {error:journeyError}=await admin.from('broker_outreach_journeys').update({outreach_message_id:messageId,outreach_channel:'whatsapp',stage:'outreach_accepted'}).eq('broker_id',broker.id);
       if(journeyError)return json({error:'ההודעה התקבלה אך רישום מסלול הפנייה נכשל. אין לשלוח שוב.',message_id:messageId},500);

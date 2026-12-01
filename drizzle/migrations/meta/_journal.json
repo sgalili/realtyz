@@ -2570,6 +2570,13 @@
       "when": 1796140292617,
       "tag": "0366_broker_reminder_template_name_validation",
       "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1796142552592,
+      "tag": "0367_rita_whatsapp_invitation_transcripts",
+      "breakpoints": true
     }
   ]
 }

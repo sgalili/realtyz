@@ -977,6 +977,7 @@ Deno.serve(async (req) => {
       });
       const result = await response.json();
       if (!response.ok) return json({ success: false, provider: 'WBA', message_id: null, error: `WhatsApp audio failed (${response.status})`, details: result }, response.status);
+      if (result.messages?.[0]?.id) { const { error: logError } = await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: '🎤 הודעה קולית', _external_id: result.messages[0].id, _kind: 'voice' }); if (logError) console.error('[rita-transcript] audio', logError.message); }
       return json({ success: true, provider: 'WBA', message_id: result.messages?.[0]?.id ?? null });
     }
 
@@ -1125,6 +1126,11 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Invitation/onboarding transcript in Rita's chats; the server ignores numbers that are not invited brokers.
+    if (result.success && result.message_id) {
+      const shown = outboundMessage || (parsed.data.image_url ? '🖼️ תמונה' : template?.id ? `[תבנית ${template.id}]` : '');
+      if (shown) { const { error: logError } = await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: shown, _external_id: result.message_id, _kind: template?.id ? 'template' : 'text' }); if (logError) console.error('[rita-transcript] outbound', logError.message); }
+    }
     // Compliance audit + message-row logging. Best-effort; never blocks the send.
     const effectiveProvider = result.provider ?? provider?.name ?? "WBA";
     const actorId = userId ?? parsed.data.tenant_id ?? null;

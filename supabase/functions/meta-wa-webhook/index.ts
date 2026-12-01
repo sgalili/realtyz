@@ -198,6 +198,9 @@ Deno.serve(async (req) => {
               const {error:reminderError}=await admin.rpc('note_broker_outreach_inbound',{_phone:from,_message:String(m?.id??'')});
               if(reminderError)console.error('[broker-reminder] inbound cancellation failed',reminderError.message);
               const replyText=String(m?.text?.body??m?.button?.text??m?.interactive?.button_reply?.title??'');
+              // Invited brokers' replies join their WhatsApp transcript in Rita's chats (unknown numbers are ignored server-side).
+              {const shown=replyText||m?.image?.caption||m?.video?.caption||m?.document?.caption||(m?.type==='audio'?'🎤 הודעה קולית':m?.type?`[${String(m.type)}]`:'');
+              if(shown){const {error:logError}=await admin.rpc('record_rita_whatsapp_message',{_phone:from,_role:'user',_content:String(shown),_external_id:String(m?.id??''),_kind:'inbound'});if(logError)console.error('[rita-transcript] inbound',logError.message);}}
               // Admin rehearsal uses the existing verified handoff, never creates broker records.
               if(replyText&&!hasPropertyIdentity(replyText)){
                 const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(10);

@@ -10284,7 +10284,9 @@ export type Database = {
         Row: {
           content: string
           created_at: string
+          external_id: string | null
           id: string
+          kind: string | null
           role: string
           session_id: string
         }
@@ -10292,14 +10294,18 @@ export type Database = {
         Insert: {
           content: string
           created_at?: string
+          external_id?: string | null
           id?: string
+          kind?: string | null
           role: string
           session_id: string
         }
         Update: {
           content?: string
           created_at?: string
+          external_id?: string | null
           id?: string
+          kind?: string | null
           role?: string
           session_id?: string
         }
@@ -10315,6 +10321,7 @@ export type Database = {
       }
       rita_live_sessions: {
         Row: {
+          channel: string
           created_at: string
           handled_by: string | null
           id: string
@@ -10322,11 +10329,13 @@ export type Database = {
           last_message_at: string
           last_role: string | null
           mode: string
+          phone: string | null
           user_id: string | null
           visitor_token_hash: string | null
         }
         ComputedFields: never
         Insert: {
+          channel?: string
           created_at?: string
           handled_by?: string | null
           id?: string
@@ -10334,10 +10343,12 @@ export type Database = {
           last_message_at?: string
           last_role?: string | null
           mode?: string
+          phone?: string | null
           user_id?: string | null
           visitor_token_hash?: string | null
         }
         Update: {
+          channel?: string
           created_at?: string
           handled_by?: string | null
           id?: string
@@ -10345,6 +10356,7 @@ export type Database = {
           last_message_at?: string
           last_role?: string | null
           mode?: string
+          phone?: string | null
           user_id?: string | null
           visitor_token_hash?: string | null
         }
@@ -14521,6 +14533,17 @@ export type Database = {
       }
       record_property_referral_inquiry: {
         Args: { _code: string; _lead_id: string; _listing_id: string }
+        Returns: string
+      }
+      record_rita_whatsapp_message: {
+        Args: {
+          _content: string
+          _external_id: string
+          _kind?: string
+          _phone: string
+          _role: string
+          _user?: string
+        }
         Returns: string
       }
       record_rita_whatsapp_status: {

@@ -87,6 +87,8 @@ async function sendNonresponseReminder(admin: RitaAdmin, job: Job) {
     return id;
   });
   await saveJob(admin, job, { status: 'accepted', provider_message_id: messageId, last_error: null });
+  const { error: logError } = await admin.rpc('record_rita_whatsapp_message', { _phone: job.phone, _role: 'assistant', _content: `[תזכורת ${name}]`, _external_id: messageId, _kind: 'reminder' });
+  if (logError) console.error('[rita-transcript] reminder', logError.message);
 }
 
 export async function runBrokerOutreachRecovery(admin: RitaAdmin) {

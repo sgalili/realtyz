@@ -106,7 +106,9 @@ export async function officialOutreachSend(admin: Admin, ownerId: string, payloa
     const mediaId=await uploadBrokerWhatsAppAudio(sender,file);
     const response=await fetch(`https://graph.facebook.com/${sender.version}/${sender.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${sender.token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:payload['phone_number'],type:'audio',audio:{id:mediaId}}),signal:AbortSignal.timeout(15_000)}).catch(()=>{throw new Error('outreach_send_uncertain: לא ניתן לאשר אם ההקלטה נשלחה; נדרשת בדיקה לפני ניסיון נוסף');});
     const raw=await response.text();if(!response.ok){console.error('[broker-outreach-audio]',response.status,raw.slice(0,2000));throw new Error(`Meta דחתה שליחת הקלטה (${response.status}): ${raw}`);}
-    const body=JSON.parse(raw) as {messages?:{id?:string}[]};const id=body.messages?.[0]?.id;if(!id)throw new Error('השליחה לא החזירה מזהה הודעה');return id;
+    const body=JSON.parse(raw) as {messages?:{id?:string}[]};const id=body.messages?.[0]?.id;if(!id)throw new Error('השליחה לא החזירה מזהה הודעה');
+    const {error:logError}=await admin.rpc('record_rita_whatsapp_message',{_phone:String(payload['phone_number']??''),_role:'assistant',_content:'🎤 הודעה קולית',_external_id:id,_kind:'voice'});if(logError)console.error('[rita-transcript] voice',logError.message);
+    return id;
   }
   const key=process.env['SUPABASE_SERVICE_ROLE_KEY']; const url=process.env['SUPABASE_URL'];
   if(!key||!url)throw new Error('חיבור השליחה הרשמי אינו זמין');

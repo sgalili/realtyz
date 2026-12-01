@@ -23,7 +23,7 @@ async function notifyAdmins(admin: any, sessionId: string, who: string, firstMes
   const preview = firstMessage.slice(0, 160);
   await admin.from('notifications').insert(ids.map(user_id => ({ user_id, event_type: 'rita_new_chat', title: `שיחה חדשה עם ריטה · ${who}`, body: preview, deep_link: link, channel: 'in_app' })));
   // Throttle WhatsApp alerts so anonymous visitors cannot flood the admin's phone.
-  const { count } = await admin.from('rita_live_sessions').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 3600_000).toISOString());
+  const { count } = await admin.from('rita_live_sessions').select('id', { count: 'exact', head: true }).eq('channel', 'sidebar').gte('created_at', new Date(Date.now() - 3600_000).toISOString());
   if ((count ?? 0) > 20) return;
   const { data: rows } = await admin.from('wa_providers').select('config').eq('provider_name', 'WBA').eq('is_official', true).eq('is_active', true).order('updated_at', { ascending: false });
   const cfg = rows?.map((r: any) => ({ ...(r.config as Record<string, unknown>), phone_number_id: (r.config as any)?.phone_number_id || Deno.env.get('META_WA_PHONE_NUMBER_ID') })).find((c: any) => c.phone_number_id && (c.access_token || Deno.env.get('META_WA_ACCESS_TOKEN')));
@@ -55,9 +55,11 @@ Deno.serve(async req => {
   if (input.action === 'admin_reply' || input.action === 'set_mode') {
     if (!userId || !await isSuperAdmin(userId, admin)) return json({ error: 'forbidden' }, 403);
     if (input.action === 'set_mode') {
-      const { error } = await admin.from('rita_live_sessions').update({ mode: input.mode, handled_by: input.mode === 'human' ? userId : null }).eq('id', input.session_id);
+      const { error } = await admin.from('rita_live_sessions').update({ mode: input.mode, handled_by: input.mode === 'human' ? userId : null }).eq('id', input.session_id).eq('channel', 'sidebar');
       return error ? json({ error: 'update_failed' }, 500) : json({ ok: true, mode: input.mode });
     }
+    const { data: target } = await admin.from('rita_live_sessions').select('channel').eq('id', input.session_id).maybeSingle();
+    if (target?.channel !== 'sidebar') return json({ error: 'whatsapp_read_only' }, 409);
     const now = new Date().toISOString();
     const { error } = await admin.from('rita_live_messages').insert({ session_id: input.session_id, role: 'admin', content: input.content, created_at: now });
     if (error) return json({ error: 'send_failed' }, 500);
@@ -68,7 +70,7 @@ Deno.serve(async req => {
   // Participant actions: a signed-in user owns one session; a visitor owns the session of their browser token.
   const hash = !userId && input.visitor_token ? await sha(input.visitor_token) : null;
   if (!userId && !hash) return json({ error: 'missing_identity' }, 400);
-  const find = () => (userId ? admin.from('rita_live_sessions').select('id,mode,last_message_at').eq('user_id', userId) : admin.from('rita_live_sessions').select('id,mode,last_message_at').eq('visitor_token_hash', hash)).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  const find = () => (userId ? admin.from('rita_live_sessions').select('id,mode,last_message_at').eq('user_id', userId).eq('channel', 'sidebar') : admin.from('rita_live_sessions').select('id,mode,last_message_at').eq('visitor_token_hash', hash)).order('created_at', { ascending: false }).limit(1).maybeSingle();
   let { data: session } = await find();
 
   if (input.action === 'poll') {
