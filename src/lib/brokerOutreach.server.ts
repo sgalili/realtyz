@@ -13,6 +13,8 @@ import { loadBrokerRitaContext, generateBrokerRitaScript } from './brokerRitaCon
 type Admin = (typeof import('@/integrations/supabase/client.server'))['supabaseAdmin'];
 export async function outreachEvent(admin: Admin, brokerId: string, kind: string, detail: Record<string, unknown> = {}) {
   const { error } = await admin.from('broker_outreach_events').insert({ broker_id: brokerId, workspace_owner_id: brokerId, event_key: `${kind}:${crypto.randomUUID()}`, kind, detail: JSON.parse(JSON.stringify(detail)) as NonNullable<Json> });
+  // Audit rows need a parent journey (FK); a missing journey (Super Admin rehearsal, reset or recreated account) must never fail the reply.
+  if (error && (error as {code?:string}).code === '23503') { console.error('[broker-outreach-event] skipped without journey', kind, brokerId); return; }
   if (error) throw error;
 }
 
