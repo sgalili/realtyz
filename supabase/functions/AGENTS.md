@@ -1,3 +1,5 @@
 # WhatsApp reply routing
 
 - Official visitor introductions use a deduplicated public welcome before AI; silent onboarding permits only service-authenticated replies to a claimed, recent inbound message, never unsolicited sends. Trusted inbound phone-number identity stays on official reply dispatch. Why: prompt replies without tenant tools, transport switching or consent bypass.
+
+- Official Meta IDs (META_WABA_ID, META_WA_PHONE_NUMBER_ID) live in secrets; wa_providers rows hold display/health only, so official-WhatsApp functions fall back to them. Why: rows lack IDs.

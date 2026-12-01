@@ -59,7 +59,6 @@
 - Inventory promotion shares pricing-save and pause-impact confirmations (properties/AGENTS.md), owner roles and scoped readback; creation/import stay private. Why: no consent bypass or tenant leaks.
 - Home advanced search consumes whitelisted property facts and server-authorized reward amounts from the same paginated board feed; full-feed net ILS bounds stay independent of display filters, and persisted board caches strip financial values. Why: exact matching without membership-only gaps, stale ranges or cross-account price leaks.
 - Registry keeps raw names for certificate checks and canonical display name/city for locked profiles; returns saved identity and activation separately. Same-identity order corrections only; fetch stays failed-auto-fetch Super Admin review. Partner uses current account consent/roles, skips existing-profile provisioning. Why: no identity bypass or false activation.
-- Official Meta account IDs (META_WABA_ID, META_WA_PHONE_NUMBER_ID) live in server secrets; wa_providers rows hold only display/health data, so every official-WhatsApp function falls back to those secrets. Why: rows lost their IDs and sends failed.
 - Edge fns gate callers via _shared/authz.ts (service/cron secret/user+scope, Meta sigs). Why: apikey isn't trust.
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app holds guards/providers, pages render client-side, /demo is a router rewrite, links use router-compat. Why: same guards, demo isolation.
