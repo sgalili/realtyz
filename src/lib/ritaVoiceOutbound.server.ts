@@ -28,8 +28,8 @@ async function profileGender(admin: RitaAdmin, userId: string | null): Promise<s
   return (data as { gender?: string | null } | null)?.gender ?? null;
 }
 
-function json(value: unknown): Json {
-  return JSON.parse(JSON.stringify(value)) as Json;
+function json(value: unknown): NonNullable<Json> {
+  return (JSON.parse(JSON.stringify(value ?? {})) ?? {}) as NonNullable<Json>;
 }
 
 async function identity(admin: RitaAdmin, workspaceId: string | null) {

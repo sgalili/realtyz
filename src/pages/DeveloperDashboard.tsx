@@ -168,18 +168,18 @@ function DeveloperDashboardContent() {
         const selected = projects.filter(project => selectedProjects.has(project.id) || savedProjectHierarchy(project).apartments.some(unit => selectedUnits.has(projectUnitSelectionKey(project.id, unit))));
         for (const project of selected) {
           const config = commissionForSelection(project, selectedProjects.has(project.id), selectedUnits, feeConfig.defaults!);
-          const { error } = await supabase.from('developer_projects').update({ commission_config: config as unknown as Json }).eq('id', project.id).eq('workspace_owner_id', ws).select('id').single();
+          const { error } = await supabase.from('developer_projects').update({ commission_config: config as unknown as NonNullable<Json> }).eq('id', project.id).eq('workspace_owner_id', ws).select('id').single();
           if (error) throw error;
         }
         refresh(); setBulkPricing(false); setSelectedProjects(new Set()); setSelectedUnits(new Set()); setSelectionMode(false); toast.success(`העמלות נשמרו עבור ${selectedCount} פריטים`);
         return;
       }
       if (commissionProject) {
-        const { error } = await supabase.from('developer_projects').update({ commission_config: feeConfig as unknown as Json }).eq('id', commissionProject.id).eq('workspace_owner_id', ws).select('id').single();
+        const { error } = await supabase.from('developer_projects').update({ commission_config: feeConfig as unknown as NonNullable<Json> }).eq('id', commissionProject.id).eq('workspace_owner_id', ws).select('id').single();
         if (error) throw error;
       } else {
         const company = companies[0]; if (!company) throw new Error('יש לשמור חברה תחילה');
-        const { error } = await supabase.rpc('set_developer_company_commissions', { _company: company.id, _config: feeConfig as unknown as Json, _apply_existing: true });
+        const { error } = await supabase.rpc('set_developer_company_commissions', { _company: company.id, _config: feeConfig as unknown as NonNullable<Json>, _apply_existing: true });
         if (error) throw error;
       }
       refresh(); setCommissionProject(null); setCompanyPricing(false); toast.success('העמלות נשמרו');
@@ -213,7 +213,7 @@ function DeveloperDashboardContent() {
       const unitProjects = projects.filter(project => !selectedProjects.has(project.id) && savedProjectHierarchy(project).apartments.some(unit => selectedUnits.has(projectUnitSelectionKey(project.id, unit))));
       for (const project of unitProjects) {
         const patch = withoutSelectedUnits(project, selectedUnits);
-        const { error } = await supabase.from('developer_projects').update({ apartments: patch.apartments as unknown as Json, commission_config: patch.commission_config as unknown as Json, source_details: patch.source_details as unknown as Json }).eq('id', project.id).eq('workspace_owner_id', ws).select('id').single();
+        const { error } = await supabase.from('developer_projects').update({ apartments: patch.apartments as unknown as NonNullable<Json>, commission_config: patch.commission_config as unknown as NonNullable<Json>, source_details: patch.source_details as unknown as NonNullable<Json> }).eq('id', project.id).eq('workspace_owner_id', ws).select('id').single();
         if (error) throw error;
       }
       return { projects: selectedProjects.size, units: selectedUnits.size };

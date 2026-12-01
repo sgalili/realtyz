@@ -37,7 +37,7 @@ export function useNotificationPreferences(enabled = true) {
       notify_critical_question: preferences.notify_critical_question,
       delivery_channel: preferences.delivery_channel,
       quiet_hours_start: preferences.quiet_hours_start || null, quiet_hours_end: preferences.quiet_hours_end || null,
-      event_channels: preferences.event_channels, panel_preferences: preferences.panel_preferences,
+      event_channels: preferences.event_channels ?? {}, panel_preferences: preferences.panel_preferences ?? {},
       quiet_hours_weekly: preferences.quiet_hours_weekly,
     }, { onConflict: 'user_id' }).select().single();
     if (error) throw error;

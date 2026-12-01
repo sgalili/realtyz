@@ -73,7 +73,7 @@ export default function DeveloperProjectWizard({ project, company, onSaved, onCa
         developerId = data.id;
       }
       const payload = projectPayload(form, project);
-      const row = { ...payload, commission_config: payload.commission_config as unknown as Json, apartments: payload.apartments as Json, source_details: payload.source_details as Json };
+      const row = { ...payload, commission_config: payload.commission_config as unknown as NonNullable<Json>, apartments: payload.apartments as NonNullable<Json>, source_details: payload.source_details as NonNullable<Json> };
       const result = project
         ? await supabase.from('developer_projects').update(row).eq('id', project.id).eq('workspace_owner_id', ws).select('id').single()
         : await supabase.from('developer_projects').insert({ ...row, developer_id: developerId, workspace_owner_id: ws }).select('id').single();

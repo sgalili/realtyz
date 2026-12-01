@@ -20,7 +20,7 @@ function record(value: unknown): Record<string, unknown> {
 function text(value: unknown, max = 5000): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
-function json(value: unknown): Json { return JSON.parse(JSON.stringify(value)) as Json; }
+function json(value: unknown): NonNullable<Json> { return (JSON.parse(JSON.stringify(value ?? {})) ?? {}) as NonNullable<Json>; }
 function collectionValue(value: unknown): unknown {
   const item = record(value);
   return 'value' in item ? item['value'] : value;
