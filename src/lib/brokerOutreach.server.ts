@@ -2,7 +2,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerSimulationAck } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES, IVR_MODEL_ID, IVR_VOICE_SETTINGS } from '../../supabase/functions/_shared/ivrVoices';
@@ -256,17 +256,24 @@ export async function sendInviteSimulationVoice(admin: Admin, userId: string) {
 
 /** Trusted inbound WhatsApp only; simulation identity remains the admin's own account. */
 export async function handleInviteSimulationReply(admin: Admin, input: {phone:string;messageId:string;text:string}) {
-  const {data:profiles,error:profileError}=await admin.from('profiles').select('id,full_name,gender').eq('phone',input.phone).limit(2);
+  // A phone may belong to several accounts; the simulation owner is the Super Admin with the fresh armed run.
+  const {data:profiles,error:profileError}=await admin.from('profiles').select('id,full_name,gender').eq('phone',input.phone).limit(10);
   if(profileError)throw profileError;
-  const profile=profiles?.length===1?profiles[0]:null;
-  if(!profile)return {handled:false};
-  const {data:role,error:roleError}=await admin.from('user_roles').select('user_id').eq('user_id',profile.id).eq('role','super_admin').maybeSingle();
-  if(roleError)throw roleError;if(!role)return {handled:false};
-  const {data:run,error:runError}=await admin.from('invite_simulation_runs').select('armed_at,voice_status,voice_message_id').eq('user_id',profile.id).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).in('voice_status',['armed','accepted']).maybeSingle();
-  if(runError)throw runError;if(!run)return {handled:false};
+  const ids=(profiles??[]).map(p=>p.id);if(!ids.length)return {handled:false};
+  const {data:roles,error:roleError}=await admin.from('user_roles').select('user_id').in('user_id',ids).eq('role','super_admin');
+  if(roleError)throw roleError;const adminIds=(roles??[]).map(r=>r.user_id);if(!adminIds.length)return {handled:false};
+  const {data:runs,error:runError}=await admin.from('invite_simulation_runs').select('user_id,armed_at,voice_status,voice_message_id').in('user_id',adminIds).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).in('voice_status',['armed','sending','accepted']).order('armed_at',{ascending:false}).limit(1);
+  if(runError)throw runError;const run=runs?.[0];if(!run)return {handled:false};
+  const profile=profiles!.find(p=>p.id===run.user_id)!;
+  const ack=async(stage:'awaiting_login'|'voice_sent')=>{
+    await orderedRitaSend(admin,{flow:`simulation-ack:${input.messageId}`,step:'text',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:brokerSimulationAck(profile.gender,stage,input.text)}},payload=>officialOutreachSend(admin,profile.id,payload));
+    return {handled:true};
+  };
   if(/^(הסרה|לא|לא מעוניין|לא מעוניינת)[.!?]*$/u.test(input.text.trim()))return {handled:false};
+  if(run.voice_status==='sending')return ack('awaiting_login');
   if(run.voice_status==='accepted'){
-    if(!run.voice_message_id||!acceptsInvitedBrokerCall(input.text,true))return {handled:false};
+    if(!run.voice_message_id)return ack('awaiting_login');
+    if(!acceptsInvitedBrokerCall(input.text,true))return ack('voice_sent');
     const context=await loadBrokerRitaContext(admin,profile.id);
     const flow=`simulation-call:${profile.id}:${run.armed_at}`;
     await orderedRitaSend(admin,{flow,step:'dialing',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:brokerDialingText(context.gender)}},payload=>officialOutreachSend(admin,profile.id,payload));
@@ -281,6 +288,13 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
   }
   const {data:claim,error:claimError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:input.phone,_name:profile.full_name??'',_text:input.text,_message_id:input.messageId,_introduction:true});
   if(claimError)throw claimError;if(claim!=='claimed')return {handled:true};
+  const {data:opened,error:openedError}=await admin.from('rita_ordered_whatsapp_sends').select('flow_key').eq('flow_key',`simulation-opening:${profile.id}:${run.armed_at}`).limit(1);
+  if(openedError)throw openedError;
+  if(opened?.length){
+    await ack('awaiting_login');
+    const {error:ackSave}=await admin.from('visitor_whatsapp_messages').update({reply:brokerSimulationAck(profile.gender,'awaiting_login',input.text),state:'sent'}).eq('message_id',input.messageId).eq('phone',input.phone);
+    if(ackSave)throw ackSave;return {handled:true};
+  }
   const context=await loadBrokerRitaContext(admin,profile.id);
   const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,'https://toraff.co.il/auth?simulate=invite');
   const mode=await readRitaPlatformMode({rpc:()=>admin.rpc('get_public_platform_settings')});

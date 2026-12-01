@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { ChevronDown, MessageCircle, PlayCircle, Send, Users } from 'lucide-react';
+import { ChevronDown, Copy, ExternalLink, MessageCircle, PlayCircle, Send, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,14 +19,16 @@ export function InviteSimulationCard() {
   const [isExpanded, setIsExpanded] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
   const [phone, setPhone] = useState('');
+  const [waLink, setWaLink] = useState<string | null>(null);
   const start = async () => {
     setBusy(true);
     try {
       const result = await arm();
-      // Same-tab universal link avoids empty popup windows and mobile popup blocking.
       const destination = new URL(result.whatsappUrl);
       if (destination.protocol !== 'https:' || destination.hostname !== 'wa.me' || !destination.searchParams.get('text')) throw new Error('invalid_whatsapp_link');
-      window.location.assign(destination.href);
+      // Never navigate the embedded frame: WhatsApp refuses framing. Open a new tab, and keep a direct link/copy fallback.
+      setWaLink(destination.href);
+      window.open(destination.href, '_blank', 'noopener,noreferrer');
     } catch {
       toast.error('לא ניתן להפעיל את הסימולציה כרגע');
     } finally { setBusy(false); }
@@ -68,6 +70,16 @@ export function InviteSimulationCard() {
     </CardContent>
     </CollapsibleContent>
     </Collapsible>
+    <Dialog open={!!waLink} onOpenChange={open => { if (!open) setWaLink(null); }}>
+      <DialogContent dir="rtl" className="w-[calc(100%-2rem)]">
+        <DialogHeader><DialogTitle>שיחה עם ריטה בוואטסאפ</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">אם וואטסאפ לא נפתח, אפשר לפתוח את הקישור ישירות או להעתיק אותו.</p>
+        {waLink && <div className="flex flex-wrap gap-2">
+          <Button asChild className="gap-2"><a href={waLink} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />פתיחת וואטסאפ</a></Button>
+          <Button variant="outline" className="gap-2" onClick={() => { void navigator.clipboard.writeText(waLink).then(() => toast.success('הקישור הועתק'), () => toast.error('ההעתקה נכשלה')); }}><Copy className="h-4 w-4" />העתקת הקישור</Button>
+        </div>}
+      </DialogContent>
+    </Dialog>
     <Dialog open={friendOpen} onOpenChange={setFriendOpen}>
       <DialogContent dir="rtl" className="w-[calc(100%-2rem)]">
         <DialogHeader><DialogTitle>הדגמה לחבר</DialogTitle></DialogHeader>

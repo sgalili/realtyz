@@ -214,13 +214,14 @@ Deno.serve(async (req) => {
 
               // Admin rehearsal uses the existing verified handoff, never creates broker records.
               if(replyText&&!hasPropertyIdentity(replyText)){
-                const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(2);
+                const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(10);
                 if(simulationProfileError)throw simulationProfileError;
-                const simulationUser=simulationProfiles?.length===1?simulationProfiles[0]?.id:null;
-                if(simulationUser){
-                  const {data:simulation,error:simulationError}=await admin.from('invite_simulation_runs').select('user_id').eq('user_id',simulationUser).in('voice_status',['armed','accepted']).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).maybeSingle();
+                const simulationUsers=(simulationProfiles??[]).map((p:any)=>p.id);
+                if(simulationUsers.length){
+                  // Duplicate accounts may share a phone; any fresh armed run for one of them routes to the simulation.
+                  const {data:simulations,error:simulationError}=await admin.from('invite_simulation_runs').select('user_id').in('user_id',simulationUsers).in('voice_status',['armed','sending','accepted']).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).limit(1);
                   if(simulationError)throw simulationError;
-                  if(simulation){
+                  if(simulations?.length){
                     const work=fetch(`${Deno.env.get('BROKER_OUTREACH_APP_URL')??'https://toraff.co.il'}/api/public/broker-outreach/reply`,{method:'POST',headers:{Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:JSON.stringify({phone:from,messageId:String(m?.id??''),replyTo:null,text:replyText}),signal:AbortSignal.timeout(50000)}).then(async response=>{if(!response.ok)throw new Error(`simulation_reply_http_${response.status}`);}).catch(error=>console.error('[invite-simulation-handoff]',String(error)));
                     EdgeRuntime.waitUntil(work);
                     continue;

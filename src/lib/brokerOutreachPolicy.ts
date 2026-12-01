@@ -16,11 +16,25 @@ export function brokerPostInviteContext(gender: unknown, firstLoginAt: unknown, 
 
 export const BROKER_LOGIN_CTA_LABEL = 'כניסה לחשבון בחינם';
 
+/** Short scannable first spec message; blank lines keep each emoji on its own paragraph. */
+export const BROKER_SHORT_BENEFITS = ['📢 פרסום אוטומטי לקבוצות פייסבוק', '💬 מענה וסינון לידים', '🏠 התאמת נכסים חכמה ללקוחות', '📋 מעקב מסודר אחרי כל ליד'] as const;
+
 export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, loginLink: string, sameLoginPhone = true, includeLoginLink = true) {
   const context = brokerPostInviteContext(gender, null, draftCount, sameLoginPhone);
   const inventory = 'חסכתי לך את העבודה החוזרת והמייגעת: יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו';
   const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n\n${RITA_BROKER_BENEFITS.join('\n\n')}\n\n${inventory}.\n\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות דרך קישור הכניסה כדי לראות את הנכסים ולקבל גישה מלאה לכלי העבודה.${link}`);
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}\n\n${inventory}.\n\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות.${link}`);
+}
+
+/** Immediate text acknowledgement so a WhatsApp message never waits silently for audio or a call. */
+export function brokerSimulationAck(gender: unknown, stage: 'awaiting_login' | 'voice_sent', text: string): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  if (stage === 'awaiting_login') {
+    return /^(כן|אשמח|יאללה|בטח|מעוניין|מעוניינת)/u.test(text.trim())
+      ? `מעולה! ${female ? 'היכנסי' : 'היכנס'} בקישור ששלחתי, ומיד אחרי הכניסה אשלח לך הודעה קולית קצרה.`
+      : `קיבלתי. ${female ? 'היכנסי' : 'היכנס'} בקישור ששלחתי, ומיד אחרי הכניסה אשלח לך הודעה קולית ואמשיך איתך.`;
+  }
+  return `קיבלתי. ${female ? 'תרצי' : 'תרצה'} שיחת הדגמה קצרה בטלפון? ${female ? 'כתבי' : 'כתוב'} "כן" ואני מתקשרת מיד.`;
 }
 
 export function brokerFollowupText(firstName: string, gender: unknown, loginLink: string, includeLoginLink = true): string {
@@ -68,13 +82,13 @@ export function canOverrideDemoCall(status: string, dueAt: string | null, now = 
 }
 
 export function brokerDialingText(gender: unknown): string {
-  return `אני ממש מתרגשת להכיר, אני כבר מחייגת ${normalizeRitaGender(gender) === 'female' ? 'אלייך' : 'אליך'} עכשיו.`;
+  return `אין בעיה, אני מיד מתקשרת ${normalizeRitaGender(gender) === 'female' ? 'אלייך' : 'אליך'} 😊`;
 }
 
 export function brokerPostCallMessages(gender: unknown): [string, string] {
   const female = normalizeRitaGender(gender) === 'female';
   return [
     'שמחתי לשוחח איתך ולהכיר. אני שמחה שאנחנו יוצאים לדרך יחד.',
-    `אני תמיד איתך בתפריט הימני של האפליקציה. ${female ? 'כשתצטרכי עזרה, כתבי' : 'כשתצטרך עזרה, כתוב'} לי שם ונמשיך יחד.`,
+    `${female ? 'אל תשכחי' : 'אל תשכח'}, אני תמיד איתך בתפריט הימני של האפליקציה.`,
   ];
 }
