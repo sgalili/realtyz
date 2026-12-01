@@ -46,6 +46,7 @@ it('requires confirmation before resume and never changes the line on Cancel',as
   client.setQueryData(['broker-wa-scanner','admin'],{settings:{enabled:true,paused:true,daily_cap:15,connected:true,webhook_ready:true},credentials_ready:true,used_today:3});
   client.setQueryData(['broker-whatsapp-batch','admin'],{batch:null});client.setQueryData(['broker-contact-queue','admin'],{brokers:[]});api.invoke.mockResolvedValue({data:{ok:true}});
   render(<QueryClientProvider client={client}><BrokerScannerPanel/></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button',{name:/וואטסאפ שהושלמו מתוך התור/}));
   fireEvent.click(screen.getByRole('button',{name:'הפעלת הסריקה'}));
   expect(api.invoke).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:'ביטול'}));

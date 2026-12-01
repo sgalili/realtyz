@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
+import { brokerWhatsAppRequest, withBrokerStatusSlot } from '@/lib/brokerWhatsAppRequest';
 import { brokerUserError } from '../../../supabase/functions/_shared/brokerRecovery';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -18,7 +18,8 @@ type Job = { id: string; status: string; last_error: string | null; attempts: nu
 const activeStates = ['pending', 'running', 'retry'];
 const labels: Record<string, string> = { pending: 'ממתין לגילוי', running: 'מאתר מספר WhatsApp', retry: 'ממתין לניסיון נוסף', completed: 'המשימה הושלמה', not_found: 'לא נמצא קישור WhatsApp חד־משמעי במודעה', failed: 'הגילוי נכשל' };
 async function invoke(body: Record<string, unknown>): Promise<{ job: Job | null; contact?: { whatsapp_phone: string } | null }> {
-  return brokerWhatsAppRequest('broker-whatsapp-worker', body);
+  const call = () => brokerWhatsAppRequest<{ job: Job | null; contact?: { whatsapp_phone: string } | null }>('broker-whatsapp-worker', body);
+  return body.action === 'status' ? withBrokerStatusSlot(call) : call();
 }
 
 /** Admin-only contact source: never mount on a public or peer broker profile. */

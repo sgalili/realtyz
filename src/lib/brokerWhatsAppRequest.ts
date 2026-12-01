@@ -1,6 +1,16 @@
 import { supabase } from '@/integrations/supabase/client';
 import { brokerUserError, transientBrokerConnectionError } from '../../supabase/functions/_shared/brokerRecovery';
 
+// Per-broker card status reads (discovery worker + scanner) share one small gate: a page of
+// cards firing dozens of parallel reads cold-booted ~30 functions at once and starved the
+// scanner status read past its 25s deadline (503 scanner_request_deadline).
+const STATUS_SLOTS = 4; let statusActive = 0; const statusWaiters: Array<() => void> = [];
+export async function withBrokerStatusSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (statusActive >= STATUS_SLOTS) await new Promise<void>(r => statusWaiters.push(r));
+  statusActive++;
+  try { return await fn(); } finally { statusActive--; statusWaiters.shift()?.(); }
+}
+
 /** Retry reads only; never replay saving, queue creation, sending or other mutations. */
 export async function brokerWhatsAppRequest<T = any>(fn: string, body: Record<string, unknown>): Promise<T> {
   const readOnly = ['status', 'batch_status', 'bulk_targets'].includes(String(body.action)) ||
