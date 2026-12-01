@@ -92,3 +92,9 @@ export function brokerPostCallMessages(gender: unknown): [string, string] {
     `${female ? 'אל תשכחי' : 'אל תשכח'}, אני תמיד איתך בתפריט הימני של האפליקציה.`,
   ];
 }
+
+/** Signed-in broker sent something Rita could not classify: always answer with next steps. */
+export function brokerSignedInAck(gender: unknown): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  return `קיבלתי, תודה שכתבת. ${female ? 'כדי שאעזור לך הכי מהר, פתחי' : 'כדי שאעזור לך הכי מהר, פתח'} את התפריט הימני באפליקציה ${female ? 'ושאלי' : 'ושאל'} אותי שם, או ${female ? 'כתבי' : 'כתוב'} לי כאן במשפט אחד מה ${female ? 'את צריכה' : 'אתה צריך'}: נכסים, לידים, פרסום או שיחת הדגמה.`;
+}

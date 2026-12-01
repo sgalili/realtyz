@@ -113,14 +113,23 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     if(accepted){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');await dispatchBrokerDemo(admin,j.broker_id);}
     return {handled:true};
   }
-  if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id)return {handled:false};
+  if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id){
+    if(!j.first_otp_login_at)return {handled:false};
+    const {sendSignedInBrokerAck}=await import('./brokerOutreach.server');
+    await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId});
+    return {handled:true};
+  }
   const brokerOnly=await readRitaPlatformMode({rpc:()=>admin.rpc('get_public_platform_settings')})==='brokers_only';
   const initial=(brokerOnly||!j.first_otp_login_at)&&['not_requested','pending'].includes(j.voice_status);
   const classification=outreachReply(input.text);
   const kind=initial&&classification==='unknown'?'positive':classification;
   if(kind==='unknown'){
     await admin.from('import_invitation_followups').update({status:'cancelled'}).eq('user_id',j.broker_id).in('status',['scheduled','pending']);
-    return {handled:false};
+    if(!j.first_otp_login_at)return {handled:false};
+    // Signed-in broker, unrecognized message: never leave it unanswered.
+    const {sendSignedInBrokerAck}=await import('./brokerOutreach.server');
+    await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId});
+    return {handled:true};
   }
   const {data:saved,error:ue}=await admin.rpc('record_broker_outreach_reply',{_broker:j.broker_id,_message:input.messageId,_kind:kind,_text:input.text,_reply_to:j.outreach_message_id});
   if(ue)throw ue;if(!saved)return {handled:false};

@@ -65,3 +65,11 @@ describe('broker outreach rules', () => {
     expect(brokerFollowupText('דנה','female',link,false)).not.toContain('https://');
   });
 });
+import { brokerSignedInAck } from './brokerOutreachPolicy';
+describe('signed-in broker fallback reply',()=>{
+  it('matches gender and points to the right-hand menu',()=>{
+    expect(brokerSignedInAck('female')).toContain('פתחי את התפריט הימני');
+    expect(brokerSignedInAck('male')).toContain('פתח את התפריט הימני');
+    expect(brokerSignedInAck(null)).toContain('אתה צריך');
+  });
+});
