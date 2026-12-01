@@ -27,9 +27,10 @@ beforeAll(async()=>{
     CREATE FUNCTION public.reconcile_rita_whatsapp_statuses() RETURNS integer LANGUAGE sql AS 'SELECT 0';`);
   for(const name of ['0341_invited_broker_voice_demo','0342_invited_broker_email_entry_evidence','0343_invited_broker_voice_delivery','0344_invited_broker_logged_in_reply','0345_invited_broker_email_whatsapp_handoff','0347_broker_reply_live_signature_alignment'])await db.exec(readFileSync(`drizzle/migrations/${name}.sql`,'utf8'));
   await db.exec(readFileSync('drizzle/migrations/0355_rita_ordered_whatsapp_sends.sql','utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0361_broker_alternative_demo_consent.sql','utf8'));
 },30000);
 beforeEach(async()=>{
-  await db.exec(`UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
+  await db.exec(`UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.rita_ordered_whatsapp_sends; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
     INSERT INTO public.broker_whatsapp_contacts VALUES('${broker}','${broker}','972500000034');
     INSERT INTO public.admin_broker_onboarding(user_id,created_by,email_invited_at,email_message_id,imported_license_number) VALUES('${broker}','${broker}',now(),'email-invite','123');`);
 });
@@ -48,6 +49,32 @@ async function status(delivery:string,state:string,time='1795910400'){
 }
 
 describe('durable invited-broker consent and delivery',()=>{
+  async function alternativeOffer() {
+    await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value");
+    await db.exec(`UPDATE public.broker_outreach_journeys SET interested_at=now(),voice_status='pending';
+      INSERT INTO public.broker_outreach_events(broker_id,workspace_owner_id,event_key,kind) VALUES('${broker}','${broker}','recording-refusal','voice_declined');
+      INSERT INTO public.rita_ordered_whatsapp_sends(flow_key,step,workspace_owner_id,phone,status,provider_message_id) VALUES('broker-call-offer:${broker}:email-invite','text','${broker}','972500000034','accepted','alternative-offer');`);
+  }
+  it('permits an alternative call only after recording refusal, a sent call offer and a separate yes',async()=>{
+    await alternativeOffer();
+    expect(await consent('972500000034','alternative-offer','לא')).toBe(false);
+    expect(await consent('972500000034','alternative-offer')).toBe(true);
+    expect(await value(`SELECT public.claim_rita_broker_demo('${broker}') AS value`)).toMatchObject({call_phone:'972500000034',voice_message_id:null});
+    expect(await value(`SELECT public.claim_rita_broker_demo('${broker}') AS value`)).toBeNull();
+  });
+  it('rejects an alternative call when the offer was not accepted by WhatsApp',async()=>{
+    await alternativeOffer();await db.exec("UPDATE public.rita_ordered_whatsapp_sends SET status='needs_review'");
+    expect(await consent('972500000034','alternative-offer')).toBe(false);
+  });
+  it('keeps alternative call consent scoped to the exact saved personal number and offer',async()=>{
+    await alternativeOffer();
+    expect(await consent('972500000099','alternative-offer')).toBe(false);
+    expect(await consent('972500000034','unrelated')).toBe(false);
+  });
+  it('never overrides an unsubscribe to send an alternative call',async()=>{
+    await alternativeOffer();await db.exec('UPDATE public.broker_outreach_journeys SET opted_out_at=now()');
+    expect(await consent('972500000034','alternative-offer')).toBe(false);
+  });
   it('requires saved invitation evidence before enrolling an imported contact',async()=>{
     await db.exec('UPDATE public.admin_broker_onboarding SET email_invited_at=NULL,email_message_id=NULL');
     expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','incoming') AS value")).toBeNull();

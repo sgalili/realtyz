@@ -1,12 +1,15 @@
+import { generateCompleteBrokerAudio } from './brokerOutreachAudio.server';
+import { brokerVoiceChoice } from './brokerVoiceChoice';
+import { uploadBrokerWhatsAppAudio } from './brokerOutreachMedia.server';
 import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerSimulationAck, brokerSignedInAck, brokerVoicePendingAck } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerSimulationAck, brokerSignedInAck, brokerVoicePendingAck, brokerAlternativeCallOffer } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
-import { IVR_DEFAULT_VOICES, IVR_MODEL_ID, IVR_VOICE_SETTINGS } from '../../supabase/functions/_shared/ivrVoices';
+import { IVR_DEFAULT_VOICES } from '../../supabase/functions/_shared/ivrVoices';
 import { invitationLink, shortInvitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
 import { loadBrokerRitaContext, generateBrokerRitaScript } from './brokerRitaContext.server';
 
@@ -97,7 +100,11 @@ export async function officialOutreachSend(admin: Admin, ownerId: string, payloa
     if(!sender)throw new Error('לא מוגדר ערוץ WhatsApp פעיל במרחב המורשה או במערכת');
     const audio=new URL(payload['audio_url']);const appStorage=process.env['SUPABASE_URL'];
     if(!appStorage||audio.origin!==new URL(appStorage).origin||!audio.pathname.startsWith(`/storage/v1/object/sign/ivr-audio/${ownerId}/`))throw new Error('ההקלטה אינה שייכת לשולח המורשה');
-    const response=await fetch(`https://graph.facebook.com/${sender.version}/${sender.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${sender.token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:payload['phone_number'],type:'audio',audio:{link:payload['audio_url']}}),signal:AbortSignal.timeout(15_000)}).catch(()=>{throw new Error('outreach_send_uncertain: לא ניתן לאשר אם ההקלטה נשלחה; נדרשת בדיקה לפני ניסיון נוסף');});
+    const path=decodeURIComponent(audio.pathname.slice('/storage/v1/object/sign/ivr-audio/'.length));
+    const {data:file,error:fileError}=await admin.storage.from('ivr-audio').download(path);
+    if(fileError||!file)throw fileError??new Error('קובץ ההקלטה אינו זמין לשליחה');
+    const mediaId=await uploadBrokerWhatsAppAudio(sender,file);
+    const response=await fetch(`https://graph.facebook.com/${sender.version}/${sender.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${sender.token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:payload['phone_number'],type:'audio',audio:{id:mediaId}}),signal:AbortSignal.timeout(15_000)}).catch(()=>{throw new Error('outreach_send_uncertain: לא ניתן לאשר אם ההקלטה נשלחה; נדרשת בדיקה לפני ניסיון נוסף');});
     const raw=await response.text();if(!response.ok){console.error('[broker-outreach-audio]',response.status,raw.slice(0,2000));throw new Error(`Meta דחתה שליחת הקלטה (${response.status}): ${raw}`);}
     const body=JSON.parse(raw) as {messages?:{id?:string}[]};const id=body.messages?.[0]?.id;if(!id)throw new Error('השליחה לא החזירה מזהה הודעה');return id;
   }
@@ -152,7 +159,16 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     }
   }
 
-  if(!emailReply&&!j.first_otp_login_at)return {sent:false,status:'login_required'};
+  if(!emailReply){
+    const {data:decision,error:decisionError}=await admin.from('broker_outreach_events').select('kind').eq('broker_id',brokerId).in('kind',['voice_requested','voice_declined']).order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(decisionError)throw decisionError;
+    if(decision?.kind==='voice_declined')return {sent:false,status:'declined'};
+    const {data:opening,error:openingError}=await admin.from('broker_outreach_events').select('detail').eq('broker_id',brokerId).eq('kind','initial_reply_accepted').order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(openingError)throw openingError;
+    const body=(opening?.detail as Record<string,unknown>|null)?.['body'];
+    if(decision?.kind!=='voice_requested'&&typeof body==='string'&&body.includes('הודעה מוקלטת להדגמה'))return {sent:false,status:'consent_required'};
+    if(decision?.kind!=='voice_requested'&&!j.first_otp_login_at)return {sent:false,status:'login_required'};
+  }
   if(!key||!voiceId)throw new Error('נדרש חיבור ElevenLabs וקול ריטה שמור');
   if(!['pending','generating'].includes(j.voice_status))return {sent:false,status:'duplicate'};
   if(!emailReply&&Date.parse(j.interested_at)<Date.now()-86_400_000)throw new Error('חלון התגובה של WhatsApp הסתיים; נדרשת שיחה חדשה לפני שליחת הקלטה');
@@ -172,15 +188,10 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       text=await generateBrokerRitaScript(context,aiKey);
     }else text=brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,true,true);
     text=stripHebrewNiqqud(text);
-    const response=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text,model_id:IVR_MODEL_ID,voice_settings:IVR_VOICE_SETTINGS}),signal:AbortSignal.timeout(30_000)});
-    if(!response.ok){const body=await response.text();console.error('[broker-outreach-voice]',response.status,body.slice(0,2000));throw new Error(`ElevenLabs דחה יצירת הקלטה (${response.status})`);}
-    const reader=response.body?.getReader();if(!reader)throw new Error('הספק לא החזיר הקלטה');
-    const chunks:Uint8Array[]=[];let length=0;
-    while(true){const part=await reader.read();if(part.done)break;length+=part.value.byteLength;if(length>5*1024*1024){await reader.cancel();throw new Error('ההקלטה גדולה מדי');}chunks.push(part.value);}
-    const audio=new Uint8Array(length);let offset=0;for(const part of chunks){audio.set(part,offset);offset+=part.byteLength;}
+    const audio=await generateCompleteBrokerAudio(text,key);
     const path=`${j.created_by}/broker-outreach/${brokerId}/${crypto.randomUUID()}.mp3`;
     const {error:uploadError}=await admin.storage.from('ivr-audio').upload(path,audio,{contentType:'audio/mpeg'});if(uploadError)throw uploadError;
-    const {data:signed,error:signError}=await admin.storage.from('ivr-audio').createSignedUrl(path,300);if(signError||!signed?.signedUrl)throw signError??new Error('ההקלטה אינה זמינה');
+    const {data:signed,error:signError}=await admin.storage.from('ivr-audio').createSignedUrl(path,3600);if(signError||!signed?.signedUrl)throw signError??new Error('ההקלטה אינה זמינה');
     const {data:latest,error:latestError}=await admin.from('broker_outreach_journeys').select('enabled,opted_out_at').eq('broker_id',brokerId).single();if(latestError)throw latestError;
     if(!latest.enabled||latest.opted_out_at)return {sent:false,status:'cancelled'};
     const {error:stateError}=await admin.from('broker_outreach_journeys').update({voice_status:'sending'}).eq('broker_id',brokerId);if(stateError)throw stateError;
@@ -203,7 +214,10 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       if(typeof initialId==='string')await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:initialId,voice_message_id:messageId});
     }
     if(emailReply){const {error:saveError}=await admin.from('broker_outreach_journeys').update({voice_status:'accepted',voice_message_id:messageId,last_error:null}).eq('broker_id',brokerId);if(saveError)throw saveError;}
-    else {const {error:statusError}=await admin.rpc('reconcile_broker_voice_statuses');if(statusError)throw statusError;}
+    else {
+      await sendBrokerCallOffer(admin,{brokerId,owner:j.created_by,phone:contact?.whatsapp_phone??'',outreachId:j.outreach_message_id,gender:context.gender});
+      const {error:statusError}=await admin.rpc('reconcile_broker_voice_statuses');if(statusError)throw statusError;
+    }
     await outreachEvent(admin,brokerId,'voice_accepted',{message_id:messageId});
     return {sent:true,status:'accepted',message_id:messageId};
   } catch(error){
@@ -212,6 +226,10 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     await outreachEvent(admin,brokerId,outboundStarted?'voice_needs_review':'voice_retryable',{reason});
     return {sent:false,status:outboundStarted?'needs_review':'pending',error:reason};
   }
+}
+
+export async function sendBrokerCallOffer(admin: Admin, input: {brokerId:string;owner:string;phone:string;outreachId:string|null;gender:unknown;declined?:boolean}) {
+  return orderedRitaSend(admin,{flow:`broker-call-offer:${input.brokerId}:${input.outreachId}`,step:'text',phone:input.phone,owner:input.owner,payload:{phone_number:input.phone,message:input.declined?brokerAlternativeCallOffer(input.gender):brokerSimulationAck(input.gender,'voice_sent','')}},payload=>officialOutreachSend(admin,input.owner,payload));
 }
 
 export async function sendBrokerFollowup(admin: Admin, brokerId: string) {
@@ -247,13 +265,10 @@ export async function sendInviteSimulationVoice(admin: Admin, userId: string, op
   if(!inbound?.length)throw new Error('יש לשלוח לריטה הודעה בוואטסאפ תחילה כדי לפתוח את חלון התגובה להקלטה');
   const context=await loadBrokerRitaContext(admin,userId);
   const text=stripHebrewNiqqud(brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,true,opts.hasLoggedIn??true));
-  const response=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text,model_id:IVR_MODEL_ID,voice_settings:IVR_VOICE_SETTINGS}),signal:AbortSignal.timeout(30_000)});
-  if(!response.ok){console.error('[invite-simulation-voice]',response.status,(await response.text()).slice(0,1000));throw new Error(`יצירת ההקלטה נכשלה (${response.status})`);}
-  const audio=new Uint8Array(await response.arrayBuffer());
-  if(audio.byteLength>5*1024*1024)throw new Error('ההקלטה גדולה מדי');
+  const audio=await generateCompleteBrokerAudio(text,key);
   const path=`${userId}/invite-simulation/${crypto.randomUUID()}.mp3`;
   const {error:uploadError}=await admin.storage.from('ivr-audio').upload(path,audio,{contentType:'audio/mpeg'});if(uploadError)throw uploadError;
-  const {data:signed,error:signError}=await admin.storage.from('ivr-audio').createSignedUrl(path,300);if(signError||!signed?.signedUrl)throw signError??new Error('ההקלטה אינה זמינה');
+  const {data:signed,error:signError}=await admin.storage.from('ivr-audio').createSignedUrl(path,3600);if(signError||!signed?.signedUrl)throw signError??new Error('ההקלטה אינה זמינה');
   return officialOutreachSend(admin,userId,{phone_number:phone,audio_url:signed.signedUrl});
 }
 
@@ -284,15 +299,22 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
   }
   const {data:runs,error:runError}=await admin.from('invite_simulation_runs').select('user_id,armed_at,voice_status,voice_message_id').in('user_id',adminIds).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).in('voice_status',['armed','sending','accepted']).order('armed_at',{ascending:false}).limit(1);
   if(runError)throw runError;const run=runs?.[0];if(!run)return {handled:false};
-  const profile=profiles!.find(p=>p.id===run.user_id)!;
+  const profile=profiles?.find(p=>p.id===run.user_id);if(!profile)return {handled:false};
   const ack=async(stage:'awaiting_login'|'voice_sent')=>{
     await orderedRitaSend(admin,{flow:`simulation-ack:${input.messageId}`,step:'text',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:brokerSimulationAck(profile.gender,stage,input.text)}},payload=>officialOutreachSend(admin,profile.id,payload));
     return {handled:true};
   };
-  if(/^(הסרה|לא|לא מעוניין|לא מעוניינת)[.!?]*$/u.test(input.text.trim()))return {handled:false};
-  if(run.voice_status==='sending')return ack('awaiting_login');
-  if(run.voice_status==='accepted'){
-    if(!run.voice_message_id)return ack('awaiting_login');
+  const choice=brokerVoiceChoice(input.text);
+  if(choice==='stop')return {handled:false};
+  if(run.voice_status==='sending'){
+    await orderedRitaSend(admin,{flow:`simulation-ack:${input.messageId}`,step:'text',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:'קיבלתי. אני עדיין מכינה את ההקלטה שלך, ואשלח אותה כאן כשהיא מוכנה.'}},payload=>officialOutreachSend(admin,profile.id,payload));
+    return {handled:true};
+  }
+  const {data:alternative,error:alternativeError}=await admin.from('rita_ordered_whatsapp_sends').select('provider_message_id').eq('flow_key',`simulation-alternative:${profile.id}:${run.armed_at}`).eq('step','text').eq('workspace_owner_id',profile.id).eq('phone',input.phone).eq('status','accepted').maybeSingle();
+  if(alternativeError)throw alternativeError;
+  const callOffered=run.voice_status==='accepted'||!!alternative?.provider_message_id;
+  if(callOffered){
+    if(!run.voice_message_id&&!alternative?.provider_message_id)return ack('awaiting_login');
     if(!acceptsInvitedBrokerCall(input.text,true))return ack('voice_sent');
     const context=await loadBrokerRitaContext(admin,profile.id);
     const flow=`simulation-call:${profile.id}:${run.armed_at}`;
@@ -312,7 +334,14 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
   if(openedError)throw openedError;
   // A reply that is not the opener means the opening already went out (possibly via fallback), so never repeat it.
   if((opened?.length||!isSimulationOpeningText(input.text))&&run.voice_status==='armed'){
-    // New-broker rehearsal: any reply after the opening gets instant text, then Rita's voice note, then the call offer; no login needed.
+    if(choice==='decline'){
+      const reply=brokerAlternativeCallOffer(profile.gender);
+      await orderedRitaSend(admin,{flow:`simulation-alternative:${profile.id}:${run.armed_at}`,step:'text',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:reply}},payload=>officialOutreachSend(admin,profile.id,payload));
+      await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',input.messageId).eq('phone',input.phone);
+      return {handled:true};
+    }
+    if(choice!=='accept')return ack('awaiting_login');
+    // Explicit recording acceptance gets instant text, then audio, then a separate call offer.
     const now=new Date().toISOString();
     const {data:claimRun,error:claimRunError}=await admin.from('invite_simulation_runs').update({voice_status:'sending',updated_at:now}).eq('user_id',profile.id).eq('armed_at',run.armed_at).eq('voice_status','armed').select('user_id').maybeSingle();
     if(claimRunError)throw claimRunError;
@@ -329,7 +358,7 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
     }catch(error){
       const reason=error instanceof Error?error.message:String(error);
       console.error('[invite-simulation-voice] failed',reason);
-      await admin.from('invite_simulation_runs').update({voice_status:'armed',last_error:reason.slice(0,500),updated_at:new Date().toISOString()}).eq('user_id',profile.id).eq('armed_at',run.armed_at);
+      await admin.from('invite_simulation_runs').update({voice_status:reason.startsWith('outreach_send_uncertain:')?'needs_review':'armed',last_error:reason.slice(0,500),updated_at:new Date().toISOString()}).eq('user_id',profile.id).eq('armed_at',run.armed_at);
       await simulationEvent(admin,profile.id,'simulation_voice_failed',{reason,inbound_message_id:input.messageId});
     }
     return {handled:true};

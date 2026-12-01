@@ -18,10 +18,10 @@ function client(){
 describe('Rita stage payloads',()=>{
  it('passes generated Rita text and existing v3 voice settings to ElevenLabs without sending',async()=>{
   vi.stubEnv('ELEVENLABS_API_KEY','test');vi.stubEnv('LOVABLE_API_KEY','test');
-  const fetchMock=vi.fn(async(_url:string,_init?:RequestInit)=>new Response(new Uint8Array([1,2])));vi.stubGlobal('fetch',fetchMock);
+  const fetchMock=vi.fn(async(_url:string,_init?:RequestInit)=>Response.json({audio_base64:btoa('a'.repeat(320000)),alignment:{characters:Array.from(JSON.parse(String(_init?.body)).text),character_end_times_seconds:[20]}}));vi.stubGlobal('fetch',fetchMock);
   await sendBrokerVoice(client().admin as never,'broker');
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  const call=fetchMock.mock.calls[0];expect(call?.[0]).toContain('/t1FxSQNdBrLMfytJMHmg?output_format=mp3_44100_128');
+  const call=fetchMock.mock.calls[0];expect(call?.[0]).toContain('/t1FxSQNdBrLMfytJMHmg/with-timestamps?output_format=mp3_44100_128');
   const body=JSON.parse(String(call?.[1]?.body));expect(body.model_id).toBe('eleven_v3');expect(body.voice_settings.similarity_boost).toBe(0.9);
  });
  it('queues the consent-gated delayed invitation without a browser-owned call request',async()=>{

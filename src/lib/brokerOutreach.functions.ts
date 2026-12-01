@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { outreachReply } from './brokerOutreachPolicy';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
+import { brokerVoiceChoice } from './brokerVoiceChoice';
 
 const brokerInput=z.object({brokerId:z.string().uuid()});
 export const configureBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({brokerId:z.string().uuid(),enabled:z.boolean(),messageConsent:z.boolean(),callConsent:z.boolean(),note:z.string().max(500)}).parse(input)).handler(async({data,context})=>{
@@ -106,21 +107,44 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();
   if(je)throw je;
   if(!j?.enabled||j.outreach_channel!=='whatsapp'||!j.outreach_message_id||j.opted_out_at)return {handled:false};
+  const {data:opening,error:openingError}=await admin.from('broker_outreach_events').select('id,detail').eq('broker_id',j.broker_id).eq('kind','initial_reply_accepted').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(openingError)throw openingError;
+  const {data:offer,error:offerError}=await admin.from('rita_ordered_whatsapp_sends').select('provider_message_id').eq('flow_key',`broker-call-offer:${j.broker_id}:${j.outreach_message_id}`).eq('step','text').eq('phone',input.phone).eq('workspace_owner_id',j.created_by).eq('status','accepted').maybeSingle();
+  if(offerError)throw offerError;
   const voiceAccepted=['accepted','sent','delivered','read'].includes(j.voice_status);
-  if(acceptsInvitedBrokerCall(input.text,voiceAccepted)){
-    const {data:accepted,error:consentError}=await admin.rpc('accept_invited_broker_demo',{_broker:j.broker_id,_phone:input.phone,_message:input.messageId,_text:input.text,_reply_to:input.replyTo??j.voice_message_id??''});
+  if(acceptsInvitedBrokerCall(input.text,voiceAccepted||!!offer?.provider_message_id)){
+    const {data:accepted,error:consentError}=await admin.rpc('accept_invited_broker_demo',{_broker:j.broker_id,_phone:input.phone,_message:input.messageId,_text:input.text,_reply_to:input.replyTo??offer?.provider_message_id??j.voice_message_id??''});
     if(consentError)throw consentError;
     if(accepted){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');await dispatchBrokerDemo(admin,j.broker_id);}
     return {handled:true};
   }
-  if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id){
+  const openingMessageId=(opening?.detail as Record<string,unknown>|null)?.['message_id'];
+  if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id&&input.replyTo!==openingMessageId&&input.replyTo!==offer?.provider_message_id){
     if(!j.first_otp_login_at)return {handled:false};
     const {sendSignedInBrokerAck}=await import('./brokerOutreach.server');
     await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId});
     return {handled:true};
   }
   const brokerOnly=await readRitaPlatformMode({rpc:()=>admin.rpc('get_public_platform_settings')})==='brokers_only';
-  const initial=(brokerOnly||!j.first_otp_login_at)&&['not_requested','pending'].includes(j.voice_status);
+  const initial=!opening&&(brokerOnly||!j.first_otp_login_at)&&['not_requested','pending'].includes(j.voice_status);
+  if(opening&&!voiceAccepted&&!offer?.provider_message_id){
+    const choice=brokerVoiceChoice(input.text);
+    if(choice==='decline'){
+      const {outreachEvent,sendBrokerCallOffer}=await import('./brokerOutreach.server');
+      const {loadBrokerRitaContext}=await import('./brokerRitaContext.server');
+      const context=await loadBrokerRitaContext(admin,j.broker_id);
+      await outreachEvent(admin,j.broker_id,'voice_declined',{inbound_message_id:input.messageId,text:input.text});
+      await sendBrokerCallOffer(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,outreachId:j.outreach_message_id,gender:context.gender,declined:true});
+      return {handled:true};
+    }
+    if(choice==='accept'){
+      const {outreachEvent,sendSignedInBrokerAck,sendBrokerVoice}=await import('./brokerOutreach.server');
+      await outreachEvent(admin,j.broker_id,'voice_requested',{inbound_message_id:input.messageId});
+      await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'voice_pending'});
+      await sendBrokerVoice(admin,j.broker_id);
+      return {handled:true};
+    }
+  }
   const classification=outreachReply(input.text);
   const kind=initial&&classification==='unknown'?'positive':classification;
   if(kind==='unknown'){
@@ -188,6 +212,13 @@ export const completeInviteSimulation=createServerFn({method:'POST'}).middleware
   if(!admin)return {simulated:false};
   const fresh=new Date(Date.now()-30*60_000).toISOString();
   const now=new Date().toISOString();
+  const {data:run,error:runError}=await admin.from('invite_simulation_runs').select('armed_at').eq('user_id',context.userId).gt('armed_at',fresh).maybeSingle();
+  if(runError)throw runError;
+  if(run){
+    const {data:alternative,error:alternativeError}=await admin.from('rita_ordered_whatsapp_sends').select('provider_message_id').eq('flow_key',`simulation-alternative:${context.userId}:${run.armed_at}`).eq('step','text').eq('workspace_owner_id',context.userId).eq('status','accepted').maybeSingle();
+    if(alternativeError)throw alternativeError;
+    if(alternative?.provider_message_id)return {simulated:false};
+  }
   const {data:claim,error}=await admin.from('invite_simulation_runs').update({voice_status:'sending',logged_in_at:now,updated_at:now}).eq('user_id',context.userId).gt('armed_at',fresh).in('voice_status',['armed','failed']).select('user_id').maybeSingle();
   if(error)throw new Error('עדכון הסימולציה נכשל');
   if(!claim)return {simulated:false};

@@ -1415,3 +1415,8 @@ Recent AI routing:
 - [x] 107 focused app checks and 11 receiver checks passed; clean preview, unauthenticated handoff returns 401, signed-in desktop/mobile friend number field and X dismissal verified. Deployed send-whatsapp, meta-wa-webhook and whatsapp-webhook.
 - [x] Publication requested for https://toraff.co.il; scheduling confirmed, deployment completion not yet verified.
 - [ ] Real image/text → OTP → voice → consented call → post-call recipient delivery needs a customer-initiated WhatsApp test; no real message, OTP or phone call was sent during verification.
+
+## December 1 — consented recording and alternative demo call
+- [x] Replaced the opening CTA; explicit recording acceptance sends text → voice → separate call offer, and recording refusal offers a call without audio. Quoted opening replies remain valid; saved gender, identity, reset and opt-out protections remain intact.
+- [x] Timestamp alignment and full-byte checks reject truncated recordings before upload; privately stored audio is uploaded to WhatsApp and sent by media ID rather than a five-minute URL.
+- [x] 120 focused flow, media, invitation and durable consent tests passed; preview build OK and live service-only consent permissions verified. Real WhatsApp playback/download and outbound call remain unverified; no real messages/calls were sent and nothing was published.

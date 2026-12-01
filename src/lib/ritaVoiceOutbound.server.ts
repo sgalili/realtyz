@@ -143,7 +143,10 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
     const { data: profile, error: profileError } = await admin.from('profiles').select('full_name,phone,gender').eq('id', owner).single();
     const phone = ritaPhoneE164(profile?.phone);
     const { data: consent, error: consentError } = await admin.from('rita_ordered_whatsapp_sends').select('flow_key').eq('flow_key', `simulation-call:${owner}:${simulationRun}`).eq('step', 'dialing').eq('workspace_owner_id', owner).eq('phone', phone.replace(/\D/g,'' )).eq('status','accepted').maybeSingle();
-    if (roleError || runError || profileError || consentError || !role || run?.voice_status !== 'accepted' || !run.voice_message_id || !consent || !phone || phone !== ritaPhoneE164(input.phone_number) || !profile?.full_name) throw new Error('Simulation requires saved admin identity and explicit post-voice consent');
+    const { data: alternative, error: alternativeError } = await admin.from('rita_ordered_whatsapp_sends').select('provider_message_id').eq('flow_key', `simulation-alternative:${owner}:${simulationRun}`).eq('step', 'text').eq('workspace_owner_id', owner).eq('phone', phone.replace(/\D/g, '')).eq('status', 'accepted').maybeSingle();
+    const recordingComplete = run?.voice_status === 'accepted' && !!run.voice_message_id;
+    const recordingDeclined = run?.voice_status === 'armed' && !!alternative?.provider_message_id;
+    if (roleError || runError || profileError || consentError || alternativeError || !role || (!recordingComplete && !recordingDeclined) || !consent || !phone || phone !== ritaPhoneE164(input.phone_number) || !profile?.full_name) throw new Error('Simulation requires saved admin identity and explicit post-voice consent');
     resolved = { workspaceId: owner, leadId: null, propertyId: null, fullName: profile.full_name, phone, ...(await identity(admin, owner)), property: {}, gender: profile.gender };
   } else if (!service && input.test_scenario) {
     const { data: allowed, error } = await userClient.rpc('has_role', { _user_id: userId ?? '', _role: 'super_admin' });
