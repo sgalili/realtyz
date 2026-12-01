@@ -2,7 +2,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerSimulationAck, brokerSignedInAck } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerSimulationAck, brokerSignedInAck, brokerVoicePendingAck } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES, IVR_MODEL_ID, IVR_VOICE_SETTINGS } from '../../supabase/functions/_shared/ivrVoices';
@@ -331,8 +331,9 @@ export async function sendBrokerPostCall(admin: Admin, context: {workspace_owner
 }
 
 /** Per-message idempotent text reply for a signed-in broker's unrecognized WhatsApp message. */
-export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:string;owner:string;phone:string;messageId:string}) {
+export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:string;owner:string;phone:string;messageId:string;kind?:'unknown'|'voice_pending'}) {
   const context=await loadBrokerRitaContext(admin,input.brokerId);
-  await orderedRitaSend(admin,{flow:`broker-ack:${input.messageId}`,step:'text',phone:input.phone,owner:input.owner,payload:{phone_number:input.phone,message:brokerSignedInAck(context.gender)}},payload=>officialOutreachSend(admin,input.owner,payload));
+  const message=input.kind==='voice_pending'?brokerVoicePendingAck(context.gender):brokerSignedInAck(context.gender);
+  await orderedRitaSend(admin,{flow:`broker-ack:${input.messageId}`,step:'text',phone:input.phone,owner:input.owner,payload:{phone_number:input.phone,message}},payload=>officialOutreachSend(admin,input.owner,payload));
   await outreachEvent(admin,input.brokerId,'signed_in_ack_sent',{inbound_message_id:input.messageId});
 }

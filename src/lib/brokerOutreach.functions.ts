@@ -134,7 +134,9 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   const {data:saved,error:ue}=await admin.rpc('record_broker_outreach_reply',{_broker:j.broker_id,_message:input.messageId,_kind:kind,_text:input.text,_reply_to:j.outreach_message_id});
   if(ue)throw ue;if(!saved)return {handled:false};
   if(kind==='positive'){
-    const {sendBrokerVoice}=await import('./brokerOutreach.server');
+    const {sendBrokerVoice,sendSignedInBrokerAck}=await import('./brokerOutreach.server');
+    // Initial replies already get the opening text first; later replies get an instant text before the slower voice note.
+    if(!initial)await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId,kind:'voice_pending'});
     try{await sendBrokerVoice(admin,j.broker_id,initial?input:undefined);}catch(error){
       const reason=error instanceof Error?error.message:'שליחת הודעת הכניסה לא הושלמה';
       const {error:se}=await admin.from('broker_outreach_journeys').update({last_error:reason}).eq('broker_id',j.broker_id);if(se)throw se;

@@ -1,5 +1,5 @@
 import { normalizeRitaGender } from './ritaVoice';
-import { RITA_BROKER_BENEFITS } from '../../supabase/functions/_shared/ritaBrokerMessaging';
+import { RITA_BROKER_BENEFITS, brokerSignInCta } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 
 export const BROKER_CALL_DELAY_MS = 60_000;
 export const BROKER_DEMO_MAX_SECONDS = 90;
@@ -23,7 +23,7 @@ export function brokerPostInviteText(firstName: string, gender: string | null, d
   const context = brokerPostInviteContext(gender, null, draftCount, sameLoginPhone);
   const inventory = 'חסכתי לך את העבודה החוזרת והמייגעת: יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו';
   const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}\n\n${inventory}.\n\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות.${link}`);
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}\n\n${inventory}.\n\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות.${link}\n\n${brokerSignInCta(context.gender)}`);
 }
 
 /** Immediate text acknowledgement so a WhatsApp message never waits silently for audio or a call. */
@@ -97,4 +97,9 @@ export function brokerPostCallMessages(gender: unknown): [string, string] {
 export function brokerSignedInAck(gender: unknown): string {
   const female = normalizeRitaGender(gender) === 'female';
   return `קיבלתי, תודה שכתבת. ${female ? 'כדי שאעזור לך הכי מהר, פתחי' : 'כדי שאעזור לך הכי מהר, פתח'} את התפריט הימני באפליקציה ${female ? 'ושאלי' : 'ושאל'} אותי שם, או ${female ? 'כתבי' : 'כתוב'} לי כאן במשפט אחד מה ${female ? 'את צריכה' : 'אתה צריך'}: נכסים, לידים, פרסום או שיחת הדגמה.`;
+}
+
+/** Instant text before a voice note is generated, so the broker never waits in silence. */
+export function brokerVoicePendingAck(gender: unknown): string {
+  return normalizeRitaGender(gender) === 'female' ? 'מעולה! אני מכינה לך עכשיו הודעה קולית קצרה, היא תגיע אלייך בעוד רגע.' : 'מעולה! אני מכינה לך עכשיו הודעה קולית קצרה, היא תגיע אליך בעוד רגע.';
 }
