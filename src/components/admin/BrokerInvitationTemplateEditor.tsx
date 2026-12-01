@@ -24,7 +24,8 @@ function GenderEditor({ gender, initial }: { gender: Gender; initial: string }) 
   const [text, setText] = useState(initial);
   useEffect(() => setText(initial), [initial]);
   const gate = useSuperAdminGate();
-  const status = useQuery({ queryKey: ['broker-template-status', gender, gate.uid], enabled: gate.enabled, queryFn: () => invoke<{ status: string }>({ action: 'status', gender }) });
+  const status = useQuery({ queryKey: ['broker-template-status', gender, gate.uid], enabled: gate.enabled, retry: false, refetchOnWindowFocus: true, refetchInterval: query => query.state.data?.status === 'PENDING' ? 20000 : false,
+    queryFn: () => Promise.race([invoke<{ status: string }>({ action: 'status', gender }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 25000))]) });
   const submit = useMutation({
     mutationFn: () => invoke<{ status: string }>({ action: 'save_text', gender, text }),
     onSuccess: d => { toast.success(d.status === 'APPROVED' ? 'הנוסח נשמר ומאושר' : 'הנוסח נשמר והוגש לאישור Meta'); void qc.invalidateQueries({ queryKey: ['broker-template-texts'] }); void qc.invalidateQueries({ queryKey: ['broker-template-status', gender] }); void qc.invalidateQueries({ queryKey: ['official-broker-template'] }); },
@@ -34,7 +35,7 @@ function GenderEditor({ gender, initial }: { gender: Gender; initial: string }) 
     <Textarea aria-label={gender === 'female' ? 'נוסח לנשים' : 'נוסח לגברים'} className="min-h-[220px] text-base" value={text} onChange={e => setText(e.target.value)} />
     <p className="text-sm text-muted-foreground">חובה לשמור את {'{brokerName}'} פעם אחת. כל שינוי יוצר תבנית חדשה שדורשת אישור Meta לפני שליחה.</p>
     <div className="flex items-center justify-between gap-2">
-      <span role="status" className="text-sm text-muted-foreground">{status.isFetching ? 'בודק…' : STATUS[status.data?.status ?? ''] ?? status.data?.status ?? ''}</span>
+      <span role="status" className="text-sm text-muted-foreground">{status.data?.status ? `${STATUS[status.data.status] ?? status.data.status}${status.isFetching ? ' · מרענן…' : ''}` : status.isFetching ? 'בודק…' : status.isError ? 'בדיקת Meta נכשלה' : ''}</span>
       <Button disabled={submit.isPending || text.trim() === ''} onClick={() => submit.mutate()}>{submit.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}שמירה והגשה ל-Meta</Button>
     </div>
   </div>;
