@@ -2577,6 +2577,13 @@
       "when": 1796142552592,
       "tag": "0367_rita_whatsapp_invitation_transcripts",
       "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1796143843372,
+      "tag": "0368_rita_outreach_multichannel",
+      "breakpoints": true
     }
   ]
 }

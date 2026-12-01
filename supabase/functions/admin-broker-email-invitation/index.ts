@@ -111,6 +111,7 @@ Deno.serve(async req => {
       await admin.from('admin_broker_onboarding').update({ email_message_id: messageId }).eq('user_id', r.user_id);
       await admin.from('broker_invitation_emails').insert({ broker_id: r.user_id, created_by: caller.userId, to_email: r.p.email, subject: sentSubject, body_text: message ?? `ברירת מחדל${examples.length ? `\n${examples.join('\n')}` : ''}`, links: [{ label: firstContact ? 'פתיחת שיחת וואטסאפ' : demo ? 'צפייה בחשבון הדמו' : 'כניסה לנכסים שלי', url: link }, { label: 'הסרה מרשימת התפוצה', url: unsubscribeUrl }, ...attachLink], message_id: messageId, is_demo: demo });
       if (attachmentId) await markAttachmentSent(admin, attachmentId);
+      { const { error: logError } = await admin.rpc('record_rita_outreach_message', { _user: r.user_id, _channel: 'email', _role: 'assistant', _content: `✉️ ${sentSubject}\n\n${message ?? ''}`.trim(), _external_id: messageId ? `email:${messageId}` : `email:${crypto.randomUUID()}`, _kind: 'invitation' }); if (logError) console.error('[rita-transcript] email', logError.message); }
       results.push({ broker_id: r.user_id, status: 'sent' });
     } catch (e) {
       console.error('broker invitation email failed', e);

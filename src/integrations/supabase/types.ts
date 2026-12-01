@@ -10282,6 +10282,7 @@ export type Database = {
       }
       rita_live_messages: {
         Row: {
+          channel: string | null
           content: string
           created_at: string
           external_id: string | null
@@ -10292,6 +10293,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          channel?: string | null
           content: string
           created_at?: string
           external_id?: string | null
@@ -10301,6 +10303,7 @@ export type Database = {
           session_id: string
         }
         Update: {
+          channel?: string | null
           content?: string
           created_at?: string
           external_id?: string | null
@@ -14533,6 +14536,19 @@ export type Database = {
       }
       record_property_referral_inquiry: {
         Args: { _code: string; _lead_id: string; _listing_id: string }
+        Returns: string
+      }
+      record_rita_outreach_message: {
+        Args: {
+          _at?: string
+          _channel: string
+          _content: string
+          _external_id: string
+          _kind?: string
+          _phone?: string
+          _role: string
+          _user: string
+        }
         Returns: string
       }
       record_rita_whatsapp_message: {

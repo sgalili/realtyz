@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from '@/lib/router-compat';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Loader2, Send, UserRound, Hand, MessageCircle } from 'lucide-react';
+import { Bot, Loader2, Send, UserRound, Hand, MessageCircle, Mail, Flag } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,10 @@ import { toast } from 'sonner';
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null };
 type Profile = { id: string; full_name: string | null; avatar_url: string | null };
-type Msg = { id: string; role: 'user' | 'assistant' | 'admin'; content: string; created_at: string };
+type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null };
+
+const EVENT_LABEL: Record<string, string> = { initial_reply_accepted: 'הגיב להזמנה', positive_reply: 'הגיב בחיוב', reply_handoff_failed: 'טיפול בתשובה נכשל', voice_sent: 'הודעה קולית נשלחה', call_started: 'שיחת הדגמה התחילה', call_completed: 'שיחת הדגמה הסתיימה', opted_out: 'הסיר את עצמו', first_login: 'נכנס לחשבון' };
+const channelLabel = (c?: string | null) => c === 'email' ? 'מייל' : c === 'call' ? 'שיחה' : 'וואטסאפ';
 
 type Card = Session & { sessionIds: string[] };
 
@@ -86,9 +89,13 @@ function Transcript({ session, profile, status, onClose }: { session: Card; prof
     queryKey: ['rita-live-messages', session.id, session.sessionIds.length],
     refetchInterval: 2500,
     queryFn: async () => {
-      const { data, error } = await supabase.from('rita_live_messages').select('id,role,content,created_at').in('session_id', session.sessionIds).order('created_at').limit(1000);
+      const [{ data, error }, ev] = await Promise.all([
+        supabase.from('rita_live_messages').select('id,role,content,created_at,channel').in('session_id', session.sessionIds).order('created_at').limit(1000),
+        wa && session.user_id ? supabase.from('broker_outreach_events').select('id,kind,created_at').eq('broker_id', session.user_id).order('created_at').limit(200) : Promise.resolve({ data: [] }),
+      ]);
       if (error) throw error;
-      return (data ?? []) as Msg[];
+      const events = ((ev.data ?? []) as { id: string; kind: string; created_at: string }[]).filter(e => EVENT_LABEL[e.kind]).map(e => ({ id: e.id, role: 'event' as const, content: EVENT_LABEL[e.kind]!, created_at: e.created_at }));
+      return [...((data ?? []) as Msg[]), ...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
     },
   });
   const live = useQuery({ queryKey: ['rita-live-mode', session.id], refetchInterval: 3000, initialData: session.mode,
@@ -106,15 +113,16 @@ function Transcript({ session, profile, status, onClose }: { session: Card; prof
     <DialogContent dir="rtl" className="flex h-[88dvh] max-w-2xl flex-col gap-3">
       <DialogHeader className="text-right">
         <DialogTitle className="flex min-w-0 items-center gap-3"><Identity profile={profile} guest={guest} /><span className="min-w-0 truncate">{name}</span>{wa && <MessageCircle aria-label="WhatsApp" className="h-5 w-5 shrink-0 text-[#25D366]" />}{status && <Badge variant="secondary" className="shrink-0">{status}</Badge>}</DialogTitle>
-        <DialogDescription className={human || wa ? undefined : 'sr-only'}>{wa ? 'שיחת הזמנה והצטרפות ב-WhatsApp' : human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה'}</DialogDescription>
+        <DialogDescription className={human || wa ? undefined : 'sr-only'}>{wa ? 'שיחת הזמנה והצטרפות · וואטסאפ, מייל ושיחות' : human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה'}</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-muted/40 p-3">
         {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map(m => {
           const mine = m.role === 'user';
+          if (m.role === 'event') return <div key={m.id} className="flex justify-center"><span className="inline-flex items-center gap-1 rounded-full bg-background px-3 py-1 text-xs text-muted-foreground"><Flag className="h-3 w-3" />{m.content} · {when(m.created_at)}</span></div>;
           return <div key={m.id} className={cn('flex items-start gap-2', mine ? 'flex-row' : 'flex-row-reverse')}>
             {mine ? <Identity profile={profile} guest={guest} size="h-7 w-7" /> : m.role === 'assistant' ? <RitaAvatar className="h-7 w-7 shrink-0" /> : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Hand className="h-4 w-4" /></span>}
             <div className={cn('min-w-0 max-w-[80%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-base', mine ? 'bg-background border border-border' : m.role === 'admin' ? 'bg-primary text-primary-foreground' : 'bg-card border border-border')}>
-              <Linkified text={m.content} /><div className="mt-1 text-xs opacity-70">{m.role === 'admin' ? 'מענה ידני · ' : ''}{when(m.created_at)}</div>
+              <Linkified text={m.content} /><div className="mt-1 flex items-center gap-1 text-xs opacity-70">{wa && (m.channel === 'email' ? <Mail className="h-3 w-3" /> : <MessageCircle className="h-3 w-3 text-[#25D366]" />)}{wa ? `${channelLabel(m.channel)} · ` : ''}{m.role === 'admin' ? 'מענה ידני · ' : ''}{when(m.created_at)}</div>
             </div>
           </div>;
         })}
