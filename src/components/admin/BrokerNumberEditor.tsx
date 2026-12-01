@@ -5,12 +5,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
+import { brokerWhatsAppRequest, withBrokerStatusSlot } from '@/lib/brokerWhatsAppRequest';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 
 type Job = { id: string; status: string; discovered_phone?: string | null; last_error?: string | null };
 async function call(fn: string, body: Record<string, unknown>) {
-  return brokerWhatsAppRequest<{ job?: Job | null; phone?: string | null; contact?: { whatsapp_phone: string } | null }>(fn, body);
+  const run = () => brokerWhatsAppRequest<{ job?: Job | null; phone?: string | null; contact?: { whatsapp_phone: string } | null }>(fn, body);
+  return body.action === 'status' ? withBrokerStatusSlot(run) : run();
 }
 
 /** Telephone discovery only suggests a value; the existing authorized save confirms any login change. */
