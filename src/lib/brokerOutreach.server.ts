@@ -257,6 +257,11 @@ export async function sendInviteSimulationVoice(admin: Admin, userId: string, op
 
 
 /** Trusted inbound WhatsApp only; simulation identity remains the admin's own account. */
+/** Super Admins have no outreach journey row (FK), so rehearsal audit logging must never abort replies. */
+async function simulationEvent(admin: Admin, userId: string, kind: string, detail: Record<string, unknown> = {}) {
+  try { await outreachEvent(admin, userId, kind, detail); } catch (error) { console.error('[invite-simulation-event]', kind, error instanceof Error ? error.message : JSON.stringify(error)); }
+}
+
 export async function handleInviteSimulationReply(admin: Admin, input: {phone:string;messageId:string;text:string}) {
   // A phone may belong to several accounts; the simulation owner is the Super Admin with the fresh armed run.
   const {data:profiles,error:profileError}=await admin.from('profiles').select('id,full_name,gender').eq('phone',input.phone).limit(10);
@@ -273,7 +278,7 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
     if(armError)throw armError;
     const {error:msgError}=await admin.from('visitor_whatsapp_messages').delete().eq('phone',input.phone);if(msgError)throw msgError;
     const {error:sesError}=await admin.from('visitor_whatsapp_sessions').delete().eq('phone',input.phone);if(sesError)throw sesError;
-    await outreachEvent(admin,resetUser,'simulation_hard_reset',{inbound_message_id:input.messageId});
+    await simulationEvent(admin,resetUser,'simulation_hard_reset',{inbound_message_id:input.messageId});
   }
   const {data:runs,error:runError}=await admin.from('invite_simulation_runs').select('user_id,armed_at,voice_status,voice_message_id').in('user_id',adminIds).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).in('voice_status',['armed','sending','accepted']).order('armed_at',{ascending:false}).limit(1);
   if(runError)throw runError;const run=runs?.[0];if(!run)return {handled:false};
@@ -303,7 +308,8 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
   if(claimError)throw claimError;if(claim!=='claimed')return {handled:true};
   const {data:opened,error:openedError}=await admin.from('rita_ordered_whatsapp_sends').select('flow_key').eq('flow_key',`simulation-opening:${profile.id}:${run.armed_at}`).limit(1);
   if(openedError)throw openedError;
-  if(opened?.length&&run.voice_status==='armed'){
+  // A reply that is not the opener means the opening already went out (possibly via fallback), so never repeat it.
+  if((opened?.length||!isSimulationOpeningText(input.text))&&run.voice_status==='armed'){
     // New-broker rehearsal: any reply after the opening gets instant text, then Rita's voice note, then the call offer; no login needed.
     const now=new Date().toISOString();
     const {data:claimRun,error:claimRunError}=await admin.from('invite_simulation_runs').update({voice_status:'sending',updated_at:now}).eq('user_id',profile.id).eq('armed_at',run.armed_at).eq('voice_status','armed').select('user_id').maybeSingle();
@@ -317,12 +323,12 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
       const {error:saveVoice}=await admin.from('invite_simulation_runs').update({voice_status:'accepted',voice_message_id:voiceId,last_error:null,updated_at:new Date().toISOString()}).eq('user_id',profile.id).eq('armed_at',run.armed_at);
       if(saveVoice)throw saveVoice;
       await orderedRitaSend(admin,{flow:`simulation-offer:${profile.id}:${run.armed_at}`,step:'text',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:brokerSimulationAck(profile.gender,'voice_sent','')}},payload=>officialOutreachSend(admin,profile.id,payload));
-      await outreachEvent(admin,profile.id,'simulation_voice_sent',{message_id:voiceId,inbound_message_id:input.messageId});
+      await simulationEvent(admin,profile.id,'simulation_voice_sent',{message_id:voiceId,inbound_message_id:input.messageId});
     }catch(error){
       const reason=error instanceof Error?error.message:String(error);
       console.error('[invite-simulation-voice] failed',reason);
       await admin.from('invite_simulation_runs').update({voice_status:'armed',last_error:reason.slice(0,500),updated_at:new Date().toISOString()}).eq('user_id',profile.id).eq('armed_at',run.armed_at);
-      await outreachEvent(admin,profile.id,'simulation_voice_failed',{reason,inbound_message_id:input.messageId});
+      await simulationEvent(admin,profile.id,'simulation_voice_failed',{reason,inbound_message_id:input.messageId});
     }
     return {handled:true};
   }
@@ -337,7 +343,7 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
   const {textId:id}=await sendRitaOpening(admin,{flow:`simulation-opening:${profile.id}:${run.armed_at}`,phone:input.phone,owner:profile.id,mode,text:reply,routing:{visitor_reply_message_id:input.messageId}},payload=>officialOutreachSend(admin,profile.id,payload));
   const {error:saveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',input.messageId).eq('phone',input.phone);
   if(saveError)throw saveError;
-  await outreachEvent(admin,profile.id,'simulation_reply_accepted',{message_id:id,inbound_message_id:input.messageId});
+  await simulationEvent(admin,profile.id,'simulation_reply_accepted',{message_id:id,inbound_message_id:input.messageId});
   return {handled:true};
 }
 
