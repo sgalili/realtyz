@@ -233,17 +233,18 @@ export async function sendBrokerFollowup(admin: Admin, brokerId: string) {
  * Super Admin invite simulation: sends the same first-login Rita recording to the
  * Super Admin's own saved phone. Touches no broker journey, listing or other tenant.
  */
-export async function sendInviteSimulationVoice(admin: Admin, userId: string) {
+export async function sendInviteSimulationVoice(admin: Admin, userId: string, opts: {phone?:string;hasLoggedIn?:boolean} = {}) {
   const key=process.env['ELEVENLABS_API_KEY'];const voiceId=IVR_DEFAULT_VOICES[0].voice_id;
   if(!key||!voiceId)throw new Error('נדרש חיבור ElevenLabs וקול ריטה שמור');
   const {data:p,error:pe}=await admin.from('profiles').select('phone').eq('id',userId).single();
   if(pe)throw pe;
-  if(!p.phone)throw new Error('לא נשמר מספר טלפון בחשבון');
-  const {data:inbound,error:inboundError}=await admin.from('visitor_whatsapp_messages').select('message_id').eq('phone',p.phone).eq('state','sent').gte('created_at',new Date(Date.now()-86_400_000).toISOString()).limit(1);
+  const phone=opts.phone??p.phone;
+  if(!phone)throw new Error('לא נשמר מספר טלפון בחשבון');
+  const {data:inbound,error:inboundError}=await admin.from('visitor_whatsapp_messages').select('message_id').eq('phone',phone).eq('state','sent').gte('created_at',new Date(Date.now()-86_400_000).toISOString()).limit(1);
   if(inboundError)throw inboundError;
   if(!inbound?.length)throw new Error('יש לשלוח לריטה הודעה בוואטסאפ תחילה כדי לפתוח את חלון התגובה להקלטה');
   const context=await loadBrokerRitaContext(admin,userId);
-  const text=stripHebrewNiqqud(brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,true,true));
+  const text=stripHebrewNiqqud(brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,true,opts.hasLoggedIn??true));
   const response=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text,model_id:IVR_MODEL_ID,voice_settings:IVR_VOICE_SETTINGS}),signal:AbortSignal.timeout(30_000)});
   if(!response.ok){console.error('[invite-simulation-voice]',response.status,(await response.text()).slice(0,1000));throw new Error(`יצירת ההקלטה נכשלה (${response.status})`);}
   const audio=new Uint8Array(await response.arrayBuffer());
@@ -251,7 +252,7 @@ export async function sendInviteSimulationVoice(admin: Admin, userId: string) {
   const path=`${userId}/invite-simulation/${crypto.randomUUID()}.mp3`;
   const {error:uploadError}=await admin.storage.from('ivr-audio').upload(path,audio,{contentType:'audio/mpeg'});if(uploadError)throw uploadError;
   const {data:signed,error:signError}=await admin.storage.from('ivr-audio').createSignedUrl(path,300);if(signError||!signed?.signedUrl)throw signError??new Error('ההקלטה אינה זמינה');
-  return officialOutreachSend(admin,userId,{phone_number:p.phone,audio_url:signed.signedUrl});
+  return officialOutreachSend(admin,userId,{phone_number:phone,audio_url:signed.signedUrl});
 }
 
 
@@ -302,6 +303,29 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
   if(claimError)throw claimError;if(claim!=='claimed')return {handled:true};
   const {data:opened,error:openedError}=await admin.from('rita_ordered_whatsapp_sends').select('flow_key').eq('flow_key',`simulation-opening:${profile.id}:${run.armed_at}`).limit(1);
   if(openedError)throw openedError;
+  if(opened?.length&&run.voice_status==='armed'){
+    // New-broker rehearsal: any reply after the opening gets instant text, then Rita's voice note, then the call offer; no login needed.
+    const now=new Date().toISOString();
+    const {data:claimRun,error:claimRunError}=await admin.from('invite_simulation_runs').update({voice_status:'sending',updated_at:now}).eq('user_id',profile.id).eq('armed_at',run.armed_at).eq('voice_status','armed').select('user_id').maybeSingle();
+    if(claimRunError)throw claimRunError;
+    if(!claimRun)return ack('awaiting_login');
+    await orderedRitaSend(admin,{flow:`simulation-ack:${input.messageId}`,step:'text',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:brokerVoicePendingAck(profile.gender)}},payload=>officialOutreachSend(admin,profile.id,payload));
+    const {error:ackSave}=await admin.from('visitor_whatsapp_messages').update({reply:brokerVoicePendingAck(profile.gender),state:'sent'}).eq('message_id',input.messageId).eq('phone',input.phone);
+    if(ackSave)throw ackSave;
+    try{
+      const voiceId=await sendInviteSimulationVoice(admin,profile.id,{phone:input.phone,hasLoggedIn:false});
+      const {error:saveVoice}=await admin.from('invite_simulation_runs').update({voice_status:'accepted',voice_message_id:voiceId,last_error:null,updated_at:new Date().toISOString()}).eq('user_id',profile.id).eq('armed_at',run.armed_at);
+      if(saveVoice)throw saveVoice;
+      await orderedRitaSend(admin,{flow:`simulation-offer:${profile.id}:${run.armed_at}`,step:'text',phone:input.phone,owner:profile.id,payload:{phone_number:input.phone,message:brokerSimulationAck(profile.gender,'voice_sent','')}},payload=>officialOutreachSend(admin,profile.id,payload));
+      await outreachEvent(admin,profile.id,'simulation_voice_sent',{message_id:voiceId,inbound_message_id:input.messageId});
+    }catch(error){
+      const reason=error instanceof Error?error.message:String(error);
+      console.error('[invite-simulation-voice] failed',reason);
+      await admin.from('invite_simulation_runs').update({voice_status:'armed',last_error:reason.slice(0,500),updated_at:new Date().toISOString()}).eq('user_id',profile.id).eq('armed_at',run.armed_at);
+      await outreachEvent(admin,profile.id,'simulation_voice_failed',{reason,inbound_message_id:input.messageId});
+    }
+    return {handled:true};
+  }
   if(opened?.length){
     await ack('awaiting_login');
     const {error:ackSave}=await admin.from('visitor_whatsapp_messages').update({reply:brokerSimulationAck(profile.gender,'awaiting_login',input.text),state:'sent'}).eq('message_id',input.messageId).eq('phone',input.phone);
