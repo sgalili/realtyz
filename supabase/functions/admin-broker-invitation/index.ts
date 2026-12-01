@@ -2,7 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { coldInvitationBody, firstContactBody, FIRST_CONTACT_WHATSAPP, firstContactWhatsApp, invitationTextFor, invitationTargetPhone, officialBrokerPhone, BROKER_TEMPLATE_LANGUAGE, templateBody, templateHasLink, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
-import { loadAttachment, attachmentSignedUrl, markAttachmentSent } from '../_shared/invitationAttachment.ts';
+import { loadAttachment, attachmentSignedUrl, recipientFileName, markAttachmentSent } from '../_shared/invitationAttachment.ts';
 import { publicSiteOrigin, shortInvitationLink, demoInvitationLink } from '../_shared/importInvitationPolicy.ts';
 
 const schema = z.object({
@@ -191,7 +191,7 @@ Deno.serve(async req => {
     if (input.attachment_id) {
       try {
         const a = await loadAttachment(admin, input.attachment_id);
-        if (a) { await call(`${cfg.phone_number_id}/messages`, { messaging_product: 'whatsapp', to: phone, type: 'document', document: { link: await attachmentSignedUrl(admin, a), filename: a.file_name } }); await markAttachmentSent(admin, a.id); attachment_status = 'sent'; }
+        if (a) { await call(`${cfg.phone_number_id}/messages`, { messaging_product: 'whatsapp', to: phone, type: 'document', document: { link: await attachmentSignedUrl(admin, a), filename: recipientFileName(a.file_name) } }); await markAttachmentSent(admin, a.id); attachment_status = 'sent'; }
       } catch (e) { console.error('invitation attachment failed', e); attachment_status = 'failed'; }
     }
     return json({ success: true, message_id: messageId, status: 'accepted', attachment_status });

@@ -47,7 +47,7 @@ async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> 
   return brokerWhatsAppRequest<T>(fn, body);
 }
 
-const DEFAULT_SUBJECT = 'TORAFF · המערכת היחידה שכל מתווך חייב';
+const DEFAULT_SUBJECT = (first: string) => first ? `היי ${first}, פרטים על המערכת לניהול נכסים ולידים` : 'פרטים על המערכת לניהול נכסים ולידים';
 const DEFAULT_EMAIL = (name: string) => firstContactBody('email').replace('{brokerName}', name);
 
 function EmailSendDialog({ b, contactPhone, contactName, sendLocked }: { b: ContactBroker; contactPhone?: string | null; contactName?: string | null; sendLocked?: string }) {
@@ -59,7 +59,7 @@ function EmailSendDialog({ b, contactPhone, contactName, sendLocked }: { b: Cont
   const [email, setEmail] = useState(b.email ?? '');
   const [body, setBody] = useState(() => DEFAULT_EMAIL(recipientFirst));
   const bodyTouched = useRef(false);
-  const [subject, setSubject] = useState(DEFAULT_SUBJECT);
+  const [subject, setSubject] = useState(() => DEFAULT_SUBJECT(recipientFirst));
   const [attachmentId, setAttachmentId] = useState<string | null>(null);
   const [consentAt, setConsentAt] = useState<string | null>(b.email_consent_at);
   useEffect(() => { setConsentAt(b.email_consent_at); }, [b.email_consent_at]);

@@ -33,7 +33,6 @@ export function brokerInvitationEmailHtml(o: { firstName: string; examples: stri
   return enforceInviteEmailRtl(`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1f2937">
 <div style="max-width:560px;margin:0 auto;padding:28px 22px;text-align:right;line-height:1.7;font-size:16px">
-<div style="font-weight:700;font-size:20px;color:#0f2a4a;margin-bottom:18px">TORAFF</div>
 <p style="margin:0 0 14px">שלום${o.firstName ? ` ${esc(o.firstName)}` : ''},</p>
 <p style="margin:0 0 14px">חסכנו לך את העבודה והזנו עבורך את פרטי הנכסים. הם שמורים במרחב האישי שלך ב-TORAFF וממתינים לבדיקה שלך.</p>
 ${ex}

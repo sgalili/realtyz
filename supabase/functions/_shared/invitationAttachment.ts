@@ -27,3 +27,8 @@ export async function attachmentSignedUrl(admin: SupabaseClient, a: InvitationAt
 }
 
 export const markAttachmentSent = (admin: SupabaseClient, id: string) => admin.from('invitation_attachments').update({ last_sent_at: new Date().toISOString() }).eq('id', id);
+
+/** Recipient-facing file name: the library's internal "תקציר מנהלים" label reads as an internal document, so recipients see "סקירת המערכת". */
+export function recipientFileName(name: string): string {
+  return name.replace(/^\s*תקצירי? מנהלים/, 'סקירת המערכת');
+}

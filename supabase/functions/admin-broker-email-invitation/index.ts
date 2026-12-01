@@ -2,7 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { brokerFirstName, propertyExample, BROKER_EMAIL_BATCH_MAX, enforceInviteEmailRtl } from '../_shared/brokerInvitationEmail.ts';
-import { loadAttachment, attachmentBase64, markAttachmentSent } from '../_shared/invitationAttachment.ts';
+import { loadAttachment, recipientFileName, attachmentBase64, markAttachmentSent } from '../_shared/invitationAttachment.ts';
 import { demoInvitationLink, demoTypeForRoles, invitationLink, publicSiteOrigin } from '../_shared/importInvitationPolicy.ts';
 import { coldInvitationBody, firstContactBody, fillFirstContact } from '../_shared/brokerInvitationTemplate.ts';
 
@@ -18,7 +18,9 @@ const schema = z.discriminatedUnion('action', [
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 const escHtml = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
 // Super Admin-edited body: escaped plain text only, always followed by the selected demo/sign-in link and unsubscribe.
-const customEmailHtml = (msg: string, link: string, unsubscribeUrl: string, demo: boolean) => enforceInviteEmailRtl(`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1f2937"><div style="max-width:560px;margin:0 auto;padding:28px 22px;text-align:right;line-height:1.7;font-size:16px"><div style="font-weight:700;font-size:20px;color:#0f2a4a;margin-bottom:18px">TORAFF</div>${msg.split(/\n{2,}/).map(p => `<p style="margin:0 0 14px">${escHtml(p).replace(/\n/g, '<br>')}</p>`).join('')}<p style="margin:8px 0 26px"><a href="${escHtml(link)}" style="display:inline-block;max-width:100%;box-sizing:border-box;background:${link.startsWith('https://wa.me/') ? '#16a34a' : '#1d4ed8'};color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:8px;font-weight:700">${link.startsWith('https://wa.me/') ? 'שלחו עכשיו הודעה בוואטסאפ לקבלת גישה' : demo ? 'לחצו כאן לצפייה במרחב ההדגמה' : 'לחצו כאן כדי לצפות'}</a></p><p style="margin:0;color:#6b7280;font-size:13px"><a href="${escHtml(unsubscribeUrl)}" style="color:#6b7280">הסרה מרשימת התפוצה</a></p></div></body></html>`);
+const customEmailHtml = (msg: string, link: string, unsubscribeUrl: string, demo: boolean) => enforceInviteEmailRtl(`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1f2937"><div style="max-width:560px;margin:0 auto;padding:28px 22px;text-align:right;line-height:1.7;font-size:16px">${msg.split(/\n{2,}/).map(p => `<p style="margin:0 0 14px">${escHtml(p).replace(/\n/g, '<br>')}</p>`).join('')}<p style="margin:8px 0 26px"><a href="${escHtml(link)}" style="display:inline-block;max-width:100%;box-sizing:border-box;background:${link.startsWith('https://wa.me/') ? '#16a34a' : '#1d4ed8'};color:#ffffff;text-decoration:none;padding:13px 26px;border-radius:8px;font-weight:700">${link.startsWith('https://wa.me/') ? 'שלחו עכשיו הודעה בוואטסאפ לקבלת גישה' : demo ? 'לחצו כאן לצפייה במרחב ההדגמה' : 'לחצו כאן כדי לצפות'}</a></p><p style="margin:0;color:#6b7280;font-size:13px"><a href="${escHtml(unsubscribeUrl)}" style="color:#6b7280">הסרה מרשימת התפוצה</a></p></div></body></html>`);
+// The sender is already "TORAFF"; a brand prefix/suffix in the subject only repeats it and pushes the real text out of mobile previews.
+const cleanInviteSubject = (v?: string) => (v ?? '').replace(/^\s*TORAFF\s*[·•|:\-–]\s*/i, '').replace(/\s*[·•|\-–]\s*TORAFF\s*$/i, '').trim();
 const page = (msg: string) => new Response(`<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><body style="font-family:Arial;text-align:center;padding:60px">${msg}</body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 
 Deno.serve(async req => {
@@ -62,7 +64,7 @@ Deno.serve(async req => {
   const site = new URL(publicSiteOrigin());
   const fnBase = `${Deno.env.get('SUPABASE_URL')}/functions/v1/admin-broker-email-invitation`;
   let attachments: { filename: string; content: string }[] | undefined; let attachmentId: string | null = null;
-  if (input.attachment_id) { try { const a = await loadAttachment(admin, input.attachment_id); if (a) { attachments = [{ filename: a.file_name, content: await attachmentBase64(admin, a) }]; attachmentId = a.id; } } catch (e) { return json({ error: e instanceof Error ? e.message : 'הקובץ המצורף אינו זמין' }, 400); } }
+  if (input.attachment_id) { try { const a = await loadAttachment(admin, input.attachment_id); if (a) { attachments = [{ filename: recipientFileName(a.file_name), content: await attachmentBase64(admin, a) }]; attachmentId = a.id; } } catch (e) { return json({ error: e instanceof Error ? e.message : 'הקובץ המצורף אינו זמין' }, 400); } }
   const attachLink = attachments ? [{ label: `קובץ מצורף: ${attachments[0].filename}`, url: '' }] : [];
   const targets = input.broker_id ? eligible.filter(r => r.user_id === input.broker_id) : eligible;
   if (input.broker_id && !targets.length) return json({ error: 'המתווך אינו זמין לשליחה: כבר נשלחה הזמנה, הוסר מדיוור או שאין כתובת אימייל תקינה' }, 400);
@@ -84,7 +86,7 @@ Deno.serve(async req => {
     const { data: mc } = dev?.marketing_company_id ? await admin.from('marketing_companies').select('contact_name,contact_gender').eq('id', dev.marketing_company_id).maybeSingle() : { data: null };
     const { data: dc } = mc?.contact_name ? { data: null } : await admin.from('developers').select('contact_name,contact_gender').eq('workspace_owner_id', r.user_id).not('contact_name', 'is', null).limit(1).maybeSingle();
     const firstName = brokerFirstName(mc?.contact_name?.trim() || dc?.contact_name?.trim() || r.p.full_name);
-    const sentSubject = input.subject || (firstName ? `${firstName}, הנכסים שלך כבר מחכים לך ב-TORAFF` : 'הנכסים שלך כבר מחכים לך ב-TORAFF');
+    const sentSubject = cleanInviteSubject(input.subject) || (firstName ? `היי ${firstName}, פרטים על המערכת לניהול נכסים ולידים` : 'פרטים על המערכת לניהול נכסים ולידים');
     try {
       const { data: roleRows, error: roleError } = await admin.from('user_roles').select('role').eq('user_id', r.user_id);
       if (roleError) throw new Error('קריאת סוג המשתמש נכשלה');
