@@ -65,6 +65,12 @@ describe('one-time 24-hour non-responder reminder',()=>{
     await invite();await db.exec(`INSERT INTO public.broker_outreach_journeys VALUES('${broker}',NULL,now(),false)`);
     expect(await eligible()).toBe(false);
   });
+  it('excludes rehearsal or non-outreach accounts without an accepted invitation',async()=>{
+    await invite();
+    await db.exec('DELETE FROM public.admin_broker_onboarding');
+    expect(await eligible()).toBe(false);
+    expect((await db.query('SELECT * FROM public.claim_broker_outreach_recovery_jobs(2)')).rows).toHaveLength(0);
+  });
   it('never reminds someone who already signed in',async()=>{
     await invite();await db.exec(`INSERT INTO auth.users VALUES('${broker}',now())`);
     expect(await eligible()).toBe(false);

@@ -1425,3 +1425,7 @@ Recent AI routing:
 - [x] Structured saved-gender call summary + phone/OTP login CTA and separate right-menu reminder; exact stored call proof handles rehearsal accounts without journey/run metadata. Completion sync skips simulation CRM/audit FK writes, logs delivery failures and retains durable recovery work.
 - [x] New accepted invitations persist a one-time 24-hour reminder, template-blocked by default. WhatsApp/email replies, link engagement, sign-in, opt-out and changed personal numbers exclude delivery. User confirmed no approved template exists; live configuration remains empty and active reminder jobs are zero.
 - [x] 165 distinct focused/regression checks passed across call completion, SQL FK safety, fallback provider identity, reminders and existing voice/login/consent flows; clean preview and unauthenticated recovery 401 verified. Reused the existing minute dispatcher without adding a schedule. No real message/call sent, nothing published or deployed; live WhatsApp delivery/fallback execution remains unverified until deployment.
+
+## December 1 — gender-aware reminder drafts
+- [x] Prepare male/female Hebrew reminder bodies and manual submission configuration without external submission or activation; preserve per-recipient gender and masculine unknown default.
+- [x] Verify matching-gender approval checks and existing reply/engagement/opt-out locks; live broker-only configuration remains empty. Submission payloads are prepared only, with no external Meta submission, message send or activation.
