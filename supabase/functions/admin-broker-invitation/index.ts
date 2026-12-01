@@ -117,7 +117,10 @@ Deno.serve(async req => {
     // Use only the platform's already configured official number, never the target broker's WABA.
     const { data: rows, error: configError } = await admin.from('wa_providers').select('config').eq('provider_name', 'WBA').eq('is_official', true).eq('is_active', true).order('updated_at', { ascending: false });
     if (configError) throw new Error('קריאת חיבור WhatsApp נכשלה');
-    const cfg = rows?.map(r => r.config as Record<string, unknown>).find(c => String(c.display_phone_number ?? c.phone_number ?? '').replace(/\D/g, '') === '972537983832' && c.waba_id && c.phone_number_id && (c.access_token || Deno.env.get('META_WA_ACCESS_TOKEN')));
+    // Saved rows hold only display/health data; the platform's own IDs come from server secrets.
+    const cfg = rows?.map(r => r.config as Record<string, unknown>).filter(c => String(c.display_phone_number ?? c.phone_number ?? '').replace(/\D/g, '') === '972537983832')
+      .map(c => ({ ...c, waba_id: c.waba_id || Deno.env.get('META_WABA_ID'), phone_number_id: c.phone_number_id || Deno.env.get('META_WA_PHONE_NUMBER_ID') }))
+      .find(c => c.waba_id && c.phone_number_id && (c.access_token || Deno.env.get('META_WA_ACCESS_TOKEN')));
     if (!cfg) return json({ error: 'פרטי חשבון WhatsApp הרשמי אינם זמינים' }, 503);
     const token = String(cfg.access_token || Deno.env.get('META_WA_ACCESS_TOKEN') || '');
     const version = String(cfg.api_version || 'v25.0');
