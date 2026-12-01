@@ -26,7 +26,7 @@ async function notifyAdmins(admin: any, sessionId: string, who: string, firstMes
   const { count } = await admin.from('rita_live_sessions').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 3600_000).toISOString());
   if ((count ?? 0) > 20) return;
   const { data: rows } = await admin.from('wa_providers').select('config').eq('provider_name', 'WBA').eq('is_official', true).eq('is_active', true).order('updated_at', { ascending: false });
-  const cfg = rows?.map((r: any) => r.config as Record<string, unknown>).find((c: any) => c.phone_number_id && (c.access_token || Deno.env.get('META_WA_ACCESS_TOKEN')));
+  const cfg = rows?.map((r: any) => ({ ...(r.config as Record<string, unknown>), phone_number_id: (r.config as any)?.phone_number_id || Deno.env.get('META_WA_PHONE_NUMBER_ID') })).find((c: any) => c.phone_number_id && (c.access_token || Deno.env.get('META_WA_ACCESS_TOKEN')));
   if (!cfg) { console.warn('rita-live: no official WA config'); return; }
   const { data: profiles } = await admin.from('profiles').select('phone').in('id', ids);
   const text = `שיחה חדשה עם ריטה באתר TORAFF\nמאת: ${who}\nהודעה: ${preview}\nצפייה בשיחה בזמן אמת ומענה ידני:\n${SITE}${link}`;

@@ -55,8 +55,8 @@ async function resolveWaCreds(admin: any, ownerUserId: string | null): Promise<W
     const phoneNumberId = cfg.phone_number_id ?? cfg.phoneNumberId;
     if (token && phoneNumberId) return { token: String(token), phoneNumberId: String(phoneNumberId) };
   }
-  const envToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN') ?? Deno.env.get('META_WHATSAPP_TOKEN');
-  const envPhoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
+  const envToken = Deno.env.get('WHATSAPP_ACCESS_TOKEN') ?? Deno.env.get('META_WHATSAPP_TOKEN') ?? Deno.env.get('META_WA_ACCESS_TOKEN');
+  const envPhoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID') ?? Deno.env.get('META_WA_PHONE_NUMBER_ID');
   if (envToken && envPhoneId) return { token: envToken, phoneNumberId: envPhoneId };
   return null;
 }

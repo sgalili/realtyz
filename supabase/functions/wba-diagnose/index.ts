@@ -62,9 +62,9 @@ Deno.serve(async (req) => {
     }
 
     const cfg = (wba.config ?? {}) as Record<string, unknown>;
-    const phoneNumberId = String(cfg.phone_number_id ?? "");
-    const accessToken = String(cfg.access_token ?? "");
-    const wabaId = String(cfg.waba_id ?? "");
+    const phoneNumberId = String(cfg.phone_number_id || Deno.env.get("META_WA_PHONE_NUMBER_ID") || "");
+    const accessToken = String(cfg.access_token || Deno.env.get("META_WA_ACCESS_TOKEN") || "");
+    const wabaId = String(cfg.waba_id || Deno.env.get("META_WABA_ID") || "");
     const apiVersion = String(cfg.api_version ?? "v21.0");
 
     if (!phoneNumberId || !accessToken) {
