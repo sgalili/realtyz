@@ -24,7 +24,7 @@ function GenderEditor({ gender, initial }: { gender: Gender; initial: string }) 
   const [text, setText] = useState(initial);
   useEffect(() => setText(initial), [initial]);
   const gate = useSuperAdminGate();
-  const status = useQuery({ queryKey: ['broker-template-status', gender, gate.uid], enabled: gate.enabled, retry: false, refetchOnWindowFocus: true, refetchInterval: query => query.state.data?.status === 'PENDING' ? 20000 : false,
+  const status = useQuery({ queryKey: ['broker-template-status', gender, gate.uid], enabled: gate.enabled, retry: 1, retryDelay: 1500, refetchOnWindowFocus: true, refetchInterval: query => query.state.data?.status === 'PENDING' ? 20000 : false,
     queryFn: () => Promise.race([invoke<{ status: string }>({ action: 'status', gender }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 25000))]) });
   const submit = useMutation({
     mutationFn: () => invoke<{ status: string }>({ action: 'save_text', gender, text }),

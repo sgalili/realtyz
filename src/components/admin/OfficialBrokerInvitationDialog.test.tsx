@@ -5,7 +5,7 @@ import { OfficialBrokerInvitationDialog, OfficialBrokerInvitationPanel } from '.
 const state = vi.hoisted(() => ({ invoke: vi.fn(), status: 'APPROVED', eligible: true }));
 vi.mock('@/hooks/useSuperAdminGate', () => ({ useSuperAdminGate: () => ({ enabled: true, uid: 'admin' }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: state.invoke }, rpc: async () => ({ data: { stage: 'not_invited', pending_properties: 2 }, error: null }) } }));
-vi.mock('@/lib/officialWa', () => ({ getOfficialWaNumber: async () => '972537983832' }));
+vi.mock('@/lib/officialWa', () => ({ getOfficialWaNumber: async () => '972537983832', OFFICIAL_WABA_PHONE: '972537983832' }));
 vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: [{ action_key: 'whatsapp_marketing', price_agorot: 100 }] }) }));
 afterEach(() => { cleanup(); state.invoke.mockReset(); state.status = 'APPROVED'; state.eligible = true; });
 function mockInvocations() {
