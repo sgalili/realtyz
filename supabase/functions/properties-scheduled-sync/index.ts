@@ -13,6 +13,7 @@
 //     inventory instantly, without a second API call and without duplicating
 //     the row (listings.source_url is globally unique).
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { requireCaller } from "../_shared/authz.ts";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -167,6 +168,8 @@ async function runSync(admin: any, token: string, cities: string[]) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const __caller = await requireCaller(req, ["service", "cron"]);
+  if (__caller instanceof Response) return __caller;
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({} as any));

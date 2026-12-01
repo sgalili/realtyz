@@ -48,7 +48,15 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({} as any));
     const action = String(body?.action ?? "status");
-    const redirectUri = String(body?.redirect_uri ?? "").trim();
+    const redirectUriRaw = String(body?.redirect_uri ?? "").trim();
+    // OAuth callbacks may only point at the app's own domains.
+    const redirectUri = (() => {
+      try {
+        const u = new URL(redirectUriRaw);
+        const okHost = /(^|\.)(toraff\.co\.il|realtyz\.co\.il|kalpiz\.co\.il|omniai\.co\.il|lovable\.app|lovableproject\.com)$/i.test(u.hostname);
+        return u.protocol === "https:" && okHost && !u.username && !u.password ? u.toString() : "";
+      } catch { return ""; }
+    })();
     const returnOrigin = String(body?.return_origin ?? "").trim();
 
     // Read-only state must never blank the connections screen when the session

@@ -1,6 +1,6 @@
 // Knowledge Base ingest: chunk + embed text and store for RAG retrieval.
 // Accepts { title, raw_text, source_type?, source_metadata? } OR { document_id } to re-embed.
-import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
+import { requireCaller, enforceRequestScope, isSuperAdmin } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { maskPii } from "../_shared/pii.ts";
@@ -109,6 +109,12 @@ Deno.serve(async (req) => {
       const { data: { user } } = await userClient.auth.getUser();
       userId = user?.id ?? null;
     } else if (target_user_id) {
+      // Signed-in callers may only write their own knowledge base (Super Admins excepted).
+      if (__caller.kind === "user" && target_user_id !== __caller.userId && !(await isSuperAdmin(__caller.userId))) {
+        return new Response(JSON.stringify({ error: "forbidden" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       userId = target_user_id;
     }
     if (!userId) {

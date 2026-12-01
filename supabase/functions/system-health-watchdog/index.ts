@@ -4,6 +4,7 @@
 // (cooldown), sends an urgent alert via WhatsApp (Green API) and email
 // (Resend, if configured) to the configured admin contacts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { requireCaller } from "../_shared/authz.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -72,6 +73,8 @@ async function sendEmailAlert(
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const __caller = await requireCaller(req, ["service", "cron"]);
+  if (__caller instanceof Response) return __caller;
 
   const sb = createClient(
     Deno.env.get("SUPABASE_URL")!,

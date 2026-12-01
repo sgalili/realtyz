@@ -59,7 +59,15 @@ Deno.serve(async (req) => {
     // Own Green API line first; otherwise the platform Green API instance is
     // used read-only to look up the new user's own WhatsApp profile photo.
     const ownCreds = await resolveGreenCreds(admin, targetId);
-    const creds = ownCreds ?? (await resolveGreenCreds(admin));
+    // Fallback is restricted to the platform's own (Super Admin) line — never another customer's workspace.
+    let creds = ownCreds;
+    if (!creds) {
+      const { data: admins } = await admin.from("user_roles").select("user_id").eq("role", "super_admin").limit(10);
+      for (const a of admins ?? []) {
+        creds = await resolveGreenCreds(admin, String((a as { user_id: string }).user_id));
+        if (creds) break;
+      }
+    }
     if (!creds) return json({ updated: false, reason: "no_whatsapp_connection" });
 
     const phone =

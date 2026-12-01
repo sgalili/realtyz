@@ -2493,6 +2493,20 @@
       "when": 1796012344423,
       "tag": "0355_rita_ordered_whatsapp_sends",
       "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1796124961557,
+      "tag": "0356_security_owner_only_lead_limits_and_cancel_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1796125154973,
+      "tag": "0357_email_login_otps_request_nonce",
+      "breakpoints": true
     }
   ]
 }

@@ -256,10 +256,9 @@ Deno.serve(async (req) => {
       const { data, error } = await query.limit(1).maybeSingle();
       if (error) console.error('[ivr-broadcast] lead lookup failed', { code: error.code });
       return error ? { error: 'lookup' } : { id: data?.id, phone: data?.phone_number };
-    }, async digits => {
-      const { data, error } = await userClient.from('leads').insert({ phone_number: digits, workspace_owner_id: workspaceId, assigned_to: user.id, interest_tag: 'ivr', is_demo: false }).select('id').single();
-      if (error) console.error('[ivr-broadcast] lead creation failed', { code: error.code });
-      return error ? { error: 'create' } : { id: data?.id };
+    }, async () => {
+      // Calls go only to existing leads of this workspace; arbitrary numbers are never added and dialled.
+      return { error: 'not_in_crm' };
     }));
 
     stage = 'dial';
@@ -271,6 +270,7 @@ Deno.serve(async (req) => {
     const failures: Array<{ phone: string; reason: string }> = [];
     for (const l of resolvedLeads) {
       const to = normE164(l.phone);
+      if (!l.error && !/^\+972\d{8,9}$/.test(to)) { failed++; failures.push({ phone: to, reason: 'non_israeli_number' }); continue; }
       if (l.error || !l.id) { failed++; failures.push({ phone: to, reason: l.error ?? 'lead_resolution_failed' }); continue; }
       {
         const { data: lead } = await userClient.from('leads').select('id, phone_number').eq('id', l.id).eq('workspace_owner_id', workspaceId).maybeSingle();

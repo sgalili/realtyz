@@ -1,4 +1,5 @@
-import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
+import { requireCaller, enforceRequestScope, canAccessWorkspace } from "../_shared/authz.ts";
+import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
@@ -54,13 +55,14 @@ async function mirrorOne(
 ): Promise<string | null> {
   if (url.includes(`/storage/v1/object/public/${MEDIA_BUCKET}/`)) return url;
   try {
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       headers: { "user-agent": "Mozilla/5.0", referer },
+      timeoutMs: 15_000,
     });
     if (!res.ok) return null;
     const ct = (res.headers.get("content-type") || "image/jpeg").split(";")[0];
-    if (!ct.startsWith("image/")) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!ct.startsWith("image/")) { await res.body?.cancel(); return null; }
+    const bytes = await readCapped(res, 15 * 1024 * 1024);
     if (bytes.byteLength < 1024) return null;
     const ext = ct.split("/")[1]?.replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "") || "jpg";
     const nameKey =
@@ -113,17 +115,24 @@ Deno.serve(async (req) => {
     const loadListing = async () => {
       const q = admin
         .from("listings")
-        .select("id, source, source_url, media_photos, source_metadata");
+        .select("id, source, source_url, media_photos, source_metadata, workspace_owner_id, owner_id, user_id");
       const { data } = listingId
         ? await q.eq("id", listingId).maybeSingle()
         : await q.eq("source_url", sourceUrlIn!).maybeSingle();
       return data as
-        | { id: string; source: string | null; source_url: string | null; media_photos: unknown; source_metadata: unknown }
+        | { id: string; source: string | null; source_url: string | null; media_photos: unknown; source_metadata: unknown; workspace_owner_id: string | null; owner_id: string | null; user_id: string | null }
         | null;
     };
 
     let listing = await loadListing();
     if (!listing) return json({ error: "listing_not_found" }, 404);
+    // The resolved listing (by id or source_url) must belong to a workspace the caller may access.
+    if (__caller.kind === "user") {
+      const owners = [listing.workspace_owner_id, listing.owner_id, listing.user_id].filter(Boolean) as string[];
+      let ok = false;
+      for (const o of owners) if (await canAccessWorkspace(String(userId), o, admin)) { ok = true; break; }
+      if (!ok) return json({ error: "listing_not_found" }, 404);
+    }
 
     const sourceUrl = listing.source_url || sourceUrlIn || "";
     const source = String(listing.source || "").toLowerCase();

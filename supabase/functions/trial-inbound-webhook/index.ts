@@ -13,6 +13,7 @@
  * webhook. Auth is enforced via a shared secret header.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { safeEqual } from "../_shared/authz.ts";
 import { externalMasterPrompt } from "../_shared/masterAgentPrompt.ts";
 import { classifyEscalation } from "../_shared/guardrails.ts";
 
@@ -38,9 +39,10 @@ Deno.serve(async (req) => {
   }
 
   // Validate shared secret header.
-  if (WEBHOOK_SECRET) {
+  // Fail closed: the shared secret must be configured and must match.
+  {
     const provided = req.headers.get("x-webhook-secret") ?? "";
-    if (provided !== WEBHOOK_SECRET) {
+    if (WEBHOOK_SECRET.length < 16 || !safeEqual(provided, WEBHOOK_SECRET)) {
       return json({ error: "Forbidden" }, 403);
     }
   }

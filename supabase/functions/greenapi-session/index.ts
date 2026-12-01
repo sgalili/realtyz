@@ -15,6 +15,7 @@
  * rest of the app (and send-whatsapp) sees the same state.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { greenWebhookToken } from "../_shared/greenApi.ts";
 import { z } from "https://esm.sh/zod@3.25.76";
 import {
   getLinkedPhone,
@@ -173,7 +174,7 @@ Deno.serve(async (req) => {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               webhookUrl,
-              webhookUrlToken: "",
+              webhookUrlToken: await greenWebhookToken(String(creds.instance_id)),
               incomingWebhook: "yes",
               outgoingWebhook: "yes",
               outgoingMessageWebhook: "yes",

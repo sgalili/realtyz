@@ -60,6 +60,8 @@ serve(async (req) => {
       .eq("is_active", true)
       .maybeSingle();
     if (mapboxConfig?.api_key) mapboxToken = mapboxConfig.api_key;
+    // Only browser-safe public Mapbox tokens (pk.*) may ever leave the server.
+    if (!/^pk\./.test(mapboxToken)) mapboxToken = "";
 
     // Gather stats in parallel
     const [

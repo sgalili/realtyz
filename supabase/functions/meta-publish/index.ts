@@ -1,4 +1,5 @@
 import { tailorGroupTexts, ensureUniqueTexts, rotateMedia } from "../_shared/groupTailor.ts";
+import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 import { dedupePostMedia } from '../_shared/postMediaIdentity.ts';
 import { campaignPublishRoute } from '../_shared/campaignPublishRoute.ts';
 import { anonymousSocialText, socialPrivacyIdentities } from '../_shared/socialIdentityPrivacy.ts';
@@ -267,10 +268,13 @@ async function uploadUnpublishedPhoto(
   console.warn("[meta-publish] url upload failed, retrying binary", url, urlErr);
 
   try {
-    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (RealtyzBot)" } });
+    const res = await safeFetch(url, { httpsOnly: true, timeoutMs: 15_000, headers: { "User-Agent": "Mozilla/5.0 (RealtyzBot)" } });
     if (!res.ok) return { error: `הורדת התמונה נכשלה (${res.status})` };
-    const blob = await res.blob();
-    const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+    const rawType = res.headers.get("content-type") ?? "";
+    if (rawType && !rawType.startsWith("image/")) { await res.body?.cancel(); return { error: urlErr || "הקובץ אינו תמונה" }; }
+    const bytes = await readCapped(res, 10 * 1024 * 1024);
+    const type = rawType.startsWith("image/") ? rawType.split(";")[0] : "image/jpeg";
+    const blob = new Blob([bytes as BlobPart], { type });
     const ext = type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg";
     const fd = new FormData();
     fd.set("published", "false");

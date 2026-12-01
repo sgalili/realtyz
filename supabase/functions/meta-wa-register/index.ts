@@ -17,7 +17,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { corsHeaders } from "../_shared/cors.ts";
-import { canAccessWorkspace } from "../_shared/authz.ts";
+import { canAccessWorkspace, isSuperAdmin } from "../_shared/authz.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const DEFAULT_API_VERSION = "v21.0";
@@ -151,11 +151,20 @@ Deno.serve(async (req) => {
     sharedCfg = ((shared as any)?.config as Cfg) ?? {};
   }
 
+  // When the caller has no access token of their own, the shared platform token is used.
+  // Then the target IDs are pinned to the platform's own number (never caller-chosen), and
+  // only a Super Admin may run actions that change Meta registration or subscriptions.
+  const usingSharedToken = !input.access_token && !cfg.access_token;
+  if (usingSharedToken && input.action !== "status" && !(await isSuperAdmin(userId, admin as any))) {
+    return json({ error: "forbidden" }, 403);
+  }
+  const callerWaba = usingSharedToken ? undefined : input.waba_id;
+  const callerPhoneId = usingSharedToken ? undefined : input.phone_number_id;
   const wabaId = String(
-    input.waba_id ?? cfg.waba_id ?? sharedCfg.waba_id ?? Deno.env.get("META_WABA_ID") ?? "",
+    callerWaba ?? cfg.waba_id ?? sharedCfg.waba_id ?? Deno.env.get("META_WABA_ID") ?? "",
   );
   let phoneNumberId = String(
-    input.phone_number_id ?? cfg.phone_number_id ?? sharedCfg.phone_number_id ??
+    callerPhoneId ?? cfg.phone_number_id ?? sharedCfg.phone_number_id ??
       Deno.env.get("META_WA_PHONE_NUMBER_ID") ?? "",
   ).trim();
 

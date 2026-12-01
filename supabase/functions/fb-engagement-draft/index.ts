@@ -59,13 +59,21 @@ Deno.serve(async (req) => {
     // voice always belongs to that owner — never to a hardcoded broker.
     let ownerId: string | null = null;
     try {
-      const { data: ownerRow } = await admin
-        .from('fb_engagement_settings')
-        .select('user_id')
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      ownerId = (ownerRow as any)?.user_id ?? null;
+      // Bind the voice to the comment's own post workspace — never a global "latest" settings row.
+      const { data: cRow } = await admin.from('fb_comments').select('post_id').eq('id', comment_id).maybeSingle();
+      const { data: pRow } = cRow?.post_id
+        ? await admin.from('fb_engagement_posts').select('workspace_owner_id').eq('id', cRow.post_id).maybeSingle()
+        : { data: null };
+      const postOwner = (pRow as any)?.workspace_owner_id ?? null;
+      if (postOwner) {
+        const { data: ownerRow } = await admin
+          .from('fb_engagement_settings')
+          .select('user_id')
+          .eq('user_id', postOwner)
+          .limit(1)
+          .maybeSingle();
+        ownerId = (ownerRow as any)?.user_id ?? postOwner;
+      }
     } catch (e) {
       console.warn('[fb-engagement-draft] owner lookup failed:', e instanceof Error ? e.message : e);
     }

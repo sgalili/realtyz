@@ -37,7 +37,14 @@ serve(async (req) => {
     // could rewrite any lead by guessing its ID. Clicks are still counted.
 
     // 4. Check if target_url is a WhatsApp link with pre-filled text
-    const targetUrl = link.target_url;
+    const targetUrl = String(link.target_url ?? "");
+    // Only redirect to trusted destinations (no open redirect).
+    let safeTarget = false;
+    try {
+      const t = new URL(targetUrl);
+      safeTarget = t.protocol === "https:" && /(^|\.)(wa\.me|whatsapp\.com|toraff\.co\.il|realtyz\.co\.il|kalpiz\.co\.il|omniai\.co\.il|yad2\.co\.il|madlan\.co\.il|facebook\.com|instagram\.com|lovable\.app)$/i.test(t.hostname);
+    } catch { safeTarget = false; }
+    if (!safeTarget) return new Response("Link not available", { status: 400 });
 
     // 5. Redirect
     return new Response(null, {

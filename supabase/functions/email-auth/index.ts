@@ -57,10 +57,14 @@ Deno.serve(async (req) => {
       const codeHash = await hashCode(email, code);
       const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60_000).toISOString();
 
+      // Per-request nonce: only the client that requested this code can attempt it,
+      // so third parties cannot burn another person's attempts.
+      const verificationId = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
       const { error: insertError } = await admin.from("email_login_otps").insert({
         email,
         code_hash: codeHash,
         expires_at: expiresAt,
+        request_nonce_hash: await hashCode(email, `nonce:${verificationId}`),
       });
       if (insertError) throw insertError;
 
@@ -94,16 +98,18 @@ Deno.serve(async (req) => {
         return json({ error: "שליחת קוד נכשלה" }, 502);
       }
 
-      return json({ success: true });
+      return json({ success: true, verification_id: verificationId });
     }
 
     if (action === "verify") {
       const code = String(body.code ?? "").replace(/\D/g, "");
       if (!/^\d{6}$/.test(code)) return json({ error: "קוד אימות לא תקין" }, 400);
+      const verificationId = String(body.verification_id ?? "");
+      if (!/^[0-9a-f]{64}$/.test(verificationId)) return json({ error: "הקוד פג או לא נמצא" }, 400);
 
       const { data: otpRow, error: otpError } = await admin
         .from("email_login_otps")
-        .select("id, code_hash, attempts, expires_at, consumed_at")
+        .select("id, code_hash, attempts, expires_at, consumed_at, request_nonce_hash")
         .eq("email", email)
         .is("consumed_at", null)
         .gt("expires_at", new Date().toISOString())
@@ -113,6 +119,9 @@ Deno.serve(async (req) => {
 
       if (otpError) throw otpError;
       if (!otpRow || otpRow.attempts >= MAX_ATTEMPTS) return json({ error: "הקוד פג או לא נמצא" }, 400);
+      if (!otpRow.request_nonce_hash || otpRow.request_nonce_hash !== await hashCode(email, `nonce:${verificationId}`)) {
+        return json({ error: "הקוד פג או לא נמצא" }, 400);
+      }
 
       // Lockout across all codes for this address in the last hour.
       const { data: recentRows } = await admin

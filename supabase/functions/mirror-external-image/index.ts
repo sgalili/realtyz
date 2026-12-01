@@ -1,6 +1,7 @@
 // Mirrors an external image URL into the workspace's media-library bucket and
 // creates a media_library row so downstream flows can rely on DB-hosted URLs.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { isPublicYad2Cache, isTrustedYad2Image } from './imageSource.ts';
 
@@ -49,19 +50,21 @@ Deno.serve(async (req) => {
 
     let origin = "";
     try { origin = new URL(url).origin; } catch { /* noop */ }
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
         Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
         ...(origin ? { Referer: origin + "/" } : {}),
       },
-      redirect: yad2Import || cachedYad2 ? "error" : "follow",
-      signal: AbortSignal.timeout(20_000),
-    });
+      maxRedirects: yad2Import || cachedYad2 ? 0 : 3,
+      timeoutMs: 20_000,
+    }).catch(() => null);
+    if (!res) return json({ ok: false, error: "blocked_url" }, 400);
     if (!res.ok) return json({ ok: false, error: `fetch_failed_${res.status}` }, 502);
     let ct = (res.headers.get("content-type") || "").toLowerCase();
-    const buf = new Uint8Array(await res.arrayBuffer());
+    const buf = await readCapped(res, 15 * 1024 * 1024).catch(() => null);
+    if (!buf) return json({ ok: false, error: "image_too_large" }, 413);
     if (buf.byteLength < 200) return json({ ok: false, error: "image_too_small" }, 415);
 
     // Magic-byte sniffing — some CDNs (facebook, etc.) return octet-stream / text.

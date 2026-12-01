@@ -1,6 +1,7 @@
 // Background worker: claims due autopilot queue jobs, dispatches via send-whatsapp,
 // records messages, and updates queue status. Triggered by pg_cron every minute.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { requireCaller } from "../_shared/authz.ts";
 import { buildTemplateComponents, isTemplateOrWindowError } from "../_shared/waTemplates.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
@@ -15,6 +16,8 @@ const BATCH_SIZE = 25;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const __caller = await requireCaller(req, ["service", "cron"]);
+  if (__caller instanceof Response) return __caller;
 
   const sb = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
   const workerId = `drain-${crypto.randomUUID().slice(0, 8)}`;

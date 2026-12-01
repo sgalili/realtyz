@@ -9,6 +9,7 @@
 // `listings` table so the page is never blank.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { canAccessWorkspace } from "../_shared/authz.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
@@ -270,11 +271,19 @@ Deno.serve(async (req) => {
     }
 
     // ── Fallback: local listings ──
-    const { data: rows } = await admin
+    // Scoped to the caller's verified workspace, never cross-tenant.
+    let wsOwner = user.id;
+    {
+      const { data: prof } = await admin.from("profiles").select("active_workspace_owner_id").eq("id", user.id).maybeSingle();
+      const active = (prof as any)?.active_workspace_owner_id as string | null;
+      if (active && active !== user.id && await canAccessWorkspace(user.id, active, admin as any)) wsOwner = active;
+    }
+    const { data: rows } = await userClient
       .from("listings")
       .select("id, property_title, description, asking_price, features, slug, source_metadata")
       .eq("is_published", true)
-      .limit(limit);
+      .eq("workspace_owner_id", wsOwner)
+      .limit(Math.min(Number(limit) || 24, 100));
 
     const mapped = (rows || []).map((row: any) => {
       const features = Array.isArray(row.features) ? row.features : [];

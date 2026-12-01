@@ -17,6 +17,8 @@
  * enrichment tooling. That path is fully decoupled from chat.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { greenWebhookToken } from "../_shared/greenApi.ts";
+import { safeEqual } from "../_shared/authz.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getStateInstance } from "../_shared/greenApi.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
@@ -78,6 +80,12 @@ Deno.serve(async (req) => {
   const type = String(payload?.typeWebhook ?? "");
   try {
     if (type === "stateInstanceChanged") {
+      // Only Green API, sending the per-instance webhook token, may trigger status refreshes.
+      const instanceId = String(payload?.instanceData?.idInstance ?? "");
+      const sent = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+      if (!instanceId || !sent || !safeEqual(sent, await greenWebhookToken(instanceId))) {
+        return json({ ok: false, error: "unauthorized" }, 401);
+      }
       const result = await handleStateChange(admin, payload);
       console.log("[greenapi-webhook] session status only", JSON.stringify(result));
       return json({ received: true, type, ...result });

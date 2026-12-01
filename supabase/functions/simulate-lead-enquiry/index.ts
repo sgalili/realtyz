@@ -43,7 +43,8 @@ Deno.serve(async (req) => {
       lead_name?: string;
     };
     const enquiry = (body.enquiry ?? "").toString().trim() || DEFAULT_SAMPLE_ENQUIRY;
-    const leadName = (body.lead_name ?? "מיכל").toString().trim().slice(0, 60) || "מיכל";
+    // Lead name is reduced to letters/spaces only so it cannot carry instructions into the system prompt.
+    const leadName = (body.lead_name ?? "מיכל").toString().replace(/[^\p{L}\s'\-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 30) || "מיכל";
 
     const persona = await loadAgentPersona(SUPABASE_URL, SUPABASE_ANON, authHeader);
     const personaPrompt = renderPersonaPrompt(persona);

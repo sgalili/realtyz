@@ -2,6 +2,7 @@
 // Knowledge Base + Media Library, distilling sales methodologies for the
 // workspace AI persona WITHOUT exposing the source URL to the model output.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 import { maskPii } from '../_shared/pii.ts';
 
 const corsHeaders = {
@@ -95,9 +96,9 @@ async function fetchYouTubeTranscript(videoId: string): Promise<string> {
 }
 
 async function fetchGenericPage(url: string): Promise<{ title: string; text: string }> {
-  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
+  const r = await safeFetch(url, { headers: { "user-agent": "Mozilla/5.0" }, timeoutMs: 15_000 });
   if (!r.ok) throw new Error(`fetch failed ${r.status}`);
-  const html = await r.text();
+  const html = new TextDecoder().decode(await readCapped(r, 3 * 1024 * 1024));
   const title =
     html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ?? url;
   const text = html

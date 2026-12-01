@@ -291,7 +291,7 @@ Deno.serve(async (req) => {
       // A callback request is identity capture, NOT a satisfactory conversation.
       const billing = await chargeLead(admin, listing.id, 1, refCode, leadId ?? null);
       // Always a success for the visitor.
-      return json({ success: true, lead_id: leadId });
+      return json({ success: true });
     }
 
     // ------------------------------------------------------------- rita
@@ -306,6 +306,27 @@ Deno.serve(async (req) => {
         .eq("access_token", token)
         .maybeSingle();
       if (!interest) return json({ error: "invalid token" }, 404);
+
+      // Bound paid AI usage per inquiry: at most 20 assistant turns per token,
+      // and no more than one turn every 3 seconds.
+      const threadKey = `public-board:${interest.listing_id}:${interest.id}`;
+      const { count: turns } = await admin
+        .from("interaction_activity_log")
+        .select("id", { count: "exact", head: true })
+        .eq("thread_key", threadKey)
+        .eq("action_type", "lead_gate_rita_turn");
+      if ((turns ?? 0) >= 20) return json({ reply: "תודה! נציג יחזור אליך בהקדם עם כל הפרטים.", unlocked: true, limited: true });
+      const { data: lastTurn } = await admin
+        .from("interaction_activity_log")
+        .select("created_at")
+        .eq("thread_key", threadKey)
+        .eq("action_type", "lead_gate_rita_turn")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (lastTurn?.created_at && Date.now() - new Date(String(lastTurn.created_at)).getTime() < 3000) {
+        return json({ error: "too_many_requests" }, 429);
+      }
 
       const now = new Date().toISOString();
       await admin

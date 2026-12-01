@@ -2073,7 +2073,8 @@ async function readMarketPool(
     if (Number.isFinite(minP) && minP > 0) q = q.gte("price", minP);
     const maxP = Number(body?.max_price);
     if (Number.isFinite(maxP) && maxP > 0) q = q.lte("price", maxP);
-    const text = String(body?.query ?? body?.q ?? "").trim();
+    // Strip PostgREST filter syntax so free text can never alter the filter expression.
+    const text = String(body?.query ?? body?.q ?? "").replace(/[,()*%\\:"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
     if (text) q = q.or(`title.ilike.%${text}%,address.ilike.%${text}%,description.ilike.%${text}%`);
     q = q.order("published_at", { ascending: false, nullsFirst: false });
   }

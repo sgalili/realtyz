@@ -150,7 +150,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: listing, error: lerr } = await admin
+    // The caller must be allowed to see this listing under normal access rules.
+    const { data: visible } = await userClient.from("listings").select("id").eq("id", property_id).maybeSingle();
+    const { data: listing, error: lerr } = !visible ? { data: null, error: null as { message: string } | null } : await admin
       .from("listings")
       .select("id,user_id,property_title,city,neighborhood,address,rooms,asking_price,deal_type,status")
       .eq("id", property_id)
@@ -172,6 +174,7 @@ Deno.serve(async (req) => {
       .from("short_urls")
       .select("slug")
       .eq("property_id", property_id)
+      .eq("created_by", userId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();

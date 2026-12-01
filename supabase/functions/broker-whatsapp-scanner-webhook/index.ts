@@ -21,7 +21,7 @@ Deno.serve(async req=>{
     const widDigits=payload.instanceData.wid.replace(/\D/g,'');
     // Green may send wid with a different suffix; compare the line's digits, and log any mismatch instead of failing silently.
     if(String(payload.instanceData.idInstance)!==credentials.instance||settings?.instance_id!==credentials.instance||!settings?.scanner_phone||(widDigits!==''&&widDigits!==String(settings.scanner_phone).replace(/\D/g,''))){
-      console.error('[broker-wa-scanner-webhook] wrong_scanner_instance',{payload_instance:String(payload.instanceData.idInstance),expected_instance:credentials.instance,saved_instance:settings?.instance_id??null,wid:payload.instanceData.wid,saved_phone:settings?.scanner_phone??null,type:payload.typeWebhook});
+      console.error('[broker-wa-scanner-webhook] wrong_scanner_instance',{payload_instance:String(payload.instanceData.idInstance),expected_instance:credentials.instance,saved_instance:settings?.instance_id??null,has_wid:Boolean(payload.instanceData.wid),saved_phone_set:Boolean(settings?.scanner_phone),type:payload.typeWebhook});
       return json({error:'wrong_scanner_instance'},403);
     }
     if(payload.typeWebhook==='stateInstanceChanged') {

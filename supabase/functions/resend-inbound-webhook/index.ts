@@ -37,7 +37,7 @@ async function forwardJoinMail(from: string, subject: string, text: string, html
   const r = await fetch("https://connector-gateway.lovable.dev/resend/emails", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, "X-Connection-Api-Key": RESEND_API_KEY },
-    body: JSON.stringify({ from: `TORAFF <${JOIN_MAILBOX}>`, to: [FORWARD_TO], reply_to: from, subject: `Fwd: ${subject || "(ללא נושא)"} — ${from}`, ...(html ? { html } : { text: text || "(הודעה ריקה)" }) }),
+    body: JSON.stringify({ from: `TORAFF <${JOIN_MAILBOX}>`, to: [FORWARD_TO], reply_to: from, subject: `Fwd: ${(subject || "(ללא נושא)").replace(/[\r\n]+/g, " ").slice(0, 200)} — ${from.replace(/[\r\n]+/g, " ").slice(0, 200)}`, text: (text || (html ? stripHtml(html) : "") || "(הודעה ריקה)").slice(0, 100_000) }),
   });
   if (!r.ok) console.error("[resend-inbound] forward failed", r.status, await r.text());
 }

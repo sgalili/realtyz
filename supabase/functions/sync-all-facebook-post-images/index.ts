@@ -196,7 +196,10 @@ Deno.serve(async (req) => {
       .eq("is_archived", false)
       .order("created_at", { ascending: false })
       .limit(limit);
-    if (asText(body?.user_id)) query = query.eq("user_id", asText(body.user_id));
+    if (__caller.kind === "user") {
+      // Signed-in callers are always bound to one verified workspace (theirs, or the scope-checked user_id).
+      query = query.eq("workspace_owner_id", ownerId ?? __caller.userId);
+    } else if (asText(body?.user_id)) query = query.eq("user_id", asText(body.user_id));
     const { data: rows, error } = await query;
     if (error) return json({ error: error.message }, 500);
 

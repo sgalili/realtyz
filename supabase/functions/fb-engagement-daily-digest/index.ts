@@ -1,6 +1,7 @@
 // Daily 18:00 Asia/Jerusalem digest of FB engagement activity.
 // Logs a one-line summary into audit_logs so the broker has a daily checkpoint.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { requireCaller } from "../_shared/authz.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -10,6 +11,8 @@ const corsHeaders = {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const __caller = await requireCaller(req, ["service", "cron"]);
+  if (__caller instanceof Response) return __caller;
   try {
     const URL_ = Deno.env.get('SUPABASE_URL')!;
     const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;

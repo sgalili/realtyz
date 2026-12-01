@@ -1,4 +1,7 @@
 import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
+import { safeFetch, readCapped, assertPublicUrl } from "../_shared/safeFetch.ts";
+
+const SOCIAL_POST_HOSTS = /(^|\.)(facebook\.com|fb\.com|fb\.watch|instagram\.com|linkedin\.com|x\.com|twitter\.com|tiktok\.com|youtube\.com|youtu\.be|threads\.net)$/i;
 // Resolves an og:image (or first inline photo) for a Facebook / social post URL
 // using Firecrawl, then permanently caches:
 //   1. The image URL into campaign_logs.provider_response.media_urls
@@ -118,10 +121,11 @@ async function firecrawlScrape(url: string): Promise<{ ogImage: string | null; i
 
 async function mirrorToStorage(imageUrl: string, key: string): Promise<string | null> {
   try {
-    const r = await fetch(imageUrl);
+    const r = await safeFetch(imageUrl, { httpsOnly: true, timeoutMs: 15_000 });
     if (!r.ok) return null;
     const ct = r.headers.get("content-type") || "image/jpeg";
-    const buf = new Uint8Array(await r.arrayBuffer());
+    if (!ct.startsWith("image/")) { await r.body?.cancel(); return null; }
+    const buf = await readCapped(r, 10 * 1024 * 1024);
     const ext = ct.includes("png") ? "png" : ct.includes("webp") ? "webp" : "jpg";
     const path = `${key}.${ext}`;
     const { error } = await admin.storage.from(BUCKET).upload(path, buf, {
@@ -166,6 +170,17 @@ Deno.serve(async (req) => {
 
     if (!postUrl || typeof postUrl !== "string") {
       return new Response(JSON.stringify({ error: "post_url required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Only published social-network post URLs may be scraped.
+    try {
+      const u = await assertPublicUrl(postUrl, { httpsOnly: true });
+      if (!SOCIAL_POST_HOSTS.test(u.hostname)) throw new Error("host");
+    } catch {
+      return new Response(JSON.stringify({ error: "unsupported_post_url" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

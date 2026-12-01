@@ -153,3 +153,11 @@ export async function sendGreenApiFileByUrl(
     };
   }
 }
+
+/** Per-instance secret Green API sends back as `Authorization: Bearer <token>` on webhooks. */
+export async function greenWebhookToken(instanceId: string): Promise<string> {
+  const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`greenapi-webhook:${instanceId}`));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
+}

@@ -13,6 +13,7 @@
  * Returns: { document_id, sign_token, pdf_path, sign_url }
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 import { z } from "https://esm.sh/zod@3.25.76";
 import {
   buildBrokerageAgreementPdf,
@@ -89,12 +90,12 @@ function cleanLicense(raw: string | null | undefined): string {
 async function fetchLogo(url: string | null | undefined) {
   if (!url || !/^https:\/\//i.test(url)) return null;
   try {
-    const res = await fetch(url);
+    const res = await safeFetch(url, { httpsOnly: true, timeoutMs: 10_000 });
     if (!res.ok) return null;
     const type = (res.headers.get("content-type") || "").toLowerCase();
     const format = type.includes("jpeg") || type.includes("jpg") ? "JPEG" : type.includes("png") ? "PNG" : null;
-    if (!format) return null;
-    const data = new Uint8Array(await res.arrayBuffer());
+    if (!format) { await res.body?.cancel(); return null; }
+    const data = await readCapped(res, 2_000_000);
     if (data.byteLength > 2_000_000) return null;
     return { data, format } as { data: Uint8Array; format: "PNG" | "JPEG" };
   } catch {

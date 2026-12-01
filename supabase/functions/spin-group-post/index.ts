@@ -9,6 +9,7 @@
 // client-side via ensureCanonicalFooter() so this endpoint stays focused.
 
 import { removeTelephoneEmojis } from '../_shared/postGeneration.ts';
+import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,6 +39,10 @@ function stripCanonicalFooter(text: string): string {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const __caller = await requireCaller(req, ["service", "user"]);
+  if (__caller instanceof Response) return __caller;
+  const __scope = await enforceRequestScope(req, __caller);
+  if (__scope) return __scope;
   try {
     if (!LOVABLE_API_KEY) return json({ error: "LOVABLE_API_KEY not configured" }, 500);
 

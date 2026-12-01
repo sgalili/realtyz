@@ -154,7 +154,8 @@ serve(async (req) => {
     // A direct phone number must belong to a lead the caller can access (RLS) or to the caller.
     if (phone_number) {
       const tail = phone_number.replace(/\D/g, "").slice(-9);
-      if (tail.length !== 9) {
+      // Direct numbers must be valid Israeli mobiles; foreign numbers are never accepted.
+      if (tail.length !== 9 || !toLocalIL(phone_number)) {
         return new Response(JSON.stringify({ error: "invalid_phone_number" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       const { data: me } = await admin.from("profiles").select("phone").eq("id", userData.user.id).maybeSingle();
@@ -297,7 +298,7 @@ serve(async (req) => {
     // not parked in the human approval queue.
     if (channel === "whatsapp") {
       const destinationPhone = phone_number || voter?.phone_number || "";
-      const intl = toIntlIL(destinationPhone) ?? (destinationPhone.replace(/\D/g, "") || null);
+      const intl = toIntlIL(destinationPhone) ?? (phone_number ? null : (destinationPhone.replace(/\D/g, "") || null));
       if (!intl) {
         return new Response(JSON.stringify({ error: "אין מספר טלפון תקין לשליחה" }), {
           status: 400,

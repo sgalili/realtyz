@@ -13,6 +13,9 @@ serve(async (req) => {
 
   try {
     const { candidate, election_type, tone, mandate_target, months_to_election, hot_list_count, cold_list_count } = await req.json();
+    // Tone is chosen from a fixed list; free text never reaches the system prompt.
+    const TONES: Record<string, string> = { formal: "רשמי", friendly: "ידידותי", professional: "מקצועי", sharp: "חד", warm: "חם", "רשמי": "רשמי", "ידידותי": "ידידותי", "מקצועי": "מקצועי", "חד": "חד", "חם": "חם" };
+    const safeTone = TONES[String(tone ?? "").trim()] ?? "מקצועי";
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
@@ -32,7 +35,7 @@ serve(async (req) => {
   "risks": ["2-3 סיכונים עיקריים שצריך לנטר"],
   "signature_message": "הודעת חתימה אישית של 2-3 משפטים שתישלח לבוחרים חמים"
 }
-טון: ${tone}. אל תוסיף markdown או backticks - רק JSON.`;
+טון: ${safeTone}. אל תוסיף markdown או backticks - רק JSON.`;
 
     const userPrompt = `מתעניין/חברה: ${candidate}
 סוג בחירות: ${election_type}

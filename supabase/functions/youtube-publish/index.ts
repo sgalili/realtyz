@@ -1,4 +1,5 @@
 import { canAccessWorkspace } from "../_shared/authz.ts";
+import { safeFetch, readCapped } from '../_shared/safeFetch.ts';
 // supabase/functions/youtube-publish/index.ts
 //
 // Dedicated YouTube publishing route. YouTube NEVER goes through the Meta /
@@ -213,12 +214,17 @@ Deno.serve(async (req) => {
     }
 
     // ── Fetch the video asset ─────────────────────────────────────────────
-    const assetRes = await fetch(videoUrl);
+    // Only videos stored in this project's own file storage may be uploaded.
+    const storagePrefix = `${(Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '')}/storage/v1/object/`;
+    if (!storagePrefix.startsWith('https://') || !videoUrl.startsWith(storagePrefix)) {
+      return json({ success: false, error: 'ניתן לפרסם רק קובץ וידאו שהועלה למערכת.', code: 'untrusted_video_url' });
+    }
+    const assetRes = await safeFetch(videoUrl, { httpsOnly: true, maxRedirects: 0, timeoutMs: 120_000 });
     if (!assetRes.ok) {
       return json({ success: false, error: `לא ניתן להוריד את קובץ הווידאו (${assetRes.status}).` });
     }
     const contentType = assetRes.headers.get('content-type') || 'video/mp4';
-    const bytes = new Uint8Array(await assetRes.arrayBuffer());
+    const bytes = (await readCapped(assetRes, 512 * 1024 * 1024)) as Uint8Array<ArrayBuffer>;
     if (bytes.byteLength === 0) {
       return json({ success: false, error: 'קובץ הווידאו ריק.' });
     }

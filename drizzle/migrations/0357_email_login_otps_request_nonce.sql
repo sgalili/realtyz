@@ -1,0 +1,1 @@
+ALTER TABLE public.email_login_otps ADD COLUMN IF NOT EXISTS request_nonce_hash text;

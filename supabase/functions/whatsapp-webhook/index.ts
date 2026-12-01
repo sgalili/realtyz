@@ -1971,7 +1971,7 @@ Deno.serve(async (req) => {
       const resolved = await resolveWaSenderRole(admin as any, senderPhone);
       senderRoleInfo = resolved.isStaff ? resolved : null;
       console.log("[ROLE] inbound sender role", JSON.stringify({
-        phone: senderPhone,
+        phone_tail: String(senderPhone ?? "").replace(/\D/g, "").slice(-3),
         role: resolved.label,
         reason: resolved.reason,
         user_id: resolved.userId,

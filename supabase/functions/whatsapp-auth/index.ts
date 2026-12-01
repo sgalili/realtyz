@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
+import { requireCaller, isSuperAdmin } from "../_shared/authz.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 import { sendSms019 } from "../_shared/sms019.ts";
 import { verifiedPhoneSession } from "../_shared/phoneSession.ts";
@@ -595,6 +596,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "provision_template") {
+      // Template provisioning is an internal/admin operation only.
+      const caller = await requireCaller(req, ["service", "cron", "user"]);
+      if (caller instanceof Response) return caller;
+      if (caller.kind === "user" && !(await isSuperAdmin(caller.userId))) return json({ error: "forbidden" }, 403);
       const provisioned = await ensureOtpTemplate(admin);
       return json({ ...provisioned }, provisioned.ok ? 200 : 200);
     }
