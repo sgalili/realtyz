@@ -43,6 +43,8 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   const demo = false;
   const [feedback, setFeedback] = useState('');
   const requestId = useRef(crypto.randomUUID());
+  // Only an explicit refresh asks the server for a live Meta re-check; the known approved template opens ready.
+  const forceRefresh = useRef(false);
   const qc = useQueryClient();
   const validation = '';
   const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id);
@@ -50,7 +52,7 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   // Fixed wording only; the server picks the variant from the recipient's saved gender.
   const state = useQuery({ queryKey: ['official-broker-template', broker.id, outreach], enabled: open, retry: 1, retryDelay: 1500, staleTime: 0, refetchInterval: query => ['PENDING', 'NOT_REGISTERED'].includes(String((query.state.data as { status?: string } | undefined)?.status)) ? 20000 : false, refetchOnWindowFocus: true,
     // A hung status call must end in a retryable error, never an endless "checking" state.
-    queryFn: () => Promise.race([invoke({ action: 'status', broker_id: broker.id, ...(outreach?{outreach:true}:{}) }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('בדיקת אישור Meta לא הסתיימה בזמן. לחצו על רענון.')), 25000))]) });
+    queryFn: () => { const refresh = forceRefresh.current; forceRefresh.current = false; return Promise.race([invoke({ action: 'status', broker_id: broker.id, ...(outreach?{outreach:true}:{}), ...(refresh?{refresh:true}:{}) }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('בדיקת אישור Meta לא הסתיימה בזמן. לחצו על רענון.')), 25000))]); } });
   // Only the fixed short opt-in template is ever previewed; no legacy long text fallback.
   const text: string = String(state.data?.text ?? FIRST_CONTACT_PREVIEW).replace('{{1}}', '{brokerName}').replace('{{2}}', 'יד2');
   const demoLink: string = state.data?.demo_link ?? publicUrl('/demo');
@@ -78,7 +80,7 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
       {onboarding.isError && <p role="alert" className="text-destructive">לא ניתן לקרוא את שלב ההצטרפות</p>}
       <Label>תצוגת ההודעה לנמען</Label>
       <p className="whitespace-pre-wrap break-words border-s-2 border-border ps-3 text-sm leading-6">{renderBrokerInvitation(text, { brokerName: (broker.recipient_name || broker.full_name || '').trim().split(/\s+/)[0] || 'מתווך', authLink: previewLink }).split(previewLink).map((part, index, parts) => <span key={index}>{part}{index < parts.length - 1 && <a href={previewLink} target="_blank" rel="noopener noreferrer" className="break-all text-primary underline">{previewLink}</a>}</span>)}</p>
-      <div className="flex justify-between items-center gap-2"><span role="status" className="text-sm text-muted-foreground">{state.isPending || (state.isFetching && !status) ? 'בודק אישור Meta…' : state.isError && !status ? 'בדיקת Meta נכשלה' : <span className={status === 'APPROVED' ? 'font-medium text-success' : status === 'REJECTED' || status === 'DISABLED' ? 'font-medium text-destructive' : 'text-muted-foreground'}>{labels[status] || status}{state.isFetching ? ' · מרענן…' : ''}</span>}</span><Button size="icon" variant="ghost" aria-label="רענון אישור Meta" disabled={!!validation || mutation.isPending} onClick={() => void state.refetch({ cancelRefetch: true })}><RefreshCw className={`h-4 w-4 ${state.isFetching ? 'animate-spin' : ''}`} /></Button></div>
+      <div className="flex justify-between items-center gap-2"><span role="status" className="text-sm text-muted-foreground">{state.isPending || (state.isFetching && !status) ? 'בודק אישור Meta…' : state.isError && !status ? 'בדיקת Meta נכשלה' : <span className={status === 'APPROVED' ? 'font-medium text-success' : status === 'REJECTED' || status === 'DISABLED' ? 'font-medium text-destructive' : 'text-muted-foreground'}>{labels[status] || status}{state.isFetching ? ' · מרענן…' : ''}</span>}</span><Button size="icon" variant="ghost" aria-label="רענון אישור Meta" disabled={!!validation || mutation.isPending} onClick={() => { forceRefresh.current = true; void state.refetch({ cancelRefetch: true }); }}><RefreshCw className={`h-4 w-4 ${state.isFetching ? 'animate-spin' : ''}`} /></Button></div>
       <p role="note" className="text-sm font-medium">עלות שליחה לנמען חדש ללא היסטוריה: {waPrice ? `${agorotToCredits(waPrice.price_agorot).toLocaleString('he-IL')} קרדיטים להודעה` : pricing.isLoading ? 'טוען…' : 'לא הוגדרה'}</p>
       {state.error && !state.isFetching && <p role="alert" className="break-words text-sm text-destructive">{state.error.message}</p>}
       {!whatsappEligibility.isLoading && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">שליחת הזמנה ב־WhatsApp אפשרית רק לאחר שמירת מספר וואטסאפ אישי. לא נעשה שימוש בטלפון איש הקשר או בטלפון הכניסה.</p>}

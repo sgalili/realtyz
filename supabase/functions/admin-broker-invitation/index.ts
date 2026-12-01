@@ -15,8 +15,10 @@ const schema = z.object({
   demo: z.boolean().optional(),
   attachment_id: z.string().uuid().nullable().optional(),
   use_discovered_whatsapp: z.boolean().default(false),
+  refresh: z.boolean().optional(),
   outreach: z.boolean().default(false),
 }).strict();
+const KNOWN_APPROVED_TEMPLATES = new Set(['toraff_broker_onboarding_b3132c8cf46f386d']);
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 Deno.serve(async req => {
@@ -133,7 +135,9 @@ Deno.serve(async req => {
       if (data.error) throw new Error(`[${res.status}]: ${raw}`);
       return data;
     };
-    const live = await call(`${cfg.waba_id}/message_templates?name=${name}&fields=name,status,language,components&limit=100`);
+    // Known approved templates are content-addressed (same name = same wording), so open/send skip the live Meta lookup unless refresh is requested.
+    const knownApproved = KNOWN_APPROVED_TEMPLATES.has(name) && !input.refresh && input.action !== 'register' && input.action !== 'save_text';
+    const live = knownApproved ? { data: [{ name, language: BROKER_TEMPLATE_LANGUAGE, status: 'APPROVED', components: [{ type: 'BODY', text: body }] }] } : await call(`${cfg.waba_id}/message_templates?name=${name}&fields=name,status,language,components&limit=100`);
     let template = live.data?.find((t: { name: string; language: string }) => t.name === name && t.language === BROKER_TEMPLATE_LANGUAGE);
     if (template && template.components?.find((c: { type: string }) => c.type === 'BODY')?.text !== body) return json({ error: 'נוסח Meta אינו תואם לתצוגה. יש לרענן לפני שליחה.' }, 409);
     if ((input.action === 'register' || input.action === 'save_text') && !template) {
