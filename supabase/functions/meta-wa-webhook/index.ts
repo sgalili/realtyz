@@ -194,40 +194,7 @@ Deno.serve(async (req) => {
                 console.error('[meta-wa-webhook] sender_missing', { message_id: String(m?.id ?? ''), phone_number_id: phoneNumberId });
                 continue;
               }
-              // Saved invitations and exact personal WhatsApp identity only; no role grants.
               const replyText=String(m?.text?.body??m?.button?.text??m?.interactive?.button_reply?.title??'');
-              if(replyText&&!hasPropertyIdentity(replyText)){
-                const {data:journeyContacts,error:contactError}=await admin.from('broker_whatsapp_contacts').select('broker_id').eq('whatsapp_phone',from).limit(2);
-                if(contactError)throw contactError;
-                if(journeyContacts?.length===1){
-                  const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:from,_message:String(m?.id??'')});
-                  if(prepareError)throw prepareError;
-                  const {data:journey,error:journeyError}=await admin.from('broker_outreach_journeys').select('broker_id,voice_status,first_otp_login_at').eq('broker_id',journeyContacts[0].broker_id).eq('outreach_channel','whatsapp').eq('enabled',true).not('outreach_message_id','is',null).is('opted_out_at',null).maybeSingle();
-                  if(journeyError)throw journeyError;
-                  if(journey&&(!!journey.first_otp_login_at||['not_requested','pending'].includes(journey.voice_status)||outreachReply(replyText)!=='unknown'||acceptsInvitedBrokerCall(replyText,['accepted','sent','delivered','read'].includes(journey.voice_status)))){
-                    const work=fetch(`${Deno.env.get('BROKER_OUTREACH_APP_URL')??'https://toraff.co.il'}/api/public/broker-outreach/reply`,{method:'POST',headers:{Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:JSON.stringify({phone:from,messageId:String(m?.id??''),replyTo:brokerReplyContext(replyText,m?.context?.id??null),text:replyText}),signal:AbortSignal.timeout(50000)}).then(async response=>{const body=await response.text().catch(()=>'');if(!response.ok)throw new Error(`outreach_reply_http_${response.status}: ${body.slice(0,300)}`);if(/"handled"\s*:\s*false/.test(body))throw new Error('outreach_reply_not_handled');}).catch(async error=>{
-                      const reason=String(error);const messageId=String(m?.id??crypto.randomUUID());
-                      console.error('[broker-outreach-handoff] failed',{reason,message_id:messageId,phone_last4:from.slice(-4)});
-                      const {error:saveError}=await admin.from('broker_outreach_events').insert({broker_id:journey.broker_id,workspace_owner_id:journey.broker_id,event_key:`reply-handoff-failure:${messageId}`,kind:'reply_handoff_failed',detail:{reason,message_id:m?.id??null}});
-                      if(saveError)console.error('[broker-outreach-handoff]',saveError.message);
-                      // Never leave the broker silent; shares the site's ack key so a reply it already sent is not duplicated.
-                      try{
-                        const {data:prof}=await admin.from('profiles').select('gender').eq('id',journey.broker_id).maybeSingle();
-                        const message=invitedBrokerFallbackText(prof?.gender);
-                        await orderedRitaSend(admin,{flow:`broker-ack:${messageId}`,step:'text',phone:from,owner:journey.broker_id,payload:{phone_number:from,message,force_official:true,visitor_reply_message_id:messageId,...(phoneNumberId?{official_phone_number_id:phoneNumberId}:{})}},async payload=>{
-                          const r=await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${serviceRoleKey}`},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
-                          const raw=await r.text();if(!r.ok)throw new Error(`WhatsApp rejected (${r.status}): ${raw.slice(0,300)}`);
-                          const result=JSON.parse(raw);if(!result.success||!result.message_id)throw new Error(result.error??'missing_message_id');return result.message_id;
-                        });
-                        await admin.from('broker_outreach_events').insert({broker_id:journey.broker_id,workspace_owner_id:journey.broker_id,event_key:`reply-fallback-sent:${messageId}`,kind:'reply_fallback_sent',detail:{reason,message_id:messageId}});
-                      }catch(fallbackError){console.error('[broker-outreach-handoff] fallback failed',{reason:String(fallbackError),message_id:messageId});}
-                    });
-                    EdgeRuntime.waitUntil(work);
-                    continue;
-                  }
-                }
-              }
-
               // Admin rehearsal uses the existing verified handoff, never creates broker records.
               if(replyText&&!hasPropertyIdentity(replyText)){
                 const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(10);
@@ -266,6 +233,40 @@ Deno.serve(async (req) => {
                       if(!response.ok)return fallback(`simulation_reply_http_${response.status}: ${body.slice(0,300)}`);
                       if(/"handled"\s*:\s*false/.test(body))return fallback('simulation_not_handled');
                     }).catch(error=>fallback(String(error)));
+                    EdgeRuntime.waitUntil(work);
+                    continue;
+                  }
+                }
+              }
+
+              // Super Admin rehearsal runs first so an admin's own broker journey or account never hijacks it.
+              // Saved invitations and exact personal WhatsApp identity only; no role grants.
+              if(replyText&&!hasPropertyIdentity(replyText)){
+                const {data:journeyContacts,error:contactError}=await admin.from('broker_whatsapp_contacts').select('broker_id').eq('whatsapp_phone',from).limit(2);
+                if(contactError)throw contactError;
+                if(journeyContacts?.length===1){
+                  const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:from,_message:String(m?.id??'')});
+                  if(prepareError)throw prepareError;
+                  const {data:journey,error:journeyError}=await admin.from('broker_outreach_journeys').select('broker_id,voice_status,first_otp_login_at').eq('broker_id',journeyContacts[0].broker_id).eq('outreach_channel','whatsapp').eq('enabled',true).not('outreach_message_id','is',null).is('opted_out_at',null).maybeSingle();
+                  if(journeyError)throw journeyError;
+                  if(journey&&(!!journey.first_otp_login_at||['not_requested','pending'].includes(journey.voice_status)||outreachReply(replyText)!=='unknown'||acceptsInvitedBrokerCall(replyText,['accepted','sent','delivered','read'].includes(journey.voice_status)))){
+                    const work=fetch(`${Deno.env.get('BROKER_OUTREACH_APP_URL')??'https://toraff.co.il'}/api/public/broker-outreach/reply`,{method:'POST',headers:{Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:JSON.stringify({phone:from,messageId:String(m?.id??''),replyTo:brokerReplyContext(replyText,m?.context?.id??null),text:replyText}),signal:AbortSignal.timeout(50000)}).then(async response=>{const body=await response.text().catch(()=>'');if(!response.ok)throw new Error(`outreach_reply_http_${response.status}: ${body.slice(0,300)}`);if(/"handled"\s*:\s*false/.test(body))throw new Error('outreach_reply_not_handled');}).catch(async error=>{
+                      const reason=String(error);const messageId=String(m?.id??crypto.randomUUID());
+                      console.error('[broker-outreach-handoff] failed',{reason,message_id:messageId,phone_last4:from.slice(-4)});
+                      const {error:saveError}=await admin.from('broker_outreach_events').insert({broker_id:journey.broker_id,workspace_owner_id:journey.broker_id,event_key:`reply-handoff-failure:${messageId}`,kind:'reply_handoff_failed',detail:{reason,message_id:m?.id??null}});
+                      if(saveError)console.error('[broker-outreach-handoff]',saveError.message);
+                      // Never leave the broker silent; shares the site's ack key so a reply it already sent is not duplicated.
+                      try{
+                        const {data:prof}=await admin.from('profiles').select('gender').eq('id',journey.broker_id).maybeSingle();
+                        const message=invitedBrokerFallbackText(prof?.gender);
+                        await orderedRitaSend(admin,{flow:`broker-ack:${messageId}`,step:'text',phone:from,owner:journey.broker_id,payload:{phone_number:from,message,force_official:true,visitor_reply_message_id:messageId,...(phoneNumberId?{official_phone_number_id:phoneNumberId}:{})}},async payload=>{
+                          const r=await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${serviceRoleKey}`},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+                          const raw=await r.text();if(!r.ok)throw new Error(`WhatsApp rejected (${r.status}): ${raw.slice(0,300)}`);
+                          const result=JSON.parse(raw);if(!result.success||!result.message_id)throw new Error(result.error??'missing_message_id');return result.message_id;
+                        });
+                        await admin.from('broker_outreach_events').insert({broker_id:journey.broker_id,workspace_owner_id:journey.broker_id,event_key:`reply-fallback-sent:${messageId}`,kind:'reply_fallback_sent',detail:{reason,message_id:messageId}});
+                      }catch(fallbackError){console.error('[broker-outreach-handoff] fallback failed',{reason:String(fallbackError),message_id:messageId});}
+                    });
                     EdgeRuntime.waitUntil(work);
                     continue;
                   }
