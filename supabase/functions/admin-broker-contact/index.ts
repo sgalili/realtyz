@@ -44,11 +44,12 @@ Deno.serve(async req => {
     const tried = new Set((attempted ?? []).map(r => r.broker_id));
     const todo = missing.filter(id => !tried.has(id)).slice(0, input.limit ?? 20);
     let updated = 0, none = 0, failed = 0;
-    await Promise.all(todo.map(async id => {
+    await Promise.race([Promise.all(todo.map(async id => {
       const phone = (contacts ?? []).find(c => c.broker_id === id)?.whatsapp_phone?.replace(/\D/g, '');
       if (!phone) return;
       try {
-        const res = await scannerGreen('getAvatar', { chatId: `${phone}@c.us` });
+        // A hung provider call must never hold the request open past the gateway idle limit.
+        const res = await Promise.race([scannerGreen('getAvatar', { chatId: `${phone}@c.us` }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('avatar_timeout')), 15000))]);
         const url = typeof res?.urlAvatar === 'string' && /^https:\/\//.test(res.urlAvatar) ? res.urlAvatar : null;
         if (!url) { none++; await admin.from('broker_wa_avatar_attempts').upsert({ broker_id: id, outcome: 'none' }); return; }
         const img = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: 'follow' });
@@ -68,7 +69,7 @@ Deno.serve(async req => {
         failed++;
         console.error('wa_avatar_failed', id, e instanceof Error ? e.message : 'unknown');
       }
-    }));
+    })), new Promise(resolve => setTimeout(resolve, 40000))]);
     return json({ ok: true, updated, none, failed, remaining: Math.max(0, missing.length - tried.size - updated - none) });
   }
 
