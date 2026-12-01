@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BrokerScannerPanel } from './BrokerScannerPanel';
 vi.mock('@/hooks/useSuperAdminGate',()=>({useSuperAdminGate:()=>({enabled:true,uid:'admin'})}));
+vi.mock('./BrokerInviteBatchMenu',()=>({BrokerInviteBatchMenu:()=>null}));
 vi.mock('./BulkBrokerWhatsAppScan',()=>({BulkBrokerWhatsAppScan:()=>null}));
 vi.mock('./BulkBrokerRegistryRecheck',()=>({BulkBrokerRegistryRecheck:()=>null}));
 vi.mock('./BrokerGenderSort',()=>({BrokerGenderSort:()=>null}));

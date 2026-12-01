@@ -17,6 +17,7 @@ import type { DiscoveryRowState, DiscoverySortMode } from '@/lib/brokerDiscovery
 import { scannerDelayReason, scannerFailureReason, scannerWorkerState, workerStateLabels } from '@/lib/brokerScannerState';
 import { BrokerGenderSort } from './BrokerGenderSort';
 import { ManualPendingOffice } from './ManualPendingOffice';
+import { BrokerInviteBatchMenu } from './BrokerInviteBatchMenu';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { PendingBrokerFilterIcon } from './PendingBrokerFilterIcon';
 import { pendingBrokerOptions, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
@@ -86,6 +87,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   return <section dir="rtl" className="space-y-2 rounded-md bg-muted/40 p-2" aria-label="קו סריקת WhatsApp ייעודי">
     <div className="flex flex-nowrap items-center gap-1 overflow-x-auto text-sm">
       <ManualPendingOffice />
+      <BrokerInviteBatchMenu />
       <BrokerGenderSort pendingCount={pendingGender} />
       <div className="ms-auto flex shrink-0 items-center gap-1">
         <span className="inline-flex items-center gap-2 [&>button:first-child]:h-8 [&>button:first-child]:w-7"><BulkBrokerWhatsAppScan openSignal={discoverySignal} /><button type="button" className="shrink-0 tabular-nums text-xs text-muted-foreground hover:text-foreground" dir="ltr" aria-expanded={open} aria-label={`וואטסאפ שהושלמו מתוך התור, ${open ? 'כיווץ' : 'הרחבה'}`} title="וואטסאפ שהושלמו מתוך התור. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{status.data?.overview?.done ?? 0}/{status.data?.overview?.total ?? 0}</button></span>

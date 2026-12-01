@@ -4,15 +4,14 @@ import { useAuth } from '@/hooks/useAuth';
 import { hydrateSessionQueries, persistSessionQueries } from '@/lib/sessionQueryCache';
 
 // Re-entry renders the last snapshot at once; mounted queries refresh it in the background.
-const CACHED_KEYS = ['broker-contact-queue', 'broker-contact-history', 'broker-import-history', 'broker-email-states', 'admin-broker-import-jobs', 'admin-account-notes', 'admin-import-broker-counts', 'broker-gender-remaining', 'invitation-attachments', 'admin-broker-upgrade-requests', 'marketing-contacts', 'admin-import-last-completed', 'broker-wa-scanner', 'broker-whatsapp-batch', 'broker-whatsapp-bulk-targets', 'broker-whatsapp-selection'] as const;
+const CACHED_KEYS = ['broker-contact-queue', 'broker-contact-history', 'broker-import-history', 'broker-email-states', 'admin-broker-import-jobs', 'admin-account-notes', 'admin-import-broker-counts', 'broker-gender-remaining', 'invitation-attachments', 'admin-broker-upgrade-requests', 'marketing-contacts', 'admin-import-last-completed', 'broker-wa-scanner', 'broker-whatsapp-batch', 'broker-whatsapp-bulk-targets', 'broker-whatsapp-selection', 'broker-sent-brokers', 'broker-invite-queue'] as const;
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useSearchParams } from '@/lib/router-compat';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { adminHistoryFromParams, saveSuperAdminViewState, type AdminHistoryTab } from '@/lib/superAdminViewState';
 import { useAdminImportJobs } from '@/hooks/useAdminImportJobs';
 import { BrokerBatchImportCard } from './BrokerBatchImportCard';
-import { BrokerContactQueueCard, usePendingInvitations, useImportHistoryRows, useSendHistoryRows } from './BrokerContactQueueCard';
-import { threadInvitationHistory } from '@/lib/invitationHistory';
+import { BrokerContactQueueCard, usePendingInvitations, useImportHistoryRows, useSentBrokers } from './BrokerContactQueueCard';
 import { emptyImportSearch } from '@/lib/adminImportPresentation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,9 +25,9 @@ export function BrokerImportWorkspace() {
   const [params, setParams] = useSearchParams();
   const pendingCount = usePendingInvitations().data?.brokers.length;
   const imports = useImportHistoryRows();
-  const sends = useSendHistoryRows();
+  const sends = useSentBrokers();
   const importCount = imports.data?.items.filter(item => item.workspace_owner_id).length ?? 0;
-  const sendCount = threadInvitationHistory(sends.data?.items ?? []).length;
+  const sendCount = sends.data?.brokers.length ?? 0;
   const importRunning = useAdminImportJobs().data?.[0]?.status === 'running';
   const [searchOpen, setSearchOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);

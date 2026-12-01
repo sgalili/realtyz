@@ -1674,6 +1674,43 @@ export type Database = {
         }
         Relationships: []
       }
+      broker_invite_queue: {
+        Row: {
+          batch_id: string
+          broker_id: string
+          channel: string
+          created_at: string
+          created_by: string
+          error: string | null
+          id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          broker_id: string
+          channel: string
+          created_at?: string
+          created_by: string
+          error?: string | null
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          batch_id?: string
+          broker_id?: string
+          channel?: string
+          created_at?: string
+          created_by?: string
+          error?: string | null
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       broker_license_grace: {
         Row: {
           expired_at: string | null

@@ -62,7 +62,7 @@ const historyItem = { developer_logo_url: 'https://x.test/dev.png', user_id: dev
 
 function setupHistory(contactRow: Record<string, unknown> | null) {
   state.invoke.mockImplementation((name, { body }) => {
-    if (body.action === 'list') return Promise.resolve({ data: { brokers: [] }, error: null });
+    if (body.action === 'list') return Promise.resolve({ data: { brokers: body.scope === 'sent' ? [{ ...account, user_id: devId, full_name: 'אלמוגים', is_developer: true, office_name: null, office_logo_url: 'https://x.test/dev.png', first_invitation_at: '2026-11-18T10:00:00Z' }] : [] }, error: null });
     if (body.action === 'history') return Promise.resolve({ data: { items: [historyItem] }, error: null });
     return Promise.resolve({ data: { items: [] }, error: null });
   });
@@ -131,8 +131,8 @@ it.each(['male', 'female'])('does not offer gender icons for saved %s broker gen
 it.each(['pending','sends'] as const)('keeps the same broker row mounted when the %s parent query fails in the background',async(view)=>{
   sessionStorage.clear();
   const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
-  const key=view==='pending'?['broker-contact-queue','admin']:['broker-contact-history','admin'];
-  const data=view==='pending'?{brokers:[account]}:{items:[{...historyItem,user_id:account.user_id,recipient_kind:'broker',full_name:account.full_name}]};
+  const key=view==='pending'?['broker-contact-queue','admin']:['broker-sent-brokers','admin'];
+  const data={brokers:[account]};
   client.setQueryData(key,data);
   state.invoke.mockResolvedValue({data:{job:null,items:[]},error:null});
   render(<MemoryRouter><QueryClientProvider client={client}><BrokerContactQueueCard view={view}/></QueryClientProvider></MemoryRouter>);

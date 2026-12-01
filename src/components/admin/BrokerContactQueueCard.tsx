@@ -41,7 +41,7 @@ import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { brokerUserError } from '../../../supabase/functions/_shared/brokerRecovery';
 import { matchesPendingBroker, pendingBrokerCounts, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
 
-export type ContactBroker = { created_at?: string; user_id: string; full_name: string; phone: string | null; whatsapp_phone?: string | null; whatsapp_link?: string | null; email: string | null; license_number: string | null; office_name: string | null; office_logo_url?: string | null; avatar_url?: string | null; is_developer?: boolean; profile_license?: string | null; city?: string | null; license_verified?: boolean; registry_no_match?: boolean; gender?: string | null; drafts: number; yad2_total?: number | null; importing?: boolean; yad2_total_projects?: number | null; projects?: number; apartments?: number; contact_status: 'pending_contact' | 'complete'; first_login_at: string | null; email_consent_at: string | null; email_invited_at: string | null };
+export type ContactBroker = { created_at?: string; user_id: string; full_name: string; phone: string | null; whatsapp_phone?: string | null; whatsapp_link?: string | null; email: string | null; license_number: string | null; office_name: string | null; office_logo_url?: string | null; avatar_url?: string | null; is_developer?: boolean; profile_license?: string | null; city?: string | null; license_verified?: boolean; registry_no_match?: boolean; gender?: string | null; drafts: number; yad2_total?: number | null; importing?: boolean; yad2_total_projects?: number | null; projects?: number; apartments?: number; contact_status: 'pending_contact' | 'complete'; first_login_at: string | null; first_invitation_at?: string | null; email_consent_at: string | null; email_invited_at: string | null };
 
 async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> {
   return brokerWhatsAppRequest<T>(fn, body);
@@ -159,7 +159,7 @@ function OfficeNameField({ b, showLogo = true }: { b: ContactBroker; showLogo?: 
   </span>;
 }
 
-function BrokerRow({ b, marketing }: { b: ContactBroker; marketing?: MarketingContact | null }) {
+function BrokerRow({ b, marketing, extra }: { b: ContactBroker; marketing?: MarketingContact | null; extra?: ReactNode }) {
   const qc = useQueryClient();
   const openWs = useOpenWorkspace();
   const [editing, setEditing] = useState(false);
@@ -246,6 +246,7 @@ function BrokerRow({ b, marketing }: { b: ContactBroker; marketing?: MarketingCo
         <DialogFooter className="flex-row justify-between gap-2 sm:justify-between"><Button variant="outline" disabled={remove.isPending} onClick={() => setDeleting(false)}>ביטול</Button><Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>{remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}מחיקה לצמיתות</Button></DialogFooter>
       </DialogContent>
     </Dialog>
+    {extra}
   </li>;
 }
 
@@ -289,55 +290,66 @@ export function useSendHistoryRows() {
   return useQuery({ queryKey: ['broker-contact-history', gate.uid], enabled: gate.enabled, queryFn: () => invoke<{ items: HistoryItem[] }>('admin-broker-contact', { action: 'history' }) });
 }
 
+export function useSentBrokers(enabled = true) {
+  const gate = useAdminGate();
+  return useQuery({ queryKey: ['broker-sent-brokers', gate.uid], enabled: enabled && gate.enabled, staleTime: 30000, refetchInterval: 60000, queryFn: () => invoke<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list', scope: 'sent' }) });
+}
+
+function ReturnToPendingButton({ b }: { b: ContactBroker }) {
+  const qc = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const m = useMutation({ mutationFn: () => invoke('admin-broker-contact', { action: 'return_to_pending', user_id: b.user_id }), onSuccess: () => {
+    toast.success('הוחזר לממתינים'); setConfirm(false);
+    ['broker-sent-brokers', 'broker-contact-queue', 'broker-invite-queue', 'broker-contact-history'].forEach(k => void qc.invalidateQueries({ queryKey: [k] }));
+  }, onError: (e: Error) => toast.error(e.message) });
+  if (b.first_login_at) return null;
+  return <>
+    <Button size="sm" variant="outline" onClick={() => setConfirm(true)}>החזרה לממתינים</Button>
+    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl" className="text-right"><DialogHeader><DialogTitle>החזרה לממתינים</DialogTitle><DialogDescription>להחזיר את {b.full_name || 'החשבון'} לרשימת הממתינים? ניתן יהיה לשלוח לו הזמנה ראשונה שוב.</DialogDescription></DialogHeader>
+      <DialogFooter className="flex-row justify-between gap-2"><Button variant="outline" onClick={() => setConfirm(false)}>ביטול</Button><Button disabled={m.isPending} onClick={() => m.mutate()}>{m.isPending ? 'מחזיר…' : 'החזרה'}</Button></DialogFooter></DialogContent></Dialog>
+  </>;
+}
+
 function SendHistory({ search }: { search: ImportSearch }) {
-  const q = useSendHistoryRows();
+  const q = useSentBrokers();
+  const history = useSendHistoryRows();
   const gate = useAdminGate();
   const [prioritySort, setPrioritySort] = useState<DiscoverySortMode>('off');
   const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
-  const items = threadInvitationHistory(q.data?.items ?? []);
-  const ownerIds = Array.from(new Set(items.map(i => i.user_id))).sort();
-  const contacts = useQuery({ queryKey: ['marketing-contacts', ownerIds.join(',')], enabled: ownerIds.length > 0, queryFn: async () => {
-    const { data, error } = await supabase.rpc('admin_marketing_contacts', { _owners: ownerIds });
+  const threads = threadInvitationHistory(history.data?.items ?? []);
+  const all = [...(q.data?.brokers ?? [])].sort((x, y) => String(y.first_invitation_at ?? y.email_invited_at ?? '').localeCompare(String(x.first_invitation_at ?? x.email_invited_at ?? '')));
+  const devIds = all.filter(b => b.is_developer).map(b => b.user_id);
+  const marketing = useQuery({ queryKey: ['marketing-contacts', devIds.join(',')], enabled: devIds.length > 0, queryFn: async () => {
+    const { data, error } = await supabase.rpc('admin_marketing_contacts', { _owners: devIds });
     if (error) throw error; return new Map((data ?? []).map(r => [r.owner_id, r as MarketingContact]));
   } });
   const [group, setGroup] = useState<RecipientGroup>(() => readSuperAdminViewState().sendGroup ?? 'broker');
   useEffect(() => saveSuperAdminViewState({ sendGroup: group }), [group]);
-  const sendCount = (g: RecipientGroup) => items.filter(i => recipientGroup(i, contacts.data?.get(i.user_id)?.company_name) === g).length;
-  const searching = search.text.trim() || search.kind !== 'all' || search.channel !== 'all';
-  const filteredItems = items.filter(i => (searching || recipientGroup(i, contacts.data?.get(i.user_id)?.company_name) === group) && matchesImportSearch({ ...i, kind: recipientGroup(i, contacts.data?.get(i.user_id)?.company_name) }, { ...search, whatsapp: 'all' }));
-  const shown = prioritySort !== 'off' ? sortDiscoveryPriority(filteredItems, scanner.data?.overview?.rows ?? [], prioritySort) : filteredItems;
+  const groupOf = (b: ContactBroker) => recipientGroup({ recipient_kind: b.is_developer ? 'developer' : 'broker' }, marketing.data?.get(b.user_id)?.company_name);
+  const count = (g: RecipientGroup) => all.filter(b => groupOf(b) === g).length;
+  const searching = search.text.trim() || search.kind !== 'all' || search.whatsapp !== 'all';
+  const filtered = all.filter(b => (searching || groupOf(b) === group) && matchesImportSearch({ ...b, kind: groupOf(b) }, { ...search, channel: 'all' }));
+  const shown = prioritySort !== 'off' ? sortDiscoveryPriority(filtered, scanner.data?.overview?.rows ?? [], prioritySort) : filtered;
   const [openKey, setOpenKey] = useState<string | null>(() => readSuperAdminViewState().openSendKey ?? null);
-  const toggleOpen = (key: string) => {
-    const next = openKey === key ? null : key;
-    setOpenKey(next);
-    saveSuperAdminViewState({ openSendKey: next });
-  };
-  return <div className="space-y-3">
-    <Tabs value={group} onValueChange={v => setGroup(v as RecipientGroup)} dir="rtl"><TabsList secondary className="grid w-full grid-cols-3">
-      <TabsTrigger value="broker" className="px-1">מתווכים ({sendCount('broker')})</TabsTrigger><TabsTrigger value="developer" className="px-1">יזמים ({sendCount('developer')})</TabsTrigger><TabsTrigger value="marketing" className="px-1">חברות שיווק ({sendCount('marketing')})</TabsTrigger>
-    </TabsList></Tabs>
-    {group === 'broker' && <BrokerScannerPanel prioritySort={prioritySort} onPrioritySort={() => setPrioritySort(nextDiscoverySort)} />}
+  const toggleOpen = (key: string) => { const next = openKey === key ? null : key; setOpenKey(next); saveSuperAdminViewState({ openSendKey: next }); };
+  return <div className="space-y-4">
+    <div data-import-secondary-tabs className="sticky top-[66px] z-20 space-y-4 bg-background pb-4">
+      <Tabs value={group} onValueChange={v => setGroup(v as RecipientGroup)} dir="rtl"><TabsList secondary className="grid w-full grid-cols-3">
+        <TabsTrigger value="broker" className="px-1">מתווכים ({count('broker')})</TabsTrigger><TabsTrigger value="developer" className="px-1">יזמים ({count('developer')})</TabsTrigger><TabsTrigger value="marketing" className="px-1">חברות שיווק ({count('marketing')})</TabsTrigger>
+      </TabsList></Tabs>
+      {group === 'broker' && <BrokerScannerPanel prioritySort={prioritySort} onPrioritySort={() => setPrioritySort(nextDiscoverySort)} />}
+    </div>
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : shown.length === 0 ? <p className="text-base text-muted-foreground">אין שליחות בלשונית זו.</p> :
-      <ul className="divide-y divide-border/70 rounded-xl border border-border/70">{shown.map(i => { const key = invitationHistoryKey(i); const isOpen = openKey === key; const contact = contacts.data?.get(i.user_id); return <li key={key}>
-        {(() => { const isBroker = recipientGroup(i, contact?.company_name) === 'broker'; const statusLine = <p className="text-sm text-muted-foreground">{i.channel === 'whatsapp' ? 'וואטסאפ' : 'מייל'} · {STATUS[i.status] ?? i.status} · {new Date(i.sent_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</p>;
-          return <div className="flex w-full items-start gap-3 p-3 text-right">
-            {isBroker ? (i.avatar_url ? <img src={i.avatar_url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" /> : <span className="h-10 w-10 shrink-0" />) : <DeveloperLogo name={i.full_name} logoUrl={i.developer_logo_url ?? null} className="h-10 w-10" />}
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex min-w-0 items-center gap-1"><p className="truncate text-base font-bold">{i.full_name || 'ללא שם'}</p><HistoryPhoneField userId={i.user_id} name={i.full_name} phone={i.phone ?? null} /></div>
-              {isBroker ? i.office_name && <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">{i.office_logo_url && <img src={i.office_logo_url} alt={`לוגו ${i.office_name}`} className="h-7 w-7 shrink-0 rounded-md object-contain" />}<span className="truncate">{i.office_name}</span></p>
-                : <MarketingContactLine ownerId={i.user_id} devName={i.full_name} contact={contact} avatarUrl={i.avatar_url} />}
-              {statusLine}
-            </div>
-            <button type="button" aria-expanded={isOpen} aria-label={isOpen ? 'סגירת פרטי השליחה' : 'פתיחת פרטי השליחה'} onClick={() => toggleOpen(key)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-muted/40"><ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} /></button>
-          </div>; })()}
-        <div className={`grid transition-all duration-300 ease-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}><div className="overflow-hidden"><div className="space-y-2 border-t border-border/60 bg-muted/20 p-3 text-sm">
-          <SendHistoryContent item={i} />
-          {i.followups.map(followup => <div key={invitationHistoryKey(followup)} className="space-y-2 border-t border-border/60 pt-3">
-            <p className="font-semibold">הודעת המשך · {STATUS[followup.status] ?? followup.status} · {new Date(followup.sent_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</p>
-            <SendHistoryContent item={followup} />
-          </div>)}
-        </div></div></div>
-      </li>; })}</ul>}
+      <ul className="space-y-3">{shown.map(b => { const thread = threads.filter(t => t.user_id === b.user_id); const isOpen = openKey === b.user_id;
+        return <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} extra={<div className="space-y-2 border-t border-border/60 pt-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-lg font-bold leading-none text-primary" aria-label="נשלחה הזמנה" title="נשלחה הזמנה">*</span>
+            <Badge variant={b.first_login_at ? 'default' : 'secondary'}>{b.first_login_at ? 'התחבר' : 'לא התחבר'}</Badge>
+            {thread[0] && <span className="text-muted-foreground">{thread[0].channel === 'whatsapp' ? 'וואטסאפ' : 'מייל'} · {STATUS[thread[0].status] ?? thread[0].status} · {new Date(thread[0].sent_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</span>}
+            <span className="ms-auto flex items-center gap-1"><ReturnToPendingButton b={b} />{thread.length > 0 && <button type="button" aria-expanded={isOpen} aria-label={isOpen ? 'סגירת פרטי השליחה' : 'פתיחת פרטי השליחה'} onClick={() => toggleOpen(b.user_id)} className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted/40"><ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} /></button>}</span>
+          </div>
+          {isOpen && <div className="space-y-2 rounded-md bg-muted/20 p-3 text-sm">{thread.map(item => <div key={invitationHistoryKey(item)} className="space-y-2"><SendHistoryContent item={item} />{item.followups.map(f => <div key={invitationHistoryKey(f)} className="space-y-2 border-t border-border/60 pt-3"><p className="font-semibold">הודעת המשך · {STATUS[f.status] ?? f.status}</p><SendHistoryContent item={f} /></div>)}</div>)}</div>}
+        </div>} />; })}</ul>}
   </div>;
 }
 

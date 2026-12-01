@@ -9,7 +9,11 @@ import { readAllRows } from '../_shared/readAllRows.ts';
 import { scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('list') }),
+  z.object({ action: z.literal('list'), scope: z.enum(['pending','sent']).optional() }),
+  z.object({ action: z.literal('queue_list') }),
+  z.object({ action: z.literal('queue_add'), channel: z.enum(['whatsapp','email']), broker_ids: z.array(z.string().uuid()).min(1).max(200) }),
+  z.object({ action: z.literal('queue_mark'), id: z.string().uuid(), status: z.enum(['sending','sent','failed','skipped']), error: z.string().max(300).optional() }),
+  z.object({ action: z.literal('return_to_pending'), user_id: z.string().uuid() }),
   z.object({ action: z.literal('history') }),
   z.object({ action: z.literal('wa_avatars'), limit: z.number().int().min(1).max(40).optional() }),
   z.object({ action: z.literal('followups') }),
@@ -219,18 +223,71 @@ Deno.serve(async req => {
     return json({ items: unique });
   }
 
+  if (input.action === 'queue_list') {
+    const items = await readAllRows<any>((from, to) => admin.from('broker_invite_queue').select('id,broker_id,channel,batch_id,status,error,created_at,updated_at').order('created_at', { ascending: true }).range(from, to)).catch(() => null);
+    if (!items) return json({ error: 'קריאת התור נכשלה' }, 503);
+    return json({ items });
+  }
+  if (input.action === 'queue_mark') {
+    const { error } = await admin.from('broker_invite_queue').update({ status: input.status, error: input.error ?? null, updated_at: new Date().toISOString() }).eq('id', input.id).neq('status', 'returned');
+    return error ? json({ error: 'עדכון התור נכשל' }, 500) : json({ ok: true });
+  }
+  if (input.action === 'queue_add') {
+    // Server re-checks every rule: still waiting, never signed in, not already queued, property count and a saved contact.
+    const ids = input.broker_ids;
+    const [{ data: onb, error: oe }, { data: active, error: ae }, { data: inv, error: ie }] = await Promise.all([
+      admin.from('admin_broker_onboarding').select('user_id,first_invitation_at,first_login_at,email_invited_at,email_consent_at,email_unsubscribed_at').in('user_id', ids).not('import_source', 'is', null),
+      admin.from('broker_invite_queue').select('broker_id').in('broker_id', ids).eq('channel', input.channel).neq('status', 'returned'),
+      admin.rpc('imported_account_inventory_counts', { owner_ids: ids }),
+    ]);
+    if (oe || ae || ie) return json({ error: 'בדיקת הזכאות נכשלה' }, 503);
+    const taken = new Set((active ?? []).map(r => r.broker_id));
+    const drafts = new Map(((inv ?? []) as any[]).map(r => [r.user_id, Number(r.drafts ?? 0)]));
+    let ok = (onb ?? []).filter(r => !r.first_invitation_at && !r.first_login_at && !taken.has(r.user_id));
+    if (input.channel === 'whatsapp') {
+      const { data: wa, error: we } = await admin.from('broker_whatsapp_contacts').select('broker_id,whatsapp_phone').in('broker_id', ok.map(r => r.user_id));
+      if (we) return json({ error: 'בדיקת מספרי WhatsApp נכשלה' }, 503);
+      const has = new Set((wa ?? []).filter(r => normalizePhone(String(r.whatsapp_phone ?? '').replace(/^972/, '0'))).map(r => r.broker_id));
+      ok = ok.filter(r => (drafts.get(r.user_id) ?? 0) > 1 && has.has(r.user_id));
+    } else {
+      const { data: pr, error: pe } = ok.length ? await admin.from('profiles').select('id,email').in('id', ok.map(r => r.user_id)) : { data: [], error: null };
+      if (pe) return json({ error: 'בדיקת כתובות המייל נכשלה' }, 503);
+      const mail = new Set((pr ?? []).filter(p => realEmail(p.email)).map(p => p.id));
+      ok = ok.filter(r => (drafts.get(r.user_id) ?? 0) >= 1 && mail.has(r.user_id) && !r.email_invited_at && !!r.email_consent_at && !r.email_unsubscribed_at);
+    }
+    if (!ok.length) return json({ added: 0, batch_id: null });
+    const batch_id = crypto.randomUUID();
+    let added = 0;
+    for (const r of ok) {
+      const { error } = await admin.from('broker_invite_queue').insert({ broker_id: r.user_id, channel: input.channel, batch_id, created_by: caller.userId });
+      if (!error) added++;
+    }
+    await admin.from('audit_logs').insert({ actor_id: caller.userId, action: 'super_admin.broker_invite_queue_add', target_table: 'broker_invite_queue', target_id: batch_id, details: { channel: input.channel, added } });
+    return json({ added, batch_id });
+  }
+  if (input.action === 'return_to_pending') {
+    const { data: r, error } = await admin.from('admin_broker_onboarding').update({ first_invitation_at: null, email_invited_at: null }).eq('user_id', input.user_id).is('first_login_at', null).not('import_source', 'is', null).select('user_id').maybeSingle();
+    if (error) return json({ error: 'ההחזרה נכשלה' }, 500);
+    if (!r) return json({ error: 'החשבון כבר התחבר או אינו בתהליך הצטרפות' }, 409);
+    await admin.from('broker_invite_queue').update({ status: 'returned', updated_at: new Date().toISOString() }).eq('broker_id', input.user_id).neq('status', 'returned');
+    await admin.from('audit_logs').insert({ actor_id: caller.userId, action: 'super_admin.broker_return_to_pending', target_table: 'admin_broker_onboarding', target_id: input.user_id, details: {} });
+    return json({ ok: true });
+  }
+
   if (input.action === 'list') {
+    const sent = input.scope === 'sent';
     const rows = [];
     for (let start = 0; ; start += 500) {
-      const { data, error } = await admin.from('admin_broker_onboarding').select('user_id,contact_status,import_source,imported_license_number,yad2_total_listings,first_invitation_at,first_login_at,email_consent_at,email_invited_at,invited_at,created_at').not('import_source', 'is', null).is('first_invitation_at', null).is('first_login_at', null).order('user_id').range(start, start + 499);
+      const base = admin.from('admin_broker_onboarding').select('user_id,contact_status,import_source,imported_license_number,yad2_total_listings,first_invitation_at,first_login_at,email_consent_at,email_invited_at,invited_at,created_at').not('import_source', 'is', null);
+      const { data, error } = await (sent ? base.or('first_invitation_at.not.is.null,email_invited_at.not.is.null') : base.is('first_invitation_at', null).is('first_login_at', null)).order('user_id').range(start, start + 499);
       if (error) return json({ error: 'קריאת הרשימה נכשלה' }, 500);
       rows.push(...(data ?? []));
       if ((data?.length ?? 0) < 500) break;
     }
-    const { data: pendingIds, error: pendingError } = await admin.rpc('pending_import_account_ids');
+    const { data: pendingIds, error: pendingError } = sent ? { data: null, error: null } : await admin.rpc('pending_import_account_ids');
     if (pendingError) return json({ error: 'בדיקת החשבונות נכשלה' }, 503);
     const pendingSet = new Set(pendingIds ?? []);
-    const eligible = rows.filter(row => pendingSet.has(row.user_id));
+    const eligible = sent ? rows : rows.filter(row => pendingSet.has(row.user_id));
     const ids = eligible.map(r => r.user_id);
     if (!ids.length) return json({ brokers: [] });
     // Large id lists overflow the request URL, so `in` filters are read in chunks.
@@ -283,7 +340,7 @@ Deno.serve(async req => {
         yad2_total: Number.isFinite(Number((r as any).yad2_total_listings)) && (r as any).yad2_total_listings !== null ? Number((r as any).yad2_total_listings) : null,
         importing: importingIds.has(r.user_id),
         yad2_total_projects: (devM.get(r.user_id) as any)?.yad2_total_projects ?? null,
-        contact_status: r.contact_status, first_login_at: r.first_login_at, email_consent_at: r.email_consent_at, email_invited_at: r.email_invited_at };
+        contact_status: r.contact_status, first_login_at: r.first_login_at, first_invitation_at: r.first_invitation_at ?? null, email_consent_at: r.email_consent_at, email_invited_at: r.email_invited_at };
     });
     return json({ brokers });
   }
