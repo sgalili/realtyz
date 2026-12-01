@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { addManualPendingOffice } from '@/lib/manualPendingOffice.functions';
 import { manualPendingOfficeSchema } from '@/lib/manualPendingOfficeSchema';
 import type { ContactBroker } from './BrokerContactQueueCard';
+import { OfficialBrokerInvitationPanel } from './OfficialBrokerInvitationDialog';
 import { INITIAL_BROKER_IMPORT_CAP, startTargetBrokerImport } from '@/lib/brokerTargetImport';
 
 const emptyDraft = { office: '', name: '', city: '', license: '', phone: '', whatsapp: '', email: '', gender: 'male' as 'male' | 'female' };
@@ -18,6 +19,8 @@ export function ManualPendingOffice() {
   const [requestId, setRequestId] = useState('');
   const [draft, setDraft] = useState(emptyDraft);
   const [sourceUrl, setSourceUrl] = useState('');
+  const [inviteAfterSave, setInviteAfterSave] = useState(false);
+  const [invitee, setInvitee] = useState<{ id: string; full_name: string } | null>(null);
   const qc = useQueryClient();
   const add = useServerFn(addManualPendingOffice);
   const save = useMutation({ mutationFn: () => add({ data: { ...draft, requestId } }), onSuccess: result => {
@@ -26,6 +29,8 @@ export function ManualPendingOffice() {
     qc.setQueriesData<{ brokers: ContactBroker[] }>({ queryKey: ['broker-contact-queue'] }, previous => previous ? { ...previous, brokers: previous.brokers.some(row => row.user_id === broker.user_id) ? previous.brokers : [broker, ...previous.brokers] } : previous);
     setOpen(false); setDraft(emptyDraft); const url = sourceUrl; setSourceUrl('');
     toast.success('המשרד נוסף לממתינים');
+    if (result.licenseSkipped) toast.info('מספר הרישיון כבר שמור בחשבון אחר, ולכן המשרד נשמר ללא רישיון');
+    if (inviteAfterSave) setInvitee({ id: result.userId, full_name: broker.full_name ?? saved.office });
     // Card creation never fails on import: lookup by license/page runs after the account is saved.
     void startTargetBrokerImport(result.userId, INITIAL_BROKER_IMPORT_CAP, url).then(outcome => {
       if (outcome.kind === 'started') toast.success(outcome.message); else toast.info(outcome.message);
@@ -38,14 +43,20 @@ export function ManualPendingOffice() {
     <Dialog open={open} onOpenChange={value => { if (!save.isPending) setOpen(value); }}>
       <DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right">
         <DialogHeader><DialogTitle>הוספת משרד לממתינים</DialogTitle><DialogDescription>המשרד יישמר ללא אימות וללא שליחת הודעות, ונכסיו ייובאו כטיוטות.</DialogDescription></DialogHeader>
-        <form onSubmit={event => { event.preventDefault(); const result = manualPendingOfficeSchema.safeParse({ ...draft, requestId }); if (!result.success) { toast.error(result.error.issues[0]?.message ?? 'בדקו את הפרטים'); return; } save.mutate(); }} className="space-y-4">
+        <form onSubmit={event => { event.preventDefault(); setInviteAfterSave((event.nativeEvent as SubmitEvent).submitter?.getAttribute('data-invite') === '1'); const result = manualPendingOfficeSchema.safeParse({ ...draft, requestId }); if (!result.success) { toast.error(result.error.issues[0]?.message ?? 'בדקו את הפרטים'); return; } save.mutate(); }} className="space-y-4">
           {save.error && <p role="alert" className="break-words text-sm text-destructive">{save.error.message}</p>}
           {([['office', 'שם משרד התיווך', true], ['name', 'שם איש הקשר', false], ['city', 'עיר', false], ['license', 'מספר רישיון תיווך', false]] as const).map(([key, label, required]) => <label key={key} className="block space-y-1 text-base"><span>{label}</span><Input aria-label={label} required={required} maxLength={key === 'license' ? 10 : 120} minLength={required ? 2 : undefined} dir={key === 'license' ? 'ltr' : 'rtl'} value={draft[key]} onChange={event => setDraft(previous => ({ ...previous, [key]: key === 'license' ? event.target.value.replace(/\D/g, '') : event.target.value }))} /></label>)}
           {([['phone', 'מספר טלפון', 'tel'], ['whatsapp', 'מספר וואטסאפ', 'tel'], ['email', 'כתובת אימייל', 'email']] as const).map(([key, label, type]) => <label key={key} className="block space-y-1 text-base"><span>{label}</span><Input aria-label={label} dir="ltr" type={type} maxLength={type === 'tel' ? 30 : 254} value={draft[key]} onChange={event => setDraft(previous => ({ ...previous, [key]: event.target.value }))} /></label>)}
           <label className="block space-y-1 text-base"><span>קישור לעמוד המשרד ביד2 (לא חובה)</span><Input aria-label="קישור לעמוד המשרד ביד2" dir="ltr" type="url" maxLength={500} placeholder="https://www.yad2.co.il/realestate/agency/..." value={sourceUrl} onChange={event => setSourceUrl(event.target.value)} /><span className="block text-sm text-muted-foreground">אחרי השמירה יובאו עד {INITIAL_BROKER_IMPORT_CAP} נכסים לפי הרישיון או הקישור.</span></label>
           <fieldset className="space-y-2"><legend className="text-base">זכר / נקבה</legend><div role="radiogroup" aria-label="זכר / נקבה" className="flex gap-2">{([['male', 'זכר'], ['female', 'נקבה']] as const).map(([gender, label]) => <Button key={gender} type="button" role="radio" aria-checked={draft.gender === gender} variant={draft.gender === gender ? 'default' : 'outline'} onClick={() => setDraft(previous => ({ ...previous, gender }))}>{label}</Button>)}</div></fieldset>
-          <DialogFooter className="flex-row justify-between sm:justify-between"><Button type="button" variant="outline" disabled={save.isPending} onClick={() => setOpen(false)}>ביטול</Button><Button type="submit" disabled={save.isPending || draft.office.trim().length < 2}>{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}הוספה</Button></DialogFooter>
+          <DialogFooter className="flex-row justify-between sm:justify-between"><Button type="button" variant="outline" disabled={save.isPending} onClick={() => setOpen(false)}>ביטול</Button><div className="flex gap-2"><Button type="submit" data-invite="1" variant="secondary" disabled={save.isPending || draft.office.trim().length < 2 || !draft.whatsapp.trim()} title={draft.whatsapp.trim() ? 'שמירה ושליחת הזמנה ב־WhatsApp' : 'יש להזין מספר וואטסאפ כדי לשלוח הזמנה'}>שלח הזמנה</Button><Button type="submit" disabled={save.isPending || draft.office.trim().length < 2}>{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}הוספה</Button></div></DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={!!invitee} onOpenChange={value => { if (!value) { setInvitee(null); void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); } }}>
+      <DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
+        <DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{invitee?.full_name || 'מתווך'}</DialogTitle><DialogDescription className="sr-only">שליחה בתבנית Meta מאושרת</DialogDescription></DialogHeader>
+        {invitee && <OfficialBrokerInvitationPanel broker={invitee} useDiscoveredWhatsApp onClose={() => setInvitee(null)} />}
       </DialogContent>
     </Dialog>
   </>;

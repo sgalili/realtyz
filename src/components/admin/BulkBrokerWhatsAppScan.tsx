@@ -17,13 +17,14 @@ async function call(body: Record<string, unknown>) {
   return brokerWhatsAppRequest<{batch?:Batch|null;results?:{status:string}[];next?:string|null;stopped?:boolean}>('broker-whatsapp-worker', body);
 }
 
-export function BulkBrokerWhatsAppScan() {
+export function BulkBrokerWhatsAppScan({ openSignal = 0 }: { openSignal?: number } = {}) {
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const {user}=useAuth();
   const gate = useSuperAdminGate();
   const [open, setOpen] = useState(false);
   const [stopOpen, setStopOpen] = useState(false);
+  useEffect(() => { if (openSignal) setOpen(true); }, [openSignal]);
   const selectionKey = ['broker-whatsapp-selection', gate.uid];
   const [selected, setSelected] = useState<Set<string>>(() => new Set(qc.getQueryData<DiscoverySelection>(selectionKey)?.selected ?? []));
   const updateSelected = (next: Set<string>) => {
@@ -78,7 +79,6 @@ export function BulkBrokerWhatsAppScan() {
   const label=running?'עצירת איתור WhatsApp':'איתור וייבוא WhatsApp לכל המתווכים החסרים';
   // Icon-only: lives inside the scanner card header next to the connection control.
   return <><Button size="icon" variant="ghost" className="text-lead-whatsapp" aria-label={label} title={label} disabled={cancel.isPending || status.isLoading} aria-busy={busy || cancel.isPending} onClick={()=>{ if(running)setStopOpen(true);else setOpen(true); }}>{cancel.isPending?<Loader2 className="h-4 w-4 animate-spin"/>:running?<Square className="h-4 w-4"/>:<Search className="h-4 w-4"/>}</Button>
-    {running && <Button size="icon" variant="ghost" className="h-8 w-7 text-lead-whatsapp" aria-label="גילוי מספרי וואטסאפ לכרטיסים חדשים" title="כלילת כרטיסים חדשים בגילוי" onClick={() => setOpen(true)}><RefreshCw className="h-4 w-4" /></Button>}
     <ScannerActionConfirm open={stopOpen} onOpenChange={setStopOpen} title="עצירת גילוי וואטסאפ" description="לבטל את יתרת הגילוי ואת הפניות הממתינות שלו? המספרים שכבר נשמרו לא יימחקו. פנייה שנשלחה אינה ניתנת לביטול." confirmLabel="עצירת הגילוי" pending={cancel.isPending} onConfirm={stop} />
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-lg overflow-y-auto text-right"><DialogHeader><DialogTitle>גילוי מספרי וואטסאפ</DialogTitle><DialogDescription>להתחיל גילוי עבור המתווכים שנבחרו?</DialogDescription></DialogHeader>
       <p className="text-sm text-muted-foreground">המשימות ימשיכו ברקע גם לאחר יציאה מהאתר, בהתאם למכסה ולהשהיה של הקו.</p>

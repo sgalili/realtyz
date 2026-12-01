@@ -16,14 +16,17 @@ const context = { userId: 'admin', supabase: { rpc: async () => ({ data: true, e
 const run = addManualPendingOffice as unknown as (args: { data: typeof data; context: typeof context }) => Promise<{ userId: string }>;
 beforeEach(() => { state.duplicate = false; state.error = null; state.eq.mockClear(); state.create.mockReset(); state.create.mockResolvedValue({ data: { user: { id: 'created' } }, error: null }); state.rpc.mockReset(); state.rpc.mockImplementation(async () => ({ error: state.error })); });
 it('allows same-name offices when the supplied license does not conflict', async () => {
-  expect(await run({ data, context })).toEqual({ userId: 'created' });
+  expect(await run({ data, context })).toEqual({ userId: 'created', licenseSkipped: false });
   expect(state.eq).not.toHaveBeenCalledWith('full_name', data.name);
   expect(state.rpc).toHaveBeenCalledWith('finalize_manual_pending_office_contacts', expect.objectContaining({ _license: '987654321', _gender: 'female', _whatsapp: '972529876543' }));
 });
-it('rejects an identical license before creating an account', async () => {
+it('saves the card without the license when another account already holds it', async () => {
   state.duplicate = true;
-  await expect(run({ data, context })).rejects.toThrow('מספר רישיון התיווך כבר קיים');
-  expect(state.create).not.toHaveBeenCalled();
+  expect(await run({ data, context })).toEqual({ userId: 'created', licenseSkipped: true });
+  expect(state.rpc).toHaveBeenCalledWith('finalize_manual_pending_office_contacts', expect.objectContaining({ _license: '' }));
+});
+it('saves a card with no license number', async () => {
+  expect(await run({ data: { ...data, license: '' }, context })).toEqual({ userId: 'created', licenseSkipped: false });
 });
 it('surfaces the diagnostic constraint code on an unexpected save failure', async () => {
   state.error = { code: '23502', message: 'null value in column "workspace_owner_id" violates not-null constraint' };
