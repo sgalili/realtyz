@@ -95,6 +95,8 @@ export async function handleBrokerFollowupRequest(request: Request): Promise<Res
 /** Only called by a verified provider handoff; no browser-callable RPC. */
 export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:string;messageId:string;replyTo:string|null;text:string})=>{
   const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
+  const {error:inboundError}=await admin.rpc('note_broker_outreach_inbound',{_phone:input.phone,_message:input.messageId});
+  if(inboundError)console.error('[broker-reminder] inbound cancellation failed',inboundError.message);
   const {handleInviteSimulationReply}=await import('./brokerOutreach.server');
   const simulation=await handleInviteSimulationReply(admin,input);
   if(simulation.handled)return simulation;
@@ -177,6 +179,10 @@ export const handleBrokerOutreachEmailReply=createServerOnlyFn(async(input:{emai
   const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
   const {data:profiles,error:pe}=await admin.from('profiles').select('id').eq('email',input.email.toLowerCase()).limit(2);if(pe)throw pe;if(profiles?.length!==1)return {handled:false};
   const profile=profiles[0];if(!profile)return {handled:false};
+  // An email question is engagement too, even if it cannot be classified as yes/no.
+  const {data:whatsapp,error:whatsappError}=await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',profile.id).eq('workspace_owner_id',profile.id).limit(1).maybeSingle();
+  if(whatsappError)throw whatsappError;
+  if(whatsapp?.whatsapp_phone){const {error:inboundError}=await admin.rpc('note_broker_outreach_inbound',{_phone:whatsapp.whatsapp_phone,_message:`email:${input.messageId}`.slice(0,300)});if(inboundError)throw inboundError;}
   const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',profile.id).eq('outreach_channel','email').maybeSingle();if(je)throw je;
   if(!j?.enabled||j.opted_out_at||!j.outreach_message_id)return {handled:false};
   const kind=outreachReply(input.text);if(kind==='unknown')return {handled:false};
@@ -186,6 +192,20 @@ export const handleBrokerOutreachEmailReply=createServerOnlyFn(async(input:{emai
   else if(j.call_due_at&&Date.parse(j.call_due_at)>Date.now())await cancelBrokerDemo(admin,j.broker_id);
   return {handled:true};
 });
+
+/** The existing service-authenticated minute dispatcher invokes this only when work is due. */
+export async function handleBrokerOutreachRecoveryRequest(request:Request):Promise<Response> {
+  try {
+    const {requireServiceBearer}=await import('./ritaVoiceSecurity.server');requireServiceBearer(request);
+    const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+    const {runBrokerOutreachRecovery}=await import('./brokerOutreachRecovery.server');
+    return Response.json(await runBrokerOutreachRecovery(supabaseAdmin));
+  } catch(error){
+    const reason=error instanceof Error?error.message:String(error);
+    console.error('[broker-outreach-recovery] request failed',reason);
+    return Response.json({error:reason==='Unauthorized'?'Unauthorized':'Recovery pending'},{status:reason==='Unauthorized'?401:503});
+  }
+}
 
 async function requireSuperAdmin(userId:string, client: (typeof import('@/integrations/supabase/client.server'))['supabaseAdmin']){
   const {data,error}=await client.rpc('has_role',{_user_id:userId,_role:'super_admin'});

@@ -1,0 +1,2 @@
+ALTER TABLE public.platform_system_settings DROP CONSTRAINT IF EXISTS platform_system_settings_broker_nonresponse_template_name_check;
+ALTER TABLE public.platform_system_settings ADD CONSTRAINT platform_system_settings_broker_nonresponse_template_name_check CHECK(broker_nonresponse_template_name IS NULL OR (length(broker_nonresponse_template_name) BETWEEN 1 AND 512 AND broker_nonresponse_template_name ~ '^[a-z0-9_]+$'));

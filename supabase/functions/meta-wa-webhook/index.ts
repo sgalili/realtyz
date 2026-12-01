@@ -194,6 +194,9 @@ Deno.serve(async (req) => {
                 console.error('[meta-wa-webhook] sender_missing', { message_id: String(m?.id ?? ''), phone_number_id: phoneNumberId });
                 continue;
               }
+              // Every actual inbound message cancels a non-responder reminder, before any routing or slow work.
+              const {error:reminderError}=await admin.rpc('note_broker_outreach_inbound',{_phone:from,_message:String(m?.id??'')});
+              if(reminderError)console.error('[broker-reminder] inbound cancellation failed',reminderError.message);
               const replyText=String(m?.text?.body??m?.button?.text??m?.interactive?.button_reply?.title??'');
               // Admin rehearsal uses the existing verified handoff, never creates broker records.
               if(replyText&&!hasPropertyIdentity(replyText)){

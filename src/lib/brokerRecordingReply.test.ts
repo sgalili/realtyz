@@ -17,7 +17,7 @@ vi.mock('./brokerOutreach.server', () => ({
   sendBrokerCallOffer: async () => { state.steps.push('call-offer'); },
 }));
 vi.mock('./brokerRitaContext.server', () => ({ loadBrokerRitaContext: async () => ({ gender: 'male' }) }));
-import { handleBrokerOutreachReply } from './brokerOutreach.functions';
+import { handleBrokerOutreachReply, handleBrokerOutreachEmailReply } from './brokerOutreach.functions';
 afterEach(() => { state.steps = []; });
 
 function setup() {
@@ -25,16 +25,21 @@ function setup() {
   state.admin = { rpc, from: (table: string) => {
     const q: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'order', 'limit', 'in', 'update']) q[method] = () => q;
-    const result = () => ({ data: table === 'broker_whatsapp_contacts' ? [{ broker_id: 'broker', workspace_owner_id: 'broker' }]
+    const result = () => ({ data: table === 'profiles' ? [{id:'broker'}] : table === 'broker_whatsapp_contacts' ? [{ broker_id: 'broker', workspace_owner_id: 'broker' }]
       : table === 'broker_outreach_journeys' ? { broker_id: 'broker', enabled: true, outreach_channel: 'whatsapp', outreach_message_id: 'invitation', created_by: 'sender', voice_status: 'pending', first_otp_login_at: null }
       : table === 'broker_outreach_events' ? { id: 'opening-event', detail: { message_id: 'opening-text' } } : null, error: null });
-    q['maybeSingle'] = async () => result(); q['then'] = (resolve: (value: unknown) => void) => resolve(result());
+    q['maybeSingle'] = async () => table==='broker_whatsapp_contacts'?{data:{whatsapp_phone:'972500000034'},error:null}:result(); q['then'] = (resolve: (value: unknown) => void) => resolve(result());
     return q;
   } };
   return rpc;
 }
 
 describe('real invited-broker recording choice', () => {
+  it('cancels non-responder reminders on an email question even before classification',async()=>{
+    const rpc=setup();
+    await handleBrokerOutreachEmailReply({email:'broker@example.test',messageId:'email-question',text:'איך זה עובד?'});
+    expect(rpc).toHaveBeenCalledWith('note_broker_outreach_inbound',{_phone:'972500000034',_message:'email:email-question'});
+  });
   it('recognizes yes quoted on the long opening and acknowledges before generating voice, without repeating the opening', async () => {
     setup();
     expect(await handleBrokerOutreachReply({ phone: '972500000034', messageId: 'voice-yes', replyTo: 'opening-text', text: 'כן' })).toEqual({ handled: true });

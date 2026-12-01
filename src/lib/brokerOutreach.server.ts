@@ -5,7 +5,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerSimulationAck, brokerSignedInAck, brokerVoicePendingAck, brokerAlternativeCallOffer } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerVoicePendingAck, brokerAlternativeCallOffer } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -379,8 +379,8 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
 }
 
 /** Invoked only after verified signed call completion; identity/destination come from stored context. */
-export async function sendBrokerPostCall(admin: Admin, context: {workspace_owner_id:string|null;lead_phone:string|null;conversation_id:string|null;dynamic_variables:Json;source_context?:Json}) {
-  if(!context.workspace_owner_id||!context.conversation_id||!context.lead_phone)return;
+export async function sendBrokerPostCall(admin: Admin, context: {id?:string;workspace_owner_id:string|null;lead_phone:string|null;conversation_id:string|null;dynamic_variables:Json;source_context?:Json;transcript_summary?:string|null}) {
+  if(!context.workspace_owner_id||!context.conversation_id||!context.lead_phone)return false;
   const phone=context.lead_phone.replace(/\D/g,'');
   const source=context.source_context&&typeof context.source_context==='object'&&!Array.isArray(context.source_context)?context.source_context:null;
   const {data:journey,error}=await admin.from('broker_outreach_journeys').select('created_by,call_provider_id,call_status,enabled,opted_out_at').eq('broker_id',context.workspace_owner_id).maybeSingle();
@@ -389,18 +389,27 @@ export async function sendBrokerPostCall(admin: Admin, context: {workspace_owner
   let owner=matched&&journey?.enabled&&!journey.opted_out_at?journey.created_by:null;
   if(!owner){
     const run=source?.['simulation_run'];
-    if(typeof run!=='string')return;
-    // Signed stored context ties even an early completion to the already-claimed simulation call.
-    const {data:call,error:callError}=await admin.from('rita_ordered_whatsapp_sends').select('workspace_owner_id').eq('flow_key',`simulation-call:${context.workspace_owner_id}:${run}`).eq('workspace_owner_id',context.workspace_owner_id).eq('phone',phone).in('status',['sending','accepted']).eq('step','text').maybeSingle();
+    const {data:role,error:roleError}=await admin.from('user_roles').select('user_id').eq('user_id',context.workspace_owner_id).eq('role','super_admin').maybeSingle();
+    if(roleError)throw roleError;if(!role){console.warn('[broker-post-call] no eligible journey or rehearsal owner');return false;}
+    // With missing practice metadata, require the exact persisted provider call ID instead of guessing a run.
+    let query=admin.from('rita_ordered_whatsapp_sends').select('workspace_owner_id').eq('workspace_owner_id',context.workspace_owner_id).eq('phone',phone).eq('step','text');
+    query=typeof run==='string'?query.eq('flow_key',`simulation-call:${context.workspace_owner_id}:${run}`).in('status',['sending','accepted']):query.like('flow_key',`simulation-call:${context.workspace_owner_id}:%`).eq('provider_message_id',context.conversation_id).eq('status','accepted');
+    const {data:call,error:callError}=await query.maybeSingle();
     if(callError)throw callError;owner=call?.workspace_owner_id??null;
   }
-  if(!owner)return;
+  if(!owner)return false;
   const {data:profile,error:profileError}=await admin.from('profiles').select('gender').eq('id',context.workspace_owner_id).single();
   if(profileError)throw profileError;
   const messages=brokerPostCallMessages(profile.gender);
+  const {data:onboarding,error:onboardingError}=await admin.from('admin_broker_onboarding').select('first_login_at,invitation_link_token').eq('user_id',context.workspace_owner_id).maybeSingle();
+  if(onboardingError)throw onboardingError;
+  const loginLink=onboarding?.invitation_link_token?shortInvitationLink(publicSiteOrigin(),onboarding.invitation_link_token):`${publicSiteOrigin()}/auth`;
+  messages[0]=brokerPostCallSummary(profile.gender,context.transcript_summary??'',loginLink,!!onboarding?.first_login_at);
   for(const [index,step] of (['thanks','menu'] as const).entries()){
     await orderedRitaSend(admin,{flow:`post-call:${context.conversation_id}`,step,phone,owner,payload:{phone_number:phone,message:messages[index]}},payload=>officialOutreachSend(admin,owner,payload));
   }
+  if(context.id){const {error:jobError}=await admin.from('broker_outreach_recovery_jobs').update({status:'accepted',last_error:null,updated_at:new Date().toISOString()}).eq('job_key',`post-call:${context.id}`);if(jobError)throw jobError;}
+  return true;
 }
 
 /** Per-message idempotent text reply for a signed-in broker's unrecognized WhatsApp message. */

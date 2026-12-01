@@ -25,3 +25,5 @@
 - admin_onboarding_recipient_silent excludes phones owned by a Super Admin. Why: the admin's own test broker account shared the phone and silently muted every rehearsal reply ("no message id").
 
 - Broker outreach uses explicit recording choice before a separately persisted call offer; timestamp-complete bounded audio is privately stored and uploaded as WhatsApp media before sending its provider ID. Why: no unsolicited calls, partial audio or expired recipient download links.
+
+- Broker call completion sync skips rehearsal CRM writes and missing-journey audit rows; summaries and provider-status recovery share persisted ordered-send claims. The existing minute dispatcher processes bounded private recovery jobs, while 24-hour reminders start template-blocked and cancel on any inbound response, link engagement or login. Why: no simulation FK crashes, duplicate summaries, extra timer or unsolicited non-responder reminders.

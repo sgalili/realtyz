@@ -1936,6 +1936,79 @@ export type Database = {
           },
         ]
       }
+      broker_outreach_recovery_jobs: {
+        Row: {
+          attempts: number
+          context_id: string | null
+          created_at: string
+          due_at: string
+          invitation_at: string | null
+          job_key: string
+          kind: string
+          last_error: string | null
+          phone: string | null
+          provider_message_id: string | null
+          response_received_at: string | null
+          sender_owner_id: string | null
+          source_message_id: string | null
+          status: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          context_id?: string | null
+          created_at?: string
+          due_at: string
+          invitation_at?: string | null
+          job_key: string
+          kind: string
+          last_error?: string | null
+          phone?: string | null
+          provider_message_id?: string | null
+          response_received_at?: string | null
+          sender_owner_id?: string | null
+          source_message_id?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          attempts?: number
+          context_id?: string | null
+          created_at?: string
+          due_at?: string
+          invitation_at?: string | null
+          job_key?: string
+          kind?: string
+          last_error?: string | null
+          phone?: string | null
+          provider_message_id?: string | null
+          response_received_at?: string | null
+          sender_owner_id?: string | null
+          source_message_id?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "broker_outreach_recovery_jobs_context_id_fkey"
+            columns: ["context_id"]
+            isOneToOne: false
+            referencedRelation: "rita_call_contexts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "broker_outreach_recovery_jobs_workspace_owner_id_fkey"
+            columns: ["workspace_owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       broker_referrals: {
         Row: {
           channel: string
@@ -9448,6 +9521,7 @@ export type Database = {
       }
       platform_system_settings: {
         Row: {
+          broker_nonresponse_template_name: string | null
           id: boolean
           monthly_free_credits: number
           platform_mode: string
@@ -9456,6 +9530,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          broker_nonresponse_template_name?: string | null
           id?: boolean
           monthly_free_credits?: number
           platform_mode?: string
@@ -9463,6 +9538,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          broker_nonresponse_template_name?: string | null
           id?: boolean
           monthly_free_credits?: number
           platform_mode?: string
@@ -12464,6 +12540,10 @@ export type Database = {
         Returns: boolean
       }
       broker_name_tokens: { Args: { _n: string }; Returns: string[] }
+      broker_nonresponse_job_eligible: {
+        Args: { _key: string }
+        Returns: boolean
+      }
       broker_onboarding_status: { Args: { _broker: string }; Returns: Json }
       bulk_update_leads: {
         Args: {
@@ -12612,6 +12692,33 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "broker_import_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_broker_outreach_recovery_jobs: {
+        Args: { _limit?: number }
+        Returns: {
+          attempts: number
+          context_id: string | null
+          created_at: string
+          due_at: string
+          invitation_at: string | null
+          job_key: string
+          kind: string
+          last_error: string | null
+          phone: string | null
+          provider_message_id: string | null
+          response_received_at: string | null
+          sender_owner_id: string | null
+          source_message_id: string | null
+          status: string
+          updated_at: string
+          workspace_owner_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "broker_outreach_recovery_jobs"
           isOneToOne: false
           isSetofReturn: true
         }
@@ -14247,6 +14354,10 @@ export type Database = {
       }
       my_yad2_import_gap: { Args: { _owner: string }; Returns: Json }
       my_yad2_project_gap: { Args: { _owner: string }; Returns: Json }
+      note_broker_outreach_inbound: {
+        Args: { _message: string; _phone: string }
+        Returns: undefined
+      }
       notify_broker_upgrade: {
         Args: { _id: string; _status: string; _uid: string }
         Returns: undefined

@@ -54,4 +54,11 @@ describe('role-specific signed post-call processing', () => {
     await handleRitaPostCall(admin,payload,`t=${timestamp},v0=${signature}`);
     expect(followup).not.toHaveBeenCalled();
   });
+  it('keeps completed call processing successful when the WhatsApp summary needs recovery',async()=>{
+    const {admin,writes}=client('broker_invite');followup.mockRejectedValueOnce(new Error('temporary delivery failure'));
+    const payload=JSON.stringify({type:'post_call_transcription',data:{agent_id:'agent-a',conversation_id:'conversation-a',metadata:{call_duration_secs:20},transcript:[]}});
+    const timestamp=Math.floor(Date.now()/1000);const signature=createHmac('sha256','test-secret').update(`${timestamp}.${payload}`).digest('hex');
+    expect(await handleRitaPostCall(admin,payload,`t=${timestamp},v0=${signature}`)).toMatchObject({received:true,followup_pending:true});
+    expect(writes.find(write=>write.table==='broker_outreach_recovery_jobs')?.value).toMatchObject({status:'pending',last_error:'temporary delivery failure'});
+  });
 });

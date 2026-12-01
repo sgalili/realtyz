@@ -156,10 +156,15 @@ export async function handleRitaPostCall(admin: RitaAdmin, rawBody: string, sign
   const runtime = await getRitaRuntime(admin);
   if (!runtime.webhook_secret || !verifyElevenLabsPostCallSignature(rawBody, signature, runtime.webhook_secret)) throw new Error('Unauthorized');
   const payload = JSON.parse(rawBody) as Record<string, unknown>;
+  return processVerifiedRitaPostCall(admin,payload,runtime.agent_id);
+}
+
+/** Only signed webhooks or a server-authenticated provider status read may enter here. */
+export async function processVerifiedRitaPostCall(admin: RitaAdmin, payload: Record<string, unknown>, verifiedAgentId: string) {
   const eventType = text(payload['type'], 80);
   const data = record(payload['data'] ?? payload);
   const agentId = text(data['agent_id'], 120);
-  if (agentId !== runtime.agent_id) throw new Error('Agent mismatch');
+  if (agentId !== verifiedAgentId) throw new Error('Agent mismatch');
   const conversationId = text(data['conversation_id'] || data['id'], 160);
   if (!conversationId) throw new Error('Missing conversation');
   if (eventType !== 'post_call_transcription' && eventType !== 'call_initiation_failure') return { received: true, ignored: eventType || 'unknown' };
@@ -167,9 +172,11 @@ export async function handleRitaPostCall(admin: RitaAdmin, rawBody: string, sign
   const initiation = record(data['conversation_initiation_client_data']);
   let dynamic = record(initiation['dynamic_variables'] ?? record(data['metadata'])['dynamic_variables']);
   const contextId = text(dynamic['rita_call_context_id'], 80);
-  let { data: context } = await admin.from('rita_call_contexts').select('*').eq('conversation_id', conversationId).maybeSingle();
+  let { data: context, error: contextError } = await admin.from('rita_call_contexts').select('*').eq('conversation_id', conversationId).maybeSingle();
+  if(contextError)throw contextError;
   if (!context && contextId) {
     const result = await admin.from('rita_call_contexts').select('*').eq('id', contextId).maybeSingle();
+    if(result.error)throw result.error;
     context = result.data;
   }
   if (!context) throw new Error('Missing call context');
@@ -245,9 +252,22 @@ export async function handleRitaPostCall(admin: RitaAdmin, rawBody: string, sign
     }),
   });
   if (error) throw error;
-  if (callRole === 'broker_invite' && duration > 0) {
+  if (callRole === 'broker_invite' && (duration > 0 || (Array.isArray(transcript)&&transcript.length>0))) {
     const { sendBrokerPostCall } = await import('./brokerOutreach.server');
-    await sendBrokerPostCall(admin, context);
+    try {
+      const sent=await sendBrokerPostCall(admin, {...context,transcript_summary:bullets.join('\n')});
+      if(sent===false){
+        const {error:jobError}=await admin.from('broker_outreach_recovery_jobs').update({status:'needs_review',last_error:'No authorized broker journey or own-account rehearsal call proof',updated_at:new Date().toISOString()}).eq('job_key',`post-call:${context.id}`);
+        if(jobError)throw jobError;
+      }
+    } catch (error) {
+      const detail=error&&typeof error==='object'?error as {code?:unknown;message?:unknown}:{};
+      const reason=String(detail.message??error);
+      console.error('[broker-post-call] summary pending',{conversation_id:conversationId,code:detail.code,reason});
+      const {error:saveError}=await admin.from('broker_outreach_recovery_jobs').update({status:/outreach_send_uncertain|requires review/.test(reason)?'needs_review':'pending',last_error:reason.slice(0,1000),due_at:new Date(Date.now()+120_000).toISOString(),updated_at:new Date().toISOString()}).eq('job_key',`post-call:${context.id}`);
+      if(saveError)console.error('[broker-post-call] recovery save failed',saveError.message);
+      return {...record(result),received:true,followup_pending:true};
+    }
   }
   return result;
 }

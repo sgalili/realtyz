@@ -98,7 +98,11 @@ export async function handleRitaPostCallRequest(request: Request): Promise<Respo
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { handleRitaPostCall } = await import('./ritaVoiceWebhook.server');
     return Response.json(await handleRitaPostCall(supabaseAdmin, rawBody, request.headers.get('elevenlabs-signature')));
-  } catch (error) { return failure(error); }
+  } catch (error) {
+    const detail=error&&typeof error==='object'?error as {code?:unknown;message?:unknown;details?:unknown}:{};
+    console.error('[rita-post-call] failed',{code:detail.code,reason:detail.message??String(error),details:detail.details});
+    return failure(error);
+  }
 }
 
 export async function handleRitaBrokerDispatchRequest(request: Request): Promise<Response> {

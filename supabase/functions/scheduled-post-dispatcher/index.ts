@@ -249,6 +249,15 @@ Deno.serve(async (req) => {
   if (__caller instanceof Response) return __caller;
 
   const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
+  // Share the existing tick: no additional timer, and blocked reminders never enter the processor.
+  const {count:brokerRecoveryDue,error:brokerRecoveryError}=await admin.from('broker_outreach_recovery_jobs').select('job_key',{count:'exact',head:true}).in('status',['pending','processing']).lte('due_at',new Date().toISOString());
+  if(brokerRecoveryError)console.error('[broker-recovery-tick]',brokerRecoveryError.message);
+  if(brokerRecoveryDue){
+    try {
+      const response=await fetch('https://toraff.co.il/api/public/broker-outreach/recovery',{method:'POST',headers:{Authorization:`Bearer ${SERVICE}`},signal:AbortSignal.timeout(50000)});
+      if(!response.ok)console.error('[broker-recovery-tick]',response.status);
+    }catch(error){console.error('[broker-recovery-tick]',error instanceof Error?error.message:'Recovery request failed');}
+  }
   // Personal WhatsApp uses the existing tick, never a parallel timer or burst loop.
   const { count: personalWaDue } = await admin.from('campaign_activity_queue')
     .select('id', { count: 'exact', head: true }).not('wa_instance_id', 'is', null)

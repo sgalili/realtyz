@@ -95,6 +95,15 @@ export function brokerPostCallMessages(gender: unknown): [string, string] {
   ];
 }
 
+export function brokerPostCallSummary(gender: unknown, summary: string, loginLink: string, hasLoggedIn: boolean): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  const points = summary.split(/\n+/).map(line => line.trim()).filter(Boolean).slice(0, 3).map(line => `• ${line.slice(0, 260)}`);
+  const next = hasLoggedIn
+    ? `${female ? 'היכנסי' : 'היכנס'} לחשבון שלך והתחל${female ? 'י' : ''} לעבוד עם הנכסים והלידים שמחכים לך.`
+    : `${female ? 'היכנסי' : 'היכנס'} עם מספר הטלפון הרשום לחשבון וקוד האימות כדי להתחיל להשתמש בTORAFF.`;
+  return stripHebrewNiqqud(`שמחתי לשוחח איתך!\n\nסיכום שיחת ההדגמה:\n${points.length ? points.join('\n') : 'שיחת ההדגמה שלך עם ריטה הסתיימה.'}\n\nהצעד הבא:\n${next}\n${loginLink}`);
+}
+
 /** Signed-in broker sent something Rita could not classify: always answer with next steps. */
 export function brokerSignedInAck(gender: unknown): string {
   const female = normalizeRitaGender(gender) === 'female';

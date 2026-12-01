@@ -24,14 +24,15 @@ beforeAll(async () => {
     CREATE UNIQUE INDEX call_conversation_unique ON public.call_records(elevenlabs_conversation_id) WHERE elevenlabs_conversation_id IS NOT NULL;
     CREATE TABLE public.messages(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),lead_id uuid,direction text,sender_type text,platform text,channel text,content text,metadata jsonb);
     CREATE UNIQUE INDEX messages_external_unique ON public.messages((metadata->>'external_id')) WHERE metadata->>'external_id' IS NOT NULL;
-    CREATE TABLE public.broker_outreach_journeys(broker_id uuid,call_provider_id text,call_status text,last_error text);
-    CREATE TABLE public.broker_outreach_events(broker_id uuid,workspace_owner_id uuid,event_key text UNIQUE,kind text,detail jsonb);
+    CREATE TABLE public.broker_outreach_journeys(broker_id uuid PRIMARY KEY,call_provider_id text,call_status text,last_error text);
+    CREATE TABLE public.broker_outreach_events(broker_id uuid REFERENCES public.broker_outreach_journeys(broker_id),workspace_owner_id uuid,event_key text UNIQUE,kind text,detail jsonb);
     GRANT USAGE ON SCHEMA public,auth,realtime TO authenticated;
     GRANT SELECT ON public.call_records TO authenticated;
     ALTER TABLE public.call_records ENABLE ROW LEVEL SECURITY;
     CREATE POLICY existing_owner_read ON public.call_records FOR SELECT TO authenticated USING(user_id=auth.uid());`);
   await db.exec(readFileSync('drizzle/migrations/0325_rita_atomic_post_call_cards.sql','utf8'));
   await db.exec(readFileSync('drizzle/migrations/0326_rita_post_call_property_array.sql','utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0362_broker_post_call_simulation_safety.sql','utf8'));
 }, 30000);
 beforeEach(async () => {
   await db.exec(`DELETE FROM public.messages; DELETE FROM public.call_records; DELETE FROM public.rita_call_contexts; DELETE FROM public.leads; DELETE FROM public.profiles; DELETE FROM public.broker_outreach_events;
@@ -47,6 +48,13 @@ async function counts() {
   return (await db.query<{ leads:number;calls:number;messages:number }>('SELECT (SELECT count(*)::int FROM public.leads) AS leads,(SELECT count(*)::int FROM public.call_records) AS calls,(SELECT count(*)::int FROM public.messages) AS messages')).rows[0];
 }
 describe('Rita atomic card attachment', () => {
+  it('completes a rehearsal without a parent outreach journey, preserving its context but not inventing CRM records',async()=>{
+    await db.exec(`UPDATE public.rita_call_contexts SET dynamic_variables='{"call_role":"broker_invite"}',source_context='{"simulation_run":"fresh-run"}'`);
+    expect((await sync())?.['received']).toBe(true);
+    expect(await counts()).toEqual({leads:0,calls:0,messages:0});
+    expect((await db.query<{status:string}>('SELECT status FROM public.rita_call_contexts')).rows[0]?.status).toBe('escalated');
+    expect((await db.query<{count:number}>('SELECT count(*)::int AS count FROM public.broker_outreach_events')).rows[0]?.count).toBe(0);
+  });
   it('replayed and concurrently queued deliveries create one lead, one call and one timeline event',async () => {
     const results=await Promise.all([sync(),sync(),sync()]);
     expect(results.map(item=>item?.['duplicate'])).toEqual([false,true,true]);
