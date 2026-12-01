@@ -236,14 +236,14 @@ Deno.serve(async req => {
     // Server re-checks every rule: still waiting, never signed in, not already queued, property count and a saved contact.
     const ids = input.broker_ids;
     const [{ data: onb, error: oe }, { data: active, error: ae }, { data: inv, error: ie }] = await Promise.all([
-      admin.from('admin_broker_onboarding').select('user_id,first_invitation_at,first_login_at,email_invited_at,email_consent_at,email_unsubscribed_at').in('user_id', ids).not('import_source', 'is', null),
+      admin.from('admin_broker_onboarding').select('user_id,first_invitation_at,first_login_at,email_invited_at,email_consent_at,email_unsubscribed_at,invitation_message_id').in('user_id', ids).not('import_source', 'is', null),
       admin.from('broker_invite_queue').select('broker_id').in('broker_id', ids).eq('channel', input.channel).neq('status', 'returned'),
       admin.rpc('imported_account_inventory_counts', { owner_ids: ids }),
     ]);
     if (oe || ae || ie) return json({ error: 'בדיקת הזכאות נכשלה' }, 503);
     const taken = new Set((active ?? []).map(r => r.broker_id));
     const drafts = new Map(((inv ?? []) as any[]).map(r => [r.user_id, Number(r.drafts ?? 0)]));
-    let ok = (onb ?? []).filter(r => !r.first_invitation_at && !r.first_login_at && !taken.has(r.user_id));
+    let ok = (onb ?? []).filter(r => !r.first_invitation_at && !r.email_invited_at && !(r as any).invitation_message_id && !r.first_login_at && !taken.has(r.user_id));
     if (input.channel === 'whatsapp') {
       const { data: wa, error: we } = await admin.from('broker_whatsapp_contacts').select('broker_id,whatsapp_phone').in('broker_id', ok.map(r => r.user_id));
       if (we) return json({ error: 'בדיקת מספרי WhatsApp נכשלה' }, 503);
@@ -266,7 +266,7 @@ Deno.serve(async req => {
     return json({ added, batch_id });
   }
   if (input.action === 'return_to_pending') {
-    const { data: r, error } = await admin.from('admin_broker_onboarding').update({ first_invitation_at: null, email_invited_at: null }).eq('user_id', input.user_id).is('first_login_at', null).not('import_source', 'is', null).select('user_id').maybeSingle();
+    const { data: r, error } = await admin.from('admin_broker_onboarding').update({ first_invitation_at: null, email_invited_at: null, invited_at: null, invitation_message_id: null }).eq('user_id', input.user_id).is('first_login_at', null).not('import_source', 'is', null).select('user_id').maybeSingle();
     if (error) return json({ error: 'ההחזרה נכשלה' }, 500);
     if (!r) return json({ error: 'החשבון כבר התחבר או אינו בתהליך הצטרפות' }, 409);
     await admin.from('broker_invite_queue').update({ status: 'returned', updated_at: new Date().toISOString() }).eq('broker_id', input.user_id).neq('status', 'returned');
@@ -279,7 +279,7 @@ Deno.serve(async req => {
     const rows = [];
     for (let start = 0; ; start += 500) {
       const base = admin.from('admin_broker_onboarding').select('user_id,contact_status,import_source,imported_license_number,yad2_total_listings,first_invitation_at,first_login_at,email_consent_at,email_invited_at,invited_at,created_at').not('import_source', 'is', null);
-      const { data, error } = await (sent ? base.or('first_invitation_at.not.is.null,email_invited_at.not.is.null') : base.is('first_invitation_at', null).is('first_login_at', null)).order('user_id').range(start, start + 499);
+      const { data, error } = await (sent ? base.or('first_invitation_at.not.is.null,email_invited_at.not.is.null,invitation_message_id.not.is.null') : base.is('first_invitation_at', null).is('email_invited_at', null).is('invitation_message_id', null).is('first_login_at', null)).order('user_id').range(start, start + 499);
       if (error) return json({ error: 'קריאת הרשימה נכשלה' }, 500);
       rows.push(...(data ?? []));
       if ((data?.length ?? 0) < 500) break;
