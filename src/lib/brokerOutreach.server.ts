@@ -4,6 +4,7 @@ import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBroke
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
 import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerSimulationAck, brokerSignedInAck, brokerVoicePendingAck } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
+import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES, IVR_MODEL_ID, IVR_VOICE_SETTINGS } from '../../supabase/functions/_shared/ivrVoices';
 import { invitationLink, shortInvitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
@@ -262,6 +263,17 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
   const ids=(profiles??[]).map(p=>p.id);if(!ids.length)return {handled:false};
   const {data:roles,error:roleError}=await admin.from('user_roles').select('user_id').in('user_id',ids).eq('role','super_admin');
   if(roleError)throw roleError;const adminIds=(roles??[]).map(r=>r.user_id);if(!adminIds.length)return {handled:false};
+  // The opening message always hard-resets the rehearsal: fresh run (new flow keys) and no stale visitor history.
+  if(isSimulationOpeningText(input.text)){
+    const {data:prev,error:prevError}=await admin.from('invite_simulation_runs').select('user_id').in('user_id',adminIds).order('armed_at',{ascending:false}).limit(1);
+    if(prevError)throw prevError;
+    const resetUser=prev?.[0]?.user_id??adminIds[0];const now=new Date().toISOString();
+    const {error:armError}=await admin.from('invite_simulation_runs').upsert({user_id:resetUser,armed_at:now,logged_in_at:null,voice_status:'armed',voice_message_id:null,last_error:null,updated_at:now});
+    if(armError)throw armError;
+    const {error:msgError}=await admin.from('visitor_whatsapp_messages').delete().eq('phone',input.phone);if(msgError)throw msgError;
+    const {error:sesError}=await admin.from('visitor_whatsapp_sessions').delete().eq('phone',input.phone);if(sesError)throw sesError;
+    await outreachEvent(admin,resetUser,'simulation_hard_reset',{inbound_message_id:input.messageId});
+  }
   const {data:runs,error:runError}=await admin.from('invite_simulation_runs').select('user_id,armed_at,voice_status,voice_message_id').in('user_id',adminIds).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).in('voice_status',['armed','sending','accepted']).order('armed_at',{ascending:false}).limit(1);
   if(runError)throw runError;const run=runs?.[0];if(!run)return {handled:false};
   const profile=profiles!.find(p=>p.id===run.user_id)!;

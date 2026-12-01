@@ -13,6 +13,7 @@
  * Every event patches the matching `wa_providers` (WBA) row so the UI reflects
  * authorization immediately, and roadblocks are written to integration_error_logs.
  */
+import { isSimulationOpeningText } from "../_shared/simulationOpening.ts";
 import { verifyMetaSignature } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
@@ -217,11 +218,17 @@ Deno.serve(async (req) => {
                 const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(10);
                 if(simulationProfileError)throw simulationProfileError;
                 const simulationUsers=(simulationProfiles??[]).map((p:any)=>p.id);
+                // The prefilled opening from a Super Admin phone always restarts the rehearsal from scratch.
+                let opening=false;
+                if(simulationUsers.length&&isSimulationOpeningText(replyText)){
+                  const {data:sa,error:saError}=await admin.from('user_roles').select('user_id').in('user_id',simulationUsers).eq('role','super_admin').limit(1);
+                  if(saError)throw saError;opening=Boolean(sa?.length);
+                }
                 if(simulationUsers.length){
                   // Duplicate accounts may share a phone; any fresh armed run for one of them routes to the simulation.
                   const {data:simulations,error:simulationError}=await admin.from('invite_simulation_runs').select('user_id').in('user_id',simulationUsers).in('voice_status',['armed','sending','accepted']).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).limit(1);
                   if(simulationError)throw simulationError;
-                  if(simulations?.length){
+                  if(opening||simulations?.length){
                     const work=fetch(`${Deno.env.get('BROKER_OUTREACH_APP_URL')??'https://toraff.co.il'}/api/public/broker-outreach/reply`,{method:'POST',headers:{Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:JSON.stringify({phone:from,messageId:String(m?.id??''),replyTo:null,text:replyText}),signal:AbortSignal.timeout(50000)}).then(async response=>{if(!response.ok)throw new Error(`simulation_reply_http_${response.status}`);}).catch(error=>console.error('[invite-simulation-handoff]',String(error)));
                     EdgeRuntime.waitUntil(work);
                     continue;
