@@ -229,7 +229,28 @@ Deno.serve(async (req) => {
                   const {data:simulations,error:simulationError}=await admin.from('invite_simulation_runs').select('user_id').in('user_id',simulationUsers).in('voice_status',['armed','sending','accepted']).gt('armed_at',new Date(Date.now()-30*60_000).toISOString()).limit(1);
                   if(simulationError)throw simulationError;
                   if(opening||simulations?.length){
-                    const work=fetch(`${Deno.env.get('BROKER_OUTREACH_APP_URL')??'https://toraff.co.il'}/api/public/broker-outreach/reply`,{method:'POST',headers:{Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:JSON.stringify({phone:from,messageId:String(m?.id??''),replyTo:null,text:replyText}),signal:AbortSignal.timeout(50000)}).then(async response=>{if(!response.ok)throw new Error(`simulation_reply_http_${response.status}`);}).catch(error=>console.error('[invite-simulation-handoff]',String(error)));
+                    if(opening){
+                      // Reset here as well, so the rehearsal starts fresh even if the app handler is older; cleanup failures are logged, never fatal.
+                      try{
+                        const {data:prev}=await admin.from('invite_simulation_runs').select('user_id').in('user_id',simulationUsers).order('armed_at',{ascending:false}).limit(1);
+                        const {data:sa}=await admin.from('user_roles').select('user_id').in('user_id',simulationUsers).eq('role','super_admin');
+                        const resetUser=prev?.[0]?.user_id??sa?.[0]?.user_id;const now=new Date().toISOString();
+                        if(resetUser){const {error:armError}=await admin.from('invite_simulation_runs').upsert({user_id:resetUser,armed_at:now,logged_in_at:null,voice_status:'armed',voice_message_id:null,last_error:null,updated_at:now});if(armError)console.error('[invite-simulation-reset] arm',armError.message);}
+                        const {error:me}=await admin.from('visitor_whatsapp_messages').delete().eq('phone',from);if(me)console.error('[invite-simulation-reset] messages',me.message);
+                        const {error:se}=await admin.from('visitor_whatsapp_sessions').delete().eq('phone',from);if(se)console.error('[invite-simulation-reset] sessions',se.message);
+                      }catch(resetError){console.error('[invite-simulation-reset]',String(resetError));}
+                    }
+                    const fallbackText=String(m?.text?.body??replyText);
+                    const fallback=async(reason:string)=>{
+                      // Never leave the rehearsal silent: answer through the public Rita opening and log why.
+                      console.error('[invite-simulation-handoff] fallback',reason);
+                      await handleVisitorWhatsApp(admin,{phone:from,text:fallbackText,messageId:String(m?.id??''),officialPhoneNumberId:phoneNumberId,name:contacts.find((c:any)=>String(c?.wa_id??'').replace(/\D/g,'')===from)?.profile?.name}).catch(e=>console.error('[invite-simulation-handoff] fallback failed',String(e)));
+                    };
+                    const work=fetch(`${Deno.env.get('BROKER_OUTREACH_APP_URL')??'https://toraff.co.il'}/api/public/broker-outreach/reply`,{method:'POST',headers:{Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:JSON.stringify({phone:from,messageId:String(m?.id??''),replyTo:null,text:replyText}),signal:AbortSignal.timeout(50000)}).then(async response=>{
+                      const body=await response.text().catch(()=>'');
+                      if(!response.ok)return fallback(`simulation_reply_http_${response.status}: ${body.slice(0,300)}`);
+                      if(/"handled"\s*:\s*false/.test(body))return fallback('simulation_not_handled');
+                    }).catch(error=>fallback(String(error)));
                     EdgeRuntime.waitUntil(work);
                     continue;
                   }
