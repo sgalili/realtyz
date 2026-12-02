@@ -5,6 +5,7 @@ import { outreachReply } from './brokerOutreachPolicy';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { brokerVoiceChoice } from './brokerVoiceChoice';
+import { scopeBrokerRun } from './brokerJourneyRun';
 
 const brokerInput=z.object({brokerId:z.string().uuid()});
 export const configureBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({brokerId:z.string().uuid(),enabled:z.boolean(),messageConsent:z.boolean(),callConsent:z.boolean(),note:z.string().max(500)}).parse(input)).handler(async({data,context})=>{
@@ -109,7 +110,7 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();
   if(je)throw je;
   if(!j?.enabled||j.outreach_channel!=='whatsapp'||!j.outreach_message_id||j.opted_out_at)return {handled:false};
-  const {data:opening,error:openingError}=await admin.from('broker_outreach_events').select('id,detail').eq('broker_id',j.broker_id).eq('kind','initial_reply_accepted').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  const {data:opening,error:openingError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id,detail').eq('broker_id',j.broker_id).eq('kind','initial_reply_accepted'),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(openingError)throw openingError;
   const {data:offer,error:offerError}=await admin.from('rita_ordered_whatsapp_sends').select('provider_message_id').eq('flow_key',`broker-call-offer:${j.broker_id}:${j.outreach_message_id}`).eq('step','text').eq('phone',input.phone).eq('workspace_owner_id',j.created_by).eq('status','accepted').maybeSingle();
   if(offerError)throw offerError;
@@ -141,8 +142,8 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     }
     if(choice==='accept'){
       const {outreachEvent,sendSignedInBrokerAck,sendBrokerVoice}=await import('./brokerOutreach.server');
-      await outreachEvent(admin,j.broker_id,'voice_requested',{inbound_message_id:input.messageId});
       await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'voice_pending'});
+      await outreachEvent(admin,j.broker_id,'voice_requested',{inbound_message_id:input.messageId});
       await sendBrokerVoice(admin,j.broker_id);
       return {handled:true};
     }

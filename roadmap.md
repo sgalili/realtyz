@@ -1,5 +1,11 @@
 # Roadmap
 
+## Explicit resend onboarding restart December 2
+- [x] Added confirmed, request-idempotent Super Admin broker-mode restart: rotates the personal link and resets invitation/reply/recording/call/follow-up progress while preserving Auth identity, verified fields, inventory, consent, opt-outs and history. Active/uncertain outgoing work blocks reset.
+- [x] Scoped prior events/audio/post-call work to the saved run; fresh invitation evidence re-enrolls the exact personal WhatsApp. Recording consent gets a saved-gender-only instant acknowledgement before context/TTS, with new separate call consent required.
+- [x] 114 focused checks passed, including the real reply→text→audio→separate call consent→post-call code with simulated providers and atomic PostgreSQL reset/permission tests. Signed-in 450px confirmation/cancellation verified with zero page errors or outgoing attempts; build OK. Database changes and the existing invitation handler are deployed.
+- [ ] Verify the new live WhatsApp flow after the site handlers are deployed and a test recipient approves: website publication was not requested and no real invitation, audio or call was sent.
+
 ## First-invitation lifecycle conflict December 2
 - [x] Align first-invitation controls with server login/accepted-invitation checks, handle normal skips without runtime failures, and preserve request-bound receipt recovery.
 - [x] All 36 focused tests passed; deployed invitation handler and verified real signed-in eligibility returns already_active/can_send=false. Mobile send-history control is disabled with the exact reason and no page errors; build OK. No invitation was sent or queued; no website publishing was requested.

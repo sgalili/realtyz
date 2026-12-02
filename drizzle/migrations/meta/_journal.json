@@ -2584,6 +2584,27 @@
       "when": 1796143843372,
       "tag": "0368_rita_outreach_multichannel",
       "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1796231426639,
+      "tag": "0369_broker_invitation_restart",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1796231578210,
+      "tag": "0370_broker_restart_uuid_and_followup_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1796231731695,
+      "tag": "0371_broker_restart_active_recovery_guard",
+      "breakpoints": true
     }
   ]
 }

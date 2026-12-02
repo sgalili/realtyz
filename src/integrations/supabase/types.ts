@@ -172,6 +172,7 @@ export type Database = {
           invitation_clicked_at: string | null
           invitation_link_token: string
           invitation_message_id: string | null
+          invitation_restart_at: string | null
           invited_at: string | null
           license_blocked_at: string | null
           license_grace_ends_at: string | null
@@ -203,6 +204,7 @@ export type Database = {
           invitation_clicked_at?: string | null
           invitation_link_token?: string
           invitation_message_id?: string | null
+          invitation_restart_at?: string | null
           invited_at?: string | null
           license_blocked_at?: string | null
           license_grace_ends_at?: string | null
@@ -233,6 +235,7 @@ export type Database = {
           invitation_clicked_at?: string | null
           invitation_link_token?: string
           invitation_message_id?: string | null
+          invitation_restart_at?: string | null
           invited_at?: string | null
           license_blocked_at?: string | null
           license_grace_ends_at?: string | null
@@ -1860,6 +1863,7 @@ export type Database = {
           otp_verified_phone: string | null
           outreach_channel: string | null
           outreach_message_id: string | null
+          run_started_at: string | null
           stage: string
           updated_at: string
           voice_message_id: string | null
@@ -1887,6 +1891,7 @@ export type Database = {
           otp_verified_phone?: string | null
           outreach_channel?: string | null
           outreach_message_id?: string | null
+          run_started_at?: string | null
           stage?: string
           updated_at?: string
           voice_message_id?: string | null
@@ -1913,6 +1918,7 @@ export type Database = {
           otp_verified_phone?: string | null
           outreach_channel?: string | null
           outreach_message_id?: string | null
+          run_started_at?: string | null
           stage?: string
           updated_at?: string
           voice_message_id?: string | null
@@ -14672,6 +14678,10 @@ export type Database = {
       resolve_dynamic_qr_destination: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      restart_broker_invitation: {
+        Args: { _broker: string; _request: string }
+        Returns: Json
       }
       resume_group_posting: {
         Args: { _campaign_log_id: string }

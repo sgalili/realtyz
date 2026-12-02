@@ -43,7 +43,7 @@ describe('real invited-broker recording choice', () => {
   it('recognizes yes quoted on the long opening and acknowledges before generating voice, without repeating the opening', async () => {
     setup();
     expect(await handleBrokerOutreachReply({ phone: '972500000034', messageId: 'voice-yes', replyTo: 'opening-text', text: 'כן' })).toEqual({ handled: true });
-    expect(state.steps).toEqual(['voice_requested', 'ack', 'voice']);
+    expect(state.steps).toEqual(['ack', 'voice_requested', 'voice']);
   });
   it('offers a call instead of marking a recording refusal as unsubscribe or sending audio', async () => {
     const rpc = setup();

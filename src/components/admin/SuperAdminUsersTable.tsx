@@ -28,6 +28,7 @@ import { BrokerRegistryNameButton } from './BrokerRegistryNameButton';
 import { BrokerOutreachPanel } from './BrokerOutreachPanel';
 import { RitaLatestCallBadge, RitaProfileCall } from '@/components/dealroom/RitaCallSummary';
 import { useRitaProfileCalls } from '@/hooks/useRitaCalls';
+import { useBrokersOnly } from '@/hooks/usePlatformMode';
 
 const ROLE_LABELS: Record<string, string> = {
   super_admin: 'סופר אדמין', admin: 'מנהל', moderator: 'מנחה', managing_broker: 'מתווך מנהל', agent: 'סוכן',
@@ -42,6 +43,7 @@ type EditDraft = { id: string; full_name: string; email: string; phone: string; 
 export function SuperAdminUsersTable() {
   const { isSuperAdmin } = useUserRole();
   const { user } = useAuth();
+  const brokersOnly = useBrokersOnly();
   const qc = useQueryClient();
   const profileCalls = useRitaProfileCalls();
   const [search, setSearch] = useState('');
@@ -204,7 +206,7 @@ export function SuperAdminUsersTable() {
           <TableCell><Switch aria-label={`גישה עבור ${p.full_name}`} checked={!p.is_suspended} disabled={edit.isPending} onCheckedChange={v => edit.mutate({ id: p.id, suspend: !v })} /></TableCell>
           <TableCell><div className="flex gap-1 items-center">
             {userRoles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role)) && <BrokerInvitationDialog broker={p} />}
-            {onboarding.data?.[p.id] && userRoles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role)) && <OfficialBrokerInvitationDialog key={p.id} broker={p} />}
+            {onboarding.data?.[p.id] && userRoles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role)) && <OfficialBrokerInvitationDialog key={p.id} broker={p} restartOnOpen={brokersOnly} />}
             {onboarding.data?.[p.id] && <BrokerEmailConsentButton broker={p} state={emailStates.data?.[p.id]} />}
             <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`עריכת ${p.full_name || p.email}`} onClick={() => openEdit(p)}><Pencil className="h-4 w-4" /></Button>
             <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:bg-destructive/10" aria-label={`מחיקת ${p.full_name || p.email}`} disabled={protectedId(p.id)} onClick={() => setPendingIds([p.id])}><Trash2 className="h-4 w-4" /></Button>

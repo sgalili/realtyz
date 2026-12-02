@@ -15,6 +15,8 @@ import { publicUrl } from '@/lib/publicUrl';
 const FIRST_CONTACT_PREVIEW = 'היי {{1}},\n\nראיתי את המודעה שלך ב{{2}} ורציתי לשאול בקצרה: האם יעניין אותך לקבל גישה בחינם למערכת AI מתקדמת למתווכים, שמרכזת נכסים, לידים וקמפיינים במקום אחד?\n\nאם כן, פשוט השב ״כן״ ונמשיך מכאן.\nאם לא מתאים, אפשר להשיב ״הסרה״ ולא נפנה שוב.\n\nריטה | TORAFF';
 import { brokerWhatsAppRequest, BrokerInvitationSkipped } from '@/lib/brokerWhatsAppRequest';
 import { InvitationAttachmentPicker } from './InvitationAttachmentPicker';
+import { useServerFn } from '@tanstack/react-start';
+import { restartBrokerInvitation } from '@/lib/brokerInvitationRestart.functions';
 
 async function invoke(body: Record<string, unknown>) {
   return brokerWhatsAppRequest('admin-broker-invitation', body);
@@ -98,19 +100,31 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
     </div>;
 }
 
-export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerClassName }: { broker: { id: string; full_name?: string | null }; triggerLabel?: string; triggerClassName?: string }) {
+export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerClassName, restartOnOpen = false }: { broker: { id: string; full_name?: string | null }; triggerLabel?: string; triggerClassName?: string; restartOnOpen?: boolean }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  const [ready, setReady] = useState(false);
+  const resetId = useRef(crypto.randomUUID());
+  const restart = useServerFn(restartBrokerInvitation);
   const qc = useQueryClient();
+  const reset = useMutation({ mutationFn: () => restart({ data: { brokerId: broker.id, requestId: resetId.current, confirmed: true } }), onSuccess: async () => {
+    await Promise.all(['broker-onboarding', 'broker-whatsapp-invitation-eligibility', 'official-broker-template', 'broker-contact-queue', 'broker-contact-history', 'broker-outreach', 'broker-invite-queue'].map(key => qc.invalidateQueries({ queryKey: [key] })));
+    setReady(true);
+  } });
   const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id);
   const hasSavedWhatsApp = whatsappEligibility.data?.hasSavedWhatsApp === true;
   // No saved personal WhatsApp: render nothing (no disabled/faded invitation icon).
   if (!hasSavedWhatsApp && !open) return null;
   return <>
-    <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label="שליחת הזמנה רשמית ב־WhatsApp" title={whatsappEligibility.data?.reason || (hasSavedWhatsApp ? 'שליחת הזמנה רשמית ב־WhatsApp' : 'נדרש מספר וואטסאפ אישי שמור; טלפון הכניסה אינו מספיק')} disabled={!hasSavedWhatsApp || !whatsappEligibility.data?.canSend || whatsappEligibility.isFetching} onClick={() => { setOpen(true); setSent(false); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>
+    <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : 'שליחת הזמנה רשמית ב־WhatsApp'} title={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : whatsappEligibility.data?.reason || 'שליחת הזמנה רשמית ב־WhatsApp'} disabled={!hasSavedWhatsApp || (!restartOnOpen && !whatsappEligibility.data?.canSend) || whatsappEligibility.isFetching || reset.isPending} onClick={() => { setOpen(true); setSent(false); setReady(!restartOnOpen); resetId.current = crypto.randomUUID(); reset.reset(); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>
     <Dialog open={open} onOpenChange={value => { setOpen(value); if (!value && sent) void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); }}><DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
       <DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{broker.full_name || 'מתווך'}</DialogTitle><DialogDescription className="sr-only">שליחה בתבנית Meta מאושרת</DialogDescription></DialogHeader>
-      {open && <OfficialBrokerInvitationPanel broker={broker} useDiscoveredWhatsApp onClose={() => setOpen(false)} onSent={() => setSent(true)} />}
+      {open && (ready ? <OfficialBrokerInvitationPanel key={resetId.current} broker={broker} useDiscoveredWhatsApp onClose={() => setOpen(false)} onSent={() => setSent(true)} /> : <div className="space-y-4">
+        <p className="text-base leading-7">מסלול ההזמנה יתחיל מחדש: התשובות, ההקלטה, שיחת ההדגמה והודעות ההמשך. קישור ההזמנה הקודם יוחלף.</p>
+        <p className="text-sm text-muted-foreground">החשבון, הנכסים, הפרטים המאומתים והיסטוריית השיחות יישמרו. הקלטה ושיחה יישלחו רק לאחר אישור חדש מהנמען.</p>
+        {reset.error && <p role="alert" className="text-sm text-destructive">{reset.error.message}</p>}
+        <div className="flex items-center justify-between gap-2"><Button variant="outline" onClick={() => setOpen(false)}>ביטול</Button><Button disabled={reset.isPending} onClick={() => reset.mutate()}><RefreshCw className={`h-4 w-4 ${reset.isPending ? 'animate-spin' : ''}`} />{reset.isPending ? 'מאפס…' : 'איפוס והמשך להזמנה'}</Button></div>
+      </div>)}
     </DialogContent></Dialog>
   </>;
 }

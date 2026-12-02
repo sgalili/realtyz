@@ -64,7 +64,7 @@ Deno.serve(async req => {
   }
   const readInvitationState = async (brokerId: string) => {
     const [{ data: onboarding, error: onboardingError }, { data: account, error: accountError }] = await Promise.all([
-      admin.from('admin_broker_onboarding').select('user_id,invitation_link_token,first_invitation_at,first_login_at,invitation_message_id').eq('user_id', brokerId).maybeSingle(),
+      admin.from('admin_broker_onboarding').select('user_id,invitation_link_token,first_invitation_at,first_login_at,invitation_message_id,invitation_restart_at').eq('user_id', brokerId).maybeSingle(),
       admin.auth.admin.getUserById(brokerId),
     ]);
     if (onboardingError || accountError || !account.user) throw new Error('לא ניתן לבדוק את מצב ההצטרפות כרגע. יש לרענן לפני שליחה.');

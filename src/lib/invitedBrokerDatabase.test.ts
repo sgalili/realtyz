@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const broker='00000000-0000-0000-0000-000000000034';
+const adminId='00000000-0000-0000-0000-000000000001';
+const resetId='00000000-0000-0000-0000-000000000035';
 let db:PGlite;
 beforeAll(async()=>{
   db=new PGlite();
@@ -28,9 +30,21 @@ beforeAll(async()=>{
   for(const name of ['0341_invited_broker_voice_demo','0342_invited_broker_email_entry_evidence','0343_invited_broker_voice_delivery','0344_invited_broker_logged_in_reply','0345_invited_broker_email_whatsapp_handoff','0347_broker_reply_live_signature_alignment'])await db.exec(readFileSync(`drizzle/migrations/${name}.sql`,'utf8'));
   await db.exec(readFileSync('drizzle/migrations/0355_rita_ordered_whatsapp_sends.sql','utf8'));
   await db.exec(readFileSync('drizzle/migrations/0361_broker_alternative_demo_consent.sql','utf8'));
+  await db.exec(`CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
+    CREATE FUNCTION public.has_role(_uid uuid,_role text) RETURNS boolean LANGUAGE sql AS $$ SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=_uid AND role=_role) $$;
+    ALTER TABLE public.admin_broker_onboarding ADD COLUMN invitation_link_token uuid DEFAULT gen_random_uuid(), ADD COLUMN first_invitation_at timestamptz, ADD COLUMN first_invitation_channel text, ADD COLUMN invitation_clicked_at timestamptz, ADD COLUMN contact_status text, ADD COLUMN contact_completed_at timestamptz, ADD COLUMN contact_completed_by uuid, ADD COLUMN license_verified_at timestamptz;
+    ALTER TABLE public.import_invitation_followups ADD COLUMN queued_at timestamptz, ADD COLUMN last_error text, ADD COLUMN sent_at timestamptz, ADD COLUMN provider_message_id text;
+    CREATE TABLE public.broker_invite_queue(broker_id uuid,status text,updated_at timestamptz);
+    CREATE TABLE public.broker_invitation_sends(broker_id uuid,status text,created_at timestamptz DEFAULT now(),message_id text);
+    CREATE TABLE public.broker_outreach_recovery_jobs(workspace_owner_id uuid,status text,last_error text,updated_at timestamptz);
+    CREATE TABLE public.visitor_whatsapp_sessions(phone text);
+    CREATE TABLE public.audit_logs(actor_id uuid,action text,target_table text,target_id text,details jsonb);`);
+  await db.exec(readFileSync('drizzle/migrations/0369_broker_invitation_restart.sql','utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0370_broker_restart_uuid_and_followup_state.sql','utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0371_broker_restart_active_recovery_guard.sql','utf8'));
 },30000);
 beforeEach(async()=>{
-  await db.exec(`UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.rita_ordered_whatsapp_sends; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
+  await db.exec(`SET test.uid=''; DELETE FROM public.profiles; DELETE FROM public.demo_view_accounts; DELETE FROM public.audit_logs; DELETE FROM public.visitor_whatsapp_sessions; DELETE FROM public.broker_invite_queue; DELETE FROM public.broker_invitation_sends; DELETE FROM public.broker_outreach_recovery_jobs; UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.rita_ordered_whatsapp_sends; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
     INSERT INTO public.broker_whatsapp_contacts VALUES('${broker}','${broker}','972500000034');
     INSERT INTO public.admin_broker_onboarding(user_id,created_by,email_invited_at,email_message_id,imported_license_number) VALUES('${broker}','${broker}',now(),'email-invite','123');`);
 });
@@ -160,5 +174,79 @@ describe('durable invited-broker consent and delivery',()=>{
   });
   it('keeps all invitation consent and phone lookup functions service-only',async()=>{
     for(const fn of ['prepare_invited_broker_reply(text,text)','accept_invited_broker_demo(uuid,text,text,text,text)','invited_broker_call_phone(uuid)'])expect(await value(`SELECT has_function_privilege('authenticated','public.${fn}','EXECUTE') AS value`)).toBe(false);
+  });
+});
+
+async function restartFixture() {
+  await db.exec(`SET test.uid='${adminId}'; INSERT INTO public.user_roles VALUES('${adminId}','super_admin'),('${broker}','agent');
+    INSERT INTO public.profiles VALUES('${broker}','דנה כהן','female');
+    INSERT INTO auth.users VALUES('${broker}','2026-12-01T17:07:00Z');
+    UPDATE public.admin_broker_onboarding SET created_by='${adminId}',first_login_at=now(),invited_at=now(),invitation_message_id='old-invitation',first_invitation_at=now(),first_invitation_channel='whatsapp',invitation_clicked_at=now(),license_verified_at='2026-12-01T17:07:00Z';
+    INSERT INTO public.broker_outreach_journeys(broker_id,workspace_owner_id,created_by,enabled,message_consent_at,call_consent_at,stage,outreach_message_id,outreach_channel,interested_at,otp_verified_at,otp_verified_phone,first_otp_login_at,voice_status,voice_message_id,call_status,call_provider_id) VALUES('${broker}','${broker}','${adminId}',true,now(),now(),'first_login','old-invitation','whatsapp',now(),now(),'972500000034',now(),'accepted','old-voice','completed','old-call');
+    INSERT INTO public.broker_outreach_events VALUES('${broker}','${broker}','old-opening','initial_reply_accepted','{"message_id":"old-opening"}',now()-interval '1 day');
+    INSERT INTO public.broker_invitation_sends(broker_id,status,message_id) VALUES('${broker}','accepted','old-invitation');
+    INSERT INTO public.broker_invite_queue VALUES('${broker}','queued',now());
+    INSERT INTO public.broker_outreach_recovery_jobs VALUES('${broker}','pending',NULL,now());
+    INSERT INTO public.visitor_whatsapp_sessions VALUES('972500000034'),('972500000099');
+    INSERT INTO public.import_invitation_followups(user_id,channel,due_at,status,message,sent_at,provider_message_id) VALUES('${broker}','whatsapp',now(),'sent','old-followup',now(),'old-followup-id');`);
+}
+async function restartJourney() { return value(`SELECT public.restart_broker_invitation('${broker}','${resetId}') AS value`); }
+
+describe('explicit Super Admin invitation restart', () => {
+  it('clears invitation, reply, voice, OTP-progress, call-consent and call progress while retaining the real identity and history', async () => {
+    await restartFixture();
+    expect(await restartJourney()).toMatchObject({ restarted: true });
+    const journey=(await db.query<Record<string,unknown>>('SELECT * FROM public.broker_outreach_journeys')).rows[0];
+    expect(journey).toMatchObject({ enabled:true,stage:'prepared',first_otp_login_at:null,otp_verified_at:null,otp_verified_phone:null,interested_at:null,outreach_message_id:null,outreach_channel:null,voice_status:'not_requested',voice_message_id:null,call_status:'not_scheduled',call_consent_at:null,call_due_at:null,call_provider_id:null,last_error:null });
+    expect(journey?.['message_consent_at']).not.toBeNull();
+    expect(await value('SELECT first_login_at AS value FROM public.admin_broker_onboarding')).toBeNull();
+    expect(await value('SELECT invitation_message_id AS value FROM public.admin_broker_onboarding')).toBeNull();
+    expect(await value('SELECT invitation_link_token::text AS value FROM public.admin_broker_onboarding')).toBe(resetId);
+    expect(await value('SELECT full_name AS value FROM public.profiles')).toBe('דנה כהן');
+    expect(await value('SELECT gender AS value FROM public.profiles')).toBe('female');
+    expect(await value('SELECT count(*) AS value FROM auth.users WHERE last_sign_in_at=\'2026-12-01T17:07:00Z\'')).toBe(1);
+    expect(await value('SELECT count(*) AS value FROM public.admin_broker_onboarding WHERE license_verified_at=\'2026-12-01T17:07:00Z\'')).toBe(1);
+    expect(await value('SELECT count(*) AS value FROM public.broker_invitation_sends')).toBe(1);
+    expect(await value('SELECT count(*) AS value FROM public.broker_outreach_events')).toBe(1);
+    expect(await value('SELECT status AS value FROM public.broker_invite_queue')).toBe('returned');
+    expect(await value('SELECT status AS value FROM public.broker_outreach_recovery_jobs')).toBe('cancelled');
+    expect(await value('SELECT provider_message_id AS value FROM public.import_invitation_followups')).toBeNull();
+    expect(await value("SELECT details->'previous_followup'->>'provider_message_id' AS value FROM public.audit_logs")).toBe('old-followup-id');
+    expect(await value("SELECT phone AS value FROM public.visitor_whatsapp_sessions")).toBe('972500000099');
+  });
+  it('makes an accepted new invitation enter the initial WhatsApp flow instead of reviving prior voice/call progress', async () => {
+    await restartFixture();await restartJourney();
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','before-new-invite') AS value")).toBeNull();
+    await db.exec("UPDATE public.admin_broker_onboarding SET invited_at=now(),invitation_message_id='new-invitation'");
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','new-yes') AS value")).toMatchObject({ outreach_message_id:'new-invitation',outreach_channel:'whatsapp',first_otp_login_at:null,voice_status:'not_requested',call_status:'not_scheduled' });
+    expect(await consent('972500000034','old-voice')).toBe(false);
+  });
+  it('does not reset progress twice on a repeated reset request', async () => {
+    await restartFixture();await restartJourney();
+    await db.exec("UPDATE public.broker_outreach_journeys SET voice_status='pending'");
+    expect(await restartJourney()).toMatchObject({ restarted:true,duplicate:true });
+    expect(await value('SELECT voice_status AS value FROM public.broker_outreach_journeys')).toBe('pending');
+    expect(await value('SELECT count(*) AS value FROM public.audit_logs')).toBe(1);
+  });
+  it('rejects non-Super-Admin callers and does not expose anonymous restart access', async () => {
+    await restartFixture();await db.exec(`SET test.uid='${broker}'`);
+    await expect(restartJourney()).rejects.toThrow('forbidden');
+    expect(await value("SELECT has_function_privilege('anon','public.restart_broker_invitation(uuid,uuid)','EXECUTE') AS value")).toBe(false);
+  });
+  it('never removes an opt-out to start a new invitation', async () => {
+    await restartFixture();await db.exec('UPDATE public.broker_outreach_journeys SET opted_out_at=now()');
+    await expect(restartJourney()).rejects.toThrow('recipient_opted_out');
+  });
+  it.each(['generating','sending','needs_review'])('blocks restart while recording work is %s', async status => {
+    await restartFixture();await db.exec(`UPDATE public.broker_outreach_journeys SET voice_status='${status}'`);
+    await expect(restartJourney()).rejects.toThrow('outgoing_work_requires_review');
+  });
+  it('preserves full-marketplace behavior by refusing its broker restart', async () => {
+    await restartFixture();await db.exec("UPDATE public.platform_system_settings SET platform_mode='full_marketplace'");
+    await expect(restartJourney()).rejects.toThrow('broker_mode_required');
+  });
+  it('does not reset during an active post-call delivery', async () => {
+    await restartFixture();await db.exec("UPDATE public.broker_outreach_recovery_jobs SET status='processing'");
+    await expect(restartJourney()).rejects.toThrow('outgoing_work_requires_review');
   });
 });

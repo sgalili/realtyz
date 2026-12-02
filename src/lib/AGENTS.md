@@ -28,3 +28,4 @@
 
 - Broker call completion sync skips rehearsal CRM writes and missing-journey audit rows; summaries and provider-status recovery share persisted ordered-send claims. The existing minute dispatcher processes bounded private recovery jobs, while 24-hour reminders start template-blocked and cancel on any inbound response, link engagement or login. Why: no simulation FK crashes, duplicate summaries, extra timer or unsolicited non-responder reminders.
 - Reminder drafts and verification share brokerReminderTemplates; the existing single-name setting accepts only the live-approved exact recipient-gender body with one first-name parameter. Why: no fake approval, mismatched grammar or accidental template sends.
+- Explicit invitation restarts rotate links and fence events/audio/calls by the saved run boundary; recording acknowledgements read only saved gender before slower work. Why: fresh onboarding without deleting identity/history or replaying old sends.

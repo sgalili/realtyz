@@ -2,12 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { OfficialBrokerInvitationDialog, OfficialBrokerInvitationPanel } from './OfficialBrokerInvitationDialog';
-const state = vi.hoisted(() => ({ invoke: vi.fn(), status: 'APPROVED', eligible: true, canSend: true }));
+const state = vi.hoisted(() => ({ invoke: vi.fn(), restart: vi.fn(), status: 'APPROVED', eligible: true, canSend: true }));
+vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock('@/lib/brokerInvitationRestart.functions', () => ({ restartBrokerInvitation: state.restart }));
 vi.mock('@/hooks/useSuperAdminGate', () => ({ useSuperAdminGate: () => ({ enabled: true, uid: 'admin' }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: state.invoke }, rpc: async () => ({ data: { stage: 'not_invited', pending_properties: 2 }, error: null }) } }));
 vi.mock('@/lib/officialWa', () => ({ getOfficialWaNumber: async () => '972537983832', OFFICIAL_WABA_PHONE: '972537983832' }));
 vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: [{ action_key: 'whatsapp_marketing', price_agorot: 100 }] }) }));
-afterEach(() => { cleanup(); state.invoke.mockReset(); state.status = 'APPROVED'; state.eligible = true; state.canSend = true; });
+afterEach(() => { cleanup(); state.invoke.mockReset(); state.restart.mockReset(); state.status = 'APPROVED'; state.eligible = true; state.canSend = true; });
 function mockInvocations() {
   state.invoke.mockImplementation((_name, { body }) => {
     if (body.action === 'whatsapp_eligibility') return Promise.resolve({ data: { eligible: state.eligible, can_send: state.canSend, reason: state.canSend ? '' : 'already active' }, error: null });
@@ -76,4 +78,37 @@ it('does not report success or retry when eligibility changes after the panel op
   await waitFor(() => expect(send).toBeDisabled());
   expect(onSent).not.toHaveBeenCalled();
   expect(state.invoke.mock.calls.filter(([, { body }]) => body.action === 'send')).toHaveLength(1);
+});
+it('restarts an active broker only after confirmation and still requires a separate send', async () => {
+  state.canSend = false;
+  mockInvocations();
+  state.restart.mockImplementation(async () => { state.canSend = true; return { restarted: true }; });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-1', full_name: 'Dana' }} restartOnOpen /></QueryClientProvider>);
+  const trigger = await screen.findByRole('button', { name: 'איפוס ושליחה חוזרת של הזמנה' });
+  await waitFor(() => expect(trigger).toBeEnabled());
+  fireEvent.click(trigger);
+  expect(state.restart).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'איפוס והמשך להזמנה' }));
+  const send = await screen.findByRole('button', { name: 'שליחת הזמנה' });
+  await waitFor(() => expect(send).toBeEnabled());
+  expect(state.restart).toHaveBeenCalledOnce();
+  expect(state.restart).toHaveBeenCalledWith({ data: { brokerId: 'broker-1', requestId: expect.any(String), confirmed: true } });
+  expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);
+});
+it('does not reset or send when the resend confirmation is cancelled', async () => {
+  mockInvocations();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-1' }} restartOnOpen /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'איפוס ושליחה חוזרת של הזמנה' }));
+  fireEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+  expect(state.restart).not.toHaveBeenCalled();
+  expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);
+});
+it('never exposes sending when the protected restart fails', async () => {
+  mockInvocations();state.restart.mockRejectedValue(new Error('blocked'));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-1' }} restartOnOpen /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'איפוס ושליחה חוזרת של הזמנה' }));
+  fireEvent.click(screen.getByRole('button', { name: 'איפוס והמשך להזמנה' }));
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('button', { name: 'שליחת הזמנה' })).toBeNull();
+  expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);
 });
