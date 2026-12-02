@@ -33,3 +33,5 @@
 - Manual buyer searches queue via requestBuyerSearch (caller-RLS lead read, buyers only, cancels active jobs); the existing progress card runs queued jobs. Buyer budgets accept a single number or an ordered range through buyerBudget; other lead-kind amounts remain manual numeric preferences. Why: on-demand matching without a second runner.
 
 - Broker dashboard discovery and matching summaries read the same workspace-scoped buyer jobs; hero returns use history entries so existing scroll restoration retains the prior view. Buyer budgets share one range parser and live Yad2 calls carry the claimed job workspace owner. Why: no false zero summaries, rejected source calls, or lost return positions.
+
+- PropertyAttributeControls and propertyAttributes share canonical listing/client amenity keys and options; saved subject gender controls indirect labels, while authored commands use viewer gender. AI property search returns validated explicit criteria through an authenticated server function, and matching never widens them on zero results. Why: consistent fields without contact, tenant or false-match leaks.

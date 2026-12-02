@@ -1,3 +1,6 @@
+import { useBrokersOnly } from '@/hooks/usePlatformMode';
+import { effectiveWhatsApp } from '@/lib/propertyAttributes';
+import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
@@ -71,12 +74,15 @@ function buildInitialSocials(lead: any, prefs: Record<string, any>): SocialEntry
 
 export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Props) {
   const qc = useQueryClient();
+  const brokersOnly = useBrokersOnly();
+  const female = resolveLeadGender(lead) === 'female';
   const prefs = (lead.preferences ?? {}) as Record<string, any>;
 
   const [gender, setGender] = useState<string>(lead.gender ?? prefs.gender ?? '');
   const [leadKind, setLeadKind] = useState<string>(String(prefs.lead_kind ?? ''));
   const [email, setEmail] = useState<string>(lead.email ?? '');
   const [phone, setPhone] = useState<string>(formatPhoneAsTyped(lead.phone_number));
+  const [whatsapp, setWhatsapp] = useState(formatPhoneAsTyped(effectiveWhatsApp(lead)));
   const [city, setCity] = useState<string>(lead.city ?? '');
   const [address, setAddress] = useState<string>(lead.address ?? '');
   const [savingField, setSavingField] = useState<string | null>(null);
@@ -95,9 +101,10 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
     setLeadKind(String(prefs.lead_kind ?? ''));
     setEmail(lead.email ?? '');
     setPhone(formatPhoneAsTyped(lead.phone_number));
+    setWhatsapp(formatPhoneAsTyped(effectiveWhatsApp(lead)));
     setCity(lead.city ?? '');
     setAddress(lead.address ?? '');
-  }, [lead.id, lead.gender, prefs.gender, prefs.lead_kind, lead.email, lead.phone_number, lead.city, lead.address]);
+  }, [lead.id, lead.gender, prefs.gender, prefs.lead_kind, lead.email, lead.phone_number, prefs.whatsapp_number, lead.city, lead.address]);
 
   // Re-sync socials whenever the parent lead's preferences change (e.g. after
   // the enrichment dialog writes new social profiles to the DB), so the panel
@@ -117,13 +124,18 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
   async function persist(patch: { col?: Record<string, any>; pref?: Record<string, any> }, fieldKey: string) {
     setSavingField(fieldKey);
     try {
-      const update: Record<string, any> = { ...(patch.col ?? {}) };
+      const update: Record<string, any> = { ...(patch.col ?? {}),...(['phone','whatsapp'].includes(fieldKey) ? {profile_picture_url:null} : {}) };
       if (patch.pref) {
-        update.preferences = { ...prefs, ...patch.pref };
+        const current = await supabase.from('leads').select('preferences').eq('id',lead.id).eq('workspace_owner_id',lead.workspace_owner_id).single();
+        if (current.error) throw current.error;
+        update.preferences = { ...(current.data.preferences as Record<string,unknown> ?? {}), ...patch.pref };
       }
-      const { error } = await supabase.from('leads').update(update as any).eq('id', lead.id);
+      const { error } = await supabase.from('leads').update(update as any).eq('id', lead.id).eq('workspace_owner_id',lead.workspace_owner_id);
       if (error) throw error;
       qc.invalidateQueries({ queryKey: ['leads-infinite'] });
+      qc.invalidateQueries({ queryKey: ['lead-single'] });
+      qc.invalidateQueries({ queryKey: ['buyer-search'] });
+      if (fieldKey === 'whatsapp' || fieldKey === 'phone') void supabase.functions.invoke('fetch-wa-avatars', { body:{lead_ids:[lead.id],owner_id:lead.workspace_owner_id,force:true} }).then(() => qc.invalidateQueries({queryKey:['leads-infinite']}));
       toast.success('עודכן');
     } catch (e: any) {
       toast.error(e?.message ?? 'שגיאה בעדכון');
@@ -215,6 +227,16 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
               />
             </div>
           </div>
+          <div className="space-y-1">
+            <Label htmlFor={`wa-${lead.id}`} className="text-xs font-semibold">מספר וואטסאפ</Label>
+            <Input id={`wa-${lead.id}`} type="tel" inputMode="tel" dir="ltr" maxLength={11} value={whatsapp} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} onBlur={() => {
+              if (whatsapp && !/^05\d-\d{7}$/.test(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
+              const normalized = whatsapp ? normalizePhoneForStorage(whatsapp) : null;
+              const override = normalized === lead.phone_number ? null : normalized;
+              if (override !== (prefs.whatsapp_number ?? null)) void persist({pref:{whatsapp_number:override}},'whatsapp');
+              if (!whatsapp) setWhatsapp(formatPhoneAsTyped(lead.phone_number));
+            }} />
+          </div>
           {/* Address sits before city, matching how brokers dictate a location. */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
@@ -286,12 +308,12 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
               <SelectTrigger className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="בחר סוג" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="buyer">קונה</SelectItem>
-                <SelectItem value="seller">מוכר</SelectItem>
-                <SelectItem value="renter">שוכר</SelectItem>
-                <SelectItem value="landlord">משכיר</SelectItem>
-                <SelectItem value="trader">סוחר</SelectItem>
+                <SelectItem value="seller">{female ? 'מוכרת' : 'מוכר'}</SelectItem>
+                <SelectItem value="renter">{female ? 'שוכרת' : 'שוכר'}</SelectItem>
+                <SelectItem value="landlord">{female ? 'משכירה' : 'משכיר'}</SelectItem>
+                <SelectItem value="trader">{female ? 'סוחרת' : 'סוחר'}</SelectItem>
                 <SelectItem value="broker">מתווך/ת</SelectItem>
-                <SelectItem value="affiliate">שותף</SelectItem>
+                {!brokersOnly && <SelectItem value="affiliate">{female ? 'שותפה' : 'שותף'}</SelectItem>}
               </SelectContent>
             </Select>
           </div>

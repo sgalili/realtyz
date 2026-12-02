@@ -26,6 +26,13 @@ export type PublicListingDraftFields = {
   elevatorCount?: string;
   parkingCount?: string;
   balconyTypes?: string[];
+  proximity?: string[];
+  mamad?: boolean | null;
+  storage?: boolean | null;
+  bicycleStorage?: boolean | null;
+  pets?: boolean | null;
+  accessibility?: boolean | null;
+  furnished?: boolean | null;
   viewType?: string;
   parking: boolean;
   balcony: boolean;

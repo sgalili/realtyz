@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { requestBuyerSearch } from '@/lib/buyerSearch.functions';
+import { requestBuyerSearch, startBuyerSearch } from '@/lib/buyerSearch.functions';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Search, Loader2, ExternalLink, BedDouble, Ruler, MapPin } from 'lucide-react';
 import { useBuyerSearch } from '@/hooks/useBuyerSearch';
@@ -17,31 +17,39 @@ export function BuyerMatchedProperties({ leadId }: { leadId:string }) {
   const workspaceId = useActiveWorkspaceOwnerId();
   const queryClient = useQueryClient();
   const request = useServerFn(requestBuyerSearch);
+  const run = useServerFn(startBuyerSearch);
+  const [now,setNow] = useState(Date.now());
   const trigger = useMutation({
     mutationFn:() => request({ data:{ leadId,workspaceId:workspaceId ?? '' } }),
-    onSuccess:() => { void queryClient.invalidateQueries({ queryKey:['buyer-search'] }); },
+    onSuccess:({jobId}) => { void queryClient.invalidateQueries({ queryKey:['buyer-search'] }); void run({data:{jobId}}).catch(() => {}).finally(() => { void queryClient.invalidateQueries({queryKey:['buyer-search']}); }); },
     onError:(error) => { toast.error(error instanceof Error ? error.message : 'לא ניתן להתחיל חיפוש'); },
   });
   const job = data?.[0];
+  const active = trigger.isPending || job?.status === 'searching' || job?.status === 'queued';
+  useEffect(() => { if (!active) return; const timer = window.setInterval(() => setNow(Date.now()),1000); return () => window.clearInterval(timer); },[active]);
+  const seconds = job ? Math.max(0,Math.floor((now-Date.parse(job.created_at))/1000)) : 0;
+  const duration = `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
   const matches = (Array.isArray(job?.matches) ? job.matches : []) as unknown as BuyerProperty[];
   return <section className="space-y-2 border-t border-border pt-4" aria-label="התאמת נכסים">
-    <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold flex-1">התאמת נכסים</h3><span className="text-xs text-muted-foreground">{matches.length}</span>{(isLoading || job?.status === 'searching' || job?.status === 'queued') && <Loader2 className="h-4 w-4 text-primary animate-spin motion-reduce:animate-none" />}</div>
-    <Button type="button" variant="outline" className="w-full gap-2" disabled={!workspaceId || trigger.isPending || job?.status === 'searching' || job?.status === 'queued'} onClick={() => trigger.mutate()}>
-      {trigger.isPending || job?.status === 'searching' || job?.status === 'queued' ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search className="h-4 w-4" />}איתור נכסים מותאמים
+    <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold flex-1">התאמת נכסים</h3></div>
+    <Button type="button" variant="outline" className={`relative w-full h-11 overflow-hidden gap-2 tabular-nums disabled:opacity-100 ${active ? 'border-primary bg-primary/15 text-primary' : job?.status === 'complete' && matches.length ? 'border-success bg-success/10 text-foreground' : ''}`} disabled={!workspaceId || active || isLoading} onClick={() => trigger.mutate()} aria-live="polite" aria-busy={active}>
+      {active && <span aria-hidden className="absolute inset-0 bg-primary/10 animate-pulse motion-reduce:animate-none" />}
+      <span className="relative flex items-center justify-center gap-2 min-w-0">
+        {active ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0" /> : <Search className="h-4 w-4 shrink-0" />}
+        {active ? `${job?.step || 'איתור נכסים'} · ${duration}` : !job ? 'איתור נכסים מותאמים' : job.status === 'failed' ? 'החיפוש לא הושלם · ניסיון נוסף' : job.status === 'partial' ? `${matches.length.toLocaleString('en-US')} התאמות · השלמת חיפוש` : `${matches.length.toLocaleString('en-US')} התאמות · איתור מחדש`}
+      </span>
     </Button>
-    {!matches.length && <p className="text-xs text-muted-foreground">{job?.status === 'failed' || job?.status === 'partial' ? 'החיפוש לא הושלם · ניתן לנסות שוב' : job?.status === 'queued' || job?.status === 'searching' ? job.step : !job ? 'טרם בוצע חיפוש' : 'לא נמצאו התאמות מאומתות'}</p>}
     <div className="divide-y divide-border">
       {matches.map(property => <Button key={`${property.source}:${property.id}`} variant="ghost" className="w-full h-auto min-h-16 rounded-none px-0 py-2 text-start justify-start gap-3 whitespace-normal" onClick={() => setSelected(property)}>
         {property.photos[0] && <img src={property.photos[0]} alt="" className="w-16 h-12 rounded-sm object-cover shrink-0" loading="lazy" />}
         <span className="min-w-0 flex-1"><span className="block text-sm font-medium truncate">{property.title || property.address}</span><span className="block text-xs text-muted-foreground">{[property.city,property.rooms ? `${property.rooms} חדרים` : '',sourceName(property.source)].filter(Boolean).join(' · ')}</span></span><span className="text-sm shrink-0">{price(property.price)}</span>
       </Button>)}
     </div>
-    {!!job && <p className="text-xs text-muted-foreground">{job.scanned_count} נבדקו{job.status === 'partial' ? ' · תוצאות חלקיות' : ''}</p>}
     <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent dir="rtl" className="max-w-2xl max-h-[85vh] overflow-y-auto">
       {selected && <><DialogHeader><DialogTitle>{selected.title || selected.address}</DialogTitle></DialogHeader>
         {selected.photos[0] && <img src={selected.photos[0]} alt={selected.title} className="w-full aspect-[4/3] object-cover rounded-md" />}
         <p className="text-xl font-semibold">{price(selected.price)}</p>
-        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground"><span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{[selected.city,selected.neighborhood,selected.address].filter(Boolean).join(' · ')}</span>{selected.rooms !== null && <span className="flex items-center gap-1"><BedDouble className="h-4 w-4" />{selected.rooms} חדרים</span>}{selected.sqm !== null && <span className="flex items-center gap-1"><Ruler className="h-4 w-4" />{selected.sqm} מ״ר</span>}</div>
+        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground"><span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{[selected.city,selected.neighborhood,selected.address].filter(Boolean).join(' · ')}</span>{selected.rooms !== null && <span className="flex items-center gap-1"><BedDouble className="h-4 w-4" />{selected.rooms} חדרים</span>}{selected.sqm !== null && <span className="flex items-center gap-1"><Ruler className="h-4 w-4" />{selected.sqm.toLocaleString('en-US')} מ״ר</span>}</div>
         <p className="text-sm whitespace-pre-wrap">{selected.description}</p><div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>{sourceName(selected.source)}{selected.last_seen_at ? ` · ${new Date(selected.last_seen_at).toLocaleDateString('he-IL')}` : ''}</span>{selected.url && <Button variant="outline" size="sm" asChild><a href={selected.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />למודעה המקורית</a></Button>}</div>
       </>}
     </DialogContent></Dialog>

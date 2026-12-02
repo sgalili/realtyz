@@ -1,11 +1,13 @@
+import { LeadDescription } from '@/components/leads/LeadDescription';
+import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
-function BrokerBuyerDetails({ lead }: { lead:{ id:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> } }) {
+function BrokerBuyerDetails({ lead }: { lead:{ id:string;full_name:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> } }) {
   const brokersOnly = useBrokersOnly();
-  if (!brokersOnly || lead.preferences?.['lead_kind'] !== 'buyer') return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} preferences={lead.preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} /><BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} /></>;
+  if (!brokersOnly || !lead.preferences || !['buyer','renter','seller','landlord','trader'].includes(String(lead.preferences['lead_kind']))) return null;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={String(lead.preferences['lead_kind'])} preferences={lead.preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{lead.preferences['lead_kind'] === 'buyer' && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -214,18 +216,15 @@ function contactSubtitle(lead: any, messages: any[] = [], chats: any[] = []): st
       ? `שכונת ${neighborhood}${city && neighborhood !== city ? ` ב${city}` : ''}`
       : city;
 
-  if (kind === 'broker') {
-    if (agency) return `מתווך ממשרד ${agency}${area && !agency.includes(area) ? `, ${area}` : ''}`;
-    return area ? `מתווך הפועל באזור ${area}` : 'מתווך נדל״ן';
-  }
-  if (kind === 'affiliate') {
-    if (agency) return `שותף מ${agency}${area && !agency.includes(area) ? `, ${area}` : ''}`;
-    return area ? `שותף הפועל באזור ${area}` : 'שותף';
-  }
-  if (kind === 'seller') return location ? `מוכר ${propertyType} ב${location}` : `מוכר ${propertyType}`;
-  if (kind === 'landlord') return location ? `משכיר ${propertyType} ב${location}` : `משכיר ${propertyType}`;
-  if (kind === 'renter') return location ? `מחפש ${propertyType} להשכרה ב${location}` : `מחפש ${propertyType} להשכרה`;
-  if (kind === 'buyer') return location ? `מחפש ${propertyType} לקנייה ב${location}` : `מחפש ${propertyType} לקנייה`;
+  const female = resolveLeadGender(lead) === 'female';
+  const broker = female ? 'מתווכת' : 'מתווך';
+  const partner = female ? 'שותפה' : 'שותף';
+  const active = female ? 'הפועלת' : 'הפועל';
+  if (kind === 'broker') return agency ? `${broker} ממשרד ${agency}${area && !agency.includes(area) ? `, ${area}` : ''}` : area ? `${broker} ${active} באזור ${area}` : `${broker} נדל״ן`;
+  if (kind === 'affiliate') return agency ? `${partner} מ${agency}` : area ? `${partner} ${active} באזור ${area}` : partner;
+  if (kind === 'seller') return `${female ? 'מוכרת' : 'מוכר'} ${propertyType}${location ? ` ב${location}` : ''}`;
+  if (kind === 'landlord') return `${female ? 'משכירה' : 'משכיר'} ${propertyType}${location ? ` ב${location}` : ''}`;
+  if (kind === 'renter' || kind === 'buyer') return `${female ? 'מחפשת' : 'מחפש'} ${propertyType} ${kind === 'renter' ? 'להשכרה' : 'לקנייה'}${location ? ` ב${location}` : ''}`;
   return city ? `ליד מ${city}` : 'ליד';
 }
 
@@ -571,6 +570,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   const [dealTypeFilter, setDealTypeFilter] = useState<string>('all');
   const [leadKinds, setLeadKinds] = useState<LeadKind[]>([]);
   const leadKindFilter = leadKinds.length ? [...leadKinds].sort().join(',') : 'all';
+  const brokersOnlyMode = useBrokersOnly();
   const roleInfo = useUserRole();
   const termsAcceptedAt = useAffiliateLicense().license.termsAcceptedAt;
   const isDeveloperView = roleInfo.isDeveloper && !roleInfo.isTeamMember;
@@ -588,8 +588,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       broker: isBrokerView,
       affiliateConsented: !!user && roleInfo.isAffiliate && !!termsAcceptedAt,
     });
-    return all.filter((o) => allowed.includes(o.v));
-  }, [isOwnerOnlyView, isDeveloperView, isBrokerView, roleInfo.isAffiliate, termsAcceptedAt, user]);
+    return all.filter((o) => allowed.includes(o.v) && (!brokersOnlyMode || o.v !== 'affiliate'));
+  }, [isOwnerOnlyView, isDeveloperView, isBrokerView, roleInfo.isAffiliate, termsAcceptedAt, user, brokersOnlyMode]);
   const categoryOrFilter = leadCategoryOrFilter(leadKinds, leadKindOptions.map((option) => option.v));
   useEffect(() => {
     setLeadKinds((cur) => cur.filter((k) => leadKindOptions.some((o) => o.v === k)));
@@ -1021,12 +1021,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     staleTime: 60_000,
   });
   const selectedVoter = (listedVoter ?? fetchedVoter ?? undefined) as any;
-  const brokersOnlyMode = useBrokersOnly();
   // Auto-import the WhatsApp profile photo (Green API helper) once per lead+phone
   // whenever a card with a phone but no photo is opened or its phone changes.
   const autoAvatarTried = useRef(new Set<string>());
-  const autoAvatarKey = selectedVoter?.id && selectedVoter?.phone_number && !selectedVoter?.profile_picture_url
-    ? `${selectedVoter.id}:${selectedVoter.phone_number}` : null;
+  const autoAvatarKey = selectedVoter?.id && effectiveWhatsApp(selectedVoter) && !selectedVoter.profile_picture_url
+    ? `${selectedVoter.id}:${effectiveWhatsApp(selectedVoter)}` : null;
   useEffect(() => {
     if (!autoAvatarKey || !activeWorkspaceId || autoAvatarTried.current.has(autoAvatarKey)) return;
     autoAvatarTried.current.add(autoAvatarKey);
@@ -2393,7 +2392,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                             leadId={selectedVoter.id}
                             fullName={selectedVoter.full_name}
                             profilePictureUrl={(selectedVoter as any).profile_picture_url}
-                            phone={selectedVoter.phone_number}
+                            phone={effectiveWhatsApp(selectedVoter)}
                             handles={{
                               instagram: (selectedVoter as any).instagram_handle || fromArr('instagram'),
                               facebook:  (selectedVoter as any).facebook_handle  || prefs.facebook_url || fromArr('facebook'),
@@ -2423,9 +2422,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                       />
                       {/* Absolutely centred against the whole header (not the name block),
                           so the subtitle sits dead-centre on screen under the name. */}
-                      <span className="mx-auto mt-0.5 block max-w-[90%] truncate text-center text-xs font-normal text-muted-foreground" title={contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[])}>
-                        {contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[])}
-                      </span>
+                      <LeadDescription key={selectedVoter.id} text={[contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ')} />
 
                       {(() => {
                         const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
@@ -2584,18 +2581,18 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                     const defaultStageOpts = [
                       { v: 'new', l: 'ליד חדש' },
                       { v: 'new_lead', l: 'ליד חדש' },
-                      { v: 'contacted', l: 'יצר קשר' },
+                      { v: 'contacted', l: resolveLeadGender(selectedVoter) === 'female' ? 'יצרה קשר' : 'יצר קשר' },
                       { v: 'engaging', l: 'בטיפול' },
                       { v: 'cold', l: 'ליד קר' }, { v: 'qualified', l: 'ליד מוסמך' },
                       // Property-stage options belong to property workspaces only.
                       ...(listingsEnabled
                         ? [
                             { v: 'touring', l: 'בסיור נכסים' },
-                            { v: 'offer_pending', l: 'ממתין להצעה' },
+                            { v: 'offer_pending', l: resolveLeadGender(selectedVoter) === 'female' ? 'ממתינה להצעה' : 'ממתין להצעה' },
                             { v: 'negotiation', l: 'במשא ומתן' },
                           ]
                         : []),
-                      { v: 'closed', l: 'סגר עסקה' },
+                      { v: 'closed', l: resolveLeadGender(selectedVoter) === 'female' ? 'סגרה עסקה' : 'סגר עסקה' },
                     ];
                     const sourceOpts = [
                       ...(homelyConnected ? [{ v: 'homely', l: 'הומלי' }] : []),
@@ -2604,7 +2601,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                       { v: 'instagram', l: 'אינסטגרם' }, { v: 'whatsapp', l: 'וואטסאפ' },
                       { v: 'inbound_call', l: 'שיחה נכנסת' }, { v: 'yad2', l: 'יד2' },
                       { v: 'website', l: 'אתר' },
-                      { v: 'manual', l: 'הוזן ידנית' },
+                      { v: 'manual', l: resolveLeadGender(selectedVoter) === 'female' ? 'הוזנה ידנית' : 'הוזן ידנית' },
                     ];
                     const areaOpts = [
                       'תל אביב', 'רמת גן', 'גבעתיים', 'הרצליה', 'רמת השרון', 'רעננה', 'כפר סבא',
@@ -2828,7 +2825,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                 { v: 'landlord', label: 'משכירים' },
                 { v: 'broker', label: 'מתווכים' },
                 { v: 'affiliate', label: 'שותפים' },
-              ] as const).map((opt) => (
+              ] as const).filter(opt => !brokersOnlyMode || opt.v !== 'affiliate').map((opt) => (
                 <button
                   key={opt.v}
                   type="button"

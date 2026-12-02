@@ -42,6 +42,9 @@ export type SearchFilters = {
   min_price?: number | null;
   max_price?: number | null;
   rooms?: number | null;
+  rooms_max?: number | undefined;
+  max_sqm?: number | undefined;
+  requirements?: Record<string,unknown> | undefined;
   listing_type?: 'sale' | 'rent' | 'all';
   min_sqm?: number | null;
   property_type?: string | null;
@@ -265,7 +268,7 @@ function normalizeExternal(source: PropertySource, items: any[]): UnifiedResult[
       photos: Array.isArray(it.photos) ? normalizeImageUrls(it.photos) : [],
       url: it.url ?? it.source_url ?? null,
       listing_type: inferListingType(price, it.listing_type ?? it.transaction_type),
-      property_type: it.property_type ?? null,
+      property_type: it.property_type ?? it.attributes?.property_type ?? it.attributes?.propertyType ?? it.attributes?.subcategory ?? null,
       raw: it,
     };
   });
@@ -292,6 +295,9 @@ export async function searchAllSources(
     min_price: f.min_price ?? undefined,
     max_price: f.max_price ?? undefined,
     rooms: f.rooms ?? undefined,
+    rooms_min:f.rooms ?? undefined, rooms_max:f.rooms_max,
+    sqm_min:f.min_sqm, sqm_max:f.max_sqm, property_type:f.property_type,
+    amenities:f.requirements, owner_id:f.workspace_owner_id,
     listing_type: listingType,
     deal_type: listingType,
     limit: 30,
@@ -391,12 +397,13 @@ export async function searchAllSources(
           ...body,
           query: queryText || undefined,
           mode: 'search',
+          preview_only: Boolean(f.requirements),
           // Kept deliberately small: the edge worker has a hard memory
           // budget, and every extra page burns BrightData credits.
           limit: 40,
           // A street search ("בר אילן הרצליה") often sits deeper than the first
           // page of the city feed, so we widen the crawl for text queries only.
-          pages: queryText ? 2 : 1,
+          pages: f.requirements ? 1 : queryText ? 2 : 1,
         });
 
         if (Array.isArray(d?.diagnostics) && d.diagnostics.length) {

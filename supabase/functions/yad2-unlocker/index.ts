@@ -1,3 +1,5 @@
+import { mergeScannedMarketListing } from '../_shared/marketListingMerge.ts';
+import { buyerFactEnrichmentCandidates } from '../_shared/buyerFactEnrichment.ts';
 // yad2-unlocker
 // Scrapes Yad2 real-estate pages via the Bright Data Web Unlocker REST API
 // (https://api.brightdata.com/request) with zone "web_unlocker4". Bypasses bot/CAPTCHA
@@ -529,6 +531,8 @@ function pickAttributes(it: any): Record<string, unknown> {
   merge(it?.metaData);
   merge(it?.inProperty);
   merge(it?.propertyDetails);
+  const propertyType = it?.property_type ?? it?.propertyType?.text ?? it?.assetType?.text ?? it?.category?.subCategory?.text;
+  if (typeof propertyType === 'string' && propertyType.trim()) attrs.property_type = propertyType.trim();
   if (Array.isArray(it?.tags)) attrs.tags = it.tags.map((t: any) => (typeof t === "string" ? t : t?.name)).filter(Boolean);
   if (Array.isArray(it?.inProperty)) {
     attrs.in_property = it.inProperty.map((t: any) => (typeof t === "string" ? t : t?.name ?? t?.key)).filter(Boolean);
@@ -1286,7 +1290,7 @@ function parseSearch(html: string, srcUrl: string, limit: number): Scraped[] {
 
     const priceRaw = it?.price ?? it?.priceInShekels ?? it?.price_value ?? it?.metaData?.price ?? null;
     const roomsRaw = it?.rooms ?? it?.Rooms_text ?? it?.additionalDetails?.roomsCount ?? it?.row_3 ?? null;
-    const sqmRaw = it?.square_meters ?? it?.SquareMeter ?? it?.additionalDetails?.squareMeter ?? null;
+    const sqmRaw = it?.square_meters ?? it?.SquareMeter ?? it?.squareMeter ?? it?.additionalDetails?.squareMeter ?? it?.additionalDetails?.squareMeterBuild ?? null;
     const floorRaw = it?.floor ?? it?.additionalDetails?.floor ?? null;
 
     const city = clean(
@@ -1334,7 +1338,12 @@ function parseSearch(html: string, srcUrl: string, limit: number): Scraped[] {
       deal_type: dealType,
       owner_name: clean(it?.merchant_name ?? it?.customer?.name ?? null),
       owner_phone: null,
-      description: clean(it?.description ?? null),
+      description: clean(it?.description ?? it?.additionalDetails?.description ?? null),
+      attributes: pickAttributes(it),
+      additional_details: pickAdditionalDetails(it),
+      furniture_details: pickFurniture(it),
+      publisher: extractYad2Publisher(it,href),
+      available_from: pickAvailableFrom(it),
     });
   }
   if (out.length) return out;
@@ -2034,14 +2043,14 @@ async function saveMarketListing(admin: any, row: Scraped & Record<string, any>)
 
   const { data: existing } = await admin
     .from("market_listings")
-    .select("id, raw")
+    .select("id, raw, title, description, address, city, neighborhood, price, rooms, sqm, floor, property_type, photos, attributes, published_at, updated_at_source")
     .eq("source_url", row.source_url)
     .maybeSingle();
 
   if (existing?.id) {
     const oldRaw = existing.raw ?? {};
     payload.raw = { ...oldRaw, ...(payload.raw as Record<string, unknown>), publisher: { ...oldRaw.publisher, ...row.publisher } };
-    const { error } = await admin.from("market_listings").update(payload).eq("id", existing.id);
+    const { error } = await admin.from("market_listings").update(mergeScannedMarketListing(existing,payload)).eq("id", existing.id);
     if (error) throw new Error(`pool_update_failed(${row.source_url}): ${error.message}`);
     return;
   }
@@ -2379,6 +2388,10 @@ Deno.serve(async (req) => {
       adminDiscovery = !!role && job?.status === 'running' && Date.parse(job.lease_until ?? '') > Date.now() && previewOnly;
       if (!adminDiscovery) return json({ error: 'admin_discovery_not_authorized' }, 403);
     }
+    if (previewOnly && body?.amenities && !isItemUrl) {
+      BUDGET_MS = BUYER_FEED_BUDGET_MS;
+      requestDeadline = startedAt + BUDGET_MS;
+    }
     // Buyer matching: a live, bounded search for a claimed buyer job only.
     let buyerLive = false;
     if (token === SERVICE_KEY && typeof body?.buyer_search_job_id === 'string') {
@@ -2704,6 +2717,30 @@ Deno.serve(async (req) => {
     }
 
     console.log(`[yad2-unlocker] parsed ${rows.length} row(s) via ${mode}`);
+
+    // Buyer criteria require real item facts, not a full gallery enrichment.
+    // Bound the detail work and preserve the cover images already discovered.
+    if (buyerLive || (previewOnly && body?.amenities)) {
+      const candidates = buyerFactEnrichmentCandidates(rows,body);
+      for (let i = 0; i < candidates.length; i += 2) {
+        if (timeLeft() < 25_000) { timedOut = true; break; }
+        await Promise.all(candidates.slice(i,i+2).map(async row => {
+          if (!row.external_id) return;
+          try {
+            const raw = await unlock(`https://gw.yad2.co.il/realestate-feed/item/${row.external_id}`, {accept:'application/json',maxAttempts:1});
+            const full = parseItemJson(raw,row.source_url);
+            if (!full || full.external_id !== row.external_id) return;
+            row.sqm = full.sqm ?? row.sqm;
+            row.description = full.description || row.description;
+            row.long_description = full.long_description || row.long_description;
+            row.attributes = {...row.attributes,...full.attributes};
+            row.additional_details = {...row.additional_details,...full.additional_details};
+            row.available_from = full.available_from ?? row.available_from;
+          } catch { timedOut = true; }
+        }));
+        if (currentRateLimit()) break;
+      }
+    }
 
     // --- Gallery enrichment: feed rows only carry the cover thumbnail. Pull
     // the full image array from the item endpoint for rows that look thin.

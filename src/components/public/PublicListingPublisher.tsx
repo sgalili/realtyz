@@ -1,3 +1,4 @@
+import { formattedNumber } from '@/lib/propertyAttributes';
 import BrokerageTermsContent from './BrokerageTermsContent';
 import { ImageDeleteConfirmation } from '@/components/properties/ImageDeleteConfirmation';
 import { PricingCardHeader } from './PricingCardHeader';
@@ -522,6 +523,13 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           parking_count: draftFields.parkingCount ?? (draftFields.parking ? '1' : '0'),
           balcony_types: draftFields.balconyTypes ?? (draftFields.balcony ? ['מרפסת שמש'] : []),
           view_type: draftFields.viewType ?? (draftFields.openView ? 'נוף פתוח' : 'ללא נוף'),
+          proximity: draftFields.proximity ?? [],
+          mamad: draftFields.mamad ?? null,
+          storage: draftFields.storage ?? null,
+          bicycle_storage: draftFields.bicycleStorage ?? null,
+          pets: draftFields.pets ?? null,
+          accessibility: draftFields.accessibility ?? null,
+          furnished: draftFields.furnished ?? null,
           parking: draftFields.parking,
           balcony: draftFields.balcony,
           condition: draftFields.condition || null,
@@ -1025,18 +1033,18 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                 <div className="space-y-2"><Select value={fields.entryMode || undefined} onValueChange={(value) => setFields((current) => value === 'immediate' ? { ...current, entryMode: 'immediate', entryDate: 'מיידית' } : { ...current, entryMode: 'date', entryDate: '' })}><SelectTrigger aria-label="תאריך כניסה" id="entry-mode"><SelectValue placeholder="תאריך כניסה" /></SelectTrigger><SelectContent><SelectItem value="immediate">מיידית</SelectItem><SelectItem value="date">בחירת תאריך</SelectItem></SelectContent></Select>{fields.entryMode === 'date' && <Input aria-label="תאריך כניסה" type="date" value={fields.entryDate} onChange={(e) => set('entryDate', e.target.value)} />}</div>
                 <div><Select value={fields.condition} onValueChange={(value) => set('condition', value)}><SelectTrigger aria-label="מצב הנכס"><SelectValue placeholder="מצב הנכס" /></SelectTrigger><SelectContent>{CONDITIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent></Select></div>
               </div>
-              <div><Textarea aria-label="תיאור הנכס" placeholder="ספר/י על הנכס: מה מיוחד בו, מה שופץ לאחרונה, ולמי הוא מתאים" rows={3} className="placeholder:text-muted-foreground" value={fields.description} onChange={(e) => set('description', e.target.value)} /></div>
+              <div><Textarea aria-label="תיאור הנכס" placeholder="תיאור הנכס" rows={3} className="placeholder:text-muted-foreground" value={fields.description} onChange={(e) => set('description', e.target.value)} /></div>
 
             </div>
           )}
 
           {step === 5 && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div><Input aria-label="ארנונה לחודשיים" placeholder="ארנונה לחודשיים" inputMode="numeric" value={fields.arnona} onChange={(e) => set('arnona', e.target.value.replace(/\D/g, ''))} /></div>
-              <div><Input aria-label="ועד בית" placeholder="ועד בית" inputMode="numeric" value={fields.vaadBayit} onChange={(e) => set('vaadBayit', e.target.value.replace(/\D/g, ''))} /></div>
-              <div><Input aria-label="מ״ר בנוי" placeholder="מ״ר בנוי" inputMode="decimal" value={fields.builtSqm} onChange={(e) => set('builtSqm', decimalInput(e.target.value))} /></div>
-              <div><Input aria-label="מ״ר גינה" placeholder="מ״ר גינה" inputMode="numeric" value={fields.gardenSqm} onChange={(e) => set('gardenSqm', e.target.value.replace(/\D/g, ''))} /></div>
-              <div><Input aria-label="גודל במ״ר סך הכל *" placeholder="גודל במ״ר סך הכל *" inputMode="decimal" value={fields.sqm} onChange={(e) => set('sqm', decimalInput(e.target.value))} /></div>
+              <div><Input aria-label="ארנונה לחודשיים" placeholder="ארנונה לחודשיים" inputMode="numeric" value={formattedNumber(fields.arnona)} onChange={(e) => set('arnona', e.target.value.replace(/\D/g, ''))} /></div>
+              <div><Input aria-label="ועד בית" placeholder="ועד בית" inputMode="numeric" value={formattedNumber(fields.vaadBayit)} onChange={(e) => set('vaadBayit', e.target.value.replace(/\D/g, ''))} /></div>
+              <div><Input aria-label="מ״ר בנוי" placeholder="מ״ר בנוי" inputMode="decimal" value={formattedNumber(fields.builtSqm)} onChange={(e) => set('builtSqm', decimalInput(e.target.value))} /></div>
+              <div><Input aria-label="מ״ר גינה" placeholder="מ״ר גינה" inputMode="numeric" value={formattedNumber(fields.gardenSqm)} onChange={(e) => set('gardenSqm', e.target.value.replace(/\D/g, ''))} /></div>
+              <div><Input aria-label="גודל במ״ר סך הכל *" placeholder="גודל במ״ר סך הכל *" inputMode="decimal" value={formattedNumber(fields.sqm)} onChange={(e) => set('sqm', decimalInput(e.target.value))} /></div>
             </div>
           )}
 

@@ -1,3 +1,5 @@
+import { PropertyAttributeControls } from './PropertyAttributeControls';
+import { formattedNumber, normalizePropertyAttributes, propertyTypeOptions } from '@/lib/propertyAttributes';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { nextBlockedKeys } from '@/lib/mediaBlocklist';
@@ -65,6 +67,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
   const [balconySqm, setBalconySqm] = useState('');
   const [condition, setCondition] = useState<string>('');
   const [directions, setDirections] = useState('');
+  const [attributes,setAttributes] = useState<Record<string,unknown>>({});
   const [parking, setParking] = useState(false);
   const [elevator, setElevator] = useState(false);
   const [balcony, setBalcony] = useState(false);
@@ -115,6 +118,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
     const meta = p.source_metadata ?? {};
     const featObj = Array.isArray(p.features) ? (p.features[0] ?? {}) : (p.features ?? {});
     const extras = (featObj && typeof featObj === 'object' ? featObj.extras : null) ?? {};
+    setAttributes(normalizePropertyAttributes({...featObj,...extras,...(p.attributes ?? {})}));
     setListingType((p.listing_type ?? featObj?.listing_type) === 'rent' ? 'rent' : 'sale');
     setTitle(p.title ?? p.property_title ?? '');
     setDescription(p.description ?? '');
@@ -198,11 +202,12 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
     }
     setSubmitting(true);
     try {
-      const numericPrice = Number(price) || 0;
+      const numericPrice = Number(price.replace(/,/g,'')) || 0;
       const extras = {
+        ...attributes,
         balcony,
         balcony_sqm: balconySqm ? Number(balconySqm) : null,
-        safe_room: safeRoom,
+        safe_room: safeRoom, mamad:safeRoom, accessibility:accessible,
         storage,
         air_conditioning: airConditioning,
         accessible,
@@ -244,12 +249,13 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
               photos,
             ),
           },
-          features: [{
+          features: {
+            ...attributes,
             listing_type: listingType,
             property_type: propertyType,
             year_built: yearBuilt ? Number(yearBuilt) : null,
             extras,
-          }],
+          },
         })
         .eq('id', property.id);
       if (error) throw error;
@@ -382,11 +388,10 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">₪</span>
                 <Input
-                  type="number"
-                  inputMode="numeric"
+                  type="text" inputMode="numeric" dir="ltr"
                   placeholder="1,500,000"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
+                  value={formattedNumber(price)}
+                  onChange={(e) => setPrice(e.target.value.replace(/,/g,''))}
                   className="pl-7"
                 />
               </div>
@@ -432,27 +437,27 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">חדרים</Label>
-              <Input type="number" step="0.5" value={rooms} onChange={(e) => setRooms(e.target.value)} />
+              <Input type="text" inputMode="decimal" dir="ltr" step="0.5" value={formattedNumber(rooms)} onChange={(e) => setRooms(e.target.value.replace(/,/g,''))} />
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">שטח (מ"ר)</Label>
-              <Input type="number" value={sqm} onChange={(e) => setSqm(e.target.value)} />
+              <Input type="text" inputMode="decimal" dir="ltr" value={formattedNumber(sqm)} onChange={(e) => setSqm(e.target.value.replace(/,/g,''))} />
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">קומה</Label>
-              <Input type="number" value={floor} onChange={(e) => setFloor(e.target.value)} />
+              <Input type="text" inputMode="decimal" dir="ltr" value={formattedNumber(floor)} onChange={(e) => setFloor(e.target.value.replace(/,/g,''))} />
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">קומות בבניין</Label>
-              <Input type="number" value={totalFloors} onChange={(e) => setTotalFloors(e.target.value)} />
+              <Input type="text" inputMode="decimal" dir="ltr" value={formattedNumber(totalFloors)} onChange={(e) => setTotalFloors(e.target.value.replace(/,/g,''))} />
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">שנת בנייה</Label>
-              <Input type="number" value={yearBuilt} onChange={(e) => setYearBuilt(e.target.value)} />
+              <Input type="text" inputMode="decimal" dir="ltr" value={formattedNumber(yearBuilt)} onChange={(e) => setYearBuilt(e.target.value.replace(/,/g,''))} />
             </div>
 
             <div className="space-y-1.5">
@@ -462,7 +467,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">שטח מרפסת (מ"ר)</Label>
-              <Input type="number" value={balconySqm} onChange={(e) => setBalconySqm(e.target.value)} />
+              <Input type="text" inputMode="decimal" dir="ltr" value={formattedNumber(balconySqm)} onChange={(e) => setBalconySqm(e.target.value.replace(/,/g,''))} />
             </div>
 
             <div className="space-y-1.5">
@@ -486,17 +491,15 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
 
             <div className="col-span-2 space-y-2 pt-2 border-t">
               <Label className="text-xs font-semibold">מאפיינים נוספים</Label>
+              <PropertyAttributeControls value={{...attributes,parking,elevator,balcony,mamad:safeRoom,storage,accessibility:accessible,furnished}} onChange={patch => {
+                setAttributes(current => ({...current,...patch}));
+                const setters: Record<string,(v:boolean) => void> = {parking:setParking,elevator:setElevator,balcony:setBalcony,mamad:setSafeRoom,storage:setStorage,accessibility:setAccessible,furnished:setFurnished};
+                for (const [key,value] of Object.entries(patch)) if (typeof value === 'boolean') setters[key]?.(value);
+              }} />
               <div className="grid grid-cols-2 gap-x-3 gap-y-2">
                 {([
-                  ['מרפסת', balcony, setBalcony],
-                  ['ממ"ד', safeRoom, setSafeRoom],
-                  ['חניה', parking, setParking],
-                  ['מעלית', elevator, setElevator],
-                  ['מחסן', storage, setStorage],
                   ['מיזוג אוויר', airConditioning, setAirConditioning],
-                  ['גישה לנכים', accessible, setAccessible],
                   ['משופץ', renovated, setRenovated],
-                  ['מרוהט', furnished, setFurnished],
                   ['סורגים', bars, setBars],
                 ] as const).map(([label, val, setter]) => (
                   <label key={label} className="flex items-center gap-2 cursor-pointer text-sm">

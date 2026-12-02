@@ -60,6 +60,10 @@ export function listingToDraft(row: Record<string, any>): PublicListingDraftFiel
   const closing = f.deal_closing_commission;
   return { ...EMPTY_PUBLIC_LISTING_DRAFT,
     elevatorCount: f.elevator_count, parkingCount: f.parking_count, balconyTypes: f.balcony_types, viewType: f.view_type,
+    proximity: f.proximity ?? a.proximity ?? [], mamad: f.mamad ?? a.mamad ?? a.safe_room ?? null,
+    storage: f.storage ?? a.storage ?? null, bicycleStorage: f.bicycle_storage ?? a.bicycle_storage ?? null,
+    pets: f.pets ?? a.pets ?? null, accessibility: f.accessibility ?? a.accessibility ?? a.accessible ?? null,
+    furnished: f.furnished ?? a.furnished ?? null,
     balcony: Boolean(f.balcony), openView: Boolean(f.open_view), entryDate: str(f.entry_date), entryMode: str(f.entry_date) === 'מיידית' ? 'immediate' : str(f.entry_date) ? 'date' : '',
     commissionForm: str(row.affiliate_tier1_amount), commissionWhatsapp: str(row.affiliate_tier2_amount), commissionPhone: str(row.affiliate_tier3_amount),
     commissionDeal: str(closing?.value ?? row.affiliate_tier4_amount), commissionDealType: closing?.type ?? row.affiliate_tier4_type ?? 'percent',

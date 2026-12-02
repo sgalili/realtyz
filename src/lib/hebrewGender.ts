@@ -20,12 +20,12 @@ export function resolveLeadGender(lead: {
   gender?: string | null;
   full_name?: string | null;
   preferences?: Record<string, unknown> | null;
-} | null | undefined): HebrewGender | null {
+} | null | undefined): HebrewGender {
   const direct = String(lead?.gender ?? '').toLowerCase();
   if (direct === 'male' || direct === 'female') return direct;
   const pref = String(lead?.preferences?.gender ?? '').toLowerCase();
   if (pref === 'male' || pref === 'female') return pref;
-  return null;
+  return 'male';
 }
 
 /** Hebrew labels for the CRM picker. */

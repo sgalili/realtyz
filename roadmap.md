@@ -1,5 +1,12 @@
 # Roadmap
 
+## Broker client and search refinement December 2
+- [x] Shared saved-gender defaults and client-specific descriptions/timeline labels; canonical property attributes, proximity selections and comma-formatted numeric values.
+- [x] Three-line expandable description, separate saved WhatsApp override, centered avatar and arrow-only collapsed snapshot opposite the close control.
+- [x] Matching activity/results live inside the full-width button; immediate on-demand dispatch and lease-fenced saves preserve background work. Broker lead forms/filter/import hide partner options.
+- [x] Authenticated Hebrew AI search uses explicit validated constraints and Bright Data; sparse Yad2 refreshes preserve observed facts, HTML feed parsing retains attributes, and missing buyer facts have bounded detail retrieval without gallery work.
+- [x] All 82 focused checks passed, final build OK. Signed-in mobile creation/readback verified feminine descriptions, separate WhatsApp, description expansion and creation date/source. A real buyer search completed with 57 matching properties; temporary buyer deleted. Real Hebrew AI property search rendered results without browser errors. Existing avatar and Yad2 handlers deployed; no app publishing or client message sent.
+
 ## Broker lead and matching cleanup December 2
 - [x] Whole-row lead details, compact snapshot, budget ranges and creation timeline.
 - [x] Fixed missing live-search workspace owner, bounded buyer feed requests without optional gallery calls, source-error/partial reporting and expired-claim recovery; both dashboard summaries use saved matching jobs.

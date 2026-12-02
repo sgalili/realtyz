@@ -1,3 +1,4 @@
+import { leadWhatsAppNumber } from '../_shared/leadWhatsApp.ts';
 // fetch-wa-avatars
 // ────────────────
 // Hybrid WhatsApp architecture:
@@ -104,11 +105,11 @@ async function runJob(
 
     // Snapshot the candidate list up front: rows leave the "missing avatar"
     // filter as we update them, so a live-paged query would skip contacts.
-    const candidates: Array<{ id: string; phone_number: string | null }> = [];
+    const candidates: Array<{ id: string; phone_number: string | null; preferences: Record<string,unknown> | null }> = [];
     for (let offset = 0; offset < MAX_CONTACTS; offset += PAGE) {
       let query = admin
         .from("leads")
-        .select("id, phone_number")
+        .select("id, phone_number, preferences")
         .eq('workspace_owner_id', ownerId)
         .not("phone_number", "is", null)
         .order("created_at", { ascending: false })
@@ -116,7 +117,7 @@ async function runJob(
       if (!force) query = query.is("profile_picture_url", null);
       const { data: rows, error } = await query;
       if (error) throw new Error(error.message);
-      const batch = (rows ?? []) as Array<{ id: string; phone_number: string | null }>;
+      const batch = (rows ?? []) as Array<{ id: string; phone_number: string | null; preferences: Record<string,unknown> | null }>;
       candidates.push(...batch);
       if (batch.length < PAGE) break;
     }
@@ -126,7 +127,7 @@ async function runJob(
     for (let i = 0; i < candidates.length; i++) {
       const row = candidates[i];
       scanned++;
-      const cid = chatId(row.phone_number);
+      const cid = chatId(leadWhatsAppNumber(row));
       if (!cid) { skipped++; continue; }
       const url = await fetchGreenAvatar(creds, cid);
       if (!url) { failed++; continue; }
@@ -135,7 +136,8 @@ async function runJob(
         .update({ profile_picture_url: url })
         .eq("id", row.id)
         .eq('workspace_owner_id', ownerId)
-        .eq('phone_number', row.phone_number);
+        .eq('phone_number', row.phone_number)
+        .eq('preferences', row.preferences ?? {});
       if (upErr) failed++;
       else updated++;
       // Gentle pacing so Green API never rate-limits the sweep,
@@ -279,7 +281,7 @@ Deno.serve(async (req) => {
 
     let query = admin
       .from("leads")
-      .select("id, phone_number, profile_picture_url")
+      .select("id, phone_number, preferences, profile_picture_url")
       .eq('workspace_owner_id', ownerId)
       .not("phone_number", "is", null)
       .limit(limit);
@@ -295,8 +297,8 @@ Deno.serve(async (req) => {
     let updated = 0;
     let skipped = 0;
     let failed = 0;
-    for (const row of (rows ?? []) as Array<{ id: string; phone_number: string | null }>) {
-      const cid = chatId(row.phone_number);
+    for (const row of (rows ?? []) as Array<{ id: string; phone_number: string | null; preferences: Record<string,unknown> | null }>) {
+      const cid = chatId(leadWhatsAppNumber(row));
       if (!cid) { skipped++; continue; }
       const url = await fetchGreenAvatar(creds, cid);
       if (!url) { failed++; continue; }
@@ -305,7 +307,8 @@ Deno.serve(async (req) => {
         .update({ profile_picture_url: url })
         .eq("id", row.id)
         .eq('workspace_owner_id', ownerId)
-        .eq('phone_number', row.phone_number);
+        .eq('phone_number', row.phone_number)
+        .eq('preferences', row.preferences ?? {});
       if (upErr) failed++;
       else updated++;
     }

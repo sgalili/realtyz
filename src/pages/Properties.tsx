@@ -1,3 +1,6 @@
+import { useServerFn } from '@tanstack/react-start';
+import { interpretPropertySearch } from '@/lib/propertySearchInterpretation.functions';
+import { buyerPropertyMatches, normalizeBuyerProperty } from '@/lib/buyerMatching';
 import { Yad2MoreButton } from '@/components/properties/Yad2MoreButton';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { missingListingDetails, listingPublicationState, PUBLICATION_STATE_LABELS } from '@/lib/listingCompleteness';
@@ -390,6 +393,7 @@ export default function Properties() {
   useEffect(() => { searchTokenRef.current++; setSearching(false); setSearchProgress(null); setCompletedResults(null); }, [q, listingType, city, propertyType, rooms, maxPrice, areaMin, activeSources, advancedFilter, leadFilter]);
   useEffect(() => () => { searchTokenRef.current++; }, []);
 
+  const interpretSearch = useServerFn(interpretPropertySearch);
   const runSearch = useCallback(async (override?: string) => {
     if (!activeWorkspaceId) return;
     const query = typeof override === 'string' ? override : q;
@@ -405,33 +409,43 @@ export default function Properties() {
       // (Yad2, Homely, Webtiv) receive real filters instead of raw prose.
       const { parseSearchQuery, matchesAmenities } = await import('@/lib/parseSearchQuery');
       const parsed = parseSearchQuery(query);
+      const interpreted = brokersOnly && activeSources.includes('yad2') && query.trim() ? await interpretSearch({data:{workspaceId:activeWorkspaceId,text:query}}) : null;
+      if (searchTokenRef.current !== token) return;
+      const aiNumber = (key:string) => interpreted && typeof interpreted[key] === 'number' ? interpreted[key] as number : undefined;
       const explicitCity = city && city !== 'כל הערים' && city !== '__my_zones__' ? city : null;
-      const effectiveCity = explicitCity ?? parsed.city;
-      const effectiveRooms = rooms !== 'any' ? Number(rooms) : parsed.rooms;
+      const effectiveCity = explicitCity ?? (interpreted?.['city'] as string | undefined) ?? parsed.city;
+      const effectiveRooms = rooms !== 'any' ? Number(rooms) : aiNumber('rooms_min') ?? parsed.rooms;
       const effectiveListing: SearchFilters['listing_type'] =
-        listingType !== 'all' ? listingType : (parsed.listing_type ?? 'all');
-      const effectivePropertyType = propertyType !== 'all' ? propertyType : (parsed.property_type ?? 'all');
-      const effectiveMaxPrice = maxPrice < PRICE_MAX ? maxPrice : (parsed.max_price ?? undefined);
-      const effectiveMinPrice = advancedFilter.priceMin ?? parsed.min_price ?? undefined;
+        listingType !== 'all' ? listingType : (interpreted?.['deal_type'] as 'sale' | 'rent' | undefined) ?? (parsed.listing_type ?? 'all');
+      const effectivePropertyType = propertyType !== 'all' ? propertyType : (interpreted?.['property_type'] as string | undefined) ?? (parsed.property_type ?? 'all');
+      const effectiveMaxPrice = maxPrice < PRICE_MAX ? maxPrice : (aiNumber('budget_max') ?? parsed.max_price ?? undefined);
+      const effectiveMinPrice = advancedFilter.priceMin ?? aiNumber('budget_min') ?? parsed.min_price ?? undefined;
       const wantedAmenities = parsed.amenities;
 
       const filters: SearchFilters = {
         workspace_owner_id: activeWorkspaceId ?? undefined,
-        q: (parsed.keywords || query.trim()) || undefined,
+        q: (interpreted ? String(interpreted['keywords'] ?? '') : parsed.keywords) || undefined,
+        requirements:interpreted ?? undefined,
         sources: activeSources,
         city: effectiveCity ?? undefined,
-        neighborhood: advancedFilter.neighborhood !== 'all' ? advancedFilter.neighborhood : parsed.neighborhood ?? undefined,
+        neighborhood: advancedFilter.neighborhood !== 'all' ? advancedFilter.neighborhood : (interpreted?.['neighborhood'] as string | undefined) ?? parsed.neighborhood ?? undefined,
         min_price: effectiveMinPrice,
         max_price: effectiveMaxPrice,
         rooms: effectiveRooms ?? undefined,
+        rooms_max:aiNumber('rooms_max'),
+        max_sqm:aiNumber('sqm_max'),
         listing_type: effectiveListing,
-        min_sqm: areaMin ? Number(areaMin) : undefined,
+        min_sqm: areaMin ? Number(areaMin) : aiNumber('sqm_min'),
         property_type: effectivePropertyType !== 'all' ? effectivePropertyType : undefined,
       };
       const applyType = (rows: UnifiedResult[]) => {
         let out = effectivePropertyType !== 'all'
           ? rows.filter((r) => !r.property_type || String(r.property_type).toLowerCase() === effectivePropertyType)
           : rows;
+        if (interpreted) {
+          const criteria = {...interpreted,...(effectiveCity ? {city:effectiveCity} : {}),...(effectiveMaxPrice != null ? {budget_max:effectiveMaxPrice} : {}),...(effectiveMinPrice != null ? {budget_min:effectiveMinPrice} : {}),...(effectiveRooms != null ? {rooms_min:effectiveRooms} : {}),...(effectiveListing !== 'all' ? {deal_type:effectiveListing} : {})};
+          return out.filter(row => buyerPropertyMatches(criteria,normalizeBuyerProperty({...row.raw,title:row.title,city:row.city,neighborhood:row.neighborhood,address:row.address,price:row.price,rooms:row.rooms,sqm:row.size_sqm,property_type:row.property_type,deal_type:row.listing_type,description:row.description},row.source)));
+        }
         if (wantedAmenities.length) {
           const strict = out.filter((r) =>
             matchesAmenities(
@@ -441,7 +455,7 @@ export default function Properties() {
             ),
           );
           // Amenity data is patchy across sources — only narrow when it pays off.
-          if (strict.length) out = strict;
+          out = strict;
         }
         return out;
       };
@@ -493,6 +507,8 @@ export default function Properties() {
         setResults(filtered);
         setShowingFallback(false);
         setSourceStatus(respSources);
+      } else if (query.trim()) {
+        setResults([]); setShowingFallback(false); setSourceStatus(respSources);
       } else {
         // Zero-result guard: fall back to the default recent pool instead of
         // ever showing an empty table.
@@ -523,7 +539,7 @@ export default function Properties() {
         setSearchProgress(null);
       }
     }
-  }, [q, listingType, city, propertyType, rooms, maxPrice, areaMin, loadDefaultPool, activeSources, homelyConnected, activeWorkspaceId, advancedFilter]);
+  }, [interpretSearch, brokersOnly, q, listingType, city, propertyType, rooms, maxPrice, areaMin, loadDefaultPool, activeSources, homelyConnected, activeWorkspaceId, advancedFilter]);
 
   // Warm the textual content of the first visible rows in the background, so
   // opening a property card renders its full text instantly instead of
@@ -587,7 +603,7 @@ export default function Properties() {
   const pendingHistoryQuery = useRef<string | null>(null);
   // The search row starts collapsed; the tools-row magnify button expands it smoothly.
   const [searchOpen, setSearchOpen] = useState<boolean>(() => !!q.trim());
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchInputRef = useRef<HTMLTextAreaElement | null>(null);
   const toggleSearchOpen = (open: boolean) => {
     setSearchOpen(open);
     if (!open) setFiltersOpen(false);
@@ -1003,7 +1019,8 @@ export default function Properties() {
                 </span>
               ))}
 
-              <input
+              <textarea
+                rows={brokersOnly && activeSources.includes('yad2') ? 2 : 1}
                 ref={searchInputRef}
                 value={yad2Status?.tone === 'busy' ? '' : q}
                 readOnly={yad2Status?.tone === 'busy'}
@@ -1027,9 +1044,9 @@ export default function Properties() {
                    if (e.key === 'Enter') { e.preventDefault(); setSuggestionsOpen(false); if (suggestionIndex >= 0 && suggestions[suggestionIndex]) { void handleSelect(suggestions[suggestionIndex]); } else { void submitQuery(); } }
                   if (e.key === 'Backspace' && !q && filterChips.length) filterChips[filterChips.length - 1].clear();
                 }}
-                placeholder={yad2Status?.tone === 'busy' ? 'סורק פרטים…' : filterChips.length ? 'הוסף מילות חיפוש…' : 'חיפוש נכסים'}
+                placeholder={yad2Status?.tone === 'busy' ? 'סורק פרטים…' : filterChips.length ? 'הוסף מילות חיפוש…' : brokersOnly && activeSources.includes('yad2') ? 'איתור נכסים ביד2' : 'חיפוש נכסים'}
                 aria-label="חיפוש נכסים"
-                className="h-7 min-w-0 flex-1 bg-transparent text-right text-sm outline-hidden placeholder:text-muted-foreground"
+                className={`min-w-0 flex-1 bg-transparent text-right text-sm outline-hidden placeholder:text-muted-foreground ${brokersOnly && activeSources.includes('yad2') ? 'min-h-14 resize-y py-1' : 'h-7 resize-none'}`}
                 dir="rtl"
                />
               <Button

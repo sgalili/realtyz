@@ -1,3 +1,6 @@
+import { PropertyAttributeControls } from '@/components/properties/PropertyAttributeControls';
+import { propertyTypeOptions, formattedNumber } from '@/lib/propertyAttributes';
+import { useBrokersOnly } from '@/hooks/usePlatformMode';
 /**
  * NewLeadDialog
  * -------------
@@ -33,7 +36,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { UserPlus, User, Phone, Mail, MapPin, Home, Wallet, BedDouble, Ruler, Calendar, Percent, Hash, Radio, StickyNote, Landmark, Users } from 'lucide-react';
 
-const PROPERTY_TYPES = [{ v: 'apartment', l: 'דירה' }, { v: 'house', l: 'בית פרטי' }, { v: 'penthouse', l: 'פנטהאוז' }, { v: 'duplex', l: 'דופלקס' }, { v: 'land', l: 'מגרש' }, { v: 'office', l: 'משרד' }];
+const PROPERTY_TYPES = propertyTypeOptions.map(t => ({v:t.value,l:t.label}));
 const num = (v: string) => { const d = v.replace(/[^\d.]/g, ''); return d === '' ? undefined : Number(d); };
 const fmt = (v: string) => { const d = v.replace(/[^\d.]/g, ''); if (!d) return ''; const [i, f] = d.split('.'); return Number(i || 0).toLocaleString('en-US') + (f !== undefined ? '.' + f : ''); };
 import { useServiceAreas } from '@/hooks/useServiceAreas';
@@ -101,6 +104,7 @@ interface Props {
 }
 
 export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 'sale', onCreated }: Props) {
+  const brokersOnly = useBrokersOnly();
   const { connected: homelyConnected } = useHomelyConnection();
   const queryClient = useQueryClient();
   const { checkInArea, isConfigured } = useServiceAreas();
@@ -110,6 +114,8 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
   const [dealType, setDealType] = useState<DealType>(defaultDealType);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [whatsapp,setWhatsapp] = useState('');
+  const [attributes,setAttributes] = useState<Record<string,unknown>>({});
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('');
   const [neighborhood, setNeighborhood] = useState('');
@@ -154,6 +160,8 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
     setDealType(defaultDealType);
     setFullName('');
     setPhone('');
+    setWhatsapp('');
+    setAttributes({});
     setEmail('');
     setCity('');
     setNeighborhood('');
@@ -208,6 +216,8 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
       return;
     }
 
+    if (whatsapp && !normalizeIsraeliPhone(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
+
     // Hyper-local guard: if agent has configured service_areas, warn before
     // saving a lead outside their patch. Soft prompt only, never blocks.
     if (
@@ -226,6 +236,8 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
     const resolvedGender = gender === 'auto' ? null : gender;
 
     const preferences: Record<string, unknown> = {
+      ...attributes,
+      ...(whatsapp && normalizeIsraeliPhone(whatsapp) !== normalizedPhone ? {whatsapp_number:normalizeIsraeliPhone(whatsapp)} : {}),
       lead_kind: leadKind,
       listing_type: isRental ? 'rent' : 'sale', // legacy mirror for older code paths
       deal_side: isOwner ? 'owner' : 'seeker',
@@ -258,6 +270,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
     setSaving(true);
     try {
       const ownerId = await resolveOwnerId();
+      if (!ownerId) throw new Error('יש להתחבר');
       const payload = {
         full_name: fullName.trim(),
         phone_number: normalizedPhone,
@@ -290,8 +303,8 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
         // A contact with this phone already exists — merge into it instead of failing.
         const existing = await supabase
           .from('leads')
-          .select('id')
-          .eq('assigned_to', ownerId!)
+          .select('id,gender,preferences')
+          .eq('workspace_owner_id', ownerId)
           .eq('phone_number', normalizedPhone)
           .limit(1)
           .maybeSingle();
@@ -310,12 +323,13 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
           .from('leads')
           .update({
             full_name: payload.full_name,
+            ...(address.trim() ? {address:address.trim()} : {}),
             email: payload.email,
             city: payload.city,
             neighborhood: payload.neighborhood,
             deal_type: payload.deal_type,
-             gender: payload.gender,
-            preferences: payload.preferences,
+             gender: payload.gender ?? existing.data.gender,
+            preferences: { ...(existing.data.preferences as Record<string,unknown> ?? {}), ...payload.preferences },
             interest_tag: payload.interest_tag,
           } as any)
           .eq('id', existing.data.id)
@@ -353,7 +367,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
 
       toast.success(merged ? 'הליד עודכן' : 'הליד נוצר בהצלחה', {
         description: merged
-          ? `${fullName.trim()} · כבר היה במאגר עם אותו טלפון, הפרטים עודכנו`
+          ? `${fullName.trim()} · הפרטים עודכנו`
           : `${fullName.trim()} · ${KIND_OPTIONS.find((k) => k.v === leadKind)?.l}`,
       });
       if (created?.id) {
@@ -404,7 +418,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
           <section className="space-y-2" aria-label="סוג ליד">
             <p className="text-sm font-semibold">סוג ליד</p>
             <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="סוג ליד">
-              {KIND_OPTIONS.map((k) => (
+              {KIND_OPTIONS.filter(k => !brokersOnly || k.v !== 'affiliate').map((k) => (
                 <button
                   key={k.v}
                   type="button"
@@ -413,7 +427,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                   onClick={() => pickKind(k.v)}
                   className={`h-9 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}
                 >
-                  {k.l}
+                  {gender === 'female' ? ({seller:'מוכרת',landlord:'משכירה',trader:'סוחרת',renter:'שוכרת',broker:'מתווכת'} as Record<string,string>)[k.v] ?? k.l : k.l}
                 </button>
               ))}
             </div>
@@ -427,6 +441,9 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
               </Field>
               <Field id="nl-phone" icon={<Phone className={ic} />} label="טלפון *">
                 <Input id="nl-phone" dir="ltr" className={`${inp} text-right`} value={formatPhoneAsTyped(phone)} onChange={(e) => setPhone(formatPhoneAsTyped(e.target.value))} inputMode="tel" maxLength={11} />
+              </Field>
+              <Field id="nl-whatsapp" icon={<Phone className={ic} />} label="מספר וואטסאפ">
+                <Input id="nl-whatsapp" type="tel" inputMode="tel" dir="ltr" value={formatPhoneAsTyped(whatsapp || phone)} maxLength={11} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} />
               </Field>
               <Field icon={<Users className={ic} />} label="מגדר">
                 <Select value={gender} onValueChange={(v) => setGender(v as 'male' | 'female' | 'auto')}>
@@ -499,6 +516,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                   </Field>
                 )}
               </div>
+              <PropertyAttributeControls value={attributes} onChange={patch => setAttributes(current => ({...current,...patch}))} />
             </section>
           )}
 
@@ -547,7 +565,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
         <DialogFooter className="sticky bottom-0 z-30 -mx-6 px-6 py-3 bg-background border-t border-border flex-row items-center justify-between gap-2 sm:justify-between">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>ביטול</Button>
           <Button onClick={() => handleSave()} disabled={saving || pendingOutOfArea || !leadKind}>
-            {saving ? 'שומר…' : kindLabel ? `הוספת ${kindLabel}` : 'הוספת ליד'}
+            {saving ? 'שמירה…' : kindLabel ? `הוספת ${kindLabel}` : 'הוספת ליד'}
           </Button>
         </DialogFooter>
       </DialogContent>

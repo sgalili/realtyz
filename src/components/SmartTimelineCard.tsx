@@ -1,3 +1,4 @@
+import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -143,16 +144,18 @@ export default function SmartTimelineCard({
               .order('created_at', { ascending: false })
               .limit(30)
           : Promise.resolve({ data: [] }),
-        leadId ? supabase.from('leads').select('created_at,preferences').eq('id',leadId).maybeSingle() : supabase.from('listings').select('created_at,source').eq('id',listingId ?? '').maybeSingle(),
+        leadId ? supabase.from('leads').select('created_at,preferences,gender').eq('id',leadId).maybeSingle() : supabase.from('listings').select('created_at,source').eq('id',listingId ?? '').maybeSingle(),
       ]);
 
       if (entity.error) throw entity.error;
+      const entityRow = entity.data as Record<string, unknown> | null;
+      const female = !!leadId && resolveLeadGender({ gender: typeof entityRow?.['gender'] === 'string' ? entityRow['gender'] : null }) === 'female';
       if (entity.data?.created_at) {
         const row = entity.data as Record<string, unknown>;
         const prefs = row['preferences'] as Record<string, unknown> | null;
         const raw = String(prefs?.['source'] ?? prefs?.['lead_source'] ?? row['source'] ?? 'manual').toLowerCase();
-        const sources: Record<string,string> = { manual:'הוזן ידנית',whatsapp:'וואטסאפ',facebook:'פייסבוק',instagram:'אינסטגרם',yad2:'יד2',homely:'הומלי',email:'אימייל',phone:'טלפון',form:'טופס',import:'ייבוא',sms:'SMS' };
-        out.push({ id:`created-${leadId ?? listingId}`,kind:'system',label:'נוסף למערכת',detail:sources[raw] ?? raw,at:String(row['created_at']) });
+        const sources: Record<string,string> = { manual:female ? 'הוזנה ידנית' : 'הוזן ידנית',whatsapp:'וואטסאפ',facebook:'פייסבוק',instagram:'אינסטגרם',yad2:'יד2',homely:'הומלי',email:'אימייל',phone:'טלפון',form:'טופס',import:'ייבוא',sms:'SMS' };
+        out.push({ id:`created-${leadId ?? listingId}`,kind:'system',label:female ? 'נוספה למערכת' : 'נוסף למערכת',detail:sources[raw] ?? raw,at:String(row['created_at']) });
       }
 
       // Digital-signature documents are rendered from the document table itself,
@@ -208,7 +211,7 @@ export default function SmartTimelineCard({
         out.push({
           id: `msg-${r.id}`,
           kind: 'message',
-          label: `${r.sender_type === 'voter' || r.direction === 'inbound' ? 'הודעה מהלקוח' : 'הודעה יוצאת'} · ${r.channel ?? r.platform ?? ''}`,
+          label: `${r.sender_type === 'voter' || r.direction === 'inbound' ? female ? 'הודעה מהלקוחה' : 'הודעה מהלקוח' : 'הודעה יוצאת'} · ${r.channel ?? r.platform ?? ''}`,
           detail: String(r.content ?? ''),
           at: asDate(r.created_at),
         });

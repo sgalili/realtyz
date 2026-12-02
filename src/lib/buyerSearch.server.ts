@@ -7,7 +7,7 @@ import { buyerPropertyMatches, normalizeBuyerProperty, type BuyerProperty } from
 /** One bounded live query per requested city (max 3), with buyer filters. */
 export function yad2LiveQueries(criteria: Record<string,unknown>) {
   const cities = (Array.isArray(criteria['cities']) ? criteria['cities'] : [criteria['city']]).map(c => String(c ?? '').trim()).filter(Boolean).slice(0,3);
-  const num = (v: unknown) => { const n = Number(v); return v !== null && v !== '' && Number.isFinite(n) ? n : undefined; };
+  const num = (v: unknown) => { const n = Number(typeof v === 'string' ? v.replace(/,/g,'') : v); return v !== null && v !== '' && Number.isFinite(n) ? n : undefined; };
   const range = parseBuyerBudget(criteria['budget_range']);
   const hood = Array.isArray(criteria['neighborhoods']) ? criteria['neighborhoods'][0] : criteria['neighborhood'];
   return cities.map(city => ({
@@ -17,6 +17,7 @@ export function yad2LiveQueries(criteria: Record<string,unknown>) {
     rooms_min:num(criteria['rooms_min']) ?? num(criteria['rooms']), rooms_max:num(criteria['rooms_max']),
     sqm_min:num(criteria['sqm_min']) ?? num(criteria['sqm']), sqm_max:num(criteria['sqm_max']),
     neighborhood:hood ? String(hood) : undefined, query:criteria['street'] ? String(criteria['street']) : undefined,
+    property_type:criteria['property_type'], amenities:Object.fromEntries(['parking','elevator','balcony','mamad','storage','bicycle_storage','pets','accessibility','furnished','balcony_types','view_type','proximity','move_in_date'].filter(k => criteria[k] != null).map(k => [k,criteria[k]])),
     limit:30, pages:1,
   }));
 }
@@ -34,7 +35,9 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
   const seen = new Set<string>();
   const sources: { source:string; status:string; count:number; error?:string }[] = [];
   const save = async (patch: Database['public']['Tables']['buyer_search_jobs']['Update']) => {
-    const result = await db.from('buyer_search_jobs').update({ ...patch, updated_at:new Date().toISOString() }).eq('id',job.id).eq('workspace_owner_id',job.workspace_owner_id).eq('status','searching');
+    const query = db.from('buyer_search_jobs').update({ ...patch, updated_at:new Date().toISOString() }).eq('id',job.id).eq('workspace_owner_id',job.workspace_owner_id).eq('status','searching');
+    if (job.lease_until) query.eq('lease_until',job.lease_until);
+    const result = await query;
     if (result.error) throw result.error;
   };
   try {
@@ -54,7 +57,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
       try {
         for (let offset = 0; ; offset += 200) {
           if (Date.now() >= poolDeadline) throw new Error('נשמרו תוצאות חלקיות; החיפוש הגיע למגבלת הזמן');
-          const listingCols = 'id,property_title,address,city,neighborhood,asking_price,rooms,sqm,deal_type,features,description,media_photos,source_url,floor,parking,elevator,available_from';
+          const listingCols = 'id,property_title,address,city,neighborhood,asking_price,rooms,sqm,deal_type,features,description,media_photos,source_url,floor,parking,elevator,available_from,attributes';
           const query = source === 'crm'
             ? db.from('listings').select(listingCols).eq('workspace_owner_id',job.workspace_owner_id).neq('status','discarded').order('id').range(offset,offset+199)
             : source === 'network'

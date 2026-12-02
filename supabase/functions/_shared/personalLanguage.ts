@@ -3,7 +3,7 @@ export type PersonalGender = 'male' | 'female' | null;
 export const profileGender = (value: unknown): PersonalGender => value === 'male' || value === 'female' ? value : null;
 export type GenderText = { male: string; female: string; neutral: string };
 export function genderText(gender: PersonalGender, forms: GenderText): string {
-  return forms[gender ?? 'neutral'];
+  return forms[gender ?? 'male'];
 }
 const ROLE_FORMS: Record<string, GenderText> = {
   broker: { male: 'מתווך', female: 'מתווכת', neutral: 'תיווך' },
@@ -12,6 +12,8 @@ const ROLE_FORMS: Record<string, GenderText> = {
   buyer: { male: 'קונה', female: 'קונה', neutral: 'רכישה' },
   seller: { male: 'מוכר', female: 'מוכרת', neutral: 'מכירה' },
   dealer: { male: 'סוחר', female: 'סוחרת', neutral: 'מסחר' },
+  renter: { male: 'שוכר', female: 'שוכרת', neutral: 'שכירות' },
+  trader: { male: 'סוחר', female: 'סוחרת', neutral: 'מסחר' },
   landlord: { male: 'משכיר', female: 'משכירה', neutral: 'השכרה' },
 };
 /** Subject's saved gender, not the viewer's preference. Unknown remains neutral. */

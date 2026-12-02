@@ -1,3 +1,5 @@
+import { resolveLeadGender } from '@/lib/hebrewGender';
+import { ChevronDown } from 'lucide-react';
 import { Bot, CircleDot, MessageSquareText, PhoneCall, Search, Signpost, type LucideIcon } from 'lucide-react';
 
 type ChatLine = { role?: string | null; content?: string | null; message?: string | null };
@@ -11,12 +13,13 @@ function sourceOf(lead: any): string {
   const p = lead?.preferences ?? {};
   const raw = String(p.source || lead?.source || lead?.channel || lead?.platform || '').toLowerCase();
   const hit = Object.keys(SOURCE).find((k) => raw.includes(k));
-  return hit ? SOURCE[hit] ?? 'הוזן ידנית' : raw ? raw : 'הוזן ידנית';
+  return hit === 'manual' && resolveLeadGender(lead) === 'female' ? 'הוזנה ידנית' : hit ? SOURCE[hit] ?? 'הוזן ידנית' : raw ? raw : 'הוזן ידנית';
 }
 
 /** One-glance summary at the top of the lead sheet, from data already loaded for the lead. */
 export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatLine[] | null; messages?: Msg[] | null }) {
   const p = lead?.preferences ?? {};
+  const female = resolveLeadGender(lead) === 'female';
   const chatRows = chat ?? [];
   const msgRows = messages ?? [];
   const ritaHandled = !!lead?.ai_autopilot || chatRows.some((m) => m.role === 'assistant') || msgRows.some((m) => m.sender_type === 'ai');
@@ -37,16 +40,16 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
     { icon: Signpost, label: 'מקור', value: sourceOf(lead) },
     { icon: Bot, label: 'ריטה', value: ritaHandled ? 'טיפלה בליד' : 'עוד לא טיפלה', tone: ritaHandled ? 'text-success' : 'text-muted-foreground' },
     { icon: CircleDot, label: 'סטטוס פנייה', value: STATUS[status] ?? (status || 'חדש') },
-    { icon: PhoneCall, label: 'חזרה ללקוח', value: followUp ? 'נדרשת' : 'לא נדרשת כרגע', tone: followUp ? 'text-destructive' : 'text-muted-foreground' },
-    { icon: Search, label: 'מחפש', value: looking },
+    { icon: PhoneCall, label: female ? 'חזרה ללקוחה' : 'חזרה ללקוח', value: followUp ? 'נדרשת' : 'לא נדרשת כרגע', tone: followUp ? 'text-destructive' : 'text-muted-foreground' },
+    { icon: Search, label: female ? 'מחפשת' : 'מחפש', value: looking },
   ];
 
   return (
-    <details dir="rtl" className="mb-3 border-b border-border py-2" aria-label="תמונת מצב של הליד">
-      <summary className="flex cursor-pointer items-center justify-between gap-2">
-        <h3 className="text-sm font-bold">תמונת מצב</h3>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${closed ? 'bg-muted text-muted-foreground' : 'bg-success/15 text-success'}`}>{closed ? 'סגור' : 'פתוח'}</span>
+    <details dir="rtl" className="group mb-3 border-b border-border py-1" aria-label="תמונת מצב של הליד">
+      <summary className="absolute left-4 top-1.5 flex h-8 w-8 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden" aria-label="הרחבת תמונת מצב">
+        <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
       </summary>
+      <div className="mt-2 flex items-center justify-between"><h3 className="text-sm font-semibold">תמונת מצב</h3><span className="text-xs text-muted-foreground">{closed ? 'סגור' : 'פתוח'}</span></div>
       <dl className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
         {rows.map(({ icon: Icon, label, value, tone }) => (
           <div key={label} className="flex min-w-0 items-center gap-2 text-sm">

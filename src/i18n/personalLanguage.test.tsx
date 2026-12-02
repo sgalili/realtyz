@@ -15,14 +15,13 @@ describe('personal gender rules', () => {
   ])('inflects %s using the subject gender', (role, male, female) => {
     expect(professionalRole(role, 'female')).toBe(female);
     expect(professionalRole(role, 'male')).toBe(male);
-    expect(professionalRole(role, null)).not.toBe(male);
-    expect(professionalRole(role, null)).not.toBe(female);
+    expect(professionalRole(role, null)).toBe(male);
   });
   it('selects female, male and neutral forms without inferring from names', () => {
     const forms = { male: 'בחר', female: 'בחרי', neutral: 'בחירה' };
     expect(genderText('female', forms)).toBe('בחרי');
     expect(genderText('male', forms)).toBe('בחר');
-    expect(genderText(profileGender('שרה'), forms)).toBe('בחירה');
+    expect(genderText(profileGender('שרה'), forms)).toBe('בחר');
   });
   it('personalizes only explicit system slots and leaves fixed WhatsApp copy alone', () => {
     expect(personalizeMessage('{{gender:פתח|פתחי|פתיחה}} את הפרטים', 'female')).toBe('פתחי את הפרטים');
