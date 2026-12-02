@@ -1,5 +1,9 @@
 # Roadmap
 
+## Invitation restart without license or role gates December 2
+- [ ] Remove license, broker-role, platform-mode and saved-phone prerequisites from the managed invitation restart while preserving Super Admin authorization, opt-outs and duplicate-send protection.
+- [ ] Align the users-page action, restarted reply/send eligibility and focused regression tests; verify the real submission without sending an invitation.
+
 ## Explicit resend onboarding restart December 2
 - [x] Added confirmed, request-idempotent Super Admin broker-mode restart: rotates the personal link and resets invitation/reply/recording/call/follow-up progress while preserving Auth identity, verified fields, inventory, consent, opt-outs and history. Active/uncertain outgoing work blocks reset.
 - [x] Scoped prior events/audio/post-call work to the saved run; fresh invitation evidence re-enrolls the exact personal WhatsApp. Recording consent gets a saved-gender-only instant acknowledgement before context/TTS, with new separate call consent required.

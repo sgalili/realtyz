@@ -12,8 +12,8 @@ export const restartBrokerInvitation = createServerFn({ method: 'POST' })
     if (error) {
       if (error.message.includes('recipient_opted_out')) throw new Error('הנמען ביקש הסרה. לא ניתן להפעיל מחדש פנייה ללא הסכמה חדשה ממנו.');
       if (error.message.includes('outgoing_work_requires_review')) throw new Error('שליחה או שיחה קודמת עדיין פעילה או דורשת בדיקה. יש לבדוק את מצבה לפני איפוס.');
-      if (error.message.includes('saved_personal_whatsapp_required')) throw new Error('נדרש מספר וואטסאפ אישי שמור וחד־משמעי.');
-      throw new Error('לא ניתן לאפס את ההזמנה. נדרש חשבון מתווך מורשה במצב מתווכים.');
+      if (error.message.includes('managed_onboarding_required')) throw new Error('לא נמצא מסלול הצטרפות מנוהל לחשבון הזה.');
+      throw new Error('לא ניתן לאפס את ההזמנה כרגע. נסו שוב.');
     }
     return result;
   });

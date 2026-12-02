@@ -81,7 +81,7 @@ Deno.serve(async req => {
     if (!input.broker_id) return json({ error: 'נדרש מתווך לבדיקת מספר WhatsApp' }, 400);
     const { data: importedBroker, error: importedError } = await admin.from('admin_broker_onboarding').select('imported_license_number').eq('user_id', input.broker_id).not('import_source', 'is', null).maybeSingle();
     if (importedError) return json({ error: 'בדיקת המתווך נכשלה' }, 500);
-    const isBroker = roles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role)) || !!importedBroker;
+    const isBroker = roles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role)) || !!importedBroker || !!invitationState?.onboarding?.invitation_restart_at;
     if (!isBroker) return json({ eligible: false });
     const { data: whatsapp, error: whatsappError } = await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', input.broker_id).eq('workspace_owner_id', input.broker_id).maybeSingle();
     if (whatsappError) return json({ error: 'בדיקת מספר WhatsApp השמור נכשלה' }, 500);
@@ -179,9 +179,10 @@ Deno.serve(async req => {
     const { data: broker, error: brokerError } = await admin.from('profiles').select('id,full_name,phone').eq('id', input.broker_id).single();
     const invitedRoles = ['agent', 'lead_agent', 'managing_broker', 'junior_agent', 'developer', 'marketing_company', 'property_owner', 'property_seeker', 'affiliate'];
     const { data: importedBroker } = await admin.from('admin_broker_onboarding').select('imported_license_number').eq('user_id', input.broker_id).not('import_source', 'is', null).maybeSingle();
-    if (brokerError || !broker || (!roles.some(role => invitedRoles.includes(role)) && !importedBroker)) return json({ error: 'הנמען אינו חשבון הממתין להזמנה' }, 400);
-    // A Super Admin-created waiting-list record (any import source, license optional) is a broker recipient.
-    const isBrokerRecipient = roles.some(role => ['agent','lead_agent','managing_broker','junior_agent'].includes(role)) || !!importedBroker;
+    const restartedInvitation = !!invitationState.onboarding?.invitation_restart_at;
+    if (brokerError || !broker || (!roles.some(role => invitedRoles.includes(role)) && !importedBroker && !restartedInvitation)) return json({ error: 'הנמען אינו חשבון הממתין להזמנה' }, 400);
+    // A managed or explicitly restarted invitation needs no license or broker role; its recipient stays the saved personal WhatsApp.
+    const isBrokerRecipient = roles.some(role => ['agent','lead_agent','managing_broker','junior_agent'].includes(role)) || !!importedBroker || restartedInvitation;
     const useSavedWhatsApp = isBrokerRecipient || input.use_discovered_whatsapp;
     const { data: discovered, error: discoveryError } = useSavedWhatsApp ? await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', broker.id).eq('workspace_owner_id', broker.id).maybeSingle() : { data: null, error: null };
     if (discoveryError) return json({ error: 'בדיקת מספר WhatsApp השמור נכשלה' }, 500);

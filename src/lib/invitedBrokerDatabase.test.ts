@@ -42,6 +42,7 @@ beforeAll(async()=>{
   await db.exec(readFileSync('drizzle/migrations/0369_broker_invitation_restart.sql','utf8'));
   await db.exec(readFileSync('drizzle/migrations/0370_broker_restart_uuid_and_followup_state.sql','utf8'));
   await db.exec(readFileSync('drizzle/migrations/0371_broker_restart_active_recovery_guard.sql','utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0372_broker_invitation_restart_without_license_gate.sql','utf8'));
 },30000);
 beforeEach(async()=>{
   await db.exec(`SET test.uid=''; DELETE FROM public.profiles; DELETE FROM public.demo_view_accounts; DELETE FROM public.audit_logs; DELETE FROM public.visitor_whatsapp_sessions; DELETE FROM public.broker_invite_queue; DELETE FROM public.broker_invitation_sends; DELETE FROM public.broker_outreach_recovery_jobs; UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.rita_ordered_whatsapp_sends; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
@@ -241,9 +242,25 @@ describe('explicit Super Admin invitation restart', () => {
     await restartFixture();await db.exec(`UPDATE public.broker_outreach_journeys SET voice_status='${status}'`);
     await expect(restartJourney()).rejects.toThrow('outgoing_work_requires_review');
   });
-  it('preserves full-marketplace behavior by refusing its broker restart', async () => {
-    await restartFixture();await db.exec("UPDATE public.platform_system_settings SET platform_mode='full_marketplace'");
-    await expect(restartJourney()).rejects.toThrow('broker_mode_required');
+  it('continues without a license, broker role, saved WhatsApp or broker-only mode', async () => {
+    await restartFixture();
+    await db.exec(`DELETE FROM public.user_roles WHERE user_id='${broker}';
+      DELETE FROM public.broker_whatsapp_contacts WHERE broker_id='${broker}';
+      UPDATE public.admin_broker_onboarding SET imported_license_number=NULL;
+      UPDATE public.platform_system_settings SET platform_mode='full_marketplace'`);
+    expect(await restartJourney()).toMatchObject({ restarted:true });
+    expect(await value(`SELECT count(*) AS value FROM public.user_roles WHERE user_id='${broker}'`)).toBe(0);
+    expect(await value('SELECT imported_license_number AS value FROM public.admin_broker_onboarding')).toBeNull();
+    expect(await value('SELECT invitation_link_token::text AS value FROM public.admin_broker_onboarding')).toBe(resetId);
+  });
+  it('routes a fresh reply after a license-free and role-less restart', async () => {
+    await restartFixture();
+    await db.exec(`DELETE FROM public.user_roles WHERE user_id='${broker}';
+      UPDATE public.admin_broker_onboarding SET imported_license_number=NULL;
+      UPDATE public.platform_system_settings SET platform_mode='full_marketplace'`);
+    await restartJourney();
+    await db.exec("UPDATE public.admin_broker_onboarding SET invited_at=now(),invitation_message_id='new-invitation'");
+    expect(await value("SELECT public.prepare_invited_broker_reply('972500000034','new-yes') AS value")).toMatchObject({ outreach_message_id:'new-invitation',voice_status:'not_requested',call_status:'not_scheduled' });
   });
   it('does not reset during an active post-call delivery', async () => {
     await restartFixture();await db.exec("UPDATE public.broker_outreach_recovery_jobs SET status='processing'");

@@ -23,3 +23,7 @@ it('requires explicit confirmation before any authorization or reset request',as
   expect(()=>restartBrokerInvitation({data:{brokerId,requestId,confirmed:false},context:{userId:'caller',supabase:{rpc}}} as never)).toThrow();
   expect(rpc).not.toHaveBeenCalled();
 });
+it('does not misreport an unrelated reset failure as a license requirement',async()=>{
+  const rpc=vi.fn().mockResolvedValueOnce({data:true,error:null}).mockResolvedValueOnce({data:null,error:{message:'managed_onboarding_required'}});
+  await expect(restartBrokerInvitation({data:{brokerId,requestId,confirmed:true},context:{userId:'caller',supabase:{rpc}}} as never)).rejects.toThrow('לא נמצא מסלול הצטרפות מנוהל לחשבון הזה.');
+});
