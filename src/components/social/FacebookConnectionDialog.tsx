@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { FACEBOOK_CONNECTION_OPEN } from '@/lib/facebookConnectionFlow';
-import { callMetaPageConnect } from '@/lib/facebookPageConnect';
+import { callMetaPageConnect, startMetaPageConnect } from '@/lib/facebookPageConnect';
+import { openOAuthWindow } from '@/lib/openOAuthWindow';
 import { FacebookCloudConnectGate } from './FacebookCloudConnectGate';
 import { useCloudSessionConnected } from '@/hooks/useCloudSession';
 import { showInventoryComingSoon } from '@/lib/inventoryCollection';
@@ -21,10 +22,11 @@ export function FacebookConnectionDialog() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const [needsPermission, setNeedsPermission] = useState(false);
   const generation = useRef(0);
   const load = async () => {
     const run = ++generation.current;
-    setLoading(true); setNotice('');
+    setLoading(true); setNotice(''); setNeedsPermission(false);
     try {
       const [list, bindings] = await Promise.all([
         callMetaPageConnect<{ pages?: Page[] }>({ action: 'list_pages', owner_id: owner }),
@@ -32,9 +34,17 @@ export function FacebookConnectionDialog() {
       ]);
       if (run !== generation.current) return;
       setPages(list.pages ?? []); setLinked((bindings.bindings ?? []).map(page => page.id));
-      if (!list.pages?.length) setNotice('אין דפים נוספים זמינים בחיבור הנוכחי.');
-    } catch {
-      if (run === generation.current) { setPages([]); setNotice('אין כרגע הרשאה זמינה לחיבור דפים נוספים.'); }
+      if (!list.pages?.length) setNotice('פייסבוק החזיר 0 עמודים לחשבון המחובר. ודאו שאתם מנהלים את העמוד (למשל Realtyz AI) ושאישרתם אותו בחלון ההרשאות של פייסבוק.');
+    } catch (e) {
+      if (run !== generation.current) return;
+      setPages([]);
+      // Page lists come from Facebook's Page permission, separate from the
+      // cloud browser login; show the real reason and offer renewing it.
+      const stage = (e as { payload?: { stage?: string } })?.payload?.stage;
+      setNeedsPermission(stage === 'user_token' || stage === 'list_pages');
+      setNotice(stage === 'user_token' || stage === 'list_pages'
+        ? `הרשאת העמודים מפייסבוק אינה בתוקף (${(e as Error).message}). ההתחברות בדפדפן הענן משמשת לקבוצות; לרשימת העמודים צריך לאשר מחדש את הרשאת העמודים.`
+        : (e as Error).message || 'רשימת העמודים לא נטענה. נסו שוב.');
     } finally { if (run === generation.current) setLoading(false); }
   };
   useEffect(() => {
@@ -47,6 +57,12 @@ export function FacebookConnectionDialog() {
     if (open && owner && cloudConnected) void load();
     return () => { generation.current++; };
   }, [open, owner, cloudConnected]);
+  const renewPermission = async () => {
+    try {
+      const url = await startMetaPageConnect();
+      if (!openOAuthWindow(url)) setNotice('הדפדפן חסם את חלון ההרשאה. אפשרו חלונות קופצים ונסו שוב.');
+    } catch (e) { setNotice((e as Error).message || 'פתיחת חלון ההרשאה נכשלה.'); }
+  };
   const choose = async (page: Page) => {
     if (saving || !owner) return;
     const run = generation.current;
@@ -73,6 +89,7 @@ export function FacebookConnectionDialog() {
         </Button>)}
       </div>}
       {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+      {needsPermission && <Button variant="outline" className="gap-2" onClick={() => void renewPermission()}><Facebook className="h-4 w-4 text-social-facebook" />אישור הרשאת עמודים מחדש</Button>}
       {!loading && (!cloudConnected || pages.length === 0) && <FacebookCloudConnectGate alwaysVisible connectionOnly onSynced={() => { window.dispatchEvent(new Event('realtyz:facebook-connection-changed')); if (cloudConnected) void load(); }} />}
       {cloudConnected && <Button variant="ghost" disabled={loading || !!saving} onClick={() => void load()} className="gap-2"><RefreshCw className="h-4 w-4" />רענון דפים</Button>}
     </DialogContent>

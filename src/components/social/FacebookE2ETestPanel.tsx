@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { getCloudSessionState } from '@/lib/cloudSession';
+import { fetchGroupsViaCloud } from '@/lib/cloudGroupDiscovery';
 import { ensureMandatoryComment } from '@/lib/mandatoryComment';
 import { loadFbTestMode, saveFbTestMode, subscribeFbTestMode, type FbTestModeState } from '@/lib/fbTestMode';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -11,7 +12,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CheckCircle2, XCircle, Loader2, Circle, FlaskConical, RotateCcw, Play } from 'lucide-react';
+import { CheckCircle2, XCircle, Loader2, Circle, FlaskConical, RotateCcw, Play, RefreshCw } from 'lucide-react';
 
 type StepKey = 'session' | 'fetch' | 'queue';
 type StepState = { status: 'idle' | 'running' | 'ok' | 'fail'; detail?: string };
@@ -45,12 +46,38 @@ export function FacebookE2ETestPanel() {
     queryKey: ['fb-test-groups', ws],
     enabled: !!ws && mode.enabled,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from('custom_user_groups')
-        .select('id, group_name, group_url').eq('workspace_owner_id', ws).order('group_name');
+      // Confirmed cloud memberships live in fb_user_groups (written by the
+      // cloud scan); custom_user_groups was never populated by it.
+      const { data, error } = await (supabase as any).from('fb_user_groups')
+        .select('id, group_name, group_url').eq('workspace_owner_id', ws).eq('join_status', 'joined')
+        .eq('is_blocked', false).order('group_name');
       if (error) throw error;
       return (data ?? []) as { id: string; group_name: string | null; group_url: string | null }[];
     },
   });
+
+  const qc = useQueryClient();
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState('');
+  const syncGroups = async () => {
+    if (!ws || syncing) return;
+    setSyncing(true); setSyncNote('');
+    try {
+      const found = await fetchGroupsViaCloud('', { syncMemberships: true });
+      await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
+      setSyncNote(found.length
+        ? `נסרקו ${found.length} קבוצות מחשבון הפייסבוק המחובר.`
+        : 'הסריקה הסתיימה בלי קבוצות. ודאו שבדפדפן הענן אתם מחוברים לפרופיל האישי (לא לעמוד העסקי) ושהפרופיל חבר בקבוצות.');
+    } catch (e) {
+      setSyncNote((e as Error).message || 'סריקת הקבוצות נכשלה. נסו שוב.');
+    } finally { setSyncing(false); }
+  };
+
+  useEffect(() => {
+    const reload = () => void qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
+    window.addEventListener('realtyz:facebook-groups-changed', reload);
+    return () => window.removeEventListener('realtyz:facebook-groups-changed', reload);
+  }, [qc, ws]);
 
   const update = (s: FbTestModeState) => { saveFbTestMode(ws, s); setMode(s); };
   const add = (step: StepKey, text: string, error = false) =>
@@ -76,7 +103,7 @@ export function FacebookE2ETestPanel() {
       set('fetch', { status: 'running' });
       add('fetch', 'שולף את קבוצת הבדיקה מהשרת');
       const t0 = performance.now();
-      const { data: g, error: ge } = await (supabase as any).from('custom_user_groups')
+      const { data: g, error: ge } = await (supabase as any).from('fb_user_groups')
         .select('id, group_name, group_url').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
       if (ge) return fail('fetch', `שגיאת שליפה: ${ge.message}`);
       if (!g) return fail('fetch', 'הקבוצה לא נמצאה במרחב העבודה הפעיל');
@@ -159,6 +186,13 @@ export function FacebookE2ETestPanel() {
             <SelectTrigger><SelectValue placeholder="בחירת קבוצת בדיקה אחת" /></SelectTrigger>
             <SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.group_name ?? g.id}</SelectItem>)}</SelectContent>
           </Select>
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span className="text-muted-foreground">{groups.length ? `${groups.length} קבוצות זמינות` : 'עדיין לא נמצאו קבוצות שהחשבון חבר בהן'}</span>
+            <Button size="sm" variant="ghost" className="gap-1.5" disabled={syncing || running} onClick={() => void syncGroups()}>
+              {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}רענון קבוצות
+            </Button>
+          </div>
+          {syncNote && <p role="status" className="text-sm text-muted-foreground">{syncNote}</p>}
           {mode.target && <Badge variant="secondary">יעד נעול: {mode.target.name}</Badge>}
           <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="תוכן פוסט הבדיקה" rows={3} disabled={running} />
           <ul className="space-y-1.5">
