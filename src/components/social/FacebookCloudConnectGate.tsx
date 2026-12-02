@@ -132,7 +132,7 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     if (generation.current !== run || checking.current) return;
     checking.current = true; setCheckingStatus(true);
     try {
-      const { data, error } = await supabase.functions.invoke('fb-session-vault', { body: { action: 'remote_check' } });
+      const { data, error } = await supabase.functions.invoke('fb-session-vault', { body: { action: 'remote_check', flush: manual } });
       if (generation.current !== run) return;
       if (error || data?.error) {
         const msg = cloudSessionErrorMessage(data?.error, data?.message);
@@ -143,7 +143,8 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
       const state = await getCloudSessionState();
       if (generation.current !== run) return;
       if (state.active) { await finish(run); return; }
-      if (manual) setErrorMessage('החיבור עדיין לא זוהה. השלימו את הכניסה לפייסבוק בחלון שנפתח וחזרו לבדיקה.');
+      if (manual && data?.flushed) { stop(); setPhase('idle'); setManualUrl(''); setErrorMessage('לא נמצאה כניסה פעילה לפייסבוק בחלון המאובטח. פתחו חיבור חדש, התחברו לפייסבוק ולחצו שוב על בדיקת החיבור.'); void prepareUrl(); }
+      else if (manual) setErrorMessage('החיבור עדיין לא זוהה. השלימו את הכניסה לפייסבוק בחלון שנפתח וחזרו לבדיקה.');
     } catch {
       if (generation.current === run) setErrorMessage('בדיקת החיבור נכשלה. נסו שוב.');
     } finally {

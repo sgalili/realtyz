@@ -272,13 +272,31 @@ Deno.serve(async (req) => {
     if (row?.status === "active") return json({ success: true, active: true });
     const profileId = row?.remote_profile_id as string | undefined;
     if (!profileId) return json({ success: true, active: false });
-    try {
+    const readCookies = async () => {
       const r = await fetch(`https://api.gologin.com/browser/${profileId}/cookies`, { headers: { Authorization: `Bearer ${token}` } });
-      if (!r.ok) return json({ success: true, active: false });
-      const all = await r.json();
-      const fb = (Array.isArray(all) ? all : []).filter((c: any) => /(^|\.)facebook\.com$/i.test(String(c?.domain ?? "")) && ["c_user", "xs", "datr", "sb", "fr", "presence", "wd"].includes(c?.name));
-      const has = (n: string) => fb.some((c: any) => c?.name === n && c?.value);
-      if (!has("c_user") || !has("xs")) return json({ success: true, active: false });
+      if (!r.ok) { console.error("gologin cookies read failed", r.status); return { ok: false, status: r.status, fb: [] as any[] }; }
+      const raw = await r.json().catch(() => null);
+      const all = Array.isArray(raw) ? raw : Array.isArray(raw?.cookies) ? raw.cookies : [];
+      const fb = all.filter((c: any) => /(^|\.)facebook\.com$/i.test(String(c?.domain ?? c?.host ?? "").replace(/^\./, "")) && ["c_user", "xs", "datr", "sb", "fr", "presence", "wd", "i_user"].includes(c?.name));
+      return { ok: true, status: r.status, fb };
+    };
+    const loggedIn = (fb: any[]) => ["c_user", "xs"].every(n => fb.some((c: any) => c?.name === n && c?.value));
+    try {
+      let res = await readCookies();
+      // GoLogin persists a running cloud browser's cookies only when the session
+      // is stopped. On an explicit user check, stop the remote window to flush
+      // the authenticated Facebook cookies (incl. after switching to a Page).
+      if (!loggedIn(res.fb) && body?.flush === true) {
+        const stop = await fetch(`https://api.gologin.com/browser/${profileId}/web`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+        console.log("gologin flush stop", stop?.status ?? "error");
+        for (let i = 0; i < 4 && !loggedIn(res.fb); i++) {
+          await new Promise(r => setTimeout(r, 2500));
+          res = await readCookies();
+        }
+      }
+      console.log("remote_check", JSON.stringify({ ok: res.ok, status: res.status, names: res.fb.map((c: any) => c?.name), flush: body?.flush === true }));
+      if (!loggedIn(res.fb)) return json({ success: true, active: false, flushed: body?.flush === true });
+      const fb = res.fb;
       const cookies_encrypted = await encryptSession(JSON.stringify(fb), ENC_KEY);
       const { error } = await admin.from("fb_cloud_sessions").update({
         cookies_encrypted, status: "active", last_verified_at: new Date().toISOString(),
@@ -286,7 +304,8 @@ Deno.serve(async (req) => {
       }).eq("workspace_owner_id", owner);
       if (error) return json({ error: "save_failed", message: "שמירת החיבור נכשלה" }, 500);
       return json({ success: true, active: true });
-    } catch {
+    } catch (e) {
+      console.error("remote_check failed", (e as Error)?.message);
       return json({ success: true, active: false });
     }
   }
