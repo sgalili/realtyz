@@ -4,14 +4,13 @@ import { useBuyerSearch } from '@/hooks/useBuyerSearch';
 import type { BuyerProperty } from '@/lib/buyerMatching';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',facebook_marketplace:'פייסבוק מרקטפלייס',additional:'מקורות נוספים' }[source] ?? source);
+const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',network:'נכסי מתווכים',additional:'מקורות נוספים' }[source] ?? source);
 const price = (value:number | null) => value === null ? 'מחיר לא צוין' : `₪${value.toLocaleString('he-IL')}`;
 export function BuyerMatchedProperties({ leadId }: { leadId:string }) {
   const { data,isLoading } = useBuyerSearch(leadId);
   const [selected,setSelected] = useState<BuyerProperty | null>(null);
   const job = data?.[0];
   const matches = (Array.isArray(job?.matches) ? job.matches : []) as unknown as BuyerProperty[];
-  const sources = (Array.isArray(job?.sources) ? job.sources : []) as unknown as { source:string;status:string }[];
   return <section className="space-y-2 border-t border-border pt-4" aria-label="נכסים מותאמים / מאותרים">
     <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold flex-1">נכסים מותאמים / מאותרים</h3><span className="text-xs text-muted-foreground">{matches.length}</span>{(isLoading || job?.status === 'searching' || job?.status === 'queued') && <Loader2 className="h-4 w-4 text-primary animate-spin motion-reduce:animate-none" />}</div>
     {!matches.length && <p className="text-xs text-muted-foreground">{job?.status === 'failed' ? 'החיפוש לא הושלם' : job?.status === 'queued' || job?.status === 'searching' ? job.step : 'לא נמצאו התאמות מאומתות'}</p>}
@@ -22,7 +21,6 @@ export function BuyerMatchedProperties({ leadId }: { leadId:string }) {
       </Button>)}
     </div>
     {!!job && <p className="text-xs text-muted-foreground">{job.scanned_count} נבדקו{job.status === 'partial' ? ' · תוצאות חלקיות' : ''}</p>}
-    {sources.some(s => s.source === 'facebook_marketplace' && s.status === 'unavailable') && <p className="text-xs text-muted-foreground">פייסבוק מרקטפלייס · לא מחובר</p>}
     <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent dir="rtl" className="max-w-2xl max-h-[85vh] overflow-y-auto">
       {selected && <><DialogHeader><DialogTitle>{selected.title || selected.address}</DialogTitle></DialogHeader>
         {selected.photos[0] && <img src={selected.photos[0]} alt={selected.title} className="w-full aspect-[4/3] object-cover rounded-md" />}

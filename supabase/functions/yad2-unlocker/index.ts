@@ -2186,9 +2186,14 @@ Deno.serve(async (req) => {
         u.searchParams.set("text", cityRaw);
       }
       const rooms = Number(body?.rooms);
-      if (Number.isFinite(rooms) && rooms > 0) {
+      const roomsMin = Number(body?.rooms_min), roomsMax = Number(body?.rooms_max);
+      if (Number.isFinite(roomsMin) && roomsMin > 0) {
+        u.searchParams.set("rooms", `${roomsMin}-${Number.isFinite(roomsMax) && roomsMax >= roomsMin ? roomsMax : 12}`);
+      } else if (Number.isFinite(rooms) && rooms > 0) {
         u.searchParams.set("rooms", `${rooms}-${rooms}`);
       }
+      const sqmMin = Number(body?.sqm_min), sqmMax = Number(body?.sqm_max);
+      if (Number.isFinite(sqmMin) && sqmMin > 0) u.searchParams.set("squaremeter", `${sqmMin}-${Number.isFinite(sqmMax) && sqmMax >= sqmMin ? sqmMax : -1}`);
       const minP = Number(body?.min_price);
       const maxP = Number(body?.max_price);
       if (Number.isFinite(minP) || Number.isFinite(maxP)) {
@@ -2281,7 +2286,7 @@ Deno.serve(async (req) => {
       if (!/\/realestate\/item\//i.test(next.pathname)) return json({ error: "unresolved_yad2_link" }, 422);
       inputUrl = next.toString();
     }
-    if (!rawUrl && !freeText && !body?.city && !body?.rooms) {
+    if (!rawUrl && !freeText && !body?.city && !body?.rooms && !body?.rooms_min) {
       return json({ error: "url is required" }, 400);
     }
     console.log(`[yad2-unlocker] resolved URL -> ${inputUrl}`);
@@ -2373,6 +2378,13 @@ Deno.serve(async (req) => {
       adminDiscovery = !!role && job?.status === 'running' && Date.parse(job.lease_until ?? '') > Date.now() && previewOnly;
       if (!adminDiscovery) return json({ error: 'admin_discovery_not_authorized' }, 403);
     }
+    // Buyer matching: a live, bounded search for a claimed buyer job only.
+    let buyerLive = false;
+    if (token === SERVICE_KEY && typeof body?.buyer_search_job_id === 'string') {
+      const { data: bjob } = await admin.from('buyer_search_jobs').select('status,lease_until').eq('id', body.buyer_search_job_id).maybeSingle();
+      buyerLive = bjob?.status === 'searching' && Date.parse(bjob.lease_until ?? '') > Date.now() && !isItemUrl;
+      if (!buyerLive) return json({ error: 'buyer_search_not_authorized' }, 403);
+    }
     if (scrapeToken) {
       const { data: run } = await admin
         .from("market_scrape_runs")
@@ -2382,7 +2394,7 @@ Deno.serve(async (req) => {
       poolMode = Boolean(run?.id) && run?.status === "running";
       if (!poolMode) console.warn("[yad2-unlocker] scrape_token rejected — serving from pool");
     }
-    if (!poolMode && !isItemUrl && !adminDiscovery) {
+    if (!poolMode && !isItemUrl && !adminDiscovery && !buyerLive) {
       const pooled = await readMarketPool(admin, body, limit, inputUrl);
       await recordCacheHit('yad2_search', 'pool', inputUrl);
       console.log(`[yad2-unlocker] pool mode → ${pooled.length} row(s), no external call`);
@@ -2738,10 +2750,23 @@ Deno.serve(async (req) => {
       const rejected = residentialImportRejection(rows[0] as any);
       if (rejected) return json({ error: "non_residential_listing", reason: rejected, detail: "המודעה אינה נכס מגורים למכירה או להשכרה ולכן דולגה." }, 422);
     }
+    // Every scanned Yad2 row joins the shared pool, whatever the purpose.
+    // saveMarketListing dedupes by source URL and refreshes data/last_seen_at.
+    let poolSaved = 0;
+    if (!poolMode) {
+      for (let i = 0; i < rows.length; i += 3) {
+        if (timeLeft() < 8_000) { timedOut = true; break; }
+        await Promise.all(rows.slice(i, i + 3).map(async (r) => {
+          if (!r?.source_url) return;
+          try { await saveMarketListing(admin, r as any); poolSaved++; }
+          catch (e: any) { console.error(`[yad2-unlocker] pool save failed ${r.source_url}: ${String(e?.message ?? e)}`); }
+        }));
+      }
+    }
     let saved = 0;
     let listingId: string | null = null;
     const saveErrors: any[] = [];
-    if (!previewOnly) {
+    if (!previewOnly && !buyerLive) {
       const saveOne = async (r: typeof rows[number]) => {
         try {
           // Scheduled runs write to the CENTRAL pool; `share_market_listings`
@@ -2775,6 +2800,7 @@ Deno.serve(async (req) => {
 
       records_scraped: rows.length,
       records_saved: saved,
+      pool_saved: poolMode ? saved : poolSaved,
       listing_id: listingId,
       cached: false,
       results: rows,

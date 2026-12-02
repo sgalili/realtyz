@@ -63,3 +63,4 @@
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app holds guards/providers, pages render client-side, /demo is a router rewrite, links use router-compat. Why: same guards, demo isolation.
 
+- Every Yad2 row yad2-unlocker scans, whatever the purpose, is upserted into market_listings (deduped by source URL). Buyer jobs match own inventory, other brokers' published listings (public-safe columns), the 30-day Yad2 pool, then one bounded live Bright Data search per city authorized by the claimed job id. Why: one reusable pool without tenant leaks or unbounded scraping.
