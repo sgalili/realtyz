@@ -1,5 +1,13 @@
 # Roadmap
 
+## Rita buyer cards and background sourcing December 2
+- [x] Rita native contact actions preserve structured buyer parameters, selectors, nonstandard notes and original dictated text; broker mode bypasses the legacy lossy intake/search shortcuts.
+- [x] Buyer saves queue workspace-isolated, claimed durable jobs that search recent synchronized Yad2, own inventory and available additional source feeds with strict constraints and incremental saved results.
+- [x] Added buyer requirements, saved matching-property previews and scoped dismissible bottom progress; closing it leaves the search running.
+- [x] All 34 focused tests passed; build OK. Signed-in manual save found a real Yad2 match after progress dismissal; deployed Rita saved exact budget/rooms/size/amenities/address/financing/date and original text, verified on a 390px card. Temporary buyer removed; no client message sent.
+- [ ] Fresh live per-buyer Yad2/Marketplace sourcing: existing Yad2 synchronization owns live provider requests; no authorized Marketplace adapter exists. Current matching uses timestamped synchronized feeds, not new live scraping.
+- [ ] Background webhook operation on the published site: the new site handler is not deployed because publication was not requested; preview start/readback works independently of closing the card.
+
 ## Invitation restart without license or role gates December 2
 - [x] Removed license, broker-role, platform-mode and saved-phone prerequisites from the managed invitation restart while preserving Super Admin authorization, opt-outs and duplicate-send protection.
 - [x] Aligned the users-page action, restarted reply/send eligibility and focused regression tests; preserved visitor history by leaving the old session intact instead of hitting its message foreign key.

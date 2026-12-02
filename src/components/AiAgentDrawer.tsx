@@ -566,6 +566,7 @@ ${shareUrl}
       // up instantly on Today's Tasks and in the CRM.
       if (Array.isArray(data?.actions_executed) && data.actions_executed.some((r: any) => r?.ok)) {
         invalidateLiveData(queryClient);
+        void queryClient.invalidateQueries({ queryKey: ['buyer-search'] });
       }
 
       let assistantMsg: Message;

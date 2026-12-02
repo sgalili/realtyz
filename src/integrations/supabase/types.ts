@@ -2851,6 +2851,69 @@ export type Database = {
         }
         Relationships: []
       }
+      buyer_search_jobs: {
+        Row: {
+          buyer_name: string
+          created_at: string
+          criteria: NonNullable<Json>
+          error: string | null
+          id: string
+          lead_id: string
+          lease_until: string | null
+          matched_count: number
+          matches: NonNullable<Json>
+          scanned_count: number
+          sources: NonNullable<Json>
+          status: string
+          step: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_name?: string
+          created_at?: string
+          criteria: NonNullable<Json>
+          error?: string | null
+          id?: string
+          lead_id: string
+          lease_until?: string | null
+          matched_count?: number
+          matches?: NonNullable<Json>
+          scanned_count?: number
+          sources?: NonNullable<Json>
+          status?: string
+          step?: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          buyer_name?: string
+          created_at?: string
+          criteria?: NonNullable<Json>
+          error?: string | null
+          id?: string
+          lead_id?: string
+          lease_until?: string | null
+          matched_count?: number
+          matches?: NonNullable<Json>
+          scanned_count?: number
+          sources?: NonNullable<Json>
+          status?: string
+          step?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_search_jobs_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       call_records: {
         Row: {
           callback_reason: string | null
@@ -12827,6 +12890,32 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "broker_whatsapp_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_buyer_search: {
+        Args: { _id: string }
+        Returns: {
+          buyer_name: string
+          created_at: string
+          criteria: NonNullable<Json>
+          error: string | null
+          id: string
+          lead_id: string
+          lease_until: string | null
+          matched_count: number
+          matches: NonNullable<Json>
+          scanned_count: number
+          sources: NonNullable<Json>
+          status: string
+          step: string
+          updated_at: string
+          workspace_owner_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "buyer_search_jobs"
           isOneToOne: false
           isSetofReturn: true
         }

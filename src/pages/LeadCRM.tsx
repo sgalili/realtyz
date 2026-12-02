@@ -1,4 +1,12 @@
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
+import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
+import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
+import { useBrokersOnly } from '@/hooks/usePlatformMode';
+function BrokerBuyerDetails({ lead }: { lead:{ id:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> } }) {
+  const brokersOnly = useBrokersOnly();
+  if (!brokersOnly || lead.preferences?.['lead_kind'] !== 'buyer') return null;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} preferences={lead.preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} /><BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} /></>;
+}
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
 import { safeRows } from '@/lib/spreadsheetSafe';
@@ -2693,6 +2701,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                     );
                   })()}
 
+                  <BrokerBuyerDetails lead={selectedVoter as any} />
                   {/* Broker details — agency / operating area / notes */}
                   {(() => {
                     const lead: any = selectedVoter;

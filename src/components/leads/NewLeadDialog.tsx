@@ -336,6 +336,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
       reset();
       onOpenChange(false);
       queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['buyer-search'] });
       queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
       queryClient.invalidateQueries({ queryKey: ['deal-room-leads'] });
     } catch (err: any) {

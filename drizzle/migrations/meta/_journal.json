@@ -2619,6 +2619,20 @@
       "when": 1796235683993,
       "tag": "0373_broker_restart_preserve_visitor_history",
       "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1796243196022,
+      "tag": "0374_buyer_sourcing_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1796243445548,
+      "tag": "0375_buyer_search_eligibility_and_lead_access",
+      "breakpoints": true
     }
   ]
 }

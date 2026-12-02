@@ -5,6 +5,7 @@ import { safeTool, logToolFailure, GRACEFUL_TOOL_FALLBACK_HE, GRACEFUL_ACTION_FA
 import { fetchWorkspaceCrmCounts, renderCrmCountsAnswer } from "../_shared/crmCounts.ts";
 import { cleanSqm } from "../_shared/measures.ts";
 import { CRM_ACTIONS_CONTRACT, executeCrmActions } from "../_shared/crmActions.ts";
+import { isClientCardWriteTurn } from '../_shared/clientWriteIntent.ts';
 import { extractActionEnvelopes, stripRawJson, summarizeCrmResults } from "../_shared/agentOutput.ts";
 import { CRM_TOOL_DEFS, PUBLIC_PROPERTY_TOOL_DEFS, NATIVE_TOOLS_CONTRACT, hasNativeToolCall, nativeToolArguments, toolCallsToActions } from "../_shared/crmTools.ts";
 
@@ -443,6 +444,9 @@ serve(async (req) => {
       });
     }
     void mode;
+    const intakeModeClient = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const brokerClientCards = !lead_id && await readRitaPlatformMode(intakeModeClient) === 'brokers_only';
+    const clientWriteTurn = brokerClientCards && isClientCardWriteTurn(String([...messages].reverse().find((m:any) => m.role === 'user')?.content ?? ''));
 
     // ── Create-Lead intent (owner chatting from the drawer) ────────────────
     // When the workspace owner says "add a lead / הוסף ליד / צור מתעניין" and
@@ -451,7 +455,7 @@ serve(async (req) => {
     // the request in text so nothing persisted. Runs as the authenticated
     // user so RLS + assigned_to scoping are correct.
     try {
-      if (!lead_id) {
+      if (!lead_id && !brokerClientCards) {
         const supabaseUrlEarly = Deno.env.get("SUPABASE_URL")!;
         const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
         const authHeaderEarly = req.headers.get("Authorization") ?? "";
@@ -1133,7 +1137,7 @@ serve(async (req) => {
     // language model anything. This removes the tool-choice dead end where the
     // model could promise to look for alternatives without ever calling the
     // search tool. A zero-result search returns one concrete adjustment choice.
-    const immediatePropertySearch = !isBrokerLead
+    const immediatePropertySearch = !isBrokerLead && !clientWriteTurn
       && isPropertySearchTurn(messages as Array<{ role?: string; content?: unknown }>, context);
     if (immediatePropertySearch && currentOwnerId) {
       // An objection ("קטנה מדי", "יקר מדי") is a refinement: shift the search
@@ -2117,7 +2121,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         // NATIVE FUNCTION CALLING: CRM writes travel through tool_calls, never
         // as JSON text inside the assistant message.
         tools: isInternalDashboard ? CRM_TOOL_DEFS : PUBLIC_PROPERTY_TOOL_DEFS,
-        tool_choice: "auto",
+        tool_choice: isInternalDashboard && clientWriteTurn ? { type:'function',function:{ name:'create_contact' } } : 'auto',
         messages: [
           { role: "system", content: `${systemPrompt}\n\n${NATIVE_TOOLS_CONTRACT}${richResponseHint}` },
           // PII MASKING (Compliance Layer): scrub IDs / cards / IBANs /
@@ -2148,7 +2152,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     const rawContent = String(aiMessage.content ?? "").trim();
 
     const contactSearches = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "search_contacts") : [];
-    if (contactSearches.length > 0 && currentOwnerId) {
+    if (contactSearches.length > 0 && currentOwnerId && !clientWriteTurn) {
       const args = contactSearches[0];
       const text = String(args.query ?? "").trim().slice(0, 120);
       let query = supabase.from("leads")
@@ -2197,7 +2201,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 
     const propertySearches = nativeToolArguments(aiMessage.tool_calls, "search_properties");
     const propertyIntent = isPropertySearchTurn(messages as Array<{ role?: string; content?: unknown }>, context);
-    if ((propertySearches.length > 0 || propertyIntent || STALLING_PROPERTY_REPLY_RE.test(rawContent)) && currentOwnerId) {
+    if ((propertySearches.length > 0 || propertyIntent || STALLING_PROPERTY_REPLY_RE.test(rawContent)) && currentOwnerId && !clientWriteTurn && !(isInternalDashboard && toolCallsToActions(aiMessage.tool_calls).length)) {
       const objection = detectObjection(latestText(messages as Array<{ role?: string; content?: unknown }>, "user"));
       let args = propertySearches[0] ?? propertySearchArgsFromTurn(
         messages as Array<{ role?: string; content?: unknown }>,
@@ -2263,10 +2267,23 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     // here, swallow any DB failure (logged, never leaked), and answer with a
     // clean Hebrew report derived from what actually succeeded.
     const nativeActions = isInternalDashboard ? toolCallsToActions(aiMessage.tool_calls) : [];
+    if (clientWriteTurn) {
+      const original = latestText(messages as Array<{ role?: string; content?: unknown }>, 'user');
+      const phone = extractPhoneLoose(original);
+      for (const action of nativeActions) {
+        if (!['create_contact','update_contact'].includes(String(action.kind))) continue;
+        if (phone) action.phone = phone;
+        // An update must not rename the saved person from surrounding prose.
+        if (phone && /עדכן|עדכני|עדכון|תעדכן|update/i.test(original) && currentOwnerId) {
+          const found = await supabase.from('leads').select('id,full_name').eq('workspace_owner_id',currentOwnerId).eq('phone_number',phone).maybeSingle();
+          if (found.data) { action.lead_id = found.data.id; action.full_name = found.data.full_name; }
+        }
+      }
+    }
     if (nativeActions.length > 0) {
       let results: Awaited<ReturnType<typeof executeCrmActions>> = [];
       try {
-        results = await executeCrmActions(supabase, currentOwnerId, nativeActions as any);
+        results = await executeCrmActions(supabase, currentOwnerId, nativeActions as any, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
       } catch (e) {
         console.error("[ai-agent] native tool execution crashed", (e as Error).message);
         results = nativeActions.map((a) => ({ kind: String(a.kind), ok: false, error: "execution_failed" }));
@@ -2355,7 +2372,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       // raw JSON / code to the chat or WhatsApp.
       const extracted = extractActionEnvelopes(rawContent);
       if (isInternalDashboard && extracted.actions.length > 0) {
-        const results = await executeCrmActions(supabase, currentOwnerId, extracted.actions as any);
+        const results = await executeCrmActions(supabase, currentOwnerId, extracted.actions as any, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
         const failed = results.filter((r) => !r.ok);
         let content = stripRawJson(stripBrokerLicense(extracted.content || "")).trim();
         const report = summarizeCrmResults(results);
@@ -2393,7 +2410,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     // Executed deterministically server-side so notes / reminders / calls /
     // contacts appear instantly on "משימות היום" and in the CRM.
     if (isInternalDashboard && Array.isArray(parsed?.actions) && parsed.actions.length > 0) {
-      const results = await executeCrmActions(supabase, currentOwnerId, parsed.actions);
+      const results = await executeCrmActions(supabase, currentOwnerId, parsed.actions, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
       const failed = results.filter((r) => !r.ok);
       let content = stripRawJson(stripBrokerLicense(String(parsed.content || ""))).trim();
       const report = summarizeCrmResults(results);

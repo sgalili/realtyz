@@ -11,6 +11,7 @@
  * instantly on "משימות היום" exactly like the ones the human creates by hand.
  */
 
+import { mapClientCardFields } from './clientCardFields.ts';
 export type CrmAction = Record<string, any>;
 
 export const CRM_ACTIONS_CONTRACT = `
@@ -26,7 +27,8 @@ You must never emit INSERT/UPDATE/DELETE SQL. Use this envelope instead:
 {"type":"actions","content":"<אישור קצר בעברית של מה שבוצע>","actions":[ ... ]}
 
 Supported actions (use exact "kind" values):
-- {"kind":"create_contact","full_name":"...","phone":"05...","email":"...","city":"...","deal_type":"sale|rent","lead_stage":"...","interest_tag":"...","notes":"..."}
+- {"kind":"create_contact","full_name":"...","phone":"05...","email":"...","city":"...","neighborhood":"...","address":"...","lead_kind":"buyer|seller|renter|landlord|broker","property_type":"apartment|house|penthouse|duplex|land|office","budget_max":2500000,"rooms":4,"sqm":100,"requirements":["..."],"preferences":{},"raw_details":"כל פרטי הבקשה המקורית","notes":"..."}
+  Map EVERY supplied client detail, including budget, area, rooms, size, amenities, financing, dates, source and notes. Unknown details go to extra_details; preserve the original dictated details in raw_details. Buyer means lead_kind=buyer, renter means renter; never confuse property_type with listing_type.
 - {"kind":"update_contact","lead_id":"<uuid>","phone":"05...","full_name":"...","email":"...","city":"...","deal_type":"...","lead_stage":"...","interest_tag":"...","status":"...","ai_autopilot":true}
   (identify the contact by lead_id when you know it, otherwise by phone; if neither exists, use create_contact)
 - {"kind":"delete_contact","lead_id":"<uuid>"} or {"kind":"delete_contact","phone":"05..."}
@@ -477,6 +479,7 @@ export async function executeCrmActions(
   supabase: any,
   ownerId: string | null,
   actions: CrmAction[],
+  originalClientText?: string,
 ): Promise<CrmActionResult[]> {
   const out: CrmActionResult[] = [];
   if (!ownerId) {
@@ -489,14 +492,14 @@ export async function executeCrmActions(
 
   const findLead = async (a: CrmAction): Promise<any | null> => {
     if (a.lead_id) {
-      const { data } = await supabase.from("leads").select("id, full_name, phone_number").eq("id", a.lead_id).eq("workspace_owner_id", ownerId).maybeSingle();
+      const { data } = await supabase.from("leads").select("id, full_name, phone_number, preferences, notes, gender").eq("id", a.lead_id).eq("workspace_owner_id", ownerId).maybeSingle();
       if (data) return data;
     }
     const phone = normalizeIlPhone(a.phone ?? a.phone_number);
     if (phone) {
       const { data } = await supabase
         .from("leads")
-        .select("id, full_name, phone_number")
+        .select("id, full_name, phone_number, preferences, notes, gender")
         .eq("workspace_owner_id", ownerId)
         .eq("phone_number", phone)
         .maybeSingle();
@@ -505,7 +508,7 @@ export async function executeCrmActions(
     if (a.full_name) {
       const { data } = await supabase
         .from("leads")
-        .select("id, full_name, phone_number")
+        .select("id, full_name, phone_number, preferences, notes, gender")
         .eq("workspace_owner_id", ownerId)
         .ilike("full_name", String(a.full_name).trim())
         .limit(1);
@@ -514,8 +517,8 @@ export async function executeCrmActions(
     return null;
   };
 
-  const leadFields = (a: CrmAction) => {
-    const patch: Record<string, unknown> = {};
+  const leadFields = (a: CrmAction, existing: Record<string, unknown> = {}) => {
+    const patch: Record<string, unknown> = mapClientCardFields(a, existing);
     const phone = normalizeIlPhone(a.phone ?? a.phone_number);
     if (phone) patch.phone_number = phone;
     if (a.full_name) patch.full_name = String(a.full_name).trim();
@@ -714,11 +717,12 @@ export async function executeCrmActions(
 
   for (const a of Array.isArray(actions) ? actions.slice(0, 12) : []) {
     const kind = String(a?.kind ?? "").trim();
+    if (originalClientText && ['create_contact','update_contact'].includes(kind)) a.raw_details = originalClientText;
     try {
       switch (kind) {
         case "create_contact": {
           const existing = await findLead(a);
-          const fields = leadFields(a);
+          const fields = leadFields(a, existing ?? {});
           if (existing) {
             // Dedupe: never create a second card for the same person.
             const { error } = await supabase.from("leads").update(fields).eq("id", existing.id).eq("workspace_owner_id", ownerId);
@@ -742,7 +746,7 @@ export async function executeCrmActions(
         case "update_contact": {
           const existing = await findLead(a);
           if (!existing) throw new Error("contact_not_found");
-          const fields = leadFields(a);
+          const fields = leadFields(a, existing);
           if (Object.keys(fields).length === 0) throw new Error("nothing_to_update");
           const { error } = await supabase.from("leads").update(fields).eq("id", existing.id).eq("workspace_owner_id", ownerId);
           if (error) throw error;

@@ -44,6 +44,7 @@ import { AccessibilityEffects } from '@/components/accessibility/AccessibilityEf
 import { PageLoader, AdminBrokerFirstEntry, WorkspaceScope, AccountPageLoading, EarningsFeedback } from '@/app/AppRoutes';
 import { BootGate } from '@/app/BootGate';
 import { RitaCallUpdates } from '@/components/dealroom/RitaCallUpdates';
+import { BuyerSearchProgress } from '@/components/leads/BuyerSearchProgress';
 
 /** Shows the syncing toast while any query has been fetching for over 3 seconds. */
 function useSlowQueryToast(queryClient: QueryClient) {
@@ -126,6 +127,7 @@ function AppTree({ queryClient }: { queryClient: QueryClient }) {
             <WhiteLabelProvider>
             <DemoModeProvider>
             <RitaCallUpdates />
+            <BuyerSearchProgress />
             <CreditsUpgradeDialog />
             <ElectionTypeProvider>
             <MandateProvider>

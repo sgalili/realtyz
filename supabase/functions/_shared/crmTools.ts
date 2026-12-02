@@ -33,6 +33,26 @@ const CONTACT_FIELDS = {
   phone: str("טלפון ישראלי, ספרות בלבד או 05XXXXXXXX"),
   email: str("אימייל"),
   city: str("עיר"),
+  neighborhood: str("שכונה מבוקשת"),
+  address: str("כתובת או רחוב שנמסרו"),
+  lead_kind: str("buyer קונה, renter שוכר, seller מוכר, landlord משכיר, broker מתווך"),
+  property_type: str("apartment, house, penthouse, duplex, land, office או סוג נכס אחר שנמסר"),
+  budget_min: num("תקציב מינימלי בשקלים"),
+  budget_max: num("תקציב מקסימלי מדויק בשקלים"),
+  monthly_rent_max: num("שכר דירה חודשי מרבי בשקלים"),
+  rooms: num("מספר חדרים מבוקש"),
+  rooms_min: num("מינימום חדרים"),
+  rooms_max: num("מקסימום חדרים"),
+  sqm: num("שטח מבוקש במ״ר"),
+  sqm_min: num("מינימום שטח במ״ר"),
+  sqm_max: num("מקסימום שטח במ״ר"),
+  financing: str("cash מזומן, mortgage משכנתה, unknown לא ידוע"),
+  move_in_date: str("תאריך כניסה אם נמסר"),
+  source: str("manual, whatsapp, facebook, yad2, website, inbound_call או ערוץ שנמסר"),
+  gender: str("male או female רק כאשר נמסר; לעולם אין להחליף מגדר שמור"),
+  preferences: { type: 'object', additionalProperties: true, description: 'כל דרישה נוספת במפתח מתאים: parking, elevator, balcony, mamad, accessibility, floor, cities, neighborhoods, requirements. לשמור גם false וכל טווח שנמסר.' },
+  extra_details: { type: 'array', items: { type: 'string' }, description: 'כל פרט ללא שדה מתאים, בשורה עברית. אין להשמיט פרטים.' },
+  raw_details: str("כל פרטי הלקוח כפי שנמסרו בבקשה המקורית, ללא השמטה"),
   deal_type: str("sale או rent"),
   lead_stage: str("שלב במשפך"),
   interest_tag: str("תיוג עניין"),
@@ -231,5 +251,7 @@ JSON, מעטפת actions, code fences, SQL של כתיבה, שמות שדות א
    או פותחת כרטיס איש קשר ומקשרת אותו לנכס לבד.
 4. אפס חיכוך: לעולם אל תעצור יצירת נכס ואל תבקש פרטים שכבר נמצאים בטקסט. צור, ואז דווח בעברית
    קצרה מה נוצר, אילו פרטים נשמרו בהערות, ולמי הנכס קושר.
+[פתיחת או עדכון כרטיס לקוח - חובה]
+מפה כל פרט מהבקשה לשדה המובנה המתאים, כולל lead_kind, עיר, שכונה, כתובת, תקציב מדויק, סוג נכס, חדרים, שטח, מימון, דרישות והערות. כל דרישה נוספת נכנסת ל-preferences; כל פרט אחר ל-extra_details. raw_details שומר את פרטי הבקשה המקורית. אין להשמיט פרטים ואין להסתפק בשם ובטלפון. קונה מוגדר buyer ושוכר renter. אין להמציא דרישות, ואין לשנות מגדר שמור.
 `.trim();
 

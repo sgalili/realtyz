@@ -5,6 +5,7 @@ type Msg = { direction?: string | null; sender_type?: string | null; content?: s
 
 const SOURCE: Record<string, string> = { whatsapp: 'וואטסאפ', facebook: 'פייסבוק', instagram: 'אינסטגרם', homely: 'הומלי', yad2: 'יד2', email: 'אימייל', sms: 'SMS', form: 'טופס פנייה', phone: 'שיחת טלפון', manual: 'הוספה ידנית', import: 'ייבוא' };
 const STATUS: Record<string, string> = { cold: 'ליד קר', lead: 'ליד קר', contacted: 'נוצר קשר', qualified: 'ליד מוסמך', active: 'ליד מוסמך', negotiation: 'במשא ומתן', closed: 'נסגר', supporter: 'נסגר', voted: 'נסגר', inactive: 'לא רלוונטי' };
+const PROPERTY_TYPES: Record<string,string> = {apartment:'דירה',house:'בית פרטי',penthouse:'פנטהאוז',duplex:'דופלקס',land:'מגרש',office:'משרד'};
 
 function sourceOf(lead: any): string {
   const p = lead?.preferences ?? {};
@@ -27,7 +28,7 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
   const followUp = !closed && (!!p.callback_requested || !!lead?.next_follow_up_at || (!!lastInbound && lastAny === lastInbound));
   const looking = [
     lead?.deal_type === 'rent' ? 'שכירות' : lead?.deal_type === 'sale' ? 'קנייה' : null,
-    p.property_type, p.rooms ? `${p.rooms} חדרים` : null, lead?.city || p.city,
+    PROPERTY_TYPES[String(p.property_type)] ?? p.property_type, p.rooms ? `${p.rooms} חדרים` : null, lead?.city || p.city,
     p.budget ? `עד ₪${Number(p.budget).toLocaleString('he-IL')}` : null,
   ].filter(Boolean).join(' · ') || lead?.interest_tag || 'עדיין לא ידוע';
   const highlights = chatRows.filter((m) => m.role === 'user').map((m) => String(m.content ?? m.message ?? '').trim()).filter(Boolean).slice(-3);

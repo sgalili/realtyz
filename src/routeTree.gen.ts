@@ -130,6 +130,7 @@ import { Route as ApiPublicBrokerOutreachEmailReplyRouteImport } from './routes/
 import { Route as ApiPublicBrokerOutreachFollowupRouteImport } from './routes/api/public/broker-outreach/followup'
 import { Route as ApiPublicBrokerOutreachRecoveryRouteImport } from './routes/api/public/broker-outreach/recovery'
 import { Route as ApiPublicBrokerOutreachReplyRouteImport } from './routes/api/public/broker-outreach/reply'
+import { Route as ApiPublicBuyerSearchRunRouteImport } from './routes/api/public/buyer-search/run'
 import { Route as ApiPublicCampaignsPersonalWhatsappTickRouteImport } from './routes/api/public/campaigns/personal-whatsapp-tick'
 import { Route as ApiPublicRitaBrokerDispatchRouteImport } from './routes/api/public/rita/broker-dispatch'
 import { Route as ApiPublicRitaConversationInitiationRouteImport } from './routes/api/public/rita/conversation-initiation'
@@ -748,6 +749,11 @@ const ApiPublicBrokerOutreachReplyRoute =
     path: '/api/public/broker-outreach/reply',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicBuyerSearchRunRoute = ApiPublicBuyerSearchRunRouteImport.update({
+  id: '/api/public/buyer-search/run',
+  path: '/api/public/buyer-search/run',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCampaignsPersonalWhatsappTickRoute =
   ApiPublicCampaignsPersonalWhatsappTickRouteImport.update({
     id: '/api/public/campaigns/personal-whatsapp-tick',
@@ -911,6 +917,7 @@ export interface FileRoutesByFullPath {
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
+  '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1041,6 +1048,7 @@ export interface FileRoutesByTo {
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
+  '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1172,6 +1180,7 @@ export interface FileRoutesById {
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
+  '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1304,6 +1313,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
     | '/api/public/broker-outreach/reply'
+    | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1434,6 +1444,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
     | '/api/public/broker-outreach/reply'
+    | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1564,6 +1575,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
     | '/api/public/broker-outreach/reply'
+    | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1695,6 +1707,7 @@ export interface RootRouteChildren {
   ApiPublicBrokerOutreachFollowupRoute: typeof ApiPublicBrokerOutreachFollowupRoute
   ApiPublicBrokerOutreachRecoveryRoute: typeof ApiPublicBrokerOutreachRecoveryRoute
   ApiPublicBrokerOutreachReplyRoute: typeof ApiPublicBrokerOutreachReplyRoute
+  ApiPublicBuyerSearchRunRoute: typeof ApiPublicBuyerSearchRunRoute
   ApiPublicCampaignsPersonalWhatsappTickRoute: typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   ApiPublicRitaBrokerDispatchRoute: typeof ApiPublicRitaBrokerDispatchRoute
   ApiPublicRitaConversationInitiationRoute: typeof ApiPublicRitaConversationInitiationRoute
@@ -2553,6 +2566,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBrokerOutreachReplyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/buyer-search/run': {
+      id: '/api/public/buyer-search/run'
+      path: '/api/public/buyer-search/run'
+      fullPath: '/api/public/buyer-search/run'
+      preLoaderRoute: typeof ApiPublicBuyerSearchRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/campaigns/personal-whatsapp-tick': {
       id: '/api/public/campaigns/personal-whatsapp-tick'
       path: '/api/public/campaigns/personal-whatsapp-tick'
@@ -2728,6 +2748,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBrokerOutreachFollowupRoute: ApiPublicBrokerOutreachFollowupRoute,
   ApiPublicBrokerOutreachRecoveryRoute: ApiPublicBrokerOutreachRecoveryRoute,
   ApiPublicBrokerOutreachReplyRoute: ApiPublicBrokerOutreachReplyRoute,
+  ApiPublicBuyerSearchRunRoute: ApiPublicBuyerSearchRunRoute,
   ApiPublicCampaignsPersonalWhatsappTickRoute:
     ApiPublicCampaignsPersonalWhatsappTickRoute,
   ApiPublicRitaBrokerDispatchRoute: ApiPublicRitaBrokerDispatchRoute,
