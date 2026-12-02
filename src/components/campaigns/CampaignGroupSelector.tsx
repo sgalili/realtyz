@@ -52,11 +52,20 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
     if (syncing || !workspaceOwnerId) return;
     setSyncing(true);
     try {
-      const rows = await fetchGroupsViaCloud('', { syncMemberships: true });
+      const rows = await fetchGroupsViaCloud('', {
+        syncMemberships: true,
+        onProgress: (partial) => {
+          setSyncNote(`נשמרו ${partial.length} קבוצות. הסריקה ממשיכה…`);
+          void fetchStoredGroups().then(setGroups);
+        },
+      });
       setGroups(await fetchStoredGroups());
-      setSyncNote(rows.length ? `נסרקו ${rows.length} קבוצות` : 'לא נמצאו קבוצות. אפשר לחפש לפי מילת מפתח.');
+      setSyncNote(rows.length ? `נשמרו ${rows.length} קבוצות` : 'לא נמצאו קבוצות. אפשר לחפש לפי מילת מפתח.');
       if (!rows.length) setDiscoveryOpen(true);
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'ייבוא הקבוצות נכשל'); }
+    } catch (error) {
+      setGroups(await fetchStoredGroups());
+      toast.error(error instanceof Error ? error.message : 'ייבוא הקבוצות נכשל');
+    }
     finally { setSyncing(false); }
   };
 

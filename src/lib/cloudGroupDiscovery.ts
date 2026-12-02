@@ -31,17 +31,23 @@ const invoke = async (body: Record<string, unknown>, signal: AbortSignal) => {
  */
 export async function fetchGroupsViaCloud(
   query: string,
-  opts?: { pollMs?: number; timeoutMs?: number; syncMemberships?: boolean; signal?: AbortSignal },
+  opts?: { pollMs?: number; timeoutMs?: number; syncMemberships?: boolean; signal?: AbortSignal; onProgress?: (groups: DiscoveredGroup[]) => void },
 ): Promise<DiscoveredGroup[]> {
   if (opts?.signal?.aborted) throw opts.signal.reason || new DOMException('Cancelled', 'AbortError');
   const controller = new AbortController();
-  const timeoutMessage = 'סריקת הקבוצות בפייסבוק ארכה יותר מדי. נסו שוב בעוד רגע.';
+  let partialGroups: DiscoveredGroup[] = [];
+  const emitProgress = (groups: DiscoveredGroup[]) => {
+    partialGroups = groups;
+    if (groups.length) opts?.onProgress?.(groups);
+  };
   const cancel = () => controller.abort(opts?.signal?.reason);
   opts?.signal?.addEventListener('abort', cancel, { once: true });
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const interrupted = new Promise<never>((_, reject) => {
     controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
-    timeout = setTimeout(() => controller.abort(new Error(timeoutMessage)), opts?.timeoutMs ?? 60_000);
+    timeout = setTimeout(() => controller.abort(new Error(partialGroups.length
+      ? `הסריקה עדיין לא הסתיימה, אבל נשמרו ${partialGroups.length} קבוצות וניתן כבר לבחור בהן.`
+      : 'סריקת הקבוצות בפייסבוק ארכה יותר מדי. נסו שוב בעוד רגע.')), opts?.timeoutMs ?? 120_000);
   });
   const request = (body: Record<string, unknown>) => Promise.race([invoke(body, controller.signal), interrupted]);
   try {
@@ -56,8 +62,10 @@ export async function fetchGroupsViaCloud(
     const res = await request({ action: 'fetch_status', job_id: jobId });
     const job = res?.job as FetchJob | undefined;
     if (!job) continue;
-    if (job.status === 'completed') return Array.isArray(job.groups) ? job.groups : [];
-    if (job.status === 'failed') throw new Error(job.error || 'הסריקה בפייסבוק נכשלה');
+    const groups = Array.isArray(job.groups) ? job.groups : [];
+    if (groups.length) emitProgress(groups);
+    if (job.status === 'completed') return groups;
+    if (job.status === 'failed') throw new Error(job.error || `הסריקה בפייסבוק נכשלה${groups.length ? `; נשמרו ${groups.length} קבוצות` : ''}`);
   }
   } finally {
     clearTimeout(timeout);

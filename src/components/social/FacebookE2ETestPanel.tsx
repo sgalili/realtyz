@@ -6,7 +6,7 @@ import { getCloudSessionState } from '@/lib/cloudSession';
 import { fetchGroupsViaCloud } from '@/lib/cloudGroupDiscovery';
 import { ensureMandatoryComment } from '@/lib/mandatoryComment';
 import { loadFbTestMode, saveFbTestMode, subscribeFbTestMode, type FbTestModeState } from '@/lib/fbTestMode';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
@@ -63,12 +63,19 @@ export function FacebookE2ETestPanel() {
     if (!ws || syncing) return;
     setSyncing(true); setSyncNote('');
     try {
-      const found = await fetchGroupsViaCloud('', { syncMemberships: true });
+      const found = await fetchGroupsViaCloud('', {
+        syncMemberships: true,
+        onProgress: (partial) => {
+          setSyncNote(`נשמרו ${partial.length} קבוצות. הסריקה ממשיכה וניתן כבר לבחור קבוצת בדיקה.`);
+          void qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
+        },
+      });
       await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
       setSyncNote(found.length
-        ? `נסרקו ${found.length} קבוצות מחשבון הפייסבוק המחובר.`
+        ? `נשמרו ${found.length} קבוצות מחשבון הפייסבוק המחובר.`
         : 'הסריקה הסתיימה בלי קבוצות. ודאו שבדפדפן הענן אתם מחוברים לפרופיל האישי (לא לעמוד העסקי) ושהפרופיל חבר בקבוצות.');
     } catch (e) {
+      await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
       setSyncNote((e as Error).message || 'סריקת הקבוצות נכשלה. נסו שוב.');
     } finally { setSyncing(false); }
   };
@@ -176,11 +183,9 @@ export function FacebookE2ETestPanel() {
           <Switch checked={mode.enabled} disabled={running} aria-label="מצב בדיקה"
             onCheckedChange={(on) => (on ? update({ ...mode, enabled: true }) : void reset())} />
         </div>
-        <CardDescription>בודק חיבור, שליפה ופרסום על יעד יחיד. בזמן הבדיקה פרסום לכמה קבוצות נעול.</CardDescription>
       </CardHeader>
       {mode.enabled && (
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">חשבון הבדיקה: חשבון פייסבוק המחובר בענן במרחב העבודה הזה.</p>
           <Select value={mode.target?.id ?? ''} disabled={running}
             onValueChange={(id) => { const g = groups.find((x) => x.id === id); if (g) update({ ...mode, target: { id: g.id, name: g.group_name ?? '', url: g.group_url } }); }}>
             <SelectTrigger><SelectValue placeholder="בחירת קבוצת בדיקה אחת" /></SelectTrigger>

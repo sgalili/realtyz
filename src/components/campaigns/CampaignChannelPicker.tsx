@@ -37,10 +37,8 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
           </h2>
         </div>
         {channel?.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
-        {channel && (channel.id === 'facebook' || channel.id === 'whatsapp') && <p className="text-sm leading-relaxed text-muted-foreground" role="note">
-          {channel.id === 'facebook'
-            ? 'לפרסום נדרש עמוד פייסבוק מחובר או חשבון ענן פעיל. הפוסטים נכנסים לתור ומתפרסמים בהדרגה לפי המכסה היומית שהוגדרה, כך שמועד הפרסום בפועל עשוי להשתנות.'
-            : 'קבוצות וסטורי נשלחים דרך חיבור הוואטסאפ האישי שלך ב-Green API, לאחר אישור הסיכון ובקצב מדורג. הודעות רשמיות נשארות בערוץ הרשמי ובתבניות מאושרות.'}
+        {channel?.id === 'whatsapp' && <p className="text-sm leading-relaxed text-muted-foreground" role="note">
+          קבוצות וסטורי נשלחים דרך חיבור הוואטסאפ האישי שלך ב-Green API, לאחר אישור הסיכון ובקצב מדורג. הודעות רשמיות נשארות בערוץ הרשמי ובתבניות מאושרות.
         </p>}
         {channel?.id === 'whatsapp' && <WhatsAppSafeUsageGuide />}
       </div>

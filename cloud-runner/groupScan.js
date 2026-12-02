@@ -1,0 +1,92 @@
+export const JOINED_GROUPS_URL = 'https://www.facebook.com/groups/joins/';
+
+const RESERVED_GROUP_PATHS = new Set(['joins', 'feed', 'discover', 'create', 'search']);
+
+/** Facebook requires the personal profile for the joined-groups page. */
+export function isActingAsFacebookPage(text) {
+  const value = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!value) return false;
+  return [
+    /switch to your (?:personal )?profile to (?:see|view|use|join)/i,
+    /you(?:'re| are) (?:currently )?using facebook as (?:a )?page/i,
+    /acting as (?:a )?page/i,
+    /עליך לעבור לפרופיל (?:האישי )?כדי/,
+    /כדי לראות את הקבוצות.*עבור לפרופיל/,
+    /אתה משתמש בפייסבוק בתור עמוד/,
+    /את משתמשת בפייסבוק בתור עמוד/,
+  ].some((pattern) => pattern.test(value));
+}
+
+/** Convert the page's plain link snapshots into deduplicated group records. */
+export function extractFacebookGroups(rawLinks, syncing, limit = syncing ? 300 : 60) {
+  const out = [];
+  const seen = new Set();
+  for (const link of Array.isArray(rawLinks) ? rawLinks : []) {
+    const match = String(link?.href || '').match(/facebook\.com\/groups\/([A-Za-z0-9._-]+)/);
+    if (!match) continue;
+    const id = match[1];
+    if (RESERVED_GROUP_PATHS.has(id) || seen.has(id)) continue;
+    const name = String(link?.label || '').trim().split('\n')[0].slice(0, 200);
+    if (name.length < 2) continue;
+    seen.add(id);
+    const member = String(link?.cardText || '').match(/([\d.,]+)\s*(K|אלף)?\s*(חברים|members)/i);
+    const base = member ? Number.parseFloat(member[1].replace(/,/g, '')) : NaN;
+    out.push({
+      group_id: id,
+      group_name: name,
+      group_url: `https://www.facebook.com/groups/${id}`,
+      group_icon: null,
+      member_count: Number.isFinite(base) ? Math.round(base * (member[2] ? 1000 : 1)) : null,
+      posts_per_day: null,
+      privacy: null,
+      is_member: syncing,
+      activity_text: null,
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Collect with a hard round/time budget. Every new batch is persisted by the
+ * caller before scrolling again, so a later navigation or callback failure
+ * cannot discard groups that were already discovered.
+ */
+export async function collectGroupsInBatches({
+  readGroups,
+  scroll,
+  onBatch,
+  pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  maxRounds = 12,
+  stableRounds = 2,
+  maxDurationMs = 35_000,
+  pauseMs = 700,
+  now = Date.now,
+}) {
+  const startedAt = now();
+  const all = [];
+  const seen = new Set();
+  let stable = 0;
+
+  for (let round = 0; round < maxRounds && now() - startedAt < maxDurationMs; round += 1) {
+    const found = await readGroups();
+    const fresh = [];
+    for (const group of found) {
+      if (!group?.group_id || seen.has(group.group_id) || all.length >= 300) continue;
+      seen.add(group.group_id);
+      all.push(group);
+      fresh.push(group);
+    }
+    if (fresh.length) {
+      stable = 0;
+      await onBatch?.(fresh, all.length);
+    } else {
+      stable += 1;
+    }
+    if (stable >= stableRounds || all.length >= 300) break;
+    if (round + 1 >= maxRounds || now() - startedAt >= maxDurationMs) break;
+    await scroll();
+    await pause(pauseMs);
+  }
+  return all;
+}

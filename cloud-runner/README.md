@@ -29,6 +29,7 @@ and I'll connect it to TORAFF. Nothing else is needed on your side.
 
 - Set `CLOUD_CALLBACK_ORIGIN` to the Cloud function origin used by the dispatcher; callbacks reject all other origins.
 - Redeploy this worker to enable `group_join` and `group_fetch`. Code changes in the app do not redeploy Railway.
+- Joined-group scans open `facebook.com/groups/joins/`, require the personal profile, use bounded scrolling and report each new batch for immediate saving. `/capabilities` exposes `group_scan_version: 2` after this scanner is deployed.
 - Joins are serialized per workspace and spaced by two minutes. Facebook approval is never treated as confirmed membership; checkpoints pause the connection.
 - Membership questions use only owner-supplied answers with explicit rule consent. Unsupported question types require completion in the remote cloud browser.
 

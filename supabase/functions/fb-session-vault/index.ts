@@ -14,6 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { encryptSession, decryptSession } from "../_shared/sessionCrypto.ts";
 import { acceptsFacebookConnectionRequest } from "../_shared/facebookConnectionPrivacy.ts";
+import { mergeFetchedGroups, validJoinedGroup } from "../_shared/groupFetchResults.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -46,15 +47,21 @@ Deno.serve(async (req) => {
     const jobId = String(body?.job_id ?? "");
     if (!jobId) return json({ error: "missing_job_id" }, 400);
     const ok = body?.status === "completed";
-    const { data: fetchJob } = await admin.from("fb_group_fetch_jobs").select("workspace_owner_id,query,status").eq("id", jobId).maybeSingle();
+    const progress = body?.status === "processing";
+    const { data: fetchJob } = await admin.from("fb_group_fetch_jobs").select("workspace_owner_id,query,status,groups").eq("id", jobId).maybeSingle();
     if (!fetchJob || fetchJob.status !== "processing") return json({ success: true, ignored: true });
-    if (ok && fetchJob.query === "__members__") {
-      const groups = Array.isArray(body?.groups) ? body.groups : [];
-      for (const group of groups.slice(0, 300)) {
-        const id = String(group?.group_id ?? "");
-        const name = String(group?.group_name ?? "").trim().slice(0, 200);
-        if (!/^[A-Za-z0-9._-]+$/.test(id) || !name || group?.is_member !== true) continue;
-        const groupId = `fb:${id}`;
+    let savedGroups = mergeFetchedGroups(fetchJob.groups, []);
+    const incomingGroups = Array.isArray(body?.groups) ? body.groups : [];
+
+    // Membership scans report small batches while the browser continues. Only
+    // successfully persisted rows join the job's partial result, so a later
+    // browser/navigation failure never discards groups already available in UI.
+    if ((ok || progress) && fetchJob.query === "__members__") {
+      const alreadySaved = new Set(savedGroups.map((group) => String(group.group_id ?? "")));
+      for (const group of incomingGroups.slice(0, 300)) {
+        const valid = validJoinedGroup(group);
+        if (!valid || alreadySaved.has(valid.id)) continue;
+        const { id, name, groupId } = valid;
         const { data: existing } = await admin.from("fb_user_groups").select("id,is_blocked").eq("workspace_owner_id", fetchJob.workspace_owner_id).eq("group_id", groupId).is("page_id", null).maybeSingle();
         if (existing?.is_blocked) continue;
         const values = { group_name: name, group_url: `https://www.facebook.com/groups/${id}`, join_status: "joined", cloud_join_state: "joined", cloud_checked_at: new Date().toISOString() };
@@ -63,19 +70,37 @@ Deno.serve(async (req) => {
           : await admin.from("fb_user_groups").insert({ ...values, workspace_owner_id: fetchJob.workspace_owner_id, group_id: groupId, source: "cloud", is_selected: true });
         if (error) {
           if (/group_limit_reached/.test(error.message)) break;
-          await admin.from("fb_group_fetch_jobs").update({ status: "failed", error: "שמירת הקבוצות נכשלה", claim_expires_at: null }).eq("id", jobId);
+          const partial = mergeFetchedGroups(savedGroups, []);
+          await admin.from("fb_group_fetch_jobs").update({ status: "failed", groups: partial, error: `שמירת הקבוצות נכשלה${partial.length ? `; נשמרו ${partial.length} קבוצות` : ""}`, claim_expires_at: null }).eq("id", jobId);
           return json({ error: "sync_failed" }, 500);
         }
+        savedGroups = mergeFetchedGroups(savedGroups, [group]);
+        alreadySaved.add(id);
       }
     }
+
+    if (progress) {
+      const { error: progressError } = await admin.from("fb_group_fetch_jobs").update({
+        groups: savedGroups,
+        error: null,
+        claim_expires_at: new Date(Date.now() + 3 * 60_000).toISOString(),
+      }).eq("id", jobId).eq("status", "processing");
+      if (progressError) return json({ error: progressError.message }, 500);
+      return json({ success: true, saved_count: savedGroups.length });
+    }
+
+    const resultGroups = ok
+      ? fetchJob.query === "__members__" ? savedGroups : mergeFetchedGroups([], incomingGroups)
+      : savedGroups;
+    const baseError = String(body?.error ?? "סריקת הקבוצות בפייסבוק נכשלה").slice(0, 900);
     const { error: updateError } = await admin.from("fb_group_fetch_jobs").update({
       status: ok ? "completed" : "failed",
-      groups: ok && Array.isArray(body?.groups) ? body.groups.slice(0, 500) : null,
-      error: ok ? null : String(body?.error ?? "סריקת הקבוצות בפייסבוק נכשלה").slice(0, 1000),
+      groups: resultGroups,
+      error: ok ? null : `${baseError}${!ok && resultGroups.length ? ` נשמרו ${resultGroups.length} קבוצות וניתן כבר לבחור בהן.` : ""}`.slice(0, 1000),
       claim_expires_at: null,
     }).eq("id", jobId).eq("status", "processing");
     if (updateError) return json({ error: updateError.message }, 500);
-    return json({ success: true });
+    return json({ success: true, saved_count: resultGroups.length });
   }
 
   const authHeader = req.headers.get("Authorization") ?? "";
@@ -350,6 +375,7 @@ Deno.serve(async (req) => {
         headers: { "Content-Type": "application/json", "x-worker-secret": Deno.env.get("CLOUD_WORKER_SHARED_SECRET") ?? "" },
         body: JSON.stringify({
           job_type: "group_fetch", job_id: job.id, query, sync_memberships: syncMemberships,
+          workspace_owner_id: owner,
           session_cookies: cookies, user_agent: session.user_agent ?? null,
           report_url: `${SUPABASE_URL}/functions/v1/fb-session-vault`,
         }),

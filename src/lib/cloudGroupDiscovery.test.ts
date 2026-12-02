@@ -48,6 +48,26 @@ describe('cloud group discovery', () => {
     mocks.invoke.mockResolvedValue({ data: { success: true, job_id: 'job-3', job: { id: 'job-3', status: 'processing', groups: null, error: null } } });
     await expect(fetchGroupsViaCloud('דירות', { pollMs: 1, timeoutMs: 20 })).rejects.toThrow('ארכה יותר מדי');
   });
+  it('publishes saved partial batches while the membership scan continues', async () => {
+    const onProgress = vi.fn();
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { job_id: 'sync-2' } })
+      .mockResolvedValueOnce({ data: { job: { status: 'processing', groups: [group], error: null } } })
+      .mockResolvedValueOnce({ data: { job: { status: 'completed', groups: [group, { ...group, group_id: '456' }], error: null } } });
+    const rows = await fetchGroupsViaCloud('', { syncMemberships: true, pollMs: 1, timeoutMs: 5000, onProgress });
+    expect(onProgress).toHaveBeenCalledWith([group]);
+    expect(rows).toHaveLength(2);
+  });
+
+  it('keeps partial saved groups visible when the scan later fails', async () => {
+    const onProgress = vi.fn();
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { job_id: 'sync-3' } })
+      .mockResolvedValueOnce({ data: { job: { status: 'failed', groups: [group], error: 'החיבור פועל כעת כעמוד עסקי. נשמרו 1 קבוצות וניתן כבר לבחור בהן.' } } });
+    await expect(fetchGroupsViaCloud('', { syncMemberships: true, pollMs: 1, onProgress })).rejects.toThrow('נשמרו 1 קבוצות');
+    expect(onProgress).toHaveBeenCalledWith([group]);
+  });
+
   it('bounds the initial request even when the API never responds', async () => {
     mocks.invoke.mockImplementation(() => new Promise(() => {}));
     await expect(fetchGroupsViaCloud('דירות', { timeoutMs: 20 })).rejects.toThrow('ארכה יותר מדי');

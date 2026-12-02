@@ -213,7 +213,7 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
         <ol className="list-inside list-decimal space-y-2 text-base leading-relaxed">
           <li>{g('לחצי', 'לחץ')} על הכפתור למטה לפתיחת חלון החיבור.</li>
           <li>{g('היכנסי לפייסבוק, התחברי והשלימי את האימות.', 'היכנס לפייסבוק, התחבר והשלם את האימות.')}</li>
-          <li>{g('עברי', 'עבור')} בפייסבוק לדף העסקי שלך&nbsp;, ולא לפרופיל האישי&nbsp;(אם עדיין אין לך דף עסקי אז {g('את צריכה', 'אתה צריך')} ליצור אותו דרך פייסבוק).</li>
+          <li>לסריקת הקבוצות {g('הישארי', 'הישאר')} בפרופיל האישי שלך, ולא בדף העסקי. חיבור דף עסקי לפרסום מתבצע בנפרד.</li>
           <li>{g('חזרי', 'חזור')} לכאן לאחר מכן לסיום החיבור.</li>
         </ol>
         {phase !== 'idle' && <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{phase === 'syncing' ? 'מייבאים את הקבוצות…' : 'ממתינים לאישור החיבור מפייסבוק…'}</p>}

@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { collectGroupsInBatches, extractFacebookGroups, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
+
+test('uses Facebook joined-groups page and extracts only real group links', () => {
+  assert.equal(JOINED_GROUPS_URL, 'https://www.facebook.com/groups/joins/');
+  const groups = extractFacebookGroups([
+    { href: 'https://www.facebook.com/groups/joins/', label: 'Your groups' },
+    { href: 'https://www.facebook.com/groups/123/posts/456', label: 'נדלן בישראל\nקבוצה', cardText: '1.2K members' },
+    { href: 'https://www.facebook.com/groups/123', label: 'כפילות' },
+    { href: 'https://www.facebook.com/groups/not-a-group', label: '' },
+  ], true);
+  assert.deepEqual(groups.map((group) => group.group_id), ['123']);
+  assert.equal(groups[0].group_name, 'נדלן בישראל');
+  assert.equal(groups[0].member_count, 1200);
+  assert.equal(groups[0].is_member, true);
+});
+
+test('detects Page context instead of scanning it as a personal profile', () => {
+  assert.equal(isActingAsFacebookPage('Switch to your profile to see groups you have joined'), true);
+  assert.equal(isActingAsFacebookPage('אתה משתמש בפייסבוק בתור עמוד'), true);
+  assert.equal(isActingAsFacebookPage('הקבוצות שלך'), false);
+  assert.equal(isActingAsFacebookPage(''), false);
+});
+
+test('persists every new batch before the next scroll and stops when stable', async () => {
+  const batches = [];
+  let reads = 0;
+  let scrolls = 0;
+  const all = await collectGroupsInBatches({
+    readGroups: async () => {
+      reads += 1;
+      return reads === 1 ? [{ group_id: '1' }, { group_id: '2' }] : reads === 2 ? [{ group_id: '2' }, { group_id: '3' }] : [];
+    },
+    scroll: async () => { scrolls += 1; },
+    pause: async () => {},
+    onBatch: async (batch, total) => { batches.push({ ids: batch.map((group) => group.group_id), total }); },
+  });
+  assert.deepEqual(batches, [{ ids: ['1', '2'], total: 2 }, { ids: ['3'], total: 3 }]);
+  assert.deepEqual(all.map((group) => group.group_id), ['1', '2', '3']);
+  assert.equal(scrolls, 3);
+});
+
+test('returns partial batches at the time budget instead of running indefinitely', async () => {
+  let clock = 0;
+  const batches = [];
+  const all = await collectGroupsInBatches({
+    readGroups: async () => [{ group_id: String(clock) }],
+    scroll: async () => {},
+    pause: async () => { clock += 20_000; },
+    now: () => clock,
+    maxDurationMs: 35_000,
+    maxRounds: 100,
+    onBatch: async (batch) => { batches.push(batch.length); },
+  });
+  assert.equal(all.length, 2);
+  assert.deepEqual(batches, [1, 1]);
+});

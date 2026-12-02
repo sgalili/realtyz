@@ -15,6 +15,7 @@
 import http from "node:http";
 import puppeteer from "puppeteer";
 import { membershipOutcome, approvedAnswers } from './groupPolicy.js';
+import { collectGroupsInBatches, extractFacebookGroups, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.CLOUD_WORKER_SHARED_SECRET || "";
@@ -135,16 +136,26 @@ async function report(job, result) {
   const callback = new URL(job.report_url);
   const expected = process.env.CLOUD_CALLBACK_ORIGIN;
   if (!expected || callback.origin !== new URL(expected).origin || !['/functions/v1/fb-session-vault','/functions/v1/fb-group-manager','/functions/v1/cloud-group-poster','/functions/v1/cloud-social-inbox'].includes(callback.pathname)) throw new Error('invalid_callback');
-  await fetch(job.report_url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-worker-secret": SECRET },
-    body: JSON.stringify({
-      action: SOCIAL_ACTIONS[job.job_type] || (job.job_type === 'group_join' ? 'join_result' : job.job_type === "group_fetch" ? "fetch_result" : "report"),
-      job_id: job.job_id,
-      ...(job.dispatch_token ? { dispatch_token: job.dispatch_token } : {}),
-      ...result,
-    }),
-  }).catch((e) => console.error("report failed", e));
+  try {
+    const response = await fetch(job.report_url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-worker-secret": SECRET },
+      body: JSON.stringify({
+        action: SOCIAL_ACTIONS[job.job_type] || (job.job_type === 'group_join' ? 'join_result' : job.job_type === "group_fetch" ? "fetch_result" : "report"),
+        job_id: job.job_id,
+        ...(job.dispatch_token ? { dispatch_token: job.dispatch_token } : {}),
+        ...result,
+      }),
+    });
+    if (!response.ok) {
+      console.error("report rejected", response.status);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("report failed", e);
+    return false;
+  }
 }
 
 async function joinGroup(job) {
@@ -338,7 +349,12 @@ function schedule(job) {
   const next = previous.catch(() => {}).then(async () => {
     const run = SOCIAL_RUNNERS[job.job_type] || (job.job_type === 'group_join' ? joinGroup : job.job_type === 'group_fetch' ? fetchGroups : publish);
     try { await report(job, await run(job)); }
-    catch { await report(job, job.job_type === 'group_join' ? {outcome:'failed',error:'cloud_join_failed'} : {status:'failed',error:'cloud_task_failed'}); }
+    catch (error) {
+      const message = error instanceof Error ? error.message.slice(0, 500) : 'cloud_task_failed';
+      await report(job, job.job_type === 'group_join'
+        ? { outcome: 'failed', error: 'cloud_join_failed' }
+        : { status: 'failed', error: job.job_type === 'group_fetch' ? message : 'cloud_task_failed' });
+    }
     if(job.job_type === 'group_join') await sleep(120000);
   });
   lanes.set(key,next);
@@ -350,61 +366,53 @@ function schedule(job) {
 async function fetchGroups(job) {
   const browser = await puppeteer.launch({
     headless: true,
+    protocolTimeout: 30_000,
     args: ["--no-sandbox", "--disable-setuid-sandbox", "--lang=he-IL"],
   });
   try {
     const page = await browser.newPage();
+    page.setDefaultTimeout(10_000);
     await page.setViewport({ width: 1280, height: 1000 });
     if (job.user_agent) await page.setUserAgent(job.user_agent);
     await page.setCookie(...parseCookies(job.session_cookies, job.user_agent));
 
     const syncing = job.sync_memberships === true;
-    const url = syncing ? 'https://www.facebook.com/groups/joins/' : `https://www.facebook.com/search/groups/?q=${encodeURIComponent(String(job.query || ""))}`;
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    await sleep(4000);
-    if (page.url().includes("/login")) throw new Error("החיבור לפייסבוק פג – יש לשמור חיבור חדש בהגדרות");
+    const url = syncing ? JOINED_GROUPS_URL : `https://www.facebook.com/search/groups/?q=${encodeURIComponent(String(job.query || ""))}`;
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 25_000 });
+    await sleep(1500);
+    if (expired(page)) throw new Error("החיבור לפייסבוק פג – יש לשמור חיבור חדש בהגדרות");
 
-    // Scroll to load more result cards.
-    for (let i = 0; i < (syncing ? 40 : 6); i++) {
-      await page.evaluate(() => window.scrollBy(0, 1800));
-      await sleep(1200);
+    if (syncing) {
+      const contextText = await page.evaluate(() => String(document.body?.innerText || '').slice(0, 120_000));
+      if (isActingAsFacebookPage(contextText)) {
+        throw new Error('החיבור פועל כעת כעמוד עסקי. עברו לפרופיל האישי בחלון פייסבוק ונסו שוב לסרוק קבוצות.');
+      }
     }
 
-    const groups = await page.evaluate((syncing) => {
-      const out = [];
-      const seen = new Set();
-      const reserved = ["joins", "feed", "discover", "create", "search"];
-      for (const a of document.querySelectorAll('a[href*="/groups/"]')) {
-        const m = String(a.href).match(/facebook\.com\/groups\/([A-Za-z0-9._-]+)/);
-        if (!m) continue;
-        const id = m[1];
-        if (reserved.includes(id) || seen.has(id)) continue;
-        const name = String(a.getAttribute("aria-label") || a.textContent || "").trim().split("\n")[0].slice(0, 200);
-        if (name.length < 2) continue;
-        seen.add(id);
+    const readGroups = async () => {
+      const links = await page.evaluate(() => Array.from(document.querySelectorAll('a[href*="/groups/"]')).slice(0, 1200).map((a) => {
         const card = a.closest('div[role="article"]') || a.parentElement;
-        const text = card ? String(card.textContent || "") : "";
-        const mem = text.match(/([\d.,]+)\s*(K|אלף)?\s*(חברים|members)/i);
-        let member_count = null;
-        if (mem) {
-          const base = parseFloat(mem[1].replace(/,/g, ""));
-          member_count = Number.isFinite(base) ? Math.round(base * (mem[2] ? 1000 : 1)) : null;
-        }
-        out.push({
-          group_id: id,
-          group_name: name,
-          group_url: `https://www.facebook.com/groups/${id}`,
-          group_icon: null,
-          member_count,
-          posts_per_day: null,
-          privacy: null,
-          is_member: syncing,
-          activity_text: null,
-        });
-        if (out.length >= (syncing ? 300 : 60)) break;
-      }
-      return out;
-    }, syncing);
+        return {
+          href: a.href,
+          label: a.getAttribute('aria-label') || a.textContent || '',
+          cardText: card ? String(card.textContent || '') : '',
+        };
+      }));
+      return extractFacebookGroups(links, syncing);
+    };
+
+    const groups = await collectGroupsInBatches({
+      readGroups,
+      scroll: () => page.evaluate(() => window.scrollBy(0, 1800)),
+      pause: sleep,
+      maxRounds: syncing ? 12 : 6,
+      maxDurationMs: 35_000,
+      onBatch: syncing ? async (batch, total) => {
+        const saved = await report(job, { status: 'processing', stage: 'saving_groups', groups: batch, discovered_count: total });
+        if (!saved) throw new Error(`שמירת הקבוצות נכשלה לאחר גילוי ${total} קבוצות`);
+        console.log(`group scan saved batch: ${batch.length}, total: ${total}`);
+      } : undefined,
+    });
 
     if (!groups.length && !syncing) throw new Error("לא נמצאו קבוצות מתאימות – נסו מילת חיפוש אחרת");
     return { status: "completed", groups };
@@ -416,7 +424,7 @@ async function fetchGroups(job) {
 http
   .createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/capabilities') {
-      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({group_fetch:true,group_join:true,cloud_posts:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
+      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({group_fetch:true,group_scan_version:2,incremental_group_save:true,group_join:true,cloud_posts:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
       return;
     }
     if (req.method !== "POST") {
