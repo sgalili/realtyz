@@ -45,7 +45,7 @@ describe('Facebook cloud connection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'חיבור באמצעות פייסבוק' }));
     fireEvent.click(await screen.findByRole('button', { name: 'פתח חיבור לפייסבוק בלשונית חדשה' }));
     fireEvent.click(await screen.findByRole('button', { name: 'בדיקת החיבור' }));
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('fb-session-vault', { body: { action: 'remote_check' } }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('fb-session-vault', { body: { action: 'remote_check', flush: true } }));
     expect(mocks.sync).not.toHaveBeenCalled();
   });
 
