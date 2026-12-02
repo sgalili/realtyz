@@ -194,6 +194,7 @@ Deno.serve(async (req) => {
         method: "POST", headers: h, body: JSON.stringify({ os: "lin", name: toraffProfileName(owner) }),
       });
       if (r.status === 401 || r.status === 403) throw Object.assign(new Error(`profile_${r.status}`), { gologin: { step: "profile", body: await r.text().catch(() => "") } });
+      if (r.status === 402) throw Object.assign(new Error("profile_402"), { billing: { step: "profile", body: (await r.text().catch(() => "")).slice(0, 300) } });
       if (!r.ok) throw new Error(`profile_${r.status}`);
       const id = (await r.json())?.id;
       if (!id) throw new Error("profile_missing");
@@ -217,6 +218,7 @@ Deno.serve(async (req) => {
       }
       if (!w.ok) {
         console.error("gologin web launch failed", w.status);
+        if (w.status === 402) throw Object.assign(new Error("web_402"), { billing: { step: "launch", body: (await w.text().catch(() => "")).slice(0, 300) } });
         if (w.status === 401 || w.status === 403) {
           const d = await diagnoseGoLogin403(token, "launch", await w.text().catch(() => ""));
           console.error("gologin launch 403", d.status);
@@ -244,6 +246,12 @@ Deno.serve(async (req) => {
         console.error("gologin profile 403", d.status);
         await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorCode: 403, errorMessage: `GoLogin ${d.status}: ${d.message}`, context: { step: g.step, workspace_owner_id: owner } });
         return json({ error: "remote_forbidden", reason: d.status, message: d.message }, 200);
+      }
+      const b = (e as any)?.billing;
+      if (b) {
+        console.error("gologin payment required", b.step, b.body);
+        await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorCode: 402, errorMessage: `GoLogin payment required at ${b.step}: ${b.body}`, context: { step: b.step, workspace_owner_id: owner } });
+        return json({ error: "remote_billing", reason: "payment_required", message: "חשבון שירות החלון המאובטח הגיע למגבלת המנוי או הפרופילים, ולכן לא ניתן לפתוח חיבור חדש כרגע. מנהל המערכת צריך לחדש או להרחיב את המנוי." }, 200);
       }
       console.error("gologin remote_login error", (e as Error).message);
       if (String((e as Error).message).startsWith("proxy_il_")) {
