@@ -1,8 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { brokerWhatsAppRequest } from './brokerWhatsAppRequest';
+import { brokerWhatsAppRequest, BrokerInvitationSkipped } from './brokerWhatsAppRequest';
 const state=vi.hoisted(()=>({invoke:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:state.invoke}}}));
 afterEach(()=>{state.invoke.mockReset();vi.useRealTimers();});
+it('treats lifecycle skips as a no-send outcome, never success or a retry', async () => {
+  state.invoke.mockResolvedValue({ data: { success: false, status: 'skipped', code: 'already_active', reason: 'already active' }, error: null });
+  await expect(brokerWhatsAppRequest('admin-broker-invitation', { action: 'send' })).rejects.toBeInstanceOf(BrokerInvitationSkipped);
+  expect(state.invoke).toHaveBeenCalledTimes(1);
+});
 it('retries status reads and returns the existing job unchanged', async()=>{
   vi.useFakeTimers();
   const data={job:{id:'job',status:'pending'},used_today:3};

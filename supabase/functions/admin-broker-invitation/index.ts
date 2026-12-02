@@ -4,6 +4,7 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { coldInvitationBody, firstContactBody, FIRST_CONTACT_WHATSAPP, firstContactWhatsApp, invitationTextFor, invitationTargetPhone, officialBrokerPhone, BROKER_TEMPLATE_LANGUAGE, templateBody, templateHasLink, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
 import { loadAttachment, attachmentSignedUrl, recipientFileName, markAttachmentSent } from '../_shared/invitationAttachment.ts';
 import { publicSiteOrigin, shortInvitationLink, demoInvitationLink } from '../_shared/importInvitationPolicy.ts';
+import { firstInvitationBlock } from '../_shared/firstInvitationEligibility.ts';
 
 const schema = z.object({
   action: z.enum(['status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -61,6 +62,21 @@ Deno.serve(async req => {
     roles = (roleRows ?? []).map(role => String(role.role));
     demoLink = demoInvitationLink(publicSiteOrigin(), roles);
   }
+  const readInvitationState = async (brokerId: string) => {
+    const [{ data: onboarding, error: onboardingError }, { data: account, error: accountError }] = await Promise.all([
+      admin.from('admin_broker_onboarding').select('user_id,invitation_link_token,first_invitation_at,first_login_at,invitation_message_id').eq('user_id', brokerId).maybeSingle(),
+      admin.auth.admin.getUserById(brokerId),
+    ]);
+    if (onboardingError || accountError || !account.user) throw new Error('לא ניתן לבדוק את מצב ההצטרפות כרגע. יש לרענן לפני שליחה.');
+    return { onboarding, blocked: firstInvitationBlock(onboarding, account.user.last_sign_in_at) };
+  };
+  let invitationState: Awaited<ReturnType<typeof readInvitationState>> | undefined;
+  // Read-only preflight exposes the same lifecycle rule enforced again on send.
+  if (input.broker_id && ['status', 'whatsapp_eligibility'].includes(input.action)) {
+    try { invitationState = await readInvitationState(input.broker_id); }
+    catch (e) { return json({ error: e instanceof Error ? e.message : 'בדיקת ההצטרפות נכשלה' }, 503); }
+  }
+  const eligibility = () => ({ can_send: !!invitationState && !invitationState.blocked, ...invitationState?.blocked });
   if (input.action === 'whatsapp_eligibility') {
     if (!input.broker_id) return json({ error: 'נדרש מתווך לבדיקת מספר WhatsApp' }, 400);
     const { data: importedBroker, error: importedError } = await admin.from('admin_broker_onboarding').select('imported_license_number').eq('user_id', input.broker_id).not('import_source', 'is', null).maybeSingle();
@@ -69,7 +85,7 @@ Deno.serve(async req => {
     if (!isBroker) return json({ eligible: false });
     const { data: whatsapp, error: whatsappError } = await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', input.broker_id).eq('workspace_owner_id', input.broker_id).maybeSingle();
     if (whatsappError) return json({ error: 'בדיקת מספר WhatsApp השמור נכשלה' }, 500);
-    return json({ eligible: officialBrokerPhone(whatsapp?.whatsapp_phone ?? '') !== null });
+    return json({ eligible: officialBrokerPhone(whatsapp?.whatsapp_phone ?? '') !== null, ...eligibility() });
   }
   const { data: saved } = await admin.from('broker_invitation_template_texts').select('gender,body');
   const savedFor = (g: unknown) => invitationTextFor(saved?.find(r => r.gender === (g === 'female' ? 'female' : 'male'))?.body, g, roles);
@@ -114,6 +130,20 @@ Deno.serve(async req => {
   let body: string;
   try { body = firstContact ? text : templateBody(text); } catch (e) { return json({ error: e instanceof Error ? e.message : 'Invalid template' }, 400); }
   const name = await invitationTemplateName(body);
+  if (input.action === 'send') {
+    if (!input.broker_id || !input.request_id || !input.consent) return json({ error: 'נדרשים מתווך, מזהה שליחה ואישור הסכמת הנמען' }, 400);
+    // Resolve a lost accepted response before applying the now-invited lifecycle guard.
+    const { data: prior, error: priorError } = await admin.from('broker_invitation_sends').select('status,message_id,broker_id,template_name,created_by').eq('request_id', input.request_id).maybeSingle();
+    if (priorError) return json({ error: 'בדיקת היסטוריית השליחה נכשלה' }, 503);
+    if (prior) {
+      if (prior.created_by === caller.userId && prior.broker_id === input.broker_id && prior.template_name === name && prior.status === 'accepted') return json({ success: true, message_id: prior.message_id, duplicate: true });
+      return json({ error: 'שליחה זו כבר החלה. יש לבדוק את הסטטוס לפני ניסיון נוסף.' }, 409);
+    }
+    try { invitationState = await readInvitationState(input.broker_id); }
+    catch (e) { return json({ error: e instanceof Error ? e.message : 'בדיקת ההצטרפות נכשלה' }, 503); }
+    // This is an expected no-send outcome, not a runtime failure or a successful delivery.
+    if (invitationState.blocked) return json({ success: false, status: 'skipped', ...invitationState.blocked });
+  }
   if (input.action === 'send' && demo && !firstContact && !templateHasLink(body)) return json({ error: 'תבנית הדמו אינה כוללת קישור. יש לעדכן אותה ולהגיש ל-Meta מחדש.' }, 409);
   try {
     // Use only the platform's already configured official number, never the target broker's WABA.
@@ -143,7 +173,7 @@ Deno.serve(async req => {
     if ((input.action === 'register' || input.action === 'save_text') && !template) {
       template = await call(`${cfg.waba_id}/message_templates`, { name, language: BROKER_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'BODY', text: body, example: { body_text: [firstContact ? ['ישראל','הרצל 10, תל אביב'] : templateHasLink(body) ? ['ישראל ישראלי', 'https://toraff.co.il/auth'] : ['ישראל ישראלי']] } }] });
     }
-    if (input.action !== 'send') return json({ name, status: template?.status ?? 'NOT_REGISTERED', text:firstContact?text.replace('{{2}}',outreachAddress??''):text, sender: '972537983832', demo_link: demoLink });
+    if (input.action !== 'send') return json({ name, status: template?.status ?? 'NOT_REGISTERED', text:firstContact?text.replace('{{2}}',outreachAddress??''):text, sender: '972537983832', demo_link: demoLink, ...eligibility() });
     if (!input.broker_id || !input.request_id || !input.consent) return json({ error: 'נדרשים מתווך, מזהה שליחה ואישור הסכמת הנמען' }, 400);
     if (template?.status !== 'APPROVED') return json({ error: 'התבנית טרם אושרה ב-Meta', status: template?.status ?? 'NOT_REGISTERED' }, 409);
     const { data: broker, error: brokerError } = await admin.from('profiles').select('id,full_name,phone').eq('id', input.broker_id).single();
@@ -160,11 +190,11 @@ Deno.serve(async req => {
       : invitationTargetPhone(discovered?.whatsapp_phone ?? null, contact?.phone ?? null, broker.phone, useSavedWhatsApp);
     if (isBrokerRecipient && !phone) return json({ error: 'אין מספר וואטסאפ אישי שמור למתווך. לא נעשה שימוש בטלפון איש הקשר או בטלפון הכניסה.' }, 409);
     if (!phone) return json({ error: 'חסר מספר נייד תקין למתווך' }, 400);
-    const { data: onboarding, error: onboardingError } = await admin.from('admin_broker_onboarding').select('user_id,invitation_link_token,first_invitation_at,first_login_at').eq('user_id', broker.id).maybeSingle();
-    if (onboardingError || !onboarding) return json({ error: 'המתווך אינו בתהליך הצטרפות בניהול מנהל' }, 409);
-    const { data: account, error: accountError } = await admin.auth.admin.getUserById(broker.id);
-    if (accountError || !account.user || account.user.last_sign_in_at) return json({ error: 'החשבון אינו ממתין להזמנה ראשונה' }, 409);
-    if (onboarding.first_login_at || onboarding.first_invitation_at) return json({ error: 'הזמנה ראשונה כבר נשלחה או שהחשבון כבר התחבר' }, 409);
+    // Approval/contact lookups can take time; recheck lifecycle immediately before claiming.
+    invitationState = await readInvitationState(broker.id);
+    if (invitationState.blocked) return json({ success: false, status: 'skipped', ...invitationState.blocked });
+    const onboarding = invitationState.onboarding;
+    if (!onboarding) return json({ error: 'לא ניתן לאשר את מצב ההצטרפות' }, 503);
     const { error: claimError } = await admin.from('broker_invitation_sends').insert({ request_id: input.request_id, broker_id: broker.id, created_by: caller.userId, template_name: name });
     if (claimError) {
       const { data: prior } = await admin.from('broker_invitation_sends').select('status,message_id,broker_id,template_name,created_by').eq('request_id', input.request_id).maybeSingle();

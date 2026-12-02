@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
-import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
+import { brokerWhatsAppRequest, BrokerInvitationSkipped } from '@/lib/brokerWhatsAppRequest';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
 
@@ -41,7 +41,7 @@ function useQueueRunner(items: QueueItem[] | undefined) {
           const r = (data as { results?: { status: string; error?: string }[] })?.results?.[0];
           status = r?.status === 'sent' ? 'sent' : r?.status === 'skipped' ? 'skipped' : 'failed'; error = r?.error;
         }
-      } catch (e) { error = e instanceof Error ? e.message.slice(0, 280) : 'failed'; }
+      } catch (e) { if (e instanceof BrokerInvitationSkipped) status = 'skipped'; error = e instanceof Error ? e.message.slice(0, 280) : 'failed'; }
       await call({ action: 'queue_mark', id: next.id, status, ...(error ? { error } : {}) }).catch(() => undefined);
       await new Promise(r => setTimeout(r, 2500));
       busy.current = false;

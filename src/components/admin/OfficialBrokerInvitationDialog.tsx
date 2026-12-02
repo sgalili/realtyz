@@ -13,7 +13,7 @@ import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { agorotToCredits } from '@/lib/credits';
 import { publicUrl } from '@/lib/publicUrl';
 const FIRST_CONTACT_PREVIEW = 'היי {{1}},\n\nראיתי את המודעה שלך ב{{2}} ורציתי לשאול בקצרה: האם יעניין אותך לקבל גישה בחינם למערכת AI מתקדמת למתווכים, שמרכזת נכסים, לידים וקמפיינים במקום אחד?\n\nאם כן, פשוט השב ״כן״ ונמשיך מכאן.\nאם לא מתאים, אפשר להשיב ״הסרה״ ולא נפנה שוב.\n\nריטה | TORAFF';
-import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
+import { brokerWhatsAppRequest, BrokerInvitationSkipped } from '@/lib/brokerWhatsAppRequest';
 import { InvitationAttachmentPicker } from './InvitationAttachmentPicker';
 
 async function invoke(body: Record<string, unknown>) {
@@ -27,7 +27,7 @@ function useBrokerWhatsAppEligibility(brokerId: string) {
     staleTime: 0,
     queryFn: async () => {
       const data = await invoke({ action: 'whatsapp_eligibility', broker_id: brokerId });
-      return data?.eligible === true;
+      return { hasSavedWhatsApp: data?.eligible === true, canSend: data?.can_send === true, reason: String(data?.reason ?? '') };
     },
   });
 }
@@ -48,11 +48,12 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   const qc = useQueryClient();
   const validation = '';
   const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id);
-  const hasSavedWhatsApp = whatsappEligibility.data === true;
+  const hasSavedWhatsApp = whatsappEligibility.data?.hasSavedWhatsApp === true;
   // Fixed wording only; the server picks the variant from the recipient's saved gender.
   const state = useQuery({ queryKey: ['official-broker-template', broker.id, outreach], enabled: open, retry: 1, retryDelay: 1500, staleTime: 0, refetchInterval: query => ['PENDING', 'NOT_REGISTERED'].includes(String((query.state.data as { status?: string } | undefined)?.status)) ? 20000 : false, refetchOnWindowFocus: true,
     // A hung status call must end in a retryable error, never an endless "checking" state.
     queryFn: () => { const refresh = forceRefresh.current; forceRefresh.current = false; return Promise.race([invoke({ action: 'status', broker_id: broker.id, ...(outreach?{outreach:true}:{}), ...(refresh?{refresh:true}:{}) }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('בדיקת אישור Meta לא הסתיימה בזמן. לחצו על רענון.')), 25000))]); } });
+  const canSend = whatsappEligibility.data?.canSend === true && state.data?.can_send === true;
   // Only the fixed short opt-in template is ever previewed; no legacy long text fallback.
   const text: string = String(state.data?.text ?? FIRST_CONTACT_PREVIEW).replace('{{1}}', '{brokerName}').replace('{{2}}', 'יד2');
   const demoLink: string = state.data?.demo_link ?? publicUrl('/demo');
@@ -69,8 +70,14 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   const mutation = useMutation({ mutationFn: (action: 'send') => invoke({ action, broker_id: broker.id, ...(outreach?{outreach:true}:{}), ...(action === 'send' ? { request_id: requestId.current, consent, demo, attachment_id: effectiveAttachment ?? null, use_discovered_whatsapp: useDiscoveredWhatsApp } : {}) }), onSuccess: async (d: { attachment_status?: string } | null) => {
     setFeedback(`Meta קיבלה את ההזמנה. מסירה לנמען טרם אומתה.${d?.attachment_status === 'failed' ? ' הקובץ המצורף לא נשלח: Meta מאפשרת קובץ רק בשיחה פתוחה מ-24 השעות האחרונות.' : d?.attachment_status === 'sent' ? ' הקובץ המצורף נשלח.' : ''}`); onSent?.(); await qc.invalidateQueries({ queryKey: ['broker-onboarding'] });
     await qc.invalidateQueries({ queryKey: ['broker-contact-history'] });
+    void qc.invalidateQueries({ queryKey: ['broker-whatsapp-invitation-eligibility', broker.id] });
+    void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] });
     void qc.invalidateQueries({ queryKey: ['broker-onboarding', broker.id] });
-  }, onError: e => setFeedback(e.message) });
+  }, onError: e => { setFeedback(e.message); if (e instanceof BrokerInvitationSkipped) {
+    void qc.invalidateQueries({ queryKey: ['broker-whatsapp-invitation-eligibility', broker.id] });
+    void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] });
+    void state.refetch();
+  } } });
   const registration = useMutation({ mutationFn: () => invoke({ action: 'register', broker_id: broker.id, ...(outreach?{outreach:true}:{}) }), onSuccess: () => { void state.refetch(); }, onError: (error: Error) => setFeedback(error.message) });
   const status = state.data?.status;
   const labels: Record<string, string> = { NOT_REGISTERED: 'הנוסח טרם הוגש ל-Meta', PENDING: 'ממתין לאישור Meta', APPROVED: 'תבנית מאושרת', REJECTED: 'Meta דחתה את התבנית', PAUSED: 'התבנית מושהית', DISABLED: 'התבנית אינה פעילה' };
@@ -84,9 +91,10 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
       <p role="note" className="text-sm font-medium">עלות שליחה לנמען חדש ללא היסטוריה: {waPrice ? `${agorotToCredits(waPrice.price_agorot).toLocaleString('he-IL')} קרדיטים להודעה` : pricing.isLoading ? 'טוען…' : 'לא הוגדרה'}</p>
       {state.error && !state.isFetching && <p role="alert" className="break-words text-sm text-destructive">{state.error.message}</p>}
       {!whatsappEligibility.isLoading && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">שליחת הזמנה ב־WhatsApp אפשרית רק לאחר שמירת מספר וואטסאפ אישי. לא נעשה שימוש בטלפון איש הקשר או בטלפון הכניסה.</p>}
+      {hasSavedWhatsApp && !canSend && <p role="status" className="text-sm text-muted-foreground">{state.data?.reason || whatsappEligibility.data?.reason || 'בודק זכאות להזמנה ראשונה…'}</p>}
       {attachmentId === undefined && <InvitationAttachmentPicker compact value={ownAttachment} onChange={setOwnAttachment} recipientRole="broker" />}
       {feedback && <p role="status" className="break-words text-sm">{feedback}</p>}
-      <div className="flex flex-row justify-between gap-2"><Button variant="outline" disabled={mutation.isPending || registration.isPending} onClick={onClose}>ביטול</Button>{status === 'APPROVED' ? <Button disabled={!consent || !hasSavedWhatsApp || whatsappEligibility.isFetching || !!validation || mutation.isPending || mutation.isSuccess || feedback.startsWith('לא ניתן לאשר')} onClick={() => { setFeedback(''); mutation.mutate('send'); }}><Send className="h-4 w-4" />{mutation.isPending ? 'שולח…' : 'שליחת הזמנה'}</Button> : status === 'NOT_REGISTERED' ? <Button disabled={registration.isPending || state.isFetching} onClick={() => registration.mutate()}>הגשת הנוסח לאישור Meta</Button> : <span className="text-sm text-muted-foreground">השליחה תתאפשר לאחר אישור התבנית</span>}</div>
+      <div className="flex flex-row justify-between gap-2"><Button variant="outline" disabled={mutation.isPending || registration.isPending} onClick={onClose}>ביטול</Button>{status === 'APPROVED' ? <Button disabled={!consent || !hasSavedWhatsApp || !canSend || whatsappEligibility.isFetching || !!validation || mutation.isPending || mutation.isSuccess || feedback.startsWith('לא ניתן לאשר')} onClick={() => { setFeedback(''); mutation.mutate('send'); }}><Send className="h-4 w-4" />{mutation.isPending ? 'שולח…' : 'שליחת הזמנה'}</Button> : status === 'NOT_REGISTERED' ? <Button disabled={registration.isPending || state.isFetching} onClick={() => registration.mutate()}>הגשת הנוסח לאישור Meta</Button> : <span className="text-sm text-muted-foreground">השליחה תתאפשר לאחר אישור התבנית</span>}</div>
     </div>;
 }
 
@@ -95,11 +103,11 @@ export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerCl
   const [sent, setSent] = useState(false);
   const qc = useQueryClient();
   const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id);
-  const hasSavedWhatsApp = whatsappEligibility.data === true;
+  const hasSavedWhatsApp = whatsappEligibility.data?.hasSavedWhatsApp === true;
   // No saved personal WhatsApp: render nothing (no disabled/faded invitation icon).
   if (!hasSavedWhatsApp && !open) return null;
   return <>
-    <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label="שליחת הזמנה רשמית ב־WhatsApp" title={hasSavedWhatsApp ? 'שליחת הזמנה רשמית ב־WhatsApp' : 'נדרש מספר וואטסאפ אישי שמור; טלפון הכניסה אינו מספיק'} disabled={!hasSavedWhatsApp || whatsappEligibility.isFetching} onClick={() => { setOpen(true); setSent(false); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>
+    <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label="שליחת הזמנה רשמית ב־WhatsApp" title={whatsappEligibility.data?.reason || (hasSavedWhatsApp ? 'שליחת הזמנה רשמית ב־WhatsApp' : 'נדרש מספר וואטסאפ אישי שמור; טלפון הכניסה אינו מספיק')} disabled={!hasSavedWhatsApp || !whatsappEligibility.data?.canSend || whatsappEligibility.isFetching} onClick={() => { setOpen(true); setSent(false); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>
     <Dialog open={open} onOpenChange={value => { setOpen(value); if (!value && sent) void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); }}><DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
       <DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{broker.full_name || 'מתווך'}</DialogTitle><DialogDescription className="sr-only">שליחה בתבנית Meta מאושרת</DialogDescription></DialogHeader>
       {open && <OfficialBrokerInvitationPanel broker={broker} useDiscoveredWhatsApp onClose={() => setOpen(false)} onSent={() => setSent(true)} />}

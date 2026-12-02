@@ -1,5 +1,9 @@
 # Roadmap
 
+## First-invitation lifecycle conflict December 2
+- [x] Align first-invitation controls with server login/accepted-invitation checks, handle normal skips without runtime failures, and preserve request-bound receipt recovery.
+- [x] All 36 focused tests passed; deployed invitation handler and verified real signed-in eligibility returns already_active/can_send=false. Mobile send-history control is disabled with the exact reason and no page errors; build OK. No invitation was sent or queued; no website publishing was requested.
+
 ## Facebook joined-group scan timeout December 2
 - [x] Bound the joined-group scan, verify personal-profile context, save incremental batches, isolate worker lanes by workspace and expose exact saved counts to every membership-scan entry point.
 - [x] Remove the two requested Facebook campaign/test explanatory text blocks without changing publishing behavior.

@@ -5,6 +5,9 @@ import { brokerUserError, transientBrokerConnectionError } from '../../supabase/
 // cards firing dozens of parallel reads cold-booted ~30 functions at once and starved the
 // scanner status read past its 25s deadline (503 scanner_request_deadline).
 const STATUS_SLOTS = 4; let statusActive = 0; const statusWaiters: Array<() => void> = [];
+export class BrokerInvitationSkipped extends Error {
+  constructor(message: string) { super(message); this.name = 'BrokerInvitationSkipped'; }
+}
 export async function withBrokerStatusSlot<T>(fn: () => Promise<T>): Promise<T> {
   if (statusActive >= STATUS_SLOTS) await new Promise<void>(r => statusWaiters.push(r));
   statusActive++;
@@ -22,6 +25,9 @@ export async function brokerWhatsAppRequest<T = any>(fn: string, body: Record<st
     let scannerDeadline = false;
     try {
       const { data, error } = await supabase.functions.invoke(fn, { body });
+      if (!error && fn === 'admin-broker-invitation' && body.action === 'send' && data?.status === 'skipped') {
+        throw new BrokerInvitationSkipped(data.reason || 'החשבון אינו ממתין להזמנה ראשונה');
+      }
       if (!error && !data?.error) return data as T;
       const context = (error as { context?: Response } | null)?.context;
       const detail = data?.error ? data : await context?.clone().json().catch(() => null);
@@ -29,7 +35,7 @@ export async function brokerWhatsAppRequest<T = any>(fn: string, body: Record<st
       // two more 25-second reads while the service is already overloaded.
       scannerDeadline = fn === 'broker-whatsapp-scanner' && body.action === 'status' && detail?.code === 'scanner_request_deadline';
       reason = { message: detail?.error ?? error?.message, status: detail?.retryable === false ? undefined : context?.status };
-    } catch (error) { reason = error; }
+    } catch (error) { if (error instanceof BrokerInvitationSkipped) throw error; reason = error; }
     if (scannerDeadline || !readOnly || !transientBrokerConnectionError(reason) || attempt >= backoff.length) {
       const safe = brokerUserError(reason);
       // A lost send response is uncertain, not permission to resend; preserve explicit server receipt warnings.
