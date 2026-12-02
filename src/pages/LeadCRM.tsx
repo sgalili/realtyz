@@ -1021,6 +1021,21 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     staleTime: 60_000,
   });
   const selectedVoter = (listedVoter ?? fetchedVoter ?? undefined) as any;
+  const brokersOnlyMode = useBrokersOnly();
+  // Auto-import the WhatsApp profile photo (Green API helper) once per lead+phone
+  // whenever a card with a phone but no photo is opened or its phone changes.
+  const autoAvatarTried = useRef(new Set<string>());
+  const autoAvatarKey = selectedVoter?.id && selectedVoter?.phone_number && !selectedVoter?.profile_picture_url
+    ? `${selectedVoter.id}:${selectedVoter.phone_number}` : null;
+  useEffect(() => {
+    if (!autoAvatarKey || !activeWorkspaceId || autoAvatarTried.current.has(autoAvatarKey)) return;
+    autoAvatarTried.current.add(autoAvatarKey);
+    const leadId = autoAvatarKey.split(':')[0];
+    void supabase.functions
+      .invoke('fetch-wa-avatars', { body: { lead_ids: [leadId], owner_id: activeWorkspaceId, force: true } })
+      .then(({ data }) => { if (((data as any)?.updated ?? 0) > 0) void queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); })
+      .catch(() => {});
+  }, [autoAvatarKey, activeWorkspaceId, queryClient]);
   const activeVoterMessages = (isDemoMode && selectedVoterId?.startsWith('demo-lead-')
     ? demoMessages.filter((m) => m.lead_id === selectedVoterId)
     : voterMessages) as any[];
@@ -2389,8 +2404,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
             return (
               <>
                 <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
-                <SheetHeader className="relative pb-14">
-                  <SheetTitle className="relative flex min-h-12 items-start justify-center">
+                <SheetHeader className="relative pb-2">
+                  <SheetTitle className="flex flex-col items-center gap-2">
                     {(() => {
                       // Merge column-level social identifiers with the enrichment
                       // profile so the pic-fetch menu offers every channel we know
@@ -2402,7 +2417,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                       const fromArr = (platform: string) =>
                         socialArr.find((s) => (s?.platform || '').toLowerCase() === platform)?.handle || null;
                       return (
-                        <div className="absolute right-0 top-0">
+                        <div className="flex justify-center">
                           <LeadProfilePictureMenu
                             leadId={selectedVoter.id}
                             fullName={selectedVoter.full_name}
@@ -2422,7 +2437,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                         </div>
                       );
                     })()}
-                    <div className="absolute inset-x-0 top-0 mx-auto min-w-0 px-12 text-center">
+                    <div className="w-full min-w-0 px-4 text-center">
                       <EditableInlineText
                         value={selectedVoter.full_name || ''}
                         placeholder="ליד לא ידוע"
@@ -2437,7 +2452,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                       />
                       {/* Absolutely centred against the whole header (not the name block),
                           so the subtitle sits dead-centre on screen under the name. */}
-                      <span className="absolute inset-x-0 top-7 mx-auto block max-w-[90%] truncate text-center text-xs font-normal text-muted-foreground" title={contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[])}>
+                      <span className="mx-auto mt-0.5 block max-w-[90%] truncate text-center text-xs font-normal text-muted-foreground" title={contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[])}>
                         {contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[])}
                       </span>
 
@@ -2472,7 +2487,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                                 : <Mail className="h-4 w-4" strokeWidth={1.8} />,
                           }));
                         return (
-                          <div className="absolute left-1/2 top-full mt-5 flex w-max max-w-[calc(100vw-3rem)] -translate-x-1/2 items-center justify-center gap-1 overflow-x-auto whitespace-nowrap">
+                          <div className="mx-auto mt-3 flex w-max max-w-full items-center justify-center gap-1 overflow-x-auto whitespace-nowrap">
                             {/* Phone lives in the details panel below, not in the header */}
                             {channels.map((c) => {
                               const base = `inline-flex items-center justify-center h-8 w-8 rounded-md bg-transparent transition-colors ${c.textClass} hover:bg-slate-100 ${c.active ? '' : 'opacity-55'}`;
@@ -2570,7 +2585,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                     const leadKindOpts = [
                       { v: 'buyer', l: 'קונה' }, { v: 'seller', l: 'מוכר' },
                       { v: 'renter', l: 'שוכר' }, { v: 'landlord', l: 'משכיר' },
-                      { v: 'broker', l: 'מתווך/ת' }, { v: 'affiliate', l: 'שותף' },
+                      { v: 'trader', l: 'סוחר' }, { v: 'broker', l: 'מתווך/ת' }, { v: 'affiliate', l: 'שותף' },
                     ];
                     const dealTypeOpts = [
                       { v: 'sale', l: 'קנייה' }, { v: 'rent', l: 'שכירות' },
@@ -2669,6 +2684,34 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                       ? ''
                       : stage;
                     const isSeeker = leadKind === 'buyer' || leadKind === 'renter';
+                    // Manual numeric inputs (no ranges); saved into preferences.
+                    const NumberCell = ({ icon, label, field, suffix }: { icon: JSX.Element; label: string; field: string; suffix?: string }) => (
+                      <div className="p-3 rounded-lg bg-slate-100 border border-slate-200 space-y-1.5">
+                        <label htmlFor={`lead-${selectedVoter.id}-${field}`} className="text-xs font-bold text-slate-900 flex items-center gap-1.5">{icon}{label}{suffix ? <span className="text-slate-500 font-normal">{suffix}</span> : null}</label>
+                        <Input
+                          key={`${selectedVoter.id}:${field}:${prefs[field] ?? ''}`}
+                          id={`lead-${selectedVoter.id}-${field}`}
+                          type="text"
+                          inputMode="decimal"
+                          dir="ltr"
+                          className="h-8 text-sm font-semibold text-slate-900 bg-white text-right"
+                          defaultValue={prefs[field] != null && prefs[field] !== '' ? Number(prefs[field]).toLocaleString('en-US') : ''}
+                          onBlur={(e) => {
+                            const raw = e.currentTarget.value.replace(/[^\d.]/g, '');
+                            const next = raw === '' ? null : Number(raw);
+                            if (next !== null && !Number.isFinite(next)) return;
+                            if ((prefs[field] ?? null) === next) return;
+                            savePref({ [field]: next, ...(field === 'budget_max' ? { budget_range: null } : {}) });
+                          }}
+                        />
+                      </div>
+                    );
+                    const typeFields: Record<string, Array<{ field: string; label: string; suffix?: string }>> = {
+                      seller: [{ field: 'asking_price', label: 'מחיר מבוקש', suffix: '₪' }, { field: 'rooms', label: 'חדרים' }, { field: 'sqm', label: 'שטח', suffix: 'מ״ר' }],
+                      landlord: [{ field: 'monthly_rent', label: 'שכר דירה מבוקש', suffix: '₪' }, { field: 'rooms', label: 'חדרים' }, { field: 'sqm', label: 'שטח', suffix: 'מ״ר' }],
+                      trader: [{ field: 'investment_budget', label: 'תקציב השקעה', suffix: '₪' }, { field: 'target_yield', label: 'תשואה מבוקשת', suffix: '%' }, { field: 'units_count', label: 'מספר נכסים' }],
+                      renter: [{ field: 'rooms', label: 'חדרים' }],
+                    };
                     const isPropertyContact = isSeeker || ownerLead;
 
                     return (
@@ -2679,9 +2722,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                           <SelectCell icon={<Radio className="h-3.5 w-3.5 text-slate-700" />} label="ערוץ הגעה" value={source} placeholder="בחר ערוץ" options={sourceOpts} onChange={(v) => savePref({ source: v, lead_source: v })} />
                           <SelectCell icon={<Target className="h-3.5 w-3.5 text-slate-700" />} label="סטטוס לקוח" value={displayedStage} placeholder="בחר סטטוס" options={stageOpts} onChange={(v) => saveLead({ lead_stage: v })} />
                           {/* Buyer/renter search preferences are irrelevant to brokers and owners. */}
+                          {(typeFields[leadKind] ?? []).map((f) => <NumberCell key={f.field} icon={<Wallet className="h-3.5 w-3.5 text-slate-700" />} label={f.label} field={f.field} {...(f.suffix ? { suffix: f.suffix } : {})} />)}
                           {isSeeker && (
                             <>
-                              <SelectCell icon={<Wallet className="h-3.5 w-3.5 text-slate-700" />} label={isRental ? 'שכר דירה חודשי' : 'תקציב מבוקש'} value={budgetRange} placeholder={isRental ? 'בחר טווח שכר' : 'בחר תקציב'} options={budgetOpts} onChange={(v) => savePref({ budget_range: v })} />
+                              {!(leadKind === 'buyer' && brokersOnlyMode) && <NumberCell icon={<Wallet className="h-3.5 w-3.5 text-slate-700" />} label={leadKind === 'renter' || isRental ? 'שכר דירה מקסימלי' : 'תקציב מבוקש'} field="budget_max" suffix="₪" />}
                               <SelectCell icon={<Compass className="h-3.5 w-3.5 text-slate-700" />} label="אזור ביקוש מועדף" value={area} placeholder="בחר אזור" options={areaOpts.map((c) => ({ v: c, l: c }))} onChange={(v) => saveLead({ neighborhood: v })} />
                             </>
                           )}

@@ -289,6 +289,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
                 <SelectItem value="seller">מוכר</SelectItem>
                 <SelectItem value="renter">שוכר</SelectItem>
                 <SelectItem value="landlord">משכיר</SelectItem>
+                <SelectItem value="trader">סוחר</SelectItem>
                 <SelectItem value="broker">מתווך/ת</SelectItem>
                 <SelectItem value="affiliate">שותף</SelectItem>
               </SelectContent>

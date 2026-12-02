@@ -1,4 +1,9 @@
 import { useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { useQueryClient, useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { requestBuyerSearch } from '@/lib/buyerSearch.functions';
+import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Search, Loader2, ExternalLink, BedDouble, Ruler, MapPin } from 'lucide-react';
 import { useBuyerSearch } from '@/hooks/useBuyerSearch';
 import type { BuyerProperty } from '@/lib/buyerMatching';
@@ -9,10 +14,21 @@ const price = (value:number | null) => value === null ? 'מחיר לא צוין'
 export function BuyerMatchedProperties({ leadId }: { leadId:string }) {
   const { data,isLoading } = useBuyerSearch(leadId);
   const [selected,setSelected] = useState<BuyerProperty | null>(null);
+  const workspaceId = useActiveWorkspaceOwnerId();
+  const queryClient = useQueryClient();
+  const request = useServerFn(requestBuyerSearch);
+  const trigger = useMutation({
+    mutationFn:() => request({ data:{ leadId,workspaceId:workspaceId ?? '' } }),
+    onSuccess:() => { void queryClient.invalidateQueries({ queryKey:['buyer-search'] }); },
+    onError:(error) => { toast.error(error instanceof Error ? error.message : 'לא ניתן להתחיל חיפוש'); },
+  });
   const job = data?.[0];
   const matches = (Array.isArray(job?.matches) ? job.matches : []) as unknown as BuyerProperty[];
   return <section className="space-y-2 border-t border-border pt-4" aria-label="נכסים מותאמים / מאותרים">
     <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold flex-1">נכסים מותאמים / מאותרים</h3><span className="text-xs text-muted-foreground">{matches.length}</span>{(isLoading || job?.status === 'searching' || job?.status === 'queued') && <Loader2 className="h-4 w-4 text-primary animate-spin motion-reduce:animate-none" />}</div>
+    <Button type="button" variant="outline" className="w-full gap-2" disabled={!workspaceId || trigger.isPending || job?.status === 'searching' || job?.status === 'queued'} onClick={() => trigger.mutate()}>
+      {trigger.isPending || job?.status === 'searching' || job?.status === 'queued' ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search className="h-4 w-4" />}איתור נכסים מותאמים
+    </Button>
     {!matches.length && <p className="text-xs text-muted-foreground">{job?.status === 'failed' ? 'החיפוש לא הושלם' : job?.status === 'queued' || job?.status === 'searching' ? job.step : 'לא נמצאו התאמות מאומתות'}</p>}
     <div className="divide-y divide-border">
       {matches.map(property => <Button key={`${property.source}:${property.id}`} variant="ghost" className="w-full h-auto min-h-16 rounded-none px-0 py-2 text-start justify-start gap-3 whitespace-normal" onClick={() => setSelected(property)}>
