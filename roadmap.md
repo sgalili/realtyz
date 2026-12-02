@@ -4,7 +4,7 @@
 - [x] Bound the joined-group scan, verify personal-profile context, save incremental batches, isolate worker lanes by workspace and expose exact saved counts to every membership-scan entry point.
 - [x] Remove the two requested Facebook campaign/test explanatory text blocks without changing publishing behavior.
 - [x] Passed 23 frontend and 6 worker/backend focused checks; deployed the Cloud handler and verified the signed-in mobile controls with both text blocks absent and no browser errors.
-- [ ] Redeploy `cloud-runner` to Railway and run the real group scan; no Railway credential is available here and the live worker still serves the older scanner.
+- [ ] Redeploy `cloud-runner` to Railway and run the real group scan; the live worker still serves the older scanner. Waiting on the user to save a Railway deploy token named `RAILWAY_TOKEN` in Project Settings → Secrets (they said they will do it later).
 
 ## Discovery and Rita demo refinements November 30
 - [x] Added new eligible-card refresh, retained selections/filter/expansion and scoped cached status; verified account admin reads no longer wait for unrelated workspace loading.
