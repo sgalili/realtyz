@@ -37,15 +37,17 @@ beforeAll(async()=>{
     CREATE TABLE public.broker_invite_queue(broker_id uuid,status text,updated_at timestamptz);
     CREATE TABLE public.broker_invitation_sends(broker_id uuid,status text,created_at timestamptz DEFAULT now(),message_id text);
     CREATE TABLE public.broker_outreach_recovery_jobs(workspace_owner_id uuid,status text,last_error text,updated_at timestamptz);
-    CREATE TABLE public.visitor_whatsapp_sessions(phone text);
+    CREATE TABLE public.visitor_whatsapp_sessions(phone text PRIMARY KEY);
+    CREATE TABLE public.visitor_whatsapp_messages(message_id text PRIMARY KEY,phone text REFERENCES public.visitor_whatsapp_sessions(phone));
     CREATE TABLE public.audit_logs(actor_id uuid,action text,target_table text,target_id text,details jsonb);`);
   await db.exec(readFileSync('drizzle/migrations/0369_broker_invitation_restart.sql','utf8'));
   await db.exec(readFileSync('drizzle/migrations/0370_broker_restart_uuid_and_followup_state.sql','utf8'));
   await db.exec(readFileSync('drizzle/migrations/0371_broker_restart_active_recovery_guard.sql','utf8'));
   await db.exec(readFileSync('drizzle/migrations/0372_broker_invitation_restart_without_license_gate.sql','utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0373_broker_restart_preserve_visitor_history.sql','utf8'));
 },30000);
 beforeEach(async()=>{
-  await db.exec(`SET test.uid=''; DELETE FROM public.profiles; DELETE FROM public.demo_view_accounts; DELETE FROM public.audit_logs; DELETE FROM public.visitor_whatsapp_sessions; DELETE FROM public.broker_invite_queue; DELETE FROM public.broker_invitation_sends; DELETE FROM public.broker_outreach_recovery_jobs; UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.rita_ordered_whatsapp_sends; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
+  await db.exec(`SET test.uid=''; DELETE FROM public.visitor_whatsapp_messages; DELETE FROM public.profiles; DELETE FROM public.demo_view_accounts; DELETE FROM public.audit_logs; DELETE FROM public.visitor_whatsapp_sessions; DELETE FROM public.broker_invite_queue; DELETE FROM public.broker_invitation_sends; DELETE FROM public.broker_outreach_recovery_jobs; UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.rita_ordered_whatsapp_sends; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
     INSERT INTO public.broker_whatsapp_contacts VALUES('${broker}','${broker}','972500000034');
     INSERT INTO public.admin_broker_onboarding(user_id,created_by,email_invited_at,email_message_id,imported_license_number) VALUES('${broker}','${broker}',now(),'email-invite','123');`);
 });
@@ -189,6 +191,7 @@ async function restartFixture() {
     INSERT INTO public.broker_invite_queue VALUES('${broker}','queued',now());
     INSERT INTO public.broker_outreach_recovery_jobs VALUES('${broker}','pending',NULL,now());
     INSERT INTO public.visitor_whatsapp_sessions VALUES('972500000034'),('972500000099');
+    INSERT INTO public.visitor_whatsapp_messages VALUES('old-visitor-message','972500000034');
     INSERT INTO public.import_invitation_followups(user_id,channel,due_at,status,message,sent_at,provider_message_id) VALUES('${broker}','whatsapp',now(),'sent','old-followup',now(),'old-followup-id');`);
 }
 async function restartJourney() { return value(`SELECT public.restart_broker_invitation('${broker}','${resetId}') AS value`); }
@@ -213,7 +216,8 @@ describe('explicit Super Admin invitation restart', () => {
     expect(await value('SELECT status AS value FROM public.broker_outreach_recovery_jobs')).toBe('cancelled');
     expect(await value('SELECT provider_message_id AS value FROM public.import_invitation_followups')).toBeNull();
     expect(await value("SELECT details->'previous_followup'->>'provider_message_id' AS value FROM public.audit_logs")).toBe('old-followup-id');
-    expect(await value("SELECT phone AS value FROM public.visitor_whatsapp_sessions")).toBe('972500000099');
+    expect(await value("SELECT count(*) AS value FROM public.visitor_whatsapp_sessions")).toBe(2);
+    expect(await value("SELECT count(*) AS value FROM public.visitor_whatsapp_messages WHERE phone='972500000034'")).toBe(1);
   });
   it('makes an accepted new invitation enter the initial WhatsApp flow instead of reviving prior voice/call progress', async () => {
     await restartFixture();await restartJourney();

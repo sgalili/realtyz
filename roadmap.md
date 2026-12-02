@@ -1,8 +1,9 @@
 # Roadmap
 
 ## Invitation restart without license or role gates December 2
-- [ ] Remove license, broker-role, platform-mode and saved-phone prerequisites from the managed invitation restart while preserving Super Admin authorization, opt-outs and duplicate-send protection.
-- [ ] Align the users-page action, restarted reply/send eligibility and focused regression tests; verify the real submission without sending an invitation.
+- [x] Removed license, broker-role, platform-mode and saved-phone prerequisites from the managed invitation restart while preserving Super Admin authorization, opt-outs and duplicate-send protection.
+- [x] Aligned the users-page action, restarted reply/send eligibility and focused regression tests; preserved visitor history by leaving the old session intact instead of hitting its message foreign key.
+- [x] All 48 focused tests passed and the build is clean. The real shown account reset succeeded with no license, its six visitor messages remained intact, and deployed eligibility returned eligible=true/can_send=true; zero invitations were sent.
 
 ## Explicit resend onboarding restart December 2
 - [x] Added confirmed, request-idempotent Super Admin broker-mode restart: rotates the personal link and resets invitation/reply/recording/call/follow-up progress while preserving Auth identity, verified fields, inventory, consent, opt-outs and history. Active/uncertain outgoing work blocks reset.
