@@ -13,7 +13,7 @@
  * mirrored into `preferences.listing_type` for backward compat with older
  * code paths (importer, demo data, persona prompt fallback).
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import LinkedPropertiesField, { saveLeadPropertyLinks } from '@/components/leads/LinkedPropertiesField';
 
 import { supabase } from '@/integrations/supabase/client';
@@ -31,7 +31,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { UserPlus } from 'lucide-react';
+import { UserPlus, User, Phone, Mail, MapPin, Home, Wallet, BedDouble, Ruler, Calendar, Percent, Hash, Radio, StickyNote, Landmark, Users } from 'lucide-react';
+
+const PROPERTY_TYPES = [{ v: 'apartment', l: 'דירה' }, { v: 'house', l: 'בית פרטי' }, { v: 'penthouse', l: 'פנטהאוז' }, { v: 'duplex', l: 'דופלקס' }, { v: 'land', l: 'מגרש' }, { v: 'office', l: 'משרד' }];
+const num = (v: string) => { const d = v.replace(/[^\d.]/g, ''); return d === '' ? undefined : Number(d); };
+const fmt = (v: string) => { const d = v.replace(/[^\d.]/g, ''); if (!d) return ''; const [i, f] = d.split('.'); return Number(i || 0).toLocaleString('en-US') + (f !== undefined ? '.' + f : ''); };
 import { useServiceAreas } from '@/hooks/useServiceAreas';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useAuth } from '@/hooks/useAuth';
@@ -40,13 +44,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 type DealType = 'sale' | 'rent';
 /** Contact kind — mirrors preferences.lead_kind used across the CRM. */
-type LeadKind = 'buyer' | 'seller' | 'renter' | 'landlord' | 'broker' | 'affiliate';
+type LeadKind = 'buyer' | 'seller' | 'renter' | 'landlord' | 'trader' | 'broker' | 'affiliate';
 
 const KIND_OPTIONS: { v: LeadKind; l: string }[] = [
   { v: 'buyer', l: 'קונה' },
   { v: 'seller', l: 'מוכר' },
   { v: 'renter', l: 'שוכר' },
   { v: 'landlord', l: 'משכיר' },
+  { v: 'trader', l: 'סוחר' },
   { v: 'broker', l: 'מתווך' },
   { v: 'affiliate', l: 'שותף' },
 ];
@@ -57,9 +62,21 @@ const KIND_MAP: Record<LeadKind, { deal: DealType; tag: string }> = {
   seller: { deal: 'sale', tag: 'מוכר נכס' },
   renter: { deal: 'rent', tag: 'דירה להשכרה' },
   landlord: { deal: 'rent', tag: 'משכיר נכס' },
+  trader: { deal: 'sale', tag: 'סוחר נכסים' },
   broker: { deal: 'sale', tag: 'מתווך' },
   affiliate: { deal: 'sale', tag: 'שותף' },
 };
+
+const cell = 'p-3 rounded-lg bg-slate-100 border border-slate-200 space-y-1.5';
+const lbl = 'text-xs font-bold text-slate-900 flex items-center gap-1.5';
+const ic = 'h-3.5 w-3.5 text-slate-700';
+const inp = 'h-8 text-sm font-semibold text-slate-900 bg-white';
+const Field = ({ id, icon, label, children, wide }: { id?: string; icon: JSX.Element; label: string; children: ReactNode; wide?: boolean }) => (
+  <div className={`${cell} ${wide ? 'col-span-2' : ''}`}>
+    <Label htmlFor={id} className={lbl}>{icon}{label}</Label>
+    {children}
+  </div>
+);
 
 function normalizeIsraeliPhone(raw: string): string | null {
   let digits = String(raw || '').replace(/\D/g, '');
@@ -86,7 +103,7 @@ interface Props {
 export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 'sale', onCreated }: Props) {
   const { connected: homelyConnected } = useHomelyConnection();
   const queryClient = useQueryClient();
-  const { checkInArea, isConfigured, serviceAreas } = useServiceAreas();
+  const { checkInArea, isConfigured } = useServiceAreas();
   const activeWorkspaceId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const [leadKind, setLeadKind] = useState<LeadKind | null>(null);
@@ -109,6 +126,11 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
 
   // Shared
   const [rooms, setRooms] = useState('');
+  const [sqm, setSqm] = useState('');
+  const [address, setAddress] = useState('');
+  const [propertyType, setPropertyType] = useState('');
+  const [targetYield, setTargetYield] = useState('');
+  const [unitsCount, setUnitsCount] = useState('');
   const [notes, setNotes] = useState('');
   const [source, setSource] = useState('manual');
   const [saving, setSaving] = useState(false);
@@ -141,6 +163,11 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
     setMonthlyMax('');
     setMoveInDate('');
     setRooms('');
+    setSqm('');
+    setAddress('');
+    setPropertyType('');
+    setTargetYield('');
+    setUnitsCount('');
     setNotes('');
     setSource('manual');
     setPendingOutOfArea(false);
@@ -204,21 +231,24 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
       deal_side: isOwner ? 'owner' : 'seeker',
       source,
       lead_source: source,
-      rooms: rooms ? Number(rooms) : undefined,
       notes: notes.trim() || undefined,
     };
-    if (isRental) {
-      const monthly = monthlyMax ? Number(monthlyMax) : undefined;
-      if (isOwner) preferences.monthly_rent = monthly;
-      else preferences.monthly_rent_max = monthly;
-      preferences.move_in_date = moveInDate || undefined;
-    } else {
-      const price = budgetMax ? Number(budgetMax) : undefined;
-      if (isOwner) preferences.asking_price = price;
-      else {
-        preferences.budget_max = price;
-        preferences.financing = financing;
+    // Same preference keys the client card reads, per lead type.
+    if (leadKind !== 'broker' && leadKind !== 'affiliate') {
+      preferences.property_type = propertyType || undefined;
+      if (leadKind === 'trader') {
+        preferences.investment_budget = num(budgetMax);
+        preferences.target_yield = num(targetYield);
+        preferences.units_count = num(unitsCount);
+      } else {
+        preferences.rooms = num(rooms);
+        preferences.sqm = num(sqm);
       }
+      if (leadKind === 'buyer') { preferences.budget_max = num(budgetMax); preferences.financing = financing; }
+      if (leadKind === 'seller') preferences.asking_price = num(budgetMax);
+      if (leadKind === 'renter') { preferences.budget_max = num(monthlyMax); preferences.monthly_rent_max = num(monthlyMax); }
+      if (leadKind === 'landlord') preferences.monthly_rent = num(monthlyMax);
+      if (isRental) preferences.move_in_date = moveInDate || undefined;
     }
     // Strip undefined keys for a clean jsonb payload
     Object.keys(preferences).forEach(
@@ -234,6 +264,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
         email: email.trim() || null,
         city: city.trim() || null,
         neighborhood: neighborhood.trim() || null,
+        ...(address.trim() ? { address: address.trim() } : {}),
         deal_type: dealType,
         gender: resolvedGender,
         preferences,
@@ -347,6 +378,12 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
 
   }
 
+  const kindLabel = KIND_OPTIONS.find((k) => k.v === leadKind)?.l;
+  const isProperty = !!leadKind && leadKind !== 'broker' && leadKind !== 'affiliate';
+  const numberInput = (id: string, value: string, set: (v: string) => void, placeholder?: string) => (
+    <Input id={id} type="text" inputMode="decimal" dir="ltr" className={`${inp} text-right`} value={fmt(value)} placeholder={placeholder} onChange={(e) => set(e.target.value.replace(/[^\d.]/g, ''))} />
+  );
+
   return (
     <Dialog
       open={open}
@@ -355,225 +392,162 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
         onOpenChange(o);
       }}
     >
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto" dir="rtl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserPlus className="h-5 w-5 text-primary" />
-            ליד חדש
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto pt-0 pb-0 gap-0" dir="rtl">
+        <DialogHeader className="sticky top-0 z-40 -mx-6 px-6 pt-4 pb-3 bg-background border-b border-border">
+          <DialogTitle className="flex min-h-11 items-center gap-2 pe-10">
+            <UserPlus className="h-5 w-5 text-primary shrink-0" />
+            <span className="truncate">ליד חדש{kindLabel ? ` · ${kindLabel}` : ''}</span>
           </DialogTitle>
-  
         </DialogHeader>
 
-        {/* Contact kind — pins the pipeline and the dynamic field set */}
-        <div className="space-y-2">
-          <Label htmlFor="nl-kind">סוג ליד *</Label>
-          <Select value={leadKind ?? ''} onValueChange={value => pickKind(value as LeadKind)}>
-            <SelectTrigger id="nl-kind"><SelectValue /></SelectTrigger>
-            <SelectContent>{KIND_OPTIONS.map(k => <SelectItem key={k.v} value={k.v}>{k.l}</SelectItem>)}</SelectContent>
-          </Select>
-        </div>
+        <div className="space-y-5 py-4">
+          <section className="space-y-2" aria-label="סוג ליד">
+            <p className="text-sm font-semibold">סוג ליד</p>
+            <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="סוג ליד">
+              {KIND_OPTIONS.map((k) => (
+                <button
+                  key={k.v}
+                  type="button"
+                  role="radio"
+                  aria-checked={leadKind === k.v}
+                  onClick={() => pickKind(k.v)}
+                  className={`h-9 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}
+                >
+                  {k.l}
+                </button>
+              ))}
+            </div>
+          </section>
 
+          <section className="space-y-2" aria-label="פרטי קשר">
+            <p className="text-sm font-semibold">פרטי קשר</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field id="nl-name" icon={<User className={ic} />} label="שם מלא *" wide>
+                <Input id="nl-name" className={inp} value={fullName} onChange={(e) => setFullName(e.target.value)} autoFocus />
+              </Field>
+              <Field id="nl-phone" icon={<Phone className={ic} />} label="טלפון *">
+                <Input id="nl-phone" dir="ltr" className={`${inp} text-right`} value={formatPhoneAsTyped(phone)} onChange={(e) => setPhone(formatPhoneAsTyped(e.target.value))} inputMode="tel" maxLength={11} />
+              </Field>
+              <Field icon={<Users className={ic} />} label="מגדר">
+                <Select value={gender} onValueChange={(v) => setGender(v as 'male' | 'female' | 'auto')}>
+                  <SelectTrigger className={inp} aria-label="מגדר"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">לא צוין</SelectItem>
+                    <SelectItem value="male">גבר</SelectItem>
+                    <SelectItem value="female">אישה</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field id="nl-email" icon={<Mail className={ic} />} label="אימייל" wide>
+                <Input id="nl-email" type="email" dir="ltr" className={`${inp} text-right`} value={email} onChange={(e) => setEmail(e.target.value)} />
+              </Field>
+            </div>
+          </section>
 
-        <div className="grid grid-cols-2 gap-3 mt-2">
-          <div className="col-span-2">
-            <Label htmlFor="nl-name">שם מלא *</Label>
-            <Input
-              id="nl-name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              autoFocus
-            />
-          </div>
-          <div>
-            <Label htmlFor="nl-phone">טלפון *</Label>
-            <Input
-              id="nl-phone"
-              dir="ltr"
-              value={formatPhoneAsTyped(phone)}
-              onChange={(e) => setPhone(formatPhoneAsTyped(e.target.value))}
-              inputMode="tel"
-              maxLength={11}
-            />
-          </div>
-          <div>
-            <Label htmlFor="nl-email">אימייל</Label>
-            <Input
-              id="nl-email"
-              type="email"
-              dir="ltr"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="nl-city">עיר</Label>
-            <Input
-              id="nl-city"
-              value={city}
-              onChange={(e) => { setCity(e.target.value); setPendingOutOfArea(false); }}
-            />
-          </div>
-          <div>
-            <Label>מגדר</Label>
-            <Select value={gender} onValueChange={(v) => setGender(v as 'male' | 'female' | 'auto')}>
-              <SelectTrigger className="h-10 text-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">לא צוין</SelectItem>
-                <SelectItem value="male">גבר</SelectItem>
-                <SelectItem value="female">אישה</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {leadKind !== 'broker' && <div>
-            <Label htmlFor="nl-hood">שכונה</Label>
-            <Input
-              id="nl-hood"
-              value={neighborhood}
-              onChange={(e) => { setNeighborhood(e.target.value); setPendingOutOfArea(false); }}
-            />
-          </div>}
-          {leadKind !== 'broker' && <div>
-            <Label htmlFor="nl-rooms">חדרים</Label>
-            <Input
-              id="nl-rooms"
-              type="number"
-              step="0.5"
-              min="1"
-              value={rooms}
-              onChange={(e) => setRooms(e.target.value)}
-            />
-          </div>}
-
-          {/* Arrival channel — keeps the CRM "ערוץ הגעה" field filled from day one */}
-          <div>
-            <Label>ערוץ הגעה</Label>
-            <Select value={source} onValueChange={setSource}>
-              <SelectTrigger className="h-10 text-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="manual">הוזן ידנית</SelectItem>
-                <SelectItem value="whatsapp">וואטסאפ</SelectItem>
-                <SelectItem value="facebook">פייסבוק</SelectItem>
-                <SelectItem value="facebook_groups">פייסבוק קבוצות</SelectItem>
-                <SelectItem value="instagram">אינסטגרם</SelectItem>
-                <SelectItem value="inbound_call">שיחה נכנסת</SelectItem>
-                <SelectItem value="yad2">יד2</SelectItem>
-                <SelectItem value="website">אתר</SelectItem>
-                {homelyConnected && <SelectItem value="homely">הומלי</SelectItem>}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* DYNAMIC: sale side (buyer budget / owner asking price) */}
-          {leadKind !== 'broker' && !isRental && (
-            <>
-              <div>
-                <Label htmlFor="nl-budget">{isOwner ? 'מחיר מבוקש (₪)' : 'תקציב מקסימום (₪)'}</Label>
-                <Input
-                  id="nl-budget"
-                  type="number"
-                  min="0"
-                  value={budgetMax}
-                  onChange={(e) => setBudgetMax(e.target.value)}
-                />
+          {isProperty && (
+            <section className="space-y-2" aria-label={isOwner ? 'פרטי הנכס' : leadKind === 'trader' ? 'פרטי השקעה' : 'דרישות'}>
+              <p className="text-sm font-semibold">{isOwner ? 'פרטי הנכס' : leadKind === 'trader' ? 'פרטי השקעה' : 'דרישות'}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field id="nl-city" icon={<MapPin className={ic} />} label="עיר">
+                  <Input id="nl-city" className={inp} value={city} onChange={(e) => { setCity(e.target.value); setPendingOutOfArea(false); }} />
+                </Field>
+                <Field id="nl-hood" icon={<MapPin className={ic} />} label="שכונה">
+                  <Input id="nl-hood" className={inp} value={neighborhood} onChange={(e) => { setNeighborhood(e.target.value); setPendingOutOfArea(false); }} />
+                </Field>
+                {isOwner && (
+                  <Field id="nl-address" icon={<Home className={ic} />} label="כתובת הנכס" wide>
+                    <Input id="nl-address" className={inp} value={address} onChange={(e) => setAddress(e.target.value)} />
+                  </Field>
+                )}
+                <Field icon={<Landmark className={ic} />} label="סוג נכס">
+                  <Select value={propertyType || undefined} onValueChange={setPropertyType}>
+                    <SelectTrigger className={inp} aria-label="סוג נכס"><SelectValue placeholder="בחירה" /></SelectTrigger>
+                    <SelectContent>{PROPERTY_TYPES.map((t) => <SelectItem key={t.v} value={t.v}>{t.l}</SelectItem>)}</SelectContent>
+                  </Select>
+                </Field>
+                {leadKind === 'buyer' && <Field id="nl-budget" icon={<Wallet className={ic} />} label="תקציב מבוקש ₪">{numberInput('nl-budget', budgetMax, setBudgetMax)}</Field>}
+                {leadKind === 'seller' && <Field id="nl-budget" icon={<Wallet className={ic} />} label="מחיר מבוקש ₪">{numberInput('nl-budget', budgetMax, setBudgetMax)}</Field>}
+                {leadKind === 'renter' && <Field id="nl-monthly" icon={<Wallet className={ic} />} label="שכר דירה מקסימלי ₪">{numberInput('nl-monthly', monthlyMax, setMonthlyMax)}</Field>}
+                {leadKind === 'landlord' && <Field id="nl-monthly" icon={<Wallet className={ic} />} label="שכר דירה מבוקש ₪">{numberInput('nl-monthly', monthlyMax, setMonthlyMax)}</Field>}
+                {leadKind === 'trader' ? (
+                  <>
+                    <Field id="nl-budget" icon={<Wallet className={ic} />} label="תקציב השקעה ₪">{numberInput('nl-budget', budgetMax, setBudgetMax)}</Field>
+                    <Field id="nl-yield" icon={<Percent className={ic} />} label="תשואה מבוקשת %">{numberInput('nl-yield', targetYield, setTargetYield)}</Field>
+                    <Field id="nl-units" icon={<Hash className={ic} />} label="מספר נכסים">{numberInput('nl-units', unitsCount, setUnitsCount)}</Field>
+                  </>
+                ) : (
+                  <>
+                    <Field id="nl-rooms" icon={<BedDouble className={ic} />} label="חדרים">{numberInput('nl-rooms', rooms, setRooms)}</Field>
+                    <Field id="nl-sqm" icon={<Ruler className={ic} />} label="שטח מ״ר">{numberInput('nl-sqm', sqm, setSqm)}</Field>
+                  </>
+                )}
+                {leadKind === 'buyer' && (
+                  <Field icon={<Wallet className={ic} />} label="מימון">
+                    <Select value={financing} onValueChange={(v) => setFinancing(v as 'cash' | 'mortgage' | 'unknown')}>
+                      <SelectTrigger className={inp} aria-label="מימון"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="unknown">לא צוין</SelectItem>
+                        <SelectItem value="cash">מזומן</SelectItem>
+                        <SelectItem value="mortgage">משכנתא</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+                {isRental && (
+                  <Field id="nl-movein" icon={<Calendar className={ic} />} label={isOwner ? 'תאריך פינוי' : 'תאריך כניסה'}>
+                    <Input id="nl-movein" type="date" className={inp} value={moveInDate} onChange={(e) => setMoveInDate(e.target.value)} />
+                  </Field>
+                )}
               </div>
-              {!isOwner && (
-                <div>
-                  <Label htmlFor="nl-fin">מימון</Label>
-                  <select
-                    id="nl-fin"
-                    value={financing}
-                    onChange={(e) => setFinancing(e.target.value as any)}
-                    className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="unknown">לא ידוע עדיין</option>
-                    <option value="cash">מזומן</option>
-                    <option value="mortgage">משכנתא</option>
-                  </select>
-                </div>
-              )}
-            </>
+            </section>
           )}
 
-          {/* DYNAMIC: rental side (renter budget / landlord asking rent) */}
-          {leadKind !== 'broker' && isRental && (
-            <>
-              <div>
-                <Label htmlFor="nl-monthly">{isOwner ? 'שכ״ד מבוקש (₪ לחודש)' : 'שכ״ד חודשי מקסימום (₪)'}</Label>
-                <Input
-                  id="nl-monthly"
-                  type="number"
-                  min="0"
-                  value={monthlyMax}
-                  onChange={(e) => setMonthlyMax(e.target.value)}
-                />
+          {leadKind && (
+            <section className="space-y-2" aria-label="מקור והערות">
+              <div className="grid grid-cols-2 gap-3">
+                <Field icon={<Radio className={ic} />} label="ערוץ הגעה" wide>
+                  <Select value={source} onValueChange={setSource}>
+                    <SelectTrigger className={inp} aria-label="ערוץ הגעה"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="manual">הוזן ידנית</SelectItem>
+                      <SelectItem value="whatsapp">וואטסאפ</SelectItem>
+                      <SelectItem value="facebook">פייסבוק</SelectItem>
+                      <SelectItem value="facebook_groups">פייסבוק קבוצות</SelectItem>
+                      <SelectItem value="instagram">אינסטגרם</SelectItem>
+                      <SelectItem value="inbound_call">שיחה נכנסת</SelectItem>
+                      <SelectItem value="yad2">יד2</SelectItem>
+                      <SelectItem value="website">אתר</SelectItem>
+                      {homelyConnected && <SelectItem value="homely">הומלי</SelectItem>}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field id="nl-notes" icon={<StickyNote className={ic} />} label="הערות" wide>
+                  <Textarea id="nl-notes" rows={2} className="text-sm bg-white" value={notes} onChange={(e) => setNotes(e.target.value)} />
+                </Field>
+                {isProperty && (
+                  <div className={`${cell} col-span-2`}>
+                    <LinkedPropertiesField value={linkedListings} onChange={setLinkedListings} />
+                  </div>
+                )}
               </div>
-              <div>
-                <Label htmlFor="nl-movein">{isOwner ? 'תאריך פינוי / כניסה' : 'תאריך כניסה רצוי'}</Label>
-                <Input
-                  id="nl-movein"
-                  type="date"
-                  value={moveInDate}
-                  onChange={(e) => setMoveInDate(e.target.value)}
-                />
-              </div>
-            </>
+            </section>
           )}
 
-
-          <div className="col-span-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="nl-notes">הערות</Label>
+          {pendingOutOfArea && (
+            <div role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-100">
+              <div className="font-semibold mb-1">מחוץ לאזורי השירות שהוגדרו</div>
+              <div className="flex gap-2 mt-2">
+                <Button size="sm" variant="outline" onClick={() => setPendingOutOfArea(false)}>חזרה לעריכה</Button>
+                <Button size="sm" onClick={() => handleSave({ force: true })} disabled={saving}>הוספה בכל זאת</Button>
+              </div>
             </div>
-            <Textarea
-              id="nl-notes"
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-
-          {/* Property relation — link one or many properties to this contact */}
-          {leadKind !== 'broker' && <div className="col-span-2">
-            <LinkedPropertiesField value={linkedListings} onChange={setLinkedListings} />
-          </div>}
+          )}
         </div>
 
-
-        {pendingOutOfArea && (
-          <div
-            role="alert"
-            className="mt-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-100"
-          >
-            <div className="font-semibold mb-1">שים לב: מחוץ לאזור ההתמחות שלך</div>
-            <div>
-              העיר/שכונה שהזנת לא נמצאת ב-{serviceAreas.length} האזורים שהוגדרו
-              בהגדרות. האם להוסיף את הליד בכל זאת?
-            </div>
-            <div className="flex gap-2 mt-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setPendingOutOfArea(false)}
-              >
-                חזור לעריכה
-              </Button>
-              <Button size="sm" onClick={() => handleSave({ force: true })} disabled={saving}>
-                הוסף בכל זאת
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            ביטול
-          </Button>
+        <DialogFooter className="sticky bottom-0 z-30 -mx-6 px-6 py-3 bg-background border-t border-border flex-row items-center justify-between gap-2 sm:justify-between">
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>ביטול</Button>
           <Button onClick={() => handleSave()} disabled={saving || pendingOutOfArea || !leadKind}>
-            {saving ? 'יוצר…' : leadKind ? `הוסף ${KIND_OPTIONS.find((k) => k.v === leadKind)?.l}` : 'הוסף ליד'}
+            {saving ? 'שומר…' : kindLabel ? `הוספת ${kindLabel}` : 'הוספת ליד'}
           </Button>
         </DialogFooter>
       </DialogContent>
