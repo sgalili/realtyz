@@ -1,3 +1,5 @@
+import { BuyerMatchingSummary } from './BuyerMatchingSummary';
+import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { useQuery } from '@tanstack/react-query';
 import { safeChannel, removeChannelSafe } from '@/lib/safeRealtime';
 import { useEffect, useRef } from 'react';
@@ -28,6 +30,10 @@ type MatchRow = {
  * Also pushes a toast when a fresh high-confidence match arrives.
  */
 export function MatchProgressCard() {
+  const brokersOnly = useBrokersOnly();
+  return brokersOnly ? <BuyerMatchingSummary /> : <LegacyMatchProgressCard />;
+}
+function LegacyMatchProgressCard() {
   const { user } = useAuth();
 
   const { data, refetch } = useQuery({

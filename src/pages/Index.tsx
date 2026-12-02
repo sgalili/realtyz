@@ -511,10 +511,10 @@ const RealEstateDashboard = () => {
       {/* Listing management is hidden in broker-recruitment mode */}
       {listingsEnabled && (
         <>
-          <CollapsibleSection id="pending-listings" title="נכסים שזוהו אוטומטית" description="אישור, עריכה או מחיקה של נכסים שהופקו על ידי ה-AI" icon={<Sparkles />} tone="nav-properties">
+          <CollapsibleSection id="pending-listings" title="נכסים שזוהו אוטומטית" description={brokersOnly ? undefined : "אישור, עריכה או מחיקה של נכסים שהופקו על ידי ה-AI"} icon={<Sparkles />} tone="nav-properties">
             <PendingListingsCard />
           </CollapsibleSection>
-          <CollapsibleSection id="match-progress" title="התאמות לידים ונכסים" description="מצב ההתאמות בין לידים לנכסים" icon={<Users />} tone="success">
+          <CollapsibleSection id="match-progress" title="התאמות לידים ונכסים" description={brokersOnly ? undefined : "מצב ההתאמות בין לידים לנכסים"} icon={<Users />} tone="success">
             <MatchProgressCard />
           </CollapsibleSection>
           {!brokersOnly && <CollapsibleSection id="listing-visibility" title="ניהול חשיפת נכסים" description="נכסים מקודמים ומודגשים">

@@ -22,4 +22,8 @@ describe('strict automatic buyer matching',() => {
     expect(normalizeBuyerProperty({id:'x',source_url:'javascript:alert(1)'},'yad2').url).toBeNull();
     expect(normalizeBuyerProperty({id:'x',source_url:'https://www.yad2.co.il/realestate/item/x'},'yad2').url).toBe('https://www.yad2.co.il/realestate/item/x');
   });
+  it('matches only inside a comma-formatted budget range', () => {
+    expect(buyerPropertyMatches({budget_range:'3,000,000-4,000,000'},{...property,price:3500000})).toBe(true);
+    expect(buyerPropertyMatches({budget_range:'3,000,000-4,000,000'},property)).toBe(false);
+  });
 });

@@ -1,3 +1,4 @@
+import { parseBuyerBudget } from './buyerBudget';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { buyerPropertyMatches, normalizeBuyerProperty, type BuyerProperty } from './buyerMatching';
@@ -7,12 +8,12 @@ import { buyerPropertyMatches, normalizeBuyerProperty, type BuyerProperty } from
 export function yad2LiveQueries(criteria: Record<string,unknown>) {
   const cities = (Array.isArray(criteria['cities']) ? criteria['cities'] : [criteria['city']]).map(c => String(c ?? '').trim()).filter(Boolean).slice(0,3);
   const num = (v: unknown) => { const n = Number(v); return v !== null && v !== '' && Number.isFinite(n) ? n : undefined; };
-  const range = String(criteria['budget_range'] ?? '').split('-');
+  const range = parseBuyerBudget(criteria['budget_range']);
   const hood = Array.isArray(criteria['neighborhoods']) ? criteria['neighborhoods'][0] : criteria['neighborhood'];
   return cities.map(city => ({
     city, listing_type:criteria['deal_type'] === 'rent' ? 'rent' : 'sale',
-    min_price:num(criteria['budget_min']) ?? (range.length > 1 ? num(range[0]) : undefined),
-    max_price:num(criteria['budget_max']) ?? (range.length > 1 ? num(range[1]) : undefined),
+    min_price:num(criteria['budget_min']) ?? (range?.budget_min ?? undefined),
+    max_price:num(criteria['budget_max']) ?? (range?.budget_max ?? undefined),
     rooms_min:num(criteria['rooms_min']) ?? num(criteria['rooms']), rooms_max:num(criteria['rooms_max']),
     sqm_min:num(criteria['sqm_min']) ?? num(criteria['sqm']), sqm_max:num(criteria['sqm_max']),
     neighborhood:hood ? String(hood) : undefined, query:criteria['street'] ? String(criteria['street']) : undefined,
@@ -26,7 +27,8 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
   const job = claim.data?.[0];
   if (!job) return { claimed:false };
   const criteria = job.criteria as Record<string,unknown>;
-  const deadline = Date.now()+65000;
+  const deadline = Date.now()+150000;
+  const poolDeadline = Date.now()+35000;
   let scanned = 0;
   const matches: BuyerProperty[] = [];
   const seen = new Set<string>();
@@ -51,7 +53,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
       let sourceCount = 0;
       try {
         for (let offset = 0; ; offset += 200) {
-          if (Date.now() >= deadline) throw new Error('נשמרו תוצאות חלקיות; החיפוש הגיע למגבלת הזמן');
+          if (Date.now() >= poolDeadline) throw new Error('נשמרו תוצאות חלקיות; החיפוש הגיע למגבלת הזמן');
           const listingCols = 'id,property_title,address,city,neighborhood,asking_price,rooms,sqm,deal_type,features,description,media_photos,source_url,floor,parking,elevator,available_from';
           const query = source === 'crm'
             ? db.from('listings').select(listingCols).eq('workspace_owner_id',job.workspace_owner_id).neq('status','discarded').order('id').range(offset,offset+199)
@@ -60,7 +62,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
               : db.from('market_listings').select('id,source,title,address,city,neighborhood,price,rooms,sqm,deal_type,property_type,attributes,description,photos,source_url,floor,last_seen_at').gte('last_seen_at',new Date(Date.now()-30*86400000).toISOString()).order('id').range(offset,offset+199);
           if (source === 'yad2') query.eq('source','yad2');
           if (source === 'additional') query.neq('source','yad2');
-          if (criteria['city'] && !Array.isArray(criteria['cities'])) query.eq('city',String(criteria['city']));
+          // Apply normalized location checks in the shared matcher, not an exact SQL spelling filter.
           if (criteria['deal_type']) query.eq('deal_type',String(criteria['deal_type']));
           const response = await query.abortSignal(AbortSignal.timeout(15000));
           if (response.error) throw response.error;
@@ -88,9 +90,11 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
       if (!url || !key) throw new Error('החיבור ליד2 אינו זמין');
       const live = yad2LiveQueries(criteria);
       for (const body of live) {
-        const response = await fetch(`${url}/functions/v1/yad2-unlocker`,{ method:'POST',headers:{ Authorization:`Bearer ${key}`,'Content-Type':'application/json' },body:JSON.stringify({ ...body,buyer_search_job_id:job.id }),signal:AbortSignal.timeout(Math.max(20000,Math.min(100000,deadline+90000-Date.now()))) });
+        if (Date.now() >= deadline) throw new Error('נשמרו תוצאות חלקיות');
+        const response = await fetch(`${url}/functions/v1/yad2-unlocker`,{ method:'POST',headers:{ Authorization:`Bearer ${key}`,'Content-Type':'application/json' },body:JSON.stringify({ ...body,owner_id:job.workspace_owner_id,buyer_search_job_id:job.id }),signal:AbortSignal.timeout(Math.max(1,Math.min(100000,deadline-Date.now()))) });
         if (!response.ok) throw new Error(`יד2 החזיר ${response.status}`);
-        const payload = await response.json() as { results?: Record<string,unknown>[] };
+        const payload = await response.json() as { results?: Record<string,unknown>[]; error?:string; connected?:boolean; partial?:boolean };
+        if (payload.error || payload.connected === false) throw new Error('יד2 לא השלים את הסריקה');
         for (const row of payload.results ?? []) {
           liveCount++; scanned++;
           const property = normalizeBuyerProperty({ ...row,id:row['external_id'] ?? row['source_url'] },'yad2');
@@ -98,13 +102,14 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
           if (!seen.has(key2) && buyerPropertyMatches(criteria,property)) { seen.add(key2); matches.push(property); }
         }
         await save({ scanned_count:scanned,matched_count:matches.length,matches:JSON.parse(JSON.stringify(matches)) });
+        if (payload.partial) throw new Error('יד2 החזיר תוצאות חלקיות');
       }
       sources.push({ source:'yad2_live',status:'complete',count:liveCount });
     } catch (error) {
       sources.push({ source:'yad2_live',status:'failed',count:liveCount,error:error instanceof Error ? error.message : 'יד2 אינו זמין' });
     }
     const failed = sources.some(s => s.status === 'failed');
-    await save({ status:failed ? (matches.length ? 'partial' : 'failed') : 'complete',step:failed ? 'החיפוש הושלם חלקית' : 'החיפוש הושלם',sources:JSON.parse(JSON.stringify(sources)),lease_until:null,error:failed ? 'חלק מהמקורות אינם זמינים' : null });
+    await save({ status:failed ? 'partial' : 'complete',step:failed ? 'החיפוש הושלם חלקית' : 'החיפוש הושלם',sources:JSON.parse(JSON.stringify(sources)),lease_until:null,error:failed ? 'חלק מהמקורות אינם זמינים' : null });
     return { claimed:true,matched:matches.length,scanned };
   } catch (error) {
     await save({ status:'failed',step:'החיפוש לא הושלם',error:error instanceof Error ? error.message : 'שגיאה בחיפוש',lease_until:null });

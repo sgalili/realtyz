@@ -24,8 +24,10 @@ function ScopedBuyerProgress() {
   useEffect(() => {
     // UI closes never cancel this request or change the persisted job.
     for (const job of query.data ?? []) {
-      if (job.status !== 'queued' || started.current.has(job.id)) continue;
-      started.current.add(job.id);
+      const reclaim = job.status === 'searching' && !!job.lease_until && Date.parse(job.lease_until) < Date.now();
+      const attempt = `${job.id}:${job.lease_until ?? 'queued'}`;
+      if ((job.status !== 'queued' && !reclaim) || started.current.has(attempt)) continue;
+      started.current.add(attempt);
       void run({ data:{ jobId:job.id } }).catch(() => {}).finally(() => {
         void queryClient.invalidateQueries({ queryKey:['buyer-search'] });
       });

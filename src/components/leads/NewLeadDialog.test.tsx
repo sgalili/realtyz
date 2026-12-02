@@ -24,10 +24,10 @@ describe('lead form save', () => {
   });
   it('saves the chosen role and normalized phone in the owning workspace, then hydrates the avatar and returns the lead', async () => {
     render(<QueryClientProvider client={new QueryClient()}><NewLeadDialog open onOpenChange={() => {}} onCreated={mocks.saved} /></QueryClientProvider>);
-    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'renter' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'שוכר' }));
     fireEvent.change(screen.getByLabelText('שם מלא *'), { target: { value: 'דנה ישראלי' } });
     fireEvent.change(screen.getByLabelText('טלפון *'), { target: { value: '0501234567' } });
-    fireEvent.click(screen.getByRole('button', { name: /שוכר/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'הוספת שוכר' }));
     await waitFor(() => expect(mocks.saved).toHaveBeenCalledWith({ id: 'lead-a', full_name: 'דנה ישראלי', phone_number: '972501234567', email: null }));
     expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ phone_number: '972501234567', workspace_owner_id: 'owner-a', deal_type: 'rent', gender: null, preferences: expect.objectContaining({ lead_kind: 'renter' }) }));
     expect(mocks.invoke).toHaveBeenCalledWith('fetch-wa-avatars', { body: { lead_ids: ['lead-a'] } });

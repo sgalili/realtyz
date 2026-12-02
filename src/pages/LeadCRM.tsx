@@ -12,7 +12,7 @@ import { ToraffLoader } from '@/components/ui/toraff-loader';
 import { safeRows } from '@/lib/spreadsheetSafe';
 import { LeadPublicProfile } from '@/components/leads/LeadPublicProfile';
 import { useLeadProfileAccess } from '@/hooks/useLeadProfileAccess';
-import QuickMessageCard from '@/components/messaging/QuickMessageCard';
+import { leadProgressFloor } from '@/lib/leadProgress';
 
 import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useNavigate, useLocation } from '@/lib/router-compat';
@@ -1124,18 +1124,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     if (!leads) return leads;
     if (profileFilter === 'all') return leads;
     return leads.filter((v) => {
-      // Mirror getPoliticalProfile (real-estate lead stage)
-      const status = v.status;
-      const tier =
-        status === 'closed' || status === 'supporter' || status === 'voted' ? 'closed'
-        : status === 'negotiation' ? 'negotiation'
-        : status === 'qualified' || status === 'active' ? 'qualified'
-        : 'cold';
-      const badge =
-        tier === 'closed' ? 'נסגר'
-        : tier === 'negotiation' ? 'במשא ומתן'
-        : tier === 'qualified' ? 'ליד מוסמך'
-        : 'ליד קר';
+      const stage = String((v as any).lead_stage || v.status || '');
+      const score = computeLeadTemp(v);
+      const badge = ['closed','supporter','voted'].includes(stage) ? 'נסגר' : stage === 'negotiation' ? 'במשא ומתן' : stage === 'touring' ? 'בסיור נכסים' : score >= 60 ? 'ליד מוסמך' : score >= 30 ? 'בטיפול' : 'ליד קר';
       return badge === profileFilter;
     });
   }, [leads, profileFilter]);
@@ -1160,7 +1151,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   // and the broker's office notes (homely_notes / preferences.summary) — the
   // ingested "הערות משרד" feed gives us strong intent signals that the DB
   // score may not yet reflect.
-  const computeLeadTemp = (lead: any): number => {
+  function computeLeadTemp(lead: any): number {
     const base = Number(lead?.engagement_score ?? 0);
     let bonus = 0;
     const prefs = (lead?.preferences ?? {}) as Record<string, any>;
@@ -1185,7 +1176,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     }
     // Minimum floor for Homely-imported leads with any real signal so we never default to ❄️.
     const hasHomelySignal = !!(prefs.source === 'homely' && (notes || raw.priceshekel || raw.agent || raw.room));
-    const score = Math.max(0, Math.min(100, base + bonus));
+    const score = Math.max(leadProgressFloor(lead), Math.max(0, Math.min(100, base + bonus)));
     return hasHomelySignal ? Math.max(score, 35) : score;
   };
 
@@ -1199,6 +1190,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     if (status === 'closed' || status === 'supporter' || status === 'voted') {
       return { ...sent, score, badge: 'נסגר', emoji: '🤝', badgeClass: 'bg-emerald-600 text-white border-emerald-700' };
     }
+    if (lead?.lead_stage === 'touring' || status === 'touring') return { ...sent, score, badge: 'בסיור נכסים', emoji: '🔥', badgeClass: 'bg-success/15 text-success border-success/30' };
     if (status === 'negotiation') {
       return { ...sent, score, badge: 'במשא ומתן', emoji: '✍️', badgeClass: 'bg-amber-500 text-white border-amber-600' };
     }
@@ -1967,9 +1959,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
               <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="שלב" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">כל השלבים</SelectItem>
-                <SelectItem value="איש קשר קר">ליד קר</SelectItem>
-                <SelectItem value="איש קשר מוסמך">ליד מוסמך</SelectItem>
-                <SelectItem value="במשא ומתן">במשא ומתן</SelectItem>
+                <SelectItem value="ליד קר">ליד קר</SelectItem>
+                <SelectItem value="ליד מוסמך">ליד מוסמך</SelectItem>
+                <SelectItem value="בטיפול">בטיפול</SelectItem><SelectItem value="בסיור נכסים">בסיור נכסים</SelectItem><SelectItem value="במשא ומתן">במשא ומתן</SelectItem>
                 <SelectItem value="נסגר">נסגר</SelectItem>
               </SelectContent>
             </Select>}
@@ -2089,7 +2081,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                     const waHref = cleanPhone ? `/inbox?lead=${encodeURIComponent(lead.id)}&channel=whatsapp` : null;
                     const homelyId = prefs.homely_id ? String(prefs.homely_id) : null;
                     return (
-                      <TableRow key={lead.id} className={rowCls}>
+                      <TableRow key={lead.id} className={rowCls} tabIndex={0} onClick={() => setSelectedVoterId(lead.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedVoterId(lead.id); } }}>
                         {selectMode && <TableCell className="w-10 min-w-10 text-center" onClick={(e) => e.stopPropagation()}>
                           <Checkbox className="rounded-none align-middle" checked={selectedIds.has(lead.id)} onCheckedChange={() => toggleOne(lead.id)} aria-label={`בחר ליד ${lead.full_name || ''}`} />
                         </TableCell>}
@@ -2105,34 +2097,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                                   <Badge variant="outline" className={`text-[10px] font-normal h-4 px-1.5 ${sourceCls}`}>{sourceLabel}</Badge>
                                 )}
                                 {homelyId && (
-                                  <a
-                                    href={`/properties?homely=${encodeURIComponent(homelyId)}`}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="text-[10px] text-muted-foreground hover:text-primary hover:underline font-mono"
-                                    title="פתח את הרשומה המקורית בהומלי"
-                                  >
-                                    #{homelyId}
-                                  </a>
+                                  <span className="text-[10px] text-muted-foreground font-mono">#{homelyId}</span>
                                 )}
                               </div>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm font-mono text-right" dir="ltr" onClick={(e) => { if (waHref) e.stopPropagation(); }}>
-                          {!isValidIsraeliPhone(lead.phone_number) ? (
-                            <span className="text-muted-foreground">—</span>
-                          ) : waHref ? (
-                            <a
-                              href={waHref}
-                              className="text-primary hover:underline inline-flex items-center gap-1"
-                              title="פתח שיחת WhatsApp"
-                            >
-                              {formatPhoneDisplay(lead.phone_number)}
-                            </a>
-                          ) : (
-                            <span className="text-muted-foreground">{formatPhoneDisplay(lead.phone_number)}</span>
-                          )}
-                        </TableCell>
+                        <TableCell className="text-sm font-mono text-right" dir="ltr"><span>{isValidIsraeliPhone(lead.phone_number) ? formatPhoneDisplay(lead.phone_number) : '—'}</span></TableCell>
                         <TableCell className="text-sm" onClick={() => setSelectedVoterId(lead.id)}>{lead.city || '-'}</TableCell>
                         <TableCell className="text-center" onClick={() => setSelectedVoterId(lead.id)}>
                           {(() => {
@@ -2158,7 +2129,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                                 <div className="inline-flex items-center justify-center w-full">
                                   {(() => {
                                     const b = profile.badge;
-                                    const [Icon, tone] = b === 'נסגר' ? [Handshake, 'text-success'] : b === 'במשא ומתן' ? [PenLine, 'text-amber-600'] : b === 'ליד רותח' ? [Mountain, 'text-destructive'] : b === 'ליד חם' ? [Flame, 'text-orange-500'] : b === 'ליד פושר' ? [Sun, 'text-amber-500'] : [Snowflake, 'text-sky-600'];
+                                    const [Icon, tone] = b === 'נסגר' ? [Handshake, 'text-success'] : b === 'בסיור נכסים' ? [HomeIcon, 'text-success'] : b === 'במשא ומתן' ? [PenLine, 'text-amber-600'] : b === 'ליד רותח' ? [Mountain, 'text-destructive'] : b === 'ליד חם' ? [Flame, 'text-orange-500'] : b === 'ליד פושר' ? [Sun, 'text-amber-500'] : [Snowflake, 'text-sky-600'];
                                     return <Icon className={`h-5 w-5 ${tone}`} strokeWidth={1.75} aria-label={b} />;
                                   })()}
                                 </div>
@@ -2731,7 +2702,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                           )}
                          </div>
                          {/* Property relation — link any number of properties to this contact */}
-                         {isPropertyContact && listingsEnabled && (
+                         {isPropertyContact && listingsEnabled && !(brokersOnlyMode && isSeeker) && (
                            <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
                              <LinkedPropertiesField leadId={(selectedVoter as any).id} />
                            </div>
@@ -2823,16 +2794,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
                   
 
-
-                  {/* Quick message templates (WhatsApp / SMS) */}
-                  <QuickMessageCard
-                    scope="lead"
-                    leadId={selectedVoter.id}
-                    phone={selectedVoter.phone_number}
-                    vars={{ name: selectedVoter.full_name, city: selectedVoter.city }}
-                    leadKind={(selectedVoter as any)?.preferences?.lead_kind ?? null}
-                    collapsible
-                  />
 
                   {/* Smart timeline + quick note + follow-up extraction */}
                   <SmartTimelineCard leadId={selectedVoter.id} title="ציר זמן מלא" collapsible />

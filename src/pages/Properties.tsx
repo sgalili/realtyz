@@ -955,7 +955,7 @@ export default function Properties() {
 
 
         {/* Row 1 — [magnify][search field, collapsed by default] ⇢ [sort][select][count][view] */}
-        <div data-testid="property-filter-row" className={`flex flex-nowrap items-center gap-1 ${demo ? 'pb-[5px]' : ''}`}>
+        <div data-testid="property-filter-row" className={`flex flex-nowrap items-center gap-1 ${brokersOnly && !searchOpen ? 'pb-[10px]' : demo ? 'pb-[5px]' : ''}`}>
             <div className={`order-first shrink-0 ${searchOpen ? 'hidden' : ''}`}>
               <SelectModeToggle total={sortedResults.filter(row => row.localId).length} active={multiSelectMode} onToggle={() => { setMultiSelectMode(current => !current); setSelectedListingIds(new Set()); }} />
             </div>

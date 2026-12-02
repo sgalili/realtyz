@@ -1,11 +1,17 @@
 # Roadmap
 
+## Broker lead and matching cleanup December 2
+- [x] Whole-row lead details, compact snapshot, budget ranges and creation timeline.
+- [x] Fixed missing live-search workspace owner, bounded buyer feed requests without optional gallery calls, source-error/partial reporting and expired-claim recovery; both dashboard summaries use saved matching jobs.
+- [x] Hero-only dashboard return uses the original history entry; mobile returned to exact 200px scroll. Added 10px property spacing; all 38 focused regressions passed. Signed-in real live search completed with 8 Yad2 results and 72 total candidates; exact buyer constraints yielded zero valid matches, with no fabricated results or client messages.
+
 ## Rita buyer cards and background sourcing December 2
 - [x] Rita native contact actions preserve structured buyer parameters, selectors, nonstandard notes and original dictated text; broker mode bypasses the legacy lossy intake/search shortcuts.
 - [x] Buyer saves queue workspace-isolated, claimed durable jobs that search recent synchronized Yad2, own inventory and available additional source feeds with strict constraints and incremental saved results.
 - [x] Added buyer requirements, saved matching-property previews and scoped dismissible bottom progress; closing it leaves the search running.
 - [x] All 34 focused tests passed; build OK. Signed-in manual save found a real Yad2 match after progress dismissal; deployed Rita saved exact budget/rooms/size/amenities/address/financing/date and original text, verified on a 390px card. Temporary buyer removed; no client message sent.
-- [ ] Fresh live per-buyer Yad2/Marketplace sourcing: existing Yad2 synchronization owns live provider requests; no authorized Marketplace adapter exists. Current matching uses timestamped synchronized feeds, not new live scraping.
+- [x] Fresh per-buyer Yad2 sourcing verified December 2: authorized live Bright Data search returned 8 listings and saved them to the shared pool.
+- [ ] Facebook Marketplace sourcing: no authorized search adapter is available.
 - [ ] Background webhook operation on the published site: the new site handler is not deployed because publication was not requested; preview start/readback works independently of closing the card.
 
 ## Invitation restart without license or role gates December 2

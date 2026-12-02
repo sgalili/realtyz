@@ -4,14 +4,14 @@ type ChatLine = { role?: string | null; content?: string | null; message?: strin
 type Msg = { direction?: string | null; sender_type?: string | null; content?: string | null; created_at?: string | null };
 
 const SOURCE: Record<string, string> = { whatsapp: 'וואטסאפ', facebook: 'פייסבוק', instagram: 'אינסטגרם', homely: 'הומלי', yad2: 'יד2', email: 'אימייל', sms: 'SMS', form: 'טופס פנייה', phone: 'שיחת טלפון', manual: 'הוספה ידנית', import: 'ייבוא' };
-const STATUS: Record<string, string> = { cold: 'ליד קר', lead: 'ליד קר', contacted: 'נוצר קשר', qualified: 'ליד מוסמך', active: 'ליד מוסמך', negotiation: 'במשא ומתן', closed: 'נסגר', supporter: 'נסגר', voted: 'נסגר', inactive: 'לא רלוונטי' };
+const STATUS: Record<string, string> = { touring: 'בסיור נכסים', cold: 'ליד קר', lead: 'ליד קר', contacted: 'נוצר קשר', qualified: 'ליד מוסמך', active: 'ליד מוסמך', negotiation: 'במשא ומתן', closed: 'נסגר', supporter: 'נסגר', voted: 'נסגר', inactive: 'לא רלוונטי' };
 const PROPERTY_TYPES: Record<string,string> = {apartment:'דירה',house:'בית פרטי',penthouse:'פנטהאוז',duplex:'דופלקס',land:'מגרש',office:'משרד'};
 
 function sourceOf(lead: any): string {
   const p = lead?.preferences ?? {};
   const raw = String(p.source || lead?.source || lead?.channel || lead?.platform || '').toLowerCase();
   const hit = Object.keys(SOURCE).find((k) => raw.includes(k));
-  return hit ? SOURCE[hit]! : raw ? raw : 'לא ידוע';
+  return hit ? SOURCE[hit] ?? 'הוזן ידנית' : raw ? raw : 'הוזן ידנית';
 }
 
 /** One-glance summary at the top of the lead sheet, from data already loaded for the lead. */
@@ -20,7 +20,7 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
   const chatRows = chat ?? [];
   const msgRows = messages ?? [];
   const ritaHandled = !!lead?.ai_autopilot || chatRows.some((m) => m.role === 'assistant') || msgRows.some((m) => m.sender_type === 'ai');
-  const status = String(lead?.status ?? '');
+  const status = String(lead?.lead_stage || lead?.status || '');
   const outcome = String(lead?.interaction_outcome ?? '');
   const closed = ['closed', 'supporter', 'voted', 'inactive'].includes(status) || ['won', 'lost', 'closed_won', 'closed_lost'].includes(outcome);
   const lastInbound = [...msgRows].reverse().find((m) => m.direction !== 'outbound');
@@ -42,12 +42,12 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
   ];
 
   return (
-    <section dir="rtl" className="mb-4 rounded-xl border border-border bg-muted/30 p-3" aria-label="תמונת מצב של הליד">
-      <div className="mb-2 flex items-center justify-between">
+    <details dir="rtl" className="mb-3 border-b border-border py-2" aria-label="תמונת מצב של הליד">
+      <summary className="flex cursor-pointer items-center justify-between gap-2">
         <h3 className="text-sm font-bold">תמונת מצב</h3>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${closed ? 'bg-muted text-muted-foreground' : 'bg-success/15 text-success'}`}>{closed ? 'סגור' : 'פתוח'}</span>
-      </div>
-      <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+      </summary>
+      <dl className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
         {rows.map(({ icon: Icon, label, value, tone }) => (
           <div key={label} className="flex min-w-0 items-center gap-2 text-sm">
             <Icon className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
@@ -62,6 +62,6 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
           <ul className="space-y-1 text-sm">{highlights.map((h, i) => <li key={i} className="line-clamp-2">“{h}”</li>)}</ul>
         ) : <p className="text-sm text-muted-foreground">אין עדיין שיחה עם הליד</p>}
       </div>
-    </section>
+    </details>
   );
 }

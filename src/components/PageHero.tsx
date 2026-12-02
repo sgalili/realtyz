@@ -344,11 +344,17 @@ export function PageHero() {
     const ts = [50, 300, 800].map((d) => window.setTimeout(() => window.scrollTo({ top: y }), d));
     return () => ts.forEach(clearTimeout);
   }, [location.key]);
+  const dashboardDestination = origin?.ret.returnTo?.split('?')[0] === '/dashboard' ? location.pathname : null;
   const goBackToOrigin = async () => {
     if (!origin) return;
+    const currentIndex = location.state?.__TSR_index;
+    if (dashboardDestination && typeof origin.ret.returnHistoryIndex === 'number' && typeof currentIndex === 'number' && origin.ret.returnHistoryIndex < currentIndex) {
+      navigate(origin.ret.returnHistoryIndex-currentIndex);
+      return;
+    }
     const previousWorkspaceId = (location.state as { previousWorkspaceId?: string } | null)?.previousWorkspaceId;
     if (previousWorkspaceId && previousWorkspaceId !== activeWorkspaceId) await setActiveWorkspace(previousWorkspaceId);
-    navigate(origin.ret.returnTo!, { state: { restoreScroll: origin.ret.returnScroll ?? 0 } });
+    if (origin.ret.returnTo) navigate(origin.ret.returnTo, { state: { restoreScroll: origin.ret.returnScroll ?? 0 } });
   };
   const propertySuffix = usePropertyHeroSuffix(location.pathname);
   const campaignsTab = searchParams.get("tab") ?? "published";
@@ -541,12 +547,12 @@ export function PageHero() {
               <Plus className="!h-5 !w-5" strokeWidth={2.5} />
             </Button>
           )}
-          {origin && location.pathname === '/developer-dashboard' && (
+          {!dashboardDestination && origin && location.pathname === '/developer-dashboard' && (
             <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>
           )}
           {location.pathname.startsWith("/lead-crm") && <LeadsHeroAddButton />}
           {isPostsPage && <CampaignsHeroAddButton />}
-          {origin && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
+          {!dashboardDestination && origin && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button
               size="icon"
               variant="ghost"
@@ -558,7 +564,7 @@ export function PageHero() {
               <ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} />
             </Button>
           )}
-          {isPropertyDetail && (
+          {!dashboardDestination && isPropertyDetail && (
             <Button
               size="icon"
               variant="ghost"
@@ -572,6 +578,7 @@ export function PageHero() {
               <ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} />
             </Button>
           )}
+          {dashboardDestination === location.pathname && <Button size="icon" variant="ghost" aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => void goBackToOrigin()}><ArrowLeft className="h-5 w-5" /></Button>}
         </div>
       </div>
       {false && location.pathname.startsWith('/profile') && (

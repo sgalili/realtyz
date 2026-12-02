@@ -25,6 +25,7 @@ import { BRIGHT_DATA_TIMEOUT_MS, BRIGHT_DATA_WORKER_BUDGET_MS, logProviderFailur
 import { createProviderPacer, ProviderRateLimitError, retryAfterMs } from '../_shared/brightDataThrottle.ts';
 import { WEB_UNLOCKER_ZONE, unlockerRequestOptions, rotationDiagnostics } from '../_shared/brightDataRotation.ts';
 import { IMPORT_DISCOVERY_BUDGET_MS } from '../_shared/importScanPolicy.ts';
+import { BUYER_FEED_BUDGET_MS, shouldEnrichSearchGallery } from '../_shared/buyerSearchPolicy.ts';
 const paceProvider = createProviderPacer();
 let providerRateLimit: ProviderRateLimitError | null = null;
 
@@ -2149,7 +2150,7 @@ Deno.serve(async (req) => {
     // IDLE_TIMEOUT 504, so we stop scraping well before that and return
     // whatever we already have.
     const startedAt = Date.now();
-    const BUDGET_MS = BRIGHT_DATA_WORKER_BUDGET_MS;
+    let BUDGET_MS = BRIGHT_DATA_WORKER_BUDGET_MS;
     const timeLeft = () => BUDGET_MS - (Date.now() - startedAt);
     requestDeadline = startedAt + BUDGET_MS;
     let timedOut = false;
@@ -2381,9 +2382,11 @@ Deno.serve(async (req) => {
     // Buyer matching: a live, bounded search for a claimed buyer job only.
     let buyerLive = false;
     if (token === SERVICE_KEY && typeof body?.buyer_search_job_id === 'string') {
-      const { data: bjob } = await admin.from('buyer_search_jobs').select('status,lease_until').eq('id', body.buyer_search_job_id).maybeSingle();
+      const { data: bjob } = await admin.from('buyer_search_jobs').select('status,lease_until').eq('id', body.buyer_search_job_id).eq('workspace_owner_id',userId).maybeSingle();
       buyerLive = bjob?.status === 'searching' && Date.parse(bjob.lease_until ?? '') > Date.now() && !isItemUrl;
       if (!buyerLive) return json({ error: 'buyer_search_not_authorized' }, 403);
+      BUDGET_MS = BUYER_FEED_BUDGET_MS;
+      requestDeadline = startedAt + BUDGET_MS;
     }
     if (scrapeToken) {
       const { data: run } = await admin
@@ -2704,7 +2707,7 @@ Deno.serve(async (req) => {
 
     // --- Gallery enrichment: feed rows only carry the cover thumbnail. Pull
     // the full image array from the item endpoint for rows that look thin.
-    if (!previewOnly) {
+    if (shouldEnrichSearchGallery(previewOnly,buyerLive)) {
       const thin = rows.filter((r) => (r.photos?.length ?? 0) < 3 && r.external_id).slice(0, 8);
       const enrichOne = async (r: typeof thin[number]) => {
         const gwItem = `https://gw.yad2.co.il/realestate-feed/item/${r.external_id}`;

@@ -31,6 +31,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { dashboardNavigationState } from './returnNav';
 
 // ---------- shared URL parsing ----------
 
@@ -78,7 +79,7 @@ export function useNavigate(): NavigateFn {
       to: pathname,
       search: search as never,
       hash,
-      state: options?.state as never,
+      state: dashboardNavigationState(options?.state,toHref(to)) as never,
       replace: options?.replace,
     });
   }, [tsNav, router]) as NavigateFn;
@@ -167,7 +168,7 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
       search={search as never}
       hash={hash}
       replace={replace}
-      state={state as never}
+      state={(() => dashboardNavigationState(state,to)) as never}
       {...((rest ?? {}) as Record<string, unknown>)}
     >
       {children}

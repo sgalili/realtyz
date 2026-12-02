@@ -1,3 +1,4 @@
+import { parseBuyerBudget } from './buyerBudget';
 export type BuyerCriteria = Record<string, unknown>;
 export type BuyerProperty = {
   id: string; source: string; title: string; address: string; city: string;
@@ -7,7 +8,7 @@ export type BuyerProperty = {
 };
 const number = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null;
-  const n = Number(v); return Number.isFinite(n) ? n : null;
+  const n = Number(typeof v === 'string' ? v.replace(/[,₪\s]/g, '') : v); return Number.isFinite(n) ? n : null;
 };
 const text = (v: unknown) => String(v ?? '').trim().replace(/[״׳"'.,]/g, '').replace(/\s+/g, ' ').toLowerCase();
 const list = (v: unknown) => Array.isArray(v) ? v.map(text).filter(Boolean) : text(v) ? [text(v)] : [];
@@ -22,9 +23,9 @@ export function buyerPropertyMatches(criteria: BuyerCriteria, property: BuyerPro
   if (criteria['deal_type'] && property.deal_type !== criteria['deal_type']) return false;
   const type = text(criteria['property_type']);
   if (type && (types[text(property.property_type)] ?? text(property.property_type)) !== (types[type] ?? type)) return false;
-  const budgetRange = String(criteria['budget_range'] ?? '').split('-');
-  const minPrice = number(criteria['budget_min']) ?? number(budgetRange.length > 1 ? budgetRange[0] : null);
-  const maxPrice = number(criteria['budget_max']) ?? number(budgetRange.length > 1 ? budgetRange[1] : null);
+  const budgetRange = parseBuyerBudget(criteria['budget_range']);
+  const minPrice = number(criteria['budget_min']) ?? budgetRange?.budget_min ?? null;
+  const maxPrice = number(criteria['budget_max']) ?? budgetRange?.budget_max ?? null;
   const ranges: [number | null, number | null, number | null][] = [
     [property.price,minPrice,maxPrice],
     [property.rooms,number(criteria['rooms_min']) ?? number(criteria['rooms']),number(criteria['rooms_max'])],

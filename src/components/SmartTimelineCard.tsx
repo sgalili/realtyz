@@ -98,7 +98,7 @@ export default function SmartTimelineCard({
         ? `thread_key.eq.lead:${leadId},metadata->>lead_id.eq.${leadId}`
         : `thread_key.eq.listing:${listingId},metadata->>listing_id.eq.${listingId}`;
 
-      const [activity, msgs, meets, tours, tasks, docs] = await Promise.all([
+      const [activity, msgs, meets, tours, tasks, docs, entity] = await Promise.all([
         (supabase as any)
           .from('interaction_activity_log')
           .select('id, action_type, platform, content, actor_label, actor_type, created_at, metadata')
@@ -143,7 +143,17 @@ export default function SmartTimelineCard({
               .order('created_at', { ascending: false })
               .limit(30)
           : Promise.resolve({ data: [] }),
+        leadId ? supabase.from('leads').select('created_at,preferences').eq('id',leadId).maybeSingle() : supabase.from('listings').select('created_at,source').eq('id',listingId ?? '').maybeSingle(),
       ]);
+
+      if (entity.error) throw entity.error;
+      if (entity.data?.created_at) {
+        const row = entity.data as Record<string, unknown>;
+        const prefs = row['preferences'] as Record<string, unknown> | null;
+        const raw = String(prefs?.['source'] ?? prefs?.['lead_source'] ?? row['source'] ?? 'manual').toLowerCase();
+        const sources: Record<string,string> = { manual:'הוזן ידנית',whatsapp:'וואטסאפ',facebook:'פייסבוק',instagram:'אינסטגרם',yad2:'יד2',homely:'הומלי',email:'אימייל',phone:'טלפון',form:'טופס',import:'ייבוא',sms:'SMS' };
+        out.push({ id:`created-${leadId ?? listingId}`,kind:'system',label:'נוסף למערכת',detail:sources[raw] ?? raw,at:String(row['created_at']) });
+      }
 
       // Digital-signature documents are rendered from the document table itself,
       // so the badge always reflects the live status (pending → signed).
@@ -416,7 +426,7 @@ export default function SmartTimelineCard({
                     )}
 
                     <span className="text-[10px] text-muted-foreground ms-auto">
-                      {format(new Date(evt.at), 'dd/MM HH:mm')}
+                      {format(new Date(evt.at), 'dd/MM/yyyy HH:mm')}
                     </span>
                   </div>
                   <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground line-clamp-3">{evt.detail || '—'}</p>
