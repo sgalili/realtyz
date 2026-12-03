@@ -1,5 +1,11 @@
 # Roadmap
 
+## Buyer matching and Yad2 AI search December 3
+- [ ] Reproduce and diagnose zero-match buyer searches for newly created and test buyers across the complete pipeline.
+- [ ] Make Yad2 free-text AI search the primary Bright Data natural-language path for buyer matching and My Properties, with structured fallback and shared deduplicated persistence.
+- [ ] Relax optional-field filtering and return ranked exact then close matches within core area, budget and rooms constraints.
+- [ ] Preserve buyer-card progress/results, saved-gender behavior and prior UI fixes; run focused and real signed-in verification without publishing.
+
 ## Broker signatures, chats and client-card refinement December 3
 - [x] Digital-signature documents open with the full document visible and a compact collapsible bottom details bar above the footer; Hebrew-only statuses include awaiting_signature, and the commission-sharing template is deployed.
 - [x] Expandable WhatsApp failure reasons and shared chronological date dividers are present across chat surfaces, including Rita.
