@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { ChevronDown, Copy, ExternalLink, MessageCircle, PlayCircle, Send, Users } from 'lucide-react';
+import { ChevronDown, Copy, ExternalLink, MessageCircle, Send, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,12 +9,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { armInviteSimulation } from '@/lib/brokerOutreach.functions';
-import { completeInviteSimulation } from '@/lib/brokerOutreach.functions';
 import { cleanIntlPhone, waMeLink, officialWaLink } from '@/lib/officialWa';
 
 export function InviteSimulationCard() {
   const arm = useServerFn(armInviteSimulation);
-  const complete = useServerFn(completeInviteSimulation);
   const [busy, setBusy] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
@@ -32,16 +30,6 @@ export function InviteSimulationCard() {
     } catch {
       toast.error('לא ניתן להפעיל את הסימולציה כרגע');
     } finally { setBusy(false); }
-  };
-  const replay = async () => {
-    setBusy(true);
-    try {
-      await arm();
-      const result = await complete();
-      if (result.simulated && result.voice === 'accepted') toast.success('ההקלטה התקבלה לשליחה בוואטסאפ');
-      else toast.error(result.simulated ? result.error ?? 'ההקלטה לא נשלחה' : 'לא נמצאה סימולציה פעילה');
-    } catch { toast.error('שליחת ההקלטה לא הושלמה'); }
-    finally { setBusy(false); }
   };
   const sendFriend = () => {
     const digits = cleanIntlPhone(phone);
@@ -66,7 +54,6 @@ export function InviteSimulationCard() {
     <CardContent className="flex flex-wrap gap-2">
       <Button disabled={busy} onClick={() => void start()} className="gap-2"><MessageCircle className="h-4 w-4" />שיחה עם ריטה בוואטסאפ</Button>
       <Button variant="outline" onClick={() => setFriendOpen(true)} className="gap-2"><Users className="h-4 w-4" />הדגמה לחבר</Button>
-      <Button variant="outline" disabled={busy} onClick={() => void replay()} className="gap-2"><PlayCircle className="h-4 w-4" />בדיקת ההקלטה בחיבור הקיים</Button>
     </CardContent>
     </CollapsibleContent>
     </Collapsible>

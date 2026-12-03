@@ -12,12 +12,11 @@ vi.mock('@/integrations/supabase/client.server', () => ({ get supabaseAdmin() { 
 vi.mock('./brokerOutreach.server', () => ({
   handleInviteSimulationReply: async () => ({ handled: false }),
   outreachEvent: async (_admin: unknown, _broker: string, kind: string) => { state.steps.push(kind); },
-  sendSignedInBrokerAck: async () => { state.steps.push('ack'); },
+  sendSignedInBrokerAck: async (_admin:unknown,input:{kind?:string}) => { state.steps.push(`ack:${input.kind??'unknown'}`); },
   sendBrokerVoice: async () => { state.steps.push('voice'); return { sent: true }; },
-  sendBrokerCallOffer: async () => { state.steps.push('call-offer'); },
 }));
 vi.mock('./brokerRitaContext.server', () => ({ loadBrokerRitaContext: async () => ({ gender: 'male' }) }));
-import { handleBrokerOutreachReply, handleBrokerOutreachEmailReply } from './brokerOutreach.functions';
+import { handleBrokerOutreachReply, handleBrokerOutreachEmailReply, completeInviteSimulation } from './brokerOutreach.functions';
 afterEach(() => { state.steps = []; });
 
 function setup() {
@@ -34,7 +33,13 @@ function setup() {
   return rpc;
 }
 
-describe('real invited-broker recording choice', () => {
+describe('real invited-broker login-link choice', () => {
+  it('never lets login or a manual completion call replace affirmative WhatsApp consent',async()=>{
+    state.admin={};
+    const result=await completeInviteSimulation({context:{userId:'admin',supabase:{rpc:async()=>({data:true,error:null})}}} as never);
+    expect(result).toMatchObject({simulated:false,status:'link_consent_required',voice:'consent_required'});
+    expect(state.steps).toEqual([]);
+  });
   it('cancels non-responder reminders on an email question even before classification',async()=>{
     const rpc=setup();
     await handleBrokerOutreachEmailReply({email:'broker@example.test',messageId:'email-question',text:'איך זה עובד?'});
@@ -43,15 +48,20 @@ describe('real invited-broker recording choice', () => {
   it('recognizes yes quoted on the long opening and acknowledges before generating voice, without repeating the opening', async () => {
     setup();
     expect(await handleBrokerOutreachReply({ phone: '972500000034', messageId: 'voice-yes', replyTo: 'opening-text', text: 'כן' })).toEqual({ handled: true });
-    expect(state.steps).toEqual(['ack', 'voice_requested', 'voice']);
+    expect(state.steps).toEqual(['ack:link_pending', 'login_link_requested', 'voice']);
   });
-  it('offers a call instead of marking a recording refusal as unsubscribe or sending audio', async () => {
+  it('acknowledges a link refusal without sending audio, a link or a call offer', async () => {
     const rpc = setup();
     await handleBrokerOutreachReply({ phone: '972500000034', messageId: 'voice-no', replyTo: 'opening-text', text: 'לא מעוניין שתשלחי לי הודעה מוקלטת' });
-    expect(state.steps).toEqual(['voice_declined', 'call-offer']);
+    expect(state.steps).toEqual(['login_link_declined', 'ack:link_declined']);
     expect(rpc.mock.calls.some(call => call[0] === 'record_broker_outreach_reply')).toBe(false);
   });
-  it('does not treat a reply quoting an unrelated message as recording consent', async () => {
+  it('asks the link question again for a question without starting audio', async () => {
+    setup();
+    expect(await handleBrokerOutreachReply({ phone: '972500000034', messageId: 'link-question', replyTo: 'opening-text', text: 'מה הקישור עושה?' })).toEqual({ handled: true });
+    expect(state.steps).toEqual(['ack:link_question']);
+  });
+  it('does not treat a reply quoting an unrelated message as login-link consent', async () => {
     setup();
     expect(await handleBrokerOutreachReply({ phone: '972500000034', messageId: 'unrelated', replyTo: 'other-message', text: 'כן' })).toEqual({ handled: false });
     expect(state.steps).toEqual([]);

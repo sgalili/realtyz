@@ -112,6 +112,9 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   if(!j?.enabled||j.outreach_channel!=='whatsapp'||!j.outreach_message_id||j.opted_out_at)return {handled:false};
   const {data:opening,error:openingError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id,detail').eq('broker_id',j.broker_id).eq('kind','initial_reply_accepted'),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(openingError)throw openingError;
+  const {data:linkEvent,error:linkEventError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('detail').eq('broker_id',j.broker_id).eq('kind','login_link_accepted'),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(linkEventError)throw linkEventError;
+  const loginLinkMessageId=(linkEvent?.detail as Record<string,unknown>|null)?.['message_id'];
   const {data:offer,error:offerError}=await admin.from('rita_ordered_whatsapp_sends').select('provider_message_id').eq('flow_key',`broker-call-offer:${j.broker_id}:${j.outreach_message_id}`).eq('step','text').eq('phone',input.phone).eq('workspace_owner_id',j.created_by).eq('status','accepted').maybeSingle();
   if(offerError)throw offerError;
   const voiceAccepted=['accepted','sent','delivered','read'].includes(j.voice_status);
@@ -122,7 +125,7 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     return {handled:true};
   }
   const openingMessageId=(opening?.detail as Record<string,unknown>|null)?.['message_id'];
-  if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id&&input.replyTo!==openingMessageId&&input.replyTo!==offer?.provider_message_id){
+  if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id&&input.replyTo!==openingMessageId&&input.replyTo!==loginLinkMessageId&&input.replyTo!==offer?.provider_message_id){
     if(!j.first_otp_login_at)return {handled:false};
     const {sendSignedInBrokerAck}=await import('./brokerOutreach.server');
     await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId});
@@ -133,18 +136,22 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   if(opening&&!voiceAccepted&&!offer?.provider_message_id){
     const choice=brokerVoiceChoice(input.text);
     if(choice==='decline'){
-      const {outreachEvent,sendBrokerCallOffer}=await import('./brokerOutreach.server');
-      const {loadBrokerRitaContext}=await import('./brokerRitaContext.server');
-      const context=await loadBrokerRitaContext(admin,j.broker_id);
-      await outreachEvent(admin,j.broker_id,'voice_declined',{inbound_message_id:input.messageId,text:input.text});
-      await sendBrokerCallOffer(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,outreachId:j.outreach_message_id,gender:context.gender,declined:true});
+      const {outreachEvent,sendSignedInBrokerAck}=await import('./brokerOutreach.server');
+      await outreachEvent(admin,j.broker_id,'login_link_declined',{inbound_message_id:input.messageId,text:input.text});
+      await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_declined'});
       return {handled:true};
     }
-    if(choice==='accept'){
+    const affirmative=choice==='accept'||(choice==='question'&&outreachReply(input.text)==='positive');
+    if(affirmative){
       const {outreachEvent,sendSignedInBrokerAck,sendBrokerVoice}=await import('./brokerOutreach.server');
-      await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'voice_pending'});
-      await outreachEvent(admin,j.broker_id,'voice_requested',{inbound_message_id:input.messageId});
+      await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_pending'});
+      await outreachEvent(admin,j.broker_id,'login_link_requested',{inbound_message_id:input.messageId});
       await sendBrokerVoice(admin,j.broker_id);
+      return {handled:true};
+    }
+    if(choice==='question'){
+      const {sendSignedInBrokerAck}=await import('./brokerOutreach.server');
+      await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_question'});
       return {handled:true};
     }
   }
@@ -162,9 +169,11 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   if(ue)throw ue;if(!saved)return {handled:false};
   if(kind==='positive'){
     const {sendBrokerVoice,sendSignedInBrokerAck}=await import('./brokerOutreach.server');
-    // Initial replies already get the opening text first; later replies get an instant text before the slower voice note.
-    if(!initial)await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId,kind:'voice_pending'});
-    try{await sendBrokerVoice(admin,j.broker_id,initial?input:undefined);}catch(error){
+    if(!initial){
+      await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId});
+      return {handled:true};
+    }
+    try{await sendBrokerVoice(admin,j.broker_id,input);}catch(error){
       const reason=error instanceof Error?error.message:'שליחת הודעת הכניסה לא הושלמה';
       const {error:se}=await admin.from('broker_outreach_journeys').update({last_error:reason}).eq('broker_id',j.broker_id);if(se)throw se;
       throw error;
@@ -227,31 +236,8 @@ export const armInviteSimulation=createServerFn({method:'POST'}).middleware([req
   return {armed:true,path:'/auth?simulate=invite',whatsappUrl:'https://wa.me/972537983832?text='+encodeURIComponent('היי ריטה, אשמח לקבל הסבר מלא על TORAFF')};
 });
 
-/** Called after sign-in; sends Rita's recording once per armed run, keeping failures retryable. */
+/** Login never substitutes for the affirmative WhatsApp login-link reply. */
 export const completeInviteSimulation=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
   const admin=await requireSuperAdmin(context.userId,context.supabase).catch(()=>null);
-  if(!admin)return {simulated:false};
-  const fresh=new Date(Date.now()-30*60_000).toISOString();
-  const now=new Date().toISOString();
-  const {data:run,error:runError}=await admin.from('invite_simulation_runs').select('armed_at').eq('user_id',context.userId).gt('armed_at',fresh).maybeSingle();
-  if(runError)throw runError;
-  if(run){
-    const {data:alternative,error:alternativeError}=await admin.from('rita_ordered_whatsapp_sends').select('provider_message_id').eq('flow_key',`simulation-alternative:${context.userId}:${run.armed_at}`).eq('step','text').eq('workspace_owner_id',context.userId).eq('status','accepted').maybeSingle();
-    if(alternativeError)throw alternativeError;
-    if(alternative?.provider_message_id)return {simulated:false};
-  }
-  const {data:claim,error}=await admin.from('invite_simulation_runs').update({voice_status:'sending',logged_in_at:now,updated_at:now}).eq('user_id',context.userId).gt('armed_at',fresh).in('voice_status',['armed','failed']).select('user_id').maybeSingle();
-  if(error)throw new Error('עדכון הסימולציה נכשל');
-  if(!claim)return {simulated:false};
-  const {sendInviteSimulationVoice}=await import('./brokerOutreach.server');
-  try{
-    const messageId=await sendInviteSimulationVoice(admin,context.userId);
-    const {error:saveError}=await admin.from('invite_simulation_runs').update({voice_status:'accepted',voice_message_id:messageId,last_error:null,updated_at:new Date().toISOString()}).eq('user_id',context.userId);
-    if(saveError)throw new Error('outreach_send_uncertain: accepted message could not be saved');
-    return {simulated:true,voice:'accepted' as const};
-  }catch(e){
-    const reason=e instanceof Error?e.message:'שליחת ההקלטה נכשלה';
-    await admin.from('invite_simulation_runs').update({voice_status:reason.startsWith('outreach_send_uncertain:')?'needs_review':'failed',last_error:reason,updated_at:new Date().toISOString()}).eq('user_id',context.userId);
-    return {simulated:true,voice:'failed' as const,error:reason};
-  }
+  return {simulated:false,status:admin?'link_consent_required' as const:'not_eligible' as const,voice:'consent_required' as const,error:null as string|null};
 });

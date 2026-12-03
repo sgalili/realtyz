@@ -4,7 +4,7 @@
  * the old <Route element={...}> entries did.
  */
 import { ImportedLicenseGate } from '@/components/onboarding/ImportedLicenseGate';
-import { completeBrokerOutreachLogin, completeInviteSimulation } from '@/lib/brokerOutreach.functions';
+import { completeBrokerOutreachLogin } from '@/lib/brokerOutreach.functions';
 import { useServerFn } from '@tanstack/react-start';
 import * as React from 'react';
 import { HelmetProvider } from 'react-helmet-async';
@@ -451,7 +451,6 @@ export function AuthRoute() {
 
 export function AdminBrokerFirstEntry({ children }: { children: React.ReactNode }) {
   const recordOutreachLogin = useServerFn(completeBrokerOutreachLogin);
-  const runInviteSimulation = useServerFn(completeInviteSimulation);
   const { user } = useAuth();
   const location = useLocation();
   const { setActiveWorkspace, loading: workspaceLoading } = useWorkspace();
@@ -471,11 +470,6 @@ export function AdminBrokerFirstEntry({ children }: { children: React.ReactNode 
       // Optional outreach failure never blocks a valid sign-in or its existing redirect.
       // The outreach RPC re-verifies the consumed OTP and completed onboarding server-side.
       void recordOutreachLogin().catch(() => console.warn('רישום מסלול הפנייה לא הושלם'));
-      void runInviteSimulation().then(result => {
-        if (!result.simulated) return;
-        if (result.voice === 'accepted') toast.success('סימולציה: ההודעה הקולית של ריטה נשלחה לוואטסאפ שלך');
-        else toast.error(`סימולציה: שליחת ההודעה הקולית נכשלה. ${result.error ?? ''}`);
-      }).catch(() => console.warn('סימולציית ההזמנה לא הושלמה'));
       if (!error && data === '/properties') {
         await setActiveWorkspace(user.id);
         writeAppMode('broker', user.id);

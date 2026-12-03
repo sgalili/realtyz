@@ -17,7 +17,7 @@ function fixture(gender:string|null) {
   const events:Record<string,unknown>[]=[
     {kind:'initial_reply_accepted',created_at:'2026-12-01T17:07:00Z',detail:{message_id:'old-opening'}},
     {kind:'voice_declined',created_at:'2026-12-01T17:07:00Z'},
-    {kind:'initial_reply_accepted',created_at:runStarted,detail:{message_id:'new-opening',body:'הודעה מוקלטת להדגמה'}},
+    {kind:'initial_reply_accepted',created_at:runStarted,detail:{message_id:'new-opening',body:'האם תרצה שאשלח לך קישור להתחברות?'}},
   ];
   const sends=new Map<string,Record<string,unknown>>();
   const payloads:Record<string,unknown>[]=[];
@@ -77,11 +77,14 @@ function fixture(gender:string|null) {
   return {admin:admin as never,payloads,journey,reply:(id:string)=>handleBrokerOutreachReply({phone:'972500000034',messageId:id,replyTo:null,text:'כן'})};
 }
 
-it.each(['male','female',null])('sends the immediate saved-gender acknowledgement before context/audio, then requires a separate yes for a call: %s',async gender=>{
+it.each(['male','female',null])('sends link preparation, audio and then the link, with a separate yes required for a call: %s',async gender=>{
   const {reply,payloads,admin}=fixture(gender);
   expect(await reply('recording-consent')).toEqual({handled:true});
   expect(state.steps.slice(0,5)).toEqual(['text','context','generate','upload','audio']);
-  expect(payloads[0]?.['message']).toBe(gender==='female'?'מעולה! אני מכינה לך עכשיו הודעה קולית קצרה, היא תגיע אלייך בעוד רגע.':'מעולה! אני מכינה לך עכשיו הודעה קולית קצרה, היא תגיע אליך בעוד רגע.');
+  expect(payloads[0]?.['message']).toBe(gender==='female'?'מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אלייך בעוד רגע.':'מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אליך בעוד רגע.');
+  expect(String(payloads[0]?.['message'])).not.toMatch(/מוקלט|הקלטה|קולית/);
+  expect(payloads.at(-1)?.['message']).toContain('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
+  expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
   expect(outbound).not.toHaveBeenCalled();
   expect(await reply('call-consent')).toEqual({handled:true});
   expect(outbound).toHaveBeenCalledOnce();

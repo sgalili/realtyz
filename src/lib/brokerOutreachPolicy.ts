@@ -1,5 +1,4 @@
 import { normalizeRitaGender } from './ritaVoice';
-import { RITA_BROKER_BENEFITS, brokerSignInCta } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 
 export const BROKER_CALL_DELAY_MS = 60_000;
 export const BROKER_DEMO_MAX_SECONDS = 90;
@@ -19,18 +18,21 @@ export const BROKER_LOGIN_CTA_LABEL = 'כניסה לחשבון בחינם';
 /** Short scannable first spec message; blank lines keep each emoji on its own paragraph. */
 export const BROKER_SHORT_BENEFITS = ['📢 פרסום אוטומטי לקבוצות פייסבוק', '💬 מענה וסינון לידים', '🏠 התאמת נכסים חכמה ללקוחות', '📋 מעקב מסודר אחרי כל ליד'] as const;
 
-export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, loginLink: string, sameLoginPhone = true, includeLoginLink = true) {
+export function brokerLoginLinkQuestion(gender: unknown): string {
+  return normalizeRitaGender(gender) === 'female' ? 'האם תרצי שאשלח לך קישור להתחברות?' : 'האם תרצה שאשלח לך קישור להתחברות?';
+}
+
+export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, sameLoginPhone = true) {
   const context = brokerPostInviteContext(gender, null, draftCount, sameLoginPhone);
   const inventory = 'חסכתי לך את העבודה החוזרת והמייגעת: יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו';
-  const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}\n\n${inventory}.\n\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות.${link}\n\n${brokerSignInCta(context.gender)}`);
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}\n\n${inventory}.\n\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות.\n\n${brokerLoginLinkQuestion(context.gender)}`);
 }
 
 /** Immediate text acknowledgement so a WhatsApp message never waits silently for audio or a call. */
 export function brokerSimulationAck(gender: unknown, stage: 'awaiting_login' | 'voice_sent', text: string): string {
   const female = normalizeRitaGender(gender) === 'female';
   if (stage === 'awaiting_login') {
-    return `קיבלתי את ההודעה שלך. ${female ? 'תרצי' : 'תרצה'} שאשלח לך הודעה מוקלטת קצרה להדגמה?`;
+    return `קיבלתי את ההודעה שלך. ${brokerLoginLinkQuestion(gender)}`;
   }
   return `קיבלתי. ${female ? 'תרצי' : 'תרצה'} שיחת הדגמה קצרה בטלפון? ${female ? 'כתבי' : 'כתוב'} "כן" ואני מתקשרת מיד.`;
 }
@@ -41,7 +43,11 @@ export function brokerFollowupText(firstName: string, gender: unknown, loginLink
   return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, ${female ? 'כדאי שתיכנסי' : 'כדאי שתיכנס'} עכשיו: החשבון שלך כבר מוכן, וייבאתי נכסים שמחכים לך בתוכו. ההרשמה חינם. כדאי לך להתחיל לעבוד עם הפרסום האוטומטי, סינון הלידים וההתאמות החכמות. זו הצעה חד פעמית מריטה, והיא לא תישלח שוב.${link}`);
 }
 
-export function brokerVoiceIntro(firstName: string, gender: string | null, _draftCount: number, _propertyContext = '', sameLoginPhone = true, hasLoggedIn = false): string {
+export function brokerDemoCallQuestion(gender: unknown): string {
+  return normalizeRitaGender(gender) === 'female' ? 'האם תרצי שאתקשר אלייך לשיחת טלפון להדגמה?' : 'האם תרצה שאתקשר אליך לשיחת טלפון להדגמה?';
+}
+
+export function brokerVoiceIntro(firstName: string, gender: string | null, _draftCount: number, _propertyContext = '', sameLoginPhone = true, hasLoggedIn = false, includeDemoCallOffer = false): string {
   gender = normalizeRitaGender(gender);
   const greeting = firstName.trim().split(/\s+/)[0] || 'שלום';
   const female = gender === 'female';
@@ -51,7 +57,8 @@ export function brokerVoiceIntro(firstName: string, gender: string | null, _draf
   const next = hasLoggedIn
     ? `${welcome} ראיתי שנכנסת לחשבון שלך, ואני שמחה שאנחנו יוצאים לדרך יחד. אנחנו נהיה צוות מנצח, ויחד ניתן לך יתרון משמעותי מול המתחרים. ${inventory}. ${female ? 'את מוכנה' : 'אתה מוכן'} לצאת לדרך עם הכלים שהכנו עבורך: פרסום נכסים בקבוצות פייסבוק, מענה וסינון לידים, התאמת נכסים ומעקב מסודר. אני זמינה עבורך במערכת.`
     : `${inventory}. ${female ? 'היכנסי' : 'היכנס'} עם ${phone} וקוד אימות דרך קישור הכניסה כדי להתחיל לעבוד. ההצטרפות ללא עלות.`;
-  return stripHebrewNiqqud(`היי ${greeting}, כאן ריטה מTORAFF. ${next} אני כאן בשבילך.`);
+  const demoOffer = includeDemoCallOffer ? ` ${brokerDemoCallQuestion(gender)}` : '';
+  return stripHebrewNiqqud(`היי ${greeting}, כאן ריטה מTORAFF. ${next} אני כאן בשבילך.${demoOffer}`);
 }
 
 export function brokerAlternativeCallOffer(gender: unknown): string {
@@ -110,7 +117,13 @@ export function brokerSignedInAck(gender: unknown): string {
   return `קיבלתי, תודה שכתבת. ${female ? 'כדי שאעזור לך הכי מהר, פתחי' : 'כדי שאעזור לך הכי מהר, פתח'} את התפריט הימני באפליקציה ${female ? 'ושאלי' : 'ושאל'} אותי שם, או ${female ? 'כתבי' : 'כתוב'} לי כאן במשפט אחד מה ${female ? 'את צריכה' : 'אתה צריך'}: נכסים, לידים, פרסום או שיחת הדגמה.`;
 }
 
-/** Instant text before a voice note is generated, so the broker never waits in silence. */
-export function brokerVoicePendingAck(gender: unknown): string {
-  return normalizeRitaGender(gender) === 'female' ? 'מעולה! אני מכינה לך עכשיו הודעה קולית קצרה, היא תגיע אלייך בעוד רגע.' : 'מעולה! אני מכינה לך עכשיו הודעה קולית קצרה, היא תגיע אליך בעוד רגע.';
+/** Instant text before the approved audio and link sequence, without teasing a recording. */
+export function brokerLoginLinkPendingAck(gender: unknown): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  return `מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע ${female ? 'אלייך' : 'אליך'} בעוד רגע.`;
+}
+
+export function brokerLoginLinkDeclined(gender: unknown): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  return `אין בעיה, לא אשלח כרגע קישור להתחברות. ${female ? 'אם תרצי' : 'אם תרצה'} קישור בהמשך, ${female ? 'כתבי' : 'כתוב'} לי כאן.`;
 }

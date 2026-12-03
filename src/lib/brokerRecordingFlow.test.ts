@@ -6,7 +6,7 @@ vi.mock('./ritaVoiceOutbound.server', () => ({ startRitaOutboundCall: outbound }
 vi.mock('./brokerRitaContext.server', () => ({ loadBrokerRitaContext: async () => ({ firstName: 'שי', gender: 'male', draftCount: 2, propertyContext: '' }) }));
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
-function setup(incomplete = false) {
+function setup(incomplete = false, failLink = false) {
   const run = { user_id: 'admin', armed_at: new Date().toISOString(), voice_status: 'armed', voice_message_id: null as string | null };
   const sends = new Map<string, Record<string, unknown>>();
   const steps: string[] = [];
@@ -39,7 +39,7 @@ function setup(incomplete = false) {
         let data: unknown = null;
         if (table === 'profiles') data = single ? { id: 'admin', full_name: 'שי גלילי', phone: '972500000034', gender: 'male' } : [{ id: 'admin', full_name: 'שי גלילי', gender: 'male' }];
         if (table === 'user_roles') data = [{ user_id: 'admin' }];
-        if (table === 'invite_simulation_runs') data = single ? run : [run];
+        if (table === 'invite_simulation_runs') data = single ? run : ['armed','sending','accepted'].includes(run.voice_status) ? [run] : [];
         if (table === 'visitor_whatsapp_messages') data = [{ message_id: 'inbound' }];
         if (table === 'wa_providers') data = [{ config: { display_phone_number: '972537983832', phone_number_id: 'official', access_token: 'test', api_version: 'v25.0' } }];
         if (table === 'rita_ordered_whatsapp_sends') data = single ? sends.get(String(filters['flow_key'])+':'+String(filters['step'])) ?? null : [{ flow_key: 'already-opened' }];
@@ -67,6 +67,7 @@ function setup(incomplete = false) {
       expect(body['audio']).toEqual({ id: 'durable-media' }); steps.push('audio');
       return Response.json({ messages: [{ id: 'voice-id' }] });
     }
+    if(failLink&&body['cta_url'])return Response.json({error:'link rejected'},{status:400});
     steps.push('text');
     return Response.json({ success: true, message_id: `text-${steps.length}` });
   }));
@@ -74,27 +75,39 @@ function setup(incomplete = false) {
   return { reply, run, steps };
 }
 
-describe('Super Admin recording choice → separate call consent', () => {
+describe('Super Admin login-link choice → audio and link → separate call consent', () => {
   it('sends immediate text, complete audio, then a call offer; only a second yes dispatches the call', async () => {
     const { reply, steps } = setup();
-    await reply('recording-yes', 'כן');
+    await reply('link-consent-yes', 'כן');
     expect(steps).toEqual(['text', 'generate', 'upload', 'audio', 'text']);
     expect(outbound).not.toHaveBeenCalled();
     await reply('call-yes', 'כן');
     expect(outbound).toHaveBeenCalledTimes(1);
     expect(outbound.mock.calls[0]?.[0]?.rawInput.phone_number).toBe('972500000034');
   });
-  it('does not generate a declined recording and only dispatches after confirmation of the alternative call offer', async () => {
+  it('does not generate audio or send a link after refusal; a later affirmative still requires a separate call yes', async () => {
     const { reply, steps, run } = setup();
-    await reply('recording-no', 'לא מעוניין שתשלחי לי הודעה מוקלטת');
+    await reply('link-no', 'לא מעוניין בקישור');
     expect(steps).toEqual(['text']); expect(run.voice_message_id).toBeNull(); expect(outbound).not.toHaveBeenCalled();
-    await reply('alternative-yes', 'כן');
-    expect(steps).toEqual(['text', 'text']); expect(outbound).toHaveBeenCalledTimes(1);
+    await reply('link-yes', 'כן');
+    expect(steps).toEqual(['text', 'text', 'generate', 'upload', 'audio', 'text']); expect(outbound).not.toHaveBeenCalled();
+    await reply('call-yes', 'כן');
+    expect(outbound).toHaveBeenCalledTimes(1);
   });
   it('never offers a call or uploads an audio file whose final sentence is missing', async () => {
     const { reply, steps, run } = setup(true);
-    await reply('recording-yes', 'כן');
+    await reply('link-consent-yes', 'כן');
     expect(steps).toEqual(['text', 'generate']); expect(run.voice_status).toBe('armed');
+    expect(outbound).not.toHaveBeenCalled();
+  });
+  it('never resends accepted audio when the following link needs review', async () => {
+    const { reply, steps, run } = setup(false,true);
+    await reply('link-yes', 'כן');
+    expect(steps).toEqual(['text', 'generate', 'upload', 'audio']);
+    expect(run.voice_status).toBe('needs_review');
+    expect(run.voice_message_id).toBe('voice-id');
+    expect(await reply('repeat-yes', 'כן')).toEqual({handled:false});
+    expect(steps).toEqual(['text', 'generate', 'upload', 'audio']);
     expect(outbound).not.toHaveBeenCalled();
   });
   it('answers a question without replaying the opening or assuming audio consent', async () => {

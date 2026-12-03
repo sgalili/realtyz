@@ -1,5 +1,11 @@
 # Roadmap
 
+## Post-consent WhatsApp login-link sequence December 3
+- [x] Removed the immediate post-consent login URL and ended the opening with a saved-gender question offering the login link; unknown gender remains masculine.
+- [x] Gated preparation, Rita audio and the subsequent personal link on an affirmative link reply; the gendered demo-call question is spoken at the end of the audio and call consent remains separate.
+- [x] Aligned the Super Admin rehearsal, removed the manual/login audio bypass and prevented accepted audio from repeating when the following link needs review.
+- [x] All 109 focused and surrounding invitation/database/recovery/post-call checks pass with mocked providers; preview build OK. No real WhatsApp message, audio, OTP or phone call was sent, and no site or function was published.
+
 ## Broker sidebar and client-card presentation December 3
 - [x] Moved the sidebar profile card above credits, matched the red badge and adjacent icons at 16px, and added the saved-gender role fallback instead of a phone when no agency exists.
 - [x] Added 10px client-card top spacing, matched Rita's control to the 40px adjacent actions, enlarged digital signature to 58px and the client avatar to 83px, lightened SMS blue, cleaned input/dropdown labels and added the dotted matching-count underline.

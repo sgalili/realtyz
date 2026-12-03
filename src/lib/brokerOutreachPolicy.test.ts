@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BROKER_CALL_DELAY_MS, BROKER_DEMO_MAX_SECONDS, canOverrideDemoCall, outreachReply, brokerVoiceIntro, brokerPostInviteContext, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, invitedBrokerDemoCall, shortBrokerDemoCall } from './brokerOutreachPolicy';
+import { BROKER_CALL_DELAY_MS, BROKER_DEMO_MAX_SECONDS, canOverrideDemoCall, outreachReply, brokerVoiceIntro, brokerPostInviteContext, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, invitedBrokerDemoCall, shortBrokerDemoCall, brokerLoginLinkPendingAck, brokerDemoCallQuestion } from './brokerOutreachPolicy';
+import { brokerVoiceChoice } from './brokerVoiceChoice';
 import { brokerReplyContext } from '../../supabase/functions/_shared/brokerOutreachReply';
 describe('broker outreach rules', () => {
   it('defaults an unset broker gender strictly to masculine without inferring from the name',()=>{
@@ -36,7 +37,7 @@ describe('broker outreach rules', () => {
   });
   it.each([{gender:'female',expected:'את רק צריכה'},{gender:'male',expected:'אתה רק צריך'},{gender:null,expected:'אתה רק צריך'}])('tells every invited broker that prepared properties are already waiting: $gender',({gender,expected})=>{
     for(const draftCount of [0,2]){
-      const text=brokerPostInviteText('דנה כהן',gender,draftCount,'https://toraff.co.il/i/token');
+      const text=brokerPostInviteText('דנה כהן',gender,draftCount);
       expect(text).toContain('חסכתי לך את העבודה החוזרת והמייגעת');
       expect(text).toContain('יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו');
       expect(text).toContain(expected);
@@ -44,7 +45,7 @@ describe('broker outreach rules', () => {
     }
   });
   it('removes all niqqud and never teases a forthcoming voice note',()=>{
-    const text=brokerPostInviteText('דנה כהן','female',2,'https://toraff.co.il/invite?token=abc');
+    const text=brokerPostInviteText('דנה כהן','female',2);
     expect(text).not.toMatch(/[\u0591-\u05C7]/);expect(text).not.toContain('מיד מצרפת');expect(text).not.toContain('הודעה קולית קצרה');
     for(const script of [brokerVoiceIntro('דנה','female',2,'',true,true),invitedBrokerDemoCall('דנה','female',2).prompt,shortBrokerDemoCall('דנה','female').prompt])expect(stripHebrewNiqqud(script)).toBe(script);
     const invited=invitedBrokerDemoCall('דנה','female',2);
@@ -56,13 +57,31 @@ describe('broker outreach rules', () => {
     expect(brokerFollowupText('דני',null,'https://toraff.co.il/i/token')).toContain('כדאי שתיכנס');
     expect(brokerFollowupText('דני',null,'https://toraff.co.il/i/token')).toContain('לא תישלח שוב');
   });
-  it('keeps the short link in plain text but removes it from a CTA-button body',()=>{
+  it('keeps the post-consent opening link-free and ends with the gendered link question',()=>{
+    const female=brokerPostInviteText('דנה','female',2);
+    const male=brokerPostInviteText('דני',null,2);
+    expect(female).not.toContain('https://');
+    expect(female.endsWith('האם תרצי שאשלח לך קישור להתחברות?')).toBe(true);
+    expect(male.endsWith('האם תרצה שאשלח לך קישור להתחברות?')).toBe(true);
+    expect(female).not.toContain('הודעה מוקלטת');
     const link='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
-    const plain=brokerPostInviteText('דנה','female',2,link);
-    expect(plain).toContain(`כניסה לחשבון בחינם:\n${link}`);
-    expect(plain).not.toContain('?broker=');
-    expect(brokerPostInviteText('דנה','female',2,link,true,false)).not.toContain('https://');
     expect(brokerFollowupText('דנה','female',link,false)).not.toContain('https://');
+  });
+  it('prepares the personal link without mentioning a recording',()=>{
+    expect(brokerLoginLinkPendingAck('female')).toBe('מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אלייך בעוד רגע.');
+    expect(brokerLoginLinkPendingAck(null)).toBe('מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אליך בעוד רגע.');
+    expect(brokerLoginLinkPendingAck('female')).not.toMatch(/מוקלט|הקלטה|קולית/);
+  });
+  it('puts the gendered demo-call question at the end of the approved voice script',()=>{
+    expect(brokerVoiceIntro('דנה','female',2,'',true,false,true).endsWith('האם תרצי שאתקשר אלייך לשיחת טלפון להדגמה?')).toBe(true);
+    expect(brokerVoiceIntro('דני',null,2,'',true,false,true).endsWith('האם תרצה שאתקשר אליך לשיחת טלפון להדגמה?')).toBe(true);
+    expect(brokerDemoCallQuestion('female')).toContain('אתקשר אלייך');
+  });
+  it('recognizes affirmative and negative login-link replies without treating a question as consent',()=>{
+    expect(brokerVoiceChoice('כן אשמח')).toBe('accept');
+    expect(brokerVoiceChoice('אשמח לקבל קישור להתחברות')).toBe('accept');
+    expect(brokerVoiceChoice('לא מעוניינת בקישור')).toBe('decline');
+    expect(brokerVoiceChoice('מה הקישור עושה?')).toBe('question');
   });
 });
 import { brokerSignedInAck } from './brokerOutreachPolicy';
