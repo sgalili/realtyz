@@ -126,6 +126,7 @@ import { Route as CrmProfileIdRouteImport } from './routes/crm/profile/$id'
 import { Route as MyAdsIdEditRouteImport } from './routes/my-ads/$id/edit'
 import { Route as SharePropertyTokenRouteImport } from './routes/share/property/$token'
 import { Route as SuperAdminBrokerBrokerIdRouteImport } from './routes/super-admin_.broker.$brokerId'
+import { Route as ApiPublicAccountInvitationUnsubscribeRouteImport } from './routes/api/public/account-invitation/unsubscribe'
 import { Route as ApiPublicBrokerOutreachEmailReplyRouteImport } from './routes/api/public/broker-outreach/email-reply'
 import { Route as ApiPublicBrokerOutreachFollowupRouteImport } from './routes/api/public/broker-outreach/followup'
 import { Route as ApiPublicBrokerOutreachRecoveryRouteImport } from './routes/api/public/broker-outreach/recovery'
@@ -725,6 +726,12 @@ const SuperAdminBrokerBrokerIdRoute =
     path: '/super-admin/broker/$brokerId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicAccountInvitationUnsubscribeRoute =
+  ApiPublicAccountInvitationUnsubscribeRouteImport.update({
+    id: '/api/public/account-invitation/unsubscribe',
+    path: '/api/public/account-invitation/unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicBrokerOutreachEmailReplyRoute =
   ApiPublicBrokerOutreachEmailReplyRouteImport.update({
     id: '/api/public/broker-outreach/email-reply',
@@ -913,6 +920,7 @@ export interface FileRoutesByFullPath {
   '/my-ads/$id/edit': typeof MyAdsIdEditRoute
   '/share/property/$token': typeof SharePropertyTokenRoute
   '/super-admin/broker/$brokerId': typeof SuperAdminBrokerBrokerIdRoute
+  '/api/public/account-invitation/unsubscribe': typeof ApiPublicAccountInvitationUnsubscribeRoute
   '/api/public/broker-outreach/email-reply': typeof ApiPublicBrokerOutreachEmailReplyRoute
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
@@ -1044,6 +1052,7 @@ export interface FileRoutesByTo {
   '/my-ads/$id/edit': typeof MyAdsIdEditRoute
   '/share/property/$token': typeof SharePropertyTokenRoute
   '/super-admin/broker/$brokerId': typeof SuperAdminBrokerBrokerIdRoute
+  '/api/public/account-invitation/unsubscribe': typeof ApiPublicAccountInvitationUnsubscribeRoute
   '/api/public/broker-outreach/email-reply': typeof ApiPublicBrokerOutreachEmailReplyRoute
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
@@ -1176,6 +1185,7 @@ export interface FileRoutesById {
   '/my-ads/$id/edit': typeof MyAdsIdEditRoute
   '/share/property/$token': typeof SharePropertyTokenRoute
   '/super-admin_/broker/$brokerId': typeof SuperAdminBrokerBrokerIdRoute
+  '/api/public/account-invitation/unsubscribe': typeof ApiPublicAccountInvitationUnsubscribeRoute
   '/api/public/broker-outreach/email-reply': typeof ApiPublicBrokerOutreachEmailReplyRoute
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
@@ -1309,6 +1319,7 @@ export interface FileRouteTypes {
     | '/my-ads/$id/edit'
     | '/share/property/$token'
     | '/super-admin/broker/$brokerId'
+    | '/api/public/account-invitation/unsubscribe'
     | '/api/public/broker-outreach/email-reply'
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
@@ -1440,6 +1451,7 @@ export interface FileRouteTypes {
     | '/my-ads/$id/edit'
     | '/share/property/$token'
     | '/super-admin/broker/$brokerId'
+    | '/api/public/account-invitation/unsubscribe'
     | '/api/public/broker-outreach/email-reply'
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
@@ -1571,6 +1583,7 @@ export interface FileRouteTypes {
     | '/my-ads/$id/edit'
     | '/share/property/$token'
     | '/super-admin_/broker/$brokerId'
+    | '/api/public/account-invitation/unsubscribe'
     | '/api/public/broker-outreach/email-reply'
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
@@ -1703,6 +1716,7 @@ export interface RootRouteChildren {
   MyAdsIdEditRoute: typeof MyAdsIdEditRoute
   SharePropertyTokenRoute: typeof SharePropertyTokenRoute
   SuperAdminBrokerBrokerIdRoute: typeof SuperAdminBrokerBrokerIdRoute
+  ApiPublicAccountInvitationUnsubscribeRoute: typeof ApiPublicAccountInvitationUnsubscribeRoute
   ApiPublicBrokerOutreachEmailReplyRoute: typeof ApiPublicBrokerOutreachEmailReplyRoute
   ApiPublicBrokerOutreachFollowupRoute: typeof ApiPublicBrokerOutreachFollowupRoute
   ApiPublicBrokerOutreachRecoveryRoute: typeof ApiPublicBrokerOutreachRecoveryRoute
@@ -2538,6 +2552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperAdminBrokerBrokerIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/account-invitation/unsubscribe': {
+      id: '/api/public/account-invitation/unsubscribe'
+      path: '/api/public/account-invitation/unsubscribe'
+      fullPath: '/api/public/account-invitation/unsubscribe'
+      preLoaderRoute: typeof ApiPublicAccountInvitationUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/broker-outreach/email-reply': {
       id: '/api/public/broker-outreach/email-reply'
       path: '/api/public/broker-outreach/email-reply'
@@ -2743,6 +2764,8 @@ const rootRouteChildren: RootRouteChildren = {
   MyAdsIdEditRoute: MyAdsIdEditRoute,
   SharePropertyTokenRoute: SharePropertyTokenRoute,
   SuperAdminBrokerBrokerIdRoute: SuperAdminBrokerBrokerIdRoute,
+  ApiPublicAccountInvitationUnsubscribeRoute:
+    ApiPublicAccountInvitationUnsubscribeRoute,
   ApiPublicBrokerOutreachEmailReplyRoute:
     ApiPublicBrokerOutreachEmailReplyRoute,
   ApiPublicBrokerOutreachFollowupRoute: ApiPublicBrokerOutreachFollowupRoute,
