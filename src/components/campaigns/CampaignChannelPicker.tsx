@@ -5,7 +5,6 @@ import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
 import { FacebookPageSelector } from './FacebookPageSelector';
 import { inventoryToolLocked, showInventoryComingSoon } from '@/lib/inventoryCollection';
-import { WhatsAppSafeUsageGuide } from './WhatsAppSafeUsageGuide';
 
 export const DISTRIBUTION_CHANNELS = [
   { id: 'facebook', label: 'Facebook' },
@@ -38,9 +37,8 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
         </div>
         {channel?.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
         {channel?.id === 'whatsapp' && <p className="text-sm leading-relaxed text-muted-foreground" role="note">
-          קבוצות וסטורי נשלחים דרך חיבור הוואטסאפ האישי שלך ב-Green API, לאחר אישור הסיכון ובקצב מדורג. הודעות רשמיות נשארות בערוץ הרשמי ובתבניות מאושרות.
+          אנשי קשר, קבוצות וסטורי נשלחים מהוואטסאפ האישי שלך, לאחר אישור הסיכון ובקצב מדורג. הודעות רשמיות נשארות בערוץ הרשמי ובתבניות מאושרות.
         </p>}
-        {channel?.id === 'whatsapp' && <WhatsAppSafeUsageGuide />}
       </div>
       {!channel && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {DISTRIBUTION_CHANNELS.map((item) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { personalWaCampaignInput, PERSONAL_WA_LIMITS, personalWaGap, personalWaNextTime } from './personalWhatsAppCampaignPolicy';
+import { personalWaCampaignInput, personalWaContactId, PERSONAL_WA_LIMITS, personalWaGap, personalWaNextTime } from './personalWhatsAppCampaignPolicy';
 const base = { workspace: '00000000-0000-4000-8000-000000000001', batch: '00000000-0000-4000-8000-000000000002', kind: 'group' as const, targets: [{ id: '120363001@g.us', name: 'קבוצה' }], message: 'נכס חדש', acknowledged: true };
 describe('personal WhatsApp launch safeguards', () => {
   it('requires explicit acknowledgement on each launch', () => { expect(personalWaCampaignInput.safeParse({ ...base, acknowledged: false }).success).toBe(false); expect(personalWaCampaignInput.safeParse(base).success).toBe(true); });
@@ -12,4 +12,6 @@ describe('personal WhatsApp launch safeguards', () => {
   it('uses jitter within 120–300 seconds', () => { expect(personalWaGap(0)).toBe(120); expect(personalWaGap(1)).toBe(300); });
   it('reserves a thirty-minute campaign cooldown', () => expect(PERSONAL_WA_LIMITS.campaignGapMinutes).toBe(30));
   it('countdown obeys the persisted account gate after a late send', () => expect(personalWaNextTime('2026-11-29T12:00:00Z', '2026-11-29T12:05:00Z')).toBe('2026-11-29T12:05:00.000Z'));
+  it('accepts Israeli contacts only for the contact kind', () => { expect(personalWaCampaignInput.safeParse({ ...base, kind: 'contact', targets: [{ id: '972501111111@c.us', name: 'פרטי' }] }).success).toBe(true); expect(personalWaCampaignInput.safeParse({ ...base, kind: 'contact' }).success).toBe(false); });
+  it('normalizes Excel phone formats to personal chat ids', () => { expect(personalWaContactId('050-111-1111')).toBe('972501111111@c.us'); expect(personalWaContactId('+972 50 1111111')).toBe('972501111111@c.us'); expect(personalWaContactId('12')).toBeNull(); });
 });

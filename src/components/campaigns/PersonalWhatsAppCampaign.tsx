@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Send, RefreshCw, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2 } from 'lucide-react';
+import { Send, RefreshCw, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { getPersonalWaCampaign, getPersonalWaGroups, launchPersonalWaCampaign, controlPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
-import { PERSONAL_WA_LIMITS } from '@/lib/personalWhatsAppCampaignPolicy';
+import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaContacts, launchPersonalWaCampaign, controlPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
+import { PERSONAL_WA_LIMITS, personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
 import { ScheduledCountdown } from './ScheduledCountdown';
 import { WhatsAppSafeUsageGuide } from './WhatsAppSafeUsageGuide';
 import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
@@ -22,15 +22,43 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [batch, setBatch] = useState<string | null>(null);
+  const [contactSource, setContactSource] = useState<'whatsapp' | 'excel'>('whatsapp');
+  const [excelContacts, setExcelContacts] = useState<{ id: string; name: string }[]>([]);
+  const [filter, setFilter] = useState('');
   const readQueue = useServerFn(getPersonalWaCampaign);
   const readGroups = useServerFn(getPersonalWaGroups);
+  const readContacts = useServerFn(getPersonalWaContacts);
   const launch = useServerFn(launchPersonalWaCampaign);
   const control = useServerFn(controlPersonalWaCampaign);
   const client = useQueryClient();
   const key = ['personal-wa-campaign', workspace];
   const queue = useQuery({ queryKey: key, queryFn: () => readQueue({ data: { workspace } }), refetchInterval: 10000 });
   const personalSetup = usePersonalWhatsAppSetup();
-  const groups = useQuery({ queryKey: ['personal-wa-groups', workspace], queryFn: () => readGroups({ data: { workspace } }), enabled: kind !== 'direct' && personalSetup.data?.stage === 'connected', retry: false, staleTime: 60000 });
+  const connected = personalSetup.data?.stage === 'connected';
+  const groups = useQuery({ queryKey: ['personal-wa-groups', workspace], queryFn: () => readGroups({ data: { workspace } }), enabled: kind === 'group' && connected, retry: false, staleTime: 60000 });
+  const waContacts = useQuery({ queryKey: ['personal-wa-contacts', workspace], queryFn: () => readContacts({ data: { workspace } }), enabled: kind === 'contact' && contactSource === 'whatsapp' && connected, retry: false, staleTime: 60000 });
+  const contactList = contactSource === 'excel' ? excelContacts : (waContacts.data ?? []);
+  const shownContacts = contactList.filter(c => !filter.trim() || c.name.includes(filter.trim()) || c.id.includes(filter.replace(/\D/g, '') || '§')).slice(0, 300);
+  async function loadExcel(file: File) {
+    try {
+      const XLSX = await import('xlsx');
+      const book = XLSX.read(await file.arrayBuffer());
+      const sheet = book.Sheets[book.SheetNames[0] ?? ''];
+      const rows = sheet ? XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false }) : [];
+      const seen = new Map<string, string>();
+      for (const row of rows) {
+        const cells = (Array.isArray(row) ? row : []).map(cell => String(cell ?? '').trim());
+        const phoneIndex = cells.findIndex(cell => personalWaContactId(cell));
+        if (phoneIndex < 0) continue;
+        const id = personalWaContactId(cells[phoneIndex])!;
+        const name = cells.find((cell, i) => i !== phoneIndex && cell && !/^[\d\s+()-]+$/.test(cell)) ?? cells[phoneIndex]!;
+        if (!seen.has(id)) seen.set(id, name.slice(0, 200));
+      }
+      const list = [...seen].map(([id, name]) => ({ id, name }));
+      setExcelContacts(list); setSelected([]); setBatch(null);
+      if (list.length) toast.success(`נטענו ${list.length} אנשי קשר מהקובץ`); else toast.error('לא נמצאו בקובץ מספרי נייד ישראליים');
+    } catch { toast.error('לא ניתן לקרוא את הקובץ. יש להעלות קובץ Excel או CSV'); }
+  }
   const limits = queue.data?.limits ?? [];
   const paused = limits.some(limit => limit.paused);
   const jobs = queue.data?.jobs ?? [];
@@ -44,12 +72,12 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
     finally { setBusy(false); }
   }
   async function submit() {
-    if (!acknowledged || busy || (kind !== 'group' && kind !== 'status')) return;
+    if (!acknowledged || busy || (kind !== 'group' && kind !== 'status' && kind !== 'contact')) return;
     setBusy(true);
     const launchId = batch ?? crypto.randomUUID();
     setBatch(launchId);
     try {
-      const targets = kind === 'status' ? [{ id: 'status', name: 'סטורי' }] : (groups.data ?? []).filter(group => selected.includes(group.id));
+      const targets = kind === 'status' ? [{ id: 'status', name: 'סטורי' }] : (kind === 'contact' ? contactList : (groups.data ?? [])).filter(target => selected.includes(target.id));
       await launch({ data: { workspace, batch: launchId, kind, targets, message, acknowledged: true } });
       setConfirm(null); setBatch(null); setMessage(''); setSelected([]);
       await client.invalidateQueries({ queryKey: key });
@@ -59,16 +87,19 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
   }
   return <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-5">
     <Tabs value={kind} onValueChange={value => { setKind(value); setSelected([]); setBatch(null); }}>
-      <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="direct">הודעות רשמיות</TabsTrigger><TabsTrigger value="group">קבוצות</TabsTrigger><TabsTrigger value="status">סטורי</TabsTrigger></TabsList>
+      <TabsList className="grid w-full grid-cols-4"><TabsTrigger value="direct">הודעות רשמיות</TabsTrigger><TabsTrigger value="contact">אנשי קשר</TabsTrigger><TabsTrigger value="group">קבוצות</TabsTrigger><TabsTrigger value="status">סטורי</TabsTrigger></TabsList>
       <TabsContent value="direct">{direct}</TabsContent>
     </Tabs>
     {kind !== 'direct' && <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <h3 className="text-lg font-semibold text-foreground">הוואטסאפ האישי שלי · Green API</h3>
-        <Button variant="ghost" size="icon" aria-label="רענון החיבור והתור" title="רענון החיבור והתור" onClick={() => { void groups.refetch(); void queue.refetch(); }}><RefreshCw className={groups.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
+        <h3 className="min-w-0 flex-1 text-lg font-semibold text-foreground">הוואטסאפ האישי שלי</h3>
+        <WhatsAppSafeUsageGuide />
+        <Button variant="ghost" size="icon" aria-label="רענון החיבור והתור" title="רענון החיבור והתור" onClick={() => { void personalSetup.refetch(); if (kind === 'group') void groups.refetch(); if (kind === 'contact') void waContacts.refetch(); void queue.refetch(); }}><RefreshCw className={groups.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
       </div>
-      <WhatsAppSafeUsageGuide />
-      {(personalSetup.data?.stage !== 'connected' || groups.isError) && <PersonalWhatsAppSubscriptionCard />}
+      {(!connected || groups.isError) && <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-4">
+        {!connected && <p className="font-semibold text-foreground">כדי לשלוח מהמספר האישי שלך יש לחבר וואטסאפ אישי · 59 ש״ח לחודש. קודם אישור התשלום, ורק אחריו חיבור המספר בקוד או בסריקת QR.</p>}
+        <PersonalWhatsAppSubscriptionCard />
+      </div>}
       {kind === 'status' && <p className="text-sm text-muted-foreground">הסטורי יהיה זמין לכל אנשי הקשר בהתאם להגדרות WhatsApp. נדרשת תמיכה בפרסומי סטורי בחיבור Green API שלך.</p>}
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
       {kind === 'group' && <div className="space-y-2">
@@ -83,10 +114,31 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
           </label>)}
         </div>
       </div>}
-      <label className="block space-y-2"><span className="font-medium text-foreground">{kind === 'status' ? 'תוכן הסטורי' : 'תוכן ההודעה לקבוצות'}</span><Textarea value={message} maxLength={maxLength} onChange={event => { setMessage(event.target.value); setBatch(null); }} className="min-h-40 resize-y text-base" /><span className="block text-sm text-muted-foreground">{message.length}/{maxLength}</span></label>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <WhatsAppSafeUsageGuide />
-        <Button onClick={() => openConfirmation('launch')} disabled={busy || paused || !message.trim() || message.length > maxLength || (kind === 'group' && !selected.length) || queue.isError || queue.isPending} className="gap-2"><Send className="h-4 w-4" />הוספה לתור</Button>
+      {kind === 'contact' && <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant={contactSource === 'whatsapp' ? 'default' : 'outline'} className="gap-2" onClick={() => { setContactSource('whatsapp'); setSelected([]); setBatch(null); }}><Users className="h-4 w-4" />אנשי הקשר בוואטסאפ שלי</Button>
+          <Button type="button" variant={contactSource === 'excel' ? 'default' : 'outline'} className="gap-2" onClick={() => { setContactSource('excel'); setSelected([]); setBatch(null); }}><FileSpreadsheet className="h-4 w-4" />רשימה מקובץ Excel</Button>
+        </div>
+        {contactSource === 'excel' && <label className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground hover:bg-muted">
+          <FileSpreadsheet className="h-6 w-6" /><span className="font-medium text-foreground">{excelContacts.length ? `${excelContacts.length} אנשי קשר נטענו · החלפת קובץ` : 'העלאת קובץ Excel או CSV'}</span><span>עמודה עם מספר נייד, ושם אם יש</span>
+          <input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void loadExcel(file); event.target.value = ''; }} />
+        </label>}
+        {contactSource === 'whatsapp' && connected && waContacts.isPending && <p role="status" className="flex gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />טוען אנשי קשר מהוואטסאפ האישי…</p>}
+        {contactSource === 'whatsapp' && waContacts.isError && <p role="alert" className="text-destructive">אנשי הקשר אינם זמינים כרגע. בדקו שהוואטסאפ האישי מחובר ונסו לרענן.</p>}
+        {contactList.length > 0 && <>
+          <div className="flex items-center gap-2"><input value={filter} onChange={event => setFilter(event.target.value)} placeholder="חיפוש לפי שם או מספר" className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base" /><span className="shrink-0 text-sm text-muted-foreground">{selected.length}/{PERSONAL_WA_LIMITS.batch}</span></div>
+          <div className="max-h-64 overflow-y-auto divide-y divide-border">
+            {shownContacts.map(contact => <label key={contact.id} className="flex min-w-0 items-center gap-3 py-3">
+              <Checkbox checked={selected.includes(contact.id)} disabled={!selected.includes(contact.id) && selected.length >= PERSONAL_WA_LIMITS.batch} onCheckedChange={checked => { setSelected(values => checked === true ? [...values, contact.id] : values.filter(id => id !== contact.id)); setBatch(null); }} />
+              <span className="min-w-0 flex-1 truncate text-foreground">{contact.name}</span><span dir="ltr" className="shrink-0 text-sm text-muted-foreground">{`0${contact.id.slice(3, 5)}-${contact.id.slice(5, -5)}`}</span>
+            </label>)}
+          </div>
+          <p className="text-xs text-muted-foreground">עד {PERSONAL_WA_LIMITS.batch} נמענים בכל שליחה, בקצב מדורג.</p>
+        </>}
+      </div>}
+      <label className="block space-y-2"><span className="font-medium text-foreground">{kind === 'status' ? 'תוכן הסטורי' : kind === 'contact' ? 'תוכן ההודעה לאנשי הקשר' : 'תוכן ההודעה לקבוצות'}</span><Textarea value={message} maxLength={maxLength} onChange={event => { setMessage(event.target.value); setBatch(null); }} className="min-h-40 resize-y text-base" /><span className="block text-sm text-muted-foreground">{message.length}/{maxLength}</span></label>
+      <div className="flex justify-end">
+        <Button onClick={() => openConfirmation('launch')} disabled={busy || paused || !message.trim() || message.length > maxLength || (kind !== 'status' && !selected.length) || !connected || queue.isError || queue.isPending} className="gap-2"><Send className="h-4 w-4" />הוספה לתור</Button>
       </div>
     </>}
     {jobs.length > 0 && <div className="space-y-3 border-t border-border pt-4">
@@ -100,9 +152,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
       <div className="max-h-80 overflow-y-auto divide-y divide-border">{jobs.map(job => <div key={job.id} className="flex min-w-0 items-center gap-3 py-3 text-sm"><span className="min-w-0 flex-1 break-words text-foreground">{job.target}</span><div className="flex shrink-0 items-center gap-1 text-muted-foreground">{job.status === 'completed' ? <><Check className="h-4 w-4 text-success" />התקבל אצל הספק</> : job.status === 'failed' ? <span className="text-destructive">נעצר לבדיקה</span> : job.status === 'cancelled' ? 'בוטל' : job.status === 'processing' ? 'בודק/שולח' : <ScheduledCountdown iso={job.scheduled} />}</div></div>)}</div>
     </div>}
     <Dialog open={confirm !== null} onOpenChange={open => { if (!open && !busy) setConfirm(null); }}>
-      <DialogContent dir="rtl" className="max-h-[85dvh] max-w-xl overflow-y-auto text-right"><DialogHeader className="text-right"><DialogTitle>אישור סיכון למספר הוואטסאפ האישי</DialogTitle><DialogDescription className="text-right">{confirm === 'resume' ? 'חידוש שליחות ממתינות' : kind === 'status' ? 'פרסום סטורי לכל אנשי הקשר בהתאם להגדרות WhatsApp' : `שליחה ל-${selected.length} קבוצות בחיבור האישי שלך`}</DialogDescription></DialogHeader>
+      <DialogContent dir="rtl" className="max-h-[85dvh] max-w-xl overflow-y-auto text-right"><DialogHeader className="text-right"><DialogTitle>אישור סיכון למספר הוואטסאפ האישי</DialogTitle><DialogDescription className="text-right">{confirm === 'resume' ? 'חידוש שליחות ממתינות' : kind === 'status' ? 'פרסום סטורי לכל אנשי הקשר בהתאם להגדרות WhatsApp' : kind === 'contact' ? `שליחה ל-${selected.length} אנשי קשר מהמספר האישי שלך` : `שליחה ל-${selected.length} קבוצות בחיבור האישי שלך`}</DialogDescription></DialogHeader>
         <p className="leading-relaxed text-foreground">אוטומציה בתדירות גבוהה, תוכן חוזר או הודעות לא רצויות דרך מספר אישי המחובר ל-Green API עלולים לגרום להגבלות זמניות או לחסימה קבועה של המספר. המכסות, המרווחים והעצירה האוטומטית אינם מבטיחים הגנה מחסימה.</p>
-        <WhatsAppSafeUsageGuide />
         <label className="flex items-start gap-3 text-foreground"><Checkbox checked={acknowledged} onCheckedChange={value => setAcknowledged(value === true)} /><span>קראתי והבנתי את הסיכון. התוכן רצוי ומותר בקבוצות שנבחרו, ואני מאשר/ת שימוש בחיבור האישי שלי.</span></label>
         <DialogFooter className="flex-row justify-between gap-3"><Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>ביטול</Button><Button disabled={!acknowledged || busy} onClick={() => confirm === 'resume' ? void setControl('resume') : void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{confirm === 'resume' ? 'חידוש' : 'אישור והוספה לתור'}</Button></DialogFooter>
       </DialogContent>

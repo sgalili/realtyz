@@ -32,7 +32,13 @@ export async function personalGreenGroups(connection: PersonalGreenConnection, r
   return contacts.map(record).filter(contact => /^[\d-]+@g\.us$/.test(String(contact['id'] ?? '')))
     .map(contact => ({ id: String(contact['id']), name: String(contact['name'] ?? contact['id']) })).slice(0, 500);
 }
-export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status', target: string, message: string, request: typeof fetch = fetch) {
+export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
+  const contacts = await personalGreenRequest(connection, 'getContacts', undefined, request);
+  if (!Array.isArray(contacts)) throw new PersonalGreenError('contact_list_unavailable');
+  return contacts.map(record).filter(contact => /^972\d{8,9}@c\.us$/.test(String(contact['id'] ?? '')))
+    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']).slice(0, 200) })).slice(0, 2000);
+}
+export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status' | 'contact', target: string, message: string, request: typeof fetch = fetch) {
   await checkPersonalGreen(connection, request);
   if (kind === 'group') {
     const groups = await personalGreenGroups(connection, request);

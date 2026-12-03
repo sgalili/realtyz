@@ -2,12 +2,13 @@ import { z } from 'zod';
 
 export const PERSONAL_WA_LIMITS = { batch: 10, daily: 20, statusDaily: 3, minGapSeconds: 120, maxGapSeconds: 300, campaignGapMinutes: 30 } as const;
 export const personalWaCampaignInput = z.object({
-  workspace: z.string().uuid(), batch: z.string().uuid(), kind: z.enum(['group', 'status']),
+  workspace: z.string().uuid(), batch: z.string().uuid(), kind: z.enum(['group', 'status', 'contact']),
   targets: z.array(z.object({ id: z.string().max(100), name: z.string().max(200) })).min(1).max(PERSONAL_WA_LIMITS.batch),
   message: z.string().trim().min(1).max(4000), acknowledged: z.literal(true),
 }).superRefine((value, context) => {
   if (value.kind === 'status' && (value.targets.length !== 1 || value.targets[0]?.id !== 'status' || value.message.length > 500)) context.addIssue({ code: 'custom', message: 'סטורי מוגבל ל-500 תווים ולפרסום אחד' });
   if (value.kind === 'group' && value.targets.some(target => !/^[\d-]+@g\.us$/.test(target.id))) context.addIssue({ code: 'custom', message: 'יש לבחור קבוצות מחוברות בלבד' });
+  if (value.kind === 'contact' && value.targets.some(target => !/^972\d{8,9}@c\.us$/.test(target.id))) context.addIssue({ code: 'custom', message: 'יש לבחור מספרים ישראליים תקינים בלבד' });
   if (new Set(value.targets.map(target => target.id)).size !== value.targets.length) context.addIssue({ code: 'custom', message: 'אין לבחור קבוצה פעמיים' });
 });
 export type PersonalWaCampaignInput = z.infer<typeof personalWaCampaignInput>;
@@ -16,4 +17,12 @@ export function personalWaGap(random: number) {
 }
 export function personalWaNextTime(scheduled: string, gate: string | null) {
   return new Date(Math.max(Date.parse(scheduled), gate ? Date.parse(gate) : 0)).toISOString();
+}
+/** Israeli phone (any common format) → Green API personal chat id, or null. */
+export function personalWaContactId(raw: unknown): string | null {
+  let d = String(raw ?? '').replace(/\D/g, '');
+  if (d.startsWith('00972')) d = d.slice(2);
+  if (d.startsWith('0')) d = `972${d.slice(1)}`;
+  else if (/^5\d{8}$/.test(d)) d = `972${d}`;
+  return /^972\d{8,9}$/.test(d) ? `${d}@c.us` : null;
 }
