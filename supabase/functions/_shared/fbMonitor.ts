@@ -102,3 +102,19 @@ export function publicReplyDraft(): string {
 export function mayOfferWhatsApp(inboundTurns: number, minTurns = 3): boolean {
   return Math.max(0, inboundTurns) >= Math.max(1, minTurns);
 }
+
+export type GroupScope = "connected" | "append" | "replace";
+
+/** Group ids a rule watches: connected by default, plus extras or extras only. */
+export function monitoredGroupIds(scope: GroupScope | string | null | undefined, connected: string[], extras: string[]): Set<string> {
+  const clean = (xs: string[]) => xs.map((x) => String(x).trim()).filter(Boolean);
+  if (scope === "replace" && clean(extras).length) return new Set(clean(extras));
+  if (scope === "append") return new Set([...clean(connected), ...clean(extras)]);
+  return new Set(clean(connected));
+}
+
+/** Facebook group id from a post URL (".../groups/<id>/..."), or null. */
+export function groupIdFromUrl(url: string | null | undefined): string | null {
+  const m = String(url ?? "").match(/\/groups\/([^/?#]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}

@@ -12,7 +12,7 @@ import { decryptSession } from "../_shared/sessionCrypto.ts";
 import { type InboundDm, persistInboundDm, resolveDmLead } from "../_shared/metaDm.ts";
 import { runRitaForDm } from "../_shared/metaDmRita.ts";
 import { privateReplyConfig } from "../_shared/metaPrivateReply.ts";
-import { evaluateMonitorRule, messengerOpener, publicReplyDraft } from "../_shared/fbMonitor.ts";
+import { evaluateMonitorRule, groupIdFromUrl, messengerOpener, monitoredGroupIds, publicReplyDraft } from "../_shared/fbMonitor.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -123,6 +123,8 @@ Deno.serve(async (req) => {
     // comments_result
     const cfg = await privateReplyConfig(admin, ws);
     const { data: monitorRules } = await admin.from("fb_monitor_rules").select("*").eq("workspace_owner_id", ws).eq("enabled", true).limit(50);
+    const { data: connectedRows } = await admin.from("fb_user_groups").select("group_id").eq("workspace_owner_id", ws).eq("is_selected", true).eq("is_blocked", false).limit(1000);
+    const connectedIds = (connectedRows ?? []).map((g: any) => String(g.group_id));
     let captured = 0;
     for (const p of Array.isArray(body.posts) ? body.posts : []) {
       const comments: any[] = Array.isArray(p?.comments) ? p.comments : [];
@@ -145,7 +147,10 @@ Deno.serve(async (req) => {
           captured++;
           await admin.from("messages").insert({ lead_id: leadId, content: text, direction: "inbound", sender_type: "voter", channel: "messenger", platform: "facebook", metadata: { source: "facebook_group_comment", comment_id: commentId, post_url: p?.post_url ?? null } } as any);
         }
+        const postGroup = groupIdFromUrl(p?.post_url ?? p?.group_url);
         for (const rule of monitorRules ?? []) {
+          // Only comments from the rule's groups (connected by default).
+          if (postGroup && !monitoredGroupIds(rule.group_scope, connectedIds, rule.extra_group_ids ?? []).has(postGroup)) continue;
           const d = evaluateMonitorRule(rule, text);
           if (!d.matched) continue;
           await admin.from("fb_monitor_matches").insert({

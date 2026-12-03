@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { FbMonitorGroupsPicker } from './FbMonitorGroupsPicker';
 import { Trash2, Copy, ExternalLink } from 'lucide-react';
 
 const split = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
@@ -102,6 +103,7 @@ export function FbKeywordMonitor() {
                   <Button size="icon" variant="ghost" onClick={() => remove.mutate(r.id)} aria-label="מחיקת כלל"><Trash2 className="h-4 w-4" /></Button>
                 </div>
               </div>
+              <FbMonitorGroupsPicker ruleId={r.id} scope={r.group_scope as 'connected' | 'append' | 'replace'} extraIds={r.extra_group_ids ?? []} onSaved={refresh} />
               <div className="flex flex-wrap gap-4 text-sm">
                 <label className="flex items-center gap-2"><Switch checked={r.auto_messenger} onCheckedChange={(v) => update.mutate({ id: r.id, patch: { auto_messenger: v } })} />ריטה שולחת הודעה פרטית ראשונה אוטומטית</label>
                 <label className="flex items-center gap-2"><Switch checked={r.allow_public_reply} onCheckedChange={(v) => update.mutate({ id: r.id, patch: { allow_public_reply: v } })} />לאפשר תגובה ציבורית מועילה</label>

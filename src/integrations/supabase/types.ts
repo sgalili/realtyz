@@ -5858,6 +5858,8 @@ export type Database = {
           deal_type: string
           enabled: boolean
           exclude_keywords: string[]
+          extra_group_ids: string[]
+          group_scope: string
           id: string
           keywords: string[]
           name: string
@@ -5876,6 +5878,8 @@ export type Database = {
           deal_type?: string
           enabled?: boolean
           exclude_keywords?: string[]
+          extra_group_ids?: string[]
+          group_scope?: string
           id?: string
           keywords?: string[]
           name?: string
@@ -5893,6 +5897,8 @@ export type Database = {
           deal_type?: string
           enabled?: boolean
           exclude_keywords?: string[]
+          extra_group_ids?: string[]
+          group_scope?: string
           id?: string
           keywords?: string[]
           name?: string

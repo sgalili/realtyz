@@ -50,7 +50,7 @@ export function coldInvitationBody(gender: unknown, roles: readonly string[] = [
   const invitation = gender === 'female' ? 'את מוזמנת' : gender === 'male' ? 'אתה מוזמן' : 'אפשר';
   return `היי {brokerName},
 
-TORAFF, לוח טורף, מחבר ${audience} לרשת שותפים ולריטה AI, לשיווק נדל״ן מבוסס הצלחה, ללא דמי מנוי או התחייבות.
+TORAFF, לוח טוראף, מחבר ${audience} לרשת שותפים ולריטה AI, לשיווק נדל״ן מבוסס הצלחה, ללא דמי מנוי או התחייבות.
 
 חסכנו את העבודה הסיזיפית: הכנו חשבון והזנו נכסים או פרויקטים לעמוד טיוטה לבדיקה. שום נכס לא מתפרסם ללא אישור. לאחר כניסה לחשבון האישי אפשר לתקן פרטים, לקבוע עמלות ותגמולים ולפרסם בחינם.
 
@@ -61,7 +61,7 @@ ${invitation} לצפות במרחב ההדגמה המותאם לך:
 
 בכל שאלה אני כאן,
 שי גלילי
-לוח טורף`;
+לוח טוראף`;
 }
 export const BROKER_TEMPLATE_BODY = coldInvitationBody(null);
 
@@ -72,7 +72,7 @@ export const brokerTemplateFor = (gender: unknown, roles: readonly string[] = []
 
 /** Retire only the former warm-contact default; retain deliberate custom edits. */
 export const invitationTextFor = (saved: string | undefined, gender: unknown, roles: readonly string[] = []) =>
-  saved && !/בהמשך לשיחת(?:נו|ינו)|TORAFF, לוח טורף|קוד אימות במספר הכניסה/.test(saved) ? saved : brokerTemplateFor(gender, roles);
+  saved && !/בהמשך לשיחת(?:נו|ינו)|TORAFF, לוח טו?ראף|TORAFF, לוח טורף|קוד אימות במספר הכניסה/.test(saved) ? saved : brokerTemplateFor(gender, roles);
 
 /** A broker's saved WhatsApp is never replaced by the unrelated login phone. */
 export function invitationTargetPhone(whatsapp: string | null, contact: string | null, login: string | null, useWhatsApp: boolean) {

@@ -28,3 +28,16 @@ describe("fb monitoring", () => {
     expect(messengerOpener("דן", null)).toContain("מחפש ");
   });
 });
+
+import { monitoredGroupIds, groupIdFromUrl } from "../../supabase/functions/_shared/fbMonitor";
+describe("fb monitoring group scope", () => {
+  it("defaults to connected groups, appends or replaces with extras", () => {
+    expect([...monitoredGroupIds("connected", ["a", "b"], ["c"])]).toEqual(["a", "b"]);
+    expect([...monitoredGroupIds("append", ["a"], ["c", "d"])]).toEqual(["a", "c", "d"]);
+    expect([...monitoredGroupIds("replace", ["a"], ["c"])]).toEqual(["c"]);
+    expect([...monitoredGroupIds("replace", ["a"], [])]).toEqual(["a"]);
+  });
+  it("reads the group id from a post link", () => {
+    expect(groupIdFromUrl("https://www.facebook.com/groups/12345/posts/9")).toBe("12345");
+  });
+});

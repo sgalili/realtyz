@@ -2661,6 +2661,13 @@
       "when": 1796267867534,
       "tag": "0379_fb_monitor_rules_matches",
       "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1796268254028,
+      "tag": "0380_fb_monitor_group_scope",
+      "breakpoints": true
     }
   ]
 }
