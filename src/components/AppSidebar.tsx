@@ -92,6 +92,14 @@ const MY_ADS_ITEM: NavItem = {
   badgeClass: 'bg-primary/10 text-primary ring-primary/20',
 };
 
+const MY_CLIENTS_ITEM: NavItem = {
+  title: 'הלקוחות שלי',
+  url: '/lead-crm',
+  icon: ClientsIcon,
+  iconColor: '!text-[hsl(var(--nav-contacts))]',
+  badgeClass: 'bg-sky-50 text-sky-700 ring-sky-200',
+};
+
 /**
  * Each destination owns a unique semantic icon token independent of text inheritance.
  */
@@ -261,14 +269,14 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
       const projects = NAV_ITEMS.find((i) => i.url === '/developers');
       return projects ? [{ ...projects, title: 'הפרויקטים שלנו', url: '/developer-dashboard' }, ...base] : base;
     }
-    const availableItems = [...NAV_ITEMS, MY_ADS_ITEM];
+    const availableItems = [...NAV_ITEMS, MY_ADS_ITEM, ...(brokersOnly ? [MY_CLIENTS_ITEM] : [])];
     return BROKER_NAV_PATHS
       .map((path) => availableItems.find((item) => item.url === path))
       .filter((item): item is NavItem => {
         if (!item) return false;
         return true;
       });
-  }, [audience, features, access.projects, access.properties, affiliateOnlyNav, roles, isPropertyOwnerOnly, isPropertySeekerOnly, isDeveloper, isSuperAdmin, roleLoading, roleError, identity.label, isPartnerMode]);
+  }, [audience, features, access.projects, access.properties, affiliateOnlyNav, roles, isPropertyOwnerOnly, isPropertySeekerOnly, isDeveloper, isSuperAdmin, roleLoading, roleError, identity.label, isPartnerMode, brokersOnly]);
   // Brokers-only SaaS hides partner/affiliate and referral-reward screens (code and data stay intact).
   const navItems = useMemo(() => {
     const filtered = brokersOnly ? allNavItems.filter(i => (!demo || i.url !== '/referral') && (!['/affiliate-network', '/partner/chats', '/partner/contacts', '/sharing-pool', '/posts'].includes(i.url) || (i.url === '/posts' && !PARTNER_NAV_ITEMS.includes(i)))) : allNavItems;
@@ -355,7 +363,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
               className="cursor-pointer px-3 py-3 transition-colors hover:bg-slate-50"
             >
               {/* Settings + Tutorial + broker/partner toggle share one row. */}
-              <div className={cn("mb-2 grid w-full items-stretch gap-1", identity.canSwitch && !brokersOnly ? "grid-cols-[1fr_1fr_1.8fr]" : "grid-cols-2")} dir="rtl" onClick={(e) => e.stopPropagation()}>
+              {!brokersOnly && <div className={cn("mb-2 grid w-full items-stretch gap-1", identity.canSwitch ? "grid-cols-[1fr_1fr_1.8fr]" : "grid-cols-2")} dir="rtl" onClick={(e) => e.stopPropagation()}>
                 {/* Settings shortcut: opens /profile and closes the sidebar.
                     Hidden in Rita's marketing workspace. */}
                 {(
@@ -387,8 +395,8 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                   <HelpCircle className="h-4 w-4 text-[hsl(var(--nav-help))]" />הדרכה
                 </Button>
 
-                {identity.canSwitch && !brokersOnly && <AppModeSwitcher keepSidebarOpen className="w-full min-w-0 [&>button]:h-[31px] [&>button]:min-w-0 [&>button]:flex-1 [&>button]:px-0.5 [&>button]:!text-sm" />}
-              </div>
+                {identity.canSwitch && <AppModeSwitcher keepSidebarOpen className="w-full min-w-0 [&>button]:h-[31px] [&>button]:min-w-0 [&>button]:flex-1 [&>button]:px-0.5 [&>button]:!text-sm" />}
+              </div>}
               <div onClick={(e) => e.stopPropagation()}>
                 <WorkspaceSwitcher />
               </div>

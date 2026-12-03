@@ -2,6 +2,7 @@
 export const BROKER_MENU_ORDER = [
   '/',
   '/properties',
+  '/lead-crm',
   '/my-ads',
   '/command-center',
   '/signatures',

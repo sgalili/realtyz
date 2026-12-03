@@ -1,5 +1,10 @@
 # Roadmap
 
+## Broker sidebar top controls and clients destination December 3
+- [x] Kept Credits in one broker-only top row with a conditional red incoming-leads badge and bare Settings/Help icons; full-marketplace controls remain unchanged.
+- [x] Added הלקוחות שלי to /lead-crm directly below הנכסים שלי in broker navigation.
+- [x] All 7 focused navigation/sidebar tests passed and the preview build is clean. Signed-in 417px verification confirmed the positive badge, transparent hover/pressed icons, exact menu position and /lead-crm destination with no browser errors; zero-count hiding is covered by tests. No publishing.
+
 ## Client actions, matching cancellation and Leads controls December 3
 - [x] Centered five uniform 48px client actions and Rita's stateful avatar in the card's top row; the shared Rita settings modal opens without a bar switch or robot.
 - [x] Added the buyer-match summary below the description and smooth scrolling to the property-matching section.

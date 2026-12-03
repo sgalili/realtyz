@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SidebarWalletIndicator } from './SidebarWalletIndicator';
+import { APP_TOUR_EVENT } from '@/lib/appWalkthrough';
 
-const mocks = vi.hoisted(() => ({ navigate: vi.fn(), mobile: vi.fn(), desktop: vi.fn(), count: 0, admin: false }));
+const mocks = vi.hoisted(() => ({ navigate: vi.fn(), mobile: vi.fn(), desktop: vi.fn(), count: 0, admin: false, brokersOnly: false }));
 vi.mock('@/lib/router-compat', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mocks.count }) }));
 vi.mock('@/hooks/useSubscription', () => ({ useCreditWallet: () => ({ data: { balance: 200 }, isLoading: false }) }));
@@ -11,10 +12,11 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'test' } }) })
 vi.mock('@/hooks/useUserRole', () => ({ useUserRole: () => ({ isTeamMember: true, isSuperAdmin: mocks.admin, loading: false }) }));
 vi.mock('@/components/admin/SuperAdminLeadAlert', () => ({ SuperAdminLeadAlert: ({ onNavigate }: { onNavigate: () => void }) => <button type="button" aria-label="סופר אדמין" onClick={onNavigate} /> }));
 vi.mock('@/hooks/useAppMode', () => ({ useAppMode: () => ({ isPartnerMode: false }) }));
+vi.mock('@/hooks/usePlatformMode', () => ({ useBrokersOnly: () => mocks.brokersOnly }));
 vi.mock('@/components/ui/sidebar', () => ({ useSidebar: () => ({ setOpen: mocks.desktop, setOpenMobile: mocks.mobile }) }));
 
 describe('sidebar wallet and incoming-lead counter', () => {
-  beforeEach(() => { mocks.count = 0; mocks.admin = false; vi.clearAllMocks(); });
+  beforeEach(() => { mocks.count = 0; mocks.admin = false; mocks.brokersOnly = false; vi.clearAllMocks(); });
   it('shows credits, keeps the counter visible at zero and closes drawer on wallet navigation', () => {
     render(<SidebarWalletIndicator />);
     expect(screen.getByText('800')).toBeInTheDocument();
@@ -43,5 +45,28 @@ describe('sidebar wallet and incoming-lead counter', () => {
     mocks.admin = true;
     render(<SidebarWalletIndicator />);
     expect(screen.queryByRole('button', { name: 'סופר אדמין' })).toBeNull();
+  });
+  it('hides the broker lead badge at zero and keeps settings and help actions available', () => {
+    mocks.brokersOnly = true;
+    const dispatch = vi.spyOn(window, 'dispatchEvent');
+    render(<SidebarWalletIndicator />);
+    expect(screen.queryByLabelText('מספר לידים שהתקבלו')).toBeNull();
+    expect(screen.queryByText('לידים')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'הגדרות' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/profile');
+    fireEvent.click(screen.getByRole('button', { name: 'הדרכה' }));
+    expect(dispatch.mock.calls.some(([event]) => event.type === APP_TOUR_EVENT)).toBe(true);
+    expect(mocks.mobile).toHaveBeenCalledWith(false);
+    expect(mocks.desktop).toHaveBeenCalledWith(false);
+  });
+  it('opens incoming leads from the broker badge only when a positive count exists', () => {
+    mocks.brokersOnly = true;
+    mocks.count = 4;
+    render(<SidebarWalletIndicator />);
+    expect(screen.queryByText('לידים')).toBeNull();
+    expect(screen.getByLabelText('מספר לידים שהתקבלו')).toHaveTextContent('4');
+    fireEvent.click(screen.getByRole('button', { name: 'לידים שהתקבלו: 4' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/lead-crm');
+    expect(mocks.mobile).toHaveBeenCalledWith(false);
   });
 });

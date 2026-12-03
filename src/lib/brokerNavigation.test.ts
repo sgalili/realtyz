@@ -6,6 +6,7 @@ describe('broker sidebar navigation', () => {
     expect(BROKER_MENU_ORDER).toEqual([
       '/',
       '/properties',
+      '/lead-crm',
       '/my-ads',
       '/command-center',
       '/signatures',
