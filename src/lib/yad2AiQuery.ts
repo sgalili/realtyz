@@ -9,6 +9,7 @@ const money = (value: number) => `${Math.round(value).toLocaleString('en-US')} â
 
 /** A short Hebrew prompt for Yad2's native free-text AI search, without contact details or CRM notes. */
 export function buildYad2AiQuery(criteria: Record<string, unknown>, originalText = ''): string {
+  if (!Object.keys(criteria).length && originalText.trim()) return originalText.trim().slice(0, 1200);
   const parts: string[] = [];
   const city = text(criteria['city'] ?? (Array.isArray(criteria['cities']) ? criteria['cities'][0] : ''));
   const area = text(criteria['neighborhood'] ?? criteria['preferred_area']);

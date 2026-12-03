@@ -8,7 +8,6 @@ import { normalizeImageUrls } from '@/lib/imageHealth';
 import type { PropertySource } from '@/components/properties/SourceBadge';
 import { sanitizeSqm } from '@/lib/propertyMeasures';
 import { TERMINAL_LISTING_STATUSES } from '@/lib/publicationSettings';
-import { buildYad2AiQuery } from '@/lib/yad2AiQuery';
 
 
 export type UnifiedResult = {

@@ -14,8 +14,9 @@ describe('ranked automatic buyer matching',() => {
     expect(buyerPropertyMatches({requirements:['אחסון סירה']},property)).toBe(true);
     expect(buyerPropertyMatches({move_in_date:'2027-01-01'},property)).toBe(true);
   });
-  it('still rejects a missing core price',() => {
+  it('still rejects a missing core price but not an unstructured property type',() => {
     expect(buyerPropertyMatches({budget_max:3000000},{...property,price:null})).toBe(false);
+    expect(buyerPropertyMatches({property_type:'apartment'},{...property,property_type:''})).toBe(true);
   });
   it('supports multiple areas without treating a listing in another city as a match',() => {
     expect(buyerPropertyMatches({cities:['הרצליה','רעננה']},property)).toBe(true);

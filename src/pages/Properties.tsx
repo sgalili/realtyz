@@ -1,7 +1,7 @@
 import { useServerFn } from '@tanstack/react-start';
 import { interpretPropertySearch } from '@/lib/propertySearchInterpretation.functions';
 import { buildYad2AiQuery } from '@/lib/yad2AiQuery';
-import { buyerPropertyMatches, normalizeBuyerProperty } from '@/lib/buyerMatching';
+import { buyerPropertyScore, normalizeBuyerProperty } from '@/lib/buyerMatching';
 import { Yad2MoreButton } from '@/components/properties/Yad2MoreButton';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { missingListingDetails, listingPublicationState, PUBLICATION_STATE_LABELS } from '@/lib/listingCompleteness';
@@ -456,7 +456,10 @@ export default function Properties() {
           : rows;
         if (interpreted) {
           const criteria = {...interpreted,...(effectiveCity ? {city:effectiveCity} : {}),...(effectiveMaxPrice != null ? {budget_max:effectiveMaxPrice} : {}),...(effectiveMinPrice != null ? {budget_min:effectiveMinPrice} : {}),...(effectiveRooms != null ? {rooms_min:effectiveRooms} : {}),...(effectiveListing !== 'all' ? {deal_type:effectiveListing} : {})};
-          return out.filter(row => buyerPropertyMatches(criteria,normalizeBuyerProperty({...row.raw,title:row.title,city:row.city,neighborhood:row.neighborhood,address:row.address,price:row.price,rooms:row.rooms,sqm:row.size_sqm,property_type:row.property_type,deal_type:row.listing_type,description:row.description},row.source)));
+          return out.map((row,index) => ({row,index,match:buyerPropertyScore(criteria,normalizeBuyerProperty({...row.raw,title:row.title,city:row.city,neighborhood:row.neighborhood,address:row.address,price:row.price,rooms:row.rooms,sqm:row.size_sqm,property_type:row.property_type,deal_type:row.listing_type,description:row.description},row.source))}))
+            .filter(item => item.match.matches)
+            .sort((a,b) => Number(b.match.exact) - Number(a.match.exact) || b.match.score - a.match.score || a.index - b.index)
+            .map(item => item.row);
         }
         if (wantedAmenities.length) {
           const strict = out.filter((r) =>

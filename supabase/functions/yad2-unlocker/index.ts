@@ -1626,12 +1626,13 @@ async function revealAgencyPhone(pageUrl: string): Promise<string | null> {
 // the gw.yad2.co.il JSON calls FROM INSIDE that page. Same-origin XHR with
 // genuine cookies is the highest-fidelity way to read the feed.
 
-type BrowserHarvest = { html: string | null; feeds: Array<{ url: string; body: string }> };
+type BrowserHarvest = { html: string | null; feeds: Array<{ url: string; body: string }>; ai_submitted?: boolean; ai_url?: string };
 
 async function scrapingBrowserHarvest(
   pageUrl: string,
   feedUrls: string[],
   needFeeds: (html: string) => boolean = () => true,
+  aiQuery?: string,
 ): Promise<BrowserHarvest> {
   if (!BD_WS) throw new Error("BRIGHTDATA_WS_ENDPOINT is not configured");
   if(providerRateLimit)throw providerRateLimit;
@@ -1650,6 +1651,45 @@ async function scrapingBrowserHarvest(
     if(navigation?.status()===429){console.warn('[bright-data-429]',JSON.stringify({transport:'browser_api',url:pageUrl,retry_after:navigation.headers()['retry-after']??null}));providerRateLimit=new ProviderRateLimitError(retryAfterMs(navigation.headers()['retry-after']??null));throw providerRateLimit;}
     if (navigation?.status() >= 400) logProviderFailure({ operation: 'browser_navigation', url: pageUrl, status: navigation.status(), payload: await navigation.text().catch(() => ''), elapsedMs: 0 });
     if (/captcha|bot manager|access denied/i.test(await page.title())) throw new Error("Yad2 requires browser verification; manual entry remains available");
+    let aiSubmitted = false;
+    if (aiQuery) {
+      const controlSummary = await page.evaluate(() => ({
+        aiEnabled: document.documentElement.innerHTML.includes('"isAiSearchEnabled":true') ? true : document.documentElement.innerHTML.includes('"isAiSearchEnabled":false') ? false : null,
+        inputs: (Array.from(document.querySelectorAll('textarea,input')) as HTMLInputElement[]).map((el) => ({ placeholder: el.placeholder, aria: el.getAttribute('aria-label'), name: el.name, id: el.id })).slice(0, 10),
+      })).catch(() => ({ aiEnabled: null, inputs: [] }));
+      console.log(`[yad2-unlocker] native AI controls ${JSON.stringify(controlSummary).slice(0, 5000)}`);
+      const aiOpened = controlSummary.aiEnabled === false ? false : await page.evaluate(() => {
+        const controls = Array.from(document.querySelectorAll('button,a,[role="button"],div,span')) as HTMLElement[];
+        const trigger = controls.find((el) => el.children.length <= 2 && /חיפוש\s*AI|חדש!?\s*חיפוש|חיפוש חופשי/i.test(`${el.innerText} ${el.getAttribute('aria-label') ?? ''}`));
+        const target = trigger?.closest('button,a,[role="button"]') ?? trigger;
+        if (!target) return false;
+        target.click();
+        return true;
+      }).catch(() => false);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const typed = await page.evaluate((query: string) => {
+        const visible = (el: HTMLElement) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+        const candidates = Array.from(document.querySelectorAll('textarea,input[type="text"],input:not([type])')) as HTMLInputElement[];
+        const aiLabel = (el: HTMLInputElement) => `${el.placeholder} ${el.getAttribute('aria-label') ?? ''} ${el.name} ${el.id}`;
+        const input = candidates.find((el) => visible(el) && /AI|חופשי|מה לחפש|איזה נכס|תארו|תיאור החיפוש/i.test(aiLabel(el)))
+          ?? (aiOpened ? candidates.find((el) => visible(el) && el.tagName === 'TEXTAREA') ?? candidates.find(visible) : undefined);
+        if (!input) return false;
+        const prototype = input.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, query);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        input.focus();
+        return true;
+      }, aiQuery).catch(() => false);
+      if (typed) {
+        const navigation = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 12_000 }).catch(() => null);
+        await page.keyboard.press('Enter');
+        await navigation;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        aiSubmitted = true;
+      }
+      console.log(`[yad2-unlocker] native AI search opened=${aiOpened} submitted=${aiSubmitted} url=${page.url()}`);
+    }
     await page
       .waitForSelector('a[href*="/item/"], [data-testid="feed-item"], article', { timeout: 10_000 })
       .catch(() => {});
@@ -1714,6 +1754,7 @@ async function scrapingBrowserHarvest(
         }
       }
     }
+    const finalPageUrl = page.url();
     await page.close().catch(() => {});
     if (html && bdTrace.length < 20) {
       bdTrace.push({
@@ -1725,7 +1766,7 @@ async function scrapingBrowserHarvest(
         attempt: 1,
       });
     }
-    return { html: html || null, feeds };
+    return { html: html || null, feeds, ai_submitted: aiSubmitted, ai_url: aiQuery ? finalPageUrl : undefined };
   } catch (error) {
     logProviderFailure({ operation: 'browser', url: pageUrl, error, elapsedMs: 0 });
     throw error;
@@ -2023,7 +2064,7 @@ async function saveMarketListing(admin: any, row: Scraped & Record<string, any>)
         | string
         | null,
     photos: Array.isArray(row.photos) ? row.photos.slice(0, 40) : [],
-    attributes: row.attributes ?? {},
+    attributes: { ...(row.attributes ?? {}), ...(row.available_from ? { available_from: row.available_from } : {}) },
     raw: {
       publisher: row.publisher ?? {},
       short_description: row.short_description ?? null,
@@ -2076,16 +2117,22 @@ async function readMarketPool(
     const dealIn = String(body?.listing_type ?? body?.deal_type ?? "").toLowerCase();
     if (dealIn === "rent" || dealIn === "sale") q = q.eq("deal_type", dealIn);
     const hood = String(body?.neighborhood ?? "").trim();
-    if (hood) q = q.ilike("neighborhood", `%${hood}%`);
+    const areas = hood.split(/\s*(?:\/|,|;|\|| או )\s*/).map((v) => v.replace(/[,()*%\\:"']/g, " ").trim()).filter(Boolean);
+    if (areas.length) q = q.or(areas.map((area) => `neighborhood.ilike.%${area}%`).join(","));
     const rooms = Number(body?.rooms);
-    if (Number.isFinite(rooms) && rooms > 0) q = q.eq("rooms", rooms);
+    const roomsMin = Number(body?.rooms_min), roomsMax = Number(body?.rooms_max);
+    if (Number.isFinite(roomsMin) && roomsMin > 0) q = q.gte("rooms", roomsMin);
+    else if (Number.isFinite(rooms) && rooms > 0) q = q.gte("rooms", rooms);
+    if (Number.isFinite(roomsMax) && roomsMax > 0) q = q.lte("rooms", roomsMax);
     const minP = Number(body?.min_price);
     if (Number.isFinite(minP) && minP > 0) q = q.gte("price", minP);
     const maxP = Number(body?.max_price);
     if (Number.isFinite(maxP) && maxP > 0) q = q.lte("price", maxP);
     // Strip PostgREST filter syntax so free text can never alter the filter expression.
-    const text = String(body?.query ?? body?.q ?? "").replace(/[,()*%\\:"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
-    if (text) q = q.or(`title.ilike.%${text}%,address.ilike.%${text}%,description.ilike.%${text}%`);
+    const text = String(body?.fallback_query ?? (body?.ai_search ? "" : body?.query ?? body?.q) ?? "").replace(/[,()*%\\:"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+    for (const token of text.split(" ").filter((part) => part.length >= 2).slice(0, 6)) {
+      q = q.or(`title.ilike.%${token}%,address.ilike.%${token}%,neighborhood.ilike.%${token}%,description.ilike.%${token}%`);
+    }
     q = q.order("published_at", { ascending: false, nullsFirst: false });
   }
 
@@ -2116,6 +2163,8 @@ async function readMarketPool(
     property_type: r.property_type,
     published_at: r.published_at,
     updated_at_source: r.updated_at_source,
+    available_from: (r.raw ?? {}).available_from ?? (r.attributes ?? {}).available_from ?? null,
+    raw: r.raw ?? {},
     price_history: (r.raw ?? {}).price_history ?? [],
     furniture_details: (r.raw ?? {}).furniture_details ?? {},
     additional_details: (r.raw ?? {}).additional_details ?? {},
@@ -2180,6 +2229,7 @@ Deno.serve(async (req) => {
     //      HTML fallback receive correct filters.
     const rawUrl: string = String(body?.url ?? "").trim();
     const freeText: string = String(body?.query ?? body?.q ?? "").trim();
+    const structuredText: string = String(body?.fallback_query ?? (body?.ai_search || body?.buyer_search_job_id ? "" : freeText)).trim();
     const dealTypeIn = String(body?.listing_type ?? body?.deal_type ?? "").toLowerCase();
     const dealSeg: "forsale" | "rent" = dealTypeIn === "rent" ? "rent" : "forsale";
 
@@ -2224,9 +2274,9 @@ Deno.serve(async (req) => {
       const kwParts: string[] = [];
       const hood = clean(String(body?.neighborhood ?? ""));
       if (hood) kwParts.push(hood);
-      if (freeText) {
-        // Drop the city name from the text when we already filter by city code.
-        const withoutCity = cfg && cityRaw ? freeText.split(cityRaw).join(" ") : freeText;
+      if (structuredText) {
+        // Drop the city name from the structured fallback text when we already filter by city code.
+        const withoutCity = cfg && cityRaw ? structuredText.split(cityRaw).join(" ") : structuredText;
         const kw = stripForYad2Text(withoutCity);
         if (kw) kwParts.push(kw);
       }
@@ -2410,7 +2460,8 @@ Deno.serve(async (req) => {
       poolMode = Boolean(run?.id) && run?.status === "running";
       if (!poolMode) console.warn("[yad2-unlocker] scrape_token rejected — serving from pool");
     }
-    if (!poolMode && !isItemUrl && !adminDiscovery && !buyerLive) {
+    const nativeAiSearch = !isItemUrl && Boolean(freeText) && (buyerLive || (previewOnly && body?.ai_search === true));
+    if (!poolMode && !isItemUrl && !adminDiscovery && !buyerLive && !nativeAiSearch) {
       const pooled = await readMarketPool(admin, body, limit, inputUrl);
       await recordCacheHit('yad2_search', 'pool', inputUrl);
       console.log(`[yad2-unlocker] pool mode → ${pooled.length} row(s), no external call`);
@@ -2446,7 +2497,7 @@ Deno.serve(async (req) => {
         mode = "html";
         console.log(`[yad2-unlocker] Web Unlocker HTML: ${pageUrl}`);
         try {
-          const html = await unlock(pageUrl, { maxAttempts: 2 });
+          const html = await unlock(pageUrl, { maxAttempts: previewOnly || buyerLive ? 1 : 2 });
           const item = isItemUrl ? parseItem(html, pageUrl) : null;
           out = isItemUrl ? (item ? [item] : []) : parseSearch(html, pageUrl, limit);
           diagnostics.push({ endpoint: pageUrl, kind: "html", status: out.length ? "ok" : "empty", count: out.length });
@@ -2477,7 +2528,7 @@ Deno.serve(async (req) => {
           for (const gw of candidates) {
             try {
               console.log(`[yad2-unlocker] JSON search ${gw}`);
-              const raw = await unlock(gw, { accept: "application/json", maxAttempts: 2 });
+              const raw = await unlock(gw, { accept: "application/json", maxAttempts: previewOnly || buyerLive ? 1 : 2 });
               const parsed = parseSearchJson(raw, pageUrl, limit);
               if (parsed.length) {
                 out = parsed; jsonSource = gw; mode = "json";
@@ -2581,8 +2632,27 @@ Deno.serve(async (req) => {
       : Math.min(2, Math.max(1, Number(body?.pages) || Math.ceil(limit / 30)));
     const seenKeys = new Set<string>();
     let pagesScanned = 0;
+    let aiSubmitted = false;
+    let aiResultCount = 0;
+    if (nativeAiSearch && BD_WS && timeLeft() >= 50_000) {
+      const aiUrl = `https://www.yad2.co.il/realestate/${dealSeg}`;
+      try {
+        const harvest = await withDeadline(scrapingBrowserHarvest(aiUrl, [], () => false, freeText), hopTimeoutMs(), 'Yad2 native AI search');
+        aiSubmitted = harvest.ai_submitted === true;
+        const aiRows = aiSubmitted && harvest.html ? parseSearch(harvest.html, harvest.ai_url ?? aiUrl, limit) : [];
+        aiResultCount = aiRows.length;
+        diagnostics.push({ endpoint: `[browser-ai] ${harvest.ai_url ?? aiUrl}`, kind: 'html', status: aiRows.length ? 'ok' : 'empty', count: aiRows.length, ...(aiSubmitted ? {} : { error: 'AI search controls were not found' }) });
+        if (aiRows.length) {
+          rows = aiRows;
+          mode = 'browser';
+          pagesScanned = 1;
+        }
+      } catch (error) {
+        diagnostics.push({ endpoint: `[browser-ai] ${aiUrl}`, kind: 'html', status: 'error', error: String((error as Error)?.message ?? error).slice(0, 400) });
+      }
+    }
 
-    for (let p = startPage; p < startPage + maxPages; p++) {
+    if (!rows.length) for (let p = startPage; p < startPage + maxPages; p++) {
       // Leave room for enrichment + saving.
       if (timeLeft() < 35_000) { timedOut = true; break; }
       let pageUrl = inputUrl;
@@ -2854,6 +2924,7 @@ Deno.serve(async (req) => {
       skipped_not_new: skippedNotNew,
       mode: isItemUrl ? "item" : "search",
       transport: mode,
+      ai_search: nativeAiSearch ? { attempted: true, submitted: aiSubmitted, result_count: aiResultCount, fallback_used: !aiResultCount } : undefined,
       json_source: jsonSource,
       diagnostics,
       bd_trace: bdTrace,

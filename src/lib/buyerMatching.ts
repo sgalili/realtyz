@@ -24,7 +24,8 @@ export function buyerPropertyScore(criteria: BuyerCriteria, property: BuyerPrope
   if (cities.length && !cities.some(city => text(property.city) === city)) return { matches:false, exact:false, score:0 };
   if (criteria['deal_type'] && property.deal_type !== criteria['deal_type']) return { matches:false, exact:false, score:0 };
   const type = text(criteria['property_type']);
-  if (type && (types[text(property.property_type)] ?? text(property.property_type)) !== (types[type] ?? type)) return { matches:false, exact:false, score:0 };
+  const actualType = types[text(property.property_type)] ?? text(property.property_type);
+  if (type && actualType && actualType !== (types[type] ?? type)) return { matches:false, exact:false, score:0 };
   const budgetRange = parseBuyerBudget(criteria['budget_range']);
   const minPrice = number(criteria['budget_min']) ?? budgetRange?.budget_min ?? null;
   const maxPrice = number(criteria['budget_max']) ?? budgetRange?.budget_max ?? null;
@@ -40,6 +41,7 @@ export function buyerPropertyScore(criteria: BuyerCriteria, property: BuyerPrope
 
   let possible = 0, earned = 0;
   const preference = (satisfied: boolean, weight = 1) => { possible += weight; if (satisfied) earned += weight; };
+  if (type) preference(actualType === (types[type] ?? type), 2);
   const rawNeighborhoods = criteria['neighborhoods'] ?? criteria['neighborhood'];
   const neighborhoods = splitAreas(Array.isArray(rawNeighborhoods) ? rawNeighborhoods : rawNeighborhoods ? [rawNeighborhoods] : []);
   const place = text([property.neighborhood,property.address].join(' '));

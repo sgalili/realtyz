@@ -1,10 +1,10 @@
 # Roadmap
 
 ## Buyer matching and Yad2 AI search December 3
-- [ ] Reproduce and diagnose zero-match buyer searches for newly created and test buyers across the complete pipeline.
-- [ ] Make Yad2 free-text AI search the primary Bright Data natural-language path for buyer matching and My Properties, with structured fallback and shared deduplicated persistence.
-- [ ] Relax optional-field filtering and return ranked exact then close matches within core area, budget and rooms constraints.
-- [ ] Preserve buyer-card progress/results, saved-gender behavior and prior UI fixes; run focused and real signed-in verification without publishing.
+- [x] Reproduced false zeroes across the durable buyer pipeline: sparse property types/optional metadata were hard exclusions, combined areas and minimum rooms were mishandled, and empty live results had no structured retry.
+- [x] Buyer matching and My Properties now compose focused Hebrew prompts for Yad2's native AI browser control, with automatic structured fallback and shared source-URL-deduplicated persistence. Live Yad2 reported isAiSearchEnabled=false, so fallback was exercised and returned real listings.
+- [x] Sparse neighborhood, amenity, floor and entry-date metadata now affect relevance instead of forcing zero results; exact matches rank before close matches while core city/area, budget, rooms and size constraints remain.
+- [x] Buyer-card progress/results and saved-gender behavior are unchanged. All 41 focused tests passed, build OK. Real signed-in searches returned 3 ranked matches for חניתה and 7 for the test buyer; My Properties returned 15 external rows and rendered results after one transient 546 retry. Sampled fallback rows persisted exactly once. Yad2 handler deployed; no publishing or client messages.
 
 ## Broker signatures, chats and client-card refinement December 3
 - [x] Digital-signature documents open with the full document visible and a compact collapsible bottom details bar above the footer; Hebrew-only statuses include awaiting_signature, and the commission-sharing template is deployed.
