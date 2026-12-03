@@ -93,7 +93,7 @@ import OwnerPropertyGrid from '@/components/leads/OwnerPropertyGrid';
 import LeadDirectionTabs from '@/components/leads/LeadDirectionTabs';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useAffiliateLicense } from '@/hooks/useAffiliateLicense';
-import { leadCategoryOrFilter, resolveLeadKind, visibleLeadKinds, type LeadKind } from '@/lib/leadCategoryFilters';
+import { activeLeadSide, leadCategoryOrFilter, leadKindsForSide, parseLeadSide, resolveLeadKind, visibleLeadKinds, type LeadKind, type LeadSide } from '@/lib/leadCategoryFilters';
 
 /**
  * isOwnerLead — Sellers and Landlords are property OWNERS, not seekers.
@@ -615,6 +615,19 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   useEffect(() => {
     if (new URLSearchParams(routeLocation.search).get('filter') === 'untreated') setStatusFilter('untreated');
   }, [routeLocation.search]);
+  // Broker hubs: ?side=supply|demand preselects that side's granular categories.
+  const urlSide = parseLeadSide(new URLSearchParams(routeLocation.search).get('side'));
+  useEffect(() => {
+    if (urlSide) setLeadKinds(leadKindsForSide(urlSide, leadKindOptions.map((o) => o.v)));
+  }, [urlSide, leadKindOptions]);
+  const currentSide = activeLeadSide(leadKinds, leadKindOptions.map((o) => o.v));
+  const selectSide = (side: LeadSide) => {
+    const params = new URLSearchParams(routeLocation.search);
+    if (currentSide === side) { params.delete('side'); setLeadKinds([]); }
+    else params.set('side', side);
+    const q = params.toString();
+    navigate({ pathname: routeLocation.pathname, search: q ? `?${q}` : '' }, { replace: true, state: routeLocation.state });
+  };
   const returnLeadId = (routeLocation.state as { profileReturnLeadId?: string } | null)?.profileReturnLeadId;
   const [selectedVoterId, setSelectedVoterId] = useState<string | null>(embeddedLeadId ?? routeLeadId ?? returnLeadId ?? null);
   const [publicProfileOpen, setPublicProfileOpen] = useState(false);
@@ -1883,6 +1896,20 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       {!embeddedLeadId && <Card className="border-border/50 shadow-xs">
         <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
+            {isBrokerView && (
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="צד העסקה">
+                {([['supply', 'מוכרים / משכירים'], ['demand', 'קונים / סוחרים']] as [LeadSide, string][]).map(([side, label]) => {
+                  const on = currentSide === side;
+                  const count = leadKindsForSide(side, leadKindOptions.map((o) => o.v)).reduce((n, k) => n + (categoryCounts[k] ?? 0), 0);
+                  return (
+                    <button key={side} type="button" aria-pressed={on} onClick={() => selectSide(side)}
+                      className={`h-10 min-w-0 rounded-lg border text-sm font-semibold transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:border-primary'}`}>
+                      <span className="truncate">{label}</span> <span className="tabular-nums opacity-80">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {/* Selection starts at the right; search stays collapsed at the far left. */}
             <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label="חיפוש, בחירה וסינון לידים">
               <SelectModeToggle
@@ -1899,7 +1926,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                       key={t.v}
                       type="button"
                       aria-pressed={on}
-                      onClick={() => setLeadKinds((cur) => on ? cur.filter((k) => k !== t.v) : [...cur, t.v])}
+                      onClick={() => {
+                        if (urlSide) { const params = new URLSearchParams(routeLocation.search); params.delete('side'); const q = params.toString(); navigate({ pathname: routeLocation.pathname, search: q ? `?${q}` : '' }, { replace: true, state: routeLocation.state }); }
+                        setLeadKinds((cur) => on ? cur.filter((k) => k !== t.v) : [...cur, t.v]);
+                      }}
                       className={`h-7 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors ${
                         on
                           ? 'border-primary bg-primary text-primary-foreground'

@@ -31,3 +31,26 @@ export function visibleLeadKinds(options: {
   const visible = options.broker ? kinds.filter((kind) => kind !== 'broker') : kinds;
   return options.affiliateConsented ? [...visible, 'affiliate'] : visible;
 }
+
+/** Broker workflow sides; granular categories stay independently selectable. */
+export type LeadSide = 'supply' | 'demand';
+export const LEAD_SIDE_KINDS: Record<LeadSide, LeadKind[]> = {
+  supply: ['seller', 'landlord'],
+  demand: ['buyer', 'renter'],
+};
+export function parseLeadSide(value: string | null | undefined): LeadSide | null {
+  return value === 'supply' || value === 'demand' ? value : null;
+}
+/** Selecting a side narrows to its categories that the viewer can see. */
+export function leadKindsForSide(side: LeadSide, available: LeadKind[]): LeadKind[] {
+  return LEAD_SIDE_KINDS[side].filter((kind) => available.includes(kind));
+}
+/** The active side, only when the selection is exactly that side's visible categories. */
+export function activeLeadSide(selected: LeadKind[], available: LeadKind[]): LeadSide | null {
+  const key = [...new Set(selected)].sort().join(',');
+  for (const side of ['supply', 'demand'] as LeadSide[]) {
+    const kinds = leadKindsForSide(side, available);
+    if (kinds.length && [...kinds].sort().join(',') === key) return side;
+  }
+  return null;
+}
