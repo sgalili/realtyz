@@ -82,7 +82,7 @@ export function FbKeywordMonitor() {
   return (
     <Card dir="rtl">
       <CardHeader><div className="flex items-center justify-between gap-2"><CardTitle className="text-lg">ניטור פוסטים ותגובות לפי מילות מפתח</CardTitle>
-        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${cloud.data === 'active' ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>{cloud.data === 'active' ? 'דפדפן ענן מחובר' : cloud.data === 'connecting' ? 'דפדפן ענן מתחבר…' : 'דפדפן ענן לא מחובר'}</span></div>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${cloud.data === 'active' ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>{cloud.data === 'active' ? 'דפדפן ענן מחובר' : cloud.data === 'connecting' ? 'מתחבר…' : 'לא מחובר'}</span></div>
         <p className="text-sm text-muted-foreground">הניטור רץ דרך דפדפן הענן בקבוצות המחוברות. ריטה ממליצה על פנייה פרטית קצרה במסנג׳ר, תגובה ציבורית רק כשהיא מועילה ומותרת.</p>
       </CardHeader>
       <CardContent className="space-y-5">
