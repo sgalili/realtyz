@@ -1,3 +1,4 @@
+import { SmsIcon } from '@/components/icons/SmsIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
@@ -251,7 +252,7 @@ export function ListingOutreachDialog({
   const channelIcon = {
     whatsapp: MessageSquare,
     email: Mail,
-    sms: Smartphone,
+    sms: SmsIcon as any,
   }[channel];
 
   return (

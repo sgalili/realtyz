@@ -1,3 +1,4 @@
+import { SmsIcon } from '@/components/icons/SmsIcon';
 import { ilsToCredits } from '@/lib/credits';
 import { formatCampaignCredits } from '@/lib/campaignServicePricing';
 import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon';
@@ -42,7 +43,7 @@ interface LogRow {
 }
 
 const CHANNEL_META: Record<Channel, { label: string; icon: any; price: number; color: string }> = {
-  sms:      { label: 'SMS',      icon: Smartphone,    price: 0.12, color: 'text-[#2563EB]' },
+  sms:      { label: 'SMS',      icon: SmsIcon as any,    price: 0.12, color: 'text-[#0A84FF]' },
   whatsapp: { label: 'WhatsApp', icon: MessageSquare, price: 0.05, color: 'text-[#25D366]' },
   email:    { label: 'Email',    icon: Mail,          price: 0.02, color: 'text-[#EA4335]' },
   voice:    { label: 'Voice',    icon: MessageSquare, price: 0.30, color: 'text-muted-foreground' },

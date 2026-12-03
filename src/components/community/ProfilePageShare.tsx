@@ -1,3 +1,4 @@
+import { SmsIcon } from '@/components/icons/SmsIcon';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Copy, Mail, Share2, Smartphone } from 'lucide-react';
@@ -71,7 +72,7 @@ export function ProfilePageShare({ path, title, agency = false }: { path: string
               <a href={details.whatsapp} target="_blank" rel="noopener noreferrer"><WhatsAppIcon className="h-5 w-5" />שיתוף בוואטסאפ</a>
             </Button>
             <Button asChild variant="outline" size="lg" className="w-full justify-start gap-3 text-base">
-              <a href={details.sms}><Smartphone className="h-5 w-5" />שיתוף ב־SMS</a>
+              <a href={details.sms}><SmsIcon className="h-5 w-5" />שיתוף ב־SMS</a>
             </Button>
             <Button asChild variant="outline" size="lg" className="w-full justify-start gap-3 text-base">
               <a href={details.email}><Mail className="h-5 w-5" />שיתוף במייל</a>

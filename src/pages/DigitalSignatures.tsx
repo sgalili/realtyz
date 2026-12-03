@@ -165,7 +165,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       <Dialog open={!!pendingUpload} onOpenChange={o => { if (!o && !sendingUpload) { setPendingUpload(null); void refresh(); } }}>
         <DialogContent dir="rtl" className="max-w-md">
           <DialogHeader><DialogTitle>סיכום לפני שליחה</DialogTitle><DialogDescription>{pendingUpload?.name} · {lead?.full_name || 'ללא שם'}</DialogDescription></DialogHeader>
-          <Button variant="outline" className="gap-2" onClick={() => void openFile(pendingUpload?.path ?? null)}><FileSignature className="h-4 w-4" />צפייה בקובץ</Button>
+          <Button variant="outline" className="gap-2" onClick={() => void openFile(pendingUpload?.path ?? null)}><FileSignature className="h-4 w-4 text-orange-500" />צפייה בקובץ</Button>
           <div className="flex justify-between gap-2"><Button variant="outline" disabled={sendingUpload} onClick={() => { setPendingUpload(null); void refresh(); }}>ביטול</Button><Button disabled={sendingUpload} onClick={() => void confirmUploadSend()}>{sendingUpload ? 'שולח…' : 'אישור ושליחה'}</Button></div>
         </DialogContent>
       </Dialog>
@@ -224,7 +224,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
           </div>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Button disabled={!lead} onClick={() => setTemplateOpen(true)} className="gap-2"><FileSignature className="h-4 w-4" />הפקת הסכם מוכן</Button>
+          <Button disabled={!lead} onClick={() => setTemplateOpen(true)} className="gap-2 bg-orange-500 text-white hover:bg-orange-600"><FileSignature className="h-4 w-4" />הפקת הסכם מוכן</Button>
           <Button variant="outline" disabled={!lead || uploading} onClick={() => { if (demo) notifyDemoReadOnly(); else fileRef.current?.click(); }} className="gap-2"><Upload className="h-4 w-4" />{uploading ? 'מעלה…' : 'העלאת PDF'}</Button>
           <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAndSend(f); }} />
         </div>

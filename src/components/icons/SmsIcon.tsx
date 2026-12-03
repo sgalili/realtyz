@@ -11,7 +11,7 @@ export function SmsIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
       strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn(className, 'text-sky-500')}
+      className={cn(className, 'text-[#0A84FF]')}
       aria-hidden="true"
       {...props}
     >

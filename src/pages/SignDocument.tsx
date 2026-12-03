@@ -291,7 +291,7 @@ export default function SignDocument() {
                 <p className="mt-1 text-[11px] text-muted-foreground">בחתימה זו אני מאשר/ת שהחתימה האלקטרונית שווה מבחינה משפטית לחתימה ידנית על מסמך זה.</p>
               </div>
 
-              <Button className="h-12 w-full text-base" onClick={submit} disabled={submitting || !canSubmit}>
+              <Button className="h-12 w-full bg-orange-500 text-base text-white hover:bg-orange-600" onClick={submit} disabled={submitting || !canSubmit}>
                 {submitting ? <><Loader2 className="ml-2 h-4 w-4 animate-spin" />חותם…</> : <><FileSignature className="ml-2 h-4 w-4" />חתימה ושליחה</>}
               </Button>
               {!canSubmit && <p className="text-center text-[11px] text-muted-foreground">יש למלא שם פרטי, שם משפחה, תעודת זהות ולצייר חתימה.</p>}

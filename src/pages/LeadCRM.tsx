@@ -696,6 +696,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   const [importLeadKind, setImportLeadKind] = useState<'buyer' | 'seller' | 'renter' | 'landlord' | 'broker' | 'affiliate'>('buyer');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [addVoterOpen, setAddVoterOpen] = useState(false);
+  const nestedMenuAtRef = useRef(0);
+  useEffect(() => {
+    const mark = () => { if (document.querySelector('[data-radix-select-viewport], [data-radix-menu-content], [data-radix-popper-content-wrapper]')) nestedMenuAtRef.current = Date.now(); };
+    document.addEventListener('pointerdown', mark, true);
+    document.addEventListener('keydown', mark, true);
+    return () => { document.removeEventListener('pointerdown', mark, true); document.removeEventListener('keydown', mark, true); };
+  }, []);
   const [singleDeleteId, setSingleDeleteId] = useState<string | null>(null);
   const [deletingSingle, setDeletingSingle] = useState(false);
   const [newVoter, setNewVoter] = useState({ full_name: '', phone_number: '', city: '', identity_number: '', instagram_handle: '', telegram_username: '' });
@@ -2286,6 +2293,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       {/* Full Lead Profile Sheet */}
       <LeadPublicProfile leadId={selectedVoterId && (publicProfileOpen || (!leadAccess.isLoading && leadAccess.data?.can_manage !== true)) ? selectedVoterId : null} onManage={() => setPublicProfileOpen(false)} onClose={() => { if (leadAccess.data?.can_manage === true) setPublicProfileOpen(false); else { setSelectedVoterId(null); onEmbeddedClose?.(); } }} />
       <Sheet open={!!selectedVoterId && leadAccess.data?.can_manage === true} onOpenChange={(open) => {
+        // A tap that only closes a nested menu (including re-tapping its trigger) must not dismiss the card.
+        if (!open && Date.now() - nestedMenuAtRef.current < 600) return;
         if (!open) {
           setSelectedVoterId(null);
           setPublicProfileOpen(false);

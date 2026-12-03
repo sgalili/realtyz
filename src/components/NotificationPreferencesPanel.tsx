@@ -1,3 +1,4 @@
+import { SmsIcon } from '@/components/icons/SmsIcon';
 import { useEffect, useState } from 'react';
 import { Bell, Flame, CalendarCheck, AlertTriangle, Loader2, MessageCircle, Mail, Smartphone } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
@@ -18,7 +19,7 @@ const categories: { key: PanelCategory; label: string }[] = [
   { key: 'critical', label: 'התראות שיחה' }, { key: 'budget', label: 'תקציב' },
 ];
 const channels: { key: NotificationChannel; label: string; Icon: typeof Bell }[] = [
-  { key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle }, { key: 'sms', label: 'SMS', Icon: Smartphone }, { key: 'email', label: 'Email', Icon: Mail },
+  { key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle }, { key: 'sms', label: 'SMS', Icon: SmsIcon as any }, { key: 'email', label: 'Email', Icon: Mail },
 ];
 export default function NotificationPreferencesPanel({ compact = false, onSaved }: { compact?: boolean; onSaved?: () => void }) {
   const preferences = useNotificationPreferences();

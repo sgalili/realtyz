@@ -1,3 +1,4 @@
+import { SmsIcon } from '@/components/icons/SmsIcon';
 import { tagShareText, withShareUtm } from '@/lib/shareTracking';
 import { Copy, ExternalLink, Loader2, Mail, MessageSquare, MoreHorizontal, Pencil, RefreshCw, Repeat2, Share2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,7 @@ export function PostActionsMenu({ postUrl, onRefresh, onEdit, onRepost, onDelete
             <DropdownMenuSubTrigger disabled={!postUrl} className="gap-2"><Share2 className="h-4 w-4" /> שיתוף הקמפיין</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <DropdownMenuItem className="gap-2" onSelect={() => { if (postUrl) openWhatsAppContactPicker(withShareUtm(postUrl, 'whatsapp')); }}><BrandIcon name="whatsapp" className="h-4 w-4" /> WhatsApp</DropdownMenuItem>
-              <DropdownMenuItem className="gap-2" onSelect={() => { if (postUrl) window.location.href = `sms:?body=${encodeURIComponent(withShareUtm(postUrl, 'sms'))}`; }}><MessageSquare className="h-4 w-4" /> SMS</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2" onSelect={() => { if (postUrl) window.location.href = `sms:?body=${encodeURIComponent(withShareUtm(postUrl, 'sms'))}`; }}><SmsIcon className="h-4 w-4" /> SMS</DropdownMenuItem>
               <DropdownMenuItem className="gap-2" onSelect={() => { if (postUrl) window.location.href = `mailto:?body=${encodeURIComponent(withShareUtm(postUrl, 'email'))}`; }}><Mail className="h-4 w-4" /> דוא״ל</DropdownMenuItem>
               <DropdownMenuItem className="gap-2" onSelect={() => { void copyUrl(); }}><Copy className="h-4 w-4" /> העתקת קישור</DropdownMenuItem>
             </DropdownMenuSubContent>

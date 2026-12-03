@@ -1,3 +1,4 @@
+import { SmsIcon } from '@/components/icons/SmsIcon';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { tagShareText, withShareUtm } from '@/lib/shareTracking';
 import { useEffect, useState, type CSSProperties } from 'react';
@@ -206,7 +207,7 @@ export default function PropertyContactActions({
               <DropdownMenuLabel className="text-xs">שיתוף נכס</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem className="gap-2" onSelect={() => void share('whatsapp')}><MessageCircle className="h-4 w-4" />וואטסאפ</DropdownMenuItem>
-              <DropdownMenuItem className="gap-2" onSelect={() => void share('sms')}><Smartphone className="h-4 w-4" />SMS</DropdownMenuItem>
+              <DropdownMenuItem className="gap-2" onSelect={() => void share('sms')}><SmsIcon className="h-4 w-4" />SMS</DropdownMenuItem>
               <DropdownMenuItem className="gap-2" onSelect={() => void share('email')}><Mail className="h-4 w-4" />אימייל</DropdownMenuItem>
               <DropdownMenuItem className="gap-2" onSelect={() => void share('copy')}><Copy className="h-4 w-4" />העתק קישור</DropdownMenuItem>
             </DropdownMenuContent>

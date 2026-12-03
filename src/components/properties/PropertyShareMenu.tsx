@@ -1,3 +1,4 @@
+import { SmsIcon } from '@/components/icons/SmsIcon';
 // Reusable share control for property results — cards, table rows, preview
 // dialog and batch selection all mint the same secure landing-page link.
 import { useEffect, useMemo, useState } from 'react';
@@ -214,7 +215,7 @@ export function PropertyShareMenu({
           <MessageCircle className="h-4 w-4" /> וואטסאפ
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setRecipientMode('sms')} className="gap-2 text-sm">
-          <Smartphone className="h-4 w-4" /> SMS
+          <SmsIcon className="h-4 w-4" /> SMS
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setRecipientMode('email')} className="gap-2 text-sm">
           <Mail className="h-4 w-4" /> אימייל
