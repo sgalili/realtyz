@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Send, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -103,28 +104,56 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
 export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerClassName, restartOnOpen = false }: { broker: { id: string; full_name?: string | null }; triggerLabel?: string; triggerClassName?: string; restartOnOpen?: boolean }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
-  const [ready, setReady] = useState(false);
-  const resetId = useRef(crypto.randomUUID());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const restartRequestId = useRef(crypto.randomUUID());
+  const sendRequestId = useRef(crypto.randomUUID());
+  const inFlight = useRef(false);
   const restart = useServerFn(restartBrokerInvitation);
   const qc = useQueryClient();
-  const reset = useMutation({ mutationFn: () => restart({ data: { brokerId: broker.id, requestId: resetId.current, confirmed: true } }), onSuccess: async () => {
-    await Promise.all(['broker-onboarding', 'broker-whatsapp-invitation-eligibility', 'official-broker-template', 'broker-contact-queue', 'broker-contact-history', 'broker-outreach', 'broker-invite-queue'].map(key => qc.invalidateQueries({ queryKey: [key] })));
-    setReady(true);
-  } });
   const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id);
   const hasSavedWhatsApp = whatsappEligibility.data?.hasSavedWhatsApp === true;
+
+  const restartAndSend = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      // The protected restart rotates the invitation token without touching Auth, inventory, verified fields or chat history.
+      await restart({ data: { brokerId: broker.id, requestId: restartRequestId.current, confirmed: true } });
+      // A separate idempotency key protects the provider send from the restart RPC and from duplicate clicks.
+      const result = await invoke({ action: 'send', broker_id: broker.id, request_id: sendRequestId.current, consent: true, demo: false, attachment_id: null, use_discovered_whatsapp: true }) as { success?: boolean; status?: string; message_id?: string } | null;
+      if (!result?.success || !result.message_id) throw new Error('Meta לא אישרה את שליחת ההזמנה. בדקו את היסטוריית השליחה לפני ניסיון נוסף.');
+      setSent(true);
+      setOpen(false);
+      toast.success('Meta קיבלה את ההזמנה לשליחה ב־WhatsApp. מסירה לנמען טרם אומתה.');
+      // Cache refreshes are background work: a slow status read must never hold the action in its loading state.
+      for (const key of ['broker-onboarding', 'broker-whatsapp-invitation-eligibility', 'official-broker-template', 'broker-contact-queue', 'broker-contact-history', 'broker-outreach', 'broker-invite-queue']) {
+        void qc.invalidateQueries({ queryKey: [key] });
+      }
+    } catch (cause) {
+      const message = cause instanceof Error && cause.message ? cause.message : 'איפוס ההזמנה או שליחתה נכשלו. נסו שוב.';
+      setError(message);
+      toast.error(message);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
   // No saved personal WhatsApp: render nothing (no disabled/faded invitation icon).
   if (!restartOnOpen && !hasSavedWhatsApp && !open) return null;
   return <>
-    <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : 'שליחת הזמנה רשמית ב־WhatsApp'} title={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : whatsappEligibility.data?.reason || 'שליחת הזמנה רשמית ב־WhatsApp'} disabled={restartOnOpen ? reset.isPending : (!hasSavedWhatsApp || !whatsappEligibility.data?.canSend || whatsappEligibility.isFetching)} onClick={() => { setOpen(true); setSent(false); setReady(!restartOnOpen); resetId.current = crypto.randomUUID(); reset.reset(); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>
-    <Dialog open={open} onOpenChange={value => { setOpen(value); if (!value && sent) void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); }}><DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
-      <DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{broker.full_name || 'מתווך'}</DialogTitle><DialogDescription className="sr-only">שליחה בתבנית Meta מאושרת</DialogDescription></DialogHeader>
-      {open && (ready ? <OfficialBrokerInvitationPanel key={resetId.current} broker={broker} useDiscoveredWhatsApp onClose={() => setOpen(false)} onSent={() => setSent(true)} /> : <div className="space-y-4">
-        <p className="text-base leading-7">מסלול ההזמנה יתחיל מחדש: התשובות, ההקלטה, שיחת ההדגמה והודעות ההמשך. קישור ההזמנה הקודם יוחלף.</p>
+    <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : 'שליחת הזמנה רשמית ב־WhatsApp'} title={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : whatsappEligibility.data?.reason || 'שליחת הזמנה רשמית ב־WhatsApp'} disabled={restartOnOpen ? busy : (!hasSavedWhatsApp || !whatsappEligibility.data?.canSend || whatsappEligibility.isFetching)} onClick={() => { setOpen(true); setSent(false); setError(''); restartRequestId.current = crypto.randomUUID(); sendRequestId.current = crypto.randomUUID(); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>
+    <Dialog open={open} onOpenChange={value => { if (busy && !value) return; setOpen(value); if (!value && sent) void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); }}><DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
+      <DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{broker.full_name || 'מתווך'}</DialogTitle><DialogDescription className="sr-only">איפוס ושליחה מיידית בתבנית Meta מאושרת</DialogDescription></DialogHeader>
+      {open && (restartOnOpen ? <div className="space-y-4">
+        <p className="text-base leading-7">מסלול ההזמנה יתחיל מחדש ותבנית ההסכמה הראשונה תישלח מיד. התשובות, ההקלטה, שיחת ההדגמה והודעות ההמשך יתחילו מחדש, וקישור ההזמנה הקודם יוחלף.</p>
         <p className="text-sm text-muted-foreground">החשבון, הנכסים, הפרטים המאומתים והיסטוריית השיחות יישמרו. הקלטה ושיחה יישלחו רק לאחר אישור חדש מהנמען.</p>
-        {reset.error && <p role="alert" className="text-sm text-destructive">{reset.error.message}</p>}
-        <div className="flex items-center justify-between gap-2"><Button variant="outline" onClick={() => setOpen(false)}>ביטול</Button><Button disabled={reset.isPending} onClick={() => reset.mutate()}><RefreshCw className={`h-4 w-4 ${reset.isPending ? 'animate-spin' : ''}`} />{reset.isPending ? 'מאפס…' : 'איפוס והמשך להזמנה'}</Button></div>
-      </div>)}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>ביטול</Button><Button disabled={busy} onClick={() => void restartAndSend()}><RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />{busy ? 'מאפס ושולח…' : 'איפוס ושליחת ההזמנה'}</Button></div>
+      </div> : <OfficialBrokerInvitationPanel broker={broker} useDiscoveredWhatsApp onClose={() => setOpen(false)} onSent={() => setSent(true)} />)}
     </DialogContent></Dialog>
   </>;
 }

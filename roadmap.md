@@ -1553,3 +1553,9 @@ Recent AI routing:
 - [x] Match seller/landlord and buyer/renter sidebar icons to the exact catalog sale/rent price colors, with a distinct signature orange.
 - [x] Keep loading below drawers and make closing dialogs, drawers, menus, popovers and backdrops immediately click-through.
 - [x] Pass 21 focused regressions and 12 signed-in mobile immediate reopen cycles; no page errors, leftover overlays or body pointer lock; do not publish.
+
+## December 3 — reliable WhatsApp invitation restart
+- [x] Guarantee the User Management reset always leaves its loading state and reports Hebrew failures.
+- [x] Restart with a fresh invite while preserving account data, then dispatch the approved first-consent WhatsApp template before closing/success.
+- [x] Pass 58 focused regressions and confirm the preview build; no real messages were sent and nothing was published.
+- [ ] Signed-in browser click-through remains unverified because existing workspace/page-data requests hang before the User Management table renders.
