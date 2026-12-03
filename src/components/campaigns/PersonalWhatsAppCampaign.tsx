@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaContacts, launchPersonalWaCampaign, controlPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
 import { PERSONAL_WA_LIMITS, personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
 import { ScheduledCountdown } from './ScheduledCountdown';
-import { WhatsAppSafeUsageGuide } from './WhatsAppSafeUsageGuide';
 import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 import { toast } from 'sonner';
 
@@ -93,7 +92,6 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
     {kind !== 'direct' && <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <h3 className="min-w-0 flex-1 text-lg font-semibold text-foreground">הוואטסאפ האישי שלי</h3>
-        <WhatsAppSafeUsageGuide />
         <Button variant="ghost" size="icon" aria-label="רענון החיבור והתור" title="רענון החיבור והתור" onClick={() => { void personalSetup.refetch(); if (kind === 'group') void groups.refetch(); if (kind === 'contact') void waContacts.refetch(); void queue.refetch(); }}><RefreshCw className={groups.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
       </div>
       {(!connected || groups.isError) && <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-4">

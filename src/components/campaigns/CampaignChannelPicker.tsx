@@ -36,9 +36,6 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
           </h2>
         </div>
         {channel?.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
-        {channel?.id === 'whatsapp' && <p className="text-sm leading-relaxed text-muted-foreground" role="note">
-          אנשי קשר, קבוצות וסטורי נשלחים מהוואטסאפ האישי שלך, לאחר אישור הסיכון ובקצב מדורג. הודעות רשמיות נשארות בערוץ הרשמי ובתבניות מאושרות.
-        </p>}
       </div>
       {!channel && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {DISTRIBUTION_CHANNELS.map((item) => {
