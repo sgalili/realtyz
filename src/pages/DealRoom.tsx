@@ -28,6 +28,7 @@ import {
   CheckCircle2,
   Database,
   PenLine,
+  FileSignature,
   Pencil,
   Check,
   ShieldCheck,
@@ -139,7 +140,7 @@ const SALE_STAGE_COLUMNS: StageColumn[] = [
   { key: 'new_lead',       title: 'ליד חדש',          icon: UserPlus,      accent: 'text-primary',          legacyKeys: ['new', 'lead', 'new_lead'] },
   { key: 'listing_outreach',   title: 'שליחת נכסים למכירה',   icon: Megaphone,     accent: 'text-social-facebook',  legacyKeys: ['contacted', 'outreach', 'listing_outreach', 'campaign'] },
   { key: 'negotiation',        title: 'משא ומתן על מחיר',     icon: Handshake,     accent: 'text-warning',          legacyKeys: ['negotiation', 'qualified', 'meeting'] },
-  { key: 'awaiting_signature', title: 'ממתין לחתימת זיכרון',  icon: PenLine,       accent: 'text-primary',          legacyKeys: ['awaiting_signature', 'signature_pending'] },
+  { key: 'awaiting_signature', title: 'ממתין לחתימת זיכרון',  icon: FileSignature, accent: 'text-orange-500',       legacyKeys: ['awaiting_signature', 'signature_pending'] },
   { key: 'closed',             title: 'סגירה',                icon: CheckCircle2,  accent: 'text-success',          legacyKeys: ['closed', 'won', 'converted', 'lost'] },
 ];
 
@@ -147,7 +148,7 @@ const RENT_STAGE_COLUMNS: StageColumn[] = [
   { key: 'new_lead',       title: 'ליד חדש',           icon: UserPlus,      accent: 'text-primary',          legacyKeys: ['new', 'lead', 'new_lead'] },
   { key: 'listing_outreach',   title: 'שליחת נכסים להשכרה',    icon: Megaphone,     accent: 'text-social-facebook',  legacyKeys: ['contacted', 'outreach', 'listing_outreach', 'campaign'] },
   { key: 'negotiation',        title: 'תיאום צפייה / מו״מ',    icon: Handshake,     accent: 'text-warning',          legacyKeys: ['negotiation', 'qualified', 'meeting'] },
-  { key: 'awaiting_signature', title: 'ממתין לחתימת חוזה שכירות', icon: PenLine,    accent: 'text-primary',          legacyKeys: ['awaiting_signature', 'signature_pending'] },
+  { key: 'awaiting_signature', title: 'ממתין לחתימת חוזה שכירות', icon: FileSignature, accent: 'text-orange-500',       legacyKeys: ['awaiting_signature', 'signature_pending'] },
   { key: 'closed',             title: 'מאוכלס',                icon: CheckCircle2,  accent: 'text-success',          legacyKeys: ['closed', 'won', 'converted', 'lost'] },
 ];
 

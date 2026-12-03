@@ -199,7 +199,7 @@ export default function LeadProfilePictureMenu({ leadId, fullName, profilePictur
             aria-label="ערוך תמונת פרופיל"
             title="לחץ לניהול תמונת הפרופיל"
           >
-            <VoterAvatar fullName={fullName} profilePictureUrl={profilePictureUrl} className="h-[83px] w-[83px] shadow-lg" textClassName="text-2xl" />
+            <VoterAvatar fullName={fullName} profilePictureUrl={profilePictureUrl} className="h-[83px] w-[83px] shadow-lg" fallbackClassName="bg-muted text-muted-foreground" textClassName="text-2xl" />
             {loading && (
               <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 backdrop-blur-[1px]">
                 <Loader2 className="h-6 w-6 animate-spin text-white" />

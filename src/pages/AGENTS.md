@@ -5,4 +5,4 @@
 - OTP retry policy distinguishes mismatched codes from expired/consumed challenges and failed session continuations; public demo transports reject even sample-data writes. Why: retries need valid challenges and demonstrations stay read-only.
 - Broker CRM supply/demand hubs (?side=supply|demand) preselect granular lead categories via LEAD_SIDE_KINDS; granular pills stay independent. Why: grouped workflows without a new category enum.
 
-- The LeadCRM client card is a fixed full page with a back arrow, never a dismissible sheet. Why: nested menus can't close it.
+- The LeadCRM client card renders in the normal AppLayout flow beneath the standard site header and PageHero, never as a dismissible sheet or a fixed overlay with a custom hero. Why: nested menus can't close it and the standard navigation stays visible.

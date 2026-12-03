@@ -14,7 +14,7 @@ export function LeadDescription({ text }: { text:string }) {
     return () => observer.disconnect();
   }, [text,expanded]);
   return <div className="mx-auto mt-1 max-w-full text-center">
-    <p ref={ref} className={`text-sm font-normal text-muted-foreground whitespace-pre-wrap break-words ${expanded ? '' : 'line-clamp-3'}`}>{text}</p>
+    <p ref={ref} className={`text-base leading-7 font-normal text-muted-foreground whitespace-pre-wrap break-words ${expanded ? '' : 'line-clamp-3'}`}>{text}</p>
     {(overflow || expanded) && <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={expanded ? 'צמצום תיאור' : 'הרחבת תיאור'} aria-expanded={expanded} onClick={() => setExpanded(v => !v)}><ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} /></Button>}
   </div>;
 }

@@ -498,14 +498,15 @@ function EditableInlineText({
           }}
           inputMode={inputMode}
           dir={dir}
+          aria-label={ariaLabel}
           placeholder={placeholder}
-          className={`h-7 text-sm ${className || ''}`}
+          className={`h-10 text-base ${className || ''}`}
         />
-        <Button type="button" size="icon" variant="ghost" className="h-6 w-6 text-emerald-600" onClick={commit} disabled={saving} aria-label="שמור">
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+        <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-emerald-600" onClick={commit} disabled={saving} aria-label="שמור">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
         </Button>
-        <Button type="button" size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground" onClick={() => { setEditing(false); setDraft(value); }} aria-label="ביטול">
-          <X className="h-3.5 w-3.5" />
+        <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground" onClick={() => { setEditing(false); setDraft(value); }} aria-label="ביטול">
+          <X className="h-4 w-4" />
         </Button>
       </div>
     );
@@ -519,8 +520,8 @@ function EditableInlineText({
       aria-label={ariaLabel}
       dir={dir}
     >
-      <span className="truncate">{value || placeholder}</span>
-      <Pencil className="h-3 w-3 opacity-0 group-hover:opacity-70 transition-opacity shrink-0" />
+      <span className="min-w-0 whitespace-normal break-words">{value || placeholder}</span>
+      <Pencil className="h-4 w-4 opacity-0 group-hover:opacity-70 transition-opacity shrink-0" />
     </button>
   );
 }
@@ -1882,14 +1883,15 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   };
 
   const messageSentiment = getSentimentFromMessages(activeVoterMessages);
+  const managedLeadOpen = Boolean(selectedVoterId && leadAccess.data?.can_manage === true);
 
   return (
-    <div className="space-y-4 relative pb-20 pt-0">
+    <div className={managedLeadOpen ? "relative pb-20 pt-0" : "space-y-4 relative pb-20 pt-0"}>
       {/* Header + add menu live in the global PageHero (top bar) */}
 
 
       <input type="file" ref={fileInputRef} accept=".csv,.xlsx,.xls,.json,.pdf,application/json,text/csv" className="hidden" onChange={handleFileSelect} />
-      {!activityOnly && freemium.isTrial && (
+      {!activityOnly && !managedLeadOpen && freemium.isTrial && (
         <div className="hidden sm:flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground w-fit ms-auto">
           <span>נותרו <span className="font-semibold text-foreground tabular-nums">{freemium.daysLeft}</span> ימי התנסות</span>
           <span className="text-border">·</span>
@@ -1900,7 +1902,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       )}
 
       {/* Data Table */}
-      {!embeddedLeadId && <Card className="border-border/50 shadow-xs">
+      {!embeddedLeadId && !managedLeadOpen && <Card className="border-border/50 shadow-xs">
         <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
             {/* Selection starts at the right; search stays collapsed at the far left. */}
@@ -2292,42 +2294,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       {/* Full Lead Profile Sheet */}
       <LeadPublicProfile leadId={selectedVoterId && (publicProfileOpen || (!leadAccess.isLoading && leadAccess.data?.can_manage !== true)) ? selectedVoterId : null} onManage={() => setPublicProfileOpen(false)} onClose={() => { if (leadAccess.data?.can_manage === true) setPublicProfileOpen(false); else { setSelectedVoterId(null); onEmbeddedClose?.(); } }} />
       {(() => {
-        const closeLead = () => {
-          setSelectedVoterId(null);
-          setPublicProfileOpen(false);
-          if (onEmbeddedClose) { onEmbeddedClose(); return; }
-          if (routeLeadId) {
-            // Came in via /lead-crm/:id deep-link — return to the previous screen (inbox, dashboard, etc.)
-            const returnTo = (routeLocation.state as { returnTo?: string } | null)?.returnTo;
-            if (returnTo) navigate(returnTo);
-            else if (window.history.length > 1) navigate(-1);
-            else navigate('/lead-crm');
-          }
-        };
         if (!(selectedVoterId && leadAccess.data?.can_manage === true)) return null;
-        // Full client page (not a modal): only the back arrow leaves it, so nested menus can never dismiss it.
+        // Standard page flow keeps the global site header and PageHero visible;
+        // nested menus cannot dismiss the client page through overlay events.
         return (
-      <div dir="rtl" role="region" aria-label="כרטיס לקוח" className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-background">
-        <header className="sticky top-0 z-10 bg-primary text-primary-foreground shadow-sm">
-          <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4">
-            <button type="button" onClick={closeLead} aria-label="חזרה" title="חזרה" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-primary-foreground/15">
-              <ArrowRight className="h-6 w-6" />
-            </button>
-            {(() => {
-              const rawName = String(selectedVoter?.full_name ?? '').trim();
-              const realName = /[A-Za-z\u0590-\u05FF]/.test(rawName) ? rawName : '';
-              const phone = formatPhoneDisplay(selectedVoter?.phone_number ?? null);
-              return <>
-                <VoterAvatar fullName={realName || null} profilePictureUrl={(selectedVoter as any)?.profile_picture_url} className="h-10 w-10 shrink-0 bg-primary-foreground/15 text-primary-foreground ring-2 ring-primary-foreground/40" />
-                <div className="min-w-0">
-                  <h1 className="truncate text-lg font-bold leading-tight">{realName || phone || 'ליד חדש'}</h1>
-                  {realName && phone && <p dir="ltr" className="truncate text-end text-xs text-primary-foreground/80">{phone}</p>}
-                </div>
-              </>;
-            })()}
-          </div>
-        </header>
-        <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-4">
+      <div dir="rtl" role="region" aria-label="כרטיס לקוח" className="mx-auto min-h-full w-full max-w-3xl bg-background">
+        <div className="w-full pb-12">
           {selectedVoter && (() => {
             // Health Score: based on user replies in chat_history
             const userReplies = activeVoterChatHistory?.filter(m => m.role === 'user').length ?? 0;
@@ -2433,77 +2405,25 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
             return (
               <>
-                <div className="flex h-[58px] items-center justify-center" role="toolbar" aria-label="פעולות לקוח">
+                <div className="flex flex-col items-center gap-1.5 pb-1">
                   {(() => {
-                    const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
-                    const email = (selectedVoter as any).email as string | undefined;
-                    const inboundChannels = new Set(
-                      (activeVoterMessages ?? [])
-                        .filter((m: any) => m?.direction === 'inbound' && m?.channel)
-                        .map((m: any) => String(m.channel))
-                    );
-                    const hasChannelIdentifier = (key: string) => {
-                      if (key === 'whatsapp' || key === 'sms') return !!phoneDigits;
-                      if (key === 'email') return !!email;
-                      return !!socialHandleFromLead(selectedVoter, key);
-                    };
-                    const isChatAvailable = (key: string) =>
-                      inboundChannels.has(key) || ((key === 'whatsapp' || key === 'sms' || key === 'email') && hasChannelIdentifier(key));
-                    const channels = CRM_MESSAGE_CHANNELS
-                      .filter((c) => isChatAvailable(c.key) || hasChannelIdentifier(c.key))
-                      .map((c) => ({
-                        ...c,
-                        active: isChatAvailable(c.key),
-                        onClick: () => navigate(`/inbox?lead=${encodeURIComponent(selectedVoter.id)}&channel=${encodeURIComponent(c.key)}`, { state: buildClientChatNavigation({
-                          leadId: selectedVoter.id,
-                          name: selectedVoter.full_name || 'ללא שם',
-                          avatarUrl: (selectedVoter as any).profile_picture_url ?? null,
-                          returnTo: embeddedLeadId ? `${routeLocation.pathname}${routeLocation.search}` : `/lead-crm/${selectedVoter.id}`,
-                          returnScroll: window.scrollY,
-                          ...(embeddedLeadId ? { profileReturnLeadId: selectedVoter.id } : {}),
-                        }) }),
-                        icon: c.brand
-                          ? <BrandIcon name={c.brand} className="h-[23px] w-[23px]" />
-                          : c.key === 'sms'
-                            ? <SmsIcon className="h-[23px] w-[23px] " strokeWidth={1.8} />
-                            : <Mail className="h-[23px] w-[23px]" strokeWidth={1.8} />,
-                      }));
+                    // Merge column-level social identifiers with the enrichment
+                    // profile so the pic-fetch menu offers every channel we know
+                    // about — including handles added via the enrichment dialog
+                    // (which writes into preferences.socials + prefs.facebook_url
+                    // /linkedin_url/x_handle/tiktok_handle/youtube_url).
+                    const prefs = ((selectedVoter as any).preferences ?? {}) as any;
+                    const socialArr: any[] = Array.isArray(prefs.socials) ? prefs.socials : [];
+                    const fromArr = (platform: string) =>
+                      socialArr.find((s) => (s?.platform || '').toLowerCase() === platform)?.handle || null;
+                    const rawName = String(selectedVoter.full_name ?? '').trim();
+                    const realName = /[A-Za-z\u0590-\u05FF]/.test(rawName) ? rawName : '';
                     return (
-                      <div className="flex h-[58px] min-w-0 items-center justify-center gap-2 overflow-x-auto whitespace-nowrap">
-                        {channels.map((c) => {
-                          const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
-                          const aria = { 'aria-label': c.label, title: c.label } as const;
-                          return <button key={c.key} {...aria} type="button" onClick={c.onClick} className={base}>{c.icon}</button>;
-                        })}
-                        {listingsEnabled && (
-                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-foreground/70 hover:bg-muted [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
-                        )}
-                        <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
-                          <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
-                        </button>
-                        <AiResponseToggle module="leads" className="h-10 w-10 shrink-0 rounded-md text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-6 w-6" />
-                      </div>
-                    );
-                  })()}
-                </div>
-                <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
-                <div className="relative pb-2 pt-[34px]">
-                  <div className="flex flex-col items-center gap-2">
-                    {(() => {
-                      // Merge column-level social identifiers with the enrichment
-                      // profile so the pic-fetch menu offers every channel we know
-                      // about — including handles added via the enrichment dialog
-                      // (which writes into preferences.socials + prefs.facebook_url
-                      // /linkedin_url/x_handle/tiktok_handle/youtube_url).
-                      const prefs = ((selectedVoter as any).preferences ?? {}) as any;
-                      const socialArr: any[] = Array.isArray(prefs.socials) ? prefs.socials : [];
-                      const fromArr = (platform: string) =>
-                        socialArr.find((s) => (s?.platform || '').toLowerCase() === platform)?.handle || null;
-                      return (
+                      <>
                         <div className="flex justify-center">
                           <LeadProfilePictureMenu
                             leadId={selectedVoter.id}
-                            fullName={selectedVoter.full_name}
+                            fullName={realName || null}
                             profilePictureUrl={(selectedVoter as any).profile_picture_url}
                             phone={effectiveWhatsApp(selectedVoter)}
                             handles={{
@@ -2518,32 +2438,77 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                             onUpdated={() => queryClient.invalidateQueries({ queryKey: ['leads-infinite'] })}
                           />
                         </div>
-                      );
-                    })()}
-                    <div className="w-full min-w-0 px-4 text-center">
-                      <EditableInlineText
-                        value={selectedVoter.full_name || ''}
-                        placeholder="ליד לא ידוע"
-                        ariaLabel="ערוך שם מלא"
-                        className="max-w-full justify-center text-center text-lg font-bold"
-                        onSave={async (next) => {
-                          const { error } = await supabase.from('leads').update({ full_name: next || null }).eq('id', selectedVoter.id);
-                          if (error) throw error;
-                          await queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['incoming-leads-count'] });
-                          toast.success('השם עודכן');
-                        }}
-                      />
-                      {/* Absolutely centred against the whole header (not the name block),
-                          so the subtitle sits dead-centre on screen under the name. */}
-                      <LeadDescription key={selectedVoter.id} text={[contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ')} />
-
-                      {selectedVoter.preferences?.lead_kind === 'buyer' && <BuyerMatchingSummaryLink leadId={selectedVoter.id} />}
-                    </div>
-                  </div>
+                        <div className="w-full min-w-0 px-4 text-center">
+                          <EditableInlineText
+                            value={realName}
+                            placeholder="ליד לא ידוע"
+                            ariaLabel="ערוך שם מלא"
+                            className="max-w-full justify-center text-center text-xl font-bold leading-8"
+                            onSave={async (next) => {
+                              const { error } = await supabase.from('leads').update({ full_name: next || null }).eq('id', selectedVoter.id);
+                              if (error) throw error;
+                              await queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['incoming-leads-count'] });
+                              toast.success('השם עודכן');
+                            }}
+                          />
+                          <LeadDescription key={selectedVoter.id} text={[contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ')} />
+                          {selectedVoter.preferences?.lead_kind === 'buyer' && <BuyerMatchingSummaryLink leadId={selectedVoter.id} />}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
 
+                <div className="mt-2 flex h-10 items-center justify-center" role="toolbar" aria-label="פעולות לקוח">
+                  {(() => {
+                    const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
+                    const inboundChannels = new Set(
+                      (activeVoterMessages ?? [])
+                        .filter((m: any) => m?.direction === 'inbound' && m?.channel)
+                        .map((m: any) => String(m.channel))
+                    );
+                    const hasPhone = !!phoneDigits;
+                    const isChatAvailable = (key: string) => inboundChannels.has(key) || ((key === 'whatsapp' || key === 'sms') && hasPhone);
+                    const channels = CRM_MESSAGE_CHANNELS
+                      .filter((c) => c.key === 'whatsapp' || c.key === 'sms')
+                      .map((c) => ({
+                        ...c,
+                        active: isChatAvailable(c.key),
+                        disabled: !hasPhone,
+                        onClick: () => navigate(`/inbox?lead=${encodeURIComponent(selectedVoter.id)}&channel=${encodeURIComponent(c.key)}`, { state: buildClientChatNavigation({
+                          leadId: selectedVoter.id,
+                          name: selectedVoter.full_name || 'ללא שם',
+                          avatarUrl: (selectedVoter as any).profile_picture_url ?? null,
+                          returnTo: embeddedLeadId ? `${routeLocation.pathname}${routeLocation.search}` : `/lead-crm/${selectedVoter.id}`,
+                          returnScroll: window.scrollY,
+                          ...(embeddedLeadId ? { profileReturnLeadId: selectedVoter.id } : {}),
+                        }) }),
+                        icon: c.key === 'whatsapp'
+                          ? <BrandIcon name="whatsapp" className="h-[23px] w-[23px]" />
+                          : <SmsIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />,
+                      }));
+                    return (
+                      <div className="scrollbar-none flex h-10 min-w-0 items-center justify-center gap-2 overflow-x-auto whitespace-nowrap">
+                        {channels.map((c) => {
+                          const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
+                          const aria = { 'aria-label': c.label, title: c.label } as const;
+                          return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
+                        })}
+                        {listingsEnabled && (
+                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-orange-500 hover:bg-orange-50 [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
+                        )}
+                        <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
+                          <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                        </button>
+                        <AiResponseToggle module="leads" className="h-10 w-10 shrink-0 rounded-md text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-[22.5px] w-[22.5px] !rounded-none" />
+                      </div>
+                    );
+                  })()}
+                </div>
 
-                <div className="mt-6 space-y-6">
+                <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
+
+                <div className="mt-3 space-y-6">
 
                   {/* Contact details (phone, email, city, address, age, gender, socials) — top of the card */}
                   <LeadEnrichmentPanel lead={selectedVoter} hideEnrichmentButton />

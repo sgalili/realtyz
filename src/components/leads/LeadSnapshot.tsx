@@ -46,7 +46,7 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
   ];
 
   return (
-    <details dir="rtl" className="group mb-3 py-1" aria-label="תמונת מצב של הליד">
+    <details dir="rtl" className="group relative mb-3 py-1" aria-label="תמונת מצב של הליד">
       <summary className="absolute left-4 top-1.5 flex h-8 w-8 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden" aria-label="הרחבת תמונת מצב">
         <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
       </summary>

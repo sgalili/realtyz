@@ -62,14 +62,13 @@ const VoterAvatar = ({
 
   useEffect(() => setBroken(false), [imageUrl]);
 
-  const initials = (fullName || '')
+  const nameParts = (fullName || '')
     .trim()
     .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0))
-    .join('')
-    .toUpperCase();
+    .filter((word) => /[A-Za-z\u0590-\u05FF]/.test(word));
+  const initials = nameParts.length >= 2
+    ? nameParts.slice(0, 2).map((word) => word.charAt(0)).join('').toUpperCase()
+    : (nameParts[0]?.slice(0, 2) ?? '').toUpperCase();
 
   return (
     <Avatar className={cn('shrink-0', className)}>

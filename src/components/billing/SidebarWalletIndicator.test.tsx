@@ -46,27 +46,25 @@ describe('sidebar wallet and incoming-lead counter', () => {
     render(<SidebarWalletIndicator />);
     expect(screen.queryByRole('button', { name: 'סופר אדמין' })).toBeNull();
   });
-  it('hides the broker lead badge at zero and keeps settings and help actions available', () => {
+  it('keeps broker help available while settings stays inside the account card', () => {
     mocks.brokersOnly = true;
     const dispatch = vi.spyOn(window, 'dispatchEvent');
     render(<SidebarWalletIndicator />);
     expect(screen.queryByLabelText('מספר לידים שהתקבלו')).toBeNull();
     expect(screen.queryByText('לידים')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'הגדרות' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/profile');
+    expect(screen.queryByRole('button', { name: 'הגדרות' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'הדרכה' }));
     expect(dispatch.mock.calls.some(([event]) => event.type === APP_TOUR_EVENT)).toBe(true);
     expect(mocks.mobile).toHaveBeenCalledWith(false);
     expect(mocks.desktop).toHaveBeenCalledWith(false);
   });
-  it('opens incoming leads from the broker badge only when a positive count exists', () => {
+  it('never shows the broker lead badge, even with a positive count', () => {
     mocks.brokersOnly = true;
     mocks.count = 4;
     render(<SidebarWalletIndicator />);
     expect(screen.queryByText('לידים')).toBeNull();
-    expect(screen.getByLabelText('מספר לידים שהתקבלו')).toHaveTextContent('4');
-    fireEvent.click(screen.getByRole('button', { name: 'לידים שהתקבלו: 4' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/lead-crm');
-    expect(mocks.mobile).toHaveBeenCalledWith(false);
+    expect(screen.queryByLabelText('מספר לידים שהתקבלו')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'לידים שהתקבלו: 4' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'ארנק ותשלומים' })).toBeInTheDocument();
   });
 });

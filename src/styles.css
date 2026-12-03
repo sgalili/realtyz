@@ -77,6 +77,7 @@
   --color-whatsapp-accent: hsl(var(--whatsapp-accent));
   --color-social-whatsapp: hsl(var(--social-whatsapp));
   --color-social-sms: hsl(var(--social-sms));
+  --color-signature: hsl(var(--signature));
   --color-social-instagram: hsl(var(--social-instagram));
   --color-social-telegram: hsl(var(--social-telegram));
   --color-social-messenger: hsl(var(--social-messenger));
@@ -452,6 +453,7 @@ button.publication-limit-link:focus-visible {
 
     --social-whatsapp: 142 70% 49%;
     --social-sms: 152 60% 42%;
+    --signature: 25 95% 53%;
     --social-instagram: 329 86% 58%;
     --social-telegram: 199 85% 55%;
     --social-messenger: 209 100% 50%;
@@ -1922,6 +1924,9 @@ button.publication-limit-link:focus-visible {
   }
 
   [class*="text-emerald"], [class*="text-green"], [class*="text-red"], [class*="text-amber"], [class*="text-yellow"], [class*="text-orange"], [class*="text-pink"], [class*="text-purple"], [class*="text-violet"], [class*="text-sky"] { color: hsl(var(--brand-navy)) !important; }
+  /* Higher-specificity signature exception inside the same important layer. */
+  svg.lucide-file-signature,
+  svg.lucide-file-pen-line { color: hsl(var(--signature)) !important; stroke: hsl(var(--signature)) !important; }
   [class*="bg-emerald"], [class*="bg-green"], [class*="bg-red"], [class*="bg-amber"], [class*="bg-yellow"], [class*="bg-orange"], [class*="bg-pink"], [class*="bg-purple"], [class*="bg-violet"], [class*="bg-sky"] { background-color: hsl(var(--brand-navy) / 0.10) !important; }
   [class*="border-emerald"], [class*="border-green"], [class*="border-red"], [class*="border-amber"], [class*="border-yellow"], [class*="border-orange"], [class*="border-pink"], [class*="border-purple"], [class*="border-violet"], [class*="border-sky"] { border-color: hsl(var(--brand-navy) / 0.40) !important; }
 }
@@ -2412,7 +2417,6 @@ svg.lucide-megaphone {
   color: inherit !important;
   stroke: currentColor !important;
 }
-
 
 /* Lovable preview only: always-visible horizontal table scrollbar. */
 .show-x-scrollbar { scrollbar-width: thin; }

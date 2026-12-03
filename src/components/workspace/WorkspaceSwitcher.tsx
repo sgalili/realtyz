@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, Check, ChevronsUpDown, User } from 'lucide-react';
+import { Building2, Check, ChevronsUpDown, Settings, User } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
@@ -25,7 +25,7 @@ import { profileGender, type PersonalGender } from '@/i18n/personalLanguage';
  * personal profile picture and navigates to /profile; the right side keeps the
  * active workspace branding and lets users with several workspaces switch.
  */
-export function WorkspaceSwitcher({ className }: { className?: string }) {
+export function WorkspaceSwitcher({ className, showSettings = false }: { className?: string; showSettings?: boolean }) {
   const demo = usePublicWorkspace();
   const { workspaces, activeWorkspace, activeWorkspaceId, setActiveWorkspace } = useWorkspace();
   const { settings, masterBrand } = useWhiteLabel();
@@ -107,6 +107,14 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
     if (avatarOwnerId) navigate(`/broker/${avatarOwnerId}`);
   };
 
+  const goSettings = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setOpen(false);
+    setOpenMobile(false);
+    setSidebarOpen(false);
+    navigate('/profile');
+  };
+
   // The card leads with the office/company name, or with the owner's full name.
   // Without an office, the second line is the owner's gender-aware role.
   const card = resolveWorkspaceCardIdentity(activeWorkspace, settings, masterBrand);
@@ -134,8 +142,8 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
 
   const workspaceInfo = (
     <div className="min-w-0 flex-1 text-right">
-              <div className="truncate text-[8px] font-bold text-foreground">{demo ? activeWorkspace?.owner_full_name : (card.isOffice && card.subtitle ? card.subtitle : card.title)}</div>
-              <div className="truncate text-[5px] text-muted-foreground">{demo ? activeWorkspace?.workspace_name : (card.isOffice && card.subtitle ? card.title : card.isOffice ? '\u00a0' : personalRole)}</div>
+              <div className="truncate text-sm font-bold text-foreground">{demo ? activeWorkspace?.owner_full_name : (card.isOffice && card.subtitle ? card.subtitle : card.title)}</div>
+              <div className="truncate text-xs text-muted-foreground">{demo ? activeWorkspace?.workspace_name : (card.isOffice && card.subtitle ? card.title : card.isOffice ? '\u00a0' : personalRole)}</div>
     </div>
   );
 
@@ -159,7 +167,7 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
   ) : null;
 
   return (
-    <div ref={setPortalContainer} className={cn('flex w-full items-center gap-2', className)}>
+    <div ref={setPortalContainer} className={cn('relative flex w-full items-center gap-2', className)}>
 
       {multi ? (
         <Popover open={open} onOpenChange={setOpen}>
@@ -168,7 +176,7 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
               type="button"
               disabled={busy}
               onClick={(e) => e.stopPropagation()}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-background px-2.5 py-2 text-right transition-colors hover:bg-slate-50"
+              className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-background px-2.5 py-2 text-right transition-colors hover:bg-slate-50", showSettings && "pl-12")}
             >
               {profilePic}
               {workspaceInfo}
@@ -249,11 +257,25 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
       ) : (
         <Button variant="outline"
           onClick={goProfile}
-          className="flex h-auto min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-2 text-right"
+          className={cn("flex h-auto min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-2 text-right", showSettings && "pl-12")}
         >
           {profilePic}
           {workspaceInfo}
           {workspaceLogoSquare}
+        </Button>
+      )}
+      {showSettings && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={goSettings}
+          onPointerDown={(event) => event.stopPropagation()}
+          title="הגדרות"
+          aria-label="הגדרות"
+          className="absolute left-1.5 top-1/2 z-10 h-8 w-8 -translate-y-1/2 rounded-md text-[hsl(var(--nav-settings))] hover:bg-muted"
+        >
+          <Settings className="h-5 w-5" />
         </Button>
       )}
     </div>

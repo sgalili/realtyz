@@ -86,7 +86,7 @@ export function BrokerGuestHome() {
         {[...slides, slides[0]].map((s, i) => { const clone = i === count; const n = i % count; const reclining = s.art?.pose === 'reclining'; const right = s.art?.side === 'right'; const Icon = s.icon;
           const standing = s.art && !reclining;
           return <div key={i} role="group" aria-roledescription="שקופית" aria-hidden={clone || n !== active} aria-label={`${n + 1} מתוך ${count}`} className="relative flex h-[460px] w-full shrink-0 flex-col overflow-hidden px-5 pt-7 sm:h-[510px] sm:px-10 sm:pt-10">
-          {Icon && <Icon aria-hidden="true" strokeWidth={1.5} className={`broker-guest-slide-icon pointer-events-none absolute bottom-16 hidden h-12 w-12 sm:block ${right ? 'left-[10%]' : 'left-[44%]'}`} />}
+          {Icon && <Icon aria-hidden="true" strokeWidth={1.5} className={`broker-guest-slide-icon pointer-events-none absolute bottom-16 hidden h-12 w-12 sm:block ${right ? 'left-[10%]' : 'left-[44%]'} ${Icon === FileSignature ? '!text-orange-500' : ''}`} />}
           <div className="relative z-10 min-h-0 flex-1">
             {/* Standing Rita floats with her own silhouette as the wrap shape, so each text line follows her contour. */}
             {standing && <img src={s.art!.src} alt={s.art!.alt} draggable={false} crossOrigin="anonymous"
@@ -116,7 +116,7 @@ export function BrokerGuestHome() {
     </div>
     <div className="grid sm:grid-cols-2">
       {benefits.map(({ icon: Icon, card, cardText }, index) => <button type="button" key={card} style={{ '--benefit-color': SLIDE_COLORS[index + 1] } as CSSProperties} data-tone={index} data-active={active === index + 1} aria-pressed={active === index + 1} onClick={() => { goTo(index + 1); banner.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="broker-guest-benefit flex gap-4 px-5 py-5 text-right sm:px-7">
-        <Icon className="mt-1 h-7 w-7 shrink-0" aria-hidden="true" />
+        <Icon className={`mt-1 h-7 w-7 shrink-0 ${Icon === FileSignature ? '!text-orange-500' : ''}`} aria-hidden="true" />
         <div><h2 className="text-xl font-bold text-foreground">{card}</h2><p className="mt-1 text-base leading-relaxed text-muted-foreground">{cardText}</p></div>
       </button>)}
     </div>

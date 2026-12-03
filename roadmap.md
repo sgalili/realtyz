@@ -1542,3 +1542,9 @@ Recent AI routing:
 ## December 1 — gender-aware reminder drafts
 - [x] Prepare male/female Hebrew reminder bodies and manual submission configuration without external submission or activation; preserve per-recipient gender and masculine unknown default.
 - [x] Verify matching-gender approval checks and existing reply/engagement/opt-out locks; live broker-only configuration remains empty. Submission payloads are prepared only, with no external Meta submission, message send or activation.
+
+## December 3 — standard broker client page and sidebar
+- [x] Keep the standard site header and blue hero; order the client avatar, editable name, description/matches, five actions, then details and manual matching.
+- [x] Add the credits divider, align top help, move settings into the account card, and remove the broker lead badge.
+- [x] Keep signature actions orange and SMS vibrant blue everywhere they appear.
+- [x] Run 19 focused regressions and verify the signed-in mobile client page and sidebar with screenshots and no runtime errors; do not publish.

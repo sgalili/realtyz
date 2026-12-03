@@ -1,4 +1,4 @@
-import { AlertTriangle, HelpCircle, Settings, Wallet } from 'lucide-react';
+import { AlertTriangle, HelpCircle, Wallet } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -49,7 +49,7 @@ export function useIncomingLeadsCount(scope: 'current-mode' | 'workspace' = 'cur
   }).data ?? 0;
 }
 
-const bareIconButtonClass = 'h-9 w-9 shrink-0 rounded-lg border-0 bg-transparent p-0 shadow-none hover:border-0 hover:bg-transparent active:border-0 active:bg-transparent';
+const bareIconButtonClass = 'h-5 w-5 shrink-0 rounded-full border-0 bg-transparent p-0 shadow-none hover:border-0 hover:bg-primary/10 active:border-0 active:bg-transparent';
 
 /** Top of the sidebar: wallet balance and incoming leads. Super Admin access lives in the site header. */
 export function SidebarWalletIndicator() {
@@ -82,7 +82,7 @@ export function SidebarWalletIndicator() {
       title={locked ? 'נדרש תשלום' : 'ארנק ותשלומים'}
     >
       {locked ? <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" /> : <Wallet className="h-4 w-4 shrink-0 text-[hsl(var(--nav-wallet))]" />}
-      <span className={cn('min-w-0 whitespace-normal text-[6px] font-bold leading-tight', balance <= 0 && 'text-destructive')}>
+      <span className={cn('min-w-0 whitespace-normal font-bold leading-tight', brokersOnly ? 'text-sm' : 'text-[6px]', balance <= 0 && 'text-destructive')}>
         {isLoading ? '…' : <>{fmtCompactCredits(ilsToCredits(balance)).replace(' קרדיטים', '')} <span className="font-normal">קרדיטים</span></>}
       </span>
     </Button>
@@ -90,40 +90,27 @@ export function SidebarWalletIndicator() {
 
   if (brokersOnly) {
     return (
-      <div data-sidebar="balance-controls" className="mx-3 mb-[10px] flex items-center gap-2" dir="rtl">
-        {walletButton}
-        {showContacts && incoming > 0 && (
+      <>
+        <div data-sidebar="balance-controls" className="mx-3 mb-2 flex items-center gap-2" dir="rtl">
+          {walletButton}
           <Button
             variant="ghost"
-            onClick={() => go(leadsPath)}
+            type="button"
+            disabled={loading || !!error}
+            onClick={() => {
+              window.dispatchEvent(new Event(APP_TOUR_EVENT));
+              setOpenMobile(false);
+              setOpen(false);
+            }}
+            title="הדרכה"
+            aria-label="הדרכה"
             className={bareIconButtonClass}
-            aria-label={`לידים שהתקבלו: ${incoming}`}
-            title="לידים שהתקבלו"
           >
-            <span aria-label="מספר לידים שהתקבלו" className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-destructive p-0 text-[8px] font-bold leading-none text-destructive-foreground">
-              {incoming > 99 ? '99+' : incoming}
-            </span>
+            <HelpCircle className="h-3.5 w-3.5 text-[hsl(var(--nav-help))]" />
           </Button>
-        )}
-        <Button variant="ghost" type="button" onClick={() => go('/profile')} title="הגדרות" aria-label="הגדרות" className={bareIconButtonClass}>
-          <Settings className="h-5 w-5 text-[hsl(var(--nav-settings))]" />
-        </Button>
-        <Button
-          variant="ghost"
-          type="button"
-          disabled={loading || !!error}
-          onClick={() => {
-            window.dispatchEvent(new Event(APP_TOUR_EVENT));
-            setOpenMobile(false);
-            setOpen(false);
-          }}
-          title="הדרכה"
-          aria-label="הדרכה"
-          className={bareIconButtonClass}
-        >
-          <HelpCircle className="h-5 w-5 text-[hsl(var(--nav-help))]" />
-        </Button>
-      </div>
+        </div>
+        <div aria-hidden="true" className="mx-3 h-px bg-border/60" />
+      </>
     );
   }
 
