@@ -93,7 +93,7 @@ const MY_ADS_ITEM: NavItem = {
 };
 
 const MY_CLIENTS_ITEM: NavItem = {
-  title: 'הלקוחות שלי',
+  title: 'קנייה / שכירות',
   url: '/lead-crm',
   icon: ClientsIcon,
   iconColor: '!text-[hsl(var(--nav-contacts))]',
@@ -128,7 +128,7 @@ const NAV_ITEMS: NavItem[] = [
     aliases: ['/broadcast', '/automations', '/campaign-strategy', '/approval-queue', '/calendar', '/sms-blast', '/ads'],
   },
   {
-    title: 'הנכסים שלי',
+    title: 'מוכרים / משכירים',
     url: '/properties',
     icon: Home,
     iconColor: '!text-[hsl(var(--nav-properties))]', // amber-700

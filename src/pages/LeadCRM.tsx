@@ -1896,20 +1896,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       {!embeddedLeadId && <Card className="border-border/50 shadow-xs">
         <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
-            {isBrokerView && (
-              <div className="grid grid-cols-2 gap-2" role="group" aria-label="צד העסקה">
-                {([['supply', 'מוכרים / משכירים'], ['demand', 'קונים / שוכרים']] as [LeadSide, string][]).map(([side, label]) => {
-                  const on = currentSide === side;
-                  const count = leadKindsForSide(side, leadKindOptions.map((o) => o.v)).reduce((n, k) => n + (categoryCounts[k] ?? 0), 0);
-                  return (
-                    <button key={side} type="button" aria-pressed={on} onClick={() => selectSide(side)}
-                      className={`h-10 min-w-0 rounded-lg border text-sm font-semibold transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:border-primary'}`}>
-                      <span className="truncate">{label}</span> <span className="tabular-nums opacity-80">({count})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             {/* Selection starts at the right; search stays collapsed at the far left. */}
             <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label="חיפוש, בחירה וסינון לידים">
               <SelectModeToggle
