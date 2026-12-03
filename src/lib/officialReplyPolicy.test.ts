@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReplyToSilentVisitor } from '../../supabase/functions/_shared/officialReplyPolicy';
+import { canContinueBrokerInvitation, canReplyToSilentVisitor } from '../../supabase/functions/_shared/officialReplyPolicy';
 import { hasPropertyIdentity, isVisitorIntroduction } from '../../supabase/functions/_shared/visitorWhatsAppPolicy';
 
 const now = Date.parse('2026-11-28T23:11:00Z');
@@ -23,5 +23,28 @@ describe('official visitor reply permissions', () => {
     expect(canReplyToSilentVisitor({ ...input, record: { ...record, state: 'sent' } })).toBe(false);
     expect(canReplyToSilentVisitor({ ...input, record: { ...record, created_at: new Date(now - 86400000).toISOString() } })).toBe(false);
     expect(canReplyToSilentVisitor({ ...input, record: { ...record, created_at: new Date(now + 1).toISOString() } })).toBe(false);
+  });
+});
+
+describe('official broker invitation continuation permissions', () => {
+  const journey: NonNullable<Parameters<typeof canContinueBrokerInvitation>[0]['journey']> = { broker_id: 'broker', outreach_message_id: 'invitation', outreach_channel: 'whatsapp', enabled: true, interested_at: new Date(now - 1000).toISOString(), opted_out_at: null };
+  const base: Parameters<typeof canContinueBrokerInvitation>[0] = {
+    serviceCaller: true, forceOfficial: true, phone: '972522973500', brokerId: 'broker', outreachId: 'invitation', now,
+    contact: { broker_id: 'broker', workspace_owner_id: 'broker', whatsapp_phone: '972522973500' },
+    journey,
+  };
+  it('allows only the exact consented broker journey, phone and official service caller', () => {
+    expect(canContinueBrokerInvitation(base)).toBe(true);
+    expect(canContinueBrokerInvitation({ ...base, serviceCaller: false })).toBe(false);
+    expect(canContinueBrokerInvitation({ ...base, forceOfficial: false })).toBe(false);
+    expect(canContinueBrokerInvitation({ ...base, phone: '972500000000' })).toBe(false);
+    expect(canContinueBrokerInvitation({ ...base, outreachId: 'other-invitation' })).toBe(false);
+  });
+  it('rejects missing consent, opt-out, disabled and expired journeys', () => {
+    expect(canContinueBrokerInvitation({ ...base, journey: null })).toBe(false);
+    expect(canContinueBrokerInvitation({ ...base, journey: { ...journey, interested_at: null } })).toBe(false);
+    expect(canContinueBrokerInvitation({ ...base, journey: { ...journey, enabled: false } })).toBe(false);
+    expect(canContinueBrokerInvitation({ ...base, journey: { ...journey, opted_out_at: new Date(now).toISOString() } })).toBe(false);
+    expect(canContinueBrokerInvitation({ ...base, journey: { ...journey, interested_at: new Date(now - 86400000).toISOString() } })).toBe(false);
   });
 });

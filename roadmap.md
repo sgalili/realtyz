@@ -1,5 +1,11 @@
 # Roadmap
 
+## Resume Yehuda and stalled positive WhatsApp invitations December 3
+- [x] Identify Yehuda's exact post-consent checkpoint and resume only the remaining official Meta preparation, voice, login-link and later invitation steps without resetting or resending the opener.
+- [x] Make every positive official Meta reply continue the full durable sequence and add a one-click drawer resume with chronological transcript/error entries.
+- [x] Add focused regressions, deploy the affected handlers, verify the live transcript and delivery evidence, and preserve all existing consent, gender and uncertain-send safeguards. No website publishing.
+
+
 ## Complete saved-profile invitation phone lookup and publish December 3
 - [x] Shared invitation lookup includes account-bound saved WhatsApp/phone rows and login-number fallbacks; import-card, manual-office and batch gates accept a valid saved profile phone without identity writes.
 - [x] Signed-in existing-account confirmation shows Ben's 052-7312731 with an enabled reset/send action; cancelled without sending. Live endpoint returns the same eligible destination and database readback retains nine properties. Full Settings → Profile rendering stalled on page-data loading; actual sends and delivery were not exercised.

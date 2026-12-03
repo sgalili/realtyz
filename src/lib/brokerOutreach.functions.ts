@@ -43,6 +43,39 @@ export const cancelBrokerOutreachCall=createServerFn({method:'POST'}).middleware
   return cancelBrokerDemo(supabaseAdmin,data.brokerId);
 });
 
+export const resumeBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>brokerInput.parse(input)).handler(async({data,context})=>{
+  const admin=await requireSuperAdmin(context.userId,context.supabase);
+  const {data:demo,error:demoError}=await context.supabase.from('demo_view_accounts').select('user_id').eq('user_id',context.userId).maybeSingle();
+  if(demoError||demo)throw new Error('פעולה למנהל בלבד, ללא מצב הדגמה');
+  const {data:j,error:journeyError}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',data.brokerId).eq('outreach_channel','whatsapp').maybeSingle();
+  if(journeyError)throw journeyError;
+  if(!j?.enabled||!j.outreach_message_id||j.opted_out_at)throw new Error('מסלול ההזמנה אינו זמין להמשך');
+  if(j.first_otp_login_at)return {resumed:false,status:'completed' as const};
+  if(['sending','needs_review'].includes(j.voice_status)||/outreach_send_uncertain/.test(String(j.last_error??'')))throw new Error('שליחה קודמת עדיין בבדיקה; לא נשלחו הודעות כפולות');
+  const {data:contact,error:contactError}=await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',data.brokerId).eq('workspace_owner_id',data.brokerId).single();
+  if(contactError||!contact?.whatsapp_phone)throw new Error('לא נשמר מספר הוואטסאפ האישי של המתווך');
+  const {data:existingLink,error:linkError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id').eq('broker_id',data.brokerId).eq('kind','login_link_accepted'),j.run_started_at).limit(1).maybeSingle();
+  if(linkError)throw linkError;
+  const voiceOnly=!!existingLink;
+  if(existingLink&&['accepted','sent','delivered','read'].includes(j.voice_status))return {resumed:false,status:'completed' as const};
+  const {data:opening,error:openingError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('detail').eq('broker_id',data.brokerId).eq('kind','initial_reply_accepted'),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(openingError)throw openingError;
+  const openingDetail=opening?.detail as Record<string,unknown>|null;
+  let messageId=typeof openingDetail?.['inbound_message_id']==='string'?openingDetail['inbound_message_id']:'';
+  if(!opening){
+    const {data:positive,error:positiveError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('event_key,detail').eq('broker_id',data.brokerId).eq('kind','positive_reply'),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(positiveError)throw positiveError;
+    const key=String(positive?.event_key??'');
+    messageId=key.startsWith('whatsapp:')?key.slice('whatsapp:'.length):'';
+    if(!messageId)throw new Error('לא נמצאה תשובה חיובית שמורה; נדרשת בדיקה לפני המשך');
+    const detail=positive?.detail as Record<string,unknown>|null;
+    const {sendBrokerVoice}=await import('./brokerOutreach.server');
+    await sendBrokerVoice(admin,data.brokerId,{phone:contact.whatsapp_phone,messageId,text:typeof detail?.['text']==='string'?detail['text']:'כן',resume:true});
+  }
+  const result=await continueBrokerLoginSequence(admin,j,{phone:contact.whatsapp_phone,messageId:messageId||`resume:${j.outreach_message_id}`,resumed:true,voiceOnly});
+  return {resumed:true,...result};
+});
+
 export const completeBrokerOutreachLogin=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
   const {data:journey,error}=await supabaseAdmin.rpc('activate_broker_outreach_login',{_broker:context.userId});
@@ -91,6 +124,35 @@ export async function handleBrokerFollowupRequest(request: Request): Promise<Res
     const status=error instanceof z.ZodError||error instanceof SyntaxError?400:error instanceof Error&&error.message==='Unauthorized'?401:500;
     return Response.json({error:status===400?'Invalid request':status===401?'Unauthorized':'Follow-up failed'},{status});
   }
+}
+
+type OutreachAdmin=(typeof import('@/integrations/supabase/client.server'))['supabaseAdmin'];
+
+/** Continues from durable consent/preparation checkpoints; ordered sends prevent duplicates. */
+async function continueBrokerLoginSequence(admin:OutreachAdmin,j:Record<string,any>,input:{phone:string;messageId:string;resumed?:boolean;voiceOnly?:boolean}){
+  const {outreachEvent,sendSignedInBrokerAck,sendBrokerVoice}=await import('./brokerOutreach.server');
+  const {data:decision,error:decisionError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('kind').eq('broker_id',j.broker_id).in('kind',['login_link_requested','login_link_declined']),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(decisionError)throw decisionError;
+  if(decision?.kind==='login_link_declined')return {handled:true,status:'declined' as const};
+  if(decision?.kind!=='login_link_requested'){
+    await outreachEvent(admin,j.broker_id,'login_link_requested',{inbound_message_id:input.messageId,resumed:input.resumed===true});
+  }
+  const {data:preparation,error:preparationError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id,kind,detail').eq('broker_id',j.broker_id).in('kind',['login_link_preparation_sent','login_link_preparation_failed']),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(preparationError)throw preparationError;
+  const previousFailureReason=String((preparation?.detail as Record<string,unknown>|null)?.['reason']??'');
+  if(preparation?.kind==='login_link_preparation_failed'&&/outreach_send_uncertain|מזהה הודעה/.test(previousFailureReason))throw new Error('שליחת הודעת ההכנה הקודמת עדיין בבדיקה');
+  if(preparation?.kind!=='login_link_preparation_sent'){
+    const retryKey=input.resumed&&preparation?.kind==='login_link_preparation_failed'?`${input.messageId}:retry:${preparation!.id}`:undefined;
+    try{
+      const preparationMessageId=await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_pending',outreachId:j.outreach_message_id,...(retryKey?{retryKey}:{})});
+      await outreachEvent(admin,j.broker_id,'login_link_preparation_sent',{inbound_message_id:input.messageId,message_id:preparationMessageId,resumed:input.resumed===true,...(retryKey?{retry_of:preparation?.id}:{})});
+    }catch(error){
+      const reason=error instanceof Error?error.message:'שליחת הודעת ההכנה נכשלה';
+      await outreachEvent(admin,j.broker_id,'login_link_preparation_failed',{inbound_message_id:input.messageId,reason,resumed:input.resumed===true});
+      throw error;
+    }
+  }
+  return sendBrokerVoice(admin,j.broker_id,undefined,input.voiceOnly===true);
 }
 
 /** Only called by a verified provider handoff; no browser-callable RPC. */
@@ -143,17 +205,7 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     }
     const affirmative=choice==='accept'||(choice==='question'&&outreachReply(input.text)==='positive');
     if(affirmative){
-      const {outreachEvent,sendSignedInBrokerAck,sendBrokerVoice}=await import('./brokerOutreach.server');
-      await outreachEvent(admin,j.broker_id,'login_link_requested',{inbound_message_id:input.messageId});
-      try{
-        const preparationMessageId=await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_pending'});
-        await outreachEvent(admin,j.broker_id,'login_link_preparation_sent',{inbound_message_id:input.messageId,message_id:preparationMessageId});
-      }catch(error){
-        const reason=error instanceof Error?error.message:'שליחת הודעת ההכנה נכשלה';
-        await outreachEvent(admin,j.broker_id,'login_link_preparation_failed',{inbound_message_id:input.messageId,reason});
-        throw error;
-      }
-      await sendBrokerVoice(admin,j.broker_id);
+      await continueBrokerLoginSequence(admin,j,{phone:input.phone,messageId:input.messageId});
       return {handled:true};
     }
     if(choice==='question'){
@@ -180,7 +232,12 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
       await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId});
       return {handled:true};
     }
-    try{await sendBrokerVoice(admin,j.broker_id,input);}catch(error){
+    try{
+      const openingResult=await sendBrokerVoice(admin,j.broker_id,input);
+      if(openingResult.status==='login_link_offered'){
+        await continueBrokerLoginSequence(admin,j,{phone:input.phone,messageId:input.messageId});
+      }
+    }catch(error){
       const reason=error instanceof Error?error.message:'שליחת הודעת הכניסה לא הושלמה';
       const {error:se}=await admin.from('broker_outreach_journeys').update({last_error:reason}).eq('broker_id',j.broker_id);if(se)throw se;
       throw error;

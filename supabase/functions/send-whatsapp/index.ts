@@ -22,7 +22,7 @@
  *   details?: unknown
  * }
  */
-import { canReplyToSilentVisitor } from '../_shared/officialReplyPolicy.ts';
+import { canContinueBrokerInvitation, canReplyToSilentVisitor } from '../_shared/officialReplyPolicy.ts';
 import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 import { resolveGreenCreds } from "../_shared/greenApiCreds.ts";
 import { sendGreenApiText } from "../_shared/greenApi.ts";
@@ -104,6 +104,8 @@ const BodySchema = z
     // whatever transport the workspace selected.
     force_official: z.boolean().optional(),
     visitor_reply_message_id: z.string().min(1).max(250).optional(),
+    broker_id: z.string().uuid().optional(),
+    broker_outreach_id: z.string().min(1).max(300).optional(),
     official_phone_number_id: z.string().regex(/^\d{5,30}$/).optional(),
     audio_url: z.string().url().optional(),
     // Public immutable brand media only; no arbitrary URLs or caption field.
@@ -116,6 +118,9 @@ const BodySchema = z
   })
   .refine((v) => !!v.message || !!v.body || !!v.template_id || !!v.audio_url || !!v.image_url, {
     message: "message or template_id is required",
+  })
+  .refine((v) => !!v.broker_id === !!v.broker_outreach_id, {
+    message: "broker_id and broker_outreach_id are required together",
   })
   .refine((v) => !!v.cta_url === !!v.cta_label, {
     message: "cta_url and cta_label are required together",
@@ -931,7 +936,7 @@ Deno.serve(async (req) => {
     // Owning workspace (credentials + logging). Transport is always Meta Cloud.
     const { data: silent, error: silenceError } = await admin.rpc('admin_onboarding_recipient_silent', { _phone: phone });
     if (silenceError) return json({ success: false, error: 'onboarding_delivery_guard_unavailable' }, 503);
-    if (__caller.kind === 'user' && (parsed.data.visitor_reply_message_id || parsed.data.official_phone_number_id || parsed.data.image_url)) return json({ success: false, error: 'Internal reply routing only' }, 403);
+    if (__caller.kind === 'user' && (parsed.data.visitor_reply_message_id || parsed.data.broker_id || parsed.data.broker_outreach_id || parsed.data.official_phone_number_id || parsed.data.image_url)) return json({ success: false, error: 'Internal reply routing only' }, 403);
     if (parsed.data.image_url && (!parsed.data.force_official || parsed.data.message || parsed.data.body || parsed.data.template_id || parsed.data.file || parsed.data.audio_url || parsed.data.cta_url)) return json({ error: 'Opening image must be a separate official message without a caption' }, 400);
     if (silent === true) {
       // Silence blocks automatic onboarding outreach, not a claimed customer-initiated reply.
@@ -943,7 +948,21 @@ Deno.serve(async (req) => {
         if (inboundError) return json({ success: false, error: 'visitor_reply_guard_unavailable' }, 503);
         visitorReply = canReplyToSilentVisitor({ serviceCaller: true, forceOfficial: true, phone, messageId: parsed.data.visitor_reply_message_id, record: inbound, now: Date.now() });
       }
-      if (!visitorReply) return json({ success: false, skipped: 'admin_onboarding_silent' });
+      let brokerInvitationReply = false;
+      if (__caller.kind === 'service' && parsed.data.force_official && parsed.data.broker_id && parsed.data.broker_outreach_id) {
+        const [contactResult, journeyResult] = await Promise.all([
+          admin.from('broker_whatsapp_contacts').select('broker_id,workspace_owner_id,whatsapp_phone')
+            .eq('broker_id', parsed.data.broker_id).eq('workspace_owner_id', parsed.data.broker_id).eq('whatsapp_phone', phone).maybeSingle(),
+          admin.from('broker_outreach_journeys').select('broker_id,outreach_message_id,outreach_channel,enabled,interested_at,opted_out_at')
+            .eq('broker_id', parsed.data.broker_id).eq('outreach_message_id', parsed.data.broker_outreach_id).maybeSingle(),
+        ]);
+        if (contactResult.error || journeyResult.error) return json({ success: false, error: 'broker_invitation_reply_guard_unavailable' }, 503);
+        brokerInvitationReply = canContinueBrokerInvitation({
+          serviceCaller: true, forceOfficial: true, phone, brokerId: parsed.data.broker_id, outreachId: parsed.data.broker_outreach_id,
+          contact: contactResult.data, journey: journeyResult.data, now: Date.now(),
+        });
+      }
+      if (!visitorReply && !brokerInvitationReply) return json({ success: false, skipped: 'admin_onboarding_silent' });
     }
     const routing = await resolveWorkspaceOwner(admin, userId, routingTenantId);
     if (parsed.data.template_id === 'invitation_to_realestate_brokers') {

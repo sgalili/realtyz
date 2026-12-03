@@ -26,11 +26,13 @@ afterEach(() => { state.steps = []; state.failPreparation = false; });
 function setup() {
   const rpc = vi.fn(async (name: string) => ({ data: name === 'get_public_platform_settings' ? [{ platform_mode: 'brokers_only' }] : {}, error: null }));
   state.admin = { rpc, from: (table: string) => {
-    const q: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'in', 'update']) q[method] = () => q;
+    const q: Record<string, unknown> = {};const filters:Record<string,unknown>={};
+    for (const method of ['select', 'order', 'limit', 'update']) q[method] = () => q;
+    q['eq']=(column:string,value:unknown)=>{filters[column]=value;return q;};
+    q['in']=(column:string,value:unknown)=>{filters[column]=value;return q;};
     const result = () => ({ data: table === 'profiles' ? [{id:'broker'}] : table === 'broker_whatsapp_contacts' ? [{ broker_id: 'broker', workspace_owner_id: 'broker' }]
       : table === 'broker_outreach_journeys' ? { broker_id: 'broker', enabled: true, outreach_channel: 'whatsapp', outreach_message_id: 'invitation', created_by: 'sender', voice_status: 'pending', first_otp_login_at: null }
-      : table === 'broker_outreach_events' ? { id: 'opening-event', detail: { message_id: 'opening-text' } } : null, error: null });
+      : table === 'broker_outreach_events' ? (filters['kind']==='initial_reply_accepted'?{ id: 'opening-event', detail: { message_id: 'opening-text' } }:null) : null, error: null });
     q['maybeSingle'] = async () => table==='broker_whatsapp_contacts'?{data:{whatsapp_phone:'972500000034'},error:null}:result(); q['then'] = (resolve: (value: unknown) => void) => resolve(result());
     return q;
   } };

@@ -13,6 +13,10 @@ describe('complete and provider-hosted recording', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(complete), { headers: { 'content-length': '999999' } })));
     await expect(generateCompleteBrokerAudio(text, 'test')).rejects.toThrow('voice_incomplete');
   });
+  it('accepts a complete decoded body when gzip length differs from encoded content-length', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(complete), { headers: { 'content-length': '123', 'content-encoding': 'gzip' } })));
+    await expect(generateCompleteBrokerAudio(text, 'test')).resolves.toHaveLength(320000);
+  });
   it('uploads a downloadable MP3 as WhatsApp media rather than sending a signed link', async () => {
     const calls: { url: string; form: FormData }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => { calls.push({ url, form: init.body as FormData }); return Response.json({ id: 'hosted-recording' }); }));

@@ -36,7 +36,10 @@ export async function generateCompleteBrokerAudio(text: string, key: string): Pr
     chunks.push(part.value);
   }
   const expected = response.headers.get('content-length');
-  if (expected && Number(expected) !== length) throw new Error('voice_incomplete: הורדת ההקלטה נקטעה');
+  const encoding = response.headers.get('content-encoding');
+  // Fetch decodes compressed bodies, so their decoded byte count need not match
+  // the encoded Content-Length. Identity responses retain the strict check.
+  if (expected && (!encoding || encoding === 'identity') && Number(expected) !== length) throw new Error('voice_incomplete: הורדת ההקלטה נקטעה');
   const bytes = new Uint8Array(length); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   return decodeCompleteBrokerAudio(JSON.parse(new TextDecoder().decode(bytes)), text);

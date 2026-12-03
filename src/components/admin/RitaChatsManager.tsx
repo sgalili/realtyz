@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from '@/lib/router-compat';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Loader2, Send, UserRound, Hand, MessageCircle, Mail, Flag } from 'lucide-react';
+import { Bot, Loader2, Send, UserRound, Hand, MessageCircle, Mail, Flag, RefreshCw } from 'lucide-react';
+import { resumeBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -14,9 +15,9 @@ import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
 import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
-type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null };
+type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null; last_error?: string | null; updated_at?: string };
 type Profile = { id: string; full_name: string | null; avatar_url: string | null };
-type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null; error?: boolean };
+type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null; error?: boolean; eventKind?: string };
 
 const EVENT_LABEL: Record<string, string> = {
   initial_reply_accepted: 'הגיב להזמנה',
@@ -89,7 +90,7 @@ function useSessions() {
       const waIds = [...new Set(sessions.filter(s => s.channel === 'whatsapp' && s.user_id).map(s => s.user_id!))];
       const [{ data: profiles }, { data: journeys }] = await Promise.all([
         ids.length ? supabase.from('profiles').select('id,full_name,avatar_url').in('id', ids) : Promise.resolve({ data: [] }),
-        waIds.length ? supabase.from('broker_outreach_journeys').select('broker_id,stage,voice_status,call_status,opted_out_at,first_otp_login_at').in('broker_id', waIds) : Promise.resolve({ data: [] }),
+        waIds.length ? supabase.from('broker_outreach_journeys').select('broker_id,stage,voice_status,call_status,opted_out_at,first_otp_login_at,last_error,updated_at').in('broker_id', waIds) : Promise.resolve({ data: [] }),
       ]);
       // One card per person: signed-in users by account, anonymous visitors by their browser token.
       const groups = new Map<string, Session[]>();
@@ -104,7 +105,7 @@ function Identity({ profile, guest, size = 'h-11 w-11' }: { profile?: Profile; g
   return <span className={cn(size, 'flex shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground')}><UserRound className="h-5 w-5" /></span>;
 }
 
-function Transcript({ session, profile, status, onClose }: { session: Card; profile?: Profile; status?: string | null; onClose: () => void }) {
+function Transcript({ session, profile, journey, status, onClose }: { session: Card; profile?: Profile; journey?: Journey; status?: string | null; onClose: () => void }) {
   const wa = session.channel === 'whatsapp';
   const qc = useQueryClient();
   const [text, setText] = useState('');
@@ -123,7 +124,7 @@ function Transcript({ session, profile, status, onClose }: { session: Card; prof
       if ('error' in ev && ev.error) throw ev.error;
       const events = ((ev.data ?? []) as { id: string; kind: string; detail: { reason?: unknown } | null; created_at: string }[]).filter(e => EVENT_LABEL[e.kind]).map(e => {
         const reason = typeof e.detail?.reason === 'string' ? readableEventReason(e.detail.reason) : '';
-        return { id: e.id, role: 'event' as const, content: `${EVENT_LABEL[e.kind]!}${reason ? `: ${reason}` : ''}`, created_at: e.created_at, error: ERROR_EVENTS.has(e.kind) };
+        return { id: e.id, role: 'event' as const, content: `${EVENT_LABEL[e.kind]!}${reason ? `: ${reason}` : ''}`, created_at: e.created_at, error: ERROR_EVENTS.has(e.kind), eventKind: e.kind };
       });
       return [...((data ?? []) as Msg[]), ...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
     },
@@ -139,12 +140,33 @@ function Transcript({ session, profile, status, onClose }: { session: Card; prof
   const reply = useMutation({ mutationFn: () => call({ action: 'admin_reply', content: text.trim() }), onSuccess: () => { setText(''); refresh(); }, onError: (e: Error) => toast.error(e.message) });
   const mode = useMutation({ mutationFn: (m: 'ai' | 'human') => call({ action: 'set_mode', mode: m }), onSuccess: (_, m) => { toast.success(m === 'human' ? 'השתלטת על השיחה. ריטה לא תענה עד שתחזיר לה.' : 'השיחה הוחזרה לריטה'); refresh(); }, onError: (e: Error) => toast.error(e.message) });
   const human = live.data === 'human';
+  const resume = useMutation({
+    mutationFn: () => resumeBrokerOutreach({ data: { brokerId: session.user_id! } }),
+    onSuccess: (result) => {
+      if ('error' in result && result.error) toast.error(String(result.error));
+      else toast.success(result.status === 'completed' ? 'רצף ההזמנה כבר הושלם' : 'רצף ההזמנה ממשיך מהנקודה שנעצרה');
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const hasLoginLink = (msgs.data ?? []).some(message => message.eventKind === 'login_link_accepted');
+  const generatingStalled = journey?.voice_status === 'generating' && Date.parse(journey.updated_at ?? '') < Date.now() - 120_000;
+  const voiceComplete = ['accepted', 'sent', 'delivered', 'read'].includes(journey?.voice_status ?? '');
+  const canResume = wa && !!session.user_id && !!journey && !journey.first_otp_login_at && !journey.opted_out_at && (!hasLoginLink || !voiceComplete)
+    && !['sending', 'needs_review'].includes(journey.voice_status ?? '') && !/outreach_send_uncertain/.test(journey.last_error ?? '')
+    && (['interested', 'positive_reply'].includes(journey.stage ?? '') || ['pending', 'accepted', 'sent', 'delivered', 'read'].includes(journey.voice_status ?? '') || generatingStalled);
   return <Dialog open onOpenChange={o => !o && onClose()}>
     <DialogContent dir="rtl" className="flex h-[88dvh] max-w-2xl flex-col gap-3">
       <DialogHeader className="text-right">
         <DialogTitle className="flex min-w-0 items-center gap-3"><Identity profile={profile} guest={guest} /><span className="min-w-0 truncate">{name}</span>{wa && <MessageCircle aria-label="WhatsApp" className="h-5 w-5 shrink-0 text-[#25D366]" />}{status && <Badge variant="secondary" className="shrink-0">{status}</Badge>}</DialogTitle>
         <DialogDescription className={human || wa ? undefined : 'sr-only'}>{wa ? 'שיחת הזמנה והצטרפות · וואטסאפ, מייל ושיחות' : human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה'}</DialogDescription>
       </DialogHeader>
+      {canResume && <div className="flex justify-start">
+        <Button type="button" variant="outline" size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
+          {resume.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+          המשך ההזמנה מהנקודה שנעצרה
+        </Button>
+      </div>}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-muted/40 p-3">
         {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map((m, index, all) => {
           const mine = m.role === 'user';
@@ -200,6 +222,6 @@ export function RitaChatsManager() {
           {s.mode === 'human' && <Badge className="shrink-0">ידני</Badge>}
         </button></li>;
       })}</ul>}
-    {open && <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id)) : null} onClose={() => setOpen(null)} />}
+    {open && <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id)) : null} onClose={() => setOpen(null)} />}
   </section>;
 }

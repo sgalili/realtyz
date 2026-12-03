@@ -122,17 +122,17 @@ export async function officialOutreachSend(admin: Admin, ownerId: string, payloa
   if(!key||!url)throw new Error('חיבור השליחה הרשמי אינו זמין');
   const response=await fetch(`${url}/functions/v1/send-whatsapp`,{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({...payload,tenant_id:ownerId,force_official:true}),signal:AbortSignal.timeout(15_000)});
   const raw=await response.text();
-  let data:{success?:boolean;message_id?:string;error?:string};
-  try{data=JSON.parse(raw) as {success?:boolean;message_id?:string;error?:string};}catch{throw new Error(`שליחת WhatsApp החזירה תשובה לא תקינה (${response.status})`);}
-  if(!response.ok||!data.success){console.error('[broker-outreach-whatsapp]',response.status,raw.slice(0,2000));throw new Error(data.error??`שליחת WhatsApp לא התקבלה (${response.status})`);}
+  let data:{success?:boolean;message_id?:string;error?:string;skipped?:string};
+  try{data=JSON.parse(raw) as {success?:boolean;message_id?:string;error?:string;skipped?:string};}catch{throw new Error(`שליחת WhatsApp החזירה תשובה לא תקינה (${response.status})`);}
+  if(!response.ok||!data.success){console.error('[broker-outreach-whatsapp]',response.status,raw.slice(0,2000));throw new Error(data.error??(data.skipped?`send_skipped:${data.skipped}`:`שליחת WhatsApp לא התקבלה (${response.status})`));}
   if(!data.message_id)throw new Error('outreach_send_uncertain: WhatsApp התקבלה ללא מזהה הודעה; נדרשת בדיקה לפני ניסיון נוסף');
   const shown=typeof payload['message']==='string'?payload['message']:typeof payload['image_url']==='string'?'🖼️ תמונה':'';
   if(shown)await ensureOutreachTranscript(admin,String(payload['phone_number']??''),shown,data.message_id,typeof payload['image_url']==='string'?'image':'text');
   return data.message_id;
 }
 
-/** The first reply offers a link without a URL; only a later affirmative reply starts audio and link delivery. */
-export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: { phone: string; messageId: string; text: string }) {
+/** Sends the consented opening, then resumes only missing voice/link checkpoints. */
+export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: { phone: string; messageId: string; text: string; resume?: boolean }, voiceOnly = false) {
   const key=process.env['ELEVENLABS_API_KEY'];const voiceId=IVR_DEFAULT_VOICES[0].voice_id;
   const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',brokerId).single();
   if(je)throw je;
@@ -152,8 +152,10 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     const {data:previous}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id').eq('broker_id',brokerId).eq('kind','initial_reply_accepted'),j.run_started_at).limit(1).maybeSingle();
     if(previous)return {sent:false,status:'duplicate'};
     if(inbound.phone!==contact?.whatsapp_phone)throw new Error('מספר התשובה אינו תואם למתווך');
-    const {data:replyClaim,error:replyError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:inbound.phone,_name:p.full_name??'',_text:inbound.text,_message_id:inbound.messageId,_introduction:true});
-    if(replyError||replyClaim!=='claimed')throw new Error('לא ניתן לתבוע את הודעת ההזמנה');
+    if(!inbound.resume){
+      const {data:replyClaim,error:replyError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:inbound.phone,_name:p.full_name??'',_text:inbound.text,_message_id:inbound.messageId,_introduction:true});
+      if(replyError||replyClaim!=='claimed')throw new Error('לא ניתן לתבוע את הודעת ההזמנה');
+    }
     if(!loginLink||!whatsAppLoginLink)throw new Error('קישור הכניסה האישי אינו זמין; נדרש תיקון לפני שליחה');
     const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,true);
     try{
@@ -177,6 +179,23 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     if(decision?.kind==='login_link_declined')return {sent:false,status:'declined'};
     if(decision?.kind!=='login_link_requested')return {sent:false,status:'consent_required'};
     if(!whatsAppLoginLink)throw new Error('קישור הכניסה האישי אינו זמין; נדרש תיקון לפני שליחה');
+  }
+  if(!emailReply&&['accepted','sent','delivered','read'].includes(j.voice_status)){
+    const {data:existingLink,error:existingLinkError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id').eq('broker_id',brokerId).eq('kind','login_link_accepted'),j.run_started_at).limit(1).maybeSingle();
+    if(existingLinkError)throw existingLinkError;
+    if(existingLink)return {sent:false,status:'duplicate'};
+    if(!contact?.whatsapp_phone)throw new Error('לא נשמר מספר וואטסאפ אישי');
+    try{
+      const linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,broker_id:brokerId,broker_outreach_id:j.outreach_message_id,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
+      await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkMessageId,voice_message_id:j.voice_message_id,resumed:true});
+      await admin.from('broker_outreach_journeys').update({last_error:null,updated_at:new Date().toISOString()}).eq('broker_id',brokerId);
+      return {sent:true,status:'link_resumed',message_id:j.voice_message_id,link_message_id:linkMessageId};
+    }catch(linkError){
+      const reason=linkError instanceof Error?linkError.message:'שליחת קישור הכניסה נכשלה';
+      await admin.from('broker_outreach_journeys').update({last_error:reason,updated_at:new Date().toISOString()}).eq('broker_id',brokerId);
+      await outreachEvent(admin,brokerId,'login_link_failed',{reason,voice_message_id:j.voice_message_id,resumed:true});
+      return {sent:true,status:'link_failed',message_id:j.voice_message_id,error:reason};
+    }
   }
   if(!key||!voiceId)throw new Error('נדרש חיבור ElevenLabs וקול ריטה שמור');
   if(!['pending','generating'].includes(j.voice_status))return {sent:false,status:'duplicate'};
@@ -223,9 +242,10 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       const {error:offerError}=await admin.from('broker_outreach_journeys').update({voice_status:'accepted',voice_message_id:messageId,last_error:null}).eq('broker_id',brokerId);if(offerError)throw offerError;
       await outreachEvent(admin,brokerId,'voice_accepted',{message_id:messageId});
       const {error:statusError}=await admin.rpc('reconcile_broker_voice_statuses');if(statusError)console.error('[broker-outreach-status-reconcile]',statusError.message);
+      if(voiceOnly)return {sent:true,status:'accepted',message_id:messageId};
       let linkMessageId:string;
       try{
-        linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
+        linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,broker_id:brokerId,broker_outreach_id:j.outreach_message_id,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
       }catch(linkError){
         const reason=linkError instanceof Error?linkError.message:'שליחת קישור הכניסה נכשלה';
         const {error:linkStateError}=await admin.from('broker_outreach_journeys').update({last_error:reason,updated_at:new Date().toISOString()}).eq('broker_id',brokerId);if(linkStateError)console.error('[broker-outreach-link-state]',linkStateError.message);
@@ -245,9 +265,9 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     await outreachEvent(admin,brokerId,outboundStarted?'voice_needs_review':'voice_retryable',{reason});
     // The login link is guaranteed even when the recording could not be produced
     // (never after an uncertain audio send, to avoid reordering/duplicates).
-    if(!emailReply&&!outboundStarted&&whatsAppLoginLink&&contact?.whatsapp_phone){
+    if(!emailReply&&!voiceOnly&&!outboundStarted&&whatsAppLoginLink&&contact?.whatsapp_phone){
       try{
-        const linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
+        const linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,broker_id:brokerId,broker_outreach_id:j.outreach_message_id,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
         await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkMessageId,voice_message_id:null,voice_failed:true});
       }catch(linkError){
         const linkReason=linkError instanceof Error?linkError.message:'שליחת קישור הכניסה נכשלה';
@@ -448,7 +468,7 @@ export async function sendBrokerPostCall(admin: Admin, context: {id?:string;crea
 }
 
 /** Per-message idempotent text reply for a signed-in broker's unrecognized WhatsApp message. */
-export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:string;owner:string;phone:string;messageId:string;kind?:'unknown'|'voice_pending'|'link_pending'|'link_declined'|'link_question'}) {
+export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:string;owner:string;phone:string;messageId:string;kind?:'unknown'|'voice_pending'|'link_pending'|'link_declined'|'link_question';outreachId?:string;retryKey?:string}) {
   // Link acceptance must not wait for inventory, brain reads or audio generation.
   const {data:profile,error}=await admin.from('profiles').select('gender').eq('id',input.brokerId).single();
   if(error)throw error;
@@ -459,7 +479,7 @@ export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:strin
       : input.kind==='link_question'
         ? brokerSimulationAck(profile?.gender,'awaiting_login','')
         : brokerSignedInAck(profile?.gender);
-  const messageId=await orderedRitaSend(admin,{flow:`broker-ack:${input.messageId}`,step:'text',phone:input.phone,owner:input.owner,payload:{phone_number:input.phone,message}},payload=>officialOutreachSend(admin,input.owner,payload));
+  const messageId=await orderedRitaSend(admin,{flow:`broker-ack:${input.retryKey??input.messageId}`,step:'text',phone:input.phone,owner:input.owner,payload:{phone_number:input.phone,message,...(input.outreachId?{broker_id:input.brokerId,broker_outreach_id:input.outreachId}:{})}},payload=>officialOutreachSend(admin,input.owner,payload));
   await outreachEvent(admin,input.brokerId,'signed_in_ack_sent',{inbound_message_id:input.messageId,message_id:messageId});
   return messageId;
 }
