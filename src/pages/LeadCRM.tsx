@@ -1898,7 +1898,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
           <div className="flex flex-col gap-3">
             {isBrokerView && (
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="צד העסקה">
-                {([['supply', 'מוכרים / משכירים'], ['demand', 'קונים / סוחרים']] as [LeadSide, string][]).map(([side, label]) => {
+                {([['supply', 'מוכרים / משכירים'], ['demand', 'קונים / שוכרים']] as [LeadSide, string][]).map(([side, label]) => {
                   const on = currentSide === side;
                   const count = leadKindsForSide(side, leadKindOptions.map((o) => o.v)).reduce((n, k) => n + (categoryCounts[k] ?? 0), 0);
                   return (
