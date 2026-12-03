@@ -453,7 +453,7 @@ button.publication-limit-link:focus-visible {
 
     --social-whatsapp: 142 70% 49%;
     --social-sms: 152 60% 42%;
-    --signature: 25 95% 53%;
+    --signature: 14 90% 50%;
     --social-instagram: 329 86% 58%;
     --social-telegram: 199 85% 55%;
     --social-messenger: 209 100% 50%;
@@ -666,7 +666,7 @@ button.publication-limit-link:focus-visible {
   .toraff-loader-media { display: block; width: 100%; aspect-ratio: 768 / 186; overflow: hidden; }
   .toraff-loader-media :is(video, img) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
   .toraff-loader-subtitle { display: block; max-width: 100%; font-size: 15.6px; font-weight: 700; line-height: 1.25; text-align: center; color: hsl(var(--loader-ink)); padding: 0 1.5px 1.5px; }
-  .toraff-page-loading-overlay { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; background: hsl(var(--loader-surface)); pointer-events: auto; opacity: 1; transition: opacity 1500ms ease-in-out; }
+  .toraff-page-loading-overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: hsl(var(--loader-surface)); pointer-events: none; opacity: 1; transition: opacity 1500ms ease-in-out; }
   .toraff-page-loading-overlay-exiting { opacity: 0; }
   @media (prefers-reduced-motion: reduce) {
     .toraff-page-loading-overlay { transition: none; }
@@ -1705,6 +1705,9 @@ button.publication-limit-link:focus-visible {
     width: 19.2px;
     height: 19.2px;
   }
+  .realtyz-sidebar-menu a[href="/properties"] > svg { color: hsl(var(--success)) !important; }
+  .realtyz-sidebar-menu a[href="/lead-crm"] > svg { color: hsl(var(--sale)) !important; }
+  .realtyz-sidebar-menu a[href="/signatures"] > svg { color: hsl(var(--signature)) !important; }
   .realtyz-sidebar-menu [data-sidebar="menu-button"] > span:first-of-type {
     font-size: 16.8px;
     white-space: normal;

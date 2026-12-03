@@ -115,6 +115,7 @@ describe('persistent page loading overlay', () => {
     </FullPageLoadingProvider>);
     act(() => vi.advanceTimersByTime(1_000));
     expect(overlay()).toBeInTheDocument();
+    expect(overlay()).toHaveStyle({ pointerEvents: 'none' });
     expect(screen.getByRole('banner')).not.toHaveAttribute('aria-hidden');
     expect(screen.getByRole('banner')).not.toHaveAttribute('inert');
     expect(screen.getByTestId('hero')).not.toHaveAttribute('aria-hidden');

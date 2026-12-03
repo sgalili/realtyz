@@ -96,7 +96,7 @@ const MY_CLIENTS_ITEM: NavItem = {
   title: 'קונים / שוכרים',
   url: '/lead-crm',
   icon: ClientsIcon,
-  iconColor: '!text-[hsl(var(--nav-contacts))]',
+  iconColor: '!text-[hsl(var(--sale))]',
   badgeClass: 'bg-sky-50 text-sky-700 ring-sky-200',
 };
 
@@ -116,7 +116,7 @@ const NAV_ITEMS: NavItem[] = [
     title: 'חתימות דיגיטליות',
     url: '/signatures',
     icon: FileSignature,
-    iconColor: '!text-orange-500',
+    iconColor: '!text-[hsl(var(--signature))]',
     badgeClass: 'bg-rose-50 text-rose-700 ring-rose-200',
   },
   {
@@ -131,7 +131,7 @@ const NAV_ITEMS: NavItem[] = [
     title: 'מוכרים / משכירים',
     url: '/properties',
     icon: Home,
-    iconColor: '!text-[hsl(var(--nav-properties))]', // amber-700
+    iconColor: '!text-[hsl(var(--success))]',
     badgeClass: 'bg-amber-50 text-amber-700 ring-amber-200',
     aliases: ['/property', '/listings'],
   },

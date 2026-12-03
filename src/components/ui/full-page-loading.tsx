@@ -130,7 +130,7 @@ export function FullPageLoadingProvider({ children, enabled = true }: { children
       <div className="page-loading-content" aria-busy={active && !host} aria-hidden={active && !host ? true : undefined} {...(active && !host ? { inert: true } : {})}>{children}</div>
       {active && createPortal(<div
         className={`toraff-page-loading-overlay${fading ? ' toraff-page-loading-overlay-exiting' : ''}`}
-        style={overlayStyle}
+        style={{ ...overlayStyle, pointerEvents: 'none' }}
         role="status"
         aria-label="טעינת עמוד"
         aria-live="polite"

@@ -1548,3 +1548,8 @@ Recent AI routing:
 - [x] Add the credits divider, align top help, move settings into the account card, and remove the broker lead badge.
 - [x] Keep signature actions orange and SMS vibrant blue everywhere they appear.
 - [x] Run 19 focused regressions and verify the signed-in mobile client page and sidebar with screenshots and no runtime errors; do not publish.
+
+## December 3 — catalog sidebar colors and reliable header actions
+- [x] Match seller/landlord and buyer/renter sidebar icons to the exact catalog sale/rent price colors, with a distinct signature orange.
+- [x] Keep loading below drawers and make closing dialogs, drawers, menus, popovers and backdrops immediately click-through.
+- [x] Pass 21 focused regressions and 12 signed-in mobile immediate reopen cycles; no page errors, leftover overlays or body pointer lock; do not publish.
