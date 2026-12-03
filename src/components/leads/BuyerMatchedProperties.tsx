@@ -30,7 +30,7 @@ export function BuyerMatchedProperties({ leadId }: { leadId:string }) {
   const seconds = job ? Math.max(0,Math.floor((now-Date.parse(job.created_at))/1000)) : 0;
   const duration = `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
   const matches = (Array.isArray(job?.matches) ? job.matches : []) as unknown as BuyerProperty[];
-  return <section className="space-y-2 border-t border-border pt-4" aria-label="התאמת נכסים">
+  return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4 border-t border-border pt-4" aria-label="התאמת נכסים">
     <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold flex-1">התאמת נכסים</h3></div>
     <Button type="button" variant="outline" className={`relative w-full h-11 overflow-hidden gap-2 tabular-nums disabled:opacity-100 ${active ? 'border-primary bg-primary/15 text-primary' : job?.status === 'complete' && matches.length ? 'border-success bg-success/10 text-foreground' : ''}`} disabled={!workspaceId || active || isLoading} onClick={() => trigger.mutate()} aria-live="polite" aria-busy={active}>
       {active && <span aria-hidden className="absolute inset-0 bg-primary/10 animate-pulse motion-reduce:animate-none" />}

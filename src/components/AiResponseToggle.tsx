@@ -118,8 +118,8 @@ function RitaModuleQuestions({ module, settings, update }: {
   </div>;
 }
 
-/** Rita's avatar is the only hero control; all automation settings live in its modal. */
-export function AiResponseToggle({ module = 'chats' }: { module?: RitaAutomationModule }) {
+/** Rita's avatar is the only trigger; all automation settings live in its modal. */
+export function AiResponseToggle({ module = 'chats', className, avatarClassName }: { module?: RitaAutomationModule; className?: string; avatarClassName?: string }) {
   const { settings, update, isUpdating } = usePlatformSettings();
   const [open, setOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
@@ -141,11 +141,11 @@ export function AiResponseToggle({ module = 'chats' }: { module?: RitaAutomation
       aria-label="הגדרות ריטה"
       aria-haspopup="dialog"
       aria-expanded={open}
-      className="h-11 w-11 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40"
+      className={cn('h-11 w-11 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40', className)}
       onClick={() => setOpen(true)}
     >
       <RitaAvatar
-        className={cn('h-10 w-10 ring-2', active ? 'ring-success' : 'ring-muted-foreground/60')}
+        className={cn('h-10 w-10 ring-2', active ? 'ring-success' : 'bg-background ring-muted-foreground/60', avatarClassName)}
         imageClassName={cn(!active && 'grayscale')}
       />
     </Button>

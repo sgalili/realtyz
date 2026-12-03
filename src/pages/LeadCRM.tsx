@@ -5,6 +5,8 @@ import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
+import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
+import { AiResponseToggle } from '@/components/AiResponseToggle';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 function BrokerBuyerDetails({ lead }: { lead:{ id:string;full_name:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> } }) {
   const brokersOnly = useBrokersOnly();
@@ -45,11 +47,10 @@ import {
   Search, CheckCircle2, XCircle, User, MapPin, Tag, Clock,
   ArrowUpRight, ArrowDownLeft, Upload, FileSpreadsheet, AlertTriangle,
   Users, Trash2, X, Eye, Filter,
-  Heart, MessageCircle, UserPlus, Bot, Map, Smile, Meh, Frown,
+  Heart, MessageCircle, UserPlus, Map, Smile, Meh, Frown,
   Wallet, Compass, Radio, Target, Home as HomeIcon, Phone as PhoneIcon, Mail,
   Loader2, Pencil, Check, Send, SlidersHorizontal, Snowflake, Sun, Flame, Handshake, PenLine, Mountain
 } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { format } from 'date-fns';
@@ -565,6 +566,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     staleTime: 5 * 60 * 1000,
   });
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [interestFilter, setInterestFilter] = useState<string>('all');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -1880,58 +1882,69 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       {!embeddedLeadId && <Card className="border-border/50 shadow-xs">
         <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
-            {/* Lead kind pills (multi-select, relevant to the signed-in account type) */}
-            <div className="flex flex-wrap gap-1.5">
-              {leadKindOptions.map((t) => {
-                const on = leadKinds.includes(t.v);
-                return (
-                  <button
-                    key={t.v}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setLeadKinds((cur) => on ? cur.filter((k) => k !== t.v) : [...cur, t.v])}
-                    className={`px-3 h-7 rounded-full text-xs font-medium border transition-colors ${
-                      on
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background text-muted-foreground border-border hover:bg-primary hover:text-primary-foreground hover:border-primary'
-                    }`}
-                  >
-                    <span className="tabular-nums">{categoryCounts[t.v] ?? 0}</span> {t.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex min-w-0 items-center gap-2" role="toolbar" aria-label="חיפוש, בחירה ופעולות על לידים">
+            {/* Selection starts at the right; search stays collapsed at the far left. */}
+            <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label="חיפוש, בחירה וסינון לידים">
               <SelectModeToggle
                 total={filtered?.length ?? 0}
                 active={selectMode}
                 className={selectMode ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground ring-2 ring-primary/20' : 'border border-border'}
                 onToggle={() => { setSelectMode((v) => !v); setSelectedIds(new Set()); }}
               />
-              <div
-                aria-hidden={!selectMode}
-                className={`flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-300 ease-out will-change-[max-width] ${selectMode ? 'max-w-[220px] opacity-100' : 'max-w-0 opacity-0 pointer-events-none'}`}
-                role="toolbar"
-                aria-label="פעולות על לידים נבחרים"
-              >
-                <span className="px-1 text-sm tabular-nums">{selectedIds.size} נבחרו</span>
-                {recruitmentMode && <Button variant="ghost" size="icon" tabIndex={selectMode ? 0 : -1} className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" onClick={handleBrokerFirstOutreach} disabled={sendingFirstOutreach || selectedIds.size === 0} aria-label="הודעת פתיחה למתווכים" title="הודעת פתיחה למתווכים"><Send className="h-4 w-4" /></Button>}
-                <Button variant="ghost" size="icon" tabIndex={selectMode ? 0 : -1} className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" disabled={selectedIds.size === 0} onClick={() => handleExportExcel('selected')} aria-label="ייצוא נבחרים" title="ייצוא נבחרים"><ExcelIcon className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon" tabIndex={selectMode ? 0 : -1} className="h-8 w-8 shrink-0 bg-transparent text-destructive hover:bg-transparent hover:text-destructive" disabled={selectedIds.size === 0} aria-label="מחק נבחרים" title="מחק נבחרים" onClick={openBatchDeleteDialog}><Trash2 className="h-4 w-4" /></Button>
+              <div className="flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto">
+                {leadKindOptions.map((t) => {
+                  const on = leadKinds.includes(t.v);
+                  return (
+                    <button
+                      key={t.v}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setLeadKinds((cur) => on ? cur.filter((k) => k !== t.v) : [...cur, t.v])}
+                      className={`h-7 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors ${
+                        on
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-background text-muted-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground'
+                      }`}
+                    >
+                      <span className="tabular-nums">{categoryCounts[t.v] ?? 0}</span> {t.label}
+                    </button>
+                  );
+                })}
               </div>
-              <div className="relative min-w-0 flex-1 transition-[flex-basis] duration-300 ease-out">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="חיפוש לידים ואנשי קשר" className="pr-9 pl-9 h-9 w-full" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={`h-8 w-8 shrink-0 ${searchOpen || search ? 'text-primary' : 'text-muted-foreground'}`}
+                aria-label={searchOpen ? 'סגירת חיפוש לידים' : 'חיפוש לידים'}
+                title="חיפוש לידים"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen(open => !open)}
+              >
+                <Search className="h-4 w-4" />
+              </Button>
+            </div>
+            {selectMode && (
+              <div className="flex shrink-0 animate-fade-in items-center gap-1 overflow-x-auto whitespace-nowrap" role="toolbar" aria-label="פעולות על לידים נבחרים">
+                <span className="px-1 text-sm tabular-nums">{selectedIds.size} נבחרו</span>
+                {recruitmentMode && <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" onClick={handleBrokerFirstOutreach} disabled={sendingFirstOutreach || selectedIds.size === 0} aria-label="הודעת פתיחה למתווכים" title="הודעת פתיחה למתווכים"><Send className="h-4 w-4" /></Button>}
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" disabled={selectedIds.size === 0} onClick={() => handleExportExcel('selected')} aria-label="ייצוא נבחרים" title="ייצוא נבחרים"><ExcelIcon className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent text-destructive hover:bg-transparent hover:text-destructive" disabled={selectedIds.size === 0} aria-label="מחק נבחרים" title="מחק נבחרים" onClick={openBatchDeleteDialog}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            )}
+            {searchOpen && (
+              <div className="relative min-w-0 flex-1 animate-fade-in">
+                <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input autoFocus placeholder="חיפוש לידים ואנשי קשר" className="h-9 w-full pl-9 pr-9" value={search} onChange={(e) => setSearch(e.target.value)} />
                 <button
                   type="button"
                   onClick={() => setFiltersOpen((open) => !open)}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus:outline-hidden focus:ring-2 focus:ring-ring"
+                  className="absolute left-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus:outline-hidden focus:ring-2 focus:ring-ring"
                   aria-label="סינון וייצוא"
                 >
                   <SlidersHorizontal className="h-4 w-4" />
                 </button>
               </div>
-            </div>
+            )}
           </div>
           {filtersOpen && <div className="flex flex-wrap gap-2 pt-2 animate-fade-in">
             <Select value={interestFilter} onValueChange={setInterestFilter}>
@@ -2375,8 +2388,66 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
             return (
               <>
+                <div className="absolute inset-x-12 top-0 z-20 flex h-12 items-center justify-center" role="toolbar" aria-label="פעולות לקוח">
+                  {(() => {
+                    const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
+                    const email = (selectedVoter as any).email as string | undefined;
+                    const inboundChannels = new Set(
+                      (activeVoterMessages ?? [])
+                        .filter((m: any) => m?.direction === 'inbound' && m?.channel)
+                        .map((m: any) => String(m.channel))
+                    );
+                    const hasChannelIdentifier = (key: string) => {
+                      if (key === 'whatsapp' || key === 'sms') return !!phoneDigits;
+                      if (key === 'email') return !!email;
+                      return !!socialHandleFromLead(selectedVoter, key);
+                    };
+                    const isChatAvailable = (key: string) =>
+                      inboundChannels.has(key) || ((key === 'whatsapp' || key === 'sms' || key === 'email') && hasChannelIdentifier(key));
+                    const channels = CRM_MESSAGE_CHANNELS
+                      .filter((c) => isChatAvailable(c.key) || hasChannelIdentifier(c.key))
+                      .map((c) => ({
+                        ...c,
+                        active: isChatAvailable(c.key),
+                        onClick: () => navigate(`/inbox?lead=${encodeURIComponent(selectedVoter.id)}&channel=${encodeURIComponent(c.key)}`, { state: buildClientChatNavigation({
+                          leadId: selectedVoter.id,
+                          name: selectedVoter.full_name || 'ללא שם',
+                          avatarUrl: (selectedVoter as any).profile_picture_url ?? null,
+                          returnTo: embeddedLeadId ? `${routeLocation.pathname}${routeLocation.search}` : `/lead-crm/${selectedVoter.id}`,
+                          returnScroll: window.scrollY,
+                          ...(embeddedLeadId ? { profileReturnLeadId: selectedVoter.id } : {}),
+                        }) }),
+                        icon: c.brand
+                          ? <BrandIcon name={c.brand} className="h-[23px] w-[23px]" />
+                          : c.key === 'sms'
+                            ? <SmsIcon className="h-[23px] w-[23px] text-primary/70" />
+                            : <Mail className="h-[23px] w-[23px]" strokeWidth={1.8} />,
+                      }));
+                    return (
+                      <div className="flex h-12 min-w-0 items-center justify-center gap-0.5 overflow-x-auto whitespace-nowrap">
+                        {channels.map((c) => {
+                          const base = `inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
+                          const aria = { 'aria-label': c.label, title: c.label } as const;
+                          return <button key={c.key} {...aria} type="button" onClick={c.onClick} className={base}>{c.icon}</button>;
+                        })}
+                        {leadAccess.data?.phone_number && (
+                          <a href={`tel:+${phoneDigits}`} aria-label="חיוג" title="חיוג" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-transparent text-foreground/70 transition-colors hover:bg-muted">
+                            <PhoneIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                          </a>
+                        )}
+                        {listingsEnabled && (
+                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-12 w-12 shrink-0 rounded-md bg-transparent text-foreground/70 hover:bg-muted" />
+                        )}
+                        <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
+                          <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                        </button>
+                        <AiResponseToggle module="leads" className="h-12 w-12 shrink-0 rounded-md text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-10 w-10" />
+                      </div>
+                    );
+                  })()}
+                </div>
                 <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
-                <SheetHeader className="relative pb-2">
+                <SheetHeader className="relative pb-2 pt-12">
                   <SheetTitle className="flex flex-col items-center gap-2">
                     {(() => {
                       // Merge column-level social identifiers with the enrichment
@@ -2426,111 +2497,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                           so the subtitle sits dead-centre on screen under the name. */}
                       <LeadDescription key={selectedVoter.id} text={[contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ')} />
 
-                      {(() => {
-                        const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
-                        const email = (selectedVoter as any).email as string | undefined;
-                        const inboundChannels = new Set(
-                          (activeVoterMessages ?? [])
-                            .filter((m: any) => m?.direction === 'inbound' && m?.channel)
-                            .map((m: any) => String(m.channel))
-                        );
-                        const hasChannelIdentifier = (key: string) => {
-                          if (key === 'whatsapp' || key === 'sms') return !!phoneDigits;
-                          if (key === 'email') return !!email;
-                          return !!socialHandleFromLead(selectedVoter, key);
-                        };
-                        const isChatAvailable = (key: string) =>
-                          // WhatsApp is always live for any lead holding a phone number:
-                          // the official Meta Cloud API lets us initiate the conversation.
-                          inboundChannels.has(key) || ((key === 'whatsapp' || key === 'sms' || key === 'email') && hasChannelIdentifier(key));
-
-                        const channels = CRM_MESSAGE_CHANNELS
-                          .filter((c) => isChatAvailable(c.key) || hasChannelIdentifier(c.key))
-                          .map((c) => ({
-                            ...c,
-                            active: isChatAvailable(c.key),
-                            onClick: () => navigate(`/inbox?lead=${encodeURIComponent(selectedVoter.id)}&channel=${encodeURIComponent(c.key)}`, { state: buildClientChatNavigation({
-                              leadId: selectedVoter.id,
-                              name: selectedVoter.full_name || 'ללא שם',
-                              avatarUrl: (selectedVoter as any).profile_picture_url ?? null,
-                              returnTo: embeddedLeadId ? `${routeLocation.pathname}${routeLocation.search}` : `/lead-crm/${selectedVoter.id}`,
-                              returnScroll: window.scrollY,
-                              ...(embeddedLeadId ? { profileReturnLeadId: selectedVoter.id } : {}),
-                            }) }),
-                            icon: c.brand
-                              ? <BrandIcon name={c.brand} className="h-5 w-5" />
-                              : c.key === 'sms'
-                                ? <SmsIcon className="h-5 w-5" />
-                                : <Mail className="h-5 w-5" strokeWidth={1.8} />,
-                          }));
-                        return (
-                          <div className="mx-auto mt-3 flex w-max max-w-full items-center justify-center gap-1 overflow-x-auto whitespace-nowrap">
-                            {/* Phone lives in the details panel below, not in the header */}
-                            {channels.map((c) => {
-                              const base = `inline-flex h-12 w-12 items-center justify-center rounded-md bg-transparent transition-colors ${c.textClass} hover:bg-slate-100 ${c.active ? '' : 'opacity-55'}`;
-                              const aria = { 'aria-label': c.label, title: c.label } as const;
-                              return <button key={c.key} {...aria} type="button" onClick={c.onClick} className={base}>{c.icon}</button>;
-                            })}
-                            {leadAccess.data?.phone_number && (
-                              <a
-                                href={`tel:+${phoneDigits}`}
-                                aria-label="חיוג"
-                                title="חיוג"
-                                className="inline-flex h-12 w-12 items-center justify-center rounded-md bg-transparent text-slate-700 transition-colors hover:bg-slate-100"
-                              >
-                                <PhoneIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
-                              </a>
-                            )}
-                            {/* Homely / WebTiv are read-only sources — no push action. */}
-
-                            {/* Digital signature (tour/brokerage forms) — property workspaces only */}
-                            {listingsEnabled && (
-                            <DigitalSignatureButton
-                              lead={selectedVoter as any}
-                              iconOnly
-                              variant="ghost"
-                              label="חתימה דיגיטלית"
-                              className="h-12 w-12 rounded-md bg-transparent text-slate-700 hover:bg-slate-100"
-                            />
-                            )}
-                            <button
-                              type="button"
-                              aria-label="מחק ליד"
-                              title="מחק ליד"
-                              onClick={() => setSingleDeleteId(selectedVoter.id)}
-                              className="inline-flex h-12 w-12 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10"
-                            >
-                              <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
-                            </button>
-                            <div className="flex items-center gap-1.5 ps-2">
-                              <Switch
-                                className="group h-6 w-11 data-[state=checked]:bg-[#25D366]"
-                                aria-label={selectedVoter.ai_autopilot ? "בוט AI פעיל" : "בוט AI כבוי"}
-                                checked={!!selectedVoter.ai_autopilot}
-                                onCheckedChange={async (checked) => {
-                                  const { error } = await supabase
-                                    .from('leads')
-                                    .update({ ai_autopilot: checked } as any)
-                                    .eq('id', selectedVoter.id);
-                                  if (error) {
-                                    toast.error('שגיאה בעדכון ריטה');
-                                    return;
-                                  }
-                                  toast.success(checked ? 'ריטה הופעלה' : 'ריטה כובתה');
-                                  queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['incoming-leads-count'] });
-                                }}
-                              >
-                                {/* Bot icon overlaid on the switch thumb; follows the same translate as the thumb */}
-                                <span
-                                  className="pointer-events-none absolute inset-y-0 left-0 z-20 flex w-5 items-center justify-center transition-transform group-data-[state=checked]:translate-x-5 group-data-[state=unchecked]:translate-x-0"
-                                >
-                                  <Bot className="h-4 w-4 text-muted-foreground group-data-[state=checked]:text-[#25D366]" strokeWidth={2} aria-hidden />
-                                </span>
-                              </Switch>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                      {selectedVoter.preferences?.lead_kind === 'buyer' && <BuyerMatchingSummaryLink leadId={selectedVoter.id} />}
                     </div>
                   </SheetTitle>
                 </SheetHeader>

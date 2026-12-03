@@ -24,6 +24,16 @@ export function yad2LiveQueries(criteria: Record<string,unknown>) {
   }));
 }
 
+class BuyerSearchStoppedError extends Error {}
+
+export async function cancelBuyerSearchJob(db: SupabaseClient<Database>, jobId: string, workspaceOwnerId: string) {
+  const result = await db.from('buyer_search_jobs').update({
+    status:'cancelled', step:'החיפוש בוטל', lease_until:null, error:null, updated_at:new Date().toISOString(),
+  }).eq('id',jobId).eq('workspace_owner_id',workspaceOwnerId).in('status',['queued','searching']).select('id');
+  if (result.error) throw result.error;
+  return { cancelled:(result.data?.length ?? 0) > 0 };
+}
+
 export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string) {
   const claim = await db.rpc('claim_buyer_search', { _id:jobId });
   if (claim.error) throw claim.error;
@@ -39,8 +49,10 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
   const save = async (patch: Database['public']['Tables']['buyer_search_jobs']['Update']) => {
     const query = db.from('buyer_search_jobs').update({ ...patch, updated_at:new Date().toISOString() }).eq('id',job.id).eq('workspace_owner_id',job.workspace_owner_id).eq('status','searching');
     if (job.lease_until) query.eq('lease_until',job.lease_until);
-    const result = await query;
+    const result = await query.select('id');
     if (result.error) throw result.error;
+    // Cancellation (or a newer lease) wins immediately: no later result or failure write is allowed.
+    if (!result.data?.length) throw new BuyerSearchStoppedError('החיפוש הופסק');
   };
   try {
     const mode = await db.rpc('get_public_platform_settings');
@@ -83,6 +95,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
         }
         sources.push({ source,status:'complete',count:sourceCount });
       } catch (error) {
+        if (error instanceof BuyerSearchStoppedError) throw error;
         sources.push({ source,status:'failed',count:sourceCount,error:error instanceof Error ? error.message : 'המקור אינו זמין' });
       }
     }
@@ -95,6 +108,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
       if (!url || !key) throw new Error('החיבור ליד2 אינו זמין');
       const live = yad2LiveQueries(criteria);
       for (const body of live) {
+        await save({});
         if (Date.now() >= deadline) throw new Error('נשמרו תוצאות חלקיות');
         type LivePayload = { results?: Record<string,unknown>[]; error?:string; connected?:boolean; partial?:boolean; retry_after_ms?:number };
         const call = async (payloadBody: Record<string,unknown>): Promise<LivePayload> => {
@@ -122,12 +136,14 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
       if (live.length && liveFailures === live.length) throw new Error('יד2 לא השלים את הסריקה');
       sources.push({ source:'yad2_live',status:liveFailures || livePartial ? 'partial' : 'complete',count:liveCount });
     } catch (error) {
+      if (error instanceof BuyerSearchStoppedError) throw error;
       sources.push({ source:'yad2_live',status:'failed',count:liveCount,error:error instanceof Error ? error.message : 'יד2 אינו זמין' });
     }
     const failed = sources.some(s => s.status === 'failed' || s.status === 'partial');
     await save({ status:failed ? 'partial' : 'complete',step:failed ? 'החיפוש הושלם חלקית' : 'החיפוש הושלם',sources:JSON.parse(JSON.stringify(sources)),lease_until:null,error:failed ? 'חלק מהמקורות אינם זמינים' : null });
     return { claimed:true,matched:matches.length,scanned };
   } catch (error) {
+    if (error instanceof BuyerSearchStoppedError) return { claimed:true,cancelled:true };
     await save({ status:'failed',step:'החיפוש לא הושלם',error:error instanceof Error ? error.message : 'שגיאה בחיפוש',lease_until:null });
     throw error;
   }

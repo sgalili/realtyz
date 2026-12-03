@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
-import { runBuyerSearch } from './buyerSearch.server';
+import { cancelBuyerSearchJob, runBuyerSearch } from './buyerSearch.server';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe('live buyer search', () => {
@@ -18,7 +18,7 @@ describe('live buyer search', () => {
         chain['update'] = (patch:Record<string,unknown>) => { updating=true; patches.push(patch); return chain; };
         chain['maybeSingle'] = async () => ({error:null,data:{id:'lead',is_demo:false,preferences:{lead_kind:'buyer'}}});
         chain['abortSignal'] = async () => ({error:null,data:[]});
-        chain['then'] = (resolve:(value:unknown) => unknown) => resolve({error:null,data:updating ? null : []});
+        chain['then'] = (resolve:(value:unknown) => unknown) => resolve({error:null,data:updating ? [{id:'job'}] : []});
         return chain;
       },
     } as unknown as SupabaseClient<Database>;
@@ -31,5 +31,48 @@ describe('live buyer search', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(patches.some(patch => patch['matched_count'] === 1)).toBe(true);
     expect(patches.at(-1)?.['status']).toBe('complete');
+  });
+
+  it('cancels only the authorized active job and clears its lease', async () => {
+    const patches: Record<string, unknown>[] = [];
+    const filters: [string, unknown][] = [];
+    let statusFilter: string[] = [];
+    const query = {
+      update(patch: Record<string, unknown>) { patches.push(patch); return this; },
+      eq(key: string, value: unknown) { filters.push([key, value]); return this; },
+      in(key: string, values: string[]) { expect(key).toBe('status'); statusFilter = values; return this; },
+      select: async () => ({ error: null, data: [{ id: 'job' }] }),
+    };
+    const db = { from: (table: string) => { expect(table).toBe('buyer_search_jobs'); return query; } } as unknown as SupabaseClient<Database>;
+
+    await expect(cancelBuyerSearchJob(db, 'job', 'owner')).resolves.toEqual({ cancelled: true });
+    expect(patches[0]).toMatchObject({ status: 'cancelled', step: 'החיפוש בוטל', lease_until: null, error: null });
+    expect(filters).toEqual(expect.arrayContaining([['id', 'job'], ['workspace_owner_id', 'owner']]));
+    expect(statusFilter).toEqual(['queued', 'searching']);
+  });
+
+  it('stops after cancellation without overwriting the job with failure or results', async () => {
+    const patches: Record<string, unknown>[] = [];
+    let saves = 0;
+    const job = { id: 'job', lead_id: 'lead', workspace_owner_id: 'owner', criteria: { city: 'הרצליה' } };
+    const db = {
+      rpc: async (name: string) => ({ error: null, data: name === 'claim_buyer_search' ? [job] : [{ platform_mode: 'brokers_only' }] }),
+      from: () => {
+        let updating = false;
+        const chain: Record<string, any> = {};
+        for (const method of ['select', 'eq', 'neq', 'order', 'range', 'gte']) chain[method] = () => chain;
+        chain['update'] = (patch: Record<string, unknown>) => { updating = true; saves++; patches.push(patch); return chain; };
+        chain['maybeSingle'] = async () => ({ error: null, data: { id: 'lead', is_demo: false, preferences: { lead_kind: 'buyer' } } });
+        chain['abortSignal'] = async () => ({ error: null, data: [] });
+        chain['then'] = (resolve: (value: unknown) => unknown) => resolve({ error: null, data: updating ? (saves === 1 ? [{ id: 'job' }] : []) : [] });
+        return chain;
+      },
+    } as unknown as SupabaseClient<Database>;
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+
+    await expect(runBuyerSearch(db, 'job')).resolves.toMatchObject({ claimed: true, cancelled: true });
+    expect(patches.some(patch => patch['status'] === 'failed' || patch['status'] === 'complete')).toBe(false);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

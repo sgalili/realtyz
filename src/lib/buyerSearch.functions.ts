@@ -10,6 +10,17 @@ export const getBuyerSearches = createServerFn({ method:'POST' }).middleware([re
     if (result.error) throw new Error('טעינת החיפוש נכשלה');
     return result.data ?? [];
   });
+export const cancelBuyerSearch = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input:unknown) => z.object({ jobId:z.string().uuid() }).parse(input))
+  .handler(async ({ data,context }) => {
+    // The caller must be able to read this exact job through workspace RLS.
+    const job = await context.supabase.from('buyer_search_jobs').select('id,workspace_owner_id,status').eq('id',data.jobId).maybeSingle();
+    if (job.error || !job.data) throw new Error('החיפוש אינו זמין במרחב העבודה');
+    if (!['queued','searching'].includes(job.data.status)) return { cancelled:false };
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { cancelBuyerSearchJob } = await import('./buyerSearch.server');
+    return cancelBuyerSearchJob(supabaseAdmin,job.data.id,job.data.workspace_owner_id);
+  });
 export const startBuyerSearch = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input:unknown) => z.object({ jobId:z.string().uuid() }).parse(input))
   .handler(async ({ data,context }) => {

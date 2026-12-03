@@ -1,5 +1,12 @@
 # Roadmap
 
+## Client actions, matching cancellation and Leads controls December 3
+- [x] Centered five uniform 48px client actions and Rita's stateful avatar in the card's top row; the shared Rita settings modal opens without a bar switch or robot.
+- [x] Added the buyer-match summary below the description and smooth scrolling to the property-matching section.
+- [x] Added explicit matching-toast cancellation confirmation, caller-RLS authorization and lease/status-checked writes that cannot overwrite cancellation with results or failure.
+- [x] Collapsed Leads search behind its icon, kept four category chips on one mobile row and placed multi-select before קונים.
+- [x] 64 related tests passed and the preview build is clean; the pre-existing unrelated partner-reward test still expects 100 credits while the screen shows 16 and was left unchanged. Signed-in 417px checks verified search expansion, equal action sizes, Rita's modal, summary scrolling and real cancellation persisted as cancelled; the temporary buyer was deleted. No publishing, signatures or client messages.
+
 ## Campaigns, chats and Rita controls December 3
 
 - [x] Removed the misplaced pending-post heading and empty-state line above campaign status tabs.
