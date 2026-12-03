@@ -2313,10 +2313,18 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
             <button type="button" onClick={closeLead} aria-label="חזרה" title="חזרה" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-primary-foreground/15">
               <ArrowRight className="h-6 w-6" />
             </button>
-            {(selectedVoter as any)?.profile_picture_url
-              ? <img src={(selectedVoter as any).profile_picture_url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-primary-foreground/40" />
-              : <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-foreground/20 text-sm font-bold">{getInitials(selectedVoter?.full_name ?? null)}</span>}
-            <h1 className="min-w-0 truncate text-lg font-bold">{selectedVoter?.full_name || 'ליד לא ידוע'}</h1>
+            {(() => {
+              const rawName = String(selectedVoter?.full_name ?? '').trim();
+              const realName = /[A-Za-z\u0590-\u05FF]/.test(rawName) ? rawName : '';
+              const phone = formatPhoneDisplay(selectedVoter?.phone_number ?? null);
+              return <>
+                <VoterAvatar fullName={realName || null} profilePictureUrl={(selectedVoter as any)?.profile_picture_url} className="h-10 w-10 shrink-0 bg-primary-foreground/15 text-primary-foreground ring-2 ring-primary-foreground/40" />
+                <div className="min-w-0">
+                  <h1 className="truncate text-lg font-bold leading-tight">{realName || phone || 'ליד חדש'}</h1>
+                  {realName && phone && <p dir="ltr" className="truncate text-end text-xs text-primary-foreground/80">{phone}</p>}
+                </div>
+              </>;
+            })()}
           </div>
         </header>
         <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-4">
@@ -2425,7 +2433,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
             return (
               <>
-                <div className="absolute inset-x-12 top-[10px] z-20 flex h-[58px] items-center justify-center" role="toolbar" aria-label="פעולות לקוח">
+                <div className="flex h-[58px] items-center justify-center" role="toolbar" aria-label="פעולות לקוח">
                   {(() => {
                     const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
                     const email = (selectedVoter as any).email as string | undefined;
@@ -2461,17 +2469,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                             : <Mail className="h-[23px] w-[23px]" strokeWidth={1.8} />,
                       }));
                     return (
-                      <div className="flex h-[58px] min-w-0 items-center justify-center gap-0.5 overflow-x-auto whitespace-nowrap">
+                      <div className="flex h-[58px] min-w-0 items-center justify-center gap-2 overflow-x-auto whitespace-nowrap">
                         {channels.map((c) => {
                           const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
                           const aria = { 'aria-label': c.label, title: c.label } as const;
                           return <button key={c.key} {...aria} type="button" onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
-                        {leadAccess.data?.phone_number && (
-                          <a href={`tel:+${phoneDigits}`} aria-label="חיוג" title="חיוג" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-foreground/70 transition-colors hover:bg-muted">
-                            <PhoneIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
-                          </a>
-                        )}
                         {listingsEnabled && (
                           <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-foreground/70 hover:bg-muted [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
                         )}

@@ -265,7 +265,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
               value={gender || undefined}
               onValueChange={(v) => { setGender(v); persist({ col: { gender: v } }, 'gender'); }}
             >
-              <SelectTrigger aria-label="מגדר" className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="מגדר" /></SelectTrigger>
+              <SelectTrigger aria-label="מגדר" className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="גבר" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="male">גבר</SelectItem>
                 <SelectItem value="female">אישה</SelectItem>
