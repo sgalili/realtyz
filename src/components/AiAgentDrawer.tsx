@@ -1,4 +1,5 @@
 import { Table } from '@/components/ui/table';
+import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
 import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from 'react';
@@ -685,6 +686,7 @@ ${shareUrl}
         <div className="relative flex min-h-14 shrink-0 items-center border-b bg-background px-3 py-2 pe-28">
           <SheetTitle className="w-full text-right text-[15px] font-semibold leading-tight text-foreground">{RITA_CHAT_GREETING}</SheetTitle>
           <div className="absolute end-12 top-2 flex items-center gap-1">
+            <PersonalWhatsAppGate source="ריטה" compact />
             {messages.length > 0 && <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" aria-label="איפוס צ׳אט" className="h-8 w-8 text-muted-foreground"><Trash2 className="h-4 w-4" /></Button>

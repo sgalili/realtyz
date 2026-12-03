@@ -38,3 +38,5 @@
 - Live Yad2 buyer queries send only city/deal/price/rooms/size; neighborhood/street (incl. "A / B" lists) are matched locally, failed cities retry once with essentials, and repeat requests within 20s reuse the active job. Why: Yad2 free text returned false zeros and rapid requests cancelled running searches.
 
 - Buyer matching auto-starts only on buyer lead creation (queue_buyer_search is INSERT-only); later edits mark matches stale until the broker clicks the matching button. Why: no surprise searches.
+
+- Personal WhatsApp setup is strictly ordered: active personal_whatsapp_monthly entitlement first (own screen), then number + pairing code/QR; instances are provisioned via GREENAPI_PARTNER_TOKEN in src/lib/personalWhatsAppSetup.server.ts and only an exact phone match sets connection_type qr_session. Contacts/Excel/Rita/campaign entry points share PersonalWhatsAppGate. Why: no unpaid linking or wrong-number sends; official templates/OTP stay on Meta.

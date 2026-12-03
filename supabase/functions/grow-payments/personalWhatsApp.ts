@@ -1,7 +1,6 @@
 // After a verified 59 ILS payment, mark the personal WhatsApp request paid and
-// alert the Super Admin (internal Green API alert line, same as signup alerts)
-// so an instance can be created and linked manually. No automatic instance
-// creation happens here.
+// alert the Super Admin. The user then enters their number and links it by
+// pairing code or QR; the instance is provisioned automatically by the app.
 import { resolveGreenCreds, toIntlDigits } from '../_shared/greenApiCreds.ts';
 import { sendGreenApiText } from '../_shared/greenApi.ts';
 
@@ -29,8 +28,7 @@ export async function notifyPersonalWhatsAppRequest(admin: any, orderId: string)
     `שם: ${profile?.full_name?.trim() || '—'}`,
     `משרד: ${workspace?.agency_name?.trim() || '—'}`,
     `טלפון החשבון: ${display(toIntlDigits(profile?.phone))}`,
-    `מספר הוואטסאפ לחיבור: ${display(request.phone)}`,
-    'יש ליצור ולשייך מופע לחשבון.',
+    'המשתמש יזין את המספר ויחבר אותו בעצמו; המופע נוצר אוטומטית.',
   ].join('\n');
   const result = await sendGreenApiText(creds, target, text);
   if (!result.success) { await fail(String(result.error ?? 'send_failed')); return; }

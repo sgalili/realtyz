@@ -11,7 +11,7 @@ import { getPersonalWaCampaign, getPersonalWaGroups, launchPersonalWaCampaign, c
 import { PERSONAL_WA_LIMITS } from '@/lib/personalWhatsAppCampaignPolicy';
 import { ScheduledCountdown } from './ScheduledCountdown';
 import { WhatsAppSafeUsageGuide } from './WhatsAppSafeUsageGuide';
-import { PersonalWhatsAppSubscriptionCard } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
+import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 import { toast } from 'sonner';
 
 export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: string; direct: React.ReactNode }) {
@@ -29,7 +29,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
   const client = useQueryClient();
   const key = ['personal-wa-campaign', workspace];
   const queue = useQuery({ queryKey: key, queryFn: () => readQueue({ data: { workspace } }), refetchInterval: 10000 });
-  const groups = useQuery({ queryKey: ['personal-wa-groups', workspace], queryFn: () => readGroups({ data: { workspace } }), enabled: kind !== 'direct', retry: false, staleTime: 60000 });
+  const personalSetup = usePersonalWhatsAppSetup();
+  const groups = useQuery({ queryKey: ['personal-wa-groups', workspace], queryFn: () => readGroups({ data: { workspace } }), enabled: kind !== 'direct' && personalSetup.data?.stage === 'connected', retry: false, staleTime: 60000 });
   const limits = queue.data?.limits ?? [];
   const paused = limits.some(limit => limit.paused);
   const jobs = queue.data?.jobs ?? [];
@@ -67,7 +68,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
         <Button variant="ghost" size="icon" aria-label="רענון החיבור והתור" title="רענון החיבור והתור" onClick={() => { void groups.refetch(); void queue.refetch(); }}><RefreshCw className={groups.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
       </div>
       <WhatsAppSafeUsageGuide />
-      {groups.isError && <PersonalWhatsAppSubscriptionCard />}
+      {(personalSetup.data?.stage !== 'connected' || groups.isError) && <PersonalWhatsAppSubscriptionCard />}
       {kind === 'status' && <p className="text-sm text-muted-foreground">הסטורי יהיה זמין לכל אנשי הקשר בהתאם להגדרות WhatsApp. נדרשת תמיכה בפרסומי סטורי בחיבור Green API שלך.</p>}
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
       {kind === 'group' && <div className="space-y-2">

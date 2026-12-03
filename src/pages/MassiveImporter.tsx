@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
+import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import * as XLSX from 'xlsx';
 import { parsePdfToRows } from '@/lib/parsePdfTable';
 import { importLeadBatch } from '@/lib/importLeads';
@@ -361,9 +362,12 @@ export default function MassiveImporter() {
 
   return (
     <div className="space-y-6" dir="rtl">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">ייבוא נתונים מאסיבי</h1>
-        <p className="text-muted-foreground text-sm">ייבוא קובץ Excel (.xlsx) - שורה ראשונה = כותרות, מיפוי אוטומטי לפי שם הכותרת</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-foreground">ייבוא נתונים מאסיבי</h1>
+          <p className="text-muted-foreground text-sm">ייבוא קובץ Excel (.xlsx) - שורה ראשונה = כותרות, מיפוי אוטומטי לפי שם הכותרת</p>
+        </div>
+        <PersonalWhatsAppGate source="רשימות Excel" />
       </div>
 
       {phase === 'idle' && (

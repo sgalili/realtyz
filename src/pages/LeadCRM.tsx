@@ -1,4 +1,5 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
+import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { SmsIcon } from '@/components/icons/SmsIcon';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
@@ -1960,6 +1961,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
             {selectMode && (
               <div className="flex shrink-0 animate-fade-in items-center gap-1 overflow-x-auto whitespace-nowrap" role="toolbar" aria-label="פעולות על לידים נבחרים">
                 <span className="px-1 text-sm tabular-nums">{selectedIds.size} נבחרו</span>
+                <PersonalWhatsAppGate source="לידים" compact />
                 {recruitmentMode && <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" onClick={handleBrokerFirstOutreach} disabled={sendingFirstOutreach || selectedIds.size === 0} aria-label="הודעת פתיחה למתווכים" title="הודעת פתיחה למתווכים"><Send className="h-4 w-4" /></Button>}
                 <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" disabled={selectedIds.size === 0} onClick={() => handleExportExcel('selected')} aria-label="ייצוא נבחרים" title="ייצוא נבחרים"><ExcelIcon className="h-4 w-4" /></Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent text-destructive hover:bg-transparent hover:text-destructive" disabled={selectedIds.size === 0} aria-label="מחק נבחרים" title="מחק נבחרים" onClick={openBatchDeleteDialog}><Trash2 className="h-4 w-4" /></Button>

@@ -28,7 +28,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('topup_create'), amount_ils: z.number().refine(validWalletPackage), payment_method: z.enum(GROW_PAYMENT_METHODS), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
   z.object({ action: z.literal('create'), payment_method: z.enum(GROW_PAYMENT_METHODS), card_mandate: z.boolean().default(false), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
   z.object({ action: z.literal('personal_wa_offer') }),
-  z.object({ action: z.literal('personal_wa_create'), whatsapp_phone: z.string().regex(/^05\d{8}$/), terms_accepted: z.literal(true), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
+  z.object({ action: z.literal('personal_wa_create'), terms_accepted: z.literal(true), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
   z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128) }),
 ]);
 
@@ -123,7 +123,7 @@ Deno.serve(async req => {
       const title = 'וואטסאפ אישי ב־TORAFF, מנוי חודשי';
       const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: caller.userId, workspace_owner_id: owner, purpose: 'personal_whatsapp', environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, duration_days: 30, title, benefits: 'שליחת הודעות מהמספר האישי', customer_phone: body.phone, payment_method: 'card', card_mandate: true, mandate_at: new Date().toISOString(), plan_code: 'personal_whatsapp_monthly', terms_accepted_at: new Date().toISOString() }).select('id').single();
       if (error || !order) return json({ error: 'order_creation_failed' }, 503);
-      const { error: reqError } = await admin.from('personal_whatsapp_requests').insert({ user_id: caller.userId, workspace_owner_id: owner, phone: `972${body.whatsapp_phone.slice(1)}`, order_id: order.id });
+      const { error: reqError } = await admin.from('personal_whatsapp_requests').insert({ user_id: caller.userId, workspace_owner_id: owner, phone: '', order_id: order.id });
       if (reqError) return json({ error: 'request_creation_failed' }, 503);
       stage = 'create_link';
       const customer = Object.fromEntries(method.fields.map(field => [field, (body as Record<string, string | undefined>)[field]]));
