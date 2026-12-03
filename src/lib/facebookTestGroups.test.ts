@@ -17,6 +17,10 @@ describe('Facebook test-group visibility', () => {
     expect(isFacebookTestGroupVisible(row({ page_id: 'page-b', join_status: 'joined' }), 'page-a')).toBe(false);
     expect(isFacebookTestGroupVisible(row({ page_id: 'page-a', join_status: 'joined' }), null)).toBe(false);
   });
+  it('allows an explicitly pasted manual-test link without treating other pending groups as ready', () => {
+    expect(isFacebookTestGroupVisible(row({ source: 'manual_test', join_status: 'not_joined' }), 'page-a')).toBe(true);
+    expect(isFacebookTestGroupVisible(row({ source: 'manual', join_status: 'not_joined' }), 'page-a')).toBe(false);
+  });
   it('keeps pending, reserve, unselected and blocked groups out of test mode', () => {
     expect(isFacebookTestGroupVisible(row({ join_status: 'pending' }), 'page-a')).toBe(false);
     expect(isFacebookTestGroupVisible(row({ pool_status: 'waiting' }), 'page-a')).toBe(false);

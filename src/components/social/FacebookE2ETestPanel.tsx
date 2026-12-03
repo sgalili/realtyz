@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useMetaPageBinding } from '@/hooks/useMetaPageBinding';
-import { isFacebookTestGroupVisible, type FacebookTestGroupRow } from '@/lib/facebookTestGroups';
+import { FACEBOOK_MANUAL_TEST_SOURCE, isFacebookTestGroupVisible, type FacebookTestGroupRow } from '@/lib/facebookTestGroups';
+import { fbGroupId, fbGroupUrl } from '@/lib/fbGroupUrl';
 import { getCloudSessionState } from '@/lib/cloudSession';
 import { fetchGroupsViaCloud } from '@/lib/cloudGroupDiscovery';
 import { ensureMandatoryComment } from '@/lib/mandatoryComment';
@@ -11,10 +12,11 @@ import { loadFbTestMode, saveFbTestMode, subscribeFbTestMode, type FbTestModeSta
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CheckCircle2, XCircle, Loader2, Circle, FlaskConical, RotateCcw, Play, RefreshCw } from 'lucide-react';
+import { CheckCircle2, XCircle, Loader2, Circle, FlaskConical, RotateCcw, Play, RefreshCw, Plus } from 'lucide-react';
 
 type StepKey = 'session' | 'fetch' | 'queue';
 type StepState = { status: 'idle' | 'running' | 'ok' | 'fail'; detail?: string };
@@ -26,11 +28,13 @@ const STEP_LABEL: Record<StepKey, string> = {
   queue: 'הכנת וריאציה וביצוע בתור',
 };
 const FINAL = new Set(['completed', 'published', 'failed', 'error', 'cancelled', 'skipped']);
+const TEST_POST_BODY = 'פוסט בדיקה מטוראף. אפשר למחוק אותו אחרי הבדיקה.';
 
 /**
  * Single account / single group end-to-end test. Uses the workspace's own
- * cloud session (one account) and exactly one confirmed group. Writes one
- * queue row only after an explicit click; bulk runs are clamped while on.
+ * cloud session (one account) and exactly one selected or manually pasted
+ * group. Writes one queue row only after an explicit click; the cloud runner
+ * verifies actual access, and bulk runs are clamped while test mode is on.
  */
 export function FacebookE2ETestPanel() {
   const ws = useActiveWorkspaceOwnerId();
@@ -39,8 +43,11 @@ export function FacebookE2ETestPanel() {
   const [mode, setMode] = useState<FbTestModeState>(() => loadFbTestMode(ws));
   const [steps, setSteps] = useState<Record<StepKey, StepState>>({ session: { status: 'idle' }, fetch: { status: 'idle' }, queue: { status: 'idle' } });
   const [log, setLog] = useState<LogLine[]>([]);
-  const [body, setBody] = useState('');
   const [running, setRunning] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualUrl, setManualUrl] = useState('');
+  const [manualError, setManualError] = useState('');
+  const [addingManual, setAddingManual] = useState(false);
   const pollRef = useRef<number | null>(null);
 
   useEffect(() => { setMode(loadFbTestMode(ws)); return subscribeFbTestMode(() => setMode(loadFbTestMode(ws))); }, [ws]);
@@ -51,7 +58,7 @@ export function FacebookE2ETestPanel() {
     enabled: !!ws && mode.enabled && pageBinding !== undefined,
     queryFn: async () => {
       const { data, error } = await (supabase as any).from('fb_user_groups')
-        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked')
+        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source')
         .eq('workspace_owner_id', ws).order('group_name').limit(1000);
       if (error) throw error;
       return ((data ?? []) as FacebookTestGroupRow[]).filter(group => isFacebookTestGroupVisible(group, selectedPageId));
@@ -64,23 +71,7 @@ export function FacebookE2ETestPanel() {
   const syncGroups = async () => {
     if (!ws || syncing) return;
     setSyncing(true); setSyncNote('');
-    let importError = '';
     try {
-      if (selectedPageId) {
-        const { data, error } = await supabase.functions.invoke('fb-groups-import', { body: { page_id: selectedPageId } });
-        if (error) {
-          const details = await error.context?.clone?.().json().catch(() => null);
-          importError = details?.error || details?.message || error.message;
-        } else {
-          const imported = Number(data?.imported ?? 0);
-          if (data?.error) importError = String(data.error);
-          if (imported > 0) {
-            await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
-            setSyncNote(`נשמרו ${imported} קבוצות עבור ${pageBinding?.pageName ?? 'העמוד הנבחר'}.`);
-            return;
-          }
-        }
-      }
       const found = await fetchGroupsViaCloud('', {
         syncMemberships: true,
         onProgress: (partial) => {
@@ -91,12 +82,55 @@ export function FacebookE2ETestPanel() {
       await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
       setSyncNote(found.length
         ? `נשמרו ${found.length} קבוצות מחשבון הפייסבוק המחובר.`
-        : importError || 'הסריקה הסתיימה בלי קבוצות. ודאו שהחשבון המחובר חבר בקבוצות ושנבחר העמוד הנכון.');
+        : 'הסריקה הסתיימה בלי קבוצות. אפשר להוסיף קבוצת בדיקה באמצעות כפתור +.');
     } catch (e) {
       await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
       const cloudError = (e as Error).message || 'סריקת הקבוצות נכשלה. נסו שוב.';
-      setSyncNote([importError, cloudError].filter(Boolean).join(' '));
+      setSyncNote(`${cloudError} הקבוצות השמורות נשארות, ואפשר להוסיף קבוצת בדיקה באמצעות כפתור +.`);
     } finally { setSyncing(false); }
+  };
+
+  const addManualGroup = async () => {
+    const absoluteUrl = fbGroupUrl(manualUrl);
+    const groupId = fbGroupId(manualUrl);
+    if (!absoluteUrl || !groupId) {
+      setManualError('יש להדביק קישור תקין לקבוצת פייסבוק (facebook.com/groups/…)');
+      return;
+    }
+    if (!ws || addingManual) return;
+    setAddingManual(true);
+    setManualError('');
+    try {
+      const now = new Date().toISOString();
+      const { data: saved, error } = await (supabase as any).from('fb_user_groups').upsert({
+        workspace_owner_id: ws,
+        group_id: `manual:${groupId}`,
+        group_name: `קבוצה ${groupId}`,
+        group_url: absoluteUrl,
+        page_id: selectedPageId,
+        source: FACEBOOK_MANUAL_TEST_SOURCE,
+        is_selected: true,
+        imported_at: now,
+        updated_at: now,
+      }, { onConflict: 'workspace_owner_id,page_scope,group_id' })
+        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source')
+        .single();
+      if (error || !saved) {
+        setManualError(error?.message || 'הוספת הקבוצה נכשלה. נסו שוב.');
+        return;
+      }
+      const group = saved as FacebookTestGroupRow;
+      qc.setQueryData<FacebookTestGroupRow[]>(['fb-test-groups', ws, selectedPageId], (old) => [
+        ...(old ?? []).filter((item) => item.id !== group.id), group,
+      ]);
+      update({ ...mode, target: { id: group.id, name: group.group_name ?? `קבוצה ${groupId}`, url: group.group_url }, queueRowId: null });
+      setManualUrl('');
+      setManualOpen(false);
+      setSyncNote('הקבוצה נוספה ונבחרה לבדיקה. הגישה והפרסום ייבדקו בפועל בדפדפן הענן.');
+      void qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
+    } finally {
+      setAddingManual(false);
+    }
   };
 
   useEffect(() => {
@@ -117,7 +151,6 @@ export function FacebookE2ETestPanel() {
 
   const run = async () => {
     if (!ws || !mode.target) return;
-    if (!body.trim()) { add('queue', 'יש לכתוב תוכן לבדיקה', true); return; }
     setRunning(true); setLog([]);
     setSteps({ session: { status: 'running' }, fetch: { status: 'idle' }, queue: { status: 'idle' } });
     try {
@@ -134,7 +167,7 @@ export function FacebookE2ETestPanel() {
       add('fetch', 'שולף את קבוצת הבדיקה מהשרת');
       const t0 = performance.now();
       const { data: g, error: ge } = await (supabase as any).from('fb_user_groups')
-        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
+        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
       if (ge) return fail('fetch', `שגיאת שליפה: ${ge.message}`);
       if (!g || !isFacebookTestGroupVisible(g, selectedPageId)) return fail('fetch', 'הקבוצה אינה זמינה יותר עבור העמוד או החשבון הנבחר');
       set('fetch', { status: 'ok', detail: `${g.group_name ?? ''} · ${Math.round(performance.now() - t0)} מ״ש` });
@@ -143,7 +176,7 @@ export function FacebookE2ETestPanel() {
       // (c) variation + queue
       set('queue', { status: 'running' });
       add('queue', 'מכין וריאציה אחת');
-      let text = body.trim();
+      let text = TEST_POST_BODY;
       const { data: v, error: ve } = await (supabase as any).functions.invoke('spin-group-post', {
         body: { body: text, group_name: g.group_name, group_url: g.group_url, seed: 1 },
       });
@@ -209,11 +242,40 @@ export function FacebookE2ETestPanel() {
       </CardHeader>
       {mode.enabled && (
         <CardContent className="space-y-3">
-          <Select value={mode.target?.id ?? ''} disabled={running}
-            onValueChange={(id) => { const g = groups.find((x) => x.id === id); if (g) update({ ...mode, target: { id: g.id, name: g.group_name ?? '', url: g.group_url } }); }}>
-            <SelectTrigger><SelectValue placeholder="בחירת קבוצת בדיקה אחת" /></SelectTrigger>
-            <SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.group_name ?? g.id}</SelectItem>)}</SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Select value={mode.target?.id ?? ''} disabled={running}
+                onValueChange={(id) => { const g = groups.find((x) => x.id === id); if (g) update({ ...mode, target: { id: g.id, name: g.group_name ?? '', url: g.group_url }, queueRowId: null }); }}>
+                <SelectTrigger><SelectValue placeholder="בחירת קבוצת בדיקה אחת" /></SelectTrigger>
+                <SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.group_name ?? g.id}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <Button type="button" size="icon" variant="outline" className="h-10 w-10 shrink-0" disabled={running}
+              aria-label="הוספת קבוצת בדיקה באמצעות קישור" onClick={() => { setManualError(''); setManualOpen(true); }}>
+              <Plus className="h-5 w-5" />
+            </Button>
+          </div>
+          <Dialog open={manualOpen} onOpenChange={(open) => { if (!addingManual) { setManualOpen(open); setManualError(''); } }}>
+            <DialogContent dir="rtl" className="w-[calc(100vw-1.5rem)] max-w-sm p-5 text-right">
+              <DialogHeader>
+                <DialogTitle>הוספת קבוצת בדיקה</DialogTitle>
+                <DialogDescription>מדביקים קישור לקבוצה, והיא תתווסף ותיבחר מיד לבדיקה.</DialogDescription>
+              </DialogHeader>
+              <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void addManualGroup(); }}>
+                <Input value={manualUrl} onChange={(event) => { setManualUrl(event.target.value); setManualError(''); }}
+                  dir="ltr" className="text-left" placeholder="https://www.facebook.com/groups/…"
+                  aria-label="קישור קבוצת פייסבוק" autoFocus disabled={addingManual} />
+                {manualError && <p role="alert" className="text-sm text-destructive">{manualError}</p>}
+                <div className="flex items-center justify-between gap-3">
+                  <Button type="button" variant="ghost" disabled={addingManual} onClick={() => setManualOpen(false)}>ביטול</Button>
+                  <Button type="submit" disabled={addingManual || !manualUrl.trim()}>
+                    {addingManual ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                    הוספה ובחירה
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
           <div className="flex items-center justify-between gap-2 text-sm">
             <span className="text-muted-foreground">{groups.length ? `${groups.length} קבוצות זמינות` : 'עדיין לא נמצאו קבוצות שהחשבון חבר בהן'}</span>
             <Button size="sm" variant="ghost" className="gap-1.5" disabled={syncing || running} onClick={() => void syncGroups()}>
@@ -222,7 +284,6 @@ export function FacebookE2ETestPanel() {
           </div>
           {syncNote && <p role="status" className="text-sm text-muted-foreground">{syncNote}</p>}
           {mode.target && <Badge variant="secondary">יעד נעול: {mode.target.name}</Badge>}
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="תוכן פוסט הבדיקה" rows={3} disabled={running} />
           <ul className="space-y-1.5">
             {(Object.keys(STEP_LABEL) as StepKey[]).map((k) => (
               <li key={k} className="flex items-start gap-2 text-sm">
@@ -238,7 +299,7 @@ export function FacebookE2ETestPanel() {
             </div>
           )}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 pb-1">
-            <Button onClick={run} disabled={running || !mode.target || !body.trim()}>
+            <Button onClick={run} disabled={running || !mode.target}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}הרצת בדיקה
             </Button>
             <Button variant="ghost" onClick={reset}><RotateCcw className="h-4 w-4" />איפוס ויציאה</Button>
