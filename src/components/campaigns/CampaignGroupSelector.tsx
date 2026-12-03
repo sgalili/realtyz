@@ -63,8 +63,11 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
       setSyncNote(rows.length ? `נשמרו ${rows.length} קבוצות` : 'לא נמצאו קבוצות. אפשר לחפש לפי מילת מפתח.');
       if (!rows.length) setDiscoveryOpen(true);
     } catch (error) {
-      setGroups(await fetchStoredGroups());
-      toast.error(error instanceof Error ? error.message : 'ייבוא הקבוצות נכשל');
+      const message = error instanceof Error ? error.message : 'ייבוא הקבוצות נכשל';
+      // Keep existing groups and manual "+" adding usable; show the status inline.
+      setSyncNote(`${message} אפשר להמשיך עם הקבוצות הקיימות או להוסיף קבוצה ידנית.`);
+      try { setGroups(await fetchStoredGroups()); } catch { /* keep current list */ }
+      toast.error(message);
     }
     finally { setSyncing(false); }
   };
