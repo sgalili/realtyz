@@ -1,85 +1,186 @@
-import { useState } from 'react';
-import { Switch } from '@/components/ui/switch';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, Loader2, Phone, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { RitaAvatar } from '@/components/RitaAvatar';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useAutoFlags } from '@/hooks/useAutoFlags';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { supabase } from '@/integrations/supabase/client';
+import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { usePlatformSettings, type PlatformSettings } from '@/hooks/usePlatformSettings';
+import { cleanFormFields, resolveLeadQuestions, type LeadFormField } from '@/lib/leadTiers';
 import { cn } from '@/lib/utils';
-import { Bot } from 'lucide-react';
 
-/**
- * Collapsed robot button for the page hero.
- * Shows a green/white active state when either AI auto-reply is ON,
- * and a grayscale muted state when both are OFF.
- * Clicking opens the two sentiment switches stacked vertically.
- */
-export function AiResponseToggle() {
-  const { autoFlags, setAutoFlag } = useAutoFlags();
+export type RitaAutomationModule = 'leads' | 'campaigns' | 'chats';
+
+const MODULES: Array<{ id: RitaAutomationModule; label: string }> = [
+  { id: 'leads', label: 'לידים' },
+  { id: 'campaigns', label: 'קמפיינים' },
+  { id: 'chats', label: 'צ׳אטים' },
+];
+
+type LeadScreeningRow = {
+  form_fields: LeadFormField[] | null;
+  questions: string[] | null;
+  questions_phone: string[] | null;
+};
+
+function savedModuleQuestions(settings: PlatformSettings, module: RitaAutomationModule): string[] {
+  const root = settings.extra?.rita_screening_questions;
+  if (!root || typeof root !== 'object' || Array.isArray(root)) return [''];
+  const value = (root as Record<string, unknown>)[module];
+  return Array.isArray(value) && value.some(item => typeof item === 'string' && item.trim())
+    ? value.map(item => String(item ?? ''))
+    : [''];
+}
+
+function QuestionList({ questions, onChange }: { questions: string[]; onChange: (next: string[]) => void }) {
+  return <div className="space-y-2">
+    {questions.map((question, index) => <div key={index} className="flex items-center gap-2">
+      <span className="w-5 shrink-0 text-xs text-muted-foreground">{index + 1}.</span>
+      <Input aria-label={`שאלה ${index + 1}`} value={question} onChange={event => onChange(questions.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} />
+      <Button type="button" size="icon" variant="ghost" className="h-9 w-9 shrink-0" aria-label={`מחיקת שאלה ${index + 1}`} onClick={() => onChange(questions.filter((_, itemIndex) => itemIndex !== index))}>
+        <Trash2 className="h-4 w-4 text-destructive" />
+      </Button>
+    </div>)}
+    <Button type="button" variant="outline" size="sm" onClick={() => onChange([...questions, ''])}><Plus className="h-4 w-4" />הוספת שאלה</Button>
+  </div>;
+}
+
+function RitaModuleQuestions({ module, settings, update }: {
+  module: RitaAutomationModule;
+  settings: PlatformSettings;
+  update: (patch: Partial<PlatformSettings>) => Promise<unknown>;
+}) {
+  const workspace = useActiveWorkspaceOwnerId();
+  const queryClient = useQueryClient();
+  const [questions, setQuestions] = useState<string[]>(() => savedModuleQuestions(settings, module));
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const leadScreening = useQuery({
+    queryKey: ['workspace-lead-screening', workspace],
+    enabled: module === 'leads' && !!workspace,
+    queryFn: async (): Promise<LeadScreeningRow> => {
+      const { data, error } = await (supabase as any).from('workspace_lead_screening')
+        .select('form_fields,questions,questions_phone').eq('workspace_owner_id', workspace).maybeSingle();
+      if (error) throw error;
+      return (data ?? { form_fields: [], questions: null, questions_phone: null }) as LeadScreeningRow;
+    },
+  });
+
+  useEffect(() => {
+    if (dirty) return;
+    if (module === 'leads') {
+      if (leadScreening.data) setQuestions(resolveLeadQuestions(leadScreening.data.questions, null));
+    } else {
+      setQuestions(savedModuleQuestions(settings, module));
+    }
+  }, [module, settings, leadScreening.data, dirty]);
+
+  const change = (next: string[]) => { setQuestions(next); setDirty(true); };
+  const save = async () => {
+    const clean = questions.map(question => question.trim()).filter(Boolean);
+    setSaving(true);
+    try {
+      if (module === 'leads') {
+        const current = leadScreening.data;
+        if (!current) throw new Error('שאלות הסינון עדיין נטענות');
+        const { error } = await (supabase as any).rpc('save_workspace_lead_screening', {
+          _form_fields: cleanFormFields(current.form_fields ?? []),
+          _questions: clean,
+          _questions_phone: current.questions_phone ?? resolveLeadQuestions(undefined, null),
+        });
+        if (error) throw error;
+        await queryClient.invalidateQueries({ queryKey: ['workspace-lead-screening', workspace] });
+      } else {
+        const existing = settings.extra?.rita_screening_questions;
+        const root = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing as Record<string, unknown> : {};
+        await update({ extra: { ...settings.extra, rita_screening_questions: { ...root, [module]: clean } } });
+      }
+      setDirty(false);
+      toast.success('שאלות הסינון נשמרו');
+    } catch (error) {
+      toast.error('שמירת שאלות הסינון נכשלה', { description: error instanceof Error ? error.message : undefined });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (module === 'leads' && leadScreening.isPending) return <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />;
+  if (module === 'leads' && leadScreening.isError) return <Button type="button" variant="outline" onClick={() => void leadScreening.refetch()}>טעינה מחדש</Button>;
+  return <div className="space-y-3 rounded-lg border border-border p-3">
+    <p className="text-sm text-muted-foreground">ריטה תשתמש בשאלות האלה ב{MODULES.find(item => item.id === module)?.label}.</p>
+    <QuestionList questions={questions} onChange={change} />
+    <div className="flex justify-end"><Button type="button" onClick={() => void save()} disabled={!dirty || saving}>{saving && <Loader2 className="h-4 w-4 animate-spin" />}שמירת שאלות</Button></div>
+  </div>;
+}
+
+/** Rita's avatar is the only hero control; all automation settings live in its modal. */
+export function AiResponseToggle({ module = 'chats' }: { module?: RitaAutomationModule }) {
+  const { settings, update, isUpdating } = usePlatformSettings();
   const [open, setOpen] = useState(false);
-  const aiPositiveOn = autoFlags.auto_reply_positive === true;
-  const aiNegativeOn = autoFlags.auto_reply_negative === true;
-  const active = aiPositiveOn || aiNegativeOn;
+  const [questionsOpen, setQuestionsOpen] = useState(false);
+  const [selectedModule, setSelectedModule] = useState<RitaAutomationModule>(module);
+  const active = settings.enable_ai_autopilot === true;
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          title="מענה AI"
-          aria-label="מענה AI"
-          className={cn(
-            'h-9 w-9 rounded-full transition-colors text-white hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40',
-            active ? 'opacity-100' : 'opacity-60'
-          )}
-        >
-          <Bot className="!h-5 !w-5" strokeWidth={2.5} />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        side="bottom"
-        sideOffset={8}
-        className="w-64 p-3 text-right"
-        dir="rtl"
-      >
-        <div className="space-y-2">
-          <label
-            className={cn(
-              'flex items-center justify-between gap-3 rounded-xl border px-3 py-2 transition-colors cursor-pointer',
-              aiPositiveOn
-                ? 'border-emerald-200 bg-emerald-50/70'
-                : 'border-amber-300 bg-amber-50'
-            )}
-          >
-            <span className="text-sm font-semibold text-slate-800 leading-tight min-w-0">
-              {aiPositiveOn ? 'מענה לתגובות חיוביות: ריטה' : 'מענה לתגובות חיוביות: נציג'}
-            </span>
-            <Switch
-              checked={aiPositiveOn}
-              onCheckedChange={(v) => setAutoFlag('auto_reply_positive', v)}
-            />
+  useEffect(() => setSelectedModule(module), [module]);
+  const changeSetting = async (patch: Partial<PlatformSettings>) => {
+    try { await update(patch); }
+    catch (error) { toast.error('שמירת ההגדרה נכשלה', { description: error instanceof Error ? error.message : undefined }); }
+  };
+
+  return <>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      title="הגדרות ריטה"
+      aria-label="הגדרות ריטה"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      className="h-11 w-11 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40"
+      onClick={() => setOpen(true)}
+    >
+      <RitaAvatar
+        className={cn('h-10 w-10 ring-2', active ? 'ring-success' : 'ring-muted-foreground/60')}
+        imageClassName={cn(!active && 'grayscale')}
+      />
+    </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent dir="rtl" className="flex max-h-[90dvh] max-w-lg flex-col overflow-hidden">
+        <DialogHeader className="text-right">
+          <DialogTitle className="flex items-center gap-2"><RitaAvatar className="h-9 w-9" />בטיפול ריטה</DialogTitle>
+          <DialogDescription>כשהמצב פעיל, ריטה מטפלת בכל הפניות. אפשר לכבות אותה גם לשיחה מסוימת.</DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 space-y-4 overflow-y-auto pe-1">
+          <label className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
+            <span><span className="block font-semibold">בטיפול ריטה</span><span className="block text-sm text-muted-foreground">מענה אוטומטי לכל הפניות הנכנסות</span></span>
+            <Switch checked={active} disabled={isUpdating} aria-label="בטיפול ריטה" onCheckedChange={checked => void changeSetting({ enable_ai_autopilot: checked })} />
           </label>
-          <label
-            className={cn(
-              'flex items-center justify-between gap-3 rounded-xl border px-3 py-2 transition-colors cursor-pointer',
-              aiNegativeOn
-                ? 'border-emerald-200 bg-emerald-50/70'
-                : 'border-amber-300 bg-amber-50'
-            )}
-          >
-            <span className="text-sm font-semibold text-slate-800 leading-tight min-w-0">
-              {aiNegativeOn ? 'מענה לתגובות שליליות: ריטה' : 'מענה לתגובות שליליות: נציג'}
-            </span>
-            <Switch
-              checked={aiNegativeOn}
-              onCheckedChange={(v) => setAutoFlag('auto_reply_negative', v)}
-            />
+          <label className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
+            <span className="flex items-center gap-3"><Phone className="h-5 w-5 shrink-0 text-primary" /><span><span className="block font-semibold">שיחות אוטומטיות עם ריטה</span><span className="block text-sm text-muted-foreground">מענה קולי אוטומטי כשאינך זמין</span></span></span>
+            <Switch checked={settings.enable_voice_calls} disabled={isUpdating} aria-label="שיחות אוטומטיות עם ריטה" onCheckedChange={checked => void changeSetting({ enable_voice_calls: checked })} />
           </label>
+          <Collapsible open={questionsOpen} onOpenChange={setQuestionsOpen}>
+            <CollapsibleTrigger asChild>
+              <Button type="button" variant="outline" className="w-full justify-between" aria-expanded={questionsOpen}>
+                <span>שאלות סינון</span><ChevronDown className={cn('h-4 w-4 transition-transform', questionsOpen && 'rotate-180')} />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-3 pt-3">
+              <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="שאלות סינון לפי מודול">
+                {MODULES.map(item => <Button key={item.id} type="button" role="tab" aria-selected={selectedModule === item.id} variant={selectedModule === item.id ? 'default' : 'outline'} onClick={() => setSelectedModule(item.id)}>{item.label}</Button>)}
+              </div>
+              <RitaModuleQuestions key={selectedModule} module={selectedModule} settings={settings} update={update} />
+            </CollapsibleContent>
+          </Collapsible>
         </div>
-      </PopoverContent>
-    </Popover>
-  );
+      </DialogContent>
+    </Dialog>
+  </>;
 }
 
 export default AiResponseToggle;

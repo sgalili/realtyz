@@ -9,6 +9,7 @@
 // Strict tenant isolation: user_id is required and scopes every DB query.
 import { requireCaller } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ritaWorkspaceAutopilotOn, shouldAutoReplyToSentiment } from "../_shared/ritaAutomation.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { sanitizeOutboundText } from "../_shared/textSanitize.ts";
 import { resolveMetaPage, graphCall, isOwnPageAuthor } from "../_shared/metaPage.ts";
@@ -198,19 +199,12 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Read workspace auto-flags from profiles row of this user.
-    const { data: profileRow } = await admin
-      .from("profiles")
-      .select("auto_reply_positive, auto_reply_negative")
-      .eq("id", user_id)
-      .maybeSingle();
-    const autoReplyPositive = Boolean(profileRow?.auto_reply_positive);
-    const autoReplyNegative = Boolean(profileRow?.auto_reply_negative);
     const { data: globalAutopilot } = await admin.rpc("is_ai_autopilot_enabled", { _user_id: user_id });
-    // The Campaigns Air Pilot UI exposes the sentiment switches. Older rows can
-    // have those switches enabled while the global platform row is still absent,
-    // so comments should autopilot when either visible switch permits it.
-    const aiAutopilotEnabled = Boolean(globalAutopilot) || autoReplyPositive || autoReplyNegative;
+    const { data: automationSettings } = await admin.from("platform_settings").select("extra").eq("user_id", user_id).maybeSingle();
+    const rawCampaignQuestions = (automationSettings as any)?.extra?.rita_screening_questions?.campaigns;
+    const campaignQuestions = Array.isArray(rawCampaignQuestions) ? rawCampaignQuestions.filter((q: unknown) => typeof q === "string" && q.trim()).slice(0, 12) : [];
+    // The single Rita control is authoritative; legacy sentiment flags cannot keep automation running.
+    const aiAutopilotEnabled = ritaWorkspaceAutopilotOn(globalAutopilot);
 
     // STRICT POST→LISTING RESOLUTION. The reply MUST be scoped to the exact
     // post the commenter is responding to and ONLY the property linked to
@@ -299,6 +293,7 @@ Deno.serve(async (req) => {
       }
       if (primaryListingId) sugBody.primary_listing_id = primaryListingId;
       if (primaryListingType) sugBody.listing_type = primaryListingType;
+      if (campaignQuestions.length) sugBody.screening_questions = campaignQuestions;
       const sugRes = await fetch(`${SUPABASE_URL}/functions/v1/suggest-comment-reply`, {
         method: "POST",
         headers: { Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" },
@@ -315,11 +310,10 @@ Deno.serve(async (req) => {
       console.error("[auto-engagement-process] suggest-comment-reply error", e);
     }
 
-    const willAutoReply =
-      aiAutopilotEnabled && (
-        (analysis.sentiment === "positive" && autoReplyPositive) ||
-        (analysis.sentiment === "negative" && autoReplyNegative)
-      );
+    const willAutoReply = aiAutopilotEnabled && shouldAutoReplyToSentiment({
+      globalAutopilot,
+      sentiment: analysis.sentiment,
+    });
 
     const targetStatus = willAutoReply ? "sending" : "pending_approval";
     const aiAction = willAutoReply ? "auto_reply" : "draft";

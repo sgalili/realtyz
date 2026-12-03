@@ -12,6 +12,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCaller } from "../_shared/authz.ts";
+import { renderSignatureTemplate, SIGNATURE_TEMPLATE_NAMES } from "../_shared/signatureTemplates.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,7 +21,7 @@ const corsHeaders = {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SITE_URL = Deno.env.get("SITE_URL") || "https://app.realtyz.ai";
+const SITE_URL = Deno.env.get("SITE_URL") || "https://toraff.co.il";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -42,7 +43,7 @@ Deno.serve(async (req) => {
   // 2) Find candidates needing reminders
   const { data: docs, error } = await admin
     .from("closing_documents")
-    .select("id, lead_id, title, sign_token, sent_at, signer_name")
+    .select("id, lead_id, title, sign_token, sent_at, signer_name, workspace_owner_id, user_id")
     .in("status", ["sent", "viewed"])
     .is("reminder_sent_at", null)
     .lte("sent_at", cutoff)
@@ -59,9 +60,9 @@ Deno.serve(async (req) => {
   for (const doc of docs || []) {
     try {
       const signUrl = `${SITE_URL.replace(/\/$/, "")}/sign/${doc.sign_token}`;
-      const message =
-        `Hi ${doc.signer_name || "there"} 👋 — just a friendly reminder to review and sign your ${doc.title}. ` +
-        `It only takes a minute:\n${signUrl}`;
+      const templateVariables = { "1": doc.signer_name || "הלקוח", "2": doc.title, "3": signUrl };
+      const message = renderSignatureTemplate(SIGNATURE_TEMPLATE_NAMES.reminder, templateVariables);
+      const ownerId = String((doc as any).workspace_owner_id ?? (doc as any).user_id);
 
       const res = await fetch(`${SUPABASE_URL}/functions/v1/send-whatsapp`, {
         method: "POST",
@@ -73,7 +74,12 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           lead_id: doc.lead_id,
           message,
-          ai_assisted: true,
+          template_id: SIGNATURE_TEMPLATE_NAMES.reminder,
+          template_language: "he",
+          template_variables: templateVariables,
+          force_official: true,
+          tenant_id: ownerId,
+          ai_assisted: false,
         }),
       });
       const json = await res.json().catch(() => ({}));

@@ -10,8 +10,8 @@
  *                                → embeds the drawn signature onto a new
  *                                  page appended to the original PDF, stores
  *                                  it under signed_pdf_path, sets the doc to
- *                                  status='signed', records signer_name,
- *                                  signed_at, and updates the lead stage.
+ *                                  status='signed', records signer_name and
+ *                                  signed_at without changing the sales stage.
  *
  * Identity is bound to the secret token; we never expose lead_id to the
  * lead's client.
@@ -21,6 +21,8 @@ import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { buildSignatureCertificate } from "../_shared/signatureCertificatePdf.ts";
 import { createCalendarEvent, getFreshAccessToken } from "../_shared/google-calendar.ts";
+import { renderSignatureTemplate, SIGNATURE_TEMPLATE_NAMES } from "../_shared/signatureTemplates.ts";
+import { signatureLeadActivityUpdate } from "../_shared/signatureLeadStage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -161,10 +163,10 @@ Deno.serve(async (req) => {
         })
         .eq("id", doc.id);
 
-      // Move lead to "negotiation" or keep as "awaiting_signature"? Mark as closed candidate via stage flip:
+      // Signature status is tracked on closing_documents, independently of the sales stage.
       await admin
         .from("leads")
-        .update({ lead_stage: "negotiation", last_interaction_at: nowIso, identity_number: identityNumber })
+        .update(signatureLeadActivityUpdate(nowIso, identityNumber))
         .eq("id", doc.lead_id);
 
 
@@ -294,6 +296,8 @@ Deno.serve(async (req) => {
             .maybeSingle();
           const brokerPhone = (brokerProfile as { phone?: string } | null)?.phone;
           if (brokerPhone) {
+            const managerVariables = { "1": clientName, "2": doc.title };
+            const managerPreview = renderSignatureTemplate(SIGNATURE_TEMPLATE_NAMES.managerSigned, managerVariables);
             await fetch(`${SUPABASE_URL}/functions/v1/send-whatsapp`, {
               method: "POST",
               headers: {
@@ -303,14 +307,11 @@ Deno.serve(async (req) => {
               },
               body: JSON.stringify({
                 phone_number: brokerPhone,
-                message: [
-                  `✍️ איש הקשר חתם על ${doc.title}`,
-                  `👤 איש קשר: ${clientName}`,
-                  `🆔 ת״ז: ${identityNumber}`,
-
-                  ...((leadRow as any)?.phone_number ? [`📞 טלפון: ${(leadRow as any).phone_number}`] : []),
-                  ...(address ? [`🏠 נכס: ${address}`] : []),
-                ].join("\n"),
+                message: managerPreview,
+                template_id: SIGNATURE_TEMPLATE_NAMES.managerSigned,
+                template_language: "he",
+                template_variables: managerVariables,
+                force_official: true,
                 tenant_id: ownerId,
               }),
             });
@@ -332,15 +333,16 @@ Deno.serve(async (req) => {
               timeZone: "Asia/Jerusalem",
             }).format(tourStart!)
             : null;
-          const lines = [
-            `תודה ${clientName}, קיבלתי את החתימה שלך על ${doc.title}.`,
-            address && when
-              ? `נתראה ב${address} ב-${when}.`
+          const clientVariables = {
+            "1": clientName,
+            "2": doc.title,
+            "3": address && when
+              ? `נתראה ב${address} ב-${when}. אני כאן לכל שאלה עד אז.`
               : address
-                ? `נתראה ב${address}.`
-                : null,
-            "אני כאן לכל שאלה עד אז.",
-          ].filter(Boolean);
+                ? `נתראה ב${address}. אני כאן לכל שאלה עד אז.`
+                : "אני כאן לכל שאלה.",
+          };
+          const clientPreview = renderSignatureTemplate(SIGNATURE_TEMPLATE_NAMES.clientSigned, clientVariables);
           await fetch(`${SUPABASE_URL}/functions/v1/send-whatsapp`, {
             method: "POST",
             headers: {
@@ -350,7 +352,11 @@ Deno.serve(async (req) => {
             },
             body: JSON.stringify({
               lead_id: doc.lead_id,
-              message: lines.join("\n"),
+              message: clientPreview,
+              template_id: SIGNATURE_TEMPLATE_NAMES.clientSigned,
+              template_language: "he",
+              template_variables: clientVariables,
+              force_official: true,
               tenant_id: ownerId,
             }),
           }).catch(() => {});

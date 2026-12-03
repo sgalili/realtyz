@@ -1264,10 +1264,10 @@ const OmnichannelInbox = () => {
             <>
               {/* Chat Header */}
               <div data-chat-header className="min-h-16 border-b border-border bg-card text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 sm:px-4 shrink-0">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  {!clientChat && <Button variant="ghost" size="icon" className="h-9 w-9 lg:hidden" onClick={() => setSelectedVoterId(null)}>
+                {!clientChat && <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <Button variant="ghost" size="icon" className="h-9 w-9 lg:hidden" onClick={() => setSelectedVoterId(null)}>
                     <span className="text-xl leading-none scale-x-[-1]">›</span>
-                  </Button>}
+                  </Button>
                   <button
                     type="button"
                     onClick={() => openLeadPublicProfile(selectedVoterId)}
@@ -1280,7 +1280,7 @@ const OmnichannelInbox = () => {
                   <div className="min-w-0 flex-1">
                     <span data-chat-title className="block w-full truncate leading-tight text-right">{contactName}</span>
                   </div>
-                </div>
+                </div>}
                 {(() => {
                   const counts = new Map<string, number>();
                   for (const id of selectedThread.ids) for (const [channel, count] of leadChannelCounts.get(id) ?? []) counts.set(channel, (counts.get(channel) ?? 0) + count);

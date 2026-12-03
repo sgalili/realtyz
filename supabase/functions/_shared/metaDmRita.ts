@@ -5,6 +5,7 @@ import { logIntegrationError } from "./logIntegrationError.ts";
 import { renderFocusPropertyBlock } from "./focusProperty.ts";
 import { answerPropertyFact, classifyInquiryIntent, PRODUCT_INQUIRY_BLOCK, isRepeatReply, readRitaState, renderRitaStateBlock, resolveFocusListing, saveRitaState, ADDRESS_NOT_FOUND_BLOCK, textNamesAddress } from "./ritaIntel.ts";
 import { generateFastReply } from "./waFastReply.ts";
+import { ritaWorkspaceAutopilotOn } from "./ritaAutomation.ts";
 import { type InboundDm, resolveDmLead, sendDm } from "./metaDm.ts";
 import type { MetaPage } from "./metaPage.ts";
 
@@ -13,19 +14,14 @@ const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
 async function autopilotAllowed(admin: any, ownerId: string, lead: any): Promise<boolean> {
   try {
-    const [settingsRes, profileRes] = await Promise.all([
-      admin.from("platform_settings").select("enable_ai_autopilot").eq("user_id", ownerId).maybeSingle(),
-      admin.from("profiles").select("auto_reply_positive, auto_reply_negative").eq("id", ownerId).maybeSingle(),
-    ]);
+    const settingsRes = await admin.from("platform_settings").select("enable_ai_autopilot").eq("user_id", ownerId).maybeSingle();
     const flag = (settingsRes.data as any)?.enable_ai_autopilot;
-    const p = (profileRes.data as any) ?? {};
-    const sentimentOn = p.auto_reply_positive === true || p.auto_reply_negative === true;
-    const on = flag === false ? false : flag === true || sentimentOn || lead.ai_autopilot !== false;
+    const on = ritaWorkspaceAutopilotOn(flag) && lead.ai_autopilot !== false;
     if (!on) return false;
     const { data: paused } = await admin.rpc("is_ai_paused", { _user_id: ownerId });
     return paused !== true;
   } catch {
-    return true;
+    return false;
   }
 }
 

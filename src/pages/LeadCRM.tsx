@@ -1191,7 +1191,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     if (status === 'closed' || status === 'supporter' || status === 'voted') {
       return { ...sent, score, badge: 'נסגר', emoji: '🤝', badgeClass: 'bg-emerald-600 text-white border-emerald-700' };
     }
-    if (lead?.lead_stage === 'touring' || status === 'touring') return { ...sent, score, badge: 'בסיור נכסים', emoji: '🔥', badgeClass: 'bg-success/15 text-success border-success/30' };
+    if (lead?.lead_stage === 'touring' || status === 'touring') return { ...sent, score, badge: 'בסיור נכסים', emoji: '🔥', badgeClass: 'bg-orange-500 text-white border-orange-600' };
     if (status === 'negotiation') {
       return { ...sent, score, badge: 'במשא ומתן', emoji: '✍️', badgeClass: 'bg-amber-500 text-white border-amber-600' };
     }
@@ -2130,7 +2130,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                                 <div className="inline-flex items-center justify-center w-full">
                                   {(() => {
                                     const b = profile.badge;
-                                    const [Icon, tone] = b === 'נסגר' ? [Handshake, 'text-success'] : b === 'בסיור נכסים' ? [HomeIcon, 'text-success'] : b === 'במשא ומתן' ? [PenLine, 'text-amber-600'] : b === 'ליד רותח' ? [Mountain, 'text-destructive'] : b === 'ליד חם' ? [Flame, 'text-orange-500'] : b === 'ליד פושר' ? [Sun, 'text-amber-500'] : [Snowflake, 'text-sky-600'];
+                                    const [Icon, tone] = b === 'נסגר' ? [Handshake, 'text-success'] : b === 'בסיור נכסים' ? [Flame, 'text-orange-500'] : b === 'במשא ומתן' ? [PenLine, 'text-amber-600'] : b === 'ליד רותח' ? [Mountain, 'text-destructive'] : b === 'ליד חם' ? [Flame, 'text-orange-500'] : b === 'ליד פושר' ? [Sun, 'text-amber-500'] : [Snowflake, 'text-sky-600'];
                                     return <Icon className={`h-5 w-5 ${tone}`} strokeWidth={1.75} aria-label={b} />;
                                   })()}
                                 </div>

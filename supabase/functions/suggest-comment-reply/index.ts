@@ -337,6 +337,9 @@ Deno.serve(async (req) => {
     const rawCampaignContext =
       typeof body?.campaign_context === "string" ? body.campaign_context.slice(0, 1400) : "";
     const regenerate = Boolean(body?.regenerate);
+    const screeningQuestions = Array.isArray(body?.screening_questions)
+      ? body.screening_questions.filter((q: unknown) => typeof q === "string" && q.trim()).map((q: string) => q.trim().slice(0, 300)).slice(0, 12)
+      : [];
     const targetLang = detectDominantLanguage(inbound);
     const firstName = sender.trim().split(/[\s_.@]+/)[0] || "";
 
@@ -589,6 +592,7 @@ Deno.serve(async (req) => {
       perksBlock,
       transactionBlock,
       featureAskBlock,
+      screeningQuestions.length ? `Configured campaign screening questions:\n${screeningQuestions.map((q: string) => `- ${q}`).join("\n")}\nWhen the conversation needs qualification, ask at most one of these naturally. Do not present them as a list.` : null,
       renderCrmBlock(promptSnap),
       renderStrictListingPayload(promptSnap, primaryType),
       renderKbBlock(promptKb),

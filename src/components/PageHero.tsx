@@ -15,8 +15,7 @@ import { useBrokersOnly } from '@/hooks/usePlatformMode';
  */
 import * as React from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "@/lib/router-compat";
-import { ListChecks,
-  Plus,
+import { Plus,
   FileSpreadsheet,
   User,
   ArrowLeft,
@@ -449,14 +448,9 @@ export function PageHero() {
               <ArrowLeft className="!h-5 !w-5 -scale-x-100" strokeWidth={2.5} />
             </Button>
           )}
-          {location.pathname.startsWith("/lead-crm") && (
-            <Button size="icon" variant="ghost" aria-label="שאלות סינון לפי סוג פנייה" title="שאלות סינון לפי סוג פנייה" className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('leads:screening-open'))}>
-              <ListChecks className="!h-5 !w-5" strokeWidth={2.5} />
-            </Button>
-          )}
-          {(isPostsPage || (location.pathname.startsWith("/inbox") && !clientChatMode)) && (
-            <AiResponseToggle />
-          )}
+          {location.pathname.startsWith("/lead-crm") && <AiResponseToggle module="leads" />}
+          {isPostsPage && <AiResponseToggle module="campaigns" />}
+          {location.pathname.startsWith("/inbox") && !clientChatMode && <AiResponseToggle module="chats" />}
           {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
           {/* Yad2 scraping balance — owners / super admins, and ONLY on /properties. */}
           {isPublicBoard && user && canSeeMyAds && (
@@ -481,7 +475,7 @@ export function PageHero() {
           </div>
         ) : location.pathname.startsWith('/inbox') ? (
           <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
-            {clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : brokersOnly ? <h1 className="whitespace-nowrap text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">צ׳אטים</h1> : <div role="tablist" aria-label="צ׳אטים וקהילה" className="flex items-center gap-1">
+            {clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : brokersOnly ? <h1 className="whitespace-nowrap text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">צ׳אטים</h1> : <div role="tablist" aria-label="צ׳אטים וקהילה" className="flex items-center gap-1">
             {([['leads', 'צ׳אטים'], ['community', 'קהילה']] as const).map(([value, label]) => {
               const selected = value === (searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
               return <Button key={value} role="tab" aria-selected={selected} variant="ghost" className={cn('h-9 px-2 text-base font-bold text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground', selected && 'bg-primary-foreground/15')} onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); next.delete('lead'); next.delete('chat'); return next; }, { replace: true })}>{label}</Button>;

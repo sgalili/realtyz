@@ -25,6 +25,7 @@ import { logIntegrationError } from "./logIntegrationError.ts";
 import { renderFocusPropertyBlock } from "./focusProperty.ts";
 import { answerPropertyFact, classifyInquiryIntent, PRODUCT_INQUIRY_BLOCK, isRepeatReply, readRitaState, renderRitaStateBlock, resolveFocusListing, saveRitaState, ADDRESS_NOT_FOUND_BLOCK, textNamesAddress } from "./ritaIntel.ts";
 import { generateFastReply } from "./waFastReply.ts";
+import { ritaWorkspaceAutopilotOn } from "./ritaAutomation.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -383,34 +384,19 @@ export async function handleSmsInbound(req: Request, endpointName = "sms-inbound
       console.log("[sms-inbound] no workspace owner — no auto reply", { lead_id: lead.id });
       return;
     }
-    // The UI writes to TWO places: the inbox autopilot switch →
-    // platform_settings.enable_ai_autopilot, and the sentiment switches →
-    // profiles.auto_reply_positive / auto_reply_negative. Read both, and treat
-    // a MISSING platform_settings row as "not configured" instead of "off".
-    const [settingsRes, profileRes] = await Promise.all([
-      admin
-        .from("platform_settings")
-        .select("enable_ai_autopilot, ai_paused")
-        .eq("user_id", workspaceOwnerId)
-        .maybeSingle(),
-      admin
-        .from("profiles")
-        .select("auto_reply_positive, auto_reply_negative")
-        .eq("id", workspaceOwnerId)
-        .maybeSingle(),
-    ]);
+    // Rita's single workspace switch is authoritative for every inbound channel.
+    const settingsRes = await admin
+      .from("platform_settings")
+      .select("enable_ai_autopilot, ai_paused")
+      .eq("user_id", workspaceOwnerId)
+      .maybeSingle();
     const settings = (settingsRes.data ?? null) as any;
-    const profile = (profileRes.data ?? null) as any;
     const autopilotFlag = settings?.enable_ai_autopilot;
-    const sentimentOn = profile?.auto_reply_positive === true || profile?.auto_reply_negative === true;
-    const autoEnabled = autopilotFlag === false
-      ? false
-      : autopilotFlag === true || sentimentOn || lead.ai_autopilot !== false;
+    const autoEnabled = ritaWorkspaceAutopilotOn(autopilotFlag) && lead.ai_autopilot !== false;
     if (!autoEnabled) {
       console.log("[sms-inbound] workspace Auto AI is off — no auto reply", {
         lead_id: lead.id,
         enable_ai_autopilot: autopilotFlag ?? null,
-        sentiment_flags: sentimentOn,
       });
       return;
     }

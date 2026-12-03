@@ -34,6 +34,7 @@ import { profileGenderByAddress, personalizeMessage } from '../_shared/personalL
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
 import { whatsappCtaFallbackText, whatsappCtaPayload } from '../_shared/whatsappCta.ts';
 import { ritaImagePayload } from '../_shared/ritaOpeningFlow.ts';
+import { isSignatureTemplateName } from '../_shared/signatureTemplates.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1043,14 +1044,23 @@ Deno.serve(async (req) => {
 
       if (!components || components.length === 0) {
         let bodyText = "";
+        const signatureTemplate = isSignatureTemplateName(parsed.data.template_id);
         const tplQuery = admin
           .from("wa_message_templates")
-          .select("name, language, body_text, owner_user_id")
+          .select("name, language, body_text, owner_user_id, status")
           .eq("name", parsed.data.template_id)
           .order("synced_at", { ascending: false })
           .limit(10);
         const { data: tplRows } = await tplQuery;
-        const rows = (tplRows ?? []) as any[];
+        const rows = ((tplRows ?? []) as any[]).filter(row => !signatureTemplate || String(row.status ?? '').toUpperCase() === 'APPROVED');
+        if (signatureTemplate && rows.length === 0) {
+          return json({
+            success: false,
+            provider: "WBA",
+            message_id: null,
+            error: "תבנית החתימה של ריטה טרם אושרה ב-Meta. יש לאשר את התבנית ולסנכרן תבניות לפני השליחה",
+          }, 400);
+        }
         const sameLang = language ? rows.filter((r) => String(r.language) === language) : [];
         const pool = sameLang.length ? sameLang : rows;
         const row =

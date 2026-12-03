@@ -3,14 +3,16 @@
  * ----------------
  * Sends an existing draft closing document to the lead via WhatsApp:
  *  - Generates a public sign URL using SITE_URL (or origin header fallback)
- *  - Sends a short WhatsApp message + the PDF as attachment
+ *  - Sends Rita's approved Meta template + the PDF as attachment
  *  - Marks document status='sent', sets sent_at
- *  - Updates leads.lead_stage = 'awaiting_signature'
+ *  - Records activity without changing the client's independent sales stage
  *
  * Body: { document_id: uuid, message?: string, site_url?: string }
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
+import { renderSignatureTemplate, SIGNATURE_TEMPLATE_NAMES } from "../_shared/signatureTemplates.ts";
+import { signatureLeadActivityUpdate } from "../_shared/signatureLeadStage.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -64,7 +66,7 @@ Deno.serve(async (req) => {
     if (!parsed.success) {
       return new Response(JSON.stringify({ error: parsed.error.flatten() }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const { document_id, message, site_url } = parsed.data;
+    const { document_id, site_url } = parsed.data;
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
@@ -137,22 +139,10 @@ Deno.serve(async (req) => {
 
     const origin = site_url ?? req.headers.get("origin") ?? "https://toraff.co.il";
     const signUrl = `${origin.replace(/\/$/, "")}/sign/${doc.sign_token}`;
-    const signerName = (doc.signer_name || "").trim();
-    // Rita's persona always opens the message, on behalf of the active broker.
-    const personaLine = `ריטה, הסוכנת הדיגיטלית של ${brokerName}`;
-    const defaultBody = [
-      personaLine,
-      "",
-      `${signerName ? `שלום ${signerName},` : "שלום,"} מצורף המסמך לחתימה דיגיטלית:`,
-      `📄 ${doc.title}`,
-      "",
-      "לחתימה מאובטחת בקישור הבא:",
-      signUrl,
-    ].join("\n");
-    const body = message?.trim()
-      ? (message.startsWith(personaLine) ? message.trim() : `${personaLine}\n\n${message.trim()}`) +
-        (message.includes(signUrl) ? "" : `\n\n${signUrl}`)
-      : defaultBody;
+    const signerName = (doc.signer_name || "").trim() || "הלקוח";
+    const templateVariables = { "1": brokerName, "2": signerName, "3": doc.title, "4": signUrl };
+    // The preview is only for the internal chat log. Meta receives the approved template below.
+    const body = renderSignatureTemplate(SIGNATURE_TEMPLATE_NAMES.request, templateVariables);
 
     const fileName = `${doc.title.replace(/[^\w\-. ]+/g, "_")}.pdf`;
     // The PDF is a nice-to-have: if storage download fails we still deliver the
@@ -177,6 +167,10 @@ Deno.serve(async (req) => {
           // Route strictly through this workspace's verified WABA number.
           tenant_id: workspaceOwnerId,
           message: body,
+          template_id: SIGNATURE_TEMPLATE_NAMES.request,
+          template_language: "he",
+          template_variables: templateVariables,
+          force_official: true,
           ai_assisted: false,
           ...(withFile && pdfBase64
             ? {
@@ -221,13 +215,8 @@ Deno.serve(async (req) => {
         .eq("id", doc.lead_id)
         .maybeSingle();
       if (managerPhone) {
-        const alert = [
-          `📤 נשלח מסמך לחתימה דיגיטלית`,
-          `📄 ${doc.title}`,
-          `👤 איש קשר: ${(leadRow as any)?.full_name || signerName || "—"}`,
-          ...((leadRow as any)?.phone_number ? [`📞 ${(leadRow as any).phone_number}`] : []),
-          `🔗 ${signUrl}`,
-        ].join("\n");
+        const managerVariables = { "1": doc.title, "2": String((leadRow as any)?.full_name || signerName), "3": signUrl };
+        const alert = renderSignatureTemplate(SIGNATURE_TEMPLATE_NAMES.managerSent, managerVariables);
         const res = await fetch(`${SUPABASE_URL}/functions/v1/send-whatsapp`, {
           method: "POST",
           headers: {
@@ -238,6 +227,10 @@ Deno.serve(async (req) => {
           body: JSON.stringify({
             phone_number: managerPhone,
             message: alert,
+            template_id: SIGNATURE_TEMPLATE_NAMES.managerSent,
+            template_language: "he",
+            template_variables: managerVariables,
+            force_official: true,
             tenant_id: workspaceOwnerId,
             ai_assisted: false,
           }),
@@ -254,7 +247,7 @@ Deno.serve(async (req) => {
 
 
 
-    // Update document + lead stage
+    // Update the document and record activity without changing the sales stage.
     await admin
       .from("closing_documents")
       .update({ status: "sent", sent_at: new Date().toISOString() })
@@ -262,7 +255,7 @@ Deno.serve(async (req) => {
 
     await admin
       .from("leads")
-      .update({ lead_stage: "awaiting_signature", last_interaction_at: new Date().toISOString() })
+      .update(signatureLeadActivityUpdate(new Date().toISOString()))
       .eq("id", doc.lead_id);
 
     await admin.from("audit_logs").insert({

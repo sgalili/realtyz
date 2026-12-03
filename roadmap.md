@@ -1,5 +1,15 @@
 # Roadmap
 
+## Campaigns, chats and Rita controls December 3
+
+- [x] Removed the misplaced pending-post heading and empty-state line above campaign status tabs.
+- [x] Improved chat fallback-avatar contrast and removed the duplicate in-body identity block for client-card-origin chats.
+- [x] Routed signature requests, reminders, manager alerts and signed confirmations through Rita template definitions; unapproved templates fail closed without free-text fallback.
+- [x] Kept sales stage/signature status separate and showed touring clients as hot with the flame icon.
+- [x] Replaced hero AI/filter icons with Rita’s stateful avatar and moved controls into one modal; removed positive/negative options and made the global switch authoritative. Saved campaign/chat questions reach Rita, and lead questions retain the existing scoped editor.
+- [x] All 20 focused checks passed and the preview build is clean. Signed-in mobile checks verified campaign tabs, the Rita modal, both client-card chat return and duplicate removal, with no browser errors. Updated handlers deployed; no app publishing, signing or client messages.
+- [ ] Submit the five prepared Hebrew signature templates for Meta approval, then sync them in the workspace. Waiting on Meta approval; no live template send was attempted.
+
 ## Buyer matching and Yad2 AI search December 3
 - [x] Reproduced false zeroes across the durable buyer pipeline: sparse property types/optional metadata were hard exclusions, combined areas and minimum rooms were mishandled, and empty live results had no structured retry.
 - [x] Buyer matching and My Properties now compose focused Hebrew prompts for Yad2's native AI browser control, with automatic structured fallback and shared source-URL-deduplicated persistence. Live Yad2 reported isAiSearchEnabled=false, so fallback was exercised and returned real listings.
