@@ -4,3 +4,5 @@
 - Personal imported-broker invitations bind OTP server-side to a unique saved WhatsApp contact and issue the intended account session only after consumption; failures offer the isolated public demo, never bypass verification or mutate login phones. Why: safe entry without imported-phone account takeover.
 - OTP retry policy distinguishes mismatched codes from expired/consumed challenges and failed session continuations; public demo transports reject even sample-data writes. Why: retries need valid challenges and demonstrations stay read-only.
 - Broker CRM supply/demand hubs (?side=supply|demand) preselect granular lead categories via LEAD_SIDE_KINDS; granular pills stay independent. Why: grouped workflows without a new category enum.
+
+- The LeadCRM client card is a fixed full page with a back arrow, never a dismissible sheet. Why: nested menus can't close it.

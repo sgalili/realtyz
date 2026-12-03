@@ -12,7 +12,7 @@ import { useBrokersOnly } from '@/hooks/usePlatformMode';
 function BrokerBuyerDetails({ lead }: { lead:{ id:string;full_name:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> } }) {
   const brokersOnly = useBrokersOnly();
   if (!brokersOnly || !lead.preferences || !['buyer','renter','seller','landlord','trader'].includes(String(lead.preferences['lead_kind']))) return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={String(lead.preferences['lead_kind'])} preferences={lead.preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{lead.preferences['lead_kind'] === 'buyer' && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} />}</>;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={String(lead.preferences['lead_kind'])} preferences={lead.preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{lead.preferences['lead_kind'] === 'buyer' && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={lead.preferences} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -31,7 +31,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -86,7 +85,7 @@ import LeadEnrichmentPanel, { LeadEnrichmentButton, LeadEnrichmentIconButton } f
 import { ExcelIcon } from '@/components/icons/ExcelIcon';
 import { useFreemiumStatus } from '@/hooks/useFreemiumStatus';
 import { PriceTag } from '@/components/PriceTag';
-import { Rows, Rows3, Home, Building2, Plus, Upload as UploadIcon, UserRoundPlus, DownloadCloud } from 'lucide-react';
+import { Rows, Rows3, ArrowRight, Home, Building2, Plus, Upload as UploadIcon, UserRoundPlus, DownloadCloud } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { HomelyBulkSyncDialog } from '@/components/properties/HomelyBulkSyncDialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -2292,10 +2291,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
       {/* Full Lead Profile Sheet */}
       <LeadPublicProfile leadId={selectedVoterId && (publicProfileOpen || (!leadAccess.isLoading && leadAccess.data?.can_manage !== true)) ? selectedVoterId : null} onManage={() => setPublicProfileOpen(false)} onClose={() => { if (leadAccess.data?.can_manage === true) setPublicProfileOpen(false); else { setSelectedVoterId(null); onEmbeddedClose?.(); } }} />
-      <Sheet open={!!selectedVoterId && leadAccess.data?.can_manage === true} onOpenChange={(open) => {
-        // A tap that only closes a nested menu (including re-tapping its trigger) must not dismiss the card.
-        if (!open && Date.now() - nestedMenuAtRef.current < 600) return;
-        if (!open) {
+      {(() => {
+        const closeLead = () => {
           setSelectedVoterId(null);
           setPublicProfileOpen(false);
           if (onEmbeddedClose) { onEmbeddedClose(); return; }
@@ -2306,14 +2303,23 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
             else if (window.history.length > 1) navigate(-1);
             else navigate('/lead-crm');
           }
-        }
-      }}>
-
-        <SheetContent onInteractOutside={(e) => {
-          // A nested menu closing (e.g. re-clicking its own trigger) must never dismiss the whole client card.
-          const t = e.target as HTMLElement | null;
-          if (document.querySelector('[data-radix-select-viewport], [data-radix-menu-content], [role="listbox"]') || t?.closest?.('[data-radix-popper-content-wrapper], [role="listbox"], [role="menu"]')) e.preventDefault();
-        }} className="inset-x-0 mx-auto h-[calc(100dvh-20px)] max-h-[calc(100dvh-20px)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-2xl" side="bottom">
+        };
+        if (!(selectedVoterId && leadAccess.data?.can_manage === true)) return null;
+        // Full client page (not a modal): only the back arrow leaves it, so nested menus can never dismiss it.
+        return (
+      <div dir="rtl" role="region" aria-label="כרטיס לקוח" className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-background">
+        <header className="sticky top-0 z-10 bg-primary text-primary-foreground shadow-sm">
+          <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4">
+            <button type="button" onClick={closeLead} aria-label="חזרה" title="חזרה" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-primary-foreground/15">
+              <ArrowRight className="h-6 w-6" />
+            </button>
+            {(selectedVoter as any)?.profile_picture_url
+              ? <img src={(selectedVoter as any).profile_picture_url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-primary-foreground/40" />
+              : <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-foreground/20 text-sm font-bold">{getInitials(selectedVoter?.full_name ?? null)}</span>}
+            <h1 className="min-w-0 truncate text-lg font-bold">{selectedVoter?.full_name || 'ליד לא ידוע'}</h1>
+          </div>
+        </header>
+        <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-4">
           {selectedVoter && (() => {
             // Health Score: based on user replies in chat_history
             const userReplies = activeVoterChatHistory?.filter(m => m.role === 'user').length ?? 0;
@@ -2478,8 +2484,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                   })()}
                 </div>
                 <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
-                <SheetHeader className="relative pb-2 pt-[34px]">
-                  <SheetTitle className="flex flex-col items-center gap-2">
+                <div className="relative pb-2 pt-[34px]">
+                  <div className="flex flex-col items-center gap-2">
                     {(() => {
                       // Merge column-level social identifiers with the enrichment
                       // profile so the pic-fetch menu offers every channel we know
@@ -2530,8 +2536,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
                       {selectedVoter.preferences?.lead_kind === 'buyer' && <BuyerMatchingSummaryLink leadId={selectedVoter.id} />}
                     </div>
-                  </SheetTitle>
-                </SheetHeader>
+                  </div>
+                </div>
 
 
                 <div className="mt-6 space-y-6">
@@ -2811,8 +2817,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
               </>
             );
           })()}
-        </SheetContent>
-      </Sheet>
+        </div>
+      </div>
+        );
+      })()}
 
       {/* Import Dialog */}
       <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>

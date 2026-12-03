@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',network:'נכסי מתווכים',additional:'מקורות נוספים' }[source] ?? source);
 const price = (value:number | null) => value === null ? 'מחיר לא צוין' : `₪${value.toLocaleString('he-IL')}`;
-export function BuyerMatchedProperties({ leadId }: { leadId:string }) {
+const IGNORED = new Set(['rita_last_call','homely_raw','extra_fields']);
+export function BuyerMatchedProperties({ leadId,preferences }: { leadId:string;preferences?:Record<string,unknown> }) {
   const { data,isLoading } = useBuyerSearch(leadId);
   const [selected,setSelected] = useState<BuyerProperty | null>(null);
   const workspaceId = useActiveWorkspaceOwnerId();
@@ -29,14 +30,17 @@ export function BuyerMatchedProperties({ leadId }: { leadId:string }) {
   useEffect(() => { if (!active) return; const timer = window.setInterval(() => setNow(Date.now()),1000); return () => window.clearInterval(timer); },[active]);
   const seconds = job ? Math.max(0,Math.floor((now-Date.parse(job.created_at))/1000)) : 0;
   const duration = `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+  const criteria = (job?.criteria && typeof job.criteria === 'object' && !Array.isArray(job.criteria) ? job.criteria : {}) as Record<string,unknown>;
+  // Details changed since the last search: matching waits for an explicit click.
+  const stale = !!job && !active && !!preferences && Object.entries(preferences).some(([k,v]) => !IGNORED.has(k) && JSON.stringify(v ?? null) !== JSON.stringify(criteria[k] ?? null));
   const matches = (Array.isArray(job?.matches) ? job.matches : []) as unknown as BuyerProperty[];
   return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4 border-t border-border pt-4" aria-label="התאמת נכסים">
     <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold flex-1">התאמת נכסים</h3></div>
-    <Button type="button" variant="outline" className={`relative w-full h-11 overflow-hidden gap-2 tabular-nums disabled:opacity-100 ${active ? 'border-primary bg-primary/15 text-primary' : job?.status === 'complete' && matches.length ? 'border-success bg-success/10 text-foreground' : ''}`} disabled={!workspaceId || active || isLoading} onClick={() => trigger.mutate()} aria-live="polite" aria-busy={active}>
+    <Button type="button" variant="outline" className={`relative w-full h-11 overflow-hidden gap-2 tabular-nums disabled:opacity-100 ${active ? 'border-primary bg-primary/15 text-primary' : stale ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : job?.status === 'complete' && matches.length ? 'border-success bg-success/10 text-foreground' : ''}`} disabled={!workspaceId || active || isLoading} onClick={() => trigger.mutate()} aria-live="polite" aria-busy={active}>
       {active && <span aria-hidden className="absolute inset-0 bg-primary/10 animate-pulse motion-reduce:animate-none" />}
       <span className="relative flex items-center justify-center gap-2 min-w-0">
         {active ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0" /> : <Search className="h-4 w-4 shrink-0" />}
-        {active ? `${job?.step || 'איתור נכסים'} · ${duration}` : !job ? 'איתור נכסים מותאמים' : job.status === 'failed' ? 'החיפוש לא הושלם · ניסיון נוסף' : job.status === 'partial' ? `${matches.length.toLocaleString('en-US')} התאמות · השלמת חיפוש` : `${matches.length.toLocaleString('en-US')} התאמות · איתור מחדש`}
+        {active ? `${job?.step || 'איתור נכסים'} · ${duration}` : stale ? 'הפרטים עודכנו · עדכון התאמות' : !job ? 'איתור נכסים מותאמים' : job.status === 'failed' ? 'החיפוש לא הושלם · ניסיון נוסף' : job.status === 'partial' ? `${matches.length.toLocaleString('en-US')} התאמות · השלמת חיפוש` : `${matches.length.toLocaleString('en-US')} התאמות · איתור מחדש`}
       </span>
     </Button>
     <div className="divide-y divide-border">

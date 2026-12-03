@@ -1406,9 +1406,9 @@ export default function PropertyDetail() {
 
             {/* Only a real ad page gets the Yad2 mark; the liveness probe hides
                 it once the ad is confirmed gone. */}
-            {false && yad2Url && liveYad2Status !== 'gone' && (
-              <a href={yad2Url} target="_blank" rel="noopener noreferrer" aria-label="צפייה במודעה החיה ביד2" title="צפייה במודעה החיה ביד2" className="inline-flex items-center transition-opacity hover:opacity-80">
-                <Yad2Icon className="h-6 w-6" />
+            {yad2Url && liveYad2Status !== 'gone' && (
+              <a href={yad2Url} target="_blank" rel="noopener noreferrer" aria-label="צפייה במודעה המקורית ביד2" title="צפייה במודעה המקורית ביד2" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-sm font-semibold text-foreground transition hover:bg-muted">
+                <Yad2Icon className="h-5 w-5" />למודעה ביד2<ExternalLink className="h-3.5 w-3.5" />
               </a>
             )}
 
@@ -1839,8 +1839,9 @@ export default function PropertyDetail() {
             />
           )}
 
-          {/* Interactive map: coordinates when stored, street address otherwise. */}
-          <section className="space-y-2">
+          {/* Interactive map: coordinates when stored, street address otherwise.
+              Yad2 listings show it only with real coordinates to keep the view clean. */}
+          {(!isYad2Listing || (Number(data?.rich?.latitude) && Number(data?.rich?.longitude))) ? <section className="space-y-2">
             <h2 className="text-sm font-bold text-foreground">מיקום הנכס</h2>
             <WorkspacePropertiesMap
               properties={
@@ -1862,11 +1863,9 @@ export default function PropertyDetail() {
               onSelect={() => undefined}
               fallbackAddress={addressMapQuery({ address: property.address, city: property.city, neighborhood, house_number: (data?.row as any)?.house_number, apartment_number: (data?.row as any)?.apartment_number })}
             />
-          </section>
+          </section> : null}
 
-
-
-          {!editMode && (
+          {!editMode && !isYad2Listing && (
             <AreaMarketFactsCard
               city={property.city}
               neighborhood={neighborhood || null}

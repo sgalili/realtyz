@@ -36,3 +36,5 @@
 
 - PropertyAttributeControls and propertyAttributes share canonical listing/client amenity keys and options; saved subject gender controls indirect labels, while authored commands use viewer gender. AI property search returns validated explicit criteria through an authenticated server function, and matching never widens them on zero results. Why: consistent fields without contact, tenant or false-match leaks.
 - Live Yad2 buyer queries send only city/deal/price/rooms/size; neighborhood/street (incl. "A / B" lists) are matched locally, failed cities retry once with essentials, and repeat requests within 20s reuse the active job. Why: Yad2 free text returned false zeros and rapid requests cancelled running searches.
+
+- Buyer matching auto-starts only on buyer lead creation (queue_buyer_search is INSERT-only); later edits mark matches stale until the broker clicks the matching button. Why: no surprise searches.

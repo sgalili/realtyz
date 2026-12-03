@@ -41,7 +41,7 @@ export function ToraffLoader({ className, size: _size, fullPage = false, ...prop
       <span className="toraff-loader-media" aria-hidden="true">
         {failed ? <img src={poster.url} alt="" /> : <video ref={video} src={loader.url} poster={poster.url} autoPlay muted loop playsInline preload="auto" disablePictureInPicture onError={() => setFailed(true)} />}
       </span>
-      <span className="toraff-loader-subtitle" dir="rtl">{platformPresentation(mode).loaderTagline}</span>
+      {platformPresentation(mode).loaderTagline ? <span className="toraff-loader-subtitle" dir="rtl">{platformPresentation(mode).loaderTagline}</span> : null}
     </span>
   );
 }
