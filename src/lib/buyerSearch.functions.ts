@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const getBuyerSearches = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input:unknown) => z.object({ workspaceId:z.string().uuid(),leadId:z.string().uuid().optional() }).parse(input))
   .handler(async ({ data,context }) => {
-    const query = context.supabase.from('buyer_search_jobs').select('*').eq('workspace_owner_id',data.workspaceId).neq('status','cancelled').order('created_at',{ ascending:false }).limit(data.leadId ? 1 : 12);
+    const query = context.supabase.from('buyer_search_jobs').select('*').eq('workspace_owner_id',data.workspaceId).neq('status','cancelled').order('created_at',{ ascending:false }).limit(data.leadId ? 6 : 12);
     if (data.leadId) query.eq('lead_id',data.leadId);
     const result = await query;
     if (result.error) throw new Error('טעינת החיפוש נכשלה');

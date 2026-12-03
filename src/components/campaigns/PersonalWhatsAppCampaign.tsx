@@ -11,10 +11,11 @@ import { getPersonalWaCampaign, getPersonalWaGroups, launchPersonalWaCampaign, c
 import { PERSONAL_WA_LIMITS } from '@/lib/personalWhatsAppCampaignPolicy';
 import { ScheduledCountdown } from './ScheduledCountdown';
 import { WhatsAppSafeUsageGuide } from './WhatsAppSafeUsageGuide';
+import { PersonalWhatsAppSubscriptionCard } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 import { toast } from 'sonner';
 
 export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: string; direct: React.ReactNode }) {
-  const [kind, setKind] = useState('group');
+  const [kind, setKind] = useState('direct');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<'launch' | 'resume' | null>(null);
@@ -28,7 +29,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
   const client = useQueryClient();
   const key = ['personal-wa-campaign', workspace];
   const queue = useQuery({ queryKey: key, queryFn: () => readQueue({ data: { workspace } }), refetchInterval: 10000 });
-  const groups = useQuery({ queryKey: ['personal-wa-groups', workspace], queryFn: () => readGroups({ data: { workspace } }), enabled: kind === 'group', retry: false, staleTime: 60000 });
+  const groups = useQuery({ queryKey: ['personal-wa-groups', workspace], queryFn: () => readGroups({ data: { workspace } }), enabled: kind !== 'direct', retry: false, staleTime: 60000 });
   const limits = queue.data?.limits ?? [];
   const paused = limits.some(limit => limit.paused);
   const jobs = queue.data?.jobs ?? [];
@@ -57,7 +58,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
   }
   return <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-5">
     <Tabs value={kind} onValueChange={value => { setKind(value); setSelected([]); setBatch(null); }}>
-      <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="group">קבוצות</TabsTrigger><TabsTrigger value="status">סטורי</TabsTrigger><TabsTrigger value="direct">הודעות רשמיות</TabsTrigger></TabsList>
+      <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="direct">הודעות רשמיות</TabsTrigger><TabsTrigger value="group">קבוצות</TabsTrigger><TabsTrigger value="status">סטורי</TabsTrigger></TabsList>
       <TabsContent value="direct">{direct}</TabsContent>
     </Tabs>
     {kind !== 'direct' && <>
@@ -65,7 +66,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
         <h3 className="text-lg font-semibold text-foreground">הוואטסאפ האישי שלי · Green API</h3>
         <Button variant="ghost" size="icon" aria-label="רענון החיבור והתור" title="רענון החיבור והתור" onClick={() => { void groups.refetch(); void queue.refetch(); }}><RefreshCw className={groups.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
       </div>
-      <p className="text-sm leading-relaxed text-muted-foreground">עד {PERSONAL_WA_LIMITS.batch} יעדים בקמפיין, {PERSONAL_WA_LIMITS.daily} ניסיונות שליחה ביום ו-{PERSONAL_WA_LIMITS.statusDaily} פרסומי סטורי ביום. מרווח של 2–5 דקות בין שליחות ולפחות 30 דקות בין קמפיינים. אלה מגבלות זהירות, לא הבטחה נגד חסימה.</p>
+      <WhatsAppSafeUsageGuide />
+      {groups.isError && <PersonalWhatsAppSubscriptionCard />}
       {kind === 'status' && <p className="text-sm text-muted-foreground">הסטורי יהיה זמין לכל אנשי הקשר בהתאם להגדרות WhatsApp. נדרשת תמיכה בפרסומי סטורי בחיבור Green API שלך.</p>}
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
       {kind === 'group' && <div className="space-y-2">

@@ -2503,12 +2503,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                           return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
                         {listingsEnabled && (
-                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-orange-500 hover:bg-orange-50 [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
+                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-orange-500 shadow-none hover:bg-transparent focus-visible:bg-transparent active:bg-transparent data-[state=open]:bg-transparent [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
                         )}
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
-                        <AiResponseToggle module="leads" className="h-10 w-10 shrink-0 rounded-md text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-[22.5px] w-[22.5px] !rounded-none" />
+                        <AiResponseToggle module="leads" className="h-10 w-10 shrink-0 rounded-md text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-[22.5px] w-[22.5px] !rounded-[6px]" />
                       </div>
                     );
                   })()}

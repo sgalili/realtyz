@@ -1,5 +1,11 @@
 # Roadmap
 
+## December 3 polish
+- [x] Rounded Rita button, no gray behind signature button
+- [x] WhatsApp campaign: official tab first, limits text into guide, 59 ILS gate before personal connection
+- [x] Remove profile picture sync menu item
+- [x] Manual Yad2 matching with saved listing IDs and "חדש" badge for new matches
+
 ## Resume Yehuda and stalled positive WhatsApp invitations December 3
 - [x] Identify Yehuda's exact post-consent checkpoint and resume only the remaining official Meta preparation, voice, login-link and later invitation steps without resetting or resending the opener.
 - [x] Make every positive official Meta reply continue the full durable sequence and add a one-click drawer resume with chronological transcript/error entries.

@@ -1,0 +1,1 @@
+- Buyer matching is manual-only (no insert-trigger job); "חדש" compares the latest job with earlier saved jobs for the lead. Why: zero background scans.

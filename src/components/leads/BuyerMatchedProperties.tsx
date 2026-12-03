@@ -34,6 +34,11 @@ export function BuyerMatchedProperties({ leadId,preferences }: { leadId:string;p
   // Details changed since the last search: matching waits for an explicit click.
   const stale = !!job && !active && !!preferences && Object.entries(preferences).some(([k,v]) => !IGNORED.has(k) && JSON.stringify(v ?? null) !== JSON.stringify(criteria[k] ?? null));
   const matches = (Array.isArray(job?.matches) ? job.matches : []) as unknown as BuyerProperty[];
+  // Earlier manual scans for this client: their saved listing IDs/URLs mark what is already known.
+  const earlier = (data ?? []).slice(1).filter(j => j.status === 'complete' || j.status === 'partial');
+  const known = new Set(earlier.flatMap(j => (Array.isArray(j.matches) ? j.matches : []) as unknown as BuyerProperty[]).flatMap(p => [`${p.source}:${p.id}`, p.url].filter(Boolean) as string[]));
+  const isNew = (p: BuyerProperty) => earlier.length > 0 && !known.has(`${p.source}:${p.id}`) && !(p.url && known.has(p.url));
+  const lastChecked = job && !active ? new Date(String((job as Record<string, unknown>)['updated_at'] ?? job.created_at)) : null;
   return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4 border-t border-border pt-4" aria-label="התאמת נכסים">
     <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-base font-semibold flex-1">התאמת נכסים</h3></div>
     <Button type="button" variant="outline" className={`relative w-full h-11 overflow-hidden gap-2 tabular-nums disabled:opacity-100 ${active ? 'border-primary bg-primary/15 text-primary' : stale ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : job?.status === 'complete' && matches.length ? 'border-success bg-success/10 text-foreground' : ''}`} disabled={!workspaceId || active || isLoading} onClick={() => trigger.mutate()} aria-live="polite" aria-busy={active}>
@@ -43,10 +48,11 @@ export function BuyerMatchedProperties({ leadId,preferences }: { leadId:string;p
         {active ? `${job?.step || 'איתור נכסים'} · ${duration}` : stale ? 'הפרטים עודכנו · עדכון התאמות' : !job ? 'איתור נכסים מותאמים' : job.status === 'failed' ? 'החיפוש לא הושלם · ניסיון נוסף' : job.status === 'partial' ? `${matches.length.toLocaleString('en-US')} התאמות · השלמת חיפוש` : `${matches.length.toLocaleString('en-US')} התאמות · איתור מחדש`}
       </span>
     </Button>
+    {lastChecked && <p className="text-xs text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(isNew).length.toLocaleString('en-US')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
     <div className="divide-y divide-border">
-      {matches.map(property => <Button key={`${property.source}:${property.id}`} variant="ghost" className="w-full h-auto min-h-16 rounded-none px-0 py-2 text-start justify-start gap-3 whitespace-normal" onClick={() => setSelected(property)}>
+      {[...matches.filter(isNew), ...matches.filter(p => !isNew(p))].map(property => <Button key={`${property.source}:${property.id}`} variant="ghost" className="w-full h-auto min-h-16 rounded-none px-0 py-2 text-start justify-start gap-3 whitespace-normal" onClick={() => setSelected(property)}>
         {property.photos[0] && <img src={property.photos[0]} alt="" className="w-16 h-12 rounded-sm object-cover shrink-0" loading="lazy" />}
-        <span className="min-w-0 flex-1"><span className="block text-sm font-medium truncate">{property.title || property.address}</span><span className="block text-xs text-muted-foreground">{[property.city,property.rooms ? `${property.rooms} חדרים` : '',sourceName(property.source)].filter(Boolean).join(' · ')}</span></span><span className="text-sm shrink-0">{price(property.price)}</span>
+        <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 min-w-0">{isNew(property) && <span className="shrink-0 rounded-full bg-success px-2 py-0.5 text-[11px] font-semibold text-success-foreground">חדש</span>}<span className="block text-sm font-medium truncate">{property.title || property.address}</span></span><span className="block text-xs text-muted-foreground">{[property.city,property.rooms ? `${property.rooms} חדרים` : '',sourceName(property.source)].filter(Boolean).join(' · ')}</span></span><span className="text-sm shrink-0">{price(property.price)}</span>
       </Button>)}
     </div>
     <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent dir="rtl" className="max-w-2xl max-h-[85vh] overflow-y-auto">
