@@ -20,10 +20,11 @@ function fixture(gender:string|null) {
     {kind:'initial_reply_accepted',created_at:runStarted,detail:{message_id:'new-opening',body:'האם תרצה שאשלח לך קישור להתחברות?'}},
   ];
   const sends=new Map<string,Record<string,unknown>>();
-  const payloads:Record<string,unknown>[]=[];
+  const payloads:Record<string,unknown>[]=[];const transcripts:string[]=[];
   const admin={
     rpc:async(name:string,input:Record<string,unknown>)=>{
       if(name==='claim_visitor_whatsapp_message')return {data:'claimed',error:null};
+      if(name==='record_rita_whatsapp_message'){transcripts.push(String(input['_external_id']));return {data:'session',error:null};}
       if(name==='claim_rita_ordered_send'){
         const key=String(input['_flow'])+':'+String(input['_step']);const saved=sends.get(key);
         if(saved)return {data:{...saved,claimed:false},error:null};
@@ -74,17 +75,18 @@ function fixture(gender:string|null) {
     if(body['type']==='audio'){state.steps.push('audio');return Response.json({messages:[{id:'new-voice'}]});}
     state.steps.push('text');return Response.json({success:true,message_id:'text-'+payloads.length});
   }));
-  return {admin:admin as never,payloads,journey,reply:(id:string)=>handleBrokerOutreachReply({phone:'972500000034',messageId:id,replyTo:null,text:'כן'})};
+  return {admin:admin as never,payloads,journey,transcripts,reply:(id:string)=>handleBrokerOutreachReply({phone:'972500000034',messageId:id,replyTo:null,text:'כן'})};
 }
 
 it.each(['male','female',null])('sends link preparation, audio and then the link, with a separate yes required for a call: %s',async gender=>{
-  const {reply,payloads,admin}=fixture(gender);
+  const {reply,payloads,admin,transcripts}=fixture(gender);
   expect(await reply('recording-consent')).toEqual({handled:true});
   expect(state.steps.slice(0,5)).toEqual(['text','context','generate','upload','audio']);
   expect(payloads[0]?.['message']).toBe(gender==='female'?'מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אלייך בעוד רגע.':'מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אליך בעוד רגע.');
   expect(String(payloads[0]?.['message'])).not.toMatch(/מוקלט|הקלטה|קולית/);
   expect(payloads.at(-1)?.['message']).toContain('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
   expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
+  expect(transcripts).toEqual(['text-1','new-voice','text-3']);
   expect(outbound).not.toHaveBeenCalled();
   expect(await reply('call-consent')).toEqual({handled:true});
   expect(outbound).toHaveBeenCalledOnce();

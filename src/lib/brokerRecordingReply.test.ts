@@ -12,12 +12,16 @@ vi.mock('@/integrations/supabase/client.server', () => ({ get supabaseAdmin() { 
 vi.mock('./brokerOutreach.server', () => ({
   handleInviteSimulationReply: async () => ({ handled: false }),
   outreachEvent: async (_admin: unknown, _broker: string, kind: string) => { state.steps.push(kind); },
-  sendSignedInBrokerAck: async (_admin:unknown,input:{kind?:string}) => { state.steps.push(`ack:${input.kind??'unknown'}`); },
+  sendSignedInBrokerAck: async (_admin:unknown,input:{kind?:string}) => {
+    state.steps.push(`ack:${input.kind??'unknown'}`);
+    if(state.failPreparation)throw new Error('outreach_send_uncertain: WhatsApp התקבלה ללא מזהה הודעה');
+    return 'preparation-id';
+  },
   sendBrokerVoice: async () => { state.steps.push('voice'); return { sent: true }; },
 }));
 vi.mock('./brokerRitaContext.server', () => ({ loadBrokerRitaContext: async () => ({ gender: 'male' }) }));
 import { handleBrokerOutreachReply, handleBrokerOutreachEmailReply, completeInviteSimulation } from './brokerOutreach.functions';
-afterEach(() => { state.steps = []; });
+afterEach(() => { state.steps = []; state.failPreparation = false; });
 
 function setup() {
   const rpc = vi.fn(async (name: string) => ({ data: name === 'get_public_platform_settings' ? [{ platform_mode: 'brokers_only' }] : {}, error: null }));
@@ -48,7 +52,12 @@ describe('real invited-broker login-link choice', () => {
   it('recognizes yes quoted on the long opening and acknowledges before generating voice, without repeating the opening', async () => {
     setup();
     expect(await handleBrokerOutreachReply({ phone: '972500000034', messageId: 'voice-yes', replyTo: 'opening-text', text: 'כן' })).toEqual({ handled: true });
-    expect(state.steps).toEqual(['ack:link_pending', 'login_link_requested', 'voice']);
+    expect(state.steps).toEqual(['login_link_requested', 'ack:link_pending', 'login_link_preparation_sent', 'voice']);
+  });
+  it('logs a preparation failure and does not start audio after an uncertain WhatsApp result', async () => {
+    setup();state.failPreparation=true;
+    await expect(handleBrokerOutreachReply({ phone: '972500000034', messageId: 'voice-yes-no-id', replyTo: 'opening-text', text: 'כן' })).rejects.toThrow('outreach_send_uncertain');
+    expect(state.steps).toEqual(['login_link_requested', 'ack:link_pending', 'login_link_preparation_failed']);
   });
   it('acknowledges a link refusal without sending audio, a link or a call offer', async () => {
     const rpc = setup();

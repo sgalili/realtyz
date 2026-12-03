@@ -71,6 +71,13 @@ export async function dispatchBrokerDemo(admin: Admin, brokerId: string) {
   }
 }
 
+async function ensureOutreachTranscript(admin: Admin, phone: string, content: string, externalId: string, kind: 'text' | 'voice' | 'image') {
+  const { data: sessionId, error } = await admin.rpc('record_rita_whatsapp_message', {
+    _phone: phone, _role: 'assistant', _content: content, _external_id: externalId, _kind: kind,
+  });
+  if (error || !sessionId) throw new Error(`transcript_logging_failed: ${error?.message ?? 'שיחת ההזמנה לא נמצאה'}`);
+}
+
 export async function officialOutreachSend(admin: Admin, ownerId: string, payload: Record<string, unknown>) {
   if (typeof payload['message'] === 'string') payload = { ...payload, message: stripHebrewNiqqud(payload['message']) };
   if(typeof payload['audio_url']==='string'){
@@ -107,18 +114,20 @@ export async function officialOutreachSend(admin: Admin, ownerId: string, payloa
     const mediaId=await uploadBrokerWhatsAppAudio(sender,file);
     const response=await fetch(`https://graph.facebook.com/${sender.version}/${sender.phoneNumberId}/messages`,{method:'POST',headers:{Authorization:`Bearer ${sender.token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:payload['phone_number'],type:'audio',audio:{id:mediaId}}),signal:AbortSignal.timeout(15_000)}).catch(()=>{throw new Error('outreach_send_uncertain: לא ניתן לאשר אם ההקלטה נשלחה; נדרשת בדיקה לפני ניסיון נוסף');});
     const raw=await response.text();if(!response.ok){console.error('[broker-outreach-audio]',response.status,raw.slice(0,2000));throw new Error(`Meta דחתה שליחת הקלטה (${response.status}): ${raw}`);}
-    const body=JSON.parse(raw) as {messages?:{id?:string}[]};const id=body.messages?.[0]?.id;if(!id)throw new Error('השליחה לא החזירה מזהה הודעה');
-    const {error:logError}=await admin.rpc('record_rita_whatsapp_message',{_phone:String(payload['phone_number']??''),_role:'assistant',_content:'🎤 הודעה קולית',_external_id:id,_kind:'voice'});if(logError)console.error('[rita-transcript] voice',logError.message);
+    const body=JSON.parse(raw) as {messages?:{id?:string}[]};const id=body.messages?.[0]?.id;if(!id)throw new Error('outreach_send_uncertain: WhatsApp התקבלה ללא מזהה הודעה; נדרשת בדיקה לפני ניסיון נוסף');
+    await ensureOutreachTranscript(admin,String(payload['phone_number']??''),'🎤 הודעה קולית',id,'voice');
     return id;
   }
   const key=process.env['SUPABASE_SERVICE_ROLE_KEY']; const url=process.env['SUPABASE_URL'];
   if(!key||!url)throw new Error('חיבור השליחה הרשמי אינו זמין');
   const response=await fetch(`${url}/functions/v1/send-whatsapp`,{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({...payload,tenant_id:ownerId,force_official:true}),signal:AbortSignal.timeout(15_000)});
   const raw=await response.text();
-  if(!response.ok){console.error('[broker-outreach-whatsapp]',response.status,raw.slice(0,2000));throw new Error(`שליחת WhatsApp לא התקבלה (${response.status})`);}
-  const data=JSON.parse(raw) as {success?:boolean;message_id?:string;error?:string};
-  if(!data.success||!data.message_id)throw new Error(data.error??'השליחה לא החזירה מזהה הודעה');
-  void admin;
+  let data:{success?:boolean;message_id?:string;error?:string};
+  try{data=JSON.parse(raw) as {success?:boolean;message_id?:string;error?:string};}catch{throw new Error(`שליחת WhatsApp החזירה תשובה לא תקינה (${response.status})`);}
+  if(!response.ok||!data.success){console.error('[broker-outreach-whatsapp]',response.status,raw.slice(0,2000));throw new Error(data.error??`שליחת WhatsApp לא התקבלה (${response.status})`);}
+  if(!data.message_id)throw new Error('outreach_send_uncertain: WhatsApp התקבלה ללא מזהה הודעה; נדרשת בדיקה לפני ניסיון נוסף');
+  const shown=typeof payload['message']==='string'?payload['message']:typeof payload['image_url']==='string'?'🖼️ תמונה':'';
+  if(shown)await ensureOutreachTranscript(admin,String(payload['phone_number']??''),shown,data.message_id,typeof payload['image_url']==='string'?'image':'text');
   return data.message_id;
 }
 
@@ -212,14 +221,23 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       if(!contact?.whatsapp_phone)throw new Error('לא נשמר מספר וואטסאפ אישי');
       messageId=await officialOutreachSend(admin,j.created_by,{phone_number:contact.whatsapp_phone,audio_url:signed.signedUrl});
       const {error:offerError}=await admin.from('broker_outreach_journeys').update({voice_status:'accepted',voice_message_id:messageId,last_error:null}).eq('broker_id',brokerId);if(offerError)throw offerError;
-      const linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
+      await outreachEvent(admin,brokerId,'voice_accepted',{message_id:messageId});
+      const {error:statusError}=await admin.rpc('reconcile_broker_voice_statuses');if(statusError)console.error('[broker-outreach-status-reconcile]',statusError.message);
+      let linkMessageId:string;
+      try{
+        linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
+      }catch(linkError){
+        const reason=linkError instanceof Error?linkError.message:'שליחת קישור הכניסה נכשלה';
+        const {error:linkStateError}=await admin.from('broker_outreach_journeys').update({last_error:reason,updated_at:new Date().toISOString()}).eq('broker_id',brokerId);if(linkStateError)console.error('[broker-outreach-link-state]',linkStateError.message);
+        await outreachEvent(admin,brokerId,'login_link_failed',{reason,voice_message_id:messageId});
+        return {sent:true,status:'link_failed',message_id:messageId,error:reason};
+      }
       await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkMessageId,voice_message_id:messageId});
     }
-    if(emailReply){const {error:saveError}=await admin.from('broker_outreach_journeys').update({voice_status:'accepted',voice_message_id:messageId,last_error:null}).eq('broker_id',brokerId);if(saveError)throw saveError;}
-    else {
-      const {error:statusError}=await admin.rpc('reconcile_broker_voice_statuses');if(statusError)throw statusError;
+    if(emailReply){
+      const {error:saveError}=await admin.from('broker_outreach_journeys').update({voice_status:'accepted',voice_message_id:messageId,last_error:null}).eq('broker_id',brokerId);if(saveError)throw saveError;
+      await outreachEvent(admin,brokerId,'voice_accepted',{message_id:messageId});
     }
-    await outreachEvent(admin,brokerId,'voice_accepted',{message_id:messageId});
     return {sent:true,status:'accepted',message_id:messageId};
   } catch(error){
     const reason=error instanceof Error?error.message:'יצירת ההודעה הקולית נכשלה';
@@ -231,7 +249,11 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       try{
         const linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
         await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkMessageId,voice_message_id:null,voice_failed:true});
-      }catch(linkError){console.error('[broker-outreach-link-fallback]',linkError instanceof Error?linkError.message:linkError);}
+      }catch(linkError){
+        const linkReason=linkError instanceof Error?linkError.message:'שליחת קישור הכניסה נכשלה';
+        console.error('[broker-outreach-link-fallback]',linkReason);
+        try{await outreachEvent(admin,brokerId,'login_link_failed',{reason:linkReason,voice_failed:true});}catch(eventError){console.error('[broker-outreach-link-event]',eventError instanceof Error?eventError.message:eventError);}
+      }
     }
     return {sent:false,status:outboundStarted?'needs_review':'pending',error:reason};
   }
@@ -437,6 +459,7 @@ export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:strin
       : input.kind==='link_question'
         ? brokerSimulationAck(profile?.gender,'awaiting_login','')
         : brokerSignedInAck(profile?.gender);
-  await orderedRitaSend(admin,{flow:`broker-ack:${input.messageId}`,step:'text',phone:input.phone,owner:input.owner,payload:{phone_number:input.phone,message}},payload=>officialOutreachSend(admin,input.owner,payload));
-  await outreachEvent(admin,input.brokerId,'signed_in_ack_sent',{inbound_message_id:input.messageId});
+  const messageId=await orderedRitaSend(admin,{flow:`broker-ack:${input.messageId}`,step:'text',phone:input.phone,owner:input.owner,payload:{phone_number:input.phone,message}},payload=>officialOutreachSend(admin,input.owner,payload));
+  await outreachEvent(admin,input.brokerId,'signed_in_ack_sent',{inbound_message_id:input.messageId,message_id:messageId});
+  return messageId;
 }

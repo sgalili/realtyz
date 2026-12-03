@@ -11,19 +11,19 @@ afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.clearAllMocks();conte
 
 function client(profilePhone='972500000034', decisionKind:string|null='login_link_requested') {
   const journey={broker_id:'broker',enabled:true,interested_at:new Date().toISOString(),opted_out_at:null,voice_status:'pending',outreach_channel:'whatsapp',outreach_message_id:'invitation',run_started_at:'2026-12-03T00:00:00Z',created_by:'sender',voice_message_id:null as string|null,first_otp_login_at:null as string|null,call_due_at:new Date().toISOString(),call_status:'scheduling'};
-  const updates:Record<string,unknown>[]=[];let initialEvent:Record<string,unknown>|null=null;
+  const updates:Record<string,unknown>[]=[];const events:Record<string,unknown>[]=[];let initialEvent:Record<string,unknown>|null=null;
   const admin={rpc:vi.fn(async(name:string)=>({data:name==='claim_rita_ordered_send'?{claimed:true}:name==='get_public_platform_settings'?[{platform_mode:'brokers_only'}]:name==='claim_visitor_whatsapp_message'?'claimed':name==='claim_rita_broker_demo'?{...journey,call_phone:'972500000034'}:true,error:null})),from:(table:string)=>{
     const q:Record<string,unknown>={};let selected='';
     for(const method of ['select','eq','is','order','limit','lt','in','gte'])q[method]=()=>q;
     q['select']=(value:string)=>{selected=value;return q;};
     q['update']=(v:Record<string,unknown>)=>{updates.push(v);if(table==='broker_outreach_journeys')Object.assign(journey,v);return q;};
-    q['insert']=async(v:Record<string,unknown>)=>{if(table==='broker_outreach_events'&&v['kind']==='initial_reply_accepted')initialEvent=v;return {error:null};};
+    q['insert']=async(v:Record<string,unknown>)=>{if(table==='broker_outreach_events'){events.push(v);if(v['kind']==='initial_reply_accepted')initialEvent=v;}return {error:null};};
     q['single']=async()=>({data:table==='profiles'?{full_name:'דנה כהן',gender:'female',email:null,phone:profilePhone}:table==='broker_whatsapp_contacts'?{whatsapp_phone:'972500000034'}:journey,error:null});
     q['maybeSingle']=async()=>({data:table==='admin_broker_onboarding'?{invitation_link_token:'11111111-1111-4111-8111-111111111111'}:table==='broker_outreach_events'?(selected==='kind'?(decisionKind?{kind:decisionKind}:null):initialEvent):journey,error:null});
     q['then']=(resolve:(v:unknown)=>void)=>resolve({data:table==='wa_providers'?[{config:{display_phone_number:'972537983832',phone_number_id:'official',access_token:'test',api_version:'v25.0'}}]:null,error:null});
     return q;
   },storage:{from:()=>({download:async()=>({data:new Blob([new Uint8Array(2048)],{type:'audio/mpeg'}),error:null}),upload:async()=>({error:null}),createSignedUrl:async()=>({data:{signedUrl:'https://storage.example/storage/v1/object/sign/ivr-audio/sender/test.mp3'},error:null})})}};
-  return {admin,journey,updates};
+  return {admin,journey,updates,events};
 }
 
 describe('invited WhatsApp reply → affirmative link reply → voice and link → accepted demo',()=>{
@@ -119,21 +119,19 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
 
   it('records a visible link error after the voice was accepted instead of misreporting the voice as unsent',async()=>{
     vi.stubEnv('ELEVENLABS_API_KEY','test');vi.stubEnv('SUPABASE_URL','https://storage.example');vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','test');
-    const events:Record<string,unknown>[]=[];
-    const {admin}=client();
-    const originalInsert=admin.from('broker_outreach_events').insert;
-    void originalInsert;
+    const {admin,events}=client();
     vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
       if(url.endsWith('/media'))return Response.json({id:'hosted-audio'});
       const body=JSON.parse(String(init?.body)) as Record<string,unknown>;
       if(url.includes('/text-to-speech/'))return Response.json({audio_base64:btoa('a'.repeat(320000)),alignment:{characters:Array.from(String(body['text'])),character_end_times_seconds:[20]}});
       if(body['type']==='audio')return Response.json({messages:[{id:'voice-id'}]});
-      if(body['cta_url'])return Response.json({success:false,error:'Green API dispatch failed'},502);
+      if(body['cta_url'])return Response.json({success:false,error:'Green API dispatch failed'},{status:502});
       return Response.json({success:true,message_id:'text-id'});
     }));
     const result=await sendBrokerVoice(admin as never,'broker');
     expect(result).toMatchObject({sent:true,status:'link_failed',message_id:'voice-id'});
-    expect(events).toEqual([]);
+    expect(events.map(event=>event['kind'])).toEqual(['voice_accepted','login_link_failed']);
+    expect(events[1]?.['detail']).toMatchObject({voice_message_id:'voice-id',reason:expect.stringContaining('Green API dispatch failed')});
   });
 
   it('does not send an initial reply or audio to a different personal number',async()=>{

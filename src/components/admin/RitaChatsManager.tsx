@@ -37,6 +37,12 @@ const EVENT_LABEL: Record<string, string> = {
   first_login: 'נכנס לחשבון',
 };
 const ERROR_EVENTS = new Set(['login_link_preparation_failed', 'voice_retryable', 'voice_needs_review', 'login_link_failed', 'reply_handoff_failed']);
+const readableEventReason = (reason: string) => reason
+  .split(/<!doctype\s+html|<html[\s>]/i)[0]!
+  .replace(/^Error:\s*/i, '')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .slice(0, 300);
 const channelLabel = (c?: string | null) => c === 'email' ? 'מייל' : c === 'call' ? 'שיחה' : 'וואטסאפ';
 
 type Card = Session & { sessionIds: string[] };
@@ -110,11 +116,15 @@ function Transcript({ session, profile, status, onClose }: { session: Card; prof
     refetchInterval: 2500,
     queryFn: async () => {
       const [{ data, error }, ev] = await Promise.all([
-        supabase.from('rita_live_messages').select('id,role,content,created_at,channel').in('session_id', session.sessionIds).order('created_at').limit(1000),
-        wa && session.user_id ? supabase.from('broker_outreach_events').select('id,kind,created_at').eq('broker_id', session.user_id).order('created_at').limit(200) : Promise.resolve({ data: [] }),
+        supabase.from('rita_live_messages').select('id,role,content,created_at,channel').in('session_id', session.sessionIds).order('created_at', { ascending: false }).limit(1000),
+        wa && session.user_id ? supabase.from('broker_outreach_events').select('id,kind,detail,created_at').eq('broker_id', session.user_id).order('created_at', { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
       ]);
       if (error) throw error;
-      const events = ((ev.data ?? []) as { id: string; kind: string; created_at: string }[]).filter(e => EVENT_LABEL[e.kind]).map(e => ({ id: e.id, role: 'event' as const, content: EVENT_LABEL[e.kind]!, created_at: e.created_at }));
+      if ('error' in ev && ev.error) throw ev.error;
+      const events = ((ev.data ?? []) as { id: string; kind: string; detail: { reason?: unknown } | null; created_at: string }[]).filter(e => EVENT_LABEL[e.kind]).map(e => {
+        const reason = typeof e.detail?.reason === 'string' ? readableEventReason(e.detail.reason) : '';
+        return { id: e.id, role: 'event' as const, content: `${EVENT_LABEL[e.kind]!}${reason ? `: ${reason}` : ''}`, created_at: e.created_at, error: ERROR_EVENTS.has(e.kind) };
+      });
       return [...((data ?? []) as Msg[]), ...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
     },
   });
@@ -139,7 +149,7 @@ function Transcript({ session, profile, status, onClose }: { session: Card; prof
         {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map((m, index, all) => {
           const mine = m.role === 'user';
           const divider = shouldShowChatDateDivider(m.created_at, index > 0 ? all[index - 1]?.created_at : null) ? <ChatDateDivider date={m.created_at} /> : null;
-          if (m.role === 'event') return <div key={m.id}>{divider}<div className="flex justify-center"><span className="inline-flex items-center gap-1 rounded-full bg-background px-3 py-1 text-xs text-muted-foreground"><Flag className="h-3 w-3" />{m.content} · {formatChatTime(m.created_at)}</span></div></div>;
+          if (m.role === 'event') return <div key={m.id}>{divider}<div className="flex justify-center"><span role={m.error ? 'alert' : undefined} className={cn('inline-flex max-w-full items-start gap-1 rounded-full px-3 py-1 text-xs', m.error ? 'bg-destructive/10 text-destructive' : 'bg-background text-muted-foreground')}><Flag className="mt-0.5 h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{m.content} · {formatChatTime(m.created_at)}</span></span></div></div>;
           return <div key={m.id}>{divider}<div className={cn('flex items-start gap-2', mine ? 'flex-row' : 'flex-row-reverse')}>
             {mine ? <Identity profile={profile} guest={guest} size="h-7 w-7" /> : m.role === 'assistant' ? <RitaAvatar className="h-7 w-7 shrink-0" /> : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Hand className="h-4 w-4" /></span>}
             <div className={cn('min-w-0 max-w-[80%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-base', mine ? 'bg-background border border-border' : m.role === 'admin' ? 'bg-primary text-primary-foreground' : 'bg-card border border-border')}>
