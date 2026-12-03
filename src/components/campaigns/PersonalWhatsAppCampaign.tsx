@@ -98,7 +98,6 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
         {!connected && <p className="font-semibold text-foreground">כדי לשלוח מהמספר האישי שלך יש לחבר וואטסאפ אישי · 59 ש״ח לחודש. קודם אישור התשלום, ורק אחריו חיבור המספר בקוד או בסריקת QR.</p>}
         <PersonalWhatsAppSubscriptionCard />
       </div>}
-      {kind === 'status' && <p className="text-sm text-muted-foreground">הסטורי יהיה זמין לכל אנשי הקשר בהתאם להגדרות WhatsApp. נדרשת תמיכה בפרסומי סטורי בחיבור Green API שלך.</p>}
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
       {kind === 'group' && <div className="space-y-2">
         <p className="font-medium text-foreground">בחירת קבוצות · {selected.length}/{PERSONAL_WA_LIMITS.batch}</p>
