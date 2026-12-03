@@ -13,20 +13,18 @@ const number = (v: unknown): number | null => {
 };
 const text = (v: unknown) => String(v ?? '').trim().replace(/[״׳"'.,]/g, '').replace(/\s+/g, ' ').toLowerCase();
 const list = (v: unknown) => Array.isArray(v) ? v.map(text).filter(Boolean) : text(v) ? [text(v)] : [];
-/** "הרצליה הירוקה / נווה עובד" means either neighborhood. */
-export const splitAreas = (values: string[]) => values.flatMap(v => v.split(/\s*(?:\/|,|;|\|| או )\s*/)).map(v => v.trim()).filter(Boolean);
+/** Area alternatives are split before punctuation normalization so commas remain separators. */
+export const splitAreas = (values: unknown[]) => values.flatMap(v => String(v ?? '').split(/\s*(?:\/|,|;|\|| או )\s*/)).map(text).filter(Boolean);
 const types: Record<string,string> = { 'דירה':'apartment','בית פרטי':'house','וילה':'house','פנטהאוז':'penthouse','דופלקס':'duplex','מגרש':'land','משרד':'office','דירת גן':'garden_apartment','מיני פנטהאוז':'mini_penthouse','סטודיו':'studio','חנות':'shop','מחסן':'warehouse' };
-/** Unknown facts never satisfy a hard constraint. No silent budget/location widening. */
-export function buyerPropertyMatches(criteria: BuyerCriteria, property: BuyerProperty): boolean {
+
+export type BuyerMatchScore = { matches: boolean; exact: boolean; score: number };
+/** Core facts stay mandatory; sparse optional metadata affects rank instead of causing false zero results. */
+export function buyerPropertyScore(criteria: BuyerCriteria, property: BuyerProperty): BuyerMatchScore {
   const cities = list(criteria['cities']).length ? list(criteria['cities']) : list(criteria['city']);
-  if (cities.length && !cities.some(city => text(property.city) === city)) return false;
-  const neighborhoods = splitAreas(list(criteria['neighborhoods']).length ? list(criteria['neighborhoods']) : list(criteria['neighborhood']));
-  const place = text([property.neighborhood,property.address].join(' '));
-  if (neighborhoods.length && !neighborhoods.some(hood => place.includes(hood) || (!!text(property.neighborhood) && hood.includes(text(property.neighborhood))))) return false;
-  if (criteria['address'] && !text(property.address).includes(text(criteria['address']))) return false;
-  if (criteria['deal_type'] && property.deal_type !== criteria['deal_type']) return false;
+  if (cities.length && !cities.some(city => text(property.city) === city)) return { matches:false, exact:false, score:0 };
+  if (criteria['deal_type'] && property.deal_type !== criteria['deal_type']) return { matches:false, exact:false, score:0 };
   const type = text(criteria['property_type']);
-  if (type && (types[text(property.property_type)] ?? text(property.property_type)) !== (types[type] ?? type)) return false;
+  if (type && (types[text(property.property_type)] ?? text(property.property_type)) !== (types[type] ?? type)) return { matches:false, exact:false, score:0 };
   const budgetRange = parseBuyerBudget(criteria['budget_range']);
   const minPrice = number(criteria['budget_min']) ?? budgetRange?.budget_min ?? null;
   const maxPrice = number(criteria['budget_max']) ?? budgetRange?.budget_max ?? null;
@@ -34,37 +32,72 @@ export function buyerPropertyMatches(criteria: BuyerCriteria, property: BuyerPro
     [property.price,minPrice,maxPrice],
     [property.rooms,number(criteria['rooms_min']) ?? number(criteria['rooms']),number(criteria['rooms_max'])],
     [property.sqm,number(criteria['sqm_min']) ?? number(criteria['sqm']),number(criteria['sqm_max'])],
-    [number(property.attributes['floor']),number(criteria['floor_min']) ?? number(criteria['floor']),number(criteria['floor_max'])],
   ];
   for (const [value,min,max] of ranges) {
-    if ((min !== null || max !== null) && value === null) return false;
-    if (value !== null && ((min !== null && value < min) || (max !== null && value > max))) return false;
+    if ((min !== null || max !== null) && value === null) return { matches:false, exact:false, score:0 };
+    if (value !== null && ((min !== null && value < min) || (max !== null && value > max))) return { matches:false, exact:false, score:0 };
   }
+
+  let possible = 0, earned = 0;
+  const preference = (satisfied: boolean, weight = 1) => { possible += weight; if (satisfied) earned += weight; };
+  const rawNeighborhoods = criteria['neighborhoods'] ?? criteria['neighborhood'];
+  const neighborhoods = splitAreas(Array.isArray(rawNeighborhoods) ? rawNeighborhoods : rawNeighborhoods ? [rawNeighborhoods] : []);
+  const place = text([property.neighborhood,property.address].join(' '));
+  if (neighborhoods.length) {
+    const areaMatch = neighborhoods.some(hood => place.includes(hood) || (!!text(property.neighborhood) && hood.includes(text(property.neighborhood))));
+    // A positively different neighborhood is outside the requested area. A missing tag remains eligible as a close match.
+    if (text(property.neighborhood) && !areaMatch) return { matches:false, exact:false, score:0 };
+    preference(areaMatch, 4);
+  }
+  if (criteria['address']) preference(text(property.address).includes(text(criteria['address'])), 3);
+
   for (const key of ['parking','elevator','balcony','mamad','storage','bicycle_storage','accessibility','pets','furnished']) {
-    if (typeof criteria[key] === 'boolean' && property.attributes[key] !== criteria[key]) return false;
+    if (typeof criteria[key] !== 'boolean') continue;
+    const observed = property.attributes[key];
+    if (typeof observed === 'boolean' && observed !== criteria[key]) return { matches:false, exact:false, score:0 };
+    preference(observed === criteria[key]);
   }
   const proximity = list(criteria['proximity']);
   const surroundings = text([property.description,JSON.stringify(property.attributes['proximity'] ?? '')].join(' '));
-  if (proximity.some(requirement => !surroundings.includes(requirement))) return false;
+  for (const requirement of proximity) preference(surroundings.includes(requirement));
   const view = text(criteria['view_type']);
-  if (view && !text([property.attributes['view_type'],property.description].join(' ')).includes(view)) return false;
+  if (view) preference(text([property.attributes['view_type'],property.description].join(' ')).includes(view));
   const balconyTypes = list(criteria['balcony_types']);
-  if (balconyTypes.some(type => !text([property.attributes['balcony_types'],property.description].join(' ')).includes(type))) return false;
+  for (const balconyType of balconyTypes) preference(text([property.attributes['balcony_types'],property.description].join(' ')).includes(balconyType));
   const haystack = text([property.description,property.address,JSON.stringify(property.attributes)].join(' '));
-  for (const requirement of list(criteria['requirements'])) if (!haystack.includes(requirement)) return false;
-  if (criteria['preferred_area'] && !text([property.city,property.neighborhood,property.address].join(' ')).includes(text(criteria['preferred_area']))) return false;
+  for (const requirement of list(criteria['requirements'])) preference(haystack.includes(requirement));
+  if (criteria['preferred_area']) preference(text([property.city,property.neighborhood,property.address].join(' ')).includes(text(criteria['preferred_area'])), 2);
+
+  const floor = number(property.attributes['floor']);
+  const floorMin = number(criteria['floor_min']) ?? number(criteria['floor']);
+  const floorMax = number(criteria['floor_max']);
+  if (floorMin !== null || floorMax !== null) preference(floor !== null && (floorMin === null || floor >= floorMin) && (floorMax === null || floor <= floorMax));
   if (criteria['move_in_date'] && criteria['move_in_date'] !== 'מיידית') {
     const availability = Date.parse(String(property.attributes['available_from'] ?? property.attributes['move_in_date'] ?? ''));
     const requested = Date.parse(String(criteria['move_in_date']));
-    if (!Number.isFinite(availability) || !Number.isFinite(requested) || availability > requested) return false;
+    preference(Number.isFinite(availability) && Number.isFinite(requested) && availability <= requested);
   }
-  return true;
+  return { matches:true, exact:earned === possible, score:earned };
 }
+
+export function buyerPropertyMatches(criteria: BuyerCriteria, property: BuyerProperty): boolean {
+  return buyerPropertyScore(criteria,property).matches;
+}
+
+export function rankBuyerProperties(criteria: BuyerCriteria, properties: BuyerProperty[]): BuyerProperty[] {
+  return properties.map((property,index) => ({ property,index,match:buyerPropertyScore(criteria,property) }))
+    .filter(item => item.match.matches)
+    .sort((a,b) => Number(b.match.exact) - Number(a.match.exact) || b.match.score - a.match.score || a.index - b.index)
+    .map(item => item.property);
+}
+
 export function normalizeBuyerProperty(row: Record<string, unknown>, source: string): BuyerProperty {
   const rawFeatures = row['features'];
   const features = Array.isArray(rawFeatures) ? Object.assign({},...rawFeatures.filter(v => v && typeof v === 'object')) as Record<string,unknown> : rawFeatures && typeof rawFeatures === 'object' ? rawFeatures as Record<string,unknown> : {};
   const attributes = normalizePropertyAttributes({ ...features,...(row['attributes'] && typeof row['attributes'] === 'object' && !Array.isArray(row['attributes']) ? row['attributes'] as Record<string,unknown> : {}) });
   for (const key of ['floor','parking','elevator','available_from']) if (row[key] !== null && row[key] !== undefined) attributes[key] = row[key];
+  const raw = row['raw'] && typeof row['raw'] === 'object' && !Array.isArray(row['raw']) ? row['raw'] as Record<string,unknown> : {};
+  if (attributes['available_from'] == null && raw['available_from'] != null) attributes['available_from'] = raw['available_from'];
   const normalized = normalizePropertyAttributes(attributes);
   const photos = row['photos'] ?? row['media_photos'];
   return {

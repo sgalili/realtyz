@@ -1,7 +1,8 @@
 import { parseBuyerBudget } from './buyerBudget';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
-import { buyerPropertyMatches, normalizeBuyerProperty, type BuyerProperty } from './buyerMatching';
+import { buyerPropertyMatches, normalizeBuyerProperty, rankBuyerProperties, type BuyerProperty } from './buyerMatching';
+import { buildYad2AiQuery } from './yad2AiQuery';
 
 /** Claimed durable work, independent of any browser or progress-card lifetime. */
 /** One bounded live query per requested city (max 3), with buyer filters. */
@@ -16,9 +17,8 @@ export function yad2LiveQueries(criteria: Record<string,unknown>) {
     max_price:num(criteria['budget_max']) ?? (range?.budget_max ?? undefined),
     rooms_min:num(criteria['rooms_min']) ?? num(criteria['rooms']), rooms_max:num(criteria['rooms_max']),
     sqm_min:num(criteria['sqm_min']) ?? num(criteria['sqm']), sqm_max:num(criteria['sqm_max']),
-    // Neighborhood/street stay local filters: Yad2's strict free-text matcher
-    // returns zero rows for combined or differently spelled areas.
-    neighborhood:undefined, query:undefined, preferred_neighborhood:hood ? String(hood) : undefined,
+    // Native Yad2 AI receives the full Hebrew request; structured fallback keeps area filtering local.
+    neighborhood:undefined, query:buildYad2AiQuery(criteria), ai_search:true, preferred_neighborhood:hood ? String(hood) : undefined,
     property_type:criteria['property_type'], amenities:Object.fromEntries(['parking','elevator','balcony','mamad','storage','bicycle_storage','pets','accessibility','furnished','balcony_types','view_type','proximity','move_in_date'].filter(k => criteria[k] != null).map(k => [k,criteria[k]])),
     limit:30, pages:1,
   }));
@@ -64,7 +64,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
             ? db.from('listings').select(listingCols).eq('workspace_owner_id',job.workspace_owner_id).neq('status','discarded').order('id').range(offset,offset+199)
             : source === 'network'
               ? db.from('listings').select(listingCols).neq('workspace_owner_id',job.workspace_owner_id).eq('is_published',true).neq('status','discarded').order('id').range(offset,offset+199)
-              : db.from('market_listings').select('id,source,title,address,city,neighborhood,price,rooms,sqm,deal_type,property_type,attributes,description,photos,source_url,floor,last_seen_at').gte('last_seen_at',new Date(Date.now()-30*86400000).toISOString()).order('id').range(offset,offset+199);
+              : db.from('market_listings').select('id,source,title,address,city,neighborhood,price,rooms,sqm,deal_type,property_type,attributes,description,photos,source_url,floor,last_seen_at,raw').gte('last_seen_at',new Date(Date.now()-30*86400000).toISOString()).order('id').range(offset,offset+199);
           if (source === 'yad2') query.eq('source','yad2');
           if (source === 'additional') query.neq('source','yad2');
           // Apply normalized location checks in the shared matcher, not an exact SQL spelling filter.
@@ -78,7 +78,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
             const key = property.url ?? `${property.source}:${property.id}`;
             if (!seen.has(key) && buyerPropertyMatches(criteria,property)) { seen.add(key); matches.push(property); }
           }
-          await save({ scanned_count:scanned,matched_count:matches.length,matches:JSON.parse(JSON.stringify(matches)),sources:JSON.parse(JSON.stringify(sources)) });
+          await save({ scanned_count:scanned,matched_count:matches.length,matches:JSON.parse(JSON.stringify(rankBuyerProperties(criteria,matches))),sources:JSON.parse(JSON.stringify(sources)) });
           if (rows.length < 200) break;
         }
         sources.push({ source,status:'complete',count:sourceCount });
@@ -104,11 +104,10 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
           return response.status === 429 ? { ...parsed,error:'rate_limited' } : parsed;
         };
         let payload = await call(body);
-        // One bounded retry with only the city/deal/price essentials; the shared
-        // matcher still enforces every buyer criterion locally.
-        if ((payload.error || payload.connected === false) && deadline-Date.now() > 20000) {
+        // Empty native-AI results also trigger the structured fallback; sparse optional facts stay local ranking signals.
+        if ((payload.error || payload.connected === false || !(payload.results ?? []).length) && deadline-Date.now() > 20000) {
           if (payload.retry_after_ms) await new Promise(r => setTimeout(r,Math.min(8000,payload.retry_after_ms ?? 0)));
-          payload = await call({ city:body.city,listing_type:body.listing_type,min_price:body.min_price,max_price:body.max_price,rooms_min:body.rooms_min,limit:40,pages:1 });
+          payload = await call({ city:body.city,listing_type:body.listing_type,min_price:body.min_price,max_price:body.max_price,rooms_min:body.rooms_min,rooms_max:body.rooms_max,sqm_min:body.sqm_min,ai_search:false,limit:40,pages:1 });
         }
         if ((payload.error || payload.connected === false) && !(payload.results ?? []).length) { liveFailures++; continue; }
         for (const row of payload.results ?? []) {
@@ -118,7 +117,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
           if (!seen.has(key2) && buyerPropertyMatches(criteria,property)) { seen.add(key2); matches.push(property); }
         }
         if (payload.partial) livePartial = true;
-        await save({ scanned_count:scanned,matched_count:matches.length,matches:JSON.parse(JSON.stringify(matches)) });
+        await save({ scanned_count:scanned,matched_count:matches.length,matches:JSON.parse(JSON.stringify(rankBuyerProperties(criteria,matches))) });
       }
       if (live.length && liveFailures === live.length) throw new Error('יד2 לא השלים את הסריקה');
       sources.push({ source:'yad2_live',status:liveFailures || livePartial ? 'partial' : 'complete',count:liveCount });

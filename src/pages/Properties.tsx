@@ -1,5 +1,6 @@
 import { useServerFn } from '@tanstack/react-start';
 import { interpretPropertySearch } from '@/lib/propertySearchInterpretation.functions';
+import { buildYad2AiQuery } from '@/lib/yad2AiQuery';
 import { buyerPropertyMatches, normalizeBuyerProperty } from '@/lib/buyerMatching';
 import { Yad2MoreButton } from '@/components/properties/Yad2MoreButton';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
@@ -409,7 +410,11 @@ export default function Properties() {
       // (Yad2, Homely, Webtiv) receive real filters instead of raw prose.
       const { parseSearchQuery, matchesAmenities } = await import('@/lib/parseSearchQuery');
       const parsed = parseSearchQuery(query);
-      const interpreted = brokersOnly && activeSources.includes('yad2') && query.trim() ? await interpretSearch({data:{workspaceId:activeWorkspaceId,text:query}}) : null;
+      let interpreted: any = null;
+      if (brokersOnly && activeSources.includes('yad2') && query.trim()) {
+        try { interpreted = await interpretSearch({data:{workspaceId:activeWorkspaceId,text:query}}); }
+        catch (error) { console.warn('[Properties] AI interpretation unavailable; using structured parsed filters', error); }
+      }
       if (searchTokenRef.current !== token) return;
       const aiNumber = (key:string) => interpreted && typeof interpreted[key] === 'number' ? interpreted[key] as number : undefined;
       const explicitCity = city && city !== 'כל הערים' && city !== '__my_zones__' ? city : null;
@@ -437,6 +442,13 @@ export default function Properties() {
         listing_type: effectiveListing,
         min_sqm: areaMin ? Number(areaMin) : aiNumber('sqm_min'),
         property_type: effectivePropertyType !== 'all' ? effectivePropertyType : undefined,
+        ai_query: brokersOnly && activeSources.includes('yad2') && query.trim() ? buildYad2AiQuery({
+          ...(interpreted ?? {}), city:effectiveCity, neighborhood:advancedFilter.neighborhood !== 'all' ? advancedFilter.neighborhood : interpreted?.['neighborhood'] ?? parsed.neighborhood,
+          address:interpreted?.['street'], budget_min:effectiveMinPrice, budget_max:effectiveMaxPrice,
+          rooms_min:effectiveRooms, rooms_max:aiNumber('rooms_max'), sqm_min:areaMin ? Number(areaMin) : aiNumber('sqm_min'), sqm_max:aiNumber('sqm_max'),
+          deal_type:effectiveListing === 'all' ? undefined : effectiveListing,
+          requirements:[...((interpreted?.['requirements'] as string[] | undefined) ?? []), ...(!interpreted && parsed.keywords ? [parsed.keywords] : [])],
+        }, query) : undefined,
       };
       const applyType = (rows: UnifiedResult[]) => {
         let out = effectivePropertyType !== 'all'

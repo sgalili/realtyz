@@ -8,6 +8,7 @@ import { normalizeImageUrls } from '@/lib/imageHealth';
 import type { PropertySource } from '@/components/properties/SourceBadge';
 import { sanitizeSqm } from '@/lib/propertyMeasures';
 import { TERMINAL_LISTING_STATUSES } from '@/lib/publicationSettings';
+import { buildYad2AiQuery } from '@/lib/yad2AiQuery';
 
 
 export type UnifiedResult = {
@@ -37,6 +38,7 @@ export type SearchFilters = {
   workspace_owner_id?: string;
   sources?: PropertySource[];
   q?: string;
+  ai_query?: string;
   city?: string | null;
   neighborhood?: string | null;
   min_price?: number | null;
@@ -290,6 +292,8 @@ export async function searchAllSources(
   const listingType = f.listing_type && f.listing_type !== 'all' ? f.listing_type : undefined;
   const body = {
     q: f.q ?? undefined,
+    ai_query: f.ai_query ?? undefined,
+    ai_search: Boolean(f.ai_query),
     city: f.city && f.city !== 'כל הערים' ? f.city : undefined,
     neighborhood: f.neighborhood ?? undefined,
     min_price: f.min_price ?? undefined,
@@ -395,9 +399,10 @@ export async function searchAllSources(
       try {
         const d: any = await invokeExternal('yad2-unlocker', {
           ...body,
-          query: queryText || undefined,
+          query: f.ai_query || queryText || undefined,
+          fallback_query: queryText || undefined,
           mode: 'search',
-          preview_only: Boolean(f.requirements),
+          preview_only: Boolean(f.requirements || f.ai_query),
           // Kept deliberately small: the edge worker has a hard memory
           // budget, and every extra page burns BrightData credits.
           limit: 40,
@@ -461,7 +466,7 @@ export async function searchAllSources(
     // Token-based text filter, applied ONLY to external rows (local was already
     // filtered server-side via ilike). Every token must appear in at least one
     // text field — this avoids requiring the whole free-text phrase to match.
-    const tokens = tokenize(f.q).map((t) => t.toLowerCase());
+    const tokens = f.ai_query ? [] : tokenize(f.q).map((t) => t.toLowerCase());
     const filteredRows =
       tokens.length === 0
         ? all

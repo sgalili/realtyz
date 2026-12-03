@@ -5,6 +5,9 @@ describe('yad2LiveQueries', () => {
     const [q] = yad2LiveQueries({ city:'הרצליה', budget_max:3500000, rooms_min:4.5, sqm_min:105, neighborhood:'נוף ים', deal_type:'sale' });
     expect(q).toMatchObject({ city:'הרצליה', max_price:3500000, rooms_min:4.5, sqm_min:105, preferred_neighborhood:'נוף ים', listing_type:'sale' });
     expect(q?.neighborhood).toBeUndefined();
+    expect(q?.ai_search).toBe(true);
+    expect(q?.query).toContain('הרצליה');
+    expect(q?.query).toContain('לפחות 4.5 חדרים');
   });
   it('limits live searches to three cities', () => {
     expect(yad2LiveQueries({ cities:['א','ב','ג','ד'] })).toHaveLength(3);
