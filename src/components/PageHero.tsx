@@ -247,7 +247,7 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/signatures(?:\/|$)/, title: "חתימות דיגיטליות" },
   { match: /^\/dashboard$/, title: "לוח בקרה" },
   { match: /^\/referral/, title: "מזמינים ומרוויחים" },
-  { match: /^\/lead-crm/, title: "קנייה / שכירות" },
+  { match: /^\/lead-crm/, title: "קונים / שוכרים" },
   { match: /^\/inbox/, title: "צ׳אטים" },
   { match: /^\/communication/, title: "צ׳אטים" },
   { match: /^\/deal-room/, title: "עסקאות" },

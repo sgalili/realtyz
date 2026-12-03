@@ -93,7 +93,7 @@ const MY_ADS_ITEM: NavItem = {
 };
 
 const MY_CLIENTS_ITEM: NavItem = {
-  title: 'קנייה / שכירות',
+  title: 'קונים / שוכרים',
   url: '/lead-crm',
   icon: ClientsIcon,
   iconColor: '!text-[hsl(var(--nav-contacts))]',
@@ -343,7 +343,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
         </div>}
         {/* TOP: ACTIVE WORKSPACE identity + switcher (never the personal profile) */}
         {!collapsed && user && (
-          <SidebarGroup className="p-0 border-b border-slate-200">
+          <SidebarGroup className="p-0">
             <SidebarGroupContent
               role="button"
               tabIndex={0}
