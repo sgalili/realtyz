@@ -2654,6 +2654,13 @@
       "when": 1796265884661,
       "tag": "0378_fix_opening_restart_onboarding_check",
       "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1796267867534,
+      "tag": "0379_fb_monitor_rules_matches",
+      "breakpoints": true
     }
   ]
 }

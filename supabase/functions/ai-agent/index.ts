@@ -1044,6 +1044,7 @@ serve(async (req) => {
     // the Lead actually wrote on this turn. Fall back to whatsapp.
     let inboundChannel: string | null = "whatsapp";
     let pivotAttempts = 0;
+    let inboundTurns = 0;
     if (lead_id) {
       try {
         const { data: lastMsg } = await supabase
@@ -1073,6 +1074,13 @@ serve(async (req) => {
           pivotAttempts = (outBound ?? []).filter((m: any) =>
             /WhatsApp/i.test(String(m?.content ?? ""))
           ).length;
+          const { count: inCount } = await supabase
+            .from("messages")
+            .select("id", { count: "exact", head: true })
+            .eq("lead_id", lead_id)
+            .eq("direction", "inbound")
+            .eq("channel", channelLower);
+          inboundTurns = inCount ?? 0;
         }
       } catch (e) {
         console.warn("channel lookup failed:", e);
@@ -1089,6 +1097,8 @@ serve(async (req) => {
         ? (channelState.inactive_channels as string[])
         : [],
       pivotAttempts,
+      inboundTurns,
+      minTurnsBeforePivot: 3,
     });
 
     // === DUAL-FRONTIER TRUST RESOLUTION ===

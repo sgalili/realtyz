@@ -24,6 +24,46 @@ import {
 } from "../_shared/metaComments.ts";
 import { isOwnPageAuthor } from "../_shared/metaPage.ts";
 import { privateReplyConfig, sendPrivateReply } from "../_shared/metaPrivateReply.ts";
+import { evaluateMonitorRule, messengerOpener, publicReplyDraft } from "../_shared/fbMonitor.ts";
+
+/**
+ * Keyword monitoring: records matches for review and, only when a rule opts in,
+ * sends one short private Messenger opener (Messenger first, never a public pitch).
+ * Returns true when a private message was sent so the generic DM is skipped.
+ */
+async function runMonitorRules(
+  admin: any,
+  binding: { ownerId: string; pageId: string; pageName: string | null; token: string },
+  flat: FlatComment,
+): Promise<boolean> {
+  try {
+    if (isOwnPageAuthor(flat.fromId, flat.fromName, { pageId: binding.pageId, pageName: binding.pageName })) return false;
+    const { data: rules } = await admin.from("fb_monitor_rules").select("*")
+      .eq("workspace_owner_id", binding.ownerId).eq("enabled", true).limit(50);
+    for (const rule of rules ?? []) {
+      const d = evaluateMonitorRule(rule, flat.text);
+      if (!d.matched) continue;
+      const draft = d.action === "messenger" ? messengerOpener(flat.fromName)
+        : d.action === "public_reply" ? publicReplyDraft() : null;
+      const { data: inserted, error } = await admin.from("fb_monitor_matches").insert({
+        workspace_owner_id: binding.ownerId, rule_id: rule.id, external_id: flat.id,
+        source_kind: "comment", author_name: flat.fromName, author_id: flat.fromId,
+        content: flat.text, permalink: flat.permalink, matched_keywords: d.matchedKeywords,
+        recommended_action: d.action, reason: d.reason, draft_message: draft,
+      }).select("id").maybeSingle();
+      if (error || !inserted) return false; // duplicate: already handled once
+      if (d.action === "messenger" && rule.auto_messenger && draft) {
+        const outcome = await sendPrivateReply(binding as any, flat.id, draft);
+        await admin.from("fb_monitor_matches").update({ status: outcome.ok ? "sent" : "failed" }).eq("id", inserted.id);
+        return outcome.ok;
+      }
+      return false;
+    }
+  } catch (e) {
+    console.error("[meta-comments-webhook] monitor rules failed", e);
+  }
+  return false;
+}
 
 /**
  * Comment → private Messenger DM.
@@ -238,7 +278,8 @@ Deno.serve(async (req) => {
           if (match) await persistTrackedComments(admin, String((match as any).id), [flat], page);
 
           // Comment → private Messenger DM (opt-in per workspace).
-          await maybePrivateReply(admin, binding as any, flat);
+          const monitorSent = await runMonitorRules(admin, binding as any, flat);
+          if (!monitorSent) await maybePrivateReply(admin, binding as any, flat);
         }
       }
     } catch (e) {

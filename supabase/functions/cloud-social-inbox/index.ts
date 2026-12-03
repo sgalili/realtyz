@@ -12,6 +12,7 @@ import { decryptSession } from "../_shared/sessionCrypto.ts";
 import { type InboundDm, persistInboundDm, resolveDmLead } from "../_shared/metaDm.ts";
 import { runRitaForDm } from "../_shared/metaDmRita.ts";
 import { privateReplyConfig } from "../_shared/metaPrivateReply.ts";
+import { evaluateMonitorRule, messengerOpener, publicReplyDraft } from "../_shared/fbMonitor.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -121,6 +122,7 @@ Deno.serve(async (req) => {
 
     // comments_result
     const cfg = await privateReplyConfig(admin, ws);
+    const { data: monitorRules } = await admin.from("fb_monitor_rules").select("*").eq("workspace_owner_id", ws).eq("enabled", true).limit(50);
     let captured = 0;
     for (const p of Array.isArray(body.posts) ? body.posts : []) {
       const comments: any[] = Array.isArray(p?.comments) ? p.comments : [];
@@ -142,6 +144,17 @@ Deno.serve(async (req) => {
         if (leadId) {
           captured++;
           await admin.from("messages").insert({ lead_id: leadId, content: text, direction: "inbound", sender_type: "voter", channel: "messenger", platform: "facebook", metadata: { source: "facebook_group_comment", comment_id: commentId, post_url: p?.post_url ?? null } } as any);
+        }
+        for (const rule of monitorRules ?? []) {
+          const d = evaluateMonitorRule(rule, text);
+          if (!d.matched) continue;
+          await admin.from("fb_monitor_matches").insert({
+            workspace_owner_id: ws, rule_id: rule.id, external_id: commentId, source_kind: "comment",
+            author_name: author, author_id: c?.author_id ? String(c.author_id) : null, content: text,
+            permalink: p?.post_url ?? null, matched_keywords: d.matchedKeywords, recommended_action: d.action, reason: d.reason,
+            draft_message: d.action === "messenger" ? messengerOpener(author) : d.action === "public_reply" ? publicReplyDraft() : null,
+          });
+          break;
         }
         if (cfg.enabled && ev?.id && p?.post_url) {
           const r = await dispatch(admin, ws, { job_type: "comment_reply", post_url: p.post_url, comment_id: commentId, text: cfg.text });

@@ -679,6 +679,10 @@ export interface ChannelContext {
   inactiveChannels?: string[];
   /** Number of pivot CTAs already sent on the current social thread. */
   pivotAttempts?: number;
+  /** Inbound messages the Lead already sent on this social thread. */
+  inboundTurns?: number;
+  /** Messenger/Facebook: minimum inbound exchanges before WhatsApp may be offered. */
+  minTurnsBeforePivot?: number;
 }
 
 const SOCIAL_PIVOT_CHANNELS = new Set([
@@ -716,6 +720,11 @@ export function renderChannelBlock(ctx: ChannelContext): string {
     lines.push(`ACTION: This Lead already moved to WhatsApp. The channel "${inbound}" is INACTIVE.`);
     lines.push("Do NOT engage on this social channel anymore. If you must reply,");
     lines.push("answer in one short sentence and remind them you continue on WhatsApp only.");
+  } else if (isSocial && (inbound === "messenger" || inbound === "facebook")
+    && Math.max(0, ctx.inboundTurns ?? 0) < Math.max(1, ctx.minTurnsBeforePivot ?? 3)) {
+    lines.push(`ACTION: Reply on ${inbound} only. Keep it short (1-2 sentences), warm and helpful.`);
+    lines.push("Ask one simple question about what they need (area, budget, rooms, timing).");
+    lines.push("Do NOT mention WhatsApp or any other channel yet, and never pitch aggressively.");
   } else if (isSocial) {
     if (attempts >= 2) {
       lines.push(`ACTION: Pivot already attempted ${attempts} times on ${inbound}.`);

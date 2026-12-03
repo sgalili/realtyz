@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { FbKeywordMonitor } from '@/components/social/FbKeywordMonitor';
 import { Loader2, RefreshCw, ExternalLink, Sparkles, Send, Bot, UserCheck } from 'lucide-react';
 
 type Mode = 'hitl' | 'pilot';
@@ -216,6 +217,7 @@ export default function FbEngagement() {
 
   return (
     <div className="space-y-6 p-4 md:p-6" dir="rtl">
+      <FbKeywordMonitor />
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Facebook Engagement Console</h1>

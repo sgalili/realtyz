@@ -5784,6 +5784,124 @@ export type Database = {
         }
         Relationships: []
       }
+      fb_monitor_matches: {
+        Row: {
+          author_id: string | null
+          author_name: string | null
+          content: string
+          created_at: string
+          draft_message: string | null
+          external_id: string
+          id: string
+          matched_keywords: string[]
+          permalink: string | null
+          reason: string | null
+          recommended_action: string
+          rule_id: string | null
+          source_kind: string
+          status: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          author_name?: string | null
+          content?: string
+          created_at?: string
+          draft_message?: string | null
+          external_id: string
+          id?: string
+          matched_keywords?: string[]
+          permalink?: string | null
+          reason?: string | null
+          recommended_action: string
+          rule_id?: string | null
+          source_kind?: string
+          status?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          author_id?: string | null
+          author_name?: string | null
+          content?: string
+          created_at?: string
+          draft_message?: string | null
+          external_id?: string
+          id?: string
+          matched_keywords?: string[]
+          permalink?: string | null
+          reason?: string | null
+          recommended_action?: string
+          rule_id?: string | null
+          source_kind?: string
+          status?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fb_monitor_matches_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "fb_monitor_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fb_monitor_rules: {
+        Row: {
+          allow_public_reply: boolean
+          auto_messenger: boolean
+          budget_max: number | null
+          budget_min: number | null
+          cities: string[]
+          created_at: string
+          deal_type: string
+          enabled: boolean
+          exclude_keywords: string[]
+          id: string
+          keywords: string[]
+          name: string
+          updated_at: string
+          whatsapp_after_turns: number
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_public_reply?: boolean
+          auto_messenger?: boolean
+          budget_max?: number | null
+          budget_min?: number | null
+          cities?: string[]
+          created_at?: string
+          deal_type?: string
+          enabled?: boolean
+          exclude_keywords?: string[]
+          id?: string
+          keywords?: string[]
+          name?: string
+          updated_at?: string
+          whatsapp_after_turns?: number
+          workspace_owner_id: string
+        }
+        Update: {
+          allow_public_reply?: boolean
+          auto_messenger?: boolean
+          budget_max?: number | null
+          budget_min?: number | null
+          cities?: string[]
+          created_at?: string
+          deal_type?: string
+          enabled?: boolean
+          exclude_keywords?: string[]
+          id?: string
+          keywords?: string[]
+          name?: string
+          updated_at?: string
+          whatsapp_after_turns?: number
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       fb_personal_connections: {
         Row: {
           access_token: string | null
