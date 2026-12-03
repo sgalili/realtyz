@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Loader2, Phone, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, CircleHelp, Loader2, MessagesSquare, Phone, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { usePlatformSettings, type PlatformSettings } from '@/hooks/usePlatformSettings';
 import { cleanFormFields, resolveLeadQuestions, type LeadFormField } from '@/lib/leadTiers';
 import { cn } from '@/lib/utils';
+import { RitaScreeningGuide } from '@/components/RitaScreeningGuide';
 
 export type RitaAutomationModule = 'leads' | 'campaigns' | 'chats';
 
@@ -123,8 +124,11 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
   const { settings, update, isUpdating } = usePlatformSettings();
   const [open, setOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [selectedModule, setSelectedModule] = useState<RitaAutomationModule>(module);
   const active = settings.enable_ai_autopilot === true;
+  const callsActive = settings.enable_voice_calls === true;
+  const bothActive = active && callsActive;
 
   useEffect(() => setSelectedModule(module), [module]);
   const changeSetting = async (patch: Partial<PlatformSettings>) => {
@@ -144,32 +148,47 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
       className={cn('h-11 w-11 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40', className)}
       onClick={() => setOpen(true)}
     >
-      <RitaAvatar
-        className={cn('h-10 w-10 ring-2', active ? 'ring-success' : 'bg-background ring-muted-foreground/60', avatarClassName)}
-        imageClassName={cn(!active && 'grayscale')}
-      />
+      {bothActive ? (
+        <span data-rita-avatar-state="handling-and-calls" className={cn('inline-flex h-10 w-10 rounded-full bg-destructive p-[2px]', avatarClassName)}>
+          <span className="inline-flex h-full w-full rounded-full bg-background p-[2px]">
+            <RitaAvatar className="h-full w-full ring-2 ring-success" />
+          </span>
+        </span>
+      ) : (
+        <span data-rita-avatar-state={active ? 'handling' : callsActive ? 'calls' : 'inactive'} className="inline-flex">
+          <RitaAvatar
+            className={cn('h-10 w-10 ring-2', active ? 'ring-success' : callsActive ? 'bg-background ring-destructive' : 'bg-background ring-muted-foreground/60', avatarClassName)}
+            imageClassName={cn(!active && 'grayscale')}
+          />
+        </span>
+      )}
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent dir="rtl" className="flex max-h-[90dvh] max-w-lg flex-col overflow-hidden">
-        <DialogHeader className="text-right">
-          <DialogTitle className="flex items-center gap-2"><RitaAvatar className="h-9 w-9" />בטיפול ריטה</DialogTitle>
-          <DialogDescription>כשהמצב פעיל, ריטה מטפלת בכל הפניות. אפשר לכבות אותה גם לשיחה מסוימת.</DialogDescription>
+      <DialogContent dir="rtl" className="flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden p-0">
+        <DialogHeader className="sr-only">
+          <DialogTitle>הגדרות ריטה</DialogTitle>
+          <DialogDescription>מענה אוטומטי, שיחות קוליות ושאלות סינון לפי מודול</DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 space-y-4 overflow-y-auto pe-1">
+        <div className="min-h-0 space-y-4 overflow-y-auto px-4 pb-4 pe-5 pt-14 sm:px-6 sm:pb-6 sm:pe-7">
           <label className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
-            <span><span className="block font-semibold">בטיפול ריטה</span><span className="block text-sm text-muted-foreground">מענה אוטומטי לכל הפניות הנכנסות</span></span>
+            <span className="flex items-center gap-3"><MessagesSquare className="h-5 w-5 shrink-0 text-success" /><span><span className="block font-semibold">בטיפול ריטה</span><span className="block text-sm text-muted-foreground">מענה אוטומטי לכל הפניות הנכנסות</span></span></span>
             <Switch checked={active} disabled={isUpdating} aria-label="בטיפול ריטה" onCheckedChange={checked => void changeSetting({ enable_ai_autopilot: checked })} />
           </label>
           <label className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
             <span className="flex items-center gap-3"><Phone className="h-5 w-5 shrink-0 text-primary" /><span><span className="block font-semibold">שיחות אוטומטיות עם ריטה</span><span className="block text-sm text-muted-foreground">מענה קולי אוטומטי כשאינך זמין</span></span></span>
-            <Switch checked={settings.enable_voice_calls} disabled={isUpdating} aria-label="שיחות אוטומטיות עם ריטה" onCheckedChange={checked => void changeSetting({ enable_voice_calls: checked })} />
+            <Switch checked={callsActive} disabled={isUpdating} aria-label="שיחות אוטומטיות עם ריטה" className="data-[state=checked]:!bg-destructive" onCheckedChange={checked => void changeSetting({ enable_voice_calls: checked })} />
           </label>
           <Collapsible open={questionsOpen} onOpenChange={setQuestionsOpen}>
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="outline" className="w-full justify-between" aria-expanded={questionsOpen}>
-                <span>שאלות סינון</span><ChevronDown className={cn('h-4 w-4 transition-transform', questionsOpen && 'rotate-180')} />
+            <div className="flex items-center gap-2">
+              <CollapsibleTrigger asChild>
+                <Button type="button" variant="outline" className="min-w-0 flex-1 justify-between" aria-expanded={questionsOpen}>
+                  <span>שאלות סינון</span><ChevronDown className={cn('h-4 w-4 transition-transform', questionsOpen && 'rotate-180')} />
+                </Button>
+              </CollapsibleTrigger>
+              <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-primary" aria-label="הסבר על שאלות סינון" title="הסבר על שאלות סינון" onClick={() => setGuideOpen(true)}>
+                <CircleHelp className="h-5 w-5" />
               </Button>
-            </CollapsibleTrigger>
+            </div>
             <CollapsibleContent className="space-y-3 pt-3">
               <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="שאלות סינון לפי מודול">
                 {MODULES.map(item => <Button key={item.id} type="button" role="tab" aria-selected={selectedModule === item.id} variant={selectedModule === item.id ? 'default' : 'outline'} onClick={() => setSelectedModule(item.id)}>{item.label}</Button>)}
@@ -180,6 +199,7 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
         </div>
       </DialogContent>
     </Dialog>
+    <RitaScreeningGuide open={guideOpen} onOpenChange={setGuideOpen} />
   </>;
 }
 

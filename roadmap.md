@@ -1,5 +1,11 @@
 # Roadmap
 
+## Rita modal, dual avatar states and screening guide December 3
+- [x] Removed repetitive visible modal copy, separated the close control from the switches and added the handling-row icon.
+- [x] Automatic calls are red when enabled; simultaneous handling/calls show separated green, light-gap and red avatar rings.
+- [x] Added the full-screen readable filter-questions guide for Leads, Campaigns and Chats without changing module-specific persistence.
+- [x] Both focused tests passed and the preview build is clean. Signed-in 417px checks with read-only mocked settings verified the red switch, both ring colors/gap, no clipping or close-button overlap, all three module guides, full-screen bounds and return to settings with no browser errors. Real automation settings were not changed; no publishing.
+
 ## Broker sidebar top controls and clients destination December 3
 - [x] Kept Credits in one broker-only top row with a conditional red incoming-leads badge and bare Settings/Help icons; full-marketplace controls remain unchanged.
 - [x] Added הלקוחות שלי to /lead-crm directly below הנכסים שלי in broker navigation.
