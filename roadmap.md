@@ -2,6 +2,7 @@
 
 ## Seller and buyer workflow separation December 3
 - [ ] Map existing seller, buyer, renter and landlord categories, client actions, properties, matching, tours, signatures and Rita context without removing any type or filter.
+- [ ] Group the primary broker hubs into מוכרים / משכירים and קונים / סוחרים while retaining distinct granular type filtering and selectors; confirm whether סוחרים is intentional or means שוכרים before changing category membership.
 - [ ] Add clear seller-side and buyer-side workflow tracking and actions, including property-specific exclusivity and preserved buyer search/matching/tour/signature flows.
 - [ ] Make Rita's handling context, actions and alerts explicitly seller-side or buyer-side while preserving saved-gender behavior and existing automation settings.
 - [ ] Add focused regressions, run related tests, verify the signed-in broker flow and confirm a clean preview build. No publishing or client messages.
