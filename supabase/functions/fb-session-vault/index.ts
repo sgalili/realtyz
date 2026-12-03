@@ -224,7 +224,7 @@ Deno.serve(async (req) => {
 
   if (action === "remote_login") {
     const { token } = await goLoginToken(admin);
-    if (!token) return json({ error: "not_configured", message: "שירות החיבור לפייסבוק עדיין לא הוגדר. פנו למנהל המערכת" }, 400);
+    if (!token) return json({ error: "not_configured", message: "שירות החיבור לפייסבוק עדיין לא הוגדר. פנו למנהל המערכת" }, 200);
     const h = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
     const { data: row } = await admin.from("fb_cloud_sessions")
       .select("remote_profile_id").eq("workspace_owner_id", owner).maybeSingle();
@@ -368,11 +368,11 @@ Deno.serve(async (req) => {
       .eq("workspace_owner_id", owner).maybeSingle();
     const expired = session?.expires_at ? new Date(session.expires_at).getTime() < Date.now() : false;
     if (!session?.cookies_encrypted || session.status !== "active" || expired) {
-      return json({ error: "no_cloud_session", message: "אין חיבור פייסבוק פעיל – חברו את פייסבוק תחילה" }, 400);
+      return json({ error: "no_cloud_session", message: "אין חיבור פייסבוק פעיל – חברו את פייסבוק תחילה" }, 200);
     }
     const workerUrl = Deno.env.get("CLOUD_BROWSER_WORKER_URL") ?? "";
     if (!workerUrl || !ENC_KEY) {
-      return json({ error: "cloud_worker_not_configured", message: "שירות החיבור לפייסבוק עדיין לא הוגדר" }, 400);
+      return json({ error: "cloud_worker_not_configured", message: "שירות החיבור לפייסבוק עדיין לא הוגדר" }, 200);
     }
     const capability = await groupScanCapability(workerUrl);
     if (capability !== "supported") {
