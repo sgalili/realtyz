@@ -170,7 +170,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
         </DialogContent>
       </Dialog>
       <div className="grid grid-cols-3 gap-2">
-        {([['pending', 'בתהליך', Clock, 'text-warning'], ['signed', 'לאישור', FileSignature, 'text-primary'], ['approved', 'אושרו', CheckCircle2, 'text-success']] as const).map(([key, label, Icon, tone]) => (
+        {([['pending', 'בתהליך', Clock, 'text-warning'], ['signed', 'לאישור', FileSignature, 'text-orange-500'], ['approved', 'אושרו', CheckCircle2, 'text-success']] as const).map(([key, label, Icon, tone]) => (
           <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key}
             className={`flex flex-col items-center gap-1 rounded-2xl border bg-card p-3 shadow-sm transition-colors ${filter === key ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-primary/40'}`}>
             <Icon className={`h-5 w-5 ${tone}`} />
@@ -199,7 +199,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       ) : (
       <Card className="rounded-2xl border-border shadow-sm"><CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-lg font-bold"><FileSignature className="h-5 w-5 text-primary" />מסמך חדש לחתימה</p>
+          <p className="flex items-center gap-2 text-lg font-bold"><FileSignature className="h-5 w-5 text-orange-500" />מסמך חדש לחתימה</p>
           <button type="button" onClick={() => setComposerOpen(false)} aria-label="סגירה" className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
         {lead ? (

@@ -230,7 +230,7 @@ export default function SignDocument() {
     <main className="min-h-screen bg-muted/30" dir="rtl">
       <header className="bg-card border-b">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-3">
-          <FileSignature className="h-6 w-6 text-primary" />
+          <FileSignature className="h-6 w-6 text-orange-500" />
           <div className="flex-1 min-w-0">
             <h1 className="font-semibold truncate">{doc.title}</h1>
             <p className="text-xs text-muted-foreground">חתימה מאובטחת — חדר סגירה דיגיטלי של TORAFF</p>
@@ -297,7 +297,7 @@ export default function SignDocument() {
               {!canSubmit && <p className="text-center text-[11px] text-muted-foreground">יש למלא שם פרטי, שם משפחה, תעודת זהות ולצייר חתימה.</p>}
             </div>}
             <button type="button" className="flex h-12 w-full items-center justify-center gap-2 px-4 text-sm font-semibold text-foreground hover:bg-muted/60" aria-expanded={signatureOpen} aria-controls="signature-details" onClick={() => setSignatureOpen(open => !open)}>
-              <FileSignature className="h-5 w-5 text-primary" />
+              <FileSignature className="h-5 w-5 text-orange-500" />
               {signatureOpen ? 'סגירת הפרטים והחתימה' : 'פרטים וחתימה'}
               {signatureOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
             </button>

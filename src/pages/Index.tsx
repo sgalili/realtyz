@@ -600,7 +600,7 @@ function ActivityRow({ item, onOpen }: { item: ActivityFeedItem; onOpen: (leadId
   const config = {
     inquiry: { Icon: MessageCircle, color: 'text-primary', bg: 'bg-primary/10' },
     showing: { Icon: Eye, color: 'text-accent-foreground', bg: 'bg-accent/30' },
-    contract: { Icon: FileSignature, color: 'text-success', bg: 'bg-success/10' },
+    contract: { Icon: FileSignature, color: 'text-orange-500', bg: 'bg-orange-500/10' },
     reply: { Icon: MessageCircle, color: 'text-foreground', bg: 'bg-muted' },
   }[item.type];
   const { Icon } = config;

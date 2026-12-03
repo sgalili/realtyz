@@ -525,7 +525,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                   <Select value={source} onValueChange={setSource}>
                     <SelectTrigger className={inp} aria-label="ערוץ הגעה"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="manual">הוזן ידנית</SelectItem>
+                      <SelectItem value="manual">ידנית</SelectItem>
                       <SelectItem value="whatsapp">וואטסאפ</SelectItem>
                       <SelectItem value="facebook">פייסבוק</SelectItem>
                       <SelectItem value="facebook_groups">פייסבוק קבוצות</SelectItem>

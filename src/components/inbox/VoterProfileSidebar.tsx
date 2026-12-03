@@ -37,7 +37,7 @@ const propertyTypeMap: Record<string, string> = {
 const sourceMap: Record<string, string> = {
   facebook_groups: 'פייסבוק קבוצות', facebook: 'פייסבוק',
   whatsapp: 'וואטסאפ', inbound_call: 'שיחה נכנסת',
-  yad2: 'יד2', instagram: 'אינסטגרם', website: 'אתר', manual: 'הוזן ידנית',
+  yad2: 'יד2', instagram: 'אינסטגרם', website: 'אתר', manual: 'ידנית',
 };
 
 const CircularScore = ({ score, label }: { score: number; label: string }) => {

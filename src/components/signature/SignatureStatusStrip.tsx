@@ -74,7 +74,7 @@ export function SignatureStatusStrip({
   return (
     <div className="mt-2 space-y-1 rounded-md border bg-background/70 p-2" dir="rtl">
       <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
-        <FileSignature className="h-3.5 w-3.5" />
+        <FileSignature className="h-3.5 w-3.5 text-orange-500" />
         טפסים לחתימה דיגיטלית
       </p>
       {docs.map((d) => {

@@ -116,7 +116,7 @@ const NAV_ITEMS: NavItem[] = [
     title: 'חתימות דיגיטליות',
     url: '/signatures',
     icon: FileSignature,
-    iconColor: '!text-[hsl(var(--nav-deals))]',
+    iconColor: '!text-orange-500',
     badgeClass: 'bg-rose-50 text-rose-700 ring-rose-200',
   },
   {

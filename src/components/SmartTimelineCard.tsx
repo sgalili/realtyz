@@ -39,7 +39,7 @@ const KIND_STYLE: Record<string, { icon: typeof Phone; cls: string }> = {
   offer: { icon: Handshake, cls: 'bg-rose-100 text-rose-700' },
   note: { icon: StickyNote, cls: 'bg-slate-100 text-slate-700' },
   task: { icon: CheckCircle2, cls: 'bg-sky-100 text-sky-700' },
-  signature: { icon: FileSignature, cls: 'bg-indigo-100 text-indigo-700' },
+  signature: { icon: FileSignature, cls: 'bg-orange-100 text-orange-500' },
   system: { icon: Clock, cls: 'bg-slate-100 text-slate-600' },
 };
 
@@ -154,7 +154,7 @@ export default function SmartTimelineCard({
         const row = entity.data as Record<string, unknown>;
         const prefs = row['preferences'] as Record<string, unknown> | null;
         const raw = String(prefs?.['source'] ?? prefs?.['lead_source'] ?? row['source'] ?? 'manual').toLowerCase();
-        const sources: Record<string,string> = { manual:female ? 'הוזנה ידנית' : 'הוזן ידנית',whatsapp:'וואטסאפ',facebook:'פייסבוק',instagram:'אינסטגרם',yad2:'יד2',homely:'הומלי',email:'אימייל',phone:'טלפון',form:'טופס',import:'ייבוא',sms:'SMS' };
+        const sources: Record<string,string> = { manual:'ידנית',whatsapp:'וואטסאפ',facebook:'פייסבוק',instagram:'אינסטגרם',yad2:'יד2',homely:'הומלי',email:'אימייל',phone:'טלפון',form:'טופס',import:'ייבוא',sms:'SMS' };
         out.push({ id:`created-${leadId ?? listingId}`,kind:'system',label:female ? 'נוספה למערכת' : 'נוסף למערכת',detail:sources[raw] ?? raw,at:String(row['created_at']) });
       }
 

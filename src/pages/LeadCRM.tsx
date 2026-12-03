@@ -146,7 +146,7 @@ const SOURCE_LABEL_HE: Record<string, string> = {
   inbound_call: 'שיחה נכנסת',
   yad2: 'יד2',
   website: 'אתר',
-  manual: 'הוזן ידנית',
+  manual: 'ידנית',
 };
 
 /** Hebrew display dictionary for the "סטטוס לקוח" (lead_stage) dropdown. */
@@ -2300,7 +2300,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
         }
       }}>
 
-        <SheetContent className="inset-x-0 mx-auto h-[calc(100dvh-20px)] max-h-[calc(100dvh-20px)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-2xl" side="bottom">
+        <SheetContent onInteractOutside={(e) => {
+          // A nested menu closing (e.g. re-clicking its own trigger) must never dismiss the whole client card.
+          const t = e.target as HTMLElement | null;
+          if (document.querySelector('[data-radix-select-viewport], [data-radix-menu-content], [role="listbox"]') || t?.closest?.('[data-radix-popper-content-wrapper], [role="listbox"], [role="menu"]')) e.preventDefault();
+        }} className="inset-x-0 mx-auto h-[calc(100dvh-20px)] max-h-[calc(100dvh-20px)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-2xl" side="bottom">
           {selectedVoter && (() => {
             // Health Score: based on user replies in chat_history
             const userReplies = activeVoterChatHistory?.filter(m => m.role === 'user').length ?? 0;
@@ -2438,7 +2442,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                         icon: c.brand
                           ? <BrandIcon name={c.brand} className="h-[23px] w-[23px]" />
                           : c.key === 'sms'
-                            ? <SmsIcon className="h-[23px] w-[23px] text-primary/50" strokeWidth={1.8} />
+                            ? <SmsIcon className="h-[23px] w-[23px] " strokeWidth={1.8} />
                             : <Mail className="h-[23px] w-[23px]" strokeWidth={1.8} />,
                       }));
                     return (
@@ -2594,7 +2598,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                       { v: 'instagram', l: 'אינסטגרם' }, { v: 'whatsapp', l: 'וואטסאפ' },
                       { v: 'inbound_call', l: 'שיחה נכנסת' }, { v: 'yad2', l: 'יד2' },
                       { v: 'website', l: 'אתר' },
-                      { v: 'manual', l: resolveLeadGender(selectedVoter) === 'female' ? 'הוזנה ידנית' : 'הוזן ידנית' },
+                      { v: 'manual', l: 'ידנית' },
                     ];
                     const areaOpts = [
                       'תל אביב', 'רמת גן', 'גבעתיים', 'הרצליה', 'רמת השרון', 'רעננה', 'כפר סבא',

@@ -1,4 +1,5 @@
 import type { SVGProps } from 'react';
+import { cn } from '@/lib/utils';
 
 /** One shared, unfilled rectangular SMS outline for client cards and chat composers. */
 export function SmsIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
@@ -10,7 +11,7 @@ export function SmsIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
       strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
+      className={cn(className, 'text-sky-500')}
       aria-hidden="true"
       {...props}
     >

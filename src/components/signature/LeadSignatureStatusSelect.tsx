@@ -30,7 +30,7 @@ export function LeadSignatureStatusSelect({ leadId }: { leadId: string }) {
   const label = 'סטטוס חתימה דיגיטלית';
   return (
     <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
-      <InlineLabeledField icon={<FileSignature className="h-3.5 w-3.5 text-slate-700" />} label={label}>
+      <InlineLabeledField icon={<FileSignature className="h-3.5 w-3.5 text-orange-500" />} label={label}>
         <Select value={selected} onValueChange={setSelected}>
           <SelectTrigger aria-label={label} className="h-8 text-sm font-semibold text-slate-900 bg-white">
             <SelectValue placeholder={label} />

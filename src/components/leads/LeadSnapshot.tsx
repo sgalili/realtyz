@@ -1,11 +1,12 @@
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import { ChevronDown } from 'lucide-react';
+import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
 import { Bot, CircleDot, MessageSquareText, PhoneCall, Search, Signpost, type LucideIcon } from 'lucide-react';
 
 type ChatLine = { role?: string | null; content?: string | null; message?: string | null };
 type Msg = { direction?: string | null; sender_type?: string | null; content?: string | null; created_at?: string | null };
 
-const SOURCE: Record<string, string> = { whatsapp: 'וואטסאפ', facebook: 'פייסבוק', instagram: 'אינסטגרם', homely: 'הומלי', yad2: 'יד2', email: 'אימייל', sms: 'SMS', form: 'טופס פנייה', phone: 'שיחת טלפון', manual: 'הוספה ידנית', import: 'ייבוא' };
+const SOURCE: Record<string, string> = { whatsapp: 'וואטסאפ', facebook: 'פייסבוק', instagram: 'אינסטגרם', homely: 'הומלי', yad2: 'יד2', email: 'אימייל', sms: 'SMS', form: 'טופס פנייה', phone: 'שיחת טלפון', manual: 'ידנית', import: 'ייבוא' };
 const STATUS: Record<string, string> = { touring: 'בסיור נכסים', cold: 'ליד קר', lead: 'ליד קר', contacted: 'נוצר קשר', qualified: 'ליד מוסמך', active: 'ליד מוסמך', negotiation: 'במשא ומתן', closed: 'נסגר', supporter: 'נסגר', voted: 'נסגר', inactive: 'לא רלוונטי' };
 const PROPERTY_TYPES: Record<string,string> = {apartment:'דירה',house:'בית פרטי',penthouse:'פנטהאוז',duplex:'דופלקס',land:'מגרש',office:'משרד'};
 
@@ -13,7 +14,7 @@ function sourceOf(lead: any): string {
   const p = lead?.preferences ?? {};
   const raw = String(p.source || lead?.source || lead?.channel || lead?.platform || '').toLowerCase();
   const hit = Object.keys(SOURCE).find((k) => raw.includes(k));
-  return hit === 'manual' && resolveLeadGender(lead) === 'female' ? 'הוזנה ידנית' : hit ? SOURCE[hit] ?? 'הוזן ידנית' : raw ? raw : 'הוזן ידנית';
+  return hit ? SOURCE[hit] ?? 'ידנית' : raw ? raw : 'ידנית';
 }
 
 /** One-glance summary at the top of the lead sheet, from data already loaded for the lead. */
@@ -49,7 +50,7 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
       <summary className="absolute left-4 top-1.5 flex h-8 w-8 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden" aria-label="הרחבת תמונת מצב">
         <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
       </summary>
-      <div className="mt-2 flex items-center justify-between group-not-open:hidden"><h3 className="text-sm font-semibold">תמונת מצב</h3><span className="text-xs text-muted-foreground">{closed ? 'סגור' : 'פתוח'}</span></div>
+      <div className="mt-2 flex items-center justify-between pt-[15px] group-not-open:hidden"><h3 className="text-sm font-semibold">תמונת מצב</h3><span className="text-xs text-muted-foreground">{closed ? 'סגור' : 'פתוח'}</span></div>
       <dl className="mt-3 grid grid-cols-1 gap-1.5 group-not-open:hidden sm:grid-cols-2">
         {rows.map(({ icon: Icon, label, value, tone }) => (
           <div key={label} className="flex min-w-0 items-center gap-2 text-sm">
@@ -59,6 +60,7 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
           </div>
         ))}
       </dl>
+      {lead?.id && lead?.preferences?.lead_kind === 'buyer' && <div className="group-not-open:hidden"><BuyerMatchingSummaryLink leadId={lead.id} /></div>}
       <div className="mt-2 border-t border-border pt-2 group-not-open:hidden">
         <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.75} />עיקרי השיחה</p>
         {highlights.length ? (

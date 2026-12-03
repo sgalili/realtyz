@@ -71,7 +71,7 @@ export function LeadSignatureCard({
     <div className="rounded-lg border border-slate-200 bg-slate-100 p-3" dir="rtl">
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-          <FileSignature className="h-3.5 w-3.5" />
+          <FileSignature className="h-3.5 w-3.5 text-orange-500" />
           חתימה דיגיטלית
         </p>
         <DigitalSignatureButton lead={lead} listingId={listingId} label="שליחה לחתימה" />
