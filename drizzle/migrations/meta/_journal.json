@@ -2689,6 +2689,13 @@
       "when": 1796331027321,
       "tag": "0383_manual_buyer_matching_only",
       "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1796333190919,
+      "tag": "0384_platform_private_settings",
+      "breakpoints": true
     }
   ]
 }

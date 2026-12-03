@@ -133,7 +133,7 @@ function PersonalWhatsAppLinkStep() {
     <div className="space-y-3">
       <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-[hsl(142_70%_40%)]" />התשלום אושר · שלב 2 מתוך 2 · חיבור המספר</p>
       {result?.kind === 'unavailable' ? (
-        <p role="status" className="rounded-lg bg-muted p-3 text-sm">אנחנו מכינים עבורך את החיבור. נעדכן אותך ברגע שאפשר לסיים, בדרך כלל תוך זמן קצר.</p>
+        <p role="status" className="rounded-lg bg-muted p-3 text-sm">התשלום התקבל ואנחנו מכינים עבורך את החיבור. נעדכן אותך ברגע שאפשר לחבר את המספר.</p>
       ) : !result ? (
         <>
           <div className="space-y-1.5"><Label htmlFor="pwa-number">מספר הוואטסאפ האישי</Label><Input id="pwa-number" dir="ltr" inputMode="tel" placeholder="05X-XXXXXXX" value={phone} onChange={e => setPhone(digits(e.target.value))} /></div>

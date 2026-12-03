@@ -61,7 +61,9 @@ async function ensureInstance(admin: Client, workspace: string) {
     const { count } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', existing.instance).neq('workspace_owner_id', workspace);
     if (!count) return existing;
   }
-  const partner = (process.env['GREENAPI_PARTNER_TOKEN'] ?? '').trim();
+  // Partner key is entered later by a Super Admin; until then setup waits quietly.
+  const { data: privateSettings } = await admin.from('platform_private_settings').select('green_partner_token').eq('id', true).maybeSingle();
+  const partner = (privateSettings?.green_partner_token ?? process.env['GREENAPI_PARTNER_TOKEN'] ?? '').trim();
   if (!partner) throw new Error('provisioning_unavailable');
   const created = await green(`partner/createInstance/${partner}`, { body: { name: `TORAFF ${workspace.slice(0, 8)}` } });
   const instance = String(created['idInstance'] ?? ''); const token = String(created['apiTokenInstance'] ?? '');

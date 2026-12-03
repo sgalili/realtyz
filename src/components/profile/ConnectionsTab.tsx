@@ -1,6 +1,7 @@
 import { useServerFn } from '@tanstack/react-start';
 import { inspectRitaVoiceInfrastructure } from '@/lib/ritaVoice.functions';
 import { PersonalWhatsAppSubscriptionCard } from './PersonalWhatsAppSubscriptionCard';
+import { GreenPartnerTokenCard } from './GreenPartnerTokenCard';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { InventoryToolSoftLock } from '@/components/InventoryCollection';
 import { useLocation } from '@/lib/router-compat';
@@ -523,7 +524,7 @@ export function ConnectionsTab() {
                   </span>
                 )}
               </h4>
-              {isSuperAdmin ? <WhatsAppGatewayCard /> : <PersonalWhatsAppSubscriptionCard />}
+              {isSuperAdmin ? <><WhatsAppGatewayCard /><GreenPartnerTokenCard /></> : <PersonalWhatsAppSubscriptionCard />}
             </section>
           )}
         </div>

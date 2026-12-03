@@ -9659,6 +9659,28 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_private_settings: {
+        Row: {
+          green_partner_token: string | null
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          green_partner_token?: string | null
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          green_partner_token?: string | null
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       platform_service_credentials: {
         Row: {
           key: string

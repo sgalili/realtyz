@@ -18,6 +18,8 @@ export async function notifyPersonalWhatsAppRequest(admin: any, orderId: string)
     admin.from('user_roles').select('user_id').eq('role', 'super_admin'),
   ]);
   const superId = supers?.[0]?.user_id ?? null;
+  const { data: privateSettings } = await admin.from('platform_private_settings').select('green_partner_token').eq('id', true).maybeSingle();
+  const partnerReady = !!(privateSettings?.green_partner_token ?? Deno.env.get('GREENAPI_PARTNER_TOKEN') ?? '').trim();
   const { data: superProfile } = superId ? await admin.from('profiles').select('phone').eq('id', superId).maybeSingle() : { data: null };
   const target = toIntlDigits(superProfile?.phone);
   const creds = (await resolveGreenCreds(admin, superId)) ?? (await resolveGreenCreds(admin));
@@ -28,7 +30,7 @@ export async function notifyPersonalWhatsAppRequest(admin: any, orderId: string)
     `שם: ${profile?.full_name?.trim() || '—'}`,
     `משרד: ${workspace?.agency_name?.trim() || '—'}`,
     `טלפון החשבון: ${display(toIntlDigits(profile?.phone))}`,
-    'המשתמש יזין את המספר ויחבר אותו בעצמו; המופע נוצר אוטומטית.',
+    partnerReady ? 'המשתמש יזין את המספר ויחבר אותו בעצמו; המופע נוצר אוטומטית.' : 'חסר מפתח Partner של Green API. יש לרכוש אותו ולהזין בהגדרות (Super Admin) כדי להשלים את החיבור.',
   ].join('\n');
   const result = await sendGreenApiText(creds, target, text);
   if (!result.success) { await fail(String(result.error ?? 'send_failed')); return; }
