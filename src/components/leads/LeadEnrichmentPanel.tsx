@@ -6,8 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { Separator } from '@/components/ui/separator';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -181,11 +181,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <PhoneIcon className="h-3.5 w-3.5 text-slate-700" /> טלפון
-                {savingField === 'phone' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-              </Label>
+            <InlineLabeledField icon={savingField === 'phone' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PhoneIcon className="h-3.5 w-3.5 text-slate-700" />} label="טלפון">
               <Input
                 type="tel"
                 inputMode="tel"
@@ -206,9 +202,8 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
                 dir="ltr"
                 maxLength={11}
               />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`wa-${lead.id}`} className="flex items-center gap-1.5 text-xs font-bold text-slate-900"><BrandIcon name="whatsapp" className="h-4 w-4 text-foreground" />מספר וואטסאפ</Label>
+            </InlineLabeledField>
+            <InlineLabeledField icon={<BrandIcon name="whatsapp" className="h-4 w-4 text-foreground" />} label="מספר וואטסאפ">
               <Input id={`wa-${lead.id}`} type="tel" inputMode="tel" dir="ltr" maxLength={11} value={whatsapp} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} onBlur={() => {
                 if (whatsapp && !/^05\d-\d{7}$/.test(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
                 const normalized = whatsapp ? normalizePhoneForStorage(whatsapp) : null;
@@ -216,17 +211,12 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
                 if (override !== (prefs.whatsapp_number ?? null)) void persist({pref:{whatsapp_number:override}},'whatsapp');
                 if (!whatsapp) setWhatsapp(formatPhoneAsTyped(lead.phone_number));
               }} className="h-8 text-sm" />
-            </div>
+            </InlineLabeledField>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-              <AtSign className="h-3.5 w-3.5 text-slate-700" /> דוא״ל
-              {savingField === 'email' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-            </Label>
+          <InlineLabeledField icon={savingField === 'email' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AtSign className="h-3.5 w-3.5 text-slate-700" />} label="דוא״ל">
             <Input
               type="email"
               value={email}
-              placeholder=""
               onChange={(e) => setEmail(e.target.value)}
               onBlur={() => {
                 const v = email.trim();
@@ -237,17 +227,12 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
               dir="ltr"
               maxLength={255}
             />
-          </div>
+          </InlineLabeledField>
           {/* Address sits before city, matching how brokers dictate a location. */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-slate-700" /> כתובת
-                {savingField === 'address' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-              </Label>
+            <InlineLabeledField icon={savingField === 'address' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5 text-slate-700" />} label="כתובת">
               <Input
                 value={address}
-                placeholder="—"
                 onChange={(e) => setAddress(e.target.value)}
                 onBlur={() => {
                   const v = address.trim();
@@ -256,23 +241,17 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
                 className="h-8 text-sm"
                 maxLength={200}
               />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5 text-slate-700" /> עיר
-                {savingField === 'city' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-              </Label>
+            </InlineLabeledField>
+            <InlineLabeledField icon={savingField === 'city' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Building2 className="h-3.5 w-3.5 text-slate-700" />} label="עיר">
               <IsraeliCityPicker
                 value={city}
-                placeholder="—"
                 onChange={(v) => {
                   setCity(v);
                   if ((v || null) !== (lead.city ?? null)) persist({ col: { city: v || null } }, 'city');
                 }}
                 className="h-8 text-sm"
               />
-
-            </div>
+            </InlineLabeledField>
           </div>
         </div>
       </div>
@@ -281,32 +260,24 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
       <div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-              {female ? <Venus className="h-4 w-4 text-slate-700" /> : <Mars className="h-4 w-4 text-slate-700" />} מגדר
-              {savingField === 'gender' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-            </Label>
+          <InlineLabeledField icon={savingField === 'gender' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : female ? <Venus className="h-4 w-4 text-slate-700" /> : <Mars className="h-4 w-4 text-slate-700" />} label="מגדר">
             <Select
               value={gender || undefined}
               onValueChange={(v) => { setGender(v); persist({ col: { gender: v } }, 'gender'); }}
             >
-              <SelectTrigger className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="בחר מגדר" /></SelectTrigger>
+              <SelectTrigger aria-label="מגדר" className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="מגדר" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="male">גבר</SelectItem>
                 <SelectItem value="female">אישה</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-              <GenderIcon className="h-3.5 w-3.5 text-slate-700" /> סוג ליד
-              {savingField === 'lead_kind' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-            </Label>
+          </InlineLabeledField>
+          <InlineLabeledField icon={savingField === 'lead_kind' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GenderIcon className="h-3.5 w-3.5 text-slate-700" />} label="סוג ליד">
             <Select
               value={leadKind || undefined}
               onValueChange={(v) => { setLeadKind(v); persist({ pref: { lead_kind: v } }, 'lead_kind'); }}
             >
-              <SelectTrigger className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="בחר סוג" /></SelectTrigger>
+              <SelectTrigger aria-label="סוג ליד" className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="סוג ליד" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="buyer">קונה</SelectItem>
                 <SelectItem value="seller">{female ? 'מוכרת' : 'מוכר'}</SelectItem>
@@ -317,7 +288,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
                 {!brokersOnly && <SelectItem value="affiliate">{female ? 'שותפה' : 'שותף'}</SelectItem>}
               </SelectContent>
             </Select>
-          </div>
+          </InlineLabeledField>
         </div>
       </div>
 

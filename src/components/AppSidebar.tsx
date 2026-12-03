@@ -341,7 +341,6 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
           <Button asChild className="min-h-12 gap-2 text-base"><NavLink to="/auth?mode=signup" onClick={handleNavClick}><UserPlus className="h-5 w-5" aria-hidden="true" />הרשמה חינם</NavLink></Button>
           <Button asChild variant="outline" className="min-h-12 gap-2 border-primary text-base text-primary hover:bg-primary/10"><NavLink to="/auth?mode=login" onClick={handleNavClick}><LogIn className="h-5 w-5" aria-hidden="true" />התחברות</NavLink></Button>
         </div>}
-        {!collapsed && user && <SidebarWalletIndicator />}
         {/* TOP: ACTIVE WORKSPACE identity + switcher (never the personal profile) */}
         {!collapsed && user && (
           <SidebarGroup className="p-0 border-b border-slate-200">
@@ -406,6 +405,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
           </SidebarGroup>
         )}
 
+        {!collapsed && user && <SidebarWalletIndicator />}
         <SidebarGroup className="pt-3">
           <SidebarGroupContent>
             <SidebarMenu>

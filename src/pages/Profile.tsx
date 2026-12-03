@@ -120,7 +120,6 @@ function ProfileFieldRow({
       className="flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5 text-right shadow-xs"
     >
       <Icon className={cn('h-4 w-4 shrink-0', iconClass ?? 'text-primary')} />
-      <span className="text-base font-semibold text-muted-foreground shrink-0">{label}:</span>
       <div className="flex-1 min-w-0">
         {editing ? (
           children ?? (
@@ -145,7 +144,7 @@ function ProfileFieldRow({
               !value && 'text-muted-foreground/60',
             )}
           >
-            {value || command(placeholder) || '—'}
+            {value || command(placeholder || label) || '—'}
           </Button>
         )}
       </div>

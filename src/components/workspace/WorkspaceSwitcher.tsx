@@ -16,6 +16,9 @@ import { Button } from '@/components/ui/button';
 import { DemoRoleSwitcher } from '@/components/admin/DemoRoleSwitcher';
 import { useWorkspaceInventoryCounts } from '@/hooks/useWorkspaceInventoryCounts';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { useAccountIdentity } from '@/hooks/useAccountIdentity';
+import { genderedAccountRole } from '@/lib/accountMode';
+import { profileGender, type PersonalGender } from '@/i18n/personalLanguage';
 
 /**
  * Sidebar workspace switcher. The left circle shows the signed-in user's
@@ -34,24 +37,28 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
   const [busy, setBusy] = useState(false);
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
   const [profileAvatarUrl, setProfileAvatarUrl] = useState<string | null>(null);
+  const [ownerGender, setOwnerGender] = useState<PersonalGender>(null);
+  const account = useAccountIdentity();
   const { setOpen: setSidebarOpen, setOpenMobile } = useSidebar();
 
   // Avatar always belongs to the active workspace owner, never the viewer (e.g. a Super Admin).
   const avatarOwnerId = useActiveWorkspaceOwnerId();
   useEffect(() => {
     setProfileAvatarUrl(null);
+    setOwnerGender(null);
     if (!user?.id || !avatarOwnerId) {
       return;
     }
     let cancelled = false;
     supabase
       .from('profiles')
-      .select('avatar_url')
+      .select('avatar_url, gender')
       .eq('id', avatarOwnerId)
       .maybeSingle()
       .then(async ({ data }) => {
         const saved = (data as any)?.avatar_url ?? null;
         if (cancelled) return;
+        setOwnerGender(profileGender((data as any)?.gender));
         if (saved) { setProfileAvatarUrl(saved); return; }
         // No stored photo yet: resolve the owner's WhatsApp picture server-side.
         const { data: res } = await supabase.functions
@@ -100,9 +107,10 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
     if (avatarOwnerId) navigate(`/broker/${avatarOwnerId}`);
   };
 
-  // The card leads with the office/company name, or with the owner's full name
-  // when the workspace belongs to a single person — then their mobile below.
+  // The card leads with the office/company name, or with the owner's full name.
+  // Without an office, the second line is the owner's gender-aware role.
   const card = resolveWorkspaceCardIdentity(activeWorkspace, settings, masterBrand);
+  const personalRole = genderedAccountRole(account.label, ownerGender);
 
   // Account image, shown on the side opposite the name + owner line.
   // Private people show their personal profile picture; companies show the
@@ -127,7 +135,7 @@ export function WorkspaceSwitcher({ className }: { className?: string }) {
   const workspaceInfo = (
     <div className="min-w-0 flex-1 text-right">
               <div className="truncate text-[8px] font-bold text-foreground">{demo ? activeWorkspace?.owner_full_name : (card.isOffice && card.subtitle ? card.subtitle : card.title)}</div>
-              <div className="truncate text-[5px] text-muted-foreground">{demo ? activeWorkspace?.workspace_name : (card.isOffice && card.subtitle ? card.title : card.subtitle || '\u00a0')}</div>
+              <div className="truncate text-[5px] text-muted-foreground">{demo ? activeWorkspace?.workspace_name : (card.isOffice && card.subtitle ? card.title : card.isOffice ? '\u00a0' : personalRole)}</div>
     </div>
   );
 

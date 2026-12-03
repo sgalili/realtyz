@@ -1,5 +1,10 @@
 # Roadmap
 
+## Broker sidebar and client-card presentation December 3
+- [x] Moved the sidebar profile card above credits, matched the red badge and adjacent icons at 16px, and added the saved-gender role fallback instead of a phone when no agency exists.
+- [x] Added 10px client-card top spacing, matched Rita's control to the 40px adjacent actions, enlarged digital signature to 58px and the client avatar to 83px, lightened SMS blue, cleaned input/dropdown labels and added the dotted matching-count underline.
+- [x] All 20 focused checks passed and the preview build is clean. Signed-in mobile and desktop checks verified the real authorized client card, measurements, field labels and dotted border without changing records; the sidebar profile/credit order and equal 16px badge/icons were also confirmed. No publishing.
+
 ## Facebook group post one-credit pricing December 3
 - [x] Standardized Facebook group post generation and publishing to 1 credit per post across campaign creation, pricing/wallet displays and server deductions; group publishing has no additional fee and Instagram retains its 2-credit three-draft batch.
 - [x] Added database and pricing regressions; 32 focused checks passed and the preview build is clean. Signed-in mobile checks verified the campaign and wallet pricing, and one real generated draft deducted exactly ₪0.25 = 1 credit with no group-publication charge, post publication or browser errors.

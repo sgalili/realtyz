@@ -32,8 +32,8 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { UserPlus, User, Phone, Mail, MapPin, Home, Wallet, BedDouble, Ruler, Calendar, Percent, Hash, Radio, StickyNote, Landmark, Users } from 'lucide-react';
 
 const PROPERTY_TYPES = propertyTypeOptions.map(t => ({v:t.value,l:t.label}));
@@ -70,14 +70,12 @@ const KIND_MAP: Record<LeadKind, { deal: DealType; tag: string }> = {
   affiliate: { deal: 'sale', tag: 'שותף' },
 };
 
-const cell = 'p-3 rounded-lg bg-slate-100 border border-slate-200 space-y-1.5';
-const lbl = 'text-xs font-bold text-slate-900 flex items-center gap-1.5';
+const cell = 'p-3 rounded-lg bg-slate-100 border border-slate-200';
 const ic = 'h-3.5 w-3.5 text-slate-700';
 const inp = 'h-8 text-sm font-semibold text-slate-900 bg-white';
-const Field = ({ id, icon, label, children, wide }: { id?: string; icon: JSX.Element; label: string; children: ReactNode; wide?: boolean }) => (
+const Field = ({ icon, label, children, wide }: { id?: string; icon: JSX.Element; label: string; children: ReactNode; wide?: boolean }) => (
   <div className={`${cell} ${wide ? 'col-span-2' : ''}`}>
-    <Label htmlFor={id} className={lbl}>{icon}{label}</Label>
-    {children}
+    <InlineLabeledField icon={icon} label={label}>{children}</InlineLabeledField>
   </div>
 );
 
@@ -478,7 +476,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                 )}
                 <Field icon={<Landmark className={ic} />} label="סוג נכס">
                   <Select value={propertyType || undefined} onValueChange={setPropertyType}>
-                    <SelectTrigger className={inp} aria-label="סוג נכס"><SelectValue placeholder="בחירה" /></SelectTrigger>
+                    <SelectTrigger className={inp} aria-label="סוג נכס"><SelectValue placeholder="סוג נכס" /></SelectTrigger>
                     <SelectContent>{PROPERTY_TYPES.map((t) => <SelectItem key={t.v} value={t.v}>{t.l}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>

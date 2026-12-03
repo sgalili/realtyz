@@ -6,6 +6,7 @@ import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings'
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
 import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
+import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { AiResponseToggle } from '@/components/AiResponseToggle';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 function BrokerBuyerDetails({ lead }: { lead:{ id:string;full_name:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> } }) {
@@ -2388,7 +2389,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
             return (
               <>
-                <div className="absolute inset-x-12 top-0 z-20 flex h-12 items-center justify-center" role="toolbar" aria-label="פעולות לקוח">
+                <div className="absolute inset-x-12 top-[10px] z-20 flex h-[58px] items-center justify-center" role="toolbar" aria-label="פעולות לקוח">
                   {(() => {
                     const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
                     const email = (selectedVoter as any).email as string | undefined;
@@ -2420,34 +2421,34 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                         icon: c.brand
                           ? <BrandIcon name={c.brand} className="h-[23px] w-[23px]" />
                           : c.key === 'sms'
-                            ? <SmsIcon className="h-[23px] w-[23px] text-primary/70" />
+                            ? <SmsIcon className="h-[23px] w-[23px] text-primary/50" />
                             : <Mail className="h-[23px] w-[23px]" strokeWidth={1.8} />,
                       }));
                     return (
-                      <div className="flex h-12 min-w-0 items-center justify-center gap-0.5 overflow-x-auto whitespace-nowrap">
+                      <div className="flex h-[58px] min-w-0 items-center justify-center gap-0.5 overflow-x-auto whitespace-nowrap">
                         {channels.map((c) => {
-                          const base = `inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
+                          const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
                           const aria = { 'aria-label': c.label, title: c.label } as const;
                           return <button key={c.key} {...aria} type="button" onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
                         {leadAccess.data?.phone_number && (
-                          <a href={`tel:+${phoneDigits}`} aria-label="חיוג" title="חיוג" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-transparent text-foreground/70 transition-colors hover:bg-muted">
+                          <a href={`tel:+${phoneDigits}`} aria-label="חיוג" title="חיוג" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-foreground/70 transition-colors hover:bg-muted">
                             <PhoneIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
                           </a>
                         )}
                         {listingsEnabled && (
-                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-12 w-12 shrink-0 rounded-md bg-transparent text-foreground/70 hover:bg-muted" />
+                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-[58px] w-[58px] shrink-0 rounded-md bg-transparent text-foreground/70 hover:bg-muted [&_svg]:h-7 [&_svg]:w-7" />
                         )}
-                        <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
+                        <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
-                        <AiResponseToggle module="leads" className="h-12 w-12 shrink-0 rounded-md text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-10 w-10" />
+                        <AiResponseToggle module="leads" className="h-10 w-10 shrink-0 rounded-full text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-8 w-8" />
                       </div>
                     );
                   })()}
                 </div>
                 <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
-                <SheetHeader className="relative pb-2 pt-12">
+                <SheetHeader className="relative pb-2 pt-[68px]">
                   <SheetTitle className="flex flex-col items-center gap-2">
                     {(() => {
                       // Merge column-level social identifiers with the enrichment
@@ -2594,8 +2595,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                       saveLead({ preferences: { ...prefs, ...pref } });
 
                     const SelectCell = ({
-                      icon, label, value, placeholder, options, onChange,
-                    }: { icon: JSX.Element; label: string; value: string; placeholder: string; options: { v: string; l: string }[]; onChange: (v: string) => void }) => {
+                      icon, label, value, options, onChange,
+                    }: { icon: JSX.Element; label: string; value: string; options: { v: string; l: string }[]; onChange: (v: string) => void }) => {
                       // If AI/DB value is not in the preset list, inject it at top so the
                       // dropdown actually shows the selected value instead of going blank.
                       // The injected label uses the global Hebrew dictionaries so legacy
@@ -2606,16 +2607,17 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                         ? options
                         : [{ v: value, l: dictLabel }, ...options];
                       return (
-                        <div className="p-3 rounded-lg bg-slate-100 border border-slate-200 space-y-1.5">
-                          <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">{icon}{label}</p>
-                          <Select value={value || undefined} onValueChange={onChange}>
-                            <SelectTrigger className="h-8 text-sm font-semibold text-slate-900 bg-white">
-                              <SelectValue placeholder={placeholder} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {mergedOptions.map((o) => <SelectItem key={o.v} value={o.v}>{o.l}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
+                        <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
+                          <InlineLabeledField icon={icon} label={label}>
+                            <Select value={value || undefined} onValueChange={onChange}>
+                              <SelectTrigger aria-label={label} className="h-8 text-sm font-semibold text-slate-900 bg-white">
+                                <SelectValue placeholder={label} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {mergedOptions.map((o) => <SelectItem key={o.v} value={o.v}>{o.l}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </InlineLabeledField>
                         </div>
                       );
                     };
@@ -2629,24 +2631,25 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                     const isSeeker = leadKind === 'buyer' || leadKind === 'renter';
                     // Manual numeric inputs (no ranges); saved into preferences.
                     const NumberCell = ({ icon, label, field, suffix }: { icon: JSX.Element; label: string; field: string; suffix?: string }) => (
-                      <div className="p-3 rounded-lg bg-slate-100 border border-slate-200 space-y-1.5">
-                        <label htmlFor={`lead-${selectedVoter.id}-${field}`} className="text-xs font-bold text-slate-900 flex items-center gap-1.5">{icon}{label}{suffix ? <span className="text-slate-500 font-normal">{suffix}</span> : null}</label>
-                        <Input
-                          key={`${selectedVoter.id}:${field}:${prefs[field] ?? ''}`}
-                          id={`lead-${selectedVoter.id}-${field}`}
-                          type="text"
-                          inputMode="decimal"
-                          dir="ltr"
-                          className="h-8 text-sm font-semibold text-slate-900 bg-white text-right"
-                          defaultValue={prefs[field] != null && prefs[field] !== '' ? Number(prefs[field]).toLocaleString('en-US') : ''}
-                          onBlur={(e) => {
-                            const raw = e.currentTarget.value.replace(/[^\d.]/g, '');
-                            const next = raw === '' ? null : Number(raw);
-                            if (next !== null && !Number.isFinite(next)) return;
-                            if ((prefs[field] ?? null) === next) return;
-                            savePref({ [field]: next, ...(field === 'budget_max' ? { budget_range: null } : {}) });
-                          }}
-                        />
+                      <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
+                        <InlineLabeledField icon={icon} label={`${label}${suffix ? ` (${suffix})` : ''}`}>
+                          <Input
+                            key={`${selectedVoter.id}:${field}:${prefs[field] ?? ''}`}
+                            id={`lead-${selectedVoter.id}-${field}`}
+                            type="text"
+                            inputMode="decimal"
+                            dir="ltr"
+                            className="h-8 text-sm font-semibold text-slate-900 bg-white text-right"
+                            defaultValue={prefs[field] != null && prefs[field] !== '' ? Number(prefs[field]).toLocaleString('en-US') : ''}
+                            onBlur={(e) => {
+                              const raw = e.currentTarget.value.replace(/[^\d.]/g, '');
+                              const next = raw === '' ? null : Number(raw);
+                              if (next !== null && !Number.isFinite(next)) return;
+                              if ((prefs[field] ?? null) === next) return;
+                              savePref({ [field]: next, ...(field === 'budget_max' ? { budget_range: null } : {}) });
+                            }}
+                          />
+                        </InlineLabeledField>
                       </div>
                     );
                     const typeFields: Record<string, Array<{ field: string; label: string; suffix?: string }>> = {
@@ -2662,14 +2665,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                         <div className="grid grid-cols-2 gap-3">
                           {/* Contact type now lives next to the gender field in the details panel; deal type removed. */}
 
-                          <SelectCell icon={<Radio className="h-3.5 w-3.5 text-slate-700" />} label="ערוץ הגעה" value={source} placeholder="בחר ערוץ" options={sourceOpts} onChange={(v) => savePref({ source: v, lead_source: v })} />
-                          <SelectCell icon={<Target className="h-3.5 w-3.5 text-slate-700" />} label="סטטוס לקוח" value={displayedStage} placeholder="בחר סטטוס" options={stageOpts} onChange={(v) => saveLead({ lead_stage: v })} />
+                          <SelectCell icon={<Radio className="h-3.5 w-3.5 text-slate-700" />} label="ערוץ הגעה" value={source} options={sourceOpts} onChange={(v) => savePref({ source: v, lead_source: v })} />
+                          <SelectCell icon={<Target className="h-3.5 w-3.5 text-slate-700" />} label="סטטוס לקוח" value={displayedStage} options={stageOpts} onChange={(v) => saveLead({ lead_stage: v })} />
                           {/* Buyer/renter search preferences are irrelevant to brokers and owners. */}
                           {(typeFields[leadKind] ?? []).map((f) => <NumberCell key={f.field} icon={<Wallet className="h-3.5 w-3.5 text-slate-700" />} label={f.label} field={f.field} {...(f.suffix ? { suffix: f.suffix } : {})} />)}
                           {isSeeker && (
                             <>
                               {!(leadKind === 'buyer' && brokersOnlyMode) && <NumberCell icon={<Wallet className="h-3.5 w-3.5 text-slate-700" />} label={leadKind === 'renter' || isRental ? 'שכר דירה מקסימלי' : 'תקציב מבוקש'} field="budget_max" suffix="₪" />}
-                              <SelectCell icon={<Compass className="h-3.5 w-3.5 text-slate-700" />} label="אזור ביקוש מועדף" value={area} placeholder="בחר אזור" options={areaOpts.map((c) => ({ v: c, l: c }))} onChange={(v) => saveLead({ neighborhood: v })} />
+                              <SelectCell icon={<Compass className="h-3.5 w-3.5 text-slate-700" />} label="אזור ביקוש מועדף" value={area} options={areaOpts.map((c) => ({ v: c, l: c }))} onChange={(v) => saveLead({ neighborhood: v })} />
                             </>
                           )}
                          </div>

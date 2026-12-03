@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountIdentity, isAffiliateOnlyAccount } from './accountMode';
+import { accountIdentity, genderedAccountRole, isAffiliateOnlyAccount } from './accountMode';
 import type { AppRole } from '@/hooks/useUserRole';
 import { readAppMode, writeAppMode } from '@/hooks/useAppMode';
 
@@ -27,6 +27,13 @@ describe('universal account identity', () => {
     expect(isAffiliateOnlyAccount(['affiliate'])).toBe(true);
     expect(isAffiliateOnlyAccount(['user', 'affiliate'])).toBe(true);
     expect(accountIdentity([] as AppRole[]).canSwitch).toBe(false);
+  });
+  it('uses the saved gender for the configured role and defaults unknown gender to masculine', () => {
+    expect(genderedAccountRole('מתווך', 'female')).toBe('מתווכת');
+    expect(genderedAccountRole('יזם', 'female')).toBe('יזמית');
+    expect(genderedAccountRole('קבלן', 'female')).toBe('קבלנית');
+    expect(genderedAccountRole('מתווך', null)).toBe('מתווך');
+    expect(genderedAccountRole('חברת שיווק', 'female')).toBe('חברת שיווק');
   });
   it('keeps an unclassified user private until a primary type is chosen', () => {
     expect(accountIdentity(['user'])).toEqual({ label: 'פרטי', home: '/public-listings', canSwitch: true });

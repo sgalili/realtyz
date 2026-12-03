@@ -100,7 +100,7 @@ export function SidebarWalletIndicator() {
             aria-label={`לידים שהתקבלו: ${incoming}`}
             title="לידים שהתקבלו"
           >
-            <span aria-label="מספר לידים שהתקבלו" className="flex h-6 min-w-6 items-center justify-center rounded-full bg-destructive px-1.5 text-[10px] font-bold leading-none text-destructive-foreground">
+            <span aria-label="מספר לידים שהתקבלו" className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-destructive p-0 text-[10px] font-bold leading-none text-destructive-foreground">
               {incoming > 99 ? '99+' : incoming}
             </span>
           </Button>

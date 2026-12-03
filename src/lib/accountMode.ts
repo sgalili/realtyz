@@ -15,3 +15,15 @@ export function accountIdentity(roles: AppRole[], primaryType?: string | null) {
 export function isAffiliateOnlyAccount(roles: AppRole[]) {
   return roles.includes('affiliate') && !accountIdentity(roles).canSwitch;
 }
+
+/** The account owner's configured role, inflected only from their saved gender. */
+export function genderedAccountRole(label: string, gender: 'male' | 'female' | null) {
+  if (gender !== 'female') return label;
+  return ({
+    'מתווך': 'מתווכת',
+    'יזם': 'יזמית',
+    'קבלן': 'קבלנית',
+    'שותף': 'שותפה',
+    'מפרסם': 'מפרסמת',
+  } as Record<string, string>)[label] ?? label;
+}
