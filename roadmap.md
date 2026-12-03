@@ -1,5 +1,10 @@
 # Roadmap
 
+## Complete saved-profile invitation phone lookup and publish December 3
+- [x] Shared invitation lookup includes account-bound saved WhatsApp/phone rows and login-number fallbacks; import-card, manual-office and batch gates accept a valid saved profile phone without identity writes.
+- [x] Signed-in existing-account confirmation shows Ben's 052-7312731 with an enabled reset/send action; cancelled without sending. Live endpoint returns the same eligible destination and database readback retains nine properties. Full Settings → Profile rendering stalled on page-data loading; actual sends and delivery were not exercised.
+- [x] All 132 focused regressions and preview build pass; refreshed basic security checks report no findings. Changes are ready for the explicitly requested publication.
+
 ## Saved profile phone for WhatsApp invitations December 3
 - [x] Eligibility and sending prefer personal WhatsApp, then valid own profile phone; unrelated office contacts and ambiguous/shared numbers remain excluded, with Auth/profile identity unchanged.
 - [x] Before dispatch, bind the fallback to the existing invitation contact without replacing a concurrently saved personal number; consent, voice, link and OTP reuse the account.

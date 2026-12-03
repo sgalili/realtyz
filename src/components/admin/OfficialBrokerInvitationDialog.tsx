@@ -31,7 +31,7 @@ function useBrokerWhatsAppEligibility(brokerId: string, enabled = true) {
     staleTime: 0,
     queryFn: async () => {
       const data = await invoke({ action: 'whatsapp_eligibility', broker_id: brokerId });
-      return { hasSavedWhatsApp: data?.eligible === true, canSend: data?.can_send === true, reason: String(data?.reason ?? '') };
+      return { hasSavedWhatsApp: data?.eligible === true, canSend: data?.can_send === true, reason: String(data?.reason ?? ''), phone: typeof data?.recipient_phone === 'string' ? data.recipient_phone : null };
     },
   });
 }
@@ -94,7 +94,8 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
       <div className="flex justify-between items-center gap-2"><span role="status" className="text-sm text-muted-foreground">{state.isPending || (state.isFetching && !status) ? 'בודק אישור Meta…' : state.isError && !status ? 'בדיקת Meta נכשלה' : <span className={status === 'APPROVED' ? 'font-medium text-success' : status === 'REJECTED' || status === 'DISABLED' ? 'font-medium text-destructive' : 'text-muted-foreground'}>{labels[status] || status}{state.isFetching ? ' · מרענן…' : ''}</span>}</span><Button size="icon" variant="ghost" aria-label="רענון אישור Meta" disabled={!!validation || mutation.isPending} onClick={() => { forceRefresh.current = true; void state.refetch({ cancelRefetch: true }); }}><RefreshCw className={`h-4 w-4 ${state.isFetching ? 'animate-spin' : ''}`} /></Button></div>
       <p role="note" className="text-sm font-medium">עלות שליחה לנמען חדש ללא היסטוריה: {waPrice ? `${agorotToCredits(waPrice.price_agorot).toLocaleString('he-IL')} קרדיטים להודעה` : pricing.isLoading ? 'טוען…' : 'לא הוגדרה'}</p>
       {state.error && !state.isFetching && <p role="alert" className="break-words text-sm text-destructive">{state.error.message}</p>}
-      {!whatsappEligibility.isLoading && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">חסר מספר נייד תקין להזמנה. יש לשמור מספר וואטסאפ אישי או מספר נייד בפרופיל המתווך.</p>}
+      {whatsappEligibility.isSuccess && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">{whatsappEligibility.data.reason || 'חסר מספר נייד תקין להזמנה. יש לשמור מספר וואטסאפ אישי או מספר נייד בפרופיל המתווך.'}</p>}
+      {whatsappEligibility.isError && <p role="alert" className="text-sm text-destructive">לא ניתן לבדוק את מספר ההזמנה כרגע. נסו לרענן; הפרטים השמורים לא שונו.</p>}
       {hasSavedWhatsApp && !canSend && <p role="status" className="text-sm text-muted-foreground">{state.data?.reason || whatsappEligibility.data?.reason || 'בודק זכאות להזמנה ראשונה…'}</p>}
       {attachmentId === undefined && <InvitationAttachmentPicker compact value={ownAttachment} onChange={setOwnAttachment} recipientRole="broker" />}
       {feedback && <p role="status" className="break-words text-sm">{feedback}</p>}
@@ -112,7 +113,7 @@ export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerCl
   const inFlight = useRef(false);
   const restart = useServerFn(restartBrokerInvitation);
   const qc = useQueryClient();
-  const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id, !restartOnOpen);
+  const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id, !restartOnOpen || open);
   const hasSavedWhatsApp = whatsappEligibility.data?.hasSavedWhatsApp === true;
 
   const restartAndSend = async () => {
@@ -150,6 +151,7 @@ export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerCl
     <Dialog open={open} onOpenChange={value => { if (busy && !value) return; setOpen(value); if (!value && sent) void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); }}><DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
       <DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{broker.full_name || 'מתווך'}</DialogTitle><DialogDescription className="sr-only">איפוס ושליחה מיידית בתבנית Meta מאושרת</DialogDescription></DialogHeader>
       {open && (restartOnOpen ? <div className="space-y-4">
+        {whatsappEligibility.data?.phone && <p className="text-base">ההזמנה תישלח ל־<span dir="ltr" className="font-semibold">{formatPhoneDisplay(whatsappEligibility.data.phone)}</span></p>}
         <p className="text-base leading-7">מסלול ההזמנה יתחיל מחדש ותבנית ההסכמה הראשונה תישלח מיד. התשובות, ההקלטה, שיחת ההדגמה והודעות ההמשך יתחילו מחדש, וקישור ההזמנה הקודם יוחלף.</p>
         <p className="text-sm text-muted-foreground">החשבון, הנכסים, הפרטים המאומתים והיסטוריית השיחות יישמרו. הקלטה ושיחה יישלחו רק לאחר אישור חדש מהנמען.</p>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

@@ -7,6 +7,7 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { shortInvitationLink, pendingFirstInvitation, publicSiteOrigin } from '../_shared/importInvitationPolicy.ts';
 import { readAllRows } from '../_shared/readAllRows.ts';
 import { scannerGreen } from '../_shared/brokerScannerRuntime.ts';
+import { brokerInvitationPhone } from '../_shared/brokerInvitationTemplate.ts';
 
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list'), scope: z.enum(['pending','sent']).optional() }),
@@ -245,9 +246,14 @@ Deno.serve(async req => {
     const drafts = new Map(((inv ?? []) as any[]).map(r => [r.user_id, Number(r.drafts ?? 0)]));
     let ok = (onb ?? []).filter(r => !r.first_invitation_at && !r.email_invited_at && !(r as any).invitation_message_id && !r.first_login_at && !taken.has(r.user_id));
     if (input.channel === 'whatsapp') {
-      const { data: wa, error: we } = await admin.from('broker_whatsapp_contacts').select('broker_id,whatsapp_phone').in('broker_id', ok.map(r => r.user_id));
-      if (we) return json({ error: 'בדיקת מספרי WhatsApp נכשלה' }, 503);
-      const has = new Set((wa ?? []).filter(r => normalizePhone(String(r.whatsapp_phone ?? '').replace(/^972/, '0'))).map(r => r.broker_id));
+      const targetIds = ok.map(r => r.user_id);
+      const [{ data: wa, error: we }, { data: profiles, error: pe }] = targetIds.length ? await Promise.all([
+        admin.from('broker_whatsapp_contacts').select('broker_id,whatsapp_phone').in('broker_id', targetIds),
+        admin.from('profiles').select('id,phone').in('id', targetIds),
+      ]) : [{ data: [], error: null }, { data: [], error: null }];
+      if (we || pe) return json({ error: 'בדיקת מספרי WhatsApp נכשלה' }, 503);
+      const personal = new Map((wa ?? []).map(r => [r.broker_id, r.whatsapp_phone]));
+      const has = new Set((profiles ?? []).filter(p => brokerInvitationPhone(personal.get(p.id) ?? null, p.phone) !== null).map(p => p.id));
       ok = ok.filter(r => (drafts.get(r.user_id) ?? 0) > 1 && has.has(r.user_id));
     } else {
       const { data: pr, error: pe } = ok.length ? await admin.from('profiles').select('id,email').in('id', ok.map(r => r.user_id)) : { data: [], error: null };

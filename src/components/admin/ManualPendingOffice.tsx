@@ -11,6 +11,7 @@ import { manualPendingOfficeSchema } from '@/lib/manualPendingOfficeSchema';
 import type { ContactBroker } from './BrokerContactQueueCard';
 import { OfficialBrokerInvitationPanel } from './OfficialBrokerInvitationDialog';
 import { INITIAL_BROKER_IMPORT_CAP, startTargetBrokerImport } from '@/lib/brokerTargetImport';
+import { brokerInvitationPhone } from '../../../supabase/functions/_shared/brokerInvitationTemplate';
 
 const emptyDraft = { office: '', name: '', city: '', license: '', phone: '', whatsapp: '', email: '', gender: 'male' as 'male' | 'female' };
 
@@ -21,6 +22,7 @@ export function ManualPendingOffice() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [inviteAfterSave, setInviteAfterSave] = useState(false);
   const [invitee, setInvitee] = useState<{ id: string; full_name: string } | null>(null);
+  const invitationPhone = brokerInvitationPhone(draft.whatsapp, draft.phone);
   const qc = useQueryClient();
   const add = useServerFn(addManualPendingOffice);
   const save = useMutation({ mutationFn: () => add({ data: { ...draft, requestId } }), onSuccess: result => {
@@ -49,7 +51,7 @@ export function ManualPendingOffice() {
           {([['phone', 'מספר טלפון', 'tel'], ['whatsapp', 'מספר וואטסאפ', 'tel'], ['email', 'כתובת אימייל', 'email']] as const).map(([key, label, type]) => <label key={key} className="block space-y-1 text-base"><span>{label}</span><Input aria-label={label} dir="ltr" type={type} maxLength={type === 'tel' ? 30 : 254} value={draft[key]} onChange={event => setDraft(previous => ({ ...previous, [key]: event.target.value }))} /></label>)}
           <label className="block space-y-1 text-base"><span>קישור לעמוד המשרד ביד2 (לא חובה)</span><Input aria-label="קישור לעמוד המשרד ביד2" dir="ltr" type="url" maxLength={500} placeholder="https://www.yad2.co.il/realestate/agency/..." value={sourceUrl} onChange={event => setSourceUrl(event.target.value)} /><span className="block text-sm text-muted-foreground">אחרי השמירה יובאו עד {INITIAL_BROKER_IMPORT_CAP} נכסים לפי הרישיון או הקישור.</span></label>
           <fieldset className="space-y-2"><legend className="text-base">זכר / נקבה</legend><div role="radiogroup" aria-label="זכר / נקבה" className="flex gap-2">{([['male', 'זכר'], ['female', 'נקבה']] as const).map(([gender, label]) => <Button key={gender} type="button" role="radio" aria-checked={draft.gender === gender} variant={draft.gender === gender ? 'default' : 'outline'} onClick={() => setDraft(previous => ({ ...previous, gender }))}>{label}</Button>)}</div></fieldset>
-          <DialogFooter className="flex-row justify-between sm:justify-between"><Button type="button" variant="outline" disabled={save.isPending} onClick={() => setOpen(false)}>ביטול</Button><div className="flex gap-2"><Button type="submit" data-invite="1" variant="secondary" disabled={save.isPending || draft.office.trim().length < 2 || !draft.whatsapp.trim()} title={draft.whatsapp.trim() ? 'שמירה ושליחת הזמנה ב־WhatsApp' : 'יש להזין מספר וואטסאפ כדי לשלוח הזמנה'}>שלח הזמנה</Button><Button type="submit" disabled={save.isPending || draft.office.trim().length < 2}>{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}הוספה</Button></div></DialogFooter>
+          <DialogFooter className="flex-row justify-between sm:justify-between"><Button type="button" variant="outline" disabled={save.isPending} onClick={() => setOpen(false)}>ביטול</Button><div className="flex gap-2"><Button type="submit" data-invite="1" variant="secondary" disabled={save.isPending || draft.office.trim().length < 2 || !invitationPhone} title={invitationPhone ? 'שמירה ושליחת הזמנה ב־WhatsApp' : 'יש להזין מספר וואטסאפ או נייד תקין כדי לשלוח הזמנה'}>שלח הזמנה</Button><Button type="submit" disabled={save.isPending || draft.office.trim().length < 2}>{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}הוספה</Button></div></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

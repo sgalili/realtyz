@@ -13,6 +13,7 @@ import { BrokerNumberEditor } from './BrokerNumberEditor';
 import { BrokerScannerInquiry } from './BrokerScannerInquiry';
 import { scannerCall, type ScannerStatus } from './BrokerScannerPanel';
 import { discoveryInProgress } from '@/lib/adminImportPresentation';
+import { brokerInvitationPhone } from '../../../supabase/functions/_shared/brokerInvitationTemplate';
 
 type Job = { id: string; status: string; last_error: string | null; attempts: number };
 const activeStates = ['pending', 'running', 'retry'];
@@ -23,7 +24,7 @@ async function invoke(body: Record<string, unknown>): Promise<{ job: Job | null;
 }
 
 /** Admin-only contact source: never mount on a public or peer broker profile. */
-export function BrokerWhatsAppContact({ brokerId, name, phone, statusSlot, sendLocked }: { brokerId: string; name: string; phone?: string | null; statusSlot?: HTMLElement | null; sendLocked?: string }) {
+export function BrokerWhatsAppContact({ brokerId, name, phone, profilePhone, statusSlot, sendLocked }: { brokerId: string; name: string; phone?: string | null; profilePhone?: string | null; statusSlot?: HTMLElement | null; sendLocked?: string }) {
   const qc = useQueryClient();
   const [tracking, setTracking] = useState(() => activeStates.includes(qc.getQueryData<{job:Job|null}>(['broker-whatsapp-job',brokerId])?.job?.status??''));
   const starting = useRef(false);
@@ -36,6 +37,7 @@ export function BrokerWhatsAppContact({ brokerId, name, phone, statusSlot, sendL
   const scanner = useQuery<ScannerStatus>({ queryKey: ['broker-wa-scanner-job', brokerId], enabled: false, queryFn: () => scannerCall({ action: 'status', broker_id: brokerId }) });
   // Read the persisted contact even when completion happened while this card was unmounted.
   const savedPhone = status.data?.contact !== undefined ? status.data.contact?.whatsapp_phone : phone;
+  const recipientPhone = brokerInvitationPhone(savedPhone ?? null, profilePhone ?? null);
   const enqueue = useMutation({ mutationFn: (target: string) => invoke({ action: 'enqueue', broker_id: target }),
     onSuccess: (data, target) => { if(currentBroker.current!==target)return; qc.setQueryData<{ job: Job | null; contact?: { whatsapp_phone: string } | null }>(['broker-whatsapp-job', target], previous => ({ ...previous, ...data })); setTracking(true); },
     onError: (e: Error, target) => { if(currentBroker.current!==target)return; starting.current=false;setTracking(false);toast.error(e.message); } });
@@ -58,12 +60,12 @@ export function BrokerWhatsAppContact({ brokerId, name, phone, statusSlot, sendL
   const busy = enqueue.isPending || discoveryInProgress(job?.status, scanner.data?.job?.status) || (tracking && status.isLoading);
   return <span className="inline-flex min-w-0 max-w-full items-center gap-0">
     {(!busy || savedPhone) && <BrokerNumberEditor brokerId={brokerId} name={name} phone={savedPhone} kind="whatsapp" />}
-    {savedPhone && <>
-      <Button variant="ghost" size="icon" className="-ms-1 h-8 w-7 shrink-0 text-lead-whatsapp" aria-label={`WhatsApp רשמי אל ${name}`} title={`שליחה רשמית אל ${formatPhoneDisplay(savedPhone)}`} onClick={() => { if (sendLocked) { toast.info(sendLocked); return; } setSendOpen(true); }}><WhatsAppIcon className="h-4 w-4" /></Button>
+    {recipientPhone && <>
+      <Button variant="ghost" size="icon" className="-ms-1 h-8 w-7 shrink-0 text-lead-whatsapp" aria-label={`WhatsApp רשמי אל ${name}`} title={`שליחה רשמית אל ${formatPhoneDisplay(recipientPhone)}`} onClick={() => { if (sendLocked) { toast.info(sendLocked); return; } setSendOpen(true); }}><WhatsAppIcon className="h-4 w-4" /></Button>
     </>}
-    {!savedPhone && !busy && <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-lead-whatsapp" aria-label={`גילוי WhatsApp של ${name}`} title="גילוי WhatsApp במודעת יד2" onClick={() => { if(starting.current||busy)return;starting.current=true;enqueue.mutate(brokerId); }}><Search className="h-4 w-4" /></Button>}
-    <BrokerScannerInquiry brokerId={brokerId} name={name} hasWhatsApp={!!savedPhone} lookupStatus={busy ? job?.status ?? 'pending' : undefined} lookupError={job?.last_error} statusSlot={statusSlot} />
-    <Dialog open={sendOpen} onOpenChange={setSendOpen}><DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto text-right"><DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{name}</DialogTitle><DialogDescription>מספר וואטסאפ: <span dir="ltr">{savedPhone ? formatPhoneDisplay(savedPhone) : ''}</span></DialogDescription></DialogHeader>
+    {!recipientPhone && !busy && <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-lead-whatsapp" aria-label={`גילוי WhatsApp של ${name}`} title="גילוי WhatsApp במודעת יד2" onClick={() => { if(starting.current||busy)return;starting.current=true;enqueue.mutate(brokerId); }}><Search className="h-4 w-4" /></Button>}
+    <BrokerScannerInquiry brokerId={brokerId} name={name} hasWhatsApp={!!recipientPhone} lookupStatus={busy ? job?.status ?? 'pending' : undefined} lookupError={job?.last_error} statusSlot={statusSlot} />
+    <Dialog open={sendOpen} onOpenChange={setSendOpen}><DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto text-right"><DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{name}</DialogTitle><DialogDescription>מספר וואטסאפ: <span dir="ltr">{recipientPhone ? formatPhoneDisplay(recipientPhone) : ''}</span></DialogDescription></DialogHeader>
       {sendOpen && <OfficialBrokerInvitationPanel broker={{ id: brokerId, full_name: name }} useDiscoveredWhatsApp onClose={() => setSendOpen(false)} />}
     </DialogContent></Dialog>
   </span>;

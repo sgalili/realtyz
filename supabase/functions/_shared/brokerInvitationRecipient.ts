@@ -1,10 +1,31 @@
 import { brokerInvitationPhone } from './brokerInvitationTemplate.ts';
 
+const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const phoneValue = (value: unknown) => typeof value === 'string' ? value : null;
+const rowPhones = (value: unknown) => Array.isArray(value) ? value.map(row => phoneValue(typeof row === 'string' ? row : record(row)['value'])) : [];
+
+/** Read only confirmed server-owned rows from the exact target account, never browser drafts or office contacts. */
+export function savedBrokerProfilePhone(brokerId: string, profilePhone: string | null, savedAccount?: unknown) {
+  const account = record(savedAccount);
+  const owned = account['id'] === brokerId;
+  const metadata = owned ? record(account['user_metadata']) : {};
+  const contacts = record(metadata['profile_contacts']);
+  const candidates = [
+    ...rowPhones(contacts['whatsapps']), profilePhone, ...rowPhones(contacts['phones']),
+    ...(owned ? [phoneValue(account['phone'])] : []), phoneValue(metadata['phone_number']), phoneValue(metadata['phone']),
+  ];
+  for (const candidate of candidates) {
+    const phone = brokerInvitationPhone(null, candidate);
+    if (phone) return phone;
+  }
+  return null;
+}
+
 /** Caller authorization belongs to the invitation endpoint; all target reads use the exact account ID. */
-export async function readBrokerInvitationRecipient(admin: any, brokerId: string, profilePhone: string | null) {
+export async function readBrokerInvitationRecipient(admin: any, brokerId: string, profilePhone: string | null, savedAccount?: unknown) {
   const { data: contact, error } = await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', brokerId).eq('workspace_owner_id', brokerId).maybeSingle();
   if (error) throw new Error('בדיקת מספר WhatsApp השמור נכשלה');
-  const phone = brokerInvitationPhone(contact?.whatsapp_phone ?? null, profilePhone);
+  const phone = brokerInvitationPhone(contact?.whatsapp_phone ?? null, savedBrokerProfilePhone(brokerId, profilePhone, savedAccount));
   if (!phone) return { phone: null, usesProfilePhone: false };
   const [{ data: shared, error: sharedError }, { count, error: countError }] = await Promise.all([
     admin.from('broker_whatsapp_shared_numbers').select('whatsapp_phone').eq('whatsapp_phone', phone).maybeSingle(),

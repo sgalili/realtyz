@@ -78,7 +78,7 @@ export function BrokerInviteBatchMenu() {
     </DropdownMenuContent></DropdownMenu>
     <Dialog open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
-        <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp שאותר.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
+        <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
       <p className="text-base">זמינים כעת: <b>{eligible.length}</b></p>
       <label className="flex items-center gap-2 text-base">כמה לכלול במחסנית<Input type="number" min={1} max={Math.max(1, eligible.length)} className="h-10 w-24" value={count} onChange={e => setCount(Number(e.target.value) || 1)} /></label>
       <label className="flex items-start gap-2 text-base"><Checkbox checked={confirmed} onCheckedChange={v => setConfirmed(v === true)} className="mt-1" />אני מאשר/ת שליחת הזמנה ראשונה {channel === 'whatsapp' ? 'מהמספר הרשמי בתבנית המאושרת' : 'במייל'} לנמענים שייבחרו</label>

@@ -35,6 +35,15 @@ it('shows only discovery, never the invitation button, without a saved WhatsApp'
   expect(screen.getByRole('button', { name: 'גילוי WhatsApp של Broker' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'WhatsApp רשמי אל Broker' })).toBeNull();
 });
+it('opens the official invitation using Ben’s profile number even when the saved separate contact is null', async () => {
+  state.invoke.mockResolvedValue({ data: { job: null, contact: null }, error: null });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BrokerWhatsAppContact brokerId="broker-id" name="בן לגזיאל" phone={null} profilePhone="052-7312731" /></QueryClientProvider>);
+  const invite = await screen.findByRole('button', { name: 'WhatsApp רשמי אל בן לגזיאל' });
+  await waitFor(() => expect(state.invoke).toHaveBeenCalled());
+  fireEvent.click(invite);
+  expect(screen.getByTestId('official-recipient')).toHaveTextContent('true');
+  expect(state.invoke.mock.calls.some(([, args]) => args.body.action === 'enqueue' || args.body.action === 'send')).toBe(false);
+});
 it('blocks another job while discovery is running', async () => {
   setup('running');
   await screen.findByRole('button', { name: 'פרטי גילוי וואטסאפ של Broker' });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readBrokerInvitationRecipient, bindBrokerInvitationProfilePhone } from '../../supabase/functions/_shared/brokerInvitationRecipient';
+import { readBrokerInvitationRecipient, bindBrokerInvitationProfilePhone, savedBrokerProfilePhone } from '../../supabase/functions/_shared/brokerInvitationRecipient';
 import { requireInvitedBrokerPhone } from '../../supabase/functions/_shared/brokerInvitationAuth';
 
 const brokerId = '00000000-0000-4000-8000-000000000001';
@@ -31,6 +31,28 @@ function fixture(personal: string | null = null) {
 }
 
 describe('account-bound invitation phone fallback', () => {
+  it('uses saved WhatsApp rows displayed on the target profile ahead of its generic phone', async () => {
+    const { admin } = fixture();
+    const account = { id: brokerId, user_metadata: { profile_contacts: { whatsapps: [{ value: '052-7312731' }] } } };
+    expect(await readBrokerInvitationRecipient(admin, brokerId, '0502222222', account)).toEqual({ phone: '972527312731', usesProfilePhone: true });
+  });
+  it('uses a saved profile phone row when the main phone and WhatsApp rows are empty', () => {
+    expect(savedBrokerProfilePhone(brokerId, null, { id: brokerId, user_metadata: { profile_contacts: { phones: [{ value: '052-7312731' }] } } })).toBe('972527312731');
+  });
+  it('checks remaining rows after malformed or empty WhatsApp values', () => {
+    expect(savedBrokerProfilePhone(brokerId, null, { id: brokerId, user_metadata: { profile_contacts: { whatsapps: [null, { value: 12 }, 'bad', '052-7312731'] } } })).toBe('972527312731');
+  });
+  it.each(['phone', 'phone_number'])('checks saved account metadata %s if contact rows are absent', key => {
+    expect(savedBrokerProfilePhone(brokerId, null, { id: brokerId, user_metadata: { [key]: '052-7312731' } })).toBe('972527312731');
+  });
+  it('checks the saved account phone without changing it', () => {
+    const account = { id: brokerId, phone: '972527312731' };
+    expect(savedBrokerProfilePhone(brokerId, null, account)).toBe('972527312731');
+    expect(account.phone).toBe('972527312731');
+  });
+  it('never uses another account’s metadata or login phone', () => {
+    expect(savedBrokerProfilePhone(brokerId, null, { id: 'other', phone: '052-7312731', user_metadata: { profile_contacts: { whatsapps: ['052-7312731'] } } })).toBeNull();
+  });
   it('finds Ben’s 052-7312731 profile number without writing during eligibility', async () => {
     const { admin, state } = fixture();
     expect(await readBrokerInvitationRecipient(admin, brokerId, '052-7312731')).toEqual({ phone: '972527312731', usesProfilePhone: true });

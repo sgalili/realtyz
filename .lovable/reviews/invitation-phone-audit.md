@@ -1,0 +1,22 @@
+# Invitation phone rule audit
+
+## Rule
+A valid mobile saved on the broker's own profile must permit a WhatsApp invitation without requiring a separately discovered personal WhatsApp. Existing account identity, properties, verified fields, history, opt-outs, and uncertain-send protections stay unchanged.
+
+## Checked code paths
+- **Settings → Profile:** `Profile.tsx` confirms displayed WhatsApp/phone rows into `profiles.phone` and, for the owner, Auth profile contact metadata. `ProfileReinvitationActions` uses account-scoped reads and opens `AccountReinvitationActions`. The confirmation now displays the server-resolved destination.
+- **User Management:** `SuperAdminUsersTable` opens the same reset action for the exact listed account. The copy-only `BrokerInvitationDialog` sends nothing and has no recipient-phone restriction.
+- **Existing-account directory in Import:** `ExistingAccountsDirectory` uses the same exact-ID invitation action and workspace switch. No separate phone eligibility rule.
+- **Imported broker cards / send history:** `BrokerContactQueueCard` and `BrokerWhatsAppContact` previously showed an invitation only for a separate contact. They now also allow the valid displayed profile phone, without overwriting a separate contact.
+- **New manual office:** `ManualPendingOffice` previously required the separate WhatsApp field for its save-and-invite action. It now accepts a valid mobile in either field; form saving and explicit confirmation remain separate from sending.
+- **Outreach panel:** `BrokerOutreachPanel` opens `OfficialBrokerInvitationPanel`, so it receives the same complete server lookup. Existing recorded consent and publication-independent settings remain untouched.
+- **Batch selection / queue insertion:** `BrokerInviteBatchMenu`, `brokerInviteQueue`, and `admin-broker-contact` previously excluded a saved profile phone. They now accept a valid personal WhatsApp or profile phone while retaining property-count, first-invitation, prior-login and duplicate-queue rules. The queue runner uses the same official sender, which resolves all saved account contact fields again.
+- **Official invitation eligibility and dispatch:** `admin-broker-invitation` and `brokerInvitationRecipient` share saved personal contact → account-bound saved WhatsApp rows → profile phone → saved phone rows → saved account phone/phone metadata lookup. Only validated mobile values are used. Failed lookups no longer produce a false missing-number warning.
+- **Reset database functions:** `restart_broker_invitation` (including the missing-onboarding-row and history-preservation migrations) does not require a saved personal number. It retains existing identity, inventory and history. No data or schema changes were made here.
+- **Opening/reply functions:** `restart_broker_invitation_on_opening` and `prepare_invited_broker_reply` continue to require a unique invitation contact; dispatch binds the newly resolved profile fallback there first. This preserves the existing account and avoids ambiguous inbound attribution.
+- **Voice/link/call continuation:** Existing consent and durable ordered-send code reads the same bound contact. Nothing now sends audio, login links, or calls before their respective consent.
+- **Invitation OTP:** `brokerInvitationAuth` requires the bound contact and consumed OTP, then opens the exact existing account without changing its login phone. Fallback binding satisfies this requirement without weakening it.
+- **Email and discovery:** Email invitations do not gate on a personal WhatsApp number; scanner discovery is a separate source-evidence process and is not an invitation-phone fallback. Their consent, provider and account rules were read and left unchanged.
+
+## Validation boundaries
+All 132 focused tests pass for contact priority, malformed values, target-account ownership, profile fallback, shared-number exclusion, no identity writes, nine-property preservation, and consent/OTP sequencing. Signed-in live eligibility returns Ben's exact 972527312731 destination; the real existing-account confirmation visibly shows 052-7312731 and an enabled reset/send action, then was cancelled. Full Settings → Profile rendering stalled on existing page-data loading. No outbound message or recipient delivery test was performed. Database readback confirms all nine properties remain. Previously sent and settled rows remain unchanged. The preview build and refreshed basic security checks pass; deep security analysis was not rerun.

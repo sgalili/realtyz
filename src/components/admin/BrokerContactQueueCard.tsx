@@ -228,7 +228,7 @@ function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; market
       </div>
       {!hideContacts && <div data-broker-row="contacts" className={b.is_developer ? "flex max-w-full flex-wrap items-center gap-0" : "flex min-w-0 max-w-full flex-nowrap items-start gap-x-1 gap-y-0"}>
         {phoneControls}
-        {!b.is_developer && <div className="min-w-0 flex-1"><BrokerWhatsAppContact brokerId={b.user_id} name={b.full_name} phone={b.whatsapp_phone} statusSlot={statusSlot} sendLocked={inviteLocked} /></div>}
+        {!b.is_developer && <div className="min-w-0 flex-1"><BrokerWhatsAppContact brokerId={b.user_id} name={b.full_name} phone={b.whatsapp_phone} profilePhone={b.phone} statusSlot={statusSlot} sendLocked={inviteLocked} /></div>}
         <EmailSendDialog b={b} contactPhone={marketing?.contact_phone} contactName={marketing?.contact_name} sendLocked={inviteLocked} />
       </div>}
       {b.is_developer && collapse && <div className="flex justify-end">{collapse.end}</div>}

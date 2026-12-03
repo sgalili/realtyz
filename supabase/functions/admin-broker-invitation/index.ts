@@ -68,8 +68,8 @@ Deno.serve(async req => {
       admin.from('admin_broker_onboarding').select('user_id,invitation_link_token,first_invitation_at,first_login_at,invitation_message_id,invitation_restart_at').eq('user_id', brokerId).maybeSingle(),
       admin.auth.admin.getUserById(brokerId),
     ]);
-    if (onboardingError || accountError || !account.user) throw new Error('לא ניתן לבדוק את מצב ההצטרפות כרגע. יש לרענן לפני שליחה.');
-    return { onboarding, blocked: firstInvitationBlock(onboarding, account.user.last_sign_in_at) };
+    if (onboardingError || accountError || !account.user || account.user.id !== brokerId) throw new Error('לא ניתן לבדוק את מצב ההצטרפות כרגע. יש לרענן לפני שליחה.');
+    return { onboarding, account: account.user, blocked: firstInvitationBlock(onboarding, account.user.last_sign_in_at) };
   };
   let invitationState: Awaited<ReturnType<typeof readInvitationState>> | undefined;
   // Read-only preflight exposes the same lifecycle rule enforced again on send.
@@ -87,8 +87,8 @@ Deno.serve(async req => {
     const { data: profile, error: profileError } = await admin.from('profiles').select('phone').eq('id', input.broker_id).single();
     if (profileError || !profile) return json({ error: 'בדיקת מספר הפרופיל נכשלה' }, 500);
     try {
-      const recipient = await readBrokerInvitationRecipient(admin, input.broker_id, profile.phone);
-      return json({ eligible: recipient.phone !== null, ...eligibility() });
+      const recipient = await readBrokerInvitationRecipient(admin, input.broker_id, profile.phone, invitationState?.account);
+      return json({ eligible: recipient.phone !== null, recipient_phone: recipient.phone, ...eligibility() });
     } catch (e) { return json({ eligible: false, can_send: false, reason: e instanceof Error ? e.message : 'בדיקת מספר WhatsApp נכשלה' }); }
   }
   const { data: saved } = await admin.from('broker_invitation_template_texts').select('gender,body');
@@ -188,7 +188,7 @@ Deno.serve(async req => {
     // A managed or explicitly restarted invitation needs no license or broker role; prefer personal WhatsApp then own profile phone.
     const isBrokerRecipient = roles.some(role => ['agent','lead_agent','managing_broker','junior_agent'].includes(role)) || !!importedBroker || restartedInvitation;
     const useSavedWhatsApp = isBrokerRecipient || input.use_discovered_whatsapp;
-    const recipient = useSavedWhatsApp ? await readBrokerInvitationRecipient(admin, broker.id, broker.phone) : null;
+    const recipient = useSavedWhatsApp ? await readBrokerInvitationRecipient(admin, broker.id, broker.phone, invitationState.account) : null;
     const phone = useSavedWhatsApp ? recipient?.phone : invitationTargetPhone(null, contact?.phone ?? null, broker.phone, false);
     if (isBrokerRecipient && !phone) return json({ error: 'חסר מספר נייד תקין להזמנה. יש לשמור מספר וואטסאפ אישי או מספר נייד בפרופיל המתווך.' }, 409);
     if (!phone) return json({ error: 'חסר מספר נייד תקין למתווך' }, 400);
