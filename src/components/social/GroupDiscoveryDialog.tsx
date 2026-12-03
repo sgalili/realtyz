@@ -264,7 +264,7 @@ export function GroupDiscoveryDialog({
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!joining) onOpenChange(v); }}>
       <DialogContent dir="rtl" className="w-[calc(100vw-1.5rem)] max-w-lg p-4">
-        <ClearFilterButton active={!!query.trim() || keywords.length > 0} onClear={() => { setQuery(''); setKeywords([]); }} />
+        <div className="px-9"><ClearFilterButton active={!!query.trim() || keywords.length > 0} onClear={() => { setQuery(''); setKeywords([]); }} /></div>
         <DialogTitle className="sr-only">חיפוש והצטרפות לקבוצות</DialogTitle>
 
         <div className="flex items-center justify-center gap-2 text-center text-base font-semibold"><BrandIcon name="facebook" className="h-6 w-6 text-social-facebook" /> קבוצות בפייסבוק</div>
@@ -387,12 +387,12 @@ export function GroupDiscoveryDialog({
         {/* ── Manual entry — always available, no tooling needed ─────────── */}
         <div className="space-y-2 border-t border-border pt-3">
           <p className="text-[14px] font-medium">הוספת קבוצה ידנית:</p>
-          <div className="flex min-w-0 flex-wrap gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex">
             <Input value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="שם הקבוצה"
-              className="min-w-0 flex-1 text-[14px]" aria-label="שם הקבוצה" />
+              className="w-full min-w-0 flex-1 text-[14px]" aria-label="שם הקבוצה" />
             <Input value={manualUrl} onChange={(e) => setManualUrl(e.target.value)} placeholder="קישור הקבוצה בפייסבוק"
-              className="min-w-0 flex-1 text-[14px]" dir="ltr" aria-label="קישור הקבוצה" />
-            <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 gap-1 text-[14px]"
+              className="w-full min-w-0 flex-1 text-[14px]" dir="ltr" aria-label="קישור הקבוצה" />
+            <Button type="button" size="sm" variant="outline" className="h-9 w-full shrink-0 gap-1 text-[14px] sm:w-auto"
               disabled={addingManual || !manualName.trim() || !manualUrl.trim()} onClick={() => void addManualGroup()}>
               {addingManual ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} הוספה
             </Button>

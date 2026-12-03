@@ -237,7 +237,7 @@ export function FacebookE2ETestPanel() {
               {log.map((l, i) => <div key={i} className={l.error ? 'text-destructive' : ''}>{l.at} · {STEP_LABEL[l.step]} · {l.text}</div>)}
             </div>
           )}
-          <div className="flex items-center justify-between gap-2">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 pb-1">
             <Button onClick={run} disabled={running || !mode.target || !body.trim()}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}הרצת בדיקה
             </Button>
