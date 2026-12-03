@@ -102,7 +102,7 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
         // Blocked/restricted groups are never offered as campaign targets.
         if (r.is_blocked) { blocked.add(String(r.group_id).replace(/^(ext:|manual:)/, '')); continue; }
         if (r.pool_status && r.pool_status !== 'active') continue;
-        if (r.page_id && connectedPage && String(r.page_id) !== connectedPage) continue;
+        if (r.page_id && String(r.page_id) !== connectedPage) continue;
         byId.set(String(r.group_id), mapRow(r));
       }
     } catch { /* Graph cache unavailable — manual groups still render */ }
@@ -141,7 +141,7 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
     }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [workspaceOwnerId]);
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [workspaceOwnerId, pageBinding?.pageId]);
 
   const addManualGroup = async () => {
     const name = manualName.trim();

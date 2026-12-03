@@ -1,5 +1,12 @@
 # Roadmap
 
+## Facebook selected-Page group loading December 3
+- [x] Audited the selected Realtyz AI Page, active workspace, stored groups, Meta import and cloud scan without publishing. The active workspace had no rows, Meta returned nonexisting field (groups) without group-read permission, and the reachable old worker returned health text instead of group_fetch capabilities while scans stayed pending at zero.
+- [x] Made test-mode visibility Page-aware without excluding newly imported groups with empty join metadata; other-Page, pending/reserve, blocked, unselected and stale saved targets stay out.
+- [x] Refresh now calls the validated selected-Page importer before the personal cloud fallback; unsupported workers fail fast in Hebrew instead of creating stale pending scans. General campaign filtering also reloads on Page changes, and direct fetch resolves the active workspace.
+- [x] All 10 focused tests passed and the preview build is clean. fb-groups-import, fb-session-vault and facebook-groups-fetch were deployed. The signed-in mobile panel showed Realtyz AI, completed Refresh in seconds, re-enabled the button and displayed the accurate Hebrew result with no browser errors or posting.
+- [ ] Update the existing Railway worker to the group_scan_version 2 scanner so live personal memberships can populate. Blocked on Railway deployment access (RAILWAY_TOKEN); the active Meta token also lacks groups_access_member_info and its Page groups edge returns nonexisting field (groups), so the current workspace still has no real groups to display.
+
 ## Rita modal, dual avatar states and screening guide December 3
 - [x] Removed repetitive visible modal copy, separated the close control from the switches and added the handling-row icon.
 - [x] Automatic calls are red when enabled; simultaneous handling/calls show separated green, light-gap and red avatar rings.

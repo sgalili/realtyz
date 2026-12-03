@@ -26,6 +26,21 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
+async function groupScanCapability(workerUrl: string): Promise<"supported" | "unsupported" | "unavailable"> {
+  try {
+    const response = await fetch(new URL("/capabilities", workerUrl), { signal: AbortSignal.timeout(5000), redirect: "error" });
+    if (!response.ok) return "unavailable";
+    try {
+      const capabilities = await response.json();
+      return capabilities?.group_fetch === true ? "supported" : "unsupported";
+    } catch {
+      return "unsupported";
+    }
+  } catch {
+    return "unavailable";
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -358,6 +373,15 @@ Deno.serve(async (req) => {
     const workerUrl = Deno.env.get("CLOUD_BROWSER_WORKER_URL") ?? "";
     if (!workerUrl || !ENC_KEY) {
       return json({ error: "cloud_worker_not_configured", message: "שירות החיבור לפייסבוק עדיין לא הוגדר" }, 400);
+    }
+    const capability = await groupScanCapability(workerUrl);
+    if (capability !== "supported") {
+      return json({
+        error: capability === "unsupported" ? "group_fetch_unsupported" : "cloud_worker_unavailable",
+        message: capability === "unsupported"
+          ? "גרסת דפדפן הענן המחוברת אינה תומכת עדיין בסריקת קבוצות. יש לעדכן את שירות הענן ולנסות שוב."
+          : "דפדפן הענן אינו זמין כרגע. נסו שוב בעוד מספר דקות.",
+      }, 503);
     }
 
     let cookies: string;

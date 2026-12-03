@@ -27,7 +27,7 @@ const FULL_FIELDS = "id,name,icon,picture.type(square){url},privacy,member_count
 const BASIC_FIELDS = "id,name,icon,picture.type(square){url}";
 
 /** Every Meta token worth trying, most workspace-specific first. */
-async function candidateTokens(admin: any, workspaceOwnerId: string): Promise<string[]> {
+async function candidateTokens(admin: any, workspaceOwnerId: string, selectedPageId: string | null): Promise<string[]> {
   const out: string[] = [];
   const push = (t: unknown) => {
     const s = String(t ?? "").trim();
@@ -41,16 +41,19 @@ async function candidateTokens(admin: any, workspaceOwnerId: string): Promise<st
   // every row (or the platform env tokens) exposed one workspace's groups to
   // every other account.
   try {
-    const { data } = await admin
+    let pageQuery = admin
       .from("messenger_page_bindings")
       .select("page_access_token")
-      .eq("owner_id", workspaceOwnerId)
+      .eq("owner_id", workspaceOwnerId);
+    if (selectedPageId) pageQuery = pageQuery.eq("page_id", selectedPageId);
+    const { data } = await pageQuery
+      .order("is_selected", { ascending: false })
       .order("updated_at", { ascending: false })
       .limit(10);
     for (const r of (data ?? []) as any[]) push(r?.page_access_token);
   } catch { /* ignore */ }
 
-  try {
+  if (!selectedPageId) try {
     const { data } = await admin
       .from("social_connections")
       .select("credentials")
@@ -100,9 +103,17 @@ Deno.serve(async (req) => {
     const caller = await resolveCaller(admin, req);
     if (!caller) return json({ error: "unauthorized" }, 401);
     const ws = caller.workspaceOwnerId;
+    const body = await req.json().catch(() => ({} as any));
+    const selectedPageId = String(body?.page_id ?? "").trim() || null;
+    if (selectedPageId) {
+      const { data: selectedPage, error: selectedPageError } = await admin
+        .from("messenger_page_bindings").select("page_id")
+        .eq("owner_id", ws).eq("page_id", selectedPageId).maybeSingle();
+      if (selectedPageError || !selectedPage) return json({ groups: [], error: "העמוד הנבחר אינו מחובר למרחב העבודה הפעיל." }, 403);
+    }
 
     const conn = await loadConnection(admin, ws);
-    const tokens = await candidateTokens(admin, ws);
+    const tokens = await candidateTokens(admin, ws, selectedPageId);
     if (tokens.length === 0) {
       return json(
         { groups: [], error: "לא נמצא חיבור פעיל לפייסבוק. יש להתחבר בעמוד החיבורים." },
@@ -127,6 +138,7 @@ Deno.serve(async (req) => {
       // TENANT ISOLATION: remember which connected Page produced each group so
       // a group can never be displayed under another workspace / another page.
       const pageIds = new Set<string>();
+      if (selectedPageId) pageIds.add(selectedPageId);
 
       try {
         const accRes = await fetch(
@@ -135,11 +147,12 @@ Deno.serve(async (req) => {
         const acc = await accRes.json().catch(() => ({}));
         for (const p of Array.isArray(acc?.data) ? acc.data : []) {
           const pid = String((p as any)?.id ?? "").trim();
-          if (!pid) continue;
+          if (!pid || (selectedPageId && pid !== selectedPageId)) continue;
           pageIds.add(pid);
           if (!nodes.includes(pid)) nodes.push(pid);
         }
       } catch { /* ignore */ }
+      if (selectedPageId && !nodes.includes(selectedPageId)) nodes.push(selectedPageId);
 
 
       for (const node of nodes) {
@@ -189,9 +202,12 @@ Deno.serve(async (req) => {
       }
     }
 
+    const lastMessage = lastError ? humanizeGraphError(lastError, "פייסבוק לא החזיר קבוצות עבור החשבון המחובר.") : null;
     const message = groups.length === 0
-      ? (lastError
-        ? humanizeGraphError(lastError, "פייסבוק לא החזיר קבוצות עבור החשבון המחובר.")
+      ? (lastMessage
+        ? /nonexisting field \(groups\)/i.test(lastMessage)
+          ? "פייסבוק לא מאפשר לקרוא קבוצות דרך העמוד או החשבון המחובר. המערכת תנסה גם את סריקת הפרופיל בענן."
+          : lastMessage
         : "פייסבוק החזיר רשימת קבוצות ריקה עבור החשבון המחובר.")
       : null;
 

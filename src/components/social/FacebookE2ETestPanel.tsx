@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { useMetaPageBinding } from '@/hooks/useMetaPageBinding';
+import { isFacebookTestGroupVisible, type FacebookTestGroupRow } from '@/lib/facebookTestGroups';
 import { getCloudSessionState } from '@/lib/cloudSession';
 import { fetchGroupsViaCloud } from '@/lib/cloudGroupDiscovery';
 import { ensureMandatoryComment } from '@/lib/mandatoryComment';
@@ -32,6 +34,8 @@ const FINAL = new Set(['completed', 'published', 'failed', 'error', 'cancelled',
  */
 export function FacebookE2ETestPanel() {
   const ws = useActiveWorkspaceOwnerId();
+  const { data: pageBinding } = useMetaPageBinding();
+  const selectedPageId = pageBinding?.pageId ?? null;
   const [mode, setMode] = useState<FbTestModeState>(() => loadFbTestMode(ws));
   const [steps, setSteps] = useState<Record<StepKey, StepState>>({ session: { status: 'idle' }, fetch: { status: 'idle' }, queue: { status: 'idle' } });
   const [log, setLog] = useState<LogLine[]>([]);
@@ -42,17 +46,15 @@ export function FacebookE2ETestPanel() {
   useEffect(() => { setMode(loadFbTestMode(ws)); return subscribeFbTestMode(() => setMode(loadFbTestMode(ws))); }, [ws]);
   useEffect(() => () => { if (pollRef.current) window.clearInterval(pollRef.current); }, []);
 
-  const { data: groups = [] } = useQuery({
-    queryKey: ['fb-test-groups', ws],
-    enabled: !!ws && mode.enabled,
+  const { data: groups = [], isSuccess: groupsLoaded } = useQuery({
+    queryKey: ['fb-test-groups', ws, selectedPageId],
+    enabled: !!ws && mode.enabled && pageBinding !== undefined,
     queryFn: async () => {
-      // Confirmed cloud memberships live in fb_user_groups (written by the
-      // cloud scan); custom_user_groups was never populated by it.
       const { data, error } = await (supabase as any).from('fb_user_groups')
-        .select('id, group_name, group_url').eq('workspace_owner_id', ws).eq('join_status', 'joined')
-        .eq('is_blocked', false).order('group_name');
+        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked')
+        .eq('workspace_owner_id', ws).order('group_name').limit(1000);
       if (error) throw error;
-      return (data ?? []) as { id: string; group_name: string | null; group_url: string | null }[];
+      return ((data ?? []) as FacebookTestGroupRow[]).filter(group => isFacebookTestGroupVisible(group, selectedPageId));
     },
   });
 
@@ -62,7 +64,23 @@ export function FacebookE2ETestPanel() {
   const syncGroups = async () => {
     if (!ws || syncing) return;
     setSyncing(true); setSyncNote('');
+    let importError = '';
     try {
+      if (selectedPageId) {
+        const { data, error } = await supabase.functions.invoke('fb-groups-import', { body: { page_id: selectedPageId } });
+        if (error) {
+          const details = await error.context?.clone?.().json().catch(() => null);
+          importError = details?.error || details?.message || error.message;
+        } else {
+          const imported = Number(data?.imported ?? 0);
+          if (data?.error) importError = String(data.error);
+          if (imported > 0) {
+            await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
+            setSyncNote(`נשמרו ${imported} קבוצות עבור ${pageBinding?.pageName ?? 'העמוד הנבחר'}.`);
+            return;
+          }
+        }
+      }
       const found = await fetchGroupsViaCloud('', {
         syncMemberships: true,
         onProgress: (partial) => {
@@ -73,10 +91,11 @@ export function FacebookE2ETestPanel() {
       await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
       setSyncNote(found.length
         ? `נשמרו ${found.length} קבוצות מחשבון הפייסבוק המחובר.`
-        : 'הסריקה הסתיימה בלי קבוצות. ודאו שבדפדפן הענן אתם מחוברים לפרופיל האישי (לא לעמוד העסקי) ושהפרופיל חבר בקבוצות.');
+        : importError || 'הסריקה הסתיימה בלי קבוצות. ודאו שהחשבון המחובר חבר בקבוצות ושנבחר העמוד הנכון.');
     } catch (e) {
       await qc.invalidateQueries({ queryKey: ['fb-test-groups', ws] });
-      setSyncNote((e as Error).message || 'סריקת הקבוצות נכשלה. נסו שוב.');
+      const cloudError = (e as Error).message || 'סריקת הקבוצות נכשלה. נסו שוב.';
+      setSyncNote([importError, cloudError].filter(Boolean).join(' '));
     } finally { setSyncing(false); }
   };
 
@@ -87,6 +106,10 @@ export function FacebookE2ETestPanel() {
   }, [qc, ws]);
 
   const update = (s: FbTestModeState) => { saveFbTestMode(ws, s); setMode(s); };
+  useEffect(() => {
+    if (!groupsLoaded || !mode.enabled || !mode.target) return;
+    if (!groups.some(group => group.id === mode.target?.id)) update({ ...mode, target: null, queueRowId: null });
+  }, [groupsLoaded, groups, mode.enabled, mode.target?.id, selectedPageId]);
   const add = (step: StepKey, text: string, error = false) =>
     setLog((l) => [...l, { at: new Date().toLocaleTimeString('he-IL'), step, text, error }]);
   const set = (step: StepKey, s: StepState) => setSteps((p) => ({ ...p, [step]: s }));
@@ -111,9 +134,9 @@ export function FacebookE2ETestPanel() {
       add('fetch', 'שולף את קבוצת הבדיקה מהשרת');
       const t0 = performance.now();
       const { data: g, error: ge } = await (supabase as any).from('fb_user_groups')
-        .select('id, group_name, group_url').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
+        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
       if (ge) return fail('fetch', `שגיאת שליפה: ${ge.message}`);
-      if (!g) return fail('fetch', 'הקבוצה לא נמצאה במרחב העבודה הפעיל');
+      if (!g || !isFacebookTestGroupVisible(g, selectedPageId)) return fail('fetch', 'הקבוצה אינה זמינה יותר עבור העמוד או החשבון הנבחר');
       set('fetch', { status: 'ok', detail: `${g.group_name ?? ''} · ${Math.round(performance.now() - t0)} מ״ש` });
       add('fetch', `נשלפה הקבוצה ${g.group_name ?? ''}`);
 

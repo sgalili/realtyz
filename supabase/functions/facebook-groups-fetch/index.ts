@@ -3,7 +3,7 @@
 // renderable even when Meta permissions/tokens are missing or rejected.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
-import { resolveMetaPage } from "../_shared/metaPage.ts";
+import { resolveMetaPage, resolveTenant } from "../_shared/metaPage.ts";
 
 
 const META_GROUPS_URL = "https://graph.facebook.com/v26.0/me/groups";
@@ -43,13 +43,8 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const authHeader = req.headers.get("Authorization") ?? "";
-    const jwt = authHeader.replace(/^Bearer\s+/i, "").trim();
-    let ownerId: string | null = null;
-    if (jwt) {
-      const { data } = await admin.auth.getUser(jwt);
-      ownerId = data?.user?.id ?? null;
-    }
+    const body = await req.json().catch(() => ({}));
+    const { ownerId } = await resolveTenant(admin, req, body);
     if (!ownerId) return json({ groups: [] }, 200);
 
     const page = await resolveMetaPage(admin, ownerId);
