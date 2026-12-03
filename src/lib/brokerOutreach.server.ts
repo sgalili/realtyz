@@ -188,7 +188,10 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       text=await generateBrokerRitaScript(context,aiKey);
     }else text=brokerVoiceIntro(context.firstName,context.gender,context.draftCount,context.propertyContext,true,context.hasLoggedIn,true);
     text=stripHebrewNiqqud(text);
-    const audio=await generateCompleteBrokerAudio(text,key);
+    // Retry generation: a transient TTS failure must not drop the recording.
+    let audio!:Awaited<ReturnType<typeof generateCompleteBrokerAudio>>;let lastAudioError:unknown;
+    for(let attempt=0;attempt<3;attempt++){try{audio=await generateCompleteBrokerAudio(text,key);lastAudioError=null;break;}catch(e){lastAudioError=e;await new Promise(r=>setTimeout(r,800*(attempt+1)));}}
+    if(lastAudioError)throw lastAudioError;
     const path=`${j.created_by}/broker-outreach/${brokerId}/${crypto.randomUUID()}.mp3`;
     const {error:uploadError}=await admin.storage.from('ivr-audio').upload(path,audio,{contentType:'audio/mpeg'});if(uploadError)throw uploadError;
     const {data:signed,error:signError}=await admin.storage.from('ivr-audio').createSignedUrl(path,3600);if(signError||!signed?.signedUrl)throw signError??new Error('ההקלטה אינה זמינה');
@@ -222,6 +225,14 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     const reason=error instanceof Error?error.message:'יצירת ההודעה הקולית נכשלה';
     const {error:e}=await admin.from('broker_outreach_journeys').update({voice_status:outboundStarted?'needs_review':'pending',last_error:reason,updated_at:new Date().toISOString()}).eq('broker_id',brokerId).is('voice_message_id',null);if(e)console.error('[broker-outreach-state]',e.message);
     await outreachEvent(admin,brokerId,outboundStarted?'voice_needs_review':'voice_retryable',{reason});
+    // The login link is guaranteed even when the recording could not be produced
+    // (never after an uncertain audio send, to avoid reordering/duplicates).
+    if(!emailReply&&!outboundStarted&&whatsAppLoginLink&&contact?.whatsapp_phone){
+      try{
+        const linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:{phone_number:contact.whatsapp_phone,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL}},payload=>officialOutreachSend(admin,j.created_by,payload));
+        await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkMessageId,voice_message_id:null,voice_failed:true});
+      }catch(linkError){console.error('[broker-outreach-link-fallback]',linkError instanceof Error?linkError.message:linkError);}
+    }
     return {sent:false,status:outboundStarted?'needs_review':'pending',error:reason};
   }
 }
