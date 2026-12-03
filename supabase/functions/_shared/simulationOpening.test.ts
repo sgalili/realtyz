@@ -5,3 +5,7 @@ describe('isSimulationOpeningText', () => {
   it('matches the broker invitation opener', () => expect(isSimulationOpeningText('היי, כאן שי. אשמח לשמוע עוד על TORAFF')).toBe(true));
   it('ignores ordinary replies', () => { expect(isSimulationOpeningText('כן')).toBe(false); expect(isSimulationOpeningText('היי ריטה')).toBe(false); });
 });
+describe('opening phrase variants', () => {
+  it('matches "היי כאן <name>, אשמח לקבל פרטים"', () => expect(isSimulationOpeningText('היי כאן דנה, אשמח לקבל פרטים')).toBe(true));
+  it('does not match property inquiries to Rita', () => expect(isSimulationOpeningText('היי ריטה, אשמח לקבל פרטים אודות הדירה')).toBe(false));
+});

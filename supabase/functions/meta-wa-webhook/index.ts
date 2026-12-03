@@ -245,6 +245,12 @@ Deno.serve(async (req) => {
                 }
               }
 
+              // The invitation opening phrase always restarts that person's invitation/onboarding from step 1 (records kept).
+              if(replyText&&!hasPropertyIdentity(replyText)&&isSimulationOpeningText(replyText)){
+                const {data:restart,error:restartError}=await admin.rpc('restart_broker_invitation_on_opening',{_phone:from,_message:String(m?.id??'')});
+                if(restartError)console.error('[opening-restart]',restartError.message);
+                else console.log('[opening-restart]',{phone_last4:from.slice(-4),...(restart as Record<string,unknown>??{})});
+              }
               // Super Admin rehearsal runs first so an admin's own broker journey or account never hijacks it.
               // Saved invitations and exact personal WhatsApp identity only; no role grants.
               if(replyText&&!hasPropertyIdentity(replyText)){

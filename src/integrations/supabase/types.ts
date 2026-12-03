@@ -14772,6 +14772,10 @@ export type Database = {
         Args: { _broker: string; _request: string }
         Returns: Json
       }
+      restart_broker_invitation_on_opening: {
+        Args: { _message: string; _phone: string }
+        Returns: Json
+      }
       resume_group_posting: {
         Args: { _campaign_log_id: string }
         Returns: number
