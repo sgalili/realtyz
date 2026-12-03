@@ -12,4 +12,8 @@ describe('existing account directory pagination', () => {
     const read = vi.fn().mockResolvedValueOnce({ data: [1, 2], error: null }).mockResolvedValueOnce({ data: null, error: new Error('offline') });
     await expect(readAllPages(read, 2)).rejects.toThrow('offline');
   });
+  it('preserves temporary HTTP failures so account reads can retry silently', async () => {
+    await expect(readAllPages(async () => ({ data: null, error: { message: 'busy' }, status: 503 })))
+      .rejects.toMatchObject({ status: 503, message: 'busy' });
+  });
 });

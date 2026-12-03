@@ -1,5 +1,11 @@
 # Roadmap
 
+## App-like navigation and resilient account loading December 3
+- [x] Added transient-only silent read retries and retained same-session validated workspace/role data during background failures; denied membership and identity/workspace handoffs still fail closed.
+- [x] Reused caller/workspace-scoped property and lead caches, warmed page code on navigation intent, deferred Excel and broker metadata hydration, made avatars asynchronous, and reduced idle match polling; no automatic matching or mutation retries.
+- [x] Passed 52 focused regressions and a clean preview build; signed-in mobile navigation showed all nine existing Ben Lagziel properties on return without a loading overlay. Completed content-route metadata without private details; no publishing or client messages.
+- [ ] Live forced-network recovery/offline return remains unverified: injected bootstrap failures left the preview without a validated workspace, so the populated offline-return step could not run; retry/cache/denial behavior passes the isolated tests.
+
 ## Seller and buyer workflow separation December 3
 - [ ] Map existing seller, buyer, renter and landlord categories, client actions, properties, matching, tours, signatures and Rita context without removing any type or filter.
 - [ ] Group the primary broker hubs into מוכרים / משכירים and קונים / סוחרים while retaining distinct granular type filtering and selectors; confirm whether סוחרים is intentional or means שוכרים before changing category membership.

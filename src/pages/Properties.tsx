@@ -21,6 +21,8 @@ import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { useNavigate, Link } from '@/lib/router-compat';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isTransientReadError } from '@/lib/readResilience';
+import { localInventoryOptions } from '@/lib/propertyInventoryQuery';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -306,13 +308,18 @@ export default function Properties() {
   // inventory arrives through the twice-daily background sync job.
   const defaultPoolRef = useRef<Map<string, UnifiedResult[]>>(new Map());
   const loadDefaultPool = useCallback(async (type: ListingType | 'all' = 'all'): Promise<UnifiedResult[]> => {
-    if (!activeWorkspaceId) return [];
+    if (!activeWorkspaceId || !user?.id) return [];
     const cacheKey = `${activeWorkspaceId}:${type}`;
     // STRICT workspace isolation: "הנכסים שלי" shows only rows whose
     // workspace_owner_id is the active workspace. No shared/global fallback —
     // an empty workspace shows 0 properties and the empty state.
-    const all = await searchLocalListings({ workspace_owner_id: activeWorkspaceId, listing_type: 'all' })
-      .catch(() => [] as UnifiedResult[]);
+    const options = localInventoryOptions(user.id, activeWorkspaceId);
+    const all = await queryClient.fetchQuery(options).catch(error => {
+      // A temporary refresh failure must not replace previously validated rows with an empty list.
+      if (isTransientReadError(error)) return queryClient.getQueryData(options.queryKey) ?? [];
+      queryClient.removeQueries({ queryKey: options.queryKey });
+      return [] as UnifiedResult[];
+    });
     const newestFirst = (a: UnifiedResult, b: UnifiedResult) =>
       new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime();
     const take = (t: ListingType) => all.filter((r) => r.listing_type === t).sort(newestFirst).slice(0, DEFAULT_POOL_PER_TYPE);
@@ -323,7 +330,7 @@ export default function Properties() {
     defaultPoolRef.current.set(cacheKey, pool);
     return pool;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [isConfigured, coveredCities.join('|'), activeWorkspaceId]);
+   }, [queryClient, user?.id, activeWorkspaceId]);
 
 
   // The table is NEVER empty: whenever the query box is blank we repaint the
@@ -561,6 +568,8 @@ export default function Properties() {
   // scraping on demand. Runs once per listing id, throttled to a few rows.
   const warmedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
+    // Broker navigation paints the saved inventory first; detail pages already hydrate on opening.
+    if (brokersOnly) return;
     if (!results.length) return;
     const ids = results
       .slice(0, 8)
@@ -576,7 +585,7 @@ export default function Properties() {
       }
     }, 400);
     return () => { cancelled = true; window.clearTimeout(handle); };
-  }, [results]);
+  }, [results, brokersOnly]);
 
   // Last-resort guard: whatever happens, an idle page always shows listings.
   useEffect(() => {
@@ -637,7 +646,12 @@ export default function Properties() {
   const inventorySuggestions = useInventorySuggestions(q, activeWorkspaceId);
   const suggestions = inventorySuggestions.data ?? [];
   useEffect(() => { setSuggestionIndex(-1); }, [q]);
-  useEffect(() => { setQ(''); setResults([]); defaultPoolRef.current.clear(); setSuggestionsOpen(false); setSelectedListingIds(new Set()); }, [activeWorkspaceId]);
+  const suggestionScopeRef = useRef(activeWorkspaceId);
+  useEffect(() => {
+    if (suggestionScopeRef.current === activeWorkspaceId) return;
+    suggestionScopeRef.current = activeWorkspaceId;
+    defaultPoolRef.current.clear(); setSuggestionsOpen(false); setSelectedListingIds(new Set());
+  }, [activeWorkspaceId]);
   const markPublished = useCallback((ids: string[], live = true) => {
     setResults(current => current.map(row => row.localId && ids.includes(row.localId) ? { ...row, raw: { ...row.raw, is_published: live, status: live ? 'live' : 'hold', affiliate_enabled: live } } : row));
     setSelectedListingIds(current => new Set([...current].filter(id => !ids.includes(id))));

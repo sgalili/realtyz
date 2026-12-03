@@ -52,7 +52,8 @@ import ResetPassword from "@/pages/ResetPassword";
 import { useWorkspaceFeatures } from "@/hooks/useWorkspaceFeatures";
 import { CreditsUpgradeDialog } from '@/components/billing/CreditsUpgradeDialog';
 import { usePlatformMode, type PlatformMode } from '@/hooks/usePlatformMode';
-import { applyPendingSignupRole, readPostSignupWelcome } from '@/lib/signupRole';
+import { applyPendingSignupRole, readPendingSignupRole, readPostSignupWelcome } from '@/lib/signupRole';
+import { Button } from '@/components/ui/button';
 import { PostSignupWelcome } from '@/components/onboarding/PostSignupWelcome';
 import { useEarningsFeedback } from '@/hooks/useEarningsFeedback';
 import { useCreditWallet } from '@/hooks/useSubscription';
@@ -73,16 +74,16 @@ export const RoleTransactions = lazy(() => import('@/pages/RoleTransactions'));
 export const SharingPool = lazy(() => import('@/pages/SharingPool'));
 export const MyAds = lazy(() => import("@/pages/MyAds"));
 export const PublishingHistory = lazy(() => import("@/pages/PublishingHistory"));
-export const LeadCRM = lazy(() => import("@/pages/LeadCRM"));
-export const OmnichannelInbox = lazy(() => import("@/pages/OmnichannelInbox"));
+export const LeadCRM = lazy(() => import("@/pages/LeadCRM"), ['/lead-crm']);
+export const OmnichannelInbox = lazy(() => import("@/pages/OmnichannelInbox"), ['/inbox']);
 export const AIContentGenerator = lazy(() => import("@/pages/AIContentGenerator"));
-export const CampaignCenter = lazy(() => import("@/pages/CampaignCenter"));
+export const CampaignCenter = lazy(() => import("@/pages/CampaignCenter"), ['/campaigns']);
 export const PublishingHub = lazy(() => import("@/pages/PublishingHub"));
 import { BrokersOnlyGate } from "@/components/BrokersOnlyGate";
 export const ActivityLog = lazy(() => import("@/pages/ActivityLog"));
 export const Mailbox = lazy(() => import("@/pages/Mailbox"));
 export const ApiSettings = lazy(() => import("@/pages/ApiSettings"));
-export const Profile = lazy(() => import("@/pages/Profile"));
+export const Profile = lazy(() => import("@/pages/Profile"), ['/profile']);
 export const Billing = lazy(() => import("@/pages/Billing"));
 export const ConnectionSettings = lazy(() => import("@/pages/ConnectionSettings"));
 export const SentimentDashboard = lazy(() => import("@/pages/SentimentDashboard"));
@@ -120,7 +121,7 @@ export const Broadcast = lazy(() => import("@/pages/Broadcast"));
 export const AutomationStudioPage = lazy(() => import("@/pages/AutomationStudioPage"));
 export const Team = lazy(() => import("@/pages/Team"));
 export const SignDocument = lazy(() => import("@/pages/SignDocument"));
-export const Properties = lazy(() => import("@/pages/Properties"));
+export const Properties = lazy(() => import("@/pages/Properties"), ['/properties']);
 export const PropertiesHub = lazy(() => import("@/pages/PropertiesHub"));
 export const PropertyDetail = lazy(() => import("@/pages/PropertyDetail"));
 export const CrmProfile = lazy(() => import("@/pages/CrmProfile"));
@@ -136,7 +137,7 @@ export const AiDialer = lazy(() => import("@/pages/AiDialer"));
 export const PlatformCredentials = lazy(() => import("@/pages/PlatformCredentials"));
 export const FbEngagement = lazy(() => import("@/pages/FbEngagement"));
 export const CommandCenter = lazy(() => import("@/pages/CommandCenter"));
-export const DigitalSignatures = lazy(() => import("@/pages/DigitalSignatures"));
+export const DigitalSignatures = lazy(() => import("@/pages/DigitalSignatures"), ['/signatures']);
 export const AffiliateSignup = lazy(() => import("@/pages/AffiliateSignup"));
 export const AffiliateNetwork = lazy(() => import("@/pages/AffiliateNetwork"));
 export const PartnerChats = lazy(() => import("@/pages/partner/PartnerChats"));
@@ -189,9 +190,12 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
   const queryClient = useQueryClient();
   // A role picked during registration (מתווך / שותף) is applied on the first
   // authenticated render, then the account lands on the matching product.
-  const [roleApplied, setRoleApplied] = React.useState(false);
+  const [appliedAccount, setAppliedAccount] = React.useState<string | null>(null);
+  // Established accounts with no pending signup do not repeat getUser/role reads on each page.
+  const hasPendingSignup = Boolean(readSmsSignup() || readPendingSignupRole());
+  const roleApplied = !hasPendingSignup || appliedAccount === user?.id;
   React.useEffect(() => {
-    if (simulation) { setRoleApplied(true); return; }
+    if (simulation) return;
     if (!user || roleApplied) return;
     let alive = true;
     // Never let a failed or hanging completion step block the app after OTP:
@@ -206,7 +210,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
         void queryClient.invalidateQueries({ queryKey: ['app-header-user-profile', user.id] });
         void queryClient.invalidateQueries({ queryKey: ['workspaces'] });
       }
-      setRoleApplied(true);
+      setAppliedAccount(user.id);
     });
     return () => { alive = false; };
   }, [user, roleApplied, queryClient]);
@@ -230,7 +234,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
 
   // Brand-new account (no role yet): pick מתווך / שותף once, then continue.
   // A failed role read must never spin forever: offer a clear retry instead.
-  if (roleError) return <div dir="rtl" className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background p-6 text-center"><p className="text-lg font-semibold">לא הצלחנו לטעון את החשבון כרגע.</p><button type="button" className="rounded-md bg-primary px-5 py-2 text-primary-foreground" onClick={() => { void queryClient.invalidateQueries({ queryKey: ['user-roles', user.id] }); window.location.reload(); }}>לנסות שוב</button></div>;
+  if (roleError) return <AppLayout><div dir="rtl" role="alert" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-6 text-center"><p className="text-lg font-semibold">לא הצלחנו לטעון את החשבון כרגע.</p><Button type="button" onClick={() => { void queryClient.invalidateQueries({ queryKey: ['user-roles', user.id] }); void queryClient.invalidateQueries({ queryKey: ['workspace-owner-roles', user.id] }); }}>לנסות שוב</Button></div></AppLayout>;
 
   if (rolesFetched && !roleLoading && (accountRoles.length === 0 || accountRoles.every(role => role === 'user'))) {
     if (!roleApplied) return <PageLoader />;

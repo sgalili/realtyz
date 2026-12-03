@@ -32,6 +32,7 @@ import {
   type ReactNode,
 } from "react";
 import { dashboardNavigationState } from './returnNav';
+import { preloadRouteCode } from './lazyWithRetry';
 
 // ---------- shared URL parsing ----------
 
@@ -170,6 +171,9 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
       replace={replace}
       state={(() => dashboardNavigationState(state,to)) as never}
       {...((rest ?? {}) as Record<string, unknown>)}
+      onPointerEnter={(event) => { preloadRouteCode(to); rest.onPointerEnter?.(event); }}
+      onFocus={(event) => { preloadRouteCode(to); rest.onFocus?.(event); }}
+      onTouchStart={(event) => { preloadRouteCode(to); rest.onTouchStart?.(event); }}
     >
       {children}
     </TSLink>

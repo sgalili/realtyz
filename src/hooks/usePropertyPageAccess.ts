@@ -13,7 +13,7 @@ export function usePropertyPageAccess() {
   const role = useUserRole();
   const brokerRole = role.roles.some(value => ['managing_broker', 'lead_agent', 'agent'].includes(value));
   const license = useQuery({
-    queryKey: ['property-page-license', ownerId],
+    queryKey: ['property-page-license', user?.id, ownerId],
     enabled: !!ownerId && brokerRole && !role.loading && !role.error && !simulation,
     queryFn: async () => {
       if (!ownerId) return false;
@@ -21,8 +21,8 @@ export function usePropertyPageAccess() {
       if (error) throw error;
       return data === true;
     },
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 30_000,
+    refetchOnMount: true,
     refetchOnWindowFocus: true,
     refetchInterval: 30_000,
     retry: false,

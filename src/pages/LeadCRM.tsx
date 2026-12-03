@@ -55,7 +55,7 @@ import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
-import * as XLSX from 'xlsx';
+import type { WorkBook } from 'xlsx';
 import { parsePdfToRows } from '@/lib/parsePdfTable';
 import { importLeadBatch } from '@/lib/importLeads';
 import { sendToN8n } from '@/lib/n8nService';
@@ -764,11 +764,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ['leads-infinite', debouncedSearch, interestFilter, cityFilter, statusFilter, dealTypeFilter, leadKindFilter, categoryOrFilter, sentimentFilter, channelFilter],
-    enabled: !isDemoMode,
-    queryFn: async ({ pageParam = 0 }) => {
+    queryKey: ['leads-infinite', user?.id, activeWorkspaceId, debouncedSearch, interestFilter, cityFilter, statusFilter, dealTypeFilter, leadKindFilter, categoryOrFilter, sentimentFilter, channelFilter],
+    enabled: !isDemoMode && !!user && !!activeWorkspaceId,
+    queryFn: async ({ pageParam = 0, signal }) => {
+      if (!activeWorkspaceId) return { rows: [], total: 0, page: pageParam };
       // Only the first page needs the exact total; later pages skip the full count.
       let query = pageParam === 0 ? supabase.from('leads').select('*', { count: 'exact' }) : supabase.from('leads').select('*');
+      query = query.eq('workspace_owner_id', activeWorkspaceId);
 
       // Broad multi-field search: match any partial value across name, phone,
       // email, city, address, neighborhood, identity, social handles, tags.
@@ -837,7 +839,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       const to = from + PAGE_SIZE - 1;
       const { data, count, error } = await query
         .order('created_at', { ascending: false })
-        .range(from, to);
+        .range(from, to).abortSignal(signal);
       if (error) throw error;
       const rows = data ?? [];
       const total = pageParam === 0 ? (count ?? 0) : from + rows.length + (rows.length === PAGE_SIZE ? 1 : 0);
@@ -939,7 +941,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     return Array.from(ids);
   }, [isOwnerView, leads]);
   const { data: ownerListings } = useQuery({
-    queryKey: ['owner-listings-bulk', ownerLinkedIds.sort().join(',')],
+    queryKey: ['owner-listings-bulk', user?.id, activeWorkspaceId, ownerLinkedIds.sort().join(',')],
     enabled: ownerLinkedIds.length > 0,
     queryFn: async () => {
       const { data, error } = await supabase.from('listings').select('*').in('id', ownerLinkedIds);
@@ -956,8 +958,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
   // Lightweight query for filter options (distinct values)
   const { data: filterOptions } = useQuery({
-    queryKey: ['lead-filter-options'],
-    enabled: !isDemoMode,
+    queryKey: ['lead-filter-options', user?.id, activeWorkspaceId],
+    enabled: !isDemoMode && !!user && !!activeWorkspaceId,
     queryFn: async () => {
       const { data } = await supabase.from('leads').select('city, interest_tag, status, sentiment, preferences');
       const cities = [...new Set((data ?? []).map(v => v.city).filter(Boolean))];
@@ -973,8 +975,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   // Unfiltered total - reflects ALL real leads in the user's account
   // Per-category totals for the pills (RLS scopes to the active workspace).
   const { data: categoryCounts = {} as Partial<Record<LeadKind, number>> } = useQuery({
-    queryKey: ['lead-category-counts', leadKindOptions.map((o) => o.v).join(',')],
-    enabled: !isDemoMode && leadKindOptions.length > 0,
+    queryKey: ['lead-category-counts', user?.id, activeWorkspaceId, leadKindOptions.map((o) => o.v).join(',')],
+    enabled: !isDemoMode && !!user && !!activeWorkspaceId && leadKindOptions.length > 0,
     queryFn: async () => {
       const entries = await Promise.all(leadKindOptions.map(async (o) => {
         const { count } = await (supabase.from('leads') as any).select('id', { count: 'exact', head: true })
@@ -990,8 +992,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     refetchInterval: 60_000,
   });
   const { data: realTotalCount = 0 } = useQuery({
-    queryKey: ['leads-total'],
-    enabled: !isDemoMode,
+    queryKey: ['leads-total', user?.id, activeWorkspaceId],
+    enabled: !isDemoMode && !!user && !!activeWorkspaceId,
     queryFn: async () => {
       const { count } = await supabase
         .from('leads')
@@ -1012,8 +1014,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     : filterOptions?.statuses ?? [];
 
   const { data: voterMessages } = useQuery({
-    queryKey: ['lead-messages', selectedVoterId],
-    enabled: !!selectedVoterId && !isDemoMode,
+    queryKey: ['lead-messages', selectedVoterId, user?.id, activeWorkspaceId],
+    enabled: !!selectedVoterId && !!activeWorkspaceId && !isDemoMode,
     queryFn: async () => {
       const { data } = await supabase.from('messages').select('*').eq('lead_id', selectedVoterId!).order('created_at', { ascending: true });
       return data ?? [];
@@ -1022,8 +1024,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   });
 
   const { data: voterChatHistory } = useQuery({
-    queryKey: ['lead-chat-history', selectedVoterId],
-    enabled: !!selectedVoterId && !isDemoMode,
+    queryKey: ['lead-chat-history', selectedVoterId, user?.id, activeWorkspaceId],
+    enabled: !!selectedVoterId && !!activeWorkspaceId && !isDemoMode,
     queryFn: async () => {
       const { data } = await supabase.from('chat_history').select('*').eq('lead_id', selectedVoterId!).order('created_at', { ascending: true });
       return data ?? [];
@@ -1037,8 +1039,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   // sheet. Fetch that single row on demand so the card always populates.
   const listedVoter = leads?.find((v) => v.id === selectedVoterId);
   const { data: fetchedVoter } = useQuery({
-    queryKey: ['lead-single', selectedVoterId],
-    enabled: !!selectedVoterId && !listedVoter && !isDemoMode && !selectedVoterId.startsWith('demo-lead-'),
+    queryKey: ['lead-single', selectedVoterId, user?.id, activeWorkspaceId],
+    enabled: !!selectedVoterId && !!activeWorkspaceId && !listedVoter && !isDemoMode && !selectedVoterId.startsWith('demo-lead-'),
     queryFn: async () => {
       const { data, error } = await supabase.from('leads').select('*').eq('id', selectedVoterId!).maybeSingle();
       if (error) throw error;
@@ -1255,7 +1257,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     setSelectedIds(next);
   };
 
-  const handleExportExcel = (mode: 'selected' | 'filtered') => {
+  const handleExportExcel = async (mode: 'selected' | 'filtered') => {
     const source = mode === 'selected'
       ? leads?.filter(v => selectedIds.has(v.id))
       : filtered;
@@ -1266,11 +1268,16 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
       'הצביע': v.is_voted ? 'כן' : 'לא', 'ציון מעורבות': v.engagement_score,
     }));
     if (!rows?.length) { toast.error('אין נתונים לייצוא'); return; }
+    const progress = toast.loading('מכין קובץ לייצוא…');
+    try {
+    const XLSX = await import('xlsx');
     const ws = XLSX.utils.json_to_sheet(safeRows(rows));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'לידים');
     XLSX.writeFile(wb, `לידים_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
     toast.success(`${rows.length} לידים יוצאו בהצלחה`);
+    } catch { toast.error('לא ניתן לייצא את הקובץ כרגע'); }
+    finally { toast.dismiss(progress); }
   };
 
 
@@ -1690,9 +1697,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
-        let workbook: XLSX.WorkBook;
+        const XLSX = await import('xlsx');
+        let workbook: WorkBook;
         if (isCsv) {
           let text = evt.target?.result as string;
           if (text && text.charCodeAt(0) === 0xfeff) text = text.slice(1);

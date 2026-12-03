@@ -14,7 +14,7 @@ import type { BrokerAffiliateListing } from '@/hooks/useAffiliate';
  * Single-listing reward editing always opens the same Step 8 editor of the property publisher
  * ("תגמולים לפי סוג פנייה"), loaded from the authorized saved row. No separate legacy editor exists.
  */
-export function RewardDialog({ listing, open, onOpenChange }: { listing: BrokerAffiliateListing | null; open: boolean; onOpenChange: (v: boolean) => void }) {
+export function RewardDialog({ listing, open, onOpenChange }: { listing: Pick<BrokerAffiliateListing, 'id'> | null; open: boolean; onOpenChange: (v: boolean) => void }) {
   const { user } = useAuth();
   const { activeWorkspaceId } = useWorkspace();
   const { isSuperAdmin } = useUserRole();

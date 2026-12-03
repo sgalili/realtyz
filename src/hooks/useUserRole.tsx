@@ -1,6 +1,6 @@
 import { useWorkspace } from '@/hooks/useWorkspace';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { accountRetryDelay, isTransientReadError, retryAccountRead } from '@/lib/readResilience';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { isAffiliateOnlyAccount } from '@/lib/accountMode';
@@ -24,58 +24,53 @@ export type AppRole =
 
 export const userRolesQueryKey = (userId: string | undefined) => ['user-roles', userId] as const;
 
-let lastSyncedRoleUser: string | null = null;
-
 export function useUserRole() {
   const simulation = usePublicWorkspace();
   const { user } = useAuth();
-  const queryClient = useQueryClient();
 
   const { activeWorkspaceId, loading: wsLoading } = useWorkspace();
-  const { data: verifiedRoles = [], isLoading, isFetched, isError, refetch } = useQuery({
+  const { data: cachedRoles, isLoading, isFetched, isError, error: readError, refetch } = useQuery({
     queryKey: userRolesQueryKey(user?.id),
     enabled: !!user?.id && !simulation,
     queryFn: async () => {
       if (!user?.id) return [] as AppRole[];
-      const { data, error } = await supabase.rpc('get_verified_user_roles').abortSignal(AbortSignal.timeout(15_000));
-      if (error) throw error;
+      const { data, error, status } = await supabase.rpc('get_verified_user_roles').abortSignal(AbortSignal.timeout(7000));
+      if (error) throw Object.assign(error, { status });
       return (data ?? []) as AppRole[];
     },
     // Many cards mount this hook at once; a short stale window stops each mount from refetching
     // and re-notifying every other observer (seconds of lag on view switches). Server checks stay authoritative.
     staleTime: 60_000,
+    retry: retryAccountRead,
+    retryDelay: accountRetryDelay,
     refetchOnMount: true,
     refetchOnWindowFocus: true,
     refetchInterval: 120_000,
   });
   // Presentation-only persona in its own cache/transport; never a verified role grant.
-  const ownRoles = simulation ? simulation.roles as AppRole[] : verifiedRoles;
-
-  // Force re-sync of role data whenever the user id changes (e.g. after login).
-  // Once per signed-in user (not per mounted component, which made card lists refetch N times).
-  useEffect(() => {
-    if (!simulation && user?.id && lastSyncedRoleUser !== user.id) {
-      lastSyncedRoleUser = user.id;
-      queryClient.invalidateQueries({ queryKey: ['user-roles', user.id] });
-    }
-  }, [user?.id, queryClient]);
+  const fatalRead = isError && (cachedRoles === undefined || !isTransientReadError(readError));
+  const ownRoles = simulation ? simulation.roles as AppRole[] : fatalRead ? [] : cachedRoles ?? [];
 
   const isSuperAdmin = ownRoles.includes('super_admin');
   // A Super Admin inside another user's workspace sees that owner's role
   // context; only the super_admin flag survives for admin overlays.
   const viewingOther = !!user?.id && !!activeWorkspaceId && activeWorkspaceId !== user.id && !wsLoading;
   const ownerRolesQuery = useQuery({
-    queryKey: ['workspace-owner-roles', activeWorkspaceId],
+    queryKey: ['workspace-owner-roles', user?.id, activeWorkspaceId],
     enabled: viewingOther,
     queryFn: async () => {
-      const { data, error } = await (supabase.rpc as CallableFunction)('get_workspace_owner_roles', { _owner: activeWorkspaceId }).abortSignal(AbortSignal.timeout(15_000)) as { data: string[] | null; error: unknown };
+      const { data, error } = await (supabase.rpc as CallableFunction)('get_workspace_owner_roles', { _owner: activeWorkspaceId }).abortSignal(AbortSignal.timeout(7000)) as { data: string[] | null; error: unknown };
       if (error) throw error;
       return (data ?? []) as AppRole[];
     },
     staleTime: 60_000,
+    retry: retryAccountRead,
+    retryDelay: accountRetryDelay,
   });
+  const fatalOwnerRead = viewingOther && ownerRolesQuery.isError
+    && (ownerRolesQuery.data === undefined || !isTransientReadError(ownerRolesQuery.error));
   const roles: AppRole[] = wsLoading || (!!user && !activeWorkspaceId) ? (isSuperAdmin ? ['super_admin'] : []) : viewingOther
-    ? [...(ownerRolesQuery.data ?? []).filter(r => r !== 'super_admin' && r !== 'admin'), ...(isSuperAdmin ? ['super_admin' as const] : [])]
+    ? [...(fatalOwnerRead ? [] : ownerRolesQuery.data ?? []).filter(r => r !== 'super_admin' && r !== 'admin'), ...(isSuperAdmin ? ['super_admin' as const] : [])]
     : ownRoles;
   const isAdmin = viewingOther || wsLoading || !activeWorkspaceId ? false : roles.includes('admin') || isSuperAdmin;
   const isModerator = roles.includes('moderator') || isAdmin;
@@ -158,7 +153,7 @@ export function useUserRole() {
     canAssignLeads,
     loading: simulation ? false : isLoading || wsLoading || (viewingOther && ownerRolesQuery.isLoading),
     fetched: simulation ? true : isFetched && !wsLoading && (!viewingOther || ownerRolesQuery.isFetched),
-    error: simulation ? false : isError,
+    error: simulation ? false : fatalRead || fatalOwnerRead,
     refetch,
   };
 }

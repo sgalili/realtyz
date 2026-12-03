@@ -1,7 +1,8 @@
 // The /properties action bar (Yad2 ad, campaign, share, edit, delete, affiliate).
 // Shared by the workspace table and the public board's owner-only expansion.
 import { returnState } from "@/lib/returnNav";
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
 import { ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -93,30 +94,30 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
   const navigate = useNavigate();
   const { isFavorite, toggleFavorite } = useListingFavorites();
   const del = useDeleteListings();
-  const [row, setRow] = useState<UnifiedResult | null>(null);
-  const [raw, setRaw] = useState<any>(null);
   const [confirm, setConfirm] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const { isSuperAdmin } = useUserRole();
-  useEffect(() => {
-    setRow(null);
-    setRaw(null);
-    if (!user?.id || (!activeWorkspaceId && !isSuperAdmin)) { setRow(null); return; }
-    let alive = true;
-    let q = supabase.from('listings').select('*').eq('id', listingId);
-    // Super admin manages every ad like its owner; others only their active workspace.
-    if (!isSuperAdmin) q = q.eq('workspace_owner_id', activeWorkspaceId as string);
-    void q.maybeSingle()
-      .then(({ data }) => { if (alive && data) { setRaw(data); setRow(mapLocalListingRow(data)); } });
-    return () => { alive = false; };
-  }, [listingId, user?.id, activeWorkspaceId, reloadKey, isSuperAdmin]);
+  const { data: raw } = useQuery({
+    queryKey: ['owner-listing-actions', user?.id, activeWorkspaceId, listingId, isSuperAdmin, reloadKey],
+    enabled: !!user?.id && (!!activeWorkspaceId || isSuperAdmin),
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      let q = supabase.from('listings').select('*').eq('id', listingId);
+      // Same RLS-backed ownership read, deduplicated across table/expansion and page returns.
+      if (!isSuperAdmin && activeWorkspaceId) q = q.eq('workspace_owner_id', activeWorkspaceId);
+      const { data, error } = await q.abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const row = useMemo(() => raw ? mapLocalListingRow(raw) : null, [raw]);
 
-  if (!row) return null;
+  if (!row || !raw) return null;
   const live = sourceYad2Url(row);
-  const rawAff = raw ?? {};
+  const rawAff = raw;
   const affiliateActive = !!rawAff.affiliate_enabled && Number(rawAff.affiliate_reward_amount ?? 0) > 0;
   return (
     <div className="relative flex items-center justify-start" onClick={(e) => e.stopPropagation()}>

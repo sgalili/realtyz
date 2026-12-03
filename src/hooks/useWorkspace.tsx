@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { writeAppMode } from '@/hooks/useAppMode';
 import { usePublicWorkspace, switchPublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { readAllPages } from '@/lib/readAllPages';
+import { isTransientReadError, withReadRetry } from '@/lib/readResilience';
 
 export type Workspace = {
   workspace_owner_id: string;
@@ -120,15 +121,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 function LiveWorkspaceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const cachedInit = readWorkspaceCache(user?.id ?? null);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>(cachedInit.list);
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(cachedInit.activeId);
+  // Disk branding is not proof of membership. Only live, same-session reads can be reused.
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectorOpen, setSelectorOpen] = useState(false);
   const initializedUserRef = useRef<string | null>(null);
   const currentUserRef = useRef(user?.id ?? null);
   currentUserRef.current = user?.id ?? null;
   const requestVersion = useRef(0);
+  const validatedUser = useRef<string | null>(null);
+  const validatedOwner = useRef<string | null>(null);
 
 
   const refresh = useCallback(async () => {
@@ -136,25 +139,32 @@ function LiveWorkspaceProvider({ children }: { children: ReactNode }) {
     const accountId = user?.id ?? null;
     const current = () => version === requestVersion.current && accountId === currentUserRef.current;
     if (!user) {
+      validatedUser.current = null;
       setWorkspaces([]);
       setActiveWorkspaceId(null);
       setLoading(false);
       return;
     }
-    const accountCache = readWorkspaceCache(user.id);
-    setWorkspaces([]);
-    setActiveWorkspaceId(null);
-    setLoading(true);
+    const background = validatedUser.current === accountId;
+    if (!background) {
+      validatedUser.current = null;
+      setWorkspaces([]);
+      setActiveWorkspaceId(null);
+      setLoading(true);
+    }
     try {
       // Never wait forever on a stalled backend: the loading screen must always resolve.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const [{ data, error }, { data: profile }] = await Promise.race([
+      const [{ data, error }, { data: profile }] = await withReadRetry(async () => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const controller = new AbortController();
+        return await Promise.race([
         Promise.all([
-          readAllPages((from, to) => supabase.rpc('get_my_workspaces').order('workspace_owner_id').order('user_id').range(from, to)).then(data => ({ data, error: null })),
-          supabase.from('profiles').select('active_workspace_owner_id').eq('id', user.id).maybeSingle(),
+          readAllPages((from, to) => supabase.rpc('get_my_workspaces').order('workspace_owner_id').order('user_id').range(from, to).abortSignal(controller.signal)).then(data => ({ data, error: null })),
+          supabase.from('profiles').select('active_workspace_owner_id').eq('id', user.id).abortSignal(controller.signal).maybeSingle().then(result => { if (result.error) throw Object.assign(result.error, { status: result.status }); return result; }),
         ]),
-        new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('workspace_bootstrap_timeout')), 15_000); }),
+        new Promise<never>((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error('workspace_bootstrap_timeout')); }, 15_000); }),
       ]).finally(() => clearTimeout(timer));
+      });
       if (!current()) return;
       if (error) throw error;
       const rows = dedupeWorkspaces((data ?? []) as Workspace[], user.id).sort((a, b) =>
@@ -173,19 +183,29 @@ function LiveWorkspaceProvider({ children }: { children: ReactNode }) {
       // access it. This preserves invited tenant assignments without accepting
       // stale or foreign workspace ids.
       const nextActive = validProfileActive ?? validStored ?? fallback;
+      if (background && validatedOwner.current !== nextActive) {
+        setLoading(true);
+        validatedUser.current = null;
+        await queryClient.cancelQueries();
+        queryClient.clear();
+      }
       if (profileActive !== nextActive) {
         const { error: switchError } = await supabase.rpc('set_active_workspace', { _owner: nextActive });
         if (!current()) return;
         if (switchError) throw switchError;
       }
       setActiveWorkspaceId(nextActive);
+      validatedUser.current = accountId;
+      validatedOwner.current = nextActive;
       if (nextActive) {
         window.localStorage.setItem(workspaceStorageKey(user.id), nextActive);
       }
       writeWorkspaceCache(user.id, rows, nextActive);
     } catch (err) {
       if (!current()) return;
+      if (background && validatedUser.current === accountId && isTransientReadError(err)) return;
       // Cached branding never authorizes a tenant after membership validation fails.
+      validatedUser.current = null;
       setWorkspaces([]);
       setActiveWorkspaceId(null);
       queryClient.clear();
@@ -233,6 +253,7 @@ function LiveWorkspaceProvider({ children }: { children: ReactNode }) {
 
     queryClient.clear();
     setActiveWorkspaceId(ownerId);
+    validatedOwner.current = ownerId;
     setLoading(false);
     window.localStorage.setItem(workspaceStorageKey(user.id), ownerId);
     writeWorkspaceCache(user.id, workspaces, ownerId);
@@ -270,7 +291,9 @@ function LiveWorkspaceProvider({ children }: { children: ReactNode }) {
     if (mustChoose) setSelectorOpen(true);
   }, [mustChoose]);
 
-  const value: WorkspaceContextType = {
+  const openSelector = useCallback(() => setSelectorOpen(true), []);
+  const closeSelector = useCallback(() => setSelectorOpen(false), []);
+  const value = useMemo<WorkspaceContextType>(() => ({
     workspaces: initializedUserRef.current === user?.id && !loading ? workspaces : [],
     activeWorkspaceId: initializedUserRef.current === user?.id && !loading ? activeWorkspaceId : null,
     activeWorkspace: initializedUserRef.current === user?.id && !loading ? activeWorkspace : null,
@@ -279,9 +302,9 @@ function LiveWorkspaceProvider({ children }: { children: ReactNode }) {
     loading,
     mustChoose,
     selectorOpen,
-    openSelector: () => setSelectorOpen(true),
-    closeSelector: () => setSelectorOpen(false),
-  };
+    openSelector,
+    closeSelector,
+  }), [workspaces, activeWorkspaceId, activeWorkspace, setActiveWorkspace, refresh, loading, mustChoose, selectorOpen, openSelector, closeSelector, user?.id]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

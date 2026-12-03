@@ -76,8 +76,8 @@ const VoterAvatar = ({
         <img
           src={imageUrl}
           alt={fullName || 'lead'}
-          loading="eager"
-          decoding="sync"
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setBroken(true)}
           className="aspect-square h-full w-full object-cover"

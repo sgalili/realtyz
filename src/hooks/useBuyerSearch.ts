@@ -21,8 +21,9 @@ export function useBuyerSearch(leadId?: string) {
       if (!workspaceId) return [];
       return read({ data:{ workspaceId,...(leadId ? { leadId } : {}) } });
     },
-    refetchInterval:query => query.state.data?.some(job => ['queued','searching'].includes(job.status)) ? 2000 : 10000,
-    refetchIntervalInBackground:true,
+    staleTime: 10_000,
+    refetchInterval:query => query.state.data?.some(job => ['queued','searching'].includes(job.status)) ? 2000 : 30000,
+    refetchIntervalInBackground:false,
     retry:1,
   });
 }
