@@ -47,10 +47,10 @@ export async function dispatchBrokerDemo(admin: Admin, brokerId: string) {
     if (!Number.isFinite(dueAt) || Date.now() > dueAt + 90_000) throw new Error('חלון השיחה חלף בטעינת ההקשר; נדרש אישור חדש');
     const stage = context.hasLoggedIn ? 'onboarded_welcome' : invitedBrokerCallStage(claimed['first_otp_login_at']);
     const script = stage === 'invited' ? invitedBrokerDemoCall(context.firstName, context.gender, context.draftCount) : shortBrokerDemoCall(context.firstName, context.gender);
-    const { data: sender, error: senderError } = await admin.from('broker_outreach_journeys').select('created_by').eq('broker_id', brokerId).single();
+    const { data: sender, error: senderError } = await admin.from('broker_outreach_journeys').select('created_by,outreach_message_id').eq('broker_id', brokerId).single();
     if (senderError || !sender?.created_by) throw senderError ?? new Error('Missing authorized sender');
     await orderedRitaSend(admin, { flow: `broker-call:${brokerId}:${String(claimed['call_due_at'])}`, step: 'dialing', phone: verifiedPhone, owner: sender.created_by,
-      payload: { phone_number: verifiedPhone, message: brokerDialingText(context.gender) },
+      payload: { phone_number: verifiedPhone, broker_id: brokerId, broker_outreach_id: sender.outreach_message_id, message: brokerDialingText(context.gender) },
     }, payload => officialOutreachSend(admin, sender.created_by, payload));
     const { startRitaOutboundCall } = await import('./ritaVoiceOutbound.server');
     const result = await startRitaOutboundCall({ admin, userClient: admin, userId: null, service: true, ...(stage === 'onboarded_welcome' ? { brokerStage: stage } : {}), rawInput: {
@@ -437,7 +437,7 @@ export async function sendBrokerPostCall(admin: Admin, context: {id?:string;crea
   if(!context.workspace_owner_id||!context.conversation_id||!context.lead_phone)return false;
   const phone=context.lead_phone.replace(/\D/g,'');
   const source=context.source_context&&typeof context.source_context==='object'&&!Array.isArray(context.source_context)?context.source_context:null;
-  const {data:journey,error}=await admin.from('broker_outreach_journeys').select('created_by,call_provider_id,call_status,enabled,opted_out_at,run_started_at').eq('broker_id',context.workspace_owner_id).maybeSingle();
+  const {data:journey,error}=await admin.from('broker_outreach_journeys').select('created_by,call_provider_id,call_status,enabled,opted_out_at,run_started_at,outreach_message_id').eq('broker_id',context.workspace_owner_id).maybeSingle();
   if(error)throw error;
   if(journey && !isCurrentBrokerRun(journey.run_started_at,context.created_at))return false;
   const matched=journey?.call_provider_id===context.conversation_id||(!journey?.call_provider_id&&journey?.call_status==='scheduling'&&source?.['requested_by']==='trusted_service');
@@ -461,7 +461,7 @@ export async function sendBrokerPostCall(admin: Admin, context: {id?:string;crea
   const loginLink=onboarding?.invitation_link_token?shortInvitationLink(publicSiteOrigin(),onboarding.invitation_link_token):`${publicSiteOrigin()}/auth`;
   messages[0]=brokerPostCallSummary(profile.gender,context.transcript_summary??'',loginLink,!!onboarding?.first_login_at);
   for(const [index,step] of (['thanks','menu'] as const).entries()){
-    await orderedRitaSend(admin,{flow:`post-call:${context.conversation_id}`,step,phone,owner,payload:{phone_number:phone,message:messages[index]}},payload=>officialOutreachSend(admin,owner,payload));
+    await orderedRitaSend(admin,{flow:`post-call:${context.conversation_id}`,step,phone,owner,payload:{phone_number:phone,message:messages[index],...(matched&&journey?.outreach_message_id?{broker_id:context.workspace_owner_id,broker_outreach_id:journey.outreach_message_id}:{})}},payload=>officialOutreachSend(admin,owner,payload));
   }
   if(context.id){const {error:jobError}=await admin.from('broker_outreach_recovery_jobs').update({status:'accepted',last_error:null,updated_at:new Date().toISOString()}).eq('job_key',`post-call:${context.id}`);if(jobError)throw jobError;}
   return true;
