@@ -95,6 +95,8 @@ export function ClosingRoomDialog({
   const [commissionPercent, setCommissionPercent] = useState<string>('2');
   const [commissionAmount, setCommissionAmount] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [prepared, setPrepared] = useState<{ id: string; pdfPath: string | null } | null>(null);
+  useEffect(() => { if (!open) setPrepared(null); }, [open]);
 
   useEffect(() => {
     if (open) {
@@ -213,9 +215,29 @@ export function ClosingRoomDialog({
       const documentId = (gen as any)?.document_id;
       if (!documentId) throw new Error('לא הוחזר מזהה מסמך');
 
+      setPrepared({ id: documentId, pdfPath: (gen as any)?.pdf_path ?? null });
+    } catch (e: any) {
+      toast.error('הפקת המסמך נכשלה', { description: e?.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function viewPrepared() {
+    if (!prepared?.pdfPath) { toast.error('אין קובץ זמין לצפייה'); return; }
+    const { data, error } = await supabase.storage.from('closing-docs').createSignedUrl(prepared.pdfPath, 300);
+    if (error || !data?.signedUrl) { toast.error('לא ניתן לפתוח את הקובץ'); return; }
+    window.open(data.signedUrl, '_blank', 'noopener');
+  }
+
+  async function confirmSend() {
+    if (demo) { notifyDemoReadOnly(); return; }
+    if (!lead || !prepared || busy) return;
+    setBusy(true);
+    try {
       const { data: sendRes, error: sendErr } = await supabase.functions.invoke('send-closing-doc', {
         body: {
-          document_id: documentId,
+          document_id: prepared.id,
           site_url: publicUrl('').replace(/\/$/, ''),
         },
       });
@@ -223,7 +245,7 @@ export function ClosingRoomDialog({
       if ((sendRes as any)?.success === false) {
         throw new Error((sendRes as any)?.error || 'שליחת המסמך נכשלה');
       }
-
+      setPrepared(null);
       toast.success('המסמך נשלח לחתימה', {
         description: `${lead.full_name || 'הלקוח'} יקבל קישור ב-WhatsApp לעיון וחתימה.`,
       });
@@ -247,7 +269,7 @@ export function ClosingRoomDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" dir="rtl">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden" dir="rtl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileSignature className="h-5 w-5 text-primary" />
@@ -258,7 +280,17 @@ export function ClosingRoomDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        {prepared ? (
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
+            <p className="text-base font-bold">סיכום לפני שליחה</p>
+            <dl className="space-y-1.5 rounded-lg border border-border p-3 text-sm">
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">לקוח</dt><dd className="font-medium">{lead?.full_name || 'ללא שם'}</dd></div>
+              {price && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{template === 'offer_letter' ? 'מחיר הצעה' : dealType === 'sale' ? 'מחיר הנכס' : 'מחיר ייחוס'}</dt><dd className="font-medium" dir="ltr">₪{Number(price).toLocaleString('en-US')}</dd></div>}
+            </dl>
+            <Button type="button" variant="outline" className="w-full gap-2" onClick={() => void viewPrepared()}><FileText className="h-4 w-4" />צפייה בקובץ</Button>
+          </div>
+        ) : (
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-0.5">
           <div>
             <Label className="text-xs">תבנית</Label>
             <Select value={template} onValueChange={(v) => setTemplate(v as TemplateKey)}>
@@ -312,7 +344,6 @@ export function ClosingRoomDialog({
                 type="number"
                 inputMode="decimal"
                 step="0.1"
-                placeholder="לדוגמה: 2"
                 value={commissionPercent}
                 onChange={(e) => setCommissionPercent(e.target.value)}
               />
@@ -325,7 +356,6 @@ export function ClosingRoomDialog({
               <Input
                 type="number"
                 inputMode="decimal"
-                placeholder="לדוגמה: 7000"
                 value={commissionAmount}
                 onChange={(e) => setCommissionAmount(e.target.value)}
               />
@@ -393,7 +423,6 @@ export function ClosingRoomDialog({
             <Label className="text-xs">תעודת זהות של הלקוח</Label>
             <Input
               inputMode="numeric"
-              placeholder="9 ספרות"
               value={identityNumber}
               onChange={(e) => setIdentityNumber(e.target.value.replace(/\D/g, '').slice(0, 9))}
             />
@@ -402,14 +431,13 @@ export function ClosingRoomDialog({
 
           <div>
             <Label className="text-xs">
-              {template === 'offer_letter' ? 'מחיר הצעה (₪)' : 'מחיר ייחוס (₪)'}
+              {template === 'offer_letter' ? 'מחיר הצעה (₪)' : dealType === 'sale' ? 'מחיר הנכס (₪)' : 'מחיר ייחוס (₪)'}
             </Label>
             <Input
-              type="number"
-              inputMode="decimal"
-              placeholder="לדוגמה: 850000"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              inputMode="numeric"
+              dir="ltr"
+              value={price ? Number(price).toLocaleString('en-US') : ''}
+              onChange={(e) => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))}
             />
           </div>
 
@@ -461,15 +489,23 @@ export function ClosingRoomDialog({
             </div>
           )}
         </div>
+        )}
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            ביטול
+        <DialogFooter className="shrink-0 flex-row justify-between gap-2 border-t border-border pt-3">
+          <Button variant="outline" onClick={() => (prepared ? setPrepared(null) : onOpenChange(false))} disabled={busy}>
+            {prepared ? 'חזרה' : 'ביטול'}
           </Button>
-          <Button onClick={generateAndSend} disabled={busy || !lead}>
-            <Send className="h-4 w-4 ml-1.5" />
-            {busy ? 'מפיק ושולח…' : 'הפקה ושליחה'}
-          </Button>
+          {prepared ? (
+            <Button onClick={() => void confirmSend()} disabled={busy || !lead}>
+              <Send className="h-4 w-4 ml-1.5" />
+              {busy ? 'שולח…' : 'אישור ושליחה'}
+            </Button>
+          ) : (
+            <Button onClick={generateAndSend} disabled={busy || !lead}>
+              <FileText className="h-4 w-4 ml-1.5" />
+              {busy ? 'מפיק…' : 'הפקה וסיכום'}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

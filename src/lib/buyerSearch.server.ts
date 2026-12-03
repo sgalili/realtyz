@@ -16,7 +16,9 @@ export function yad2LiveQueries(criteria: Record<string,unknown>) {
     max_price:num(criteria['budget_max']) ?? (range?.budget_max ?? undefined),
     rooms_min:num(criteria['rooms_min']) ?? num(criteria['rooms']), rooms_max:num(criteria['rooms_max']),
     sqm_min:num(criteria['sqm_min']) ?? num(criteria['sqm']), sqm_max:num(criteria['sqm_max']),
-    neighborhood:hood ? String(hood) : undefined, query:criteria['street'] ? String(criteria['street']) : undefined,
+    // Neighborhood/street stay local filters: Yad2's strict free-text matcher
+    // returns zero rows for combined or differently spelled areas.
+    neighborhood:undefined, query:undefined, preferred_neighborhood:hood ? String(hood) : undefined,
     property_type:criteria['property_type'], amenities:Object.fromEntries(['parking','elevator','balcony','mamad','storage','bicycle_storage','pets','accessibility','furnished','balcony_types','view_type','proximity','move_in_date'].filter(k => criteria[k] != null).map(k => [k,criteria[k]])),
     limit:30, pages:1,
   }));
@@ -87,31 +89,43 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
     // Live Yad2 search through the existing Bright Data scraper. The scraper
     // validates this job and stores every scanned row in the shared pool.
     await save({ step:'יד2 · חיפוש חי' });
-    let liveCount = 0;
+    let liveCount = 0, liveFailures = 0, livePartial = false;
     try {
       const url = process.env['SUPABASE_URL'], key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
       if (!url || !key) throw new Error('החיבור ליד2 אינו זמין');
       const live = yad2LiveQueries(criteria);
       for (const body of live) {
         if (Date.now() >= deadline) throw new Error('נשמרו תוצאות חלקיות');
-        const response = await fetch(`${url}/functions/v1/yad2-unlocker`,{ method:'POST',headers:{ Authorization:`Bearer ${key}`,'Content-Type':'application/json' },body:JSON.stringify({ ...body,owner_id:job.workspace_owner_id,buyer_search_job_id:job.id }),signal:AbortSignal.timeout(Math.max(1,Math.min(100000,deadline-Date.now()))) });
-        if (!response.ok) throw new Error(`יד2 החזיר ${response.status}`);
-        const payload = await response.json() as { results?: Record<string,unknown>[]; error?:string; connected?:boolean; partial?:boolean };
-        if (payload.error || payload.connected === false) throw new Error('יד2 לא השלים את הסריקה');
+        type LivePayload = { results?: Record<string,unknown>[]; error?:string; connected?:boolean; partial?:boolean; retry_after_ms?:number };
+        const call = async (payloadBody: Record<string,unknown>): Promise<LivePayload> => {
+          const response = await fetch(`${url}/functions/v1/yad2-unlocker`,{ method:'POST',headers:{ Authorization:`Bearer ${key}`,'Content-Type':'application/json' },body:JSON.stringify({ ...payloadBody,owner_id:job.workspace_owner_id,buyer_search_job_id:job.id }),signal:AbortSignal.timeout(Math.max(1,Math.min(100000,deadline-Date.now()))) });
+          const parsed = await response.json().catch(() => ({})) as LivePayload;
+          if (!response.ok && response.status !== 429) return { ...parsed,error:parsed.error ?? `http_${response.status}` };
+          return response.status === 429 ? { ...parsed,error:'rate_limited' } : parsed;
+        };
+        let payload = await call(body);
+        // One bounded retry with only the city/deal/price essentials; the shared
+        // matcher still enforces every buyer criterion locally.
+        if ((payload.error || payload.connected === false) && deadline-Date.now() > 20000) {
+          if (payload.retry_after_ms) await new Promise(r => setTimeout(r,Math.min(8000,payload.retry_after_ms ?? 0)));
+          payload = await call({ city:body.city,listing_type:body.listing_type,min_price:body.min_price,max_price:body.max_price,rooms_min:body.rooms_min,limit:40,pages:1 });
+        }
+        if ((payload.error || payload.connected === false) && !(payload.results ?? []).length) { liveFailures++; continue; }
         for (const row of payload.results ?? []) {
           liveCount++; scanned++;
           const property = normalizeBuyerProperty({ ...row,id:row['external_id'] ?? row['source_url'] },'yad2');
           const key2 = property.url ?? `yad2:${property.id}`;
           if (!seen.has(key2) && buyerPropertyMatches(criteria,property)) { seen.add(key2); matches.push(property); }
         }
+        if (payload.partial) livePartial = true;
         await save({ scanned_count:scanned,matched_count:matches.length,matches:JSON.parse(JSON.stringify(matches)) });
-        if (payload.partial) throw new Error('יד2 החזיר תוצאות חלקיות');
       }
-      sources.push({ source:'yad2_live',status:'complete',count:liveCount });
+      if (live.length && liveFailures === live.length) throw new Error('יד2 לא השלים את הסריקה');
+      sources.push({ source:'yad2_live',status:liveFailures || livePartial ? 'partial' : 'complete',count:liveCount });
     } catch (error) {
       sources.push({ source:'yad2_live',status:'failed',count:liveCount,error:error instanceof Error ? error.message : 'יד2 אינו זמין' });
     }
-    const failed = sources.some(s => s.status === 'failed');
+    const failed = sources.some(s => s.status === 'failed' || s.status === 'partial');
     await save({ status:failed ? 'partial' : 'complete',step:failed ? 'החיפוש הושלם חלקית' : 'החיפוש הושלם',sources:JSON.parse(JSON.stringify(sources)),lease_until:null,error:failed ? 'חלק מהמקורות אינם זמינים' : null });
     return { claimed:true,matched:matches.length,scanned };
   } catch (error) {

@@ -26,4 +26,8 @@ describe('strict automatic buyer matching',() => {
     expect(buyerPropertyMatches({budget_range:'3,000,000-4,000,000'},{...property,price:3500000})).toBe(true);
     expect(buyerPropertyMatches({budget_range:'3,000,000-4,000,000'},property)).toBe(false);
   });
+  it('treats "A / B" neighborhoods as either area', () => {
+    expect(buyerPropertyMatches({city:'הרצליה',neighborhood:'נווה עובד / מרכז'},property)).toBe(true);
+    expect(buyerPropertyMatches({city:'הרצליה',neighborhood:'נווה עובד / פיתוח'},property)).toBe(false);
+  });
 });

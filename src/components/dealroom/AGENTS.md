@@ -1,0 +1,1 @@
+- Signature documents are generated first, then sent only after a summary step with a file link and explicit confirmation. Why: no unreviewed sends.

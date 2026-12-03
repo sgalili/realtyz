@@ -40,6 +40,10 @@ export async function handleBuyerSearchRequest(request:Request) {
     const prefs = row['preferences'] && typeof row['preferences'] === 'object' && !Array.isArray(row['preferences']) ? row['preferences'] as Record<string,unknown> : {};
     if (row['is_demo'] === true || prefs['lead_kind'] !== 'buyer') throw new Error('איתור נכסים זמין לקונים בלבד');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    // Rapid repeat requests (double taps, save + button) reuse the fresh job
+    // instead of cancelling it mid-search.
+    const recent = await supabaseAdmin.from('buyer_search_jobs').select('id').eq('lead_id',data.leadId).eq('workspace_owner_id',data.workspaceId).in('status',['queued','searching']).gte('created_at',new Date(Date.now()-20000).toISOString()).limit(1).maybeSingle();
+    if (recent.data) return { jobId:recent.data.id };
     await supabaseAdmin.from('buyer_search_jobs').update({ status:'cancelled',updated_at:new Date().toISOString() }).eq('lead_id',data.leadId).eq('workspace_owner_id',data.workspaceId).in('status',['queued','searching']);
     const extra = Object.fromEntries(['city','neighborhood','address','deal_type'].filter(k => row[k] != null && row[k] !== '').map(k => [k,row[k]]));
     const inserted = await supabaseAdmin.from('buyer_search_jobs').insert({ workspace_owner_id:data.workspaceId,lead_id:data.leadId,buyer_name:String(row['full_name'] ?? ''),criteria:JSON.parse(JSON.stringify({ ...prefs,...extra })) }).select('id').single();

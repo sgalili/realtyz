@@ -2267,7 +2267,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
         }
       }}>
 
-        <SheetContent className="inset-x-0 mx-auto max-h-[88dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-2xl" side="bottom">
+        <SheetContent className="inset-x-0 mx-auto h-[calc(100dvh-20px)] max-h-[calc(100dvh-20px)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-2xl" side="bottom">
           {selectedVoter && (() => {
             // Health Score: based on user replies in chat_history
             const userReplies = activeVoterChatHistory?.filter(m => m.role === 'user').length ?? 0;
@@ -2458,7 +2458,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                           <div className="mx-auto mt-3 flex w-max max-w-full items-center justify-center gap-1 overflow-x-auto whitespace-nowrap">
                             {/* Phone lives in the details panel below, not in the header */}
                             {channels.map((c) => {
-                              const base = `inline-flex items-center justify-center h-8 w-8 rounded-md bg-transparent transition-colors ${c.textClass} hover:bg-slate-100 ${c.active ? '' : 'opacity-55'}`;
+                              const base = `inline-flex items-center justify-center h-10 w-10 rounded-md bg-transparent transition-colors ${c.textClass} hover:bg-slate-100 ${c.active ? '' : 'opacity-55'}`;
                               const aria = { 'aria-label': c.label, title: c.label } as const;
                               return <button key={c.key} {...aria} type="button" onClick={c.onClick} className={base}>{c.icon}</button>;
                             })}
@@ -2467,15 +2467,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                                 href={`tel:+${phoneDigits}`}
                                 aria-label="חיוג"
                                 title="חיוג"
-                                className="inline-flex items-center justify-center h-8 w-8 rounded-md bg-transparent text-slate-700 hover:bg-slate-100 transition-colors"
+                                className="inline-flex items-center justify-center h-10 w-10 rounded-md bg-transparent text-slate-700 hover:bg-slate-100 transition-colors"
                               >
-                                <PhoneIcon className="h-4 w-4" strokeWidth={1.8} />
+                                <PhoneIcon className="h-[19px] w-[19px]" strokeWidth={1.8} />
                               </a>
                             )}
                             {/* Homely / WebTiv are read-only sources — no push action. */}
 
-                            <LeadEnrichmentIconButton lead={selectedVoter} />
-                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="הצגת פרופיל ציבורי" title="הצגת פרופיל ציבורי" onClick={() => { navigate(`${routeLocation.pathname}${routeLocation.search}`, { replace: true, state: { ...routeLocation.state, profileReturnLeadId: selectedVoter.id } }); navigate(`/lead-profile/${encodeURIComponent(selectedVoter.id)}`); }}><User className="h-4 w-4" /></Button>
                             {/* Digital signature (tour/brokerage forms) — property workspaces only */}
                             {listingsEnabled && (
                             <DigitalSignatureButton
@@ -2483,7 +2481,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                               iconOnly
                               variant="ghost"
                               label="חתימה דיגיטלית"
-                              className="h-8 w-8 rounded-md bg-transparent text-slate-700 hover:bg-slate-100"
+                              className="h-10 w-10 rounded-md bg-transparent text-slate-700 hover:bg-slate-100"
                             />
                             )}
                             <button
@@ -2491,13 +2489,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                               aria-label="מחק ליד"
                               title="מחק ליד"
                               onClick={() => setSingleDeleteId(selectedVoter.id)}
-                              className="inline-flex items-center justify-center h-8 w-8 rounded-md bg-transparent text-destructive hover:bg-destructive/10 transition-colors"
+                              className="inline-flex items-center justify-center h-10 w-10 rounded-md bg-transparent text-destructive hover:bg-destructive/10 transition-colors"
                             >
-                              <Trash2 className="h-4 w-4" strokeWidth={1.8} />
+                              <Trash2 className="h-[19px] w-[19px]" strokeWidth={1.8} />
                             </button>
                             <div className="flex items-center gap-1.5 ps-2">
                               <Switch
                                 className="group h-6 w-11 data-[state=checked]:bg-[#25D366]"
+                                aria-label={selectedVoter.ai_autopilot ? "בוט AI פעיל" : "בוט AI כבוי"}
                                 checked={!!selectedVoter.ai_autopilot}
                                 onCheckedChange={async (checked) => {
                                   const { error } = await supabase
@@ -2516,7 +2515,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                                 <span
                                   className="pointer-events-none absolute inset-y-0 left-0 z-20 flex w-5 items-center justify-center transition-transform group-data-[state=checked]:translate-x-5 group-data-[state=unchecked]:translate-x-0"
                                 >
-                                  <RitaAvatar className="h-3 w-3 border-0 ring-0 grayscale group-data-[state=checked]:grayscale-0" />
+                                  <Bot className="h-4 w-4 text-muted-foreground group-data-[state=checked]:text-[#25D366]" strokeWidth={2} aria-hidden />
                                 </span>
                               </Switch>
                             </div>

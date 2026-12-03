@@ -13,13 +13,16 @@ const number = (v: unknown): number | null => {
 };
 const text = (v: unknown) => String(v ?? '').trim().replace(/[״׳"'.,]/g, '').replace(/\s+/g, ' ').toLowerCase();
 const list = (v: unknown) => Array.isArray(v) ? v.map(text).filter(Boolean) : text(v) ? [text(v)] : [];
+/** "הרצליה הירוקה / נווה עובד" means either neighborhood. */
+export const splitAreas = (values: string[]) => values.flatMap(v => v.split(/\s*(?:\/|,|;|\|| או )\s*/)).map(v => v.trim()).filter(Boolean);
 const types: Record<string,string> = { 'דירה':'apartment','בית פרטי':'house','וילה':'house','פנטהאוז':'penthouse','דופלקס':'duplex','מגרש':'land','משרד':'office','דירת גן':'garden_apartment','מיני פנטהאוז':'mini_penthouse','סטודיו':'studio','חנות':'shop','מחסן':'warehouse' };
 /** Unknown facts never satisfy a hard constraint. No silent budget/location widening. */
 export function buyerPropertyMatches(criteria: BuyerCriteria, property: BuyerProperty): boolean {
   const cities = list(criteria['cities']).length ? list(criteria['cities']) : list(criteria['city']);
   if (cities.length && !cities.some(city => text(property.city) === city)) return false;
-  const neighborhoods = list(criteria['neighborhoods']).length ? list(criteria['neighborhoods']) : list(criteria['neighborhood']);
-  if (neighborhoods.length && !neighborhoods.some(hood => text(property.neighborhood).includes(hood))) return false;
+  const neighborhoods = splitAreas(list(criteria['neighborhoods']).length ? list(criteria['neighborhoods']) : list(criteria['neighborhood']));
+  const place = text([property.neighborhood,property.address].join(' '));
+  if (neighborhoods.length && !neighborhoods.some(hood => place.includes(hood) || (!!text(property.neighborhood) && hood.includes(text(property.neighborhood))))) return false;
   if (criteria['address'] && !text(property.address).includes(text(criteria['address']))) return false;
   if (criteria['deal_type'] && property.deal_type !== criteria['deal_type']) return false;
   const type = text(criteria['property_type']);

@@ -118,6 +118,22 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
     window.open(data.signedUrl, '_blank', 'noopener');
   }
 
+  const [pendingUpload, setPendingUpload] = useState<{ id: string; path: string; name: string } | null>(null);
+  const [sendingUpload, setSendingUpload] = useState(false);
+  async function confirmUploadSend() {
+    if (demo) { notifyDemoReadOnly(); return; }
+    if (!pendingUpload || sendingUpload) return;
+    setSendingUpload(true);
+    try {
+      const { data, error: sendErr } = await supabase.functions.invoke('send-closing-doc', { body: { document_id: pendingUpload.id, site_url: publicUrl('').replace(/\/$/, '') } });
+      if (sendErr || (data as { success?: boolean })?.success === false) {
+        toast.warning('המסמך נשמר כטיוטה, אך השליחה נכשלה', { description: 'אפשר להעתיק את קישור החתימה ולשלוח ידנית.' });
+      } else toast.success('המסמך נשלח לחתימה');
+      setPendingUpload(null);
+      await refresh();
+    } finally { setSendingUpload(false); }
+  }
+
   async function uploadAndSend(file: File) {
     if (demo) { notifyDemoReadOnly(); return; }
     if (!user || !owner || !lead) return;
@@ -138,16 +154,20 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
         signer_name: lead.full_name, fields: { lead_name: lead.full_name, uploaded_file_name: file.name },
       });
       if (error) throw new Error('שמירת המסמך נכשלה. ייתכן שאין לחשבון הרשאה לחדר הסגירה.');
-      const { data, error: sendErr } = await supabase.functions.invoke('send-closing-doc', { body: { document_id: id, site_url: publicUrl('').replace(/\/$/, '') } });
-      if (sendErr || (data as { success?: boolean })?.success === false) {
-        toast.warning('המסמך נשמר כטיוטה, אך השליחה נכשלה', { description: 'אפשר להעתיק את קישור החתימה ולשלוח ידנית.' });
-      } else toast.success('המסמך נשלח לחתימה', { description: `${lead.full_name ?? 'הלקוח'} יקבל קישור בווטסאפ.` });
+      setPendingUpload({ id, path, name });
       await refresh();
     } catch (e) { toast.error((e as Error).message); } finally { setUploading(false); if (fileRef.current) fileRef.current.value = ''; }
   }
 
   return (
     <section dir="rtl" className="mx-auto max-w-4xl space-y-4 p-4">
+      <Dialog open={!!pendingUpload} onOpenChange={o => { if (!o && !sendingUpload) { setPendingUpload(null); void refresh(); } }}>
+        <DialogContent dir="rtl" className="max-w-md">
+          <DialogHeader><DialogTitle>סיכום לפני שליחה</DialogTitle><DialogDescription>{pendingUpload?.name} · {lead?.full_name || 'ללא שם'}</DialogDescription></DialogHeader>
+          <Button variant="outline" className="gap-2" onClick={() => void openFile(pendingUpload?.path ?? null)}><FileSignature className="h-4 w-4" />צפייה בקובץ</Button>
+          <div className="flex justify-between gap-2"><Button variant="outline" disabled={sendingUpload} onClick={() => { setPendingUpload(null); void refresh(); }}>ביטול</Button><Button disabled={sendingUpload} onClick={() => void confirmUploadSend()}>{sendingUpload ? 'שולח…' : 'אישור ושליחה'}</Button></div>
+        </DialogContent>
+      </Dialog>
       <div className="grid grid-cols-3 gap-2">
         {([['pending', 'בתהליך', Clock, 'text-warning'], ['signed', 'לאישור', FileSignature, 'text-primary'], ['approved', 'אושרו', CheckCircle2, 'text-success']] as const).map(([key, label, Icon, tone]) => (
           <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key}

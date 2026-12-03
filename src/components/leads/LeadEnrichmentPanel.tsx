@@ -207,35 +207,35 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <AtSign className="h-3.5 w-3.5 text-slate-700" /> דוא״ל
-                {savingField === 'email' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-              </Label>
-              <Input
-                type="email"
-                value={email}
-                placeholder=""
-                onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => {
-                  const v = email.trim();
-                  if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toast.error('דוא״ל לא תקין'); return; }
-                  if ((v || null) !== (lead.email ?? null)) persist({ col: { email: v || null } }, 'email');
-                }}
-                className="h-8 text-sm"
-                dir="ltr"
-                maxLength={255}
-              />
+              <Label htmlFor={`wa-${lead.id}`} className="text-xs font-bold text-slate-900">מספר וואטסאפ</Label>
+              <Input id={`wa-${lead.id}`} type="tel" inputMode="tel" dir="ltr" maxLength={11} value={whatsapp} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} onBlur={() => {
+                if (whatsapp && !/^05\d-\d{7}$/.test(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
+                const normalized = whatsapp ? normalizePhoneForStorage(whatsapp) : null;
+                const override = normalized === lead.phone_number ? null : normalized;
+                if (override !== (prefs.whatsapp_number ?? null)) void persist({pref:{whatsapp_number:override}},'whatsapp');
+                if (!whatsapp) setWhatsapp(formatPhoneAsTyped(lead.phone_number));
+              }} className="h-8 text-sm" />
             </div>
           </div>
           <div className="space-y-1">
-            <Label htmlFor={`wa-${lead.id}`} className="text-xs font-semibold">מספר וואטסאפ</Label>
-            <Input id={`wa-${lead.id}`} type="tel" inputMode="tel" dir="ltr" maxLength={11} value={whatsapp} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} onBlur={() => {
-              if (whatsapp && !/^05\d-\d{7}$/.test(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
-              const normalized = whatsapp ? normalizePhoneForStorage(whatsapp) : null;
-              const override = normalized === lead.phone_number ? null : normalized;
-              if (override !== (prefs.whatsapp_number ?? null)) void persist({pref:{whatsapp_number:override}},'whatsapp');
-              if (!whatsapp) setWhatsapp(formatPhoneAsTyped(lead.phone_number));
-            }} />
+            <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <AtSign className="h-3.5 w-3.5 text-slate-700" /> דוא״ל
+              {savingField === 'email' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+            </Label>
+            <Input
+              type="email"
+              value={email}
+              placeholder=""
+              onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => {
+                const v = email.trim();
+                if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toast.error('דוא״ל לא תקין'); return; }
+                if ((v || null) !== (lead.email ?? null)) persist({ col: { email: v || null } }, 'email');
+              }}
+              className="h-8 text-sm"
+              dir="ltr"
+              maxLength={255}
+            />
           </div>
           {/* Address sits before city, matching how brokers dictate a location. */}
           <div className="grid grid-cols-2 gap-3">
