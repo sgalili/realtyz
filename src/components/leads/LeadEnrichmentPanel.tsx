@@ -283,7 +283,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
                 <SelectItem value="seller">{female ? 'מוכרת' : 'מוכר'}</SelectItem>
                 <SelectItem value="renter">{female ? 'שוכרת' : 'שוכר'}</SelectItem>
                 <SelectItem value="landlord">{female ? 'משכירה' : 'משכיר'}</SelectItem>
-                <SelectItem value="trader">{female ? 'סוחרת' : 'סוחר'}</SelectItem>
+                <SelectItem value="trader">{female ? 'משקיעה' : 'משקיע'}</SelectItem>
                 <SelectItem value="broker">מתווך/ת</SelectItem>
                 {!brokersOnly && <SelectItem value="affiliate">{female ? 'שותפה' : 'שותף'}</SelectItem>}
               </SelectContent>

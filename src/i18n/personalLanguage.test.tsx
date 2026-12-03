@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); mocks.userId = 'personal-user'; mocks.gender = 'fem
 describe('personal gender rules', () => {
   it.each([
     ['broker', 'מתווך', 'מתווכת'], ['developer', 'יזם', 'יזמית'], ['partner', 'שותף', 'שותפה'],
-    ['seller', 'מוכר', 'מוכרת'], ['landlord', 'משכיר', 'משכירה'], ['dealer', 'סוחר', 'סוחרת'],
+    ['seller', 'מוכר', 'מוכרת'], ['landlord', 'משכיר', 'משכירה'], ['dealer', 'משקיע', 'משקיעה'],
   ])('inflects %s using the subject gender', (role, male, female) => {
     expect(professionalRole(role, 'female')).toBe(female);
     expect(professionalRole(role, 'male')).toBe(male);

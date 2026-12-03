@@ -11,9 +11,9 @@ const ROLE_FORMS: Record<string, GenderText> = {
   partner: { male: 'שותף', female: 'שותפה', neutral: 'שותפות' },
   buyer: { male: 'קונה', female: 'קונה', neutral: 'רכישה' },
   seller: { male: 'מוכר', female: 'מוכרת', neutral: 'מכירה' },
-  dealer: { male: 'סוחר', female: 'סוחרת', neutral: 'מסחר' },
+  dealer: { male: 'משקיע', female: 'משקיעה', neutral: 'השקעות' },
   renter: { male: 'שוכר', female: 'שוכרת', neutral: 'שכירות' },
-  trader: { male: 'סוחר', female: 'סוחרת', neutral: 'מסחר' },
+  trader: { male: 'משקיע', female: 'משקיעה', neutral: 'השקעות' },
   landlord: { male: 'משכיר', female: 'משכירה', neutral: 'השכרה' },
 };
 /** Subject's saved gender, not the viewer's preference. Unknown remains neutral. */

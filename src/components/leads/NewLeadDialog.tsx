@@ -54,7 +54,7 @@ const KIND_OPTIONS: { v: LeadKind; l: string }[] = [
   { v: 'seller', l: 'מוכר' },
   { v: 'renter', l: 'שוכר' },
   { v: 'landlord', l: 'משכיר' },
-  { v: 'trader', l: 'סוחר' },
+  { v: 'trader', l: 'משקיע' },
   { v: 'broker', l: 'מתווך' },
   { v: 'affiliate', l: 'שותף' },
 ];
@@ -65,7 +65,7 @@ const KIND_MAP: Record<LeadKind, { deal: DealType; tag: string }> = {
   seller: { deal: 'sale', tag: 'מוכר נכס' },
   renter: { deal: 'rent', tag: 'דירה להשכרה' },
   landlord: { deal: 'rent', tag: 'משכיר נכס' },
-  trader: { deal: 'sale', tag: 'סוחר נכסים' },
+  trader: { deal: 'sale', tag: 'משקיע נדל״ן' },
   broker: { deal: 'sale', tag: 'מתווך' },
   affiliate: { deal: 'sale', tag: 'שותף' },
 };
@@ -425,7 +425,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                   onClick={() => pickKind(k.v)}
                   className={`h-9 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}
                 >
-                  {gender === 'female' ? ({seller:'מוכרת',landlord:'משכירה',trader:'סוחרת',renter:'שוכרת',broker:'מתווכת'} as Record<string,string>)[k.v] ?? k.l : k.l}
+                  {gender === 'female' ? ({seller:'מוכרת',landlord:'משכירה',trader:'משקיעה',renter:'שוכרת',broker:'מתווכת'} as Record<string,string>)[k.v] ?? k.l : k.l}
                 </button>
               ))}
             </div>

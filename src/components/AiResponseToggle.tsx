@@ -145,19 +145,19 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
       aria-label="הגדרות ריטה"
       aria-haspopup="dialog"
       aria-expanded={open}
-      className={cn('h-11 w-11 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40', className)}
+      className={cn('h-11 w-11 rounded-md text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40', className)}
       onClick={() => setOpen(true)}
     >
       {bothActive ? (
-        <span data-rita-avatar-state="handling-and-calls" className={cn('inline-flex h-10 w-10 rounded-full bg-destructive p-[2px]', avatarClassName)}>
-          <span className="inline-flex h-full w-full rounded-full bg-background p-[2px]">
-            <RitaAvatar className="h-full w-full ring-2 ring-success" />
+        <span data-rita-avatar-state="handling-and-calls" className={cn('inline-flex h-[30px] w-[30px] rounded-md bg-destructive p-[2px]', avatarClassName)}>
+          <span className="inline-flex h-full w-full rounded-[5px] bg-background p-[2px]">
+            <RitaAvatar className="h-full w-full rounded-[3px] ring-2 ring-success" />
           </span>
         </span>
       ) : (
         <span data-rita-avatar-state={active ? 'handling' : callsActive ? 'calls' : 'inactive'} className="inline-flex">
           <RitaAvatar
-            className={cn('h-10 w-10 ring-2', active ? 'ring-success' : callsActive ? 'bg-background ring-destructive' : 'bg-background ring-muted-foreground/60', avatarClassName)}
+            className={cn('h-[30px] w-[30px] rounded-md ring-2', active ? 'ring-success' : callsActive ? 'bg-background ring-destructive' : 'bg-background ring-muted-foreground/60', avatarClassName)}
             imageClassName={cn(!active && 'grayscale')}
           />
         </span>

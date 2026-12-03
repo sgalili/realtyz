@@ -81,6 +81,7 @@ import {
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import LinkedPropertiesField from '@/components/leads/LinkedPropertiesField';
 import { DigitalSignatureButton } from '@/components/signature/DigitalSignatureButton';
+import { LeadSignatureStatusSelect } from '@/components/signature/LeadSignatureStatusSelect';
 import LeadEnrichmentPanel, { LeadEnrichmentButton, LeadEnrichmentIconButton } from '@/components/leads/LeadEnrichmentPanel';
 import { ExcelIcon } from '@/components/icons/ExcelIcon';
 import { useFreemiumStatus } from '@/hooks/useFreemiumStatus';
@@ -1904,7 +1905,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                 className={selectMode ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground ring-2 ring-primary/20' : 'border border-border'}
                 onToggle={() => { setSelectMode((v) => !v); setSelectedIds(new Set()); }}
               />
-              <div className="flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto">
+              <div className="scrollbar-none flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto">
                 {leadKindOptions.map((t) => {
                   const on = leadKinds.includes(t.v);
                   return (
@@ -2025,7 +2026,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
         <CardContent className="p-0">
           <div
             ref={tableContainerRef}
-            className="max-h-[calc(100dvh-15rem)] min-h-[240px] overflow-auto overscroll-contain touch-pan-x touch-pan-y [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-background"
+            className="scrollbar-none max-h-[calc(100dvh-15rem)] min-h-[240px] overflow-auto overscroll-contain touch-pan-x touch-pan-y [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-background"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && hasNextPage && !isFetchingNextPage) {
@@ -2033,15 +2034,15 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
               }
             }}
           >
-            <Table className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-[5px] [&_td]:!px-[5px]">
+            <Table className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
               <TableHeader>
                 <TableRow className="hover:bg-transparent bg-muted/30">
                   {selectMode && <TableHead className="w-10 min-w-10 text-center">
                     <Checkbox className="rounded-none align-middle" checked={allFilteredSelected} onCheckedChange={toggleAll} aria-label="בחר הכל" title="בחר הכל" />
                   </TableHead>}
-                  <TableHead className="w-auto font-semibold text-xs">שם</TableHead>
-                  <TableHead className="w-auto font-semibold text-xs text-right">טלפון</TableHead>
-                  <TableHead className="w-auto font-semibold text-xs">עיר</TableHead>
+                  <TableHead className="w-auto font-semibold text-xs text-left">שם</TableHead>
+                  <TableHead className="w-auto font-semibold text-xs text-left">טלפון</TableHead>
+                  <TableHead className="w-auto font-semibold text-xs text-left">עיר</TableHead>
                   <TableHead className="w-auto text-center font-semibold text-xs">סוג</TableHead>
                   <TableHead className="w-auto text-center font-semibold text-xs">שלב</TableHead>
                   {extraColumns.map((col) => (
@@ -2437,7 +2438,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                         icon: c.brand
                           ? <BrandIcon name={c.brand} className="h-[23px] w-[23px]" />
                           : c.key === 'sms'
-                            ? <SmsIcon className="h-[23px] w-[23px] text-primary/50" />
+                            ? <SmsIcon className="h-[23px] w-[23px] text-primary/50" strokeWidth={1.8} />
                             : <Mail className="h-[23px] w-[23px]" strokeWidth={1.8} />,
                       }));
                     return (
@@ -2453,18 +2454,18 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                           </a>
                         )}
                         {listingsEnabled && (
-                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-[58px] w-[58px] shrink-0 rounded-md bg-transparent text-foreground/70 hover:bg-muted [&_svg]:h-7 [&_svg]:w-7" />
+                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-foreground/70 hover:bg-muted [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
                         )}
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
-                        <AiResponseToggle module="leads" className="h-10 w-10 shrink-0 rounded-full text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-8 w-8" />
+                        <AiResponseToggle module="leads" className="h-10 w-10 shrink-0 rounded-md text-foreground hover:bg-muted hover:text-foreground" avatarClassName="h-6 w-6" />
                       </div>
                     );
                   })()}
                 </div>
                 <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
-                <SheetHeader className="relative pb-2 pt-[68px]">
+                <SheetHeader className="relative pb-2 pt-[34px]">
                   <SheetTitle className="flex flex-col items-center gap-2">
                     {(() => {
                       // Merge column-level social identifiers with the enrichment
@@ -2545,7 +2546,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                     const leadKindOpts = [
                       { v: 'buyer', l: 'קונה' }, { v: 'seller', l: 'מוכר' },
                       { v: 'renter', l: 'שוכר' }, { v: 'landlord', l: 'משכיר' },
-                      { v: 'trader', l: 'סוחר' }, { v: 'broker', l: 'מתווך/ת' }, { v: 'affiliate', l: 'שותף' },
+                      { v: 'trader', l: 'משקיע' }, { v: 'broker', l: 'מתווך/ת' }, { v: 'affiliate', l: 'שותף' },
                     ];
                     const dealTypeOpts = [
                       { v: 'sale', l: 'קנייה' }, { v: 'rent', l: 'שכירות' },
@@ -2641,7 +2642,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                     const ownerLead = isOwnerLead(selectedVoter);
                     const leadKind = String(prefs.lead_kind ?? '');
                     const stageOpts = leadKind === 'broker' ? BROKER_STAGE_OPTIONS : defaultStageOpts;
-                    const displayedStage = leadKind === 'broker' && !BROKER_STAGE_OPTIONS.some((option) => option.v === stage)
+                    // Signature states live in their own menu, never in the general client status.
+                    const SIGNATURE_STAGES = ['awaiting_signature', 'signature_sent', 'sent', 'viewed', 'signed'];
+                    const displayedStage = SIGNATURE_STAGES.includes(stage) || (leadKind === 'broker' && !BROKER_STAGE_OPTIONS.some((option) => option.v === stage))
                       ? ''
                       : stage;
                     const isSeeker = leadKind === 'buyer' || leadKind === 'renter';
@@ -2683,6 +2686,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
                           <SelectCell icon={<Radio className="h-3.5 w-3.5 text-slate-700" />} label="ערוץ הגעה" value={source} options={sourceOpts} onChange={(v) => savePref({ source: v, lead_source: v })} />
                           <SelectCell icon={<Target className="h-3.5 w-3.5 text-slate-700" />} label="סטטוס לקוח" value={displayedStage} options={stageOpts} onChange={(v) => saveLead({ lead_stage: v })} />
+                          {listingsEnabled && <LeadSignatureStatusSelect leadId={selectedVoter.id} />}
                           {/* Buyer/renter search preferences are irrelevant to brokers and owners. */}
                           {(typeFields[leadKind] ?? []).map((f) => <NumberCell key={f.field} icon={<Wallet className="h-3.5 w-3.5 text-slate-700" />} label={f.label} field={f.field} {...(f.suffix ? { suffix: f.suffix } : {})} />)}
                           {isSeeker && (

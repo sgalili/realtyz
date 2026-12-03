@@ -5,7 +5,7 @@ export const DEMO_TYPES: { id: DemoType; label: string }[] = [
   { id: 'marketing', label: 'חברת שיווק נדל"ן' },
   { id: 'developer', label: 'יזם / חברת בנייה' },
   { id: 'owner', label: 'מוכר / משכיר פרטי' },
-  { id: 'buyer', label: 'קונה / סוחר נכסים' },
+  { id: 'buyer', label: 'קונה / שוכר נכסים' },
   { id: 'affiliate', label: 'שותף בלבד' },
 ];
 
@@ -60,7 +60,7 @@ export const DEMO_CONFIGS: Record<DemoType, DemoConfig> = {
     ], campaigns: campaigns.slice(0, 2), showDevelopers: false,
   },
   buyer: {
-    headline: 'חיפוש נכסים חכם', subtitle: 'קונה או סוחר נכסים שמקבל התאמות בזמן אמת',
+    headline: 'חיפוש נכסים חכם', subtitle: 'קונה או שוכר נכסים שמקבל התאמות בזמן אמת',
     stats: [{ label: 'נכסים מתאימים', base: 342, perTick: 0.3 }, { label: 'התאמות חדשות היום', base: 12, perTick: 0.05 }, { label: 'מועדפים', base: 19, perTick: 0 }, { label: 'פרויקטים חדשים', base: 28, perTick: 0.01 }],
     tableTitle: 'התאמות עבורי', rows: [
       { title: '4 חד׳ בגבעתיים', meta: '₪3,100,000 · התאמה 94%', status: 'חדש' },

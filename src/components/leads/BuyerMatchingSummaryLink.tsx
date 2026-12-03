@@ -25,7 +25,7 @@ export function BuyerMatchingSummaryLink({ leadId }: { leadId: string }) {
         type="button"
         variant="link"
         size="sm"
-        className="h-8 rounded-none border-b border-dotted border-primary px-2 text-sm font-bold text-primary no-underline hover:no-underline"
+        className="h-9 rounded-none border-b-2 border-dotted border-primary px-2 text-base font-extrabold text-primary no-underline hover:no-underline"
         aria-controls={`buyer-matching-${leadId}`}
         onClick={scrollToMatches}
       >
