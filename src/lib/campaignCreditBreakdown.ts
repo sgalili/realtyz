@@ -4,5 +4,5 @@ export function campaignCreditBreakdown(value: unknown) {
   const row = value as Record<string, unknown>;
   const created = row['posts_created']; const published = row['groups_published'];
   if (typeof created !== 'number' || typeof published !== 'number' || !Number.isInteger(created) || !Number.isInteger(published) || created < 0 || published < 0) return null;
-  return { created, published, creationCredits: created, publishCredits: published, totalCredits: created + published };
+  return { created, published, creationCredits: created, publishCredits: 0, totalCredits: created };
 }

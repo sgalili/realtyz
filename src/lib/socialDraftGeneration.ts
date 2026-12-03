@@ -3,7 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 
 export const SOCIAL_DRAFT_CONFIRM_EVENT = 'toraff:social-draft-confirm';
 export type DraftConfirmation = { resolve: (approved: boolean) => void };
-export const SOCIAL_DRAFT_CREDITS = 2;
+export const FACEBOOK_POST_CREDITS = 1;
+export const INSTAGRAM_DRAFT_CREDITS = 2;
 export const SOCIAL_DRAFT_BATCH_SIZE = 3;
 export const needsDraftRenewal = (used: number) => used > 0 && used % SOCIAL_DRAFT_BATCH_SIZE === 0;
 

@@ -110,7 +110,7 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
   if (platformMode === 'brokers_only') {
     ledger.forEach((row, i) => Object.assign(row, { type: 'charge', amount_ils: -[2, 3, 5, 1, 4][i], amount: -[2, 3, 5, 1, 4][i], note: ['קמפיין לדוגמה', 'הודעת וואטסאפ לדוגמה', 'שיחת ריטה לדוגמה', 'הודעת SMS לדוגמה', 'הכנת תוכן לדוגמה'][i] }));
   }
-  Object.assign(ledger[0] ?? {}, { type: 'action_charge', amount_ils: -4.25, amount: -17, note: 'social_post|5|קמפיין נכסים', campaign_breakdown: { posts_created: 5, groups_published: 12 }, listing_title: 'קמפיין נכסים שהושלם', reference_id: demoId(700), created_at: new Date(Date.now() - 2 * 86400000).toISOString() });
+  Object.assign(ledger[0] ?? {}, { type: 'action_charge', amount_ils: -1.25, amount: -5, note: 'social_post|5|קמפיין נכסים', campaign_breakdown: { posts_created: 5, groups_published: 12 }, listing_title: 'קמפיין נכסים שהושלם', reference_id: demoId(700), created_at: new Date(Date.now() - 2 * 86400000).toISOString() });
   ledger.push(...[100, 200, 50].map((amount_ils, i) => ({ id: demoId(1600+i), user_id: owner, workspace_owner_id: owner, amount_ils, amount: amount_ils*4, type: 'topup', note: 'הפקדה בכרטיס אשראי · הדגמה', reference_id: null, created_at: new Date(Date.now() - (20-i*6)*86400000).toISOString() })));
   const balance = ledger.reduce((sum,row) => sum + Number(row.amount_ils), 0);
   tables.credit_wallets = [{ user_id: owner, balance_ils: balance, locked_at: null, frozen: false }];

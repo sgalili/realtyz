@@ -14,7 +14,8 @@ const ROW_OVERRIDES: Record<string, { label?: string; unit?: string }> = {
   whatsapp_marketing: { unit: 'לחלון הודעות של 24 שעות' },
   sms: { unit: 'להודעה עד 210 תווים' },
   ai_heavy: { label: 'ניתוח נכס וחילוץ נתונים חכם ב-AI' },
-  social_post: { label: 'יצירה ופרסום פוסט Facebook / Instagram', unit: '(עד שלוש גרסאות)' },
+  social_post: { label: 'יצירה ופרסום פוסט Facebook בקבוצה', unit: 'לפוסט, כולל כתיבה ופרסום' },
+  instagram_post: { label: 'יצירת פוסט Instagram', unit: '(עד שלוש גרסאות)' },
 };
 
 export function UsagePriceListButton() {
@@ -44,7 +45,7 @@ export function UsagePriceListButton() {
           {isLoading ? <div className="flex justify-center p-6" role="status" aria-label="טוען מחירון"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
             : isError ? <div className="space-y-3"><p className="text-sm text-destructive">לא ניתן לטעון את המחירון</p><Button variant="outline" onClick={() => void refetch()}>ניסיון נוסף</Button></div>
             : data.length === 0 ? <p className="text-sm text-muted-foreground">המחירון אינו זמין כרגע</p>
-            : <dl className="divide-y divide-border">{data.map((row) => {
+            : <dl className="divide-y divide-border">{data.filter((row) => row.action_key !== 'group_post').map((row) => {
               const meta = ACTION_META[row.action_key];
               const Icon = meta?.icon;
               const override = ROW_OVERRIDES[row.action_key];
@@ -54,8 +55,8 @@ export function UsagePriceListButton() {
                 <div key={row.action_key} className="flex items-center gap-3 py-3">
                   {Icon && (
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${meta.tone}`} aria-hidden="true">
-                      {row.action_key === 'social_post'
-                        ? <BrandLogo platform="facebook" className="h-4 w-4" />
+                      {row.action_key === 'social_post' || row.action_key === 'instagram_post'
+                        ? <BrandLogo platform={row.action_key === 'social_post' ? 'facebook' : 'instagram'} className="h-4 w-4" />
                         : <Icon className="h-4 w-4" />}
                     </span>
                   )}

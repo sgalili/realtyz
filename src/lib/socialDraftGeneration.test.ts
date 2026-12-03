@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { supabase } from '@/integrations/supabase/client';
-import { generateSocialDraft, SOCIAL_DRAFT_CONFIRM_EVENT, SOCIAL_DRAFT_BATCH_SIZE, SOCIAL_DRAFT_CREDITS, needsDraftRenewal } from './socialDraftGeneration';
+import { generateSocialDraft, SOCIAL_DRAFT_CONFIRM_EVENT, SOCIAL_DRAFT_BATCH_SIZE, FACEBOOK_POST_CREDITS, INSTAGRAM_DRAFT_CREDITS, needsDraftRenewal } from './socialDraftGeneration';
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
 beforeEach(() => vi.mocked(supabase.functions.invoke).mockReset());
-it('charges two credits per social draft batch', () => expect(SOCIAL_DRAFT_CREDITS).toBe(2));
+it('charges one credit per Facebook post including group publishing', () => expect(FACEBOOK_POST_CREDITS).toBe(1));
+it('keeps two credits per Instagram three-draft batch', () => expect(INSTAGRAM_DRAFT_CREDITS).toBe(2));
 it('includes three drafts before renewal', () => expect(SOCIAL_DRAFT_BATCH_SIZE).toBe(3));
 it('requires renewal before the fourth and seventh requests, not the first three', () => {
   expect([0, 1, 2, 3, 4, 5, 6].map(needsDraftRenewal)).toEqual([false, false, false, true, false, false, true]);

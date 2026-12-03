@@ -37,7 +37,7 @@ describe('central credit conversion rate', () => {
     expect(c2i(100)).toBe(4);
   });
   it('prices social posts the same on every campaign card', () => {
-    expect(campaignServicePrice('facebook', [{ action_key: 'social_post', label_he: '', unit_he: 'פוסט', price_agorot: 40 }])?.credits).toBe(2);
+    expect(campaignServicePrice('facebook', [{ action_key: 'social_post', label_he: '', unit_he: 'פוסט', price_agorot: 4 }])?.credits).toBe(1);
   });
 });
 

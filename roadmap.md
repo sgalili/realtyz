@@ -1,5 +1,10 @@
 # Roadmap
 
+## Facebook group post one-credit pricing December 3
+- [x] Standardized Facebook group post generation and publishing to 1 credit per post across campaign creation, pricing/wallet displays and server deductions; group publishing has no additional fee and Instagram retains its 2-credit three-draft batch.
+- [x] Added database and pricing regressions; 32 focused checks passed and the preview build is clean. Signed-in mobile checks verified the campaign and wallet pricing, and one real generated draft deducted exactly ₪0.25 = 1 credit with no group-publication charge, post publication or browser errors.
+- [x] Checked for Railway access after the pricing work. RAILWAY_TOKEN is not saved yet, so the existing selected-Page group-scanner worker update below remains blocked; no website publishing was requested.
+
 ## Facebook selected-Page group loading December 3
 - [x] Audited the selected Realtyz AI Page, active workspace, stored groups, Meta import and cloud scan without publishing. The active workspace had no rows, Meta returned nonexisting field (groups) without group-read permission, and the reachable old worker returned health text instead of group_fetch capabilities while scans stayed pending at zero.
 - [x] Made test-mode visibility Page-aware without excluding newly imported groups with empty join metadata; other-Page, pending/reserve, blocked, unselected and stale saved targets stay out.

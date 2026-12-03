@@ -45,8 +45,8 @@ describe('isolated registered-screen simulation', () => {
     const store = createPublicWorkspaceData('broker', 'brokers_only');
     expect(store.ledger.filter(r => r.type === 'topup').map(r => r.amount_ils)).toEqual([100,200,50]);
     const campaign = store.ledger.find(r => r.campaign_breakdown);
-    expect(campaign?.amount).toBe(-17);
-    expect(campaign?.amount_ils).toBe(-4.25);
+    expect(campaign?.amount).toBe(-5);
+    expect(campaign?.amount_ils).toBe(-1.25);
     expect(store.tables.credit_wallets?.[0]?.balance_ils).toBe(store.ledger.reduce((sum,r) => sum+r.amount_ils,0));
   });
   it('keeps sample tasks read-only and does not grant administrative or payment access', async () => {
