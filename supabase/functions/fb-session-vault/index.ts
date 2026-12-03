@@ -381,7 +381,9 @@ Deno.serve(async (req) => {
         message: capability === "unsupported"
           ? "גרסת דפדפן הענן המחוברת אינה תומכת עדיין בסריקת קבוצות. יש לעדכן את שירות הענן ולנסות שוב."
           : "דפדפן הענן אינו זמין כרגע. נסו שוב בעוד מספר דקות.",
-      }, 503);
+        // Expected service state, not a crash: 200 lets the UI show the message inline.
+        unavailable: true,
+      }, 200);
     }
 
     let cookies: string;
