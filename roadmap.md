@@ -1559,3 +1559,10 @@ Recent AI routing:
 - [x] Restart with a fresh invite while preserving account data, then dispatch the approved first-consent WhatsApp template before closing/success.
 - [x] Pass 58 focused regressions and confirm the preview build; no real messages were sent and nothing was published.
 - [ ] Signed-in browser click-through remains unverified because existing workspace/page-data requests hang before the User Management table renders.
+
+## Existing-account discovery and profile re-invitations — December 3
+- [x] Share paginated profile/role/agency discovery across User Management and Import; paginate authorized workspaces and limit rendered user rows.
+- [x] Add account-scoped Super Admin WhatsApp/email re-invitations in Profile and explicit separate WhatsApp contact saving.
+- [x] Confirm Ben Lagziel still has nine properties, reuse the exact account after OTP without an import prerequisite, and preserve reset/consent/uncertain-send safeguards.
+- [x] Pass 65 focused regressions and a clean preview build; signed-in mobile Import search found Ben by office, opened his profile and both channel confirmations, and cancelled without sending. Nothing published.
+- [ ] Live User Management click-through and actual invitation delivery/login remain unverified: subsequent browser initialization stalled on the existing platform-settings request; Ben has no separately saved invitation WhatsApp number, and no real sends were made.

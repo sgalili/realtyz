@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { emptyAdminUserFilters, hasNewAdminItems, matchesAdminUser } from './adminUserFilters';
 describe('user management rules', () => {
+  it('finds existing accounts by office name despite Hebrew quotation variants', () => {
+    const p = { full_name: 'בן לגזיאל', office_name: 'טאבו נדל"ן' };
+    expect(matchesAdminUser(p, [], 'טאבו נדל״ן', emptyAdminUserFilters)).toBe(true);
+    expect(matchesAdminUser(p, [], 'בן לגזיאל', emptyAdminUserFilters)).toBe(true);
+    expect(matchesAdminUser(p, [], 'משרד אחר', emptyAdminUserFilters)).toBe(false);
+  });
   it('hides action queues with exactly zero new items', () => {
     expect(hasNewAdminItems(0)).toBe(false);
     expect(hasNewAdminItems(undefined)).toBe(false);

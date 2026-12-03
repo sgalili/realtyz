@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { writeAppMode } from '@/hooks/useAppMode';
 import { usePublicWorkspace, switchPublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { readAllPages } from '@/lib/readAllPages';
 
 export type Workspace = {
   workspace_owner_id: string;
@@ -149,14 +150,16 @@ function LiveWorkspaceProvider({ children }: { children: ReactNode }) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const [{ data, error }, { data: profile }] = await Promise.race([
         Promise.all([
-          supabase.rpc('get_my_workspaces'),
+          readAllPages((from, to) => supabase.rpc('get_my_workspaces').order('workspace_owner_id').order('user_id').range(from, to)).then(data => ({ data, error: null })),
           supabase.from('profiles').select('active_workspace_owner_id').eq('id', user.id).maybeSingle(),
         ]),
         new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('workspace_bootstrap_timeout')), 15_000); }),
       ]).finally(() => clearTimeout(timer));
       if (!current()) return;
       if (error) throw error;
-      const rows = dedupeWorkspaces((data ?? []) as Workspace[], user.id);
+      const rows = dedupeWorkspaces((data ?? []) as Workspace[], user.id).sort((a, b) =>
+        Number(b.workspace_owner_id === user.id) - Number(a.workspace_owner_id === user.id)
+        || (b.last_accessed_at ? Date.parse(b.last_accessed_at) : 0) - (a.last_accessed_at ? Date.parse(a.last_accessed_at) : 0));
       setWorkspaces(rows);
 
       const stored = window.localStorage.getItem(workspaceStorageKey(user.id));

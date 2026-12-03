@@ -3,10 +3,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BrokerNumberEditor } from './BrokerNumberEditor';
 import { BrokerWhatsAppContact } from './BrokerWhatsAppContact';
-const state=vi.hoisted(()=>({invoke:vi.fn()}));
+const state=vi.hoisted(()=>({invoke:vi.fn(),saveExisting:vi.fn()}));
+vi.mock('@tanstack/react-start', async importOriginal => ({ ...await importOriginal<typeof import('@tanstack/react-start')>(), useServerFn: (fn: unknown) => fn }));
+vi.mock('@/lib/accountInvitationContact.functions', () => ({ saveAccountInvitationWhatsApp: state.saveExisting }));
 vi.mock('@/hooks/useSuperAdminGate', () => ({ useSuperAdminGate: () => ({ enabled: true, uid: 'admin' }) }));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:state.invoke}}}));
-afterEach(()=>{cleanup();state.invoke.mockReset();});
+afterEach(()=>{cleanup();state.invoke.mockReset();state.saveExisting.mockReset();});
+it('existing-account manual contact uses its exact account and never changes the login phone', async () => {
+  state.saveExisting.mockResolvedValue({ phone: '972502222222' });
+  render(<QueryClientProvider client={new QueryClient()}><BrokerNumberEditor brokerId="existing-account" name="Ben" kind="whatsapp" existingAccount /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'הוספת וואטסאפ של Ben' }));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '0502222222' } });
+  fireEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+  await waitFor(() => expect(state.saveExisting).toHaveBeenCalledWith({ data: { brokerId: 'existing-account', phone: '0502222222', confirmed: true } }));
+  expect(state.invoke).not.toHaveBeenCalled();
+});
 it('manual WhatsApp readback updates the shared slot even when the follow-up status read fails', async () => {
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
   client.setQueryData(['broker-whatsapp-job','broker'],{job:null,contact:{whatsapp_phone:'972502222222'}});

@@ -15,10 +15,9 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { SelectBox, SelectModeToggle } from '@/components/ui/multi-select-controls';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Trash2, Pencil, Check, BadgeCheck, SlidersHorizontal } from 'lucide-react';
+import { Trash2, Pencil, Check, BadgeCheck, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrokerInvitationDialog } from './BrokerInvitationDialog';
-import { OfficialBrokerInvitationDialog } from './OfficialBrokerInvitationDialog';
 import { BrokerEmailConsentButton, useBrokerEmailStates } from './BrokerEmailInvitations';
 import { BROKER_STAGE_LABELS, type BrokerOnboardingStatus } from '@/lib/brokerOnboarding';
 import { UserCreditBalanceEditor } from './UserCreditBalanceEditor';
@@ -29,6 +28,8 @@ import { BrokerOutreachPanel } from './BrokerOutreachPanel';
 import { RitaLatestCallBadge, RitaProfileCall } from '@/components/dealroom/RitaCallSummary';
 import { useRitaProfileCalls } from '@/hooks/useRitaCalls';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
+import { useAdminAccountDirectory } from '@/hooks/useAdminAccountDirectory';
+import { AccountReinvitationActions } from './AccountReinvitationActions';
 
 const ROLE_LABELS: Record<string, string> = {
   super_admin: 'סופר אדמין', admin: 'מנהל', moderator: 'מנחה', managing_broker: 'מתווך מנהל', agent: 'סוכן',
@@ -47,6 +48,7 @@ export function SuperAdminUsersTable() {
   const qc = useQueryClient();
   const profileCalls = useRitaProfileCalls();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   // Search and add-user controls live in the blue page header.
   useEffect(() => {
@@ -58,6 +60,7 @@ export function SuperAdminUsersTable() {
   }, []);
   const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState<AdminUserFilters>(emptyAdminUserFilters);
+  useEffect(() => setPage(0), [search, filters]);
   const [createOpen, setCreateOpen] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -79,26 +82,7 @@ export function SuperAdminUsersTable() {
     if (error) throw error;
     return data ?? '';
   } });
-  const profiles = useQuery({ queryKey: ['admin-profiles'], enabled: isSuperAdmin, queryFn: async () => {
-    const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
-    if (error) throw error;
-    return data ?? [];
-  }});
-  const profileIds = (profiles.data ?? []).map(profile => profile.id);
-  const agencies = useQuery({ queryKey: ['admin-agency-identities', profileIds], enabled: isSuperAdmin && profileIds.length > 0, queryFn: async () => {
-    const chunks = Array.from({ length: Math.ceil(profileIds.length / 500) }, (_, index) => profileIds.slice(index * 500, index * 500 + 500));
-    const results = await Promise.all(chunks.map(async chunk => {
-      const { data, error } = await supabase.rpc('super_admin_agency_identities', { _user_ids: chunk });
-      if (error) throw error;
-      return data ?? [];
-    }));
-    return Object.fromEntries(results.flat().map(row => [row.user_id, row]));
-  }});
-  const roles = useQuery({ queryKey: ['admin-all-roles'], enabled: isSuperAdmin, queryFn: async () => {
-    const { data, error } = await supabase.from('user_roles').select('user_id,role');
-    if (error) throw error;
-    return data ?? [];
-  }});
+  const { profiles, agencies, roles } = useAdminAccountDirectory();
   const registryEvidence = useQuery({ queryKey: ['admin-registry-evidence'], enabled: isSuperAdmin, queryFn: async () => {
     const { data, error } = await supabase.from('broker_license_verifications').select('user_id,license_number');
     if (error) throw error;
@@ -151,7 +135,7 @@ export function SuperAdminUsersTable() {
   }, onError: async () => { await refresh(); toast.error('המחיקה לא הושלמה. רעננו ובדקו את הרשימה.'); } });
   if (!isSuperAdmin) return null;
   const rolesOf = (id: string) => (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role as AppRole);
-  const rows = (profiles.data ?? []).filter(p => matchesAdminUser(p, rolesOf(p.id), search, filters));
+  const rows = (profiles.data ?? []).filter(p => matchesAdminUser({ ...p, office_name: agencies.data?.[p.id]?.agency_name ?? null }, rolesOf(p.id), search, filters));
   const filtersActive = !!search.trim() || Object.values(filters).some(value => value !== 'all');
   const clearFilters = () => { setSearch(''); setFilters(emptyAdminUserFilters); };
   const protectedId = (id: string) => !roles.data || id === user?.id || roles.data.some(r => r.user_id === id && r.role === 'super_admin');
@@ -180,9 +164,10 @@ export function SuperAdminUsersTable() {
       </div>
     </div>
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
+    {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <Table scrollMode="page">
       <TableHeader><TableRow>{selecting && <TableHead>בחירה</TableHead>}<TableHead>שם מלא</TableHead><TableHead>משרד / חברה</TableHead><TableHead>אימייל</TableHead><TableHead>טלפון</TableHead><TableHead>סוג משתמש</TableHead><TableHead>הרשאות</TableHead><TableHead>יתרת קרדיטים</TableHead><TableHead>הרשמה</TableHead><TableHead>פעיל</TableHead><TableHead>פעולות</TableHead></TableRow></TableHeader>
-      <TableBody>{rows.map(p => {
+      <TableBody>{rows.slice(page * 30, (page + 1) * 30).map(p => {
         const userRoles = rolesOf(p.id);
         const main = primaryRole(userRoles);
         const agency = agencies.data?.[p.id];
@@ -206,7 +191,7 @@ export function SuperAdminUsersTable() {
           <TableCell><Switch aria-label={`גישה עבור ${p.full_name}`} checked={!p.is_suspended} disabled={edit.isPending} onCheckedChange={v => edit.mutate({ id: p.id, suspend: !v })} /></TableCell>
           <TableCell><div className="flex gap-1 items-center">
             {userRoles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role)) && <BrokerInvitationDialog broker={p} />}
-            <OfficialBrokerInvitationDialog key={p.id} broker={p} restartOnOpen />
+            <AccountReinvitationActions key={p.id} account={p} compact />
             {onboarding.data?.[p.id] && <BrokerEmailConsentButton broker={p} state={emailStates.data?.[p.id]} />}
             <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`עריכת ${p.full_name || p.email}`} onClick={() => openEdit(p)}><Pencil className="h-4 w-4" /></Button>
             <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:bg-destructive/10" aria-label={`מחיקת ${p.full_name || p.email}`} disabled={protectedId(p.id)} onClick={() => setPendingIds([p.id])}><Trash2 className="h-4 w-4" /></Button>
@@ -214,6 +199,7 @@ export function SuperAdminUsersTable() {
         </TableRow>;
       })}{!rows.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">לא נמצאו משתמשים</TableCell></TableRow>}</TableBody>
     </Table>}
+    {rows.length > 30 && <div className="flex items-center justify-between py-2"><Button variant="ghost" size="icon" aria-label="עמוד משתמשים קודם" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronRight className="h-4 w-4" /></Button><span className="text-sm">{page * 30 + 1}–{Math.min((page + 1) * 30, rows.length)} / {rows.length}</span><Button variant="ghost" size="icon" aria-label="עמוד משתמשים הבא" disabled={(page + 1) * 30 >= rows.length} onClick={() => setPage(page + 1)}><ChevronLeft className="h-4 w-4" /></Button></div>}
     <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
       <DialogContent dir="rtl" className="max-w-md text-right">
         <DialogHeader><DialogTitle>סינון משתמשים</DialogTitle></DialogHeader>

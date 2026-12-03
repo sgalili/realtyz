@@ -255,6 +255,42 @@ export type Database = {
           },
         ]
       }
+      admin_email_reinvitation_sends: {
+        Row: {
+          broker_id: string
+          created_at: string
+          created_by: string
+          message_id: string | null
+          request_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          broker_id: string
+          created_at?: string
+          created_by: string
+          message_id?: string | null
+          request_id: string
+          status: string
+        }
+        Update: {
+          broker_id?: string
+          created_at?: string
+          created_by?: string
+          message_id?: string | null
+          request_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_email_reinvitation_sends_broker_id_fkey"
+            columns: ["broker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admin_leads: {
         Row: {
           attempted_target: number | null
@@ -12837,6 +12873,10 @@ export type Database = {
           message_id: string
           viewer_read: boolean
         }[]
+      }
+      claim_admin_email_reinvitation: {
+        Args: { _actor: string; _broker: string; _request: string }
+        Returns: boolean
       }
       claim_autopilot_jobs: {
         Args: { p_limit?: number; p_worker?: string }

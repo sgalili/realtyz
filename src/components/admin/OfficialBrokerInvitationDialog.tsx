@@ -23,9 +23,10 @@ async function invoke(body: Record<string, unknown>) {
   return brokerWhatsAppRequest('admin-broker-invitation', body);
 }
 
-function useBrokerWhatsAppEligibility(brokerId: string) {
+function useBrokerWhatsAppEligibility(brokerId: string, enabled = true) {
   return useQuery({
     queryKey: ['broker-whatsapp-invitation-eligibility', brokerId],
+    enabled,
     retry: false,
     staleTime: 0,
     queryFn: async () => {
@@ -111,7 +112,7 @@ export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerCl
   const inFlight = useRef(false);
   const restart = useServerFn(restartBrokerInvitation);
   const qc = useQueryClient();
-  const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id);
+  const whatsappEligibility = useBrokerWhatsAppEligibility(broker.id, !restartOnOpen);
   const hasSavedWhatsApp = whatsappEligibility.data?.hasSavedWhatsApp === true;
 
   const restartAndSend = async () => {

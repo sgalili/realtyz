@@ -2,7 +2,7 @@ import { resolveAdminSection, type AdminSection } from './superAdminSections';
 import type { PendingBrokerFilter } from './pendingBrokerFilters';
 
 const STORAGE_KEY = 'toraff-super-admin-view';
-export type AdminHistoryTab = 'pending' | 'imports' | 'sends';
+export type AdminHistoryTab = 'pending' | 'imports' | 'sends' | 'existing';
 export type AdminRecipientGroup = 'broker' | 'developer' | 'marketing';
 export type SuperAdminViewState = {
   section?: AdminSection;
@@ -38,7 +38,7 @@ export function adminSectionFromParams(value: string | null): AdminSection {
 }
 
 export function adminHistoryFromParams(value: string | null): AdminHistoryTab {
-  if (value === 'pending' || value === 'imports' || value === 'sends') return value;
+  if (value === 'pending' || value === 'imports' || value === 'sends' || value === 'existing') return value;
   const saved = readSuperAdminViewState().history;
-  return saved === 'imports' || saved === 'sends' ? saved : 'pending';
+  return saved === 'imports' || saved === 'sends' || saved === 'existing' ? saved : 'pending';
 }

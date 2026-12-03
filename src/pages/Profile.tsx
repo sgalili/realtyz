@@ -52,6 +52,7 @@ import { friendlyUserDisplayName } from '@/lib/friendlyUserDisplayName';
 import { profileFieldChange, type ProfileContacts, type ProfileSaveField } from '@/lib/profileFieldSave';
 import { workspaceDetailPatch, type OfficeField } from '@/lib/workspaceDetailSave';
 import { brokerLicenseState, mayEditBrokerIdentityField } from '@/lib/brokerProfilePolicy';
+import { ProfileReinvitationActions } from '@/components/admin/ProfileReinvitationActions';
 
 type Row = { id: string; value: string };
 const newRow = (value = ''): Row => ({ id: crypto.randomUUID(), value });
@@ -446,6 +447,7 @@ function PersonalTab() {
   return (
     <div className="w-full min-w-0">
       <div className="space-y-3 pb-3">
+        {isSuperAdmin && !isOwnProfile && profileOwnerId && <ProfileReinvitationActions key={profileOwnerId} ownerId={profileOwnerId} />}
         <ProfileAvatarUploader profileOwnerId={profileOwnerId} gender={gender === 'female' ? 'female' : gender === 'male' ? 'male' : null} />
 
         {verifiedLicenseLocked ? (

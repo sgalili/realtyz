@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { brokerWhatsAppRequest, withBrokerStatusSlot } from '@/lib/brokerWhatsAppRequest';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { useServerFn } from '@tanstack/react-start';
+import { saveAccountInvitationWhatsApp } from '@/lib/accountInvitationContact.functions';
 
 type Job = { id: string; status: string; discovered_phone?: string | null; last_error?: string | null };
 async function call(fn: string, body: Record<string, unknown>) {
@@ -15,8 +17,9 @@ async function call(fn: string, body: Record<string, unknown>) {
 }
 
 /** Telephone discovery only suggests a value; the existing authorized save confirms any login change. */
-export function BrokerNumberEditor({ brokerId, name, phone, kind, discoveryBusy = false }: { brokerId: string; name: string; phone?: string | null; kind: 'phone' | 'whatsapp'; discoveryBusy?: boolean }) {
+export function BrokerNumberEditor({ brokerId, name, phone, kind, discoveryBusy = false, existingAccount = false }: { brokerId: string; name: string; phone?: string | null; kind: 'phone' | 'whatsapp'; discoveryBusy?: boolean; existingAccount?: boolean }) {
   const qc = useQueryClient();
+  const saveExisting = useServerFn(saveAccountInvitationWhatsApp);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [tracking, setTracking] = useState(false);
@@ -29,9 +32,9 @@ export function BrokerNumberEditor({ brokerId, name, phone, kind, discoveryBusy 
   const discover = useMutation({ mutationFn: () => call('broker-whatsapp-worker', { action: 'enqueue', broker_id: brokerId }),
     onSuccess: data => { processed.current = null; qc.setQueryData<{ job?: Job | null; contact?: { whatsapp_phone: string } | null }>(['broker-whatsapp-job', brokerId], previous => ({ ...previous, ...data })); setTracking(true); },
     onError: (error: Error) => toast.error(error.message) });
-  const save = useMutation({ mutationFn: () => kind === 'phone'
+  const save = useMutation<{ phone?: string | null }, Error, void>({ mutationFn: () => kind === 'phone'
     ? call('admin-broker-contact', { action: 'save', user_id: brokerId, phone: value.trim() })
-    : call('broker-whatsapp-worker', { action: 'save_contact', broker_id: brokerId, phone: value.trim() }),
+    : existingAccount ? saveExisting({ data: { brokerId, phone: value.trim(), confirmed: true } }) : call('broker-whatsapp-worker', { action: 'save_contact', broker_id: brokerId, phone: value.trim() }),
     onSuccess: data => {
       const savedPhone = data.phone;
       if (kind === 'whatsapp' && savedPhone) {
@@ -42,7 +45,7 @@ export function BrokerNumberEditor({ brokerId, name, phone, kind, discoveryBusy 
         qc.setQueryData<{ job?: Job | null; contact?: { whatsapp_phone: string } | null }>(['broker-whatsapp-job', brokerId], previous => ({ ...previous, contact: null }));
       }
       if (kind === 'whatsapp') void qc.invalidateQueries({ queryKey: ['broker-wa-scanner-job', brokerId] });
-      toast.success('המספר נשמר'); setOpen(false); void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); void qc.invalidateQueries({ queryKey: ['broker-whatsapp-job', brokerId] });
+      toast.success('המספר נשמר'); setOpen(false); void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); void qc.invalidateQueries({ queryKey: ['broker-whatsapp-job', brokerId] }); void qc.invalidateQueries({ queryKey: ['admin-profile-reinvite-contact'] });
     },
     onError: (error: Error) => toast.error(error.message) });
   useEffect(() => {
@@ -60,7 +63,7 @@ export function BrokerNumberEditor({ brokerId, name, phone, kind, discoveryBusy 
     <Dialog open={open} onOpenChange={next => { if (!save.isPending) setOpen(next); }}><DialogContent dir="rtl" className="max-w-md text-right">
       <DialogHeader><DialogTitle>{label} של {name}</DialogTitle><DialogDescription>{kind === 'phone' ? 'טלפון הכניסה משתנה רק לאחר שמירה ידנית.' : 'מספר WhatsApp נשמר בנפרד מטלפון הכניסה.'}</DialogDescription></DialogHeader>
       <label className="space-y-2"><span>עריכה ידנית</span><Input aria-label={`עריכה ידנית של ${label}`} dir="ltr" inputMode="tel" value={value} onChange={event => setValue(event.target.value)} placeholder="05X-XXXXXXX" /></label>
-      {!discoveryBusy && <Button variant="ghost" className="justify-start" disabled={busy} aria-busy={busy} onClick={() => discover.mutate()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}איתור אוטומטי</Button>}
+      {!discoveryBusy && !existingAccount && <Button variant="ghost" className="justify-start" disabled={busy} aria-busy={busy} onClick={() => discover.mutate()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}איתור אוטומטי</Button>}
       <DialogFooter className="flex-row justify-between sm:justify-between"><Button variant="outline" onClick={() => setOpen(false)}>ביטול</Button><Button disabled={(!value.trim() && !(kind === 'whatsapp' && phone)) || save.isPending || busy} onClick={() => save.mutate()}>{save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{kind === 'whatsapp' && phone && !value.trim() ? 'ניקוי המספר' : 'שמירה'}</Button></DialogFooter>
     </DialogContent></Dialog>
   </>;

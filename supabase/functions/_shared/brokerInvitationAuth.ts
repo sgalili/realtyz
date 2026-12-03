@@ -6,14 +6,14 @@ export async function requireInvitedBrokerPhone(admin: any, brokerId: string, ph
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(brokerId)) throw new Error('קישור ההזמנה אינו תקין');
   const [{ data: contact, error: ce }, { data: onboarding, error: oe }, { data: demo, error: de }, { data: roles, error: re }] = await Promise.all([
     admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', brokerId).eq('workspace_owner_id', brokerId).maybeSingle(),
-    admin.from('admin_broker_onboarding').select('user_id').eq('user_id', brokerId).not('import_source', 'is', null).maybeSingle(),
+    admin.from('admin_broker_onboarding').select('user_id,import_source,invitation_restart_at').eq('user_id', brokerId).maybeSingle(),
     admin.from('demo_view_accounts').select('user_id').eq('user_id', brokerId).maybeSingle(),
     admin.from('user_roles').select('role').eq('user_id', brokerId),
   ]);
   if (ce || oe || de || re) throw new Error('לא ניתן לבדוק את פרטי ההזמנה כרגע');
   // Preserve other recipient types' existing phone-auth path; this binding is broker-specific.
   if ((roles ?? []).some((r: {role:string}) => ['developer','marketing_company','property_owner','property_seeker'].includes(r.role))) return false;
-  if (!onboarding || demo || !contact?.whatsapp_phone || toIntl(contact.whatsapp_phone) !== toIntl(phone)) throw new Error('יש להזין את מספר הוואטסאפ האישי שנשמר להזמנה');
+  if (!onboarding || (!onboarding.import_source && !onboarding.invitation_restart_at) || demo || !contact?.whatsapp_phone || toIntl(contact.whatsapp_phone) !== toIntl(phone)) throw new Error('יש להזין את מספר הוואטסאפ האישי שנשמר להזמנה');
   const { count, error: ambiguous } = await admin.from('broker_whatsapp_contacts').select('broker_id', { head: true, count: 'exact' }).eq('whatsapp_phone', contact.whatsapp_phone);
   if (ambiguous || count !== 1) throw new Error('המספר אינו משויך באופן חד־משמעי לחשבון. יש לפנות למנהל');
   return true;
