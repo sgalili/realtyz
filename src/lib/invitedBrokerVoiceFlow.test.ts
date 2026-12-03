@@ -117,6 +117,25 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     expect(sent['cta_url']).toBe(link);expect(sent['cta_label']).toBe('כניסה לחשבון בחינם');
   });
 
+  it('records a visible link error after the voice was accepted instead of misreporting the voice as unsent',async()=>{
+    vi.stubEnv('ELEVENLABS_API_KEY','test');vi.stubEnv('SUPABASE_URL','https://storage.example');vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','test');
+    const events:Record<string,unknown>[]=[];
+    const {admin}=client();
+    const originalInsert=admin.from('broker_outreach_events').insert;
+    void originalInsert;
+    vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+      if(url.endsWith('/media'))return Response.json({id:'hosted-audio'});
+      const body=JSON.parse(String(init?.body)) as Record<string,unknown>;
+      if(url.includes('/text-to-speech/'))return Response.json({audio_base64:btoa('a'.repeat(320000)),alignment:{characters:Array.from(String(body['text'])),character_end_times_seconds:[20]}});
+      if(body['type']==='audio')return Response.json({messages:[{id:'voice-id'}]});
+      if(body['cta_url'])return Response.json({success:false,error:'Green API dispatch failed'},502);
+      return Response.json({success:true,message_id:'text-id'});
+    }));
+    const result=await sendBrokerVoice(admin as never,'broker');
+    expect(result).toMatchObject({sent:true,status:'link_failed',message_id:'voice-id'});
+    expect(events).toEqual([]);
+  });
+
   it('does not send an initial reply or audio to a different personal number',async()=>{
     vi.stubEnv('ELEVENLABS_API_KEY','test');
     const fetch=vi.fn();vi.stubGlobal('fetch',fetch);

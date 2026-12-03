@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({ admin: {} as unknown, steps: [] as string[] }));
+const state = vi.hoisted(() => ({ admin: {} as unknown, steps: [] as string[], failPreparation: false }));
 vi.mock('@tanstack/react-start', () => ({
   createServerOnlyFn: (fn: unknown) => fn,
   createServerFn: () => {

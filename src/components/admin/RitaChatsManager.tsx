@@ -16,9 +16,27 @@ import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDivider
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null };
 type Profile = { id: string; full_name: string | null; avatar_url: string | null };
-type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null };
+type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null; error?: boolean };
 
-const EVENT_LABEL: Record<string, string> = { initial_reply_accepted: 'הגיב להזמנה', positive_reply: 'הגיב בחיוב', reply_handoff_failed: 'טיפול בתשובה נכשל', voice_sent: 'הודעה קולית נשלחה', call_started: 'שיחת הדגמה התחילה', call_completed: 'שיחת הדגמה הסתיימה', opted_out: 'הסיר את עצמו', first_login: 'נכנס לחשבון' };
+const EVENT_LABEL: Record<string, string> = {
+  initial_reply_accepted: 'הגיב להזמנה',
+  positive_reply: 'הגיב בחיוב',
+  login_link_requested: 'התקבלה הסכמה לקישור הכניסה',
+  login_link_preparation_sent: 'הודעת ההכנה לאזור האישי נשלחה',
+  login_link_preparation_failed: 'שליחת הודעת ההכנה נכשלה',
+  voice_accepted: 'ההודעה הקולית נשלחה',
+  voice_sent: 'הודעה קולית נשלחה',
+  voice_retryable: 'יצירת או שליחת ההודעה הקולית נכשלה',
+  voice_needs_review: 'שליחת ההודעה הקולית דורשת בדיקה',
+  login_link_accepted: 'קישור הכניסה נשלח',
+  login_link_failed: 'שליחת קישור הכניסה נכשלה',
+  reply_handoff_failed: 'טיפול בתשובה נכשל',
+  call_started: 'שיחת הדגמה התחילה',
+  call_completed: 'שיחת הדגמה הסתיימה',
+  opted_out: 'הסיר את עצמו',
+  first_login: 'נכנס לחשבון',
+};
+const ERROR_EVENTS = new Set(['login_link_preparation_failed', 'voice_retryable', 'voice_needs_review', 'login_link_failed', 'reply_handoff_failed']);
 const channelLabel = (c?: string | null) => c === 'email' ? 'מייל' : c === 'call' ? 'שיחה' : 'וואטסאפ';
 
 type Card = Session & { sessionIds: string[] };

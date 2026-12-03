@@ -144,8 +144,15 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     const affirmative=choice==='accept'||(choice==='question'&&outreachReply(input.text)==='positive');
     if(affirmative){
       const {outreachEvent,sendSignedInBrokerAck,sendBrokerVoice}=await import('./brokerOutreach.server');
-      await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_pending'});
       await outreachEvent(admin,j.broker_id,'login_link_requested',{inbound_message_id:input.messageId});
+      try{
+        const preparationMessageId=await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_pending'});
+        await outreachEvent(admin,j.broker_id,'login_link_preparation_sent',{inbound_message_id:input.messageId,message_id:preparationMessageId});
+      }catch(error){
+        const reason=error instanceof Error?error.message:'שליחת הודעת ההכנה נכשלה';
+        await outreachEvent(admin,j.broker_id,'login_link_preparation_failed',{inbound_message_id:input.messageId,reason});
+        throw error;
+      }
       await sendBrokerVoice(admin,j.broker_id);
       return {handled:true};
     }
