@@ -294,9 +294,9 @@ Deno.serve(async (req) => {
   let pageUrl = clean(body.url);
   if (!listingId || !/^[a-f0-9-]{36}$/i.test(listingId)) return json({ error: 'invalid_listing' }, 400);
   const { data: authorized } = await scoped.from('listings').select('source_url,address,city,workspace_owner_id').eq('id', listingId).maybeSingle();
-  if (!authorized) return json({ error: 'forbidden' }, 403);
+  if (!authorized) return json({ skipped: 'not_authorized' }, 200);
   const { data: allowed } = await scoped.rpc('ws_current_access', { _ws: authorized.workspace_owner_id });
-  if (!allowed) return json({ error: 'forbidden' }, 403);
+  if (!allowed) return json({ skipped: 'not_authorized' }, 200);
   pageUrl = clean(authorized.source_url);
 
   if (!pageUrl && listingId) {

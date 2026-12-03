@@ -83,6 +83,7 @@ export function PropertyYad2SectionsCard({
       });
       if (error) throw error;
       if (res?.error) throw new Error(String(res.detail ?? res.error));
+      if (res?.skipped) return null as unknown as Yad2Sections;
       return res?.sections as Yad2Sections;
     },
     onSuccess: (res) => {
