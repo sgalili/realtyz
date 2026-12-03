@@ -70,11 +70,20 @@ export function FbKeywordMonitor() {
     onSuccess: refresh, onError: (e: Error) => toast.error(e.message),
   });
 
+  const cloud = useQuery({
+    queryKey: ['fb-cloud-session-status', ws],
+    enabled: !!ws,
+    queryFn: async () => {
+      const { data } = await supabase.from('fb_cloud_sessions').select('status').eq('workspace_owner_id', ws!).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+      return (data?.status as string | undefined) ?? null;
+    },
+  });
   if (!ws) return null;
   return (
     <Card dir="rtl">
-      <CardHeader><CardTitle className="text-lg">ניטור פוסטים ותגובות לפי מילות מפתח</CardTitle>
-        <p className="text-sm text-muted-foreground">ריטה פונה קודם בהודעה פרטית קצרה במסנג׳ר. תגובה ציבורית רק כשהיא מועילה ומותרת, והצעה לעבור לוואטסאפ רק אחרי כמה הודעות.</p>
+      <CardHeader><div className="flex items-center justify-between gap-2"><CardTitle className="text-lg">ניטור פוסטים ותגובות לפי מילות מפתח</CardTitle>
+        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${cloud.data === 'active' ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>{cloud.data === 'active' ? 'דפדפן ענן מחובר' : cloud.data === 'connecting' ? 'דפדפן ענן מתחבר…' : 'דפדפן ענן לא מחובר'}</span></div>
+        <p className="text-sm text-muted-foreground">הניטור רץ דרך דפדפן הענן בקבוצות המחוברות. ריטה ממליצה על פנייה פרטית קצרה במסנג׳ר, תגובה ציבורית רק כשהיא מועילה ומותרת.</p>
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="grid gap-2 sm:grid-cols-2">
@@ -105,7 +114,6 @@ export function FbKeywordMonitor() {
               </div>
               <FbMonitorGroupsPicker ruleId={r.id} scope={r.group_scope as 'connected' | 'append' | 'replace'} extraIds={r.extra_group_ids ?? []} onSaved={refresh} />
               <div className="flex flex-wrap gap-4 text-sm">
-                <label className="flex items-center gap-2"><Switch checked={r.auto_messenger} onCheckedChange={(v) => update.mutate({ id: r.id, patch: { auto_messenger: v } })} />ריטה שולחת הודעה פרטית ראשונה אוטומטית</label>
                 <label className="flex items-center gap-2"><Switch checked={r.allow_public_reply} onCheckedChange={(v) => update.mutate({ id: r.id, patch: { allow_public_reply: v } })} />לאפשר תגובה ציבורית מועילה</label>
                 <label className="flex items-center gap-2">הצעת וואטסאפ אחרי
                   <Input className="h-8 w-16" type="number" min={1} max={20} defaultValue={r.whatsapp_after_turns}

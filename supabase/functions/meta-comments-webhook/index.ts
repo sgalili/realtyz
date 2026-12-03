@@ -278,7 +278,7 @@ Deno.serve(async (req) => {
           if (match) await persistTrackedComments(admin, String((match as any).id), [flat], page);
 
           // Comment → private Messenger DM (opt-in per workspace).
-          const monitorSent = await runMonitorRules(admin, binding as any, flat);
+          const monitorSent = false; // Keyword monitoring runs only through the cloud browser session (cloud-social-inbox), never Facebook API.
           if (!monitorSent) await maybePrivateReply(admin, binding as any, flat);
         }
       }
