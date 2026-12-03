@@ -18,6 +18,8 @@ import { useDemoTicker } from '@/hooks/useDemoTicker';
 import { DEMO_LIVE_ACTIONS, DEMO_MESSAGES, DEMO_VOTERS } from '@/lib/demoData';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RitaAvatar } from '@/components/RitaAvatar';
+import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
+import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 
 interface VoterWithLastMsg {
   id: string;
@@ -410,10 +412,13 @@ const LiveConversations = () => {
                             {thread?.length === 0 && (
                               <p className="text-sm text-muted-foreground text-center py-4">אין הודעות</p>
                             )}
-                            {thread?.map((msg) => {
+                            {thread?.map((msg, index) => {
                               const isAI = msg.role === 'assistant' || msg.role === 'ai';
+                              const previous = index > 0 ? thread[index - 1] : null;
                               return (
-                                <div key={msg.id} className={`flex gap-2 ${isAI ? '' : 'flex-row-reverse'}`}>
+                                <div key={msg.id}>
+                                  {shouldShowChatDateDivider(msg.created_at, previous?.created_at) && <ChatDateDivider date={msg.created_at} />}
+                                <div className={`flex gap-2 ${isAI ? '' : 'flex-row-reverse'}`}>
                                   <div className={`shrink-0 h-8 w-8 rounded-full flex items-center justify-center ${isAI ? 'bg-primary/15' : 'bg-accent/30'}`}>
                                     {isAI ? <RitaAvatar className="h-8 w-8 border-0 ring-0" /> : <User className="h-4 w-4 text-accent-foreground" />}
                                   </div>
@@ -424,9 +429,10 @@ const LiveConversations = () => {
                                   }`}>
                                     <p className="whitespace-pre-wrap">{msg.content}</p>
                                     <p className="text-[10px] mt-1.5 text-foreground/60">
-                                      {msg.created_at ? format(new Date(msg.created_at), 'dd/MM/yy · HH:mm') : ''}
+                                      {formatChatTime(msg.created_at)}
                                     </p>
                                   </div>
+                                </div>
                                 </div>
                               );
                             })}

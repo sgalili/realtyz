@@ -51,6 +51,13 @@ export interface AgreementOptions {
   feeText: string;
   /** Hebrew form name shown as the document title (e.g. "הסכם סיור בנכס"). */
   titleOverride?: string;
+  /** Optional Hebrew wording for collaboration agreements between brokers. */
+  clausesOverride?: string[];
+  clientLabel?: string;
+  clientIdentityLabel?: string;
+  clientSignatureLabel?: string;
+  serviceTitle?: string;
+  propertiesTitle?: string;
   /** Optional agency logo (PNG/JPEG bytes) drawn at the top-right. */
   logo?: { data: Uint8Array; format: "PNG" | "JPEG" } | null;
 }
@@ -187,17 +194,17 @@ export async function buildBrokerageAgreementPdf(opts: AgreementOptions): Promis
     `רישיון תיווך: ${opts.broker.license}   |   טלפון: ${hePhone(opts.broker.phone)}   |   דוא"ל: ${opts.broker.email}`,
     '(להלן: "המתווך")',
   ]);
-  drawPartyRow("הלקוח", [
-    `שם מלא: ${opts.client.name}   |   ת.ז.: ${opts.client.identityNumber}`,
+  drawPartyRow(opts.clientLabel ?? "הלקוח", [
+    `שם מלא: ${opts.client.name}   |   ${opts.clientIdentityLabel ?? "ת.ז."}: ${opts.client.identityNumber}`,
     `טלפון: ${hePhone(opts.client.phone)}   |   כתובת: ${opts.client.address}   |   דוא"ל: ${opts.client.email}`,
     '(להלן: "הלקוח")',
   ]);
   y += 24;
 
   // ---------- Clauses ----------
-  he("הזמנת השירותים", 12, true);
+  he(opts.serviceTitle ?? "הזמנת השירותים", 12, true);
   y += 16;
-  const clauses = CLAUSES_COMMON(opts.dealType, opts.feeText);
+  const clauses = opts.clausesOverride ?? CLAUSES_COMMON(opts.dealType, opts.feeText);
   const numW = 20;
   clauses.forEach((clause, i) => {
     const lines = rtlLines(doc, clause, contentW - numW);
@@ -226,7 +233,7 @@ export async function buildBrokerageAgreementPdf(opts: AgreementOptions): Promis
 
   // ---------- Properties table ----------
   ensure(70);
-  he("פרטי הנכסים", 12, true);
+  he(opts.propertiesTitle ?? "פרטי הנכסים", 12, true);
   y += 14;
   const cols: Array<{ key: keyof AgreementProperty | "price"; label: string; w: number }> = [
     { key: "ownerName", label: "בעלים", w: 62 },
@@ -279,8 +286,8 @@ export async function buildBrokerageAgreementPdf(opts: AgreementOptions): Promis
   heAt(`ת.ז. סוכן ${opts.broker.agentId || opts.broker.license}`, brokerX, y + 60, 8);
   heAt("חתימת המתווך", brokerX, y + 72, 8);
   heAt(opts.client.name, clientX, y + 48, 9.5, true);
-  heAt(`ת.ז. ${opts.client.identityNumber}`, clientX, y + 60, 8);
-  heAt("חתימת הלקוח", clientX, y + 72, 8);
+  heAt(`${opts.clientIdentityLabel ?? "ת.ז."} ${opts.client.identityNumber}`, clientX, y + 60, 8);
+  heAt(opts.clientSignatureLabel ?? "חתימת הלקוח", clientX, y + 72, 8);
   y += 92;
 
   // ---------- Footer on every page ----------

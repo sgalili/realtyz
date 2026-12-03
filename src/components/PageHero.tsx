@@ -53,6 +53,8 @@ import { AffiliateProgramHelp } from '@/components/affiliate/AffiliateProgramHel
 import { cn } from "@/lib/utils";
 import { newCampaignSearch } from '@/lib/campaignEntry';
 import { readReturn, type ReturnState } from "@/lib/returnNav";
+import { readClientChatNavigation } from '@/lib/clientChatNavigation';
+import VoterAvatar from '@/components/VoterAvatar';
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -306,6 +308,8 @@ export function PageHero() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const brokersOnly = useBrokersOnly();
+  const clientChat = readClientChatNavigation(location.state, searchParams.get('lead'));
+  const clientChatMode = brokersOnly && location.pathname.startsWith('/inbox') && !!clientChat;
   const { user } = useAuth();
   const communityUserId = location.pathname.match(/^\/broker\/([^/]+)$/)?.[1];
   const { isPartnerMode } = useAppMode();
@@ -450,9 +454,10 @@ export function PageHero() {
               <ListChecks className="!h-5 !w-5" strokeWidth={2.5} />
             </Button>
           )}
-          {(isPostsPage || location.pathname.startsWith("/inbox")) && (
+          {(isPostsPage || (location.pathname.startsWith("/inbox") && !clientChatMode)) && (
             <AiResponseToggle />
           )}
+          {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
           {/* Yad2 scraping balance — owners / super admins, and ONLY on /properties. */}
           {isPublicBoard && user && canSeeMyAds && (
             <Button
@@ -476,7 +481,7 @@ export function PageHero() {
           </div>
         ) : location.pathname.startsWith('/inbox') ? (
           <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
-            {brokersOnly ? <h1 className="whitespace-nowrap text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">צ׳אטים</h1> : <div role="tablist" aria-label="צ׳אטים וקהילה" className="flex items-center gap-1">
+            {clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : brokersOnly ? <h1 className="whitespace-nowrap text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">צ׳אטים</h1> : <div role="tablist" aria-label="צ׳אטים וקהילה" className="flex items-center gap-1">
             {([['leads', 'צ׳אטים'], ['community', 'קהילה']] as const).map(([value, label]) => {
               const selected = value === (searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
               return <Button key={value} role="tab" aria-selected={selected} variant="ghost" className={cn('h-9 px-2 text-base font-bold text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground', selected && 'bg-primary-foreground/15')} onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); next.delete('lead'); next.delete('chat'); return next; }, { replace: true })}>{label}</Button>;
@@ -495,7 +500,7 @@ export function PageHero() {
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}
           {isAdminUsers && <Button size="icon" variant="ghost" aria-label="הוסף משתמש" title="הוסף משתמש" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-users:add'))}><UserPlus className="h-5 w-5" /></Button>}
           {isAdminImport && <Button size="icon" variant="ghost" aria-label="איתור וייבוא" title="איתור וייבוא" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-broker-import:new'))}><ScanSearch className="h-5 w-5" /></Button>}
-          {location.pathname.startsWith('/inbox') && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label="הוסף משתמש" title="הוסף משתמש" onClick={() => window.dispatchEvent(new Event('inbox:add-user'))}><UserPlus className="!h-[26px] !w-[26px]" /></Button>}
+          {location.pathname.startsWith('/inbox') && !clientChatMode && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label="הוסף משתמש" title="הוסף משתמש" onClick={() => window.dispatchEvent(new Event('inbox:add-user'))}><UserPlus className="!h-[26px] !w-[26px]" /></Button>}
           {location.pathname.startsWith('/wallet') && <Button variant="ghost" onClick={() => window.dispatchEvent(new Event('wallet:toggle-topup'))} aria-label="טעינת ארנק" title="טעינת ארנק" className="h-9 gap-1 border-0 px-2 text-sm font-semibold text-primary-foreground shadow-none hover:bg-primary-foreground/15 hover:text-primary-foreground"><Plus className="!h-5 !w-5" strokeWidth={2.5} />טעינת ארנק</Button>}
           {isPublicBoard && !user && (
             <Button
@@ -529,11 +534,15 @@ export function PageHero() {
               size="icon"
               variant="ghost"
               onClick={() => {
+                if (clientChat) {
+                  navigate(clientChat.returnTo, { state: { restoreScroll: clientChat.returnScroll ?? 0, ...(clientChat.profileReturnLeadId ? { profileReturnLeadId: clientChat.profileReturnLeadId } : {}) } });
+                  return;
+                }
                 window.dispatchEvent(new Event('realtyz:inbox-back'));
                 navigate('/inbox', { replace: true });
               }}
-              aria-label="חזרה לרשימת השיחות"
-              title="חזרה לרשימת השיחות"
+              aria-label={clientChat ? 'חזרה לכרטיס הלקוח' : 'חזרה לרשימת השיחות'}
+              title={clientChat ? 'חזרה לכרטיס הלקוח' : 'חזרה לרשימת השיחות'}
               className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white"
             >
               <ArrowLeft className="!h-5 !w-5" strokeWidth={2.5} />
@@ -552,7 +561,7 @@ export function PageHero() {
           )}
           {location.pathname.startsWith("/lead-crm") && <LeadsHeroAddButton />}
           {isPostsPage && <CampaignsHeroAddButton />}
-          {!dashboardDestination && origin && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
+          {!dashboardDestination && origin && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button
               size="icon"
               variant="ghost"

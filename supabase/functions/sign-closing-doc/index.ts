@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     if (req.method === "GET") {
       const url = new URL(req.url);
       const tk = url.searchParams.get("token") || "";
-      if (!tk) return new Response(JSON.stringify({ error: "Missing token" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (!tk) return new Response(JSON.stringify({ error: "קישור החתימה חסר" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
       const { data: doc, error } = await admin
         .from("closing_documents")
@@ -59,10 +59,10 @@ Deno.serve(async (req) => {
         .eq("sign_token", tk)
         .maybeSingle();
       if (error || !doc) {
-        return new Response(JSON.stringify({ error: "Not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "המסמך לא נמצא" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       if (new Date(doc.expires_at).getTime() < Date.now()) {
-        return new Response(JSON.stringify({ error: "Document expired" }), { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "תוקף המסמך פג" }), { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
       const targetPath = doc.signed_pdf_path || doc.pdf_path;
@@ -104,18 +104,18 @@ Deno.serve(async (req) => {
         .eq("sign_token", tk)
         .maybeSingle();
       if (error || !doc) {
-        return new Response(JSON.stringify({ error: "Not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "המסמך לא נמצא" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       if (doc.status === "signed") {
-        return new Response(JSON.stringify({ error: "Already signed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "המסמך כבר נחתם" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       if (new Date(doc.expires_at).getTime() < Date.now()) {
-        return new Response(JSON.stringify({ error: "Document expired" }), { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "תוקף המסמך פג" }), { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
       // Download original
       const { data: blob, error: dlErr } = await admin.storage.from("closing-docs").download(doc.pdf_path!);
-      if (dlErr || !blob) throw new Error("Could not load source PDF");
+      if (dlErr || !blob) throw new Error("לא ניתן לטעון את קובץ המקור");
       const srcBytes = new Uint8Array(await blob.arrayBuffer());
 
       // Hebrew signature certificate, appended as an extra page so the original
@@ -375,7 +375,7 @@ Deno.serve(async (req) => {
             event_type: "document_signed",
             lead_id: doc.lead_id,
             override_user_id: doc.user_id,
-            detail: `${signer_name || "Lead"} signed ${doc.title}`,
+            detail: `${signer_name || "הלקוח"} חתם על ${doc.title}`,
           }),
         });
       } catch (_) { /* notification failures are non-fatal */ }
@@ -386,13 +386,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+    return new Response(JSON.stringify({ error: "הפעולה אינה נתמכת" }), {
       status: 405,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e: any) {
     console.error("sign-closing-doc error", e);
-    return new Response(JSON.stringify({ error: e?.message || "Signing failed" }), {
+    return new Response(JSON.stringify({ error: e?.message || "החתימה נכשלה" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

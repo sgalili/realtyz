@@ -9,7 +9,7 @@ import { useParams } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Loader2, FileSignature, CheckCircle2, ShieldCheck, Eraser } from 'lucide-react';
+import { Loader2, FileSignature, CheckCircle2, ShieldCheck, Eraser, ChevronDown, ChevronUp } from 'lucide-react';
 import { toast } from 'sonner';
 import PdfInlineViewer from '@/components/PdfInlineViewer';
 
@@ -19,7 +19,7 @@ const ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 type Doc = {
   id: string;
   title: string;
-  status: 'draft' | 'sent' | 'viewed' | 'signed' | 'expired' | 'cancelled';
+  status: 'draft' | 'sent' | 'awaiting_signature' | 'viewed' | 'signed' | 'expired' | 'cancelled';
   signer_name: string | null;
   signed_at: string | null;
   pdf_url: string | null;
@@ -48,6 +48,7 @@ export default function SignDocument() {
   const [idNumber, setIdNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [signatureOpen, setSignatureOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -240,10 +241,10 @@ export default function SignDocument() {
         </div>
       </header>
 
-      <div className="max-w-3xl mx-auto p-4 pb-4 space-y-4">
+      <div className="max-w-4xl mx-auto px-4 py-6 pb-24 space-y-5 sm:px-6">
         <Card className="overflow-hidden">
           {doc.pdf_url ? (
-            <PdfInlineViewer url={doc.pdf_url} className="h-[70vh]" />
+            <PdfInlineViewer url={doc.pdf_url} className="h-[75dvh] min-h-[30rem]" />
           ) : (
             <div className="h-[40vh] grid place-items-center text-sm text-muted-foreground">
               תצוגה מקדימה לא זמינה
@@ -251,93 +252,57 @@ export default function SignDocument() {
           )}
         </Card>
 
-        {/* Signature block stays pinned to the bottom of the viewport so the
-            client always sees it while scrolling the document. */}
-        <Card className="sticky bottom-2 z-20 p-4 space-y-3 shadow-lg border-primary/20">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-sm font-medium">
-                שם פרטי <span className="text-destructive">*</span>
-              </label>
-              <Input
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                placeholder="שם פרטי"
-                className="mt-1"
-                required
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium">
-                שם משפחה <span className="text-destructive">*</span>
-              </label>
-              <Input
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                placeholder="שם משפחה"
-                className="mt-1"
-                required
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium">
-                תעודת זהות <span className="text-destructive">*</span>
-              </label>
-              <Input
-                value={idNumber}
-                inputMode="numeric"
-                onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, '').slice(0, 9))}
-                placeholder="9 ספרות"
-                className="mt-1"
-                required
-              />
-            </div>
-          </div>
+        <div className="fixed inset-x-0 bottom-[var(--app-footer-space)] z-30 border-t border-border bg-card shadow-lg">
+          <div className="mx-auto max-w-3xl">
+            {signatureOpen && <div id="signature-details" className="max-h-[72dvh] space-y-4 overflow-y-auto overscroll-contain border-b border-border p-4 sm:p-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="text-sm font-medium">שם פרטי <span className="text-destructive">*</span></label>
+                  <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="mt-1" required />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">שם משפחה <span className="text-destructive">*</span></label>
+                  <Input value={lastName} onChange={(e) => setLastName(e.target.value)} className="mt-1" required />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">תעודת זהות <span className="text-destructive">*</span></label>
+                  <Input value={idNumber} inputMode="numeric" onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, '').slice(0, 9))} className="mt-1" required />
+                </div>
+              </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-sm font-medium">
-                ציירו את החתימה <span className="text-destructive">*</span>
-              </label>
-              <button
-                type="button"
-                onClick={clearCanvas}
-                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-              >
-                <Eraser className="h-3 w-3" /> ניקוי
-              </button>
-            </div>
-            <div className="border rounded-lg bg-background overflow-hidden">
-              <canvas
-                ref={canvasRef}
-                width={600}
-                height={180}
-                className="w-full h-32 sm:h-40 touch-none cursor-crosshair"
-                onPointerDown={startDraw}
-                onPointerMove={moveDraw}
-                onPointerUp={endDraw}
-                onPointerLeave={endDraw}
-                onPointerCancel={endDraw}
-              />
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              בחתימה זו אני מאשר/ת שהחתימה האלקטרונית שווה מבחינה משפטית לחתימה ידנית על מסמך זה.
-            </p>
-          </div>
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-sm font-medium">ציירו את החתימה <span className="text-destructive">*</span></label>
+                  <button type="button" onClick={clearCanvas} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Eraser className="h-3 w-3" /> ניקוי</button>
+                </div>
+                <div className="overflow-hidden rounded-lg border bg-background">
+                  <canvas
+                    ref={canvasRef}
+                    width={600}
+                    height={180}
+                    className="h-32 w-full cursor-crosshair touch-none sm:h-40"
+                    onPointerDown={startDraw}
+                    onPointerMove={moveDraw}
+                    onPointerUp={endDraw}
+                    onPointerLeave={endDraw}
+                    onPointerCancel={endDraw}
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">בחתימה זו אני מאשר/ת שהחתימה האלקטרונית שווה מבחינה משפטית לחתימה ידנית על מסמך זה.</p>
+              </div>
 
-          <Button className="w-full h-12 text-base" onClick={submit} disabled={submitting || !canSubmit}>
-            {submitting ? (
-              <><Loader2 className="h-4 w-4 ml-2 animate-spin" />חותם…</>
-            ) : (
-              <><FileSignature className="h-4 w-4 ml-2" />חתימה ושליחה</>
-            )}
-          </Button>
-          {!canSubmit && (
-            <p className="text-[11px] text-muted-foreground text-center">
-              יש למלא שם פרטי, שם משפחה, תעודת זהות ולצייר חתימה.
-            </p>
-          )}
-        </Card>
+              <Button className="h-12 w-full text-base" onClick={submit} disabled={submitting || !canSubmit}>
+                {submitting ? <><Loader2 className="ml-2 h-4 w-4 animate-spin" />חותם…</> : <><FileSignature className="ml-2 h-4 w-4" />חתימה ושליחה</>}
+              </Button>
+              {!canSubmit && <p className="text-center text-[11px] text-muted-foreground">יש למלא שם פרטי, שם משפחה, תעודת זהות ולצייר חתימה.</p>}
+            </div>}
+            <button type="button" className="flex h-12 w-full items-center justify-center gap-2 px-4 text-sm font-semibold text-foreground hover:bg-muted/60" aria-expanded={signatureOpen} aria-controls="signature-details" onClick={() => setSignatureOpen(open => !open)}>
+              <FileSignature className="h-5 w-5 text-primary" />
+              {signatureOpen ? 'סגירת הפרטים והחתימה' : 'פרטים וחתימה'}
+              {signatureOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
       </div>
     </main>
   );

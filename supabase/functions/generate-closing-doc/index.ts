@@ -7,7 +7,7 @@
  * the private `closing-docs` bucket and creates a `closing_documents` row in
  * status='draft' with a unique sign_token.
  *
- * Body: { lead_id, template_key: 'offer_letter'|'lease_agreement'|'tour_agreement',
+ * Body: { lead_id, template_key: 'offer_letter'|'lease_agreement'|'tour_agreement'|'commission_sharing',
  *         listing_id?, terms?, price_override?, tour_date? }
  *
  * Returns: { document_id, sign_token, pdf_path, sign_url }
@@ -19,6 +19,7 @@ import {
   buildBrokerageAgreementPdf,
   type AgreementProperty,
 } from "../_shared/brokerageAgreementPdf.ts";
+import { buildCommissionSharingTerms } from "../_shared/commissionSharing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,7 +30,7 @@ const corsHeaders = {
 const BodySchema = z.object({
   lead_id: z.string().uuid(),
   // tour_agreement = pre-tour broker representation form signed before showings.
-  template_key: z.enum(["offer_letter", "lease_agreement", "tour_agreement"]),
+  template_key: z.enum(["offer_letter", "lease_agreement", "tour_agreement", "commission_sharing"]),
   listing_id: z.string().uuid().optional(),
   terms: z.string().max(4000).optional(),
   price_override: z.number().positive().optional(),
@@ -45,6 +46,9 @@ const BodySchema = z.object({
   commission_percent: z.number().positive().max(100).optional(),
   commission_amount: z.number().positive().optional(),
   commission_text: z.string().max(200).optional(),
+  partner_broker_name: z.string().trim().max(160).optional(),
+  partner_broker_license: z.string().trim().max(20).optional(),
+  commission_share_percent: z.number().positive().max(100).optional(),
 });
 
 /** Hebrew brokerage-fee wording from the broker's commission settings. */
@@ -108,7 +112,7 @@ Deno.serve(async (req) => {
   try {
     const auth = req.headers.get("Authorization") || "";
     if (!auth.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ error: "נדרשת כניסה מחדש" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
@@ -116,13 +120,13 @@ Deno.serve(async (req) => {
     });
     const { data: userRes } = await userClient.auth.getUser();
     if (!userRes?.user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ error: "נדרשת כניסה מחדש" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const userId = userRes.user.id;
     const userEmail = userRes.user.email || "";
     const { data: canClose, error: permissionError } = await userClient.rpc('can_use_closing_room', { _user_id: userId });
     const { data: developer } = await userClient.rpc('has_role', { _user_id: userId, _role: 'developer' });
-    if (permissionError || !canClose || developer) return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    if (permissionError || !canClose || developer) return new Response(JSON.stringify({ error: 'אין הרשאה להפיק מסמכי חתימה' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
     const parsed = BodySchema.safeParse(await req.json());
     if (!parsed.success) {
@@ -140,7 +144,7 @@ Deno.serve(async (req) => {
       .eq("id", lead_id)
       .maybeSingle();
     if (leadErr || !lead) {
-      return new Response(JSON.stringify({ error: "Lead not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ error: "הלקוח לא נמצא" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     // Client ID number: the form value wins and is written back to the CRM
@@ -186,10 +190,21 @@ Deno.serve(async (req) => {
     // The broker's explicit choice wins; otherwise fall back to the template and
     // the stored property/contact deal type.
     const dealType: "rent" | "sale" = parsed.data.deal_type ??
-      (template_key === "lease_agreement" ? "rent" : null) ??
+      (template_key === "lease_agreement" ? "rent" : template_key === "commission_sharing" ? "sale" : null) ??
         (String(listing.deal_type ?? lead.deal_type ?? "").toLowerCase() === "sale" ? "sale" : "rent");
 
-    const feeText = buildFeeText(dealType, parsed.data);
+    const isCommissionSharing = template_key === "commission_sharing";
+    const partnerBrokerName = String(parsed.data.partner_broker_name ?? "").trim();
+    if (isCommissionSharing && !partnerBrokerName) {
+      return new Response(JSON.stringify({ error: "יש להזין את שם המתווך המשתף" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const sharePercent = parsed.data.commission_share_percent ?? 50;
+    if (isCommissionSharing && (!(sharePercent > 0) || sharePercent > 100)) {
+      return new Response(JSON.stringify({ error: "שיעור השיתוף חייב להיות בין 0 ל־100 אחוז" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const sharingTerms = isCommissionSharing ? buildCommissionSharingTerms(sharePercent, buildFeeText(dealType, parsed.data)) : null;
+    const feeText = sharingTerms?.feeText ?? buildFeeText(dealType, parsed.data);
+    const commissionSharingClauses = sharingTerms?.clauses;
 
 
     const price = price_override ?? listing.asking_price ?? null;
@@ -211,6 +226,7 @@ Deno.serve(async (req) => {
     const docId = crypto.randomUUID();
     const signToken = token();
     const leadName = lead.full_name || lead.phone_number || "לקוח";
+    const signerName = isCommissionSharing ? partnerBrokerName : leadName;
     const brokerName = brokerProfile?.full_name || userEmail.split("@")[0] || "המתווך";
 
     const noteParts = [terms?.trim(), tour_date ? `סיור מתוכנן בנכס: ${tour_date}` : ""].filter(Boolean);
@@ -227,8 +243,8 @@ Deno.serve(async (req) => {
         office: brand?.agency_name || brokerProfile?.broker_byline || "אנגלו סכסון הרצליה",
       },
       client: {
-        name: leadName,
-        identityNumber: identityNumber || "—",
+        name: signerName,
+        identityNumber: isCommissionSharing ? String(parsed.data.partner_broker_license ?? "").trim() || "—" : identityNumber || "—",
         phone: lead.phone_number || "",
         address: [lead.address, lead.city].filter(Boolean).join(" ") || "—",
         email: lead.email || "—",
@@ -238,7 +254,13 @@ Deno.serve(async (req) => {
       feeText,
 
       // The pre-tour form carries its own Hebrew name.
-      titleOverride: template_key === "tour_agreement" ? "הסכם סיור בנכס" : undefined,
+      titleOverride: template_key === "tour_agreement" ? "הסכם סיור בנכס" : isCommissionSharing ? "שיתוף בעמלה עם מתווך אחר" : undefined,
+      clausesOverride: commissionSharingClauses,
+      clientLabel: isCommissionSharing ? "המתווך המשתף" : undefined,
+      clientIdentityLabel: isCommissionSharing ? "רישיון תיווך" : undefined,
+      clientSignatureLabel: isCommissionSharing ? "חתימת המתווך המשתף" : undefined,
+      serviceTitle: isCommissionSharing ? "תנאי השיתוף" : undefined,
+      propertiesTitle: isCommissionSharing ? "הנכס בהסכם" : undefined,
       logo: await fetchLogo(brand?.logo_url),
     });
 
@@ -251,6 +273,8 @@ Deno.serve(async (req) => {
 
     const title = template_key === "tour_agreement"
       ? "הסכם סיור בנכס"
+      : isCommissionSharing
+        ? "שיתוף בעמלה עם מתווך אחר"
       : dealType === "rent"
         ? "הזמנת שירותי תיווך לשכירת נכס"
         : "הזמנת שירותי תיווך לרכישת נכס";
@@ -261,11 +285,11 @@ Deno.serve(async (req) => {
       lead_id,
       listing_id: listing_id ?? null,
       template_key,
-      title: `${title} — ${leadName}`,
+      title: `${title} — ${signerName}`,
       status: "draft",
       pdf_path: path,
       sign_token: signToken,
-      signer_name: leadName,
+      signer_name: signerName,
       fields: {
         lead_name: leadName,
         broker_name: brokerName,
@@ -278,6 +302,9 @@ Deno.serve(async (req) => {
         commission_mode: parsed.data.commission_mode ?? (dealType === "rent" ? "first_month" : "percent"),
         commission_percent: parsed.data.commission_percent ?? null,
         commission_amount: parsed.data.commission_amount ?? null,
+        partner_broker_name: isCommissionSharing ? partnerBrokerName : null,
+        partner_broker_license: isCommissionSharing ? parsed.data.partner_broker_license ?? null : null,
+        commission_share_percent: isCommissionSharing ? sharePercent : null,
 
       },
     });
@@ -304,7 +331,7 @@ Deno.serve(async (req) => {
     );
   } catch (e: any) {
     console.error("generate-closing-doc error", e);
-    return new Response(JSON.stringify({ error: e?.message || "Generation failed" }), {
+    return new Response(JSON.stringify({ error: e?.message || "הפקת המסמך נכשלה" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

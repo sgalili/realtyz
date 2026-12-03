@@ -33,7 +33,7 @@ import {
   type PropertyOption,
 } from '@/components/leads/LinkedPropertiesField';
 
-type TemplateKey = 'offer_letter' | 'lease_agreement' | 'tour_agreement';
+type TemplateKey = 'offer_letter' | 'lease_agreement' | 'tour_agreement' | 'commission_sharing';
 
 type Lead = {
   id: string;
@@ -46,7 +46,7 @@ type ClosingDoc = {
   id: string;
   title: string;
   template_key: string;
-  status: 'draft' | 'sent' | 'viewed' | 'signed' | 'expired' | 'cancelled';
+  status: 'draft' | 'sent' | 'awaiting_signature' | 'viewed' | 'signed' | 'expired' | 'cancelled';
   sign_token: string;
   sent_at: string | null;
   signed_at: string | null;
@@ -59,6 +59,7 @@ type Listing = PropertyOption & { property_title: string };
 const STATUS_BADGE: Record<ClosingDoc['status'], { label: string; tone: string; icon: typeof Clock }> = {
   draft: { label: 'טיוטה', tone: 'bg-muted text-muted-foreground', icon: FileText },
   sent: { label: 'ממתין לחתימה', tone: 'bg-warning/15 text-warning-foreground border border-warning/30', icon: Clock },
+  awaiting_signature: { label: 'ממתין לחתימה', tone: 'bg-warning/15 text-warning-foreground border border-warning/30', icon: Clock },
   viewed: { label: 'נצפה', tone: 'bg-primary/10 text-primary', icon: Clock },
   signed: { label: 'נחתם', tone: 'bg-success/15 text-success border border-success/30', icon: CheckCircle2 },
   expired: { label: 'פג תוקף', tone: 'bg-destructive/10 text-destructive', icon: Clock },
@@ -94,6 +95,9 @@ export function ClosingRoomDialog({
   const [commissionMode, setCommissionMode] = useState<'percent' | 'fixed' | 'first_month'>('percent');
   const [commissionPercent, setCommissionPercent] = useState<string>('2');
   const [commissionAmount, setCommissionAmount] = useState<string>('');
+  const [partnerBrokerName, setPartnerBrokerName] = useState('');
+  const [partnerBrokerLicense, setPartnerBrokerLicense] = useState('');
+  const [commissionSharePercent, setCommissionSharePercent] = useState('50');
   const [busy, setBusy] = useState(false);
   const [prepared, setPrepared] = useState<{ id: string; pdfPath: string | null } | null>(null);
   useEffect(() => { if (!open) setPrepared(null); }, [open]);
@@ -112,6 +116,9 @@ export function ClosingRoomDialog({
       setIdentityNumber('');
       setCommissionAmount('');
       setCommissionPercent('2');
+      setPartnerBrokerName('');
+      setPartnerBrokerLicense('');
+      setCommissionSharePercent('50');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -119,7 +126,7 @@ export function ClosingRoomDialog({
   // Deal type follows the chosen template, and the commission mode follows the
   // deal type (rent = first month's rent, sale = percentage).
   useEffect(() => {
-    const next: 'sale' | 'rent' = template === 'lease_agreement' ? 'rent' : template === 'offer_letter' ? 'sale' : dealType;
+    const next: 'sale' | 'rent' = template === 'lease_agreement' ? 'rent' : template === 'offer_letter' || template === 'commission_sharing' ? 'sale' : dealType;
     if (next !== dealType) setDealType(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [template]);
@@ -191,6 +198,10 @@ export function ClosingRoomDialog({
   async function generateAndSend() {
     if (demo) { notifyDemoReadOnly(); return; }
     if (!lead || busy) return;
+    if (template === 'commission_sharing' && !partnerBrokerName.trim()) {
+      toast.error('יש להזין את שם המתווך המשתף');
+      return;
+    }
     setBusy(true);
     try {
       const { data: gen, error: genErr } = await supabase.functions.invoke('generate-closing-doc', {
@@ -208,6 +219,9 @@ export function ClosingRoomDialog({
             commissionMode === 'percent' && commissionPercent ? Number(commissionPercent) : undefined,
           commission_amount:
             commissionMode === 'fixed' && commissionAmount ? Number(commissionAmount) : undefined,
+          partner_broker_name: template === 'commission_sharing' ? partnerBrokerName.trim() : undefined,
+          partner_broker_license: template === 'commission_sharing' && partnerBrokerLicense.trim() ? partnerBrokerLicense.trim() : undefined,
+          commission_share_percent: template === 'commission_sharing' ? Number(commissionSharePercent) : undefined,
 
         },
       });
@@ -284,7 +298,7 @@ export function ClosingRoomDialog({
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
             <p className="text-base font-bold">סיכום לפני שליחה</p>
             <dl className="space-y-1.5 rounded-lg border border-border p-3 text-sm">
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">לקוח</dt><dd className="font-medium">{lead?.full_name || 'ללא שם'}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{template === 'commission_sharing' ? 'מתווך משתף' : 'לקוח'}</dt><dd className="font-medium">{template === 'commission_sharing' ? partnerBrokerName : lead?.full_name || 'ללא שם'}</dd></div>
               {price && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{template === 'offer_letter' ? 'מחיר הצעה' : dealType === 'sale' ? 'מחיר הנכס' : 'מחיר ייחוס'}</dt><dd className="font-medium" dir="ltr">₪{Number(price).toLocaleString('en-US')}</dd></div>}
             </dl>
             <Button type="button" variant="outline" className="w-full gap-2" onClick={() => void viewPrepared()}><FileText className="h-4 w-4" />צפייה בקובץ</Button>
@@ -293,7 +307,7 @@ export function ClosingRoomDialog({
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-0.5">
           <div>
             <Label className="text-xs">תבנית</Label>
-            <Select value={template} onValueChange={(v) => setTemplate(v as TemplateKey)}>
+            <Select value={template} onValueChange={(v) => { const next = v as TemplateKey; setTemplate(next); if (next === 'commission_sharing' && !partnerBrokerName) setPartnerBrokerName(lead?.full_name ?? ''); }}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -301,12 +315,13 @@ export function ClosingRoomDialog({
                 <SelectItem value="tour_agreement">הסכם סיור בנכס</SelectItem>
                 <SelectItem value="offer_letter">הצעת רכישה</SelectItem>
                 <SelectItem value="lease_agreement">חוזה שכירות</SelectItem>
+                <SelectItem value="commission_sharing">שיתוף בעמלה עם מתווך אחר</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           {/* Deal type + commission terms written into the form's fee clause. */}
-          <div className="grid grid-cols-2 gap-3">
+          {template !== 'commission_sharing' && <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs">סוג עסקה</Label>
               <Select value={dealType} onValueChange={(v) => setDealType(v as 'sale' | 'rent')}>
@@ -335,9 +350,9 @@ export function ClosingRoomDialog({
                 </SelectContent>
               </Select>
             </div>
-          </div>
+          </div>}
 
-          {commissionMode === 'percent' && (
+          {template !== 'commission_sharing' && commissionMode === 'percent' && (
             <div>
               <Label className="text-xs">אחוז דמי תיווך (%)</Label>
               <Input
@@ -350,7 +365,7 @@ export function ClosingRoomDialog({
             </div>
           )}
 
-          {commissionMode === 'fixed' && (
+          {template !== 'commission_sharing' && commissionMode === 'fixed' && (
             <div>
               <Label className="text-xs">סכום דמי תיווך (₪)</Label>
               <Input
@@ -363,6 +378,12 @@ export function ClosingRoomDialog({
           )}
 
 
+
+          {template === 'commission_sharing' && <div className="space-y-3 rounded-lg border border-border p-3">
+            <div><Label htmlFor="partner-broker-name">שם המתווך המשתף</Label><Input id="partner-broker-name" value={partnerBrokerName} onChange={event => setPartnerBrokerName(event.target.value)} maxLength={160} /></div>
+            <div><Label htmlFor="partner-broker-license">מספר רישיון של המתווך המשתף</Label><Input id="partner-broker-license" inputMode="numeric" value={partnerBrokerLicense} onChange={event => setPartnerBrokerLicense(event.target.value.replace(/\D/g, '').slice(0, 9))} /></div>
+            <div><Label htmlFor="commission-share-percent">חלק המתווך המשתף מהעמלה (%)</Label><Input id="commission-share-percent" type="number" inputMode="decimal" min="0.1" max="100" step="0.1" value={commissionSharePercent} onChange={event => setCommissionSharePercent(event.target.value)} /></div>
+          </div>}
 
           <div>
             <Label className="text-xs">נכס מקושר</Label>
@@ -419,14 +440,14 @@ export function ClosingRoomDialog({
             </div>
           )}
 
-          <div>
+          {template !== 'commission_sharing' && <div>
             <Label className="text-xs">תעודת זהות של הלקוח</Label>
             <Input
               inputMode="numeric"
               value={identityNumber}
               onChange={(e) => setIdentityNumber(e.target.value.replace(/\D/g, '').slice(0, 9))}
             />
-          </div>
+          </div>}
 
 
           <div>
@@ -501,7 +522,7 @@ export function ClosingRoomDialog({
               {busy ? 'שולח…' : 'אישור ושליחה'}
             </Button>
           ) : (
-            <Button onClick={generateAndSend} disabled={busy || !lead}>
+            <Button onClick={generateAndSend} disabled={busy || !lead || (template === 'commission_sharing' && !partnerBrokerName.trim()) || (template === 'commission_sharing' && (!Number(commissionSharePercent) || Number(commissionSharePercent) > 100))}>
               <FileText className="h-4 w-4 ml-1.5" />
               {busy ? 'מפיק…' : 'הפקה וסיכום'}
             </Button>

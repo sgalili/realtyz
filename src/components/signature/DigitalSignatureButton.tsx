@@ -49,7 +49,7 @@ export function DigitalSignatureButton({
           setOpen(true);
         }}
       >
-        <FileSignature className={iconOnly ? 'h-[19px] w-[19px]' : 'h-4 w-4 ml-1.5'} />
+        <FileSignature className={iconOnly ? 'h-[23px] w-[23px]' : 'h-4 w-4 ml-1.5'} />
         {!iconOnly && label}
       </Button>
 

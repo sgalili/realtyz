@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useChat } from '@ai-sdk/react';
+import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
+import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useStickToBottomContext } from 'use-stick-to-bottom';
 import { ArrowUp, Maximize2, Trash2, Square } from 'lucide-react';
@@ -25,6 +27,13 @@ function AutoStickBottom({ trigger }: { trigger: unknown }) {
   useEffect(() => { scrollToBottom(); }, [trigger, scrollToBottom]);
   return null;
 }
+function visitorMessageDate(message: UIMessage): string | null {
+  const direct = (message as UIMessage & { createdAt?: string | Date }).createdAt;
+  const metadata = message.metadata && typeof message.metadata === 'object' ? message.metadata as Record<string, unknown> : {};
+  const value = direct ?? metadata.createdAt;
+  return typeof value === 'string' ? value : value instanceof Date ? value.toISOString() : null;
+}
+
 function readHistory(key: string): UIMessage[] {
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -53,7 +62,12 @@ function VisitorRitaConversation({ brokersOnly, scope, dialogOnly, onClose }: { 
   const [initial, setInitial] = useState<UIMessage[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
   const { messages, sendMessage, status, error, stop, setMessages } = useChat({ id: scope, messages: initial, transport,
-    onFinish: ({ message }) => { const t = message.parts.map(p => p.type === 'text' ? p.text : '').join(''); if (t) void ritaLiveLog('assistant', t, true, scope); } });
+    onFinish: ({ message }) => {
+      const t = message.parts.map(p => p.type === 'text' ? p.text : '').join('');
+      const createdAt = new Date().toISOString();
+      setMessages(current => current.map(item => item.id === message.id ? { ...item, metadata: { ...(item.metadata && typeof item.metadata === 'object' ? item.metadata : {}), createdAt } } : item));
+      if (t) void ritaLiveLog('assistant', t, true, scope);
+    } });
   // A Super Admin may take over the chat: poll for their replies and stop calling Rita while they handle it.
   const modeRef = useRef<LiveMode>('ai');
   const lastAdminAt = useRef<string | undefined>(undefined);
@@ -74,7 +88,7 @@ function VisitorRitaConversation({ brokersOnly, scope, dialogOnly, onClose }: { 
       modeRef.current = r.mode;
       if (r.messages.length) {
         lastAdminAt.current = r.messages[r.messages.length - 1].created_at;
-        setMessages(prev => [...prev, ...r.messages.filter(m => !prev.some(p => p.id === `admin-${m.id}`)).map(m => ({ id: `admin-${m.id}`, role: 'assistant' as const, parts: [{ type: 'text' as const, text: `**${ADMIN_REPLY_PREFIX}:** ${m.content}` }] }))]);
+        setMessages(prev => [...prev, ...r.messages.filter(m => !prev.some(p => p.id === `admin-${m.id}`)).map(m => ({ id: `admin-${m.id}`, role: 'assistant' as const, metadata: { createdAt: m.created_at }, parts: [{ type: 'text' as const, text: `**${ADMIN_REPLY_PREFIX}:** ${m.content}` }] }))]);
       }
     };
     void tick();
@@ -85,8 +99,8 @@ function VisitorRitaConversation({ brokersOnly, scope, dialogOnly, onClose }: { 
     setLiveStarted(true);
     const mode = await ritaLiveLog('user', text, true, scope);
     modeRef.current = mode;
-    if (mode === 'human') { setMessages(prev => [...prev, { id: `u-${Date.now()}`, role: 'user', parts: [{ type: 'text', text }] }]); return; }
-    void sendMessage({ text });
+    if (mode === 'human') { setMessages(prev => [...prev, { id: `u-${Date.now()}`, role: 'user', metadata: { createdAt: new Date().toISOString() }, parts: [{ type: 'text', text }] }]); return; }
+    void sendMessage({ text, metadata: { createdAt: new Date().toISOString() } });
   };
   const busy = status === 'submitted' || status === 'streaming';
   useEffect(() => {
@@ -133,14 +147,16 @@ function VisitorRitaConversation({ brokersOnly, scope, dialogOnly, onClose }: { 
     <Conversation className={expanded || sized ? 'min-h-0 flex-1' : 'max-h-48 min-h-0'}>
       <ConversationContent className="gap-3 px-2 py-2" scrollClassName={expanded || sized ? undefined : 'max-h-48'}>
         <div className="is-assistant group flex w-full items-start gap-2"><RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" /><MessageContent className="max-w-[78%] rounded-lg bg-muted px-3 py-2 text-xs font-normal">{brokersOnly ? BROKER_VISITOR_GREETING : RITA_CHAT_GREETING}</MessageContent></div>
-        {messages.map(message => {
+        {messages.map((message, index) => {
           const mine = message.role === 'user';
-          return <div key={message.id} className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
+          const timestamp = visitorMessageDate(message);
+          const previousTimestamp = index > 0 ? visitorMessageDate(messages[index - 1]!) : null;
+          return <div key={message.id}>{shouldShowChatDateDivider(timestamp, previousTimestamp) && <ChatDateDivider date={timestamp} />}<div className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
             {mine
               ? <RitaUserAvatar className="mt-0.5 h-7 w-7 shrink-0 border border-border" />
               : <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />}
-            <MessageContent className="rounded-lg bg-muted px-3 py-2 text-xs group-[.is-user]:ml-0 group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">{message.parts.map((part, i) => part.type === 'text' ? brokersOnly && !mine ? <div key={i}><MessageResponse className="[&_p]:whitespace-pre-line">{part.text}</MessageResponse><BrokerVisitorNextSteps text={part.text} /></div> : <MessageResponse key={i}>{part.text}</MessageResponse> : null)}</MessageContent>
-          </div>;
+            <MessageContent className="rounded-lg bg-muted px-3 py-2 text-xs group-[.is-user]:ml-0 group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">{message.parts.map((part, i) => part.type === 'text' ? brokersOnly && !mine ? <div key={i}><MessageResponse className="[&_p]:whitespace-pre-line">{part.text}</MessageResponse><BrokerVisitorNextSteps text={part.text} /></div> : <MessageResponse key={i}>{part.text}</MessageResponse> : null)}{timestamp && <time className="mt-1 block text-left text-[10px] opacity-70">{formatChatTime(timestamp)}</time>}</MessageContent>
+          </div></div>;
         })}
         {status === 'submitted' && <Shimmer>ריטה חושבת…</Shimmer>}
       </ConversationContent>

@@ -15,12 +15,13 @@ import {
 import { toast } from 'sonner';
 import {
   Sparkles, Facebook, Instagram, Linkedin, Music2,
-  Users as GenderIcon, Loader2,
+  Users as GenderIcon, Mars, Venus, Loader2,
   ChevronDown, ChevronUp, Plus, Trash2, Globe,
   AtSign, MapPin, Building2, Phone as PhoneIcon,
 } from 'lucide-react';
 import { IsraeliCityPicker } from '@/components/IsraeliCityPicker';
 import LeadEnrichmentDialog from '@/components/leads/LeadEnrichmentDialog';
+import { BrandIcon } from '@/components/BrandIcon';
 import { formatPhoneAsTyped, normalizePhoneForStorage } from '@/lib/formatPhone';
 
 
@@ -207,7 +208,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`wa-${lead.id}`} className="text-xs font-bold text-slate-900">מספר וואטסאפ</Label>
+              <Label htmlFor={`wa-${lead.id}`} className="flex items-center gap-1.5 text-xs font-bold text-slate-900"><BrandIcon name="whatsapp" className="h-4 w-4 text-foreground" />מספר וואטסאפ</Label>
               <Input id={`wa-${lead.id}`} type="tel" inputMode="tel" dir="ltr" maxLength={11} value={whatsapp} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} onBlur={() => {
                 if (whatsapp && !/^05\d-\d{7}$/.test(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
                 const normalized = whatsapp ? normalizePhoneForStorage(whatsapp) : null;
@@ -282,7 +283,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-              <GenderIcon className="h-3.5 w-3.5 text-slate-700" /> מגדר
+              {female ? <Venus className="h-4 w-4 text-slate-700" /> : <Mars className="h-4 w-4 text-slate-700" />} מגדר
               {savingField === 'gender' && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
             </Label>
             <Select

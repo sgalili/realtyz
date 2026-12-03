@@ -9,3 +9,22 @@ export function providerDeliveryStatus(metadata: unknown): DeliveryStatus {
 export function unreadIncoming(incoming: boolean, read: boolean | null | undefined) {
   return incoming && read !== true;
 }
+
+/** A short, safe Hebrew explanation for the failed-delivery disclosure in a bubble. */
+export function messageFailureReason(metadata: unknown): string {
+  if (!metadata || typeof metadata !== 'object') return 'ההודעה לא נמסרה. יש לנסות שוב לאחר בדיקת החיבור.';
+  const value = metadata as Record<string, unknown>;
+  const errors = Array.isArray(value.status_errors) ? value.status_errors : [];
+  const first = (errors[0] && typeof errors[0] === 'object' ? errors[0] : {}) as Record<string, unknown>;
+  const code = Number(first.code ?? 0);
+  if (code === 131047) return 'עברו יותר מ־24 שעות מההודעה האחרונה של הנמען. נדרשת תבנית מאושרת לפתיחת שיחה מחדש.';
+  if (code === 131026) return 'וואטסאפ לא הצליח למסור את ההודעה למספר הזה. יש לבדוק שהמספר פעיל וזמין לקבלת הודעות.';
+  if (code === 131042) return 'השליחה נעצרה בגלל בעיה באמצעי התשלום של חשבון וואטסאפ העסקי.';
+  if (code === 131031) return 'חשבון וואטסאפ העסקי מוגבל כרגע. יש לבדוק את מצב החשבון.';
+  const raw = String(value.error ?? first.message ?? first.title ?? '').trim();
+  if (/blocked list/i.test(raw)) return 'המספר נמצא ברשימת חסימה ולכן ההודעה לא נשלחה.';
+  if (/username|password|token|unauthorized|authentication/i.test(raw)) return 'חיבור שירות ההודעות אינו תקין. יש לבדוק את פרטי החיבור.';
+  if (/24 hours|re.?engagement/i.test(raw)) return 'עברו יותר מ־24 שעות מההודעה האחרונה של הנמען. נדרשת תבנית מאושרת לפתיחת שיחה מחדש.';
+  if (/[א-ת]/.test(raw)) return raw.slice(0, 300);
+  return 'שירות ההודעות דיווח שההודעה לא נמסרה. יש לבדוק את החיבור ואת זמינות הנמען ולנסות שוב.';
+}

@@ -22,9 +22,10 @@ type Doc = {
 
 const STATUS_LABEL: Record<string, { label: string; tone: string }> = {
   draft: { label: 'טיוטה', tone: 'bg-muted text-muted-foreground border-border' },
-  sent: { label: 'ממתין לחתימה', tone: 'bg-amber-100 text-amber-800 border-amber-200' },
+  sent: { label: 'ממתין לחתימה', tone: 'bg-warning/15 text-warning-foreground border-warning/30' },
+  awaiting_signature: { label: 'ממתין לחתימה', tone: 'bg-warning/15 text-warning-foreground border-warning/30' },
   viewed: { label: 'נצפה', tone: 'bg-primary/10 text-primary border-primary/20' },
-  signed: { label: 'נחתם', tone: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  signed: { label: 'נחתם', tone: 'bg-success/10 text-success border-success/20' },
   expired: { label: 'פג תוקף', tone: 'bg-destructive/10 text-destructive border-destructive/20' },
   cancelled: { label: 'בוטל', tone: 'bg-muted text-muted-foreground border-border' },
 };

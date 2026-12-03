@@ -1,5 +1,12 @@
 # Roadmap
 
+## Broker signatures, chats and client-card refinement December 3
+- [x] Digital-signature documents open with the full document visible and a compact collapsible bottom details bar above the footer; Hebrew-only statuses include awaiting_signature, and the commission-sharing template is deployed.
+- [x] Expandable WhatsApp failure reasons and shared chronological date dividers are present across chat surfaces, including Rita.
+- [x] Shared blue SMS controls, SMS attachment behavior, enlarged actions and exact client-card/chat return context and hero actions are verified.
+- [x] Client-card dropdowns stay open, identity/icon/number/location presentation is complete, and saved gender and existing matching behavior are preserved.
+- [x] All 17 focused checks passed and the preview build is clean. Signed-in mobile checks verified card return, SMS, menu sizing and a real Hebrew WhatsApp failure expansion; the public signing bar and commission form were checked without signing, sending or generating a client document. Signature functions deployed; no app publishing or client messages.
+
 ## Broker client and search refinement December 2
 - [x] Shared saved-gender defaults and client-specific descriptions/timeline labels; canonical property attributes, proximity selections and comma-formatted numeric values.
 - [x] Three-line expandable description, separate saved WhatsApp override, centered avatar and arrow-only collapsed snapshot opposite the close control.

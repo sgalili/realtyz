@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
+import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null };
@@ -116,15 +118,16 @@ function Transcript({ session, profile, status, onClose }: { session: Card; prof
         <DialogDescription className={human || wa ? undefined : 'sr-only'}>{wa ? 'שיחת הזמנה והצטרפות · וואטסאפ, מייל ושיחות' : human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה'}</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-muted/40 p-3">
-        {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map(m => {
+        {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map((m, index, all) => {
           const mine = m.role === 'user';
-          if (m.role === 'event') return <div key={m.id} className="flex justify-center"><span className="inline-flex items-center gap-1 rounded-full bg-background px-3 py-1 text-xs text-muted-foreground"><Flag className="h-3 w-3" />{m.content} · {when(m.created_at)}</span></div>;
-          return <div key={m.id} className={cn('flex items-start gap-2', mine ? 'flex-row' : 'flex-row-reverse')}>
+          const divider = shouldShowChatDateDivider(m.created_at, index > 0 ? all[index - 1]?.created_at : null) ? <ChatDateDivider date={m.created_at} /> : null;
+          if (m.role === 'event') return <div key={m.id}>{divider}<div className="flex justify-center"><span className="inline-flex items-center gap-1 rounded-full bg-background px-3 py-1 text-xs text-muted-foreground"><Flag className="h-3 w-3" />{m.content} · {formatChatTime(m.created_at)}</span></div></div>;
+          return <div key={m.id}>{divider}<div className={cn('flex items-start gap-2', mine ? 'flex-row' : 'flex-row-reverse')}>
             {mine ? <Identity profile={profile} guest={guest} size="h-7 w-7" /> : m.role === 'assistant' ? <RitaAvatar className="h-7 w-7 shrink-0" /> : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Hand className="h-4 w-4" /></span>}
             <div className={cn('min-w-0 max-w-[80%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-base', mine ? 'bg-background border border-border' : m.role === 'admin' ? 'bg-primary text-primary-foreground' : 'bg-card border border-border')}>
-              <Linkified text={m.content} /><div className="mt-1 flex items-center gap-1 text-xs opacity-70">{wa && (m.channel === 'email' ? <Mail className="h-3 w-3" /> : <MessageCircle className="h-3 w-3 text-[#25D366]" />)}{wa ? `${channelLabel(m.channel)} · ` : ''}{m.role === 'admin' ? 'מענה ידני · ' : ''}{when(m.created_at)}</div>
+              <Linkified text={m.content} /><div className="mt-1 flex items-center gap-1 text-xs opacity-70">{wa && (m.channel === 'email' ? <Mail className="h-3 w-3" /> : <MessageCircle className="h-3 w-3 text-[#25D366]" />)}{wa ? `${channelLabel(m.channel)} · ` : ''}{m.role === 'admin' ? 'מענה ידני · ' : ''}{formatChatTime(m.created_at)}</div>
             </div>
-          </div>;
+          </div></div>;
         })}
         <div ref={endRef} />
       </div>

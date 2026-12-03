@@ -1,4 +1,10 @@
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
+import { createPortal } from 'react-dom';
+import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
+import { shouldShowChatDateDivider } from '@/lib/chatDateDividers';
+import { messageFailureReason } from '@/lib/chatReceipts';
+import { SmsIcon } from '@/components/icons/SmsIcon';
+import { readClientChatNavigation } from '@/lib/clientChatNavigation';
 import { SwipeChatCard } from '@/components/inbox/SwipeChatCard';
 import { activeChatAutopilot } from '@/lib/chatAutopilot';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
@@ -99,7 +105,7 @@ const WA_AVATAR_DISABLED_KEY = 'wa-avatar-disabled';
 
 const channelConfig: Record<string, { brand?: string; icon?: ReactElement; label: string; bgClass: string; textClass: string }> = {
   whatsapp: { brand: 'whatsapp', label: 'WhatsApp', bgClass: 'bg-social-whatsapp', textClass: 'text-social-whatsapp' },
-  sms: { icon: <MessageSquare />, label: 'SMS', bgClass: 'bg-social-sms', textClass: 'text-social-sms' },
+  sms: { icon: <SmsIcon />, label: 'SMS', bgClass: 'bg-transparent', textClass: 'text-primary' },
   email: { icon: <Mail />, label: 'Email', bgClass: 'bg-social-email', textClass: 'text-social-email' },
   instagram: { brand: 'instagram', label: 'Instagram', bgClass: 'bg-social-instagram', textClass: 'text-social-instagram' },
   telegram: { brand: 'telegram', label: 'Telegram', bgClass: 'bg-social-telegram', textClass: 'text-social-telegram' },
@@ -135,7 +141,7 @@ const ChannelIcon = ({ channel, size = 'sm' }: { channel: string | null; size?: 
   const boxClass = size === 'lg' ? 'h-7 w-7' : size === 'md' ? 'h-6 w-6' : 'h-4 w-4';
   const iconClass = size === 'lg' ? 'h-4 w-4' : size === 'md' ? 'h-3.5 w-3.5' : 'h-2.5 w-2.5';
   return (
-    <span title={cfg.label} className={`${boxClass} inline-flex shrink-0 items-center justify-center rounded-md ${cfg.bgClass} text-social-foreground shadow-xs`}>
+    <span title={cfg.label} className={`${boxClass} inline-flex shrink-0 items-center justify-center rounded-md ${cfg.bgClass} ${channel === 'sms' ? 'text-primary' : 'text-social-foreground shadow-xs'}`}>
       {cfg.brand ? <BrandIcon name={cfg.brand} className={iconClass} /> : (typeof cfg.icon!.type === 'string' ? cfg.icon : cloneElement(cfg.icon as ReactElement<{ className?: string }>, { className: iconClass }))}
     </span>
   );
@@ -146,6 +152,9 @@ const ChannelIcon = ({ channel, size = 'sm' }: { channel: string | null; size?: 
 const OmnichannelInbox = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const routeLocation = useLocation();
+  const clientChat = readClientChatNavigation(routeLocation.state, searchParams.get('lead'));
+  const [clientHeroActionsTarget, setClientHeroActionsTarget] = useState<HTMLElement | null>(null);
+  const [expandedFailureId, setExpandedFailureId] = useState<string | null>(null);
   const brokersOnly = useBrokersOnly();
   const [rawInboxSection, setInboxSection] = useState(searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
   // Brokers-only mode hides the community section; chats always stay available.
@@ -195,6 +204,11 @@ const OmnichannelInbox = () => {
   const [originalAiDraft, setOriginalAiDraft] = useState('');
   const [attachment, setAttachment] = useState<File | null>(null);
   const [sendChannel, setSendChannel] = useState<string>(() => searchParams.get('channel') || 'whatsapp');
+  useEffect(() => {
+    if (sendChannel !== 'sms') return;
+    setAttachment(null);
+    if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+  }, [sendChannel]);
   const [dripEnabled, setDripEnabled] = useState(false);
   const [dailyLimit, setDailyLimit] = useState(50);
   const [sendWindowStart, setSendWindowStart] = useState('08:00');
@@ -216,6 +230,10 @@ const OmnichannelInbox = () => {
   const activeWorkspaceOwnerId = useActiveWorkspaceOwnerId();
   const workspaceScope = activeWorkspaceOwnerId ?? user?.id ?? null;
   const navigate = useNavigate();
+  useEffect(() => {
+    setClientHeroActionsTarget(clientChat ? document.getElementById('client-chat-hero-actions') : null);
+    setExpandedFailureId(null);
+  }, [clientChat?.leadId]);
 
   // Agent identity for outbound chat bubbles (circular avatar next to each one).
   const { data: agentProfile } = useQuery({
@@ -1090,6 +1108,7 @@ const OmnichannelInbox = () => {
   }, [selectedVoterId, inboxSection]);
 
   return (
+    <>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
     <ChatTypography><Tabs dir="rtl" value={inboxSection} onValueChange={value => { setInboxSection(value); setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); return next; }, { replace: true }); }} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       <NewLeadDialog open={addClientOpen} onOpenChange={setAddClientOpen} onCreated={lead => {
         setSelectedVoterId(lead.id);
@@ -1246,9 +1265,9 @@ const OmnichannelInbox = () => {
               {/* Chat Header */}
               <div data-chat-header className="min-h-16 border-b border-border bg-card text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 sm:px-4 shrink-0">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <Button variant="ghost" size="icon" className="h-9 w-9 lg:hidden" onClick={() => setSelectedVoterId(null)}>
+                  {!clientChat && <Button variant="ghost" size="icon" className="h-9 w-9 lg:hidden" onClick={() => setSelectedVoterId(null)}>
                     <span className="text-xl leading-none scale-x-[-1]">›</span>
-                  </Button>
+                  </Button>}
                   <button
                     type="button"
                     onClick={() => openLeadPublicProfile(selectedVoterId)}
@@ -1269,7 +1288,7 @@ const OmnichannelInbox = () => {
                   if (channels.length <= 1) return null;
                   return <div className="flex min-w-0 max-w-[48%] flex-wrap items-center justify-end gap-1" aria-label="ערוצי שיחה">{channels.map(([channel, count]) => <Button key={channel} variant="ghost" className={`h-8 gap-1 border-0 px-1 text-muted-foreground ${channelVisible(channel, disabledChannels[selectedVoterId] ?? new Set()) ? '' : 'grayscale opacity-50'}`} aria-label={`${channel} (${count})`} aria-pressed={channelVisible(channel, disabledChannels[selectedVoterId] ?? new Set())} onClick={() => toggleCardChannel(selectedVoterId, channel)}><ChannelIcon channel={channel} /><span data-chat-preview-text>({count})</span></Button>)}</div>;
                 })()}
-                <ChatHeaderActions>{leadActions(selectedVoterId)}</ChatHeaderActions>
+                {!clientChat && <ChatHeaderActions>{leadActions(selectedVoterId)}</ChatHeaderActions>}
 
               </div>
 
@@ -1291,6 +1310,9 @@ const OmnichannelInbox = () => {
                     const isOutbound = msg.direction === 'outbound';
                     const senderType = msg.sender_type || (isOutbound ? 'agent' : 'lead');
                     const isAiMessage = isOutbound && (senderType === 'ai' || senderType === 'ai_agent' || (msg as any).ai_assisted === true);
+                    const deliveryStatus = providerDeliveryStatus(msg.metadata);
+                    const failureOpen = expandedFailureId === String(msg.id) && deliveryStatus === 'failed';
+                    const failureId = `delivery-failure-${msg.id}`;
                     const prevMsg = idx > 0 ? chatMessages[idx - 1] : null;
                     const channelChanged = prevMsg && prevMsg.channel !== msg.channel && msg.channel;
                     const channelLabel = channelConfig[msg.channel || '']?.label || msg.channel;
@@ -1345,9 +1367,10 @@ const OmnichannelInbox = () => {
                         <p data-chat-timestamp className="mt-1 flex items-center justify-end gap-1 text-[10px] text-inherit">
                           <span>{msg.created_at ? format(new Date(msg.created_at), 'HH:mm') : ''}</span>
                           {isOutbound && (
-                            <WhatsAppTicks status={providerDeliveryStatus(msg.metadata)} />
+                            <WhatsAppTicks status={deliveryStatus} onFailureClick={() => setExpandedFailureId(current => current === String(msg.id) ? null : String(msg.id))} failureExpanded={failureOpen} failureControls={failureId} />
                           )}
                         </p>
+                        {failureOpen && <div id={failureId} role="note" className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-right text-xs leading-relaxed text-destructive">{messageFailureReason(msg.metadata)}</div>}
                       </div>
                     );
 
@@ -1361,6 +1384,7 @@ const OmnichannelInbox = () => {
                             : undefined
                         }
                       >
+                        {shouldShowChatDateDivider(msg.created_at, prevMsg?.created_at) && <ChatDateDivider date={msg.created_at} />}
                         {channelChanged && (
                           <div className="flex items-center gap-2 my-3">
                             <div className="flex-1 h-px bg-border" />
@@ -1416,19 +1440,19 @@ const OmnichannelInbox = () => {
                       className="hidden"
                       onChange={(e) => handleAttachmentSelect(e.target.files?.[0])}
                     />
-                    <button
+                    {sendChannel !== 'sms' && <button
                       type="button"
                       onClick={() => attachmentInputRef.current?.click()}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-whatsapp-bubble-in text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground"
+                      className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-whatsapp-bubble-in text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground"
                       title="צירוף קובץ"
                       aria-label="צירוף קובץ"
                     >
-                      <Paperclip className="h-4 w-4" />
-                    </button>
+                      <Paperclip className="h-5 w-5" />
+                    </button>}
                     <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-whatsapp-bubble-in ps-2 pe-3 shadow-xs">
                       <Select value={sendChannel} onValueChange={setSendChannel}>
                         <SelectTrigger
-                          className="h-9 w-9 shrink-0 justify-center rounded-md border border-border bg-transparent p-0 shadow-none hover:bg-muted/60 focus:ring-0 [&>svg:last-child]:hidden"
+                          className="h-11 w-11 shrink-0 justify-center rounded-md border border-border bg-transparent p-0 shadow-none hover:bg-muted/60 focus:ring-0 [&>svg:last-child]:hidden"
                           title="ערוץ שליחה"
                           aria-label="ערוץ שליחה"
                         >
@@ -1486,7 +1510,7 @@ const OmnichannelInbox = () => {
                         </button>
                       )}
                     </div>
-                    <Button onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} size="icon" title="שלח" className="h-11 w-11 shrink-0 rounded-full">
+                    <Button onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} size="icon" title="שלח" className="h-[53px] w-[53px] shrink-0 rounded-full">
                       <Send className="h-5 w-5" />
                     </Button>
                 </div>
@@ -1518,7 +1542,7 @@ const OmnichannelInbox = () => {
       </AlertDialog>
 
       </TabsContent>
-    </Tabs></ChatTypography>
+    </Tabs></ChatTypography></>
   );
 };
 

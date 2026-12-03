@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ClosingRoomDialog } from '@/components/dealroom/ClosingRoomDialog';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { notifyDemoReadOnly } from '@/lib/demoReadOnly';
+import { isPendingSignatureStatus, signatureStatusHebrew } from '@/lib/signatureStatus';
 
 type Lead = { id: string; full_name: string | null; phone_number: string };
 type Doc = {
@@ -28,7 +29,7 @@ type Doc = {
 type Filter = 'all' | 'pending' | 'signed' | 'approved';
 
 const STATUS: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
-  draft: { label: 'טיוטה', variant: 'secondary' }, sent: { label: 'ממתין לחתימה', variant: 'outline' },
+  draft: { label: 'טיוטה', variant: 'secondary' }, sent: { label: 'ממתין לחתימה', variant: 'outline' }, awaiting_signature: { label: 'ממתין לחתימה', variant: 'outline' },
   viewed: { label: 'נצפה, טרם נחתם', variant: 'outline' }, signed: { label: 'נחתם, ממתין לאישור', variant: 'default' },
   expired: { label: 'פג תוקף', variant: 'destructive' }, cancelled: { label: 'בוטל', variant: 'secondary' },
 };
@@ -102,11 +103,11 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
   const all = docs.data ?? [];
   const counts = useMemo(() => ({
     all: all.length,
-    pending: all.filter(d => ['draft', 'sent', 'viewed'].includes(d.status)).length,
+    pending: all.filter(d => isPendingSignatureStatus(d.status)).length,
     signed: all.filter(d => d.status === 'signed' && !d.approved_at).length,
     approved: all.filter(d => !!d.approved_at).length,
   }), [all]);
-  const visible = all.filter(d => filter === 'all' ? true : filter === 'pending' ? ['draft', 'sent', 'viewed'].includes(d.status)
+  const visible = all.filter(d => filter === 'all' ? true : filter === 'pending' ? isPendingSignatureStatus(d.status)
     : filter === 'signed' ? d.status === 'signed' && !d.approved_at : !!d.approved_at);
   const refresh = () => qc.invalidateQueries({ queryKey: docsKey });
 
@@ -242,7 +243,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
         {docs.isLoading ? <p role="status">טוען מסמכים…</p> : docs.isError ? <Button variant="outline" onClick={() => void docs.refetch()}>ניסיון נוסף</Button>
           : visible.length === 0 ? <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border py-10 text-center text-muted-foreground"><FileText className="h-8 w-8 text-primary/60" /><p>אין מסמכים כאן עדיין</p><p className="text-xs">בחרו לקוח למעלה ושלחו את המסמך הראשון לחתימה</p></div> : (
           <ul className="space-y-2">{visible.map(d => {
-            const st = d.approved_at ? { label: 'אושר', variant: 'default' as const } : STATUS[d.status] ?? { label: d.status, variant: 'secondary' as const };
+            const st = d.approved_at ? { label: 'אושר', variant: 'default' as const } : STATUS[d.status] ?? { label: signatureStatusHebrew(d.status), variant: 'secondary' as const };
             return <li key={d.id} className="rounded-xl border border-border/70 bg-card p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">

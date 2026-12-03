@@ -1,4 +1,6 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
+import { SmsIcon } from '@/components/icons/SmsIcon';
+import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
@@ -2447,18 +2449,25 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                           .map((c) => ({
                             ...c,
                             active: isChatAvailable(c.key),
-                            onClick: () => navigate(`/inbox?lead=${encodeURIComponent(selectedVoter.id)}&channel=${encodeURIComponent(c.key)}`),
+                            onClick: () => navigate(`/inbox?lead=${encodeURIComponent(selectedVoter.id)}&channel=${encodeURIComponent(c.key)}`, { state: buildClientChatNavigation({
+                              leadId: selectedVoter.id,
+                              name: selectedVoter.full_name || 'ללא שם',
+                              avatarUrl: (selectedVoter as any).profile_picture_url ?? null,
+                              returnTo: embeddedLeadId ? `${routeLocation.pathname}${routeLocation.search}` : `/lead-crm/${selectedVoter.id}`,
+                              returnScroll: window.scrollY,
+                              ...(embeddedLeadId ? { profileReturnLeadId: selectedVoter.id } : {}),
+                            }) }),
                             icon: c.brand
-                              ? <BrandIcon name={c.brand} className="h-4 w-4" />
+                              ? <BrandIcon name={c.brand} className="h-5 w-5" />
                               : c.key === 'sms'
-                                ? <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
-                                : <Mail className="h-4 w-4" strokeWidth={1.8} />,
+                                ? <SmsIcon className="h-5 w-5" />
+                                : <Mail className="h-5 w-5" strokeWidth={1.8} />,
                           }));
                         return (
                           <div className="mx-auto mt-3 flex w-max max-w-full items-center justify-center gap-1 overflow-x-auto whitespace-nowrap">
                             {/* Phone lives in the details panel below, not in the header */}
                             {channels.map((c) => {
-                              const base = `inline-flex items-center justify-center h-10 w-10 rounded-md bg-transparent transition-colors ${c.textClass} hover:bg-slate-100 ${c.active ? '' : 'opacity-55'}`;
+                              const base = `inline-flex h-12 w-12 items-center justify-center rounded-md bg-transparent transition-colors ${c.textClass} hover:bg-slate-100 ${c.active ? '' : 'opacity-55'}`;
                               const aria = { 'aria-label': c.label, title: c.label } as const;
                               return <button key={c.key} {...aria} type="button" onClick={c.onClick} className={base}>{c.icon}</button>;
                             })}
@@ -2467,9 +2476,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                                 href={`tel:+${phoneDigits}`}
                                 aria-label="חיוג"
                                 title="חיוג"
-                                className="inline-flex items-center justify-center h-10 w-10 rounded-md bg-transparent text-slate-700 hover:bg-slate-100 transition-colors"
+                                className="inline-flex h-12 w-12 items-center justify-center rounded-md bg-transparent text-slate-700 transition-colors hover:bg-slate-100"
                               >
-                                <PhoneIcon className="h-[19px] w-[19px]" strokeWidth={1.8} />
+                                <PhoneIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
                               </a>
                             )}
                             {/* Homely / WebTiv are read-only sources — no push action. */}
@@ -2481,7 +2490,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                               iconOnly
                               variant="ghost"
                               label="חתימה דיגיטלית"
-                              className="h-10 w-10 rounded-md bg-transparent text-slate-700 hover:bg-slate-100"
+                              className="h-12 w-12 rounded-md bg-transparent text-slate-700 hover:bg-slate-100"
                             />
                             )}
                             <button
@@ -2489,9 +2498,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                               aria-label="מחק ליד"
                               title="מחק ליד"
                               onClick={() => setSingleDeleteId(selectedVoter.id)}
-                              className="inline-flex items-center justify-center h-10 w-10 rounded-md bg-transparent text-destructive hover:bg-destructive/10 transition-colors"
+                              className="inline-flex h-12 w-12 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10"
                             >
-                              <Trash2 className="h-[19px] w-[19px]" strokeWidth={1.8} />
+                              <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                             </button>
                             <div className="flex items-center gap-1.5 ps-2">
                               <Switch

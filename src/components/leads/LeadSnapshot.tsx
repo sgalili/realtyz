@@ -49,8 +49,8 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
       <summary className="absolute left-4 top-1.5 flex h-8 w-8 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden" aria-label="הרחבת תמונת מצב">
         <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
       </summary>
-      <div className="mt-2 flex items-center justify-between"><h3 className="text-sm font-semibold">תמונת מצב</h3><span className="text-xs text-muted-foreground">{closed ? 'סגור' : 'פתוח'}</span></div>
-      <dl className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+      <div className="mt-2 flex items-center justify-between group-not-open:hidden"><h3 className="text-sm font-semibold">תמונת מצב</h3><span className="text-xs text-muted-foreground">{closed ? 'סגור' : 'פתוח'}</span></div>
+      <dl className="mt-3 grid grid-cols-1 gap-1.5 group-not-open:hidden sm:grid-cols-2">
         {rows.map(({ icon: Icon, label, value, tone }) => (
           <div key={label} className="flex min-w-0 items-center gap-2 text-sm">
             <Icon className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
@@ -59,7 +59,7 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
           </div>
         ))}
       </dl>
-      <div className="mt-2 border-t border-border pt-2">
+      <div className="mt-2 border-t border-border pt-2 group-not-open:hidden">
         <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.75} />עיקרי השיחה</p>
         {highlights.length ? (
           <ul className="space-y-1 text-sm">{highlights.map((h, i) => <li key={i} className="line-clamp-2">“{h}”</li>)}</ul>

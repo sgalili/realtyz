@@ -1,4 +1,6 @@
 import { Table } from '@/components/ui/table';
+import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
+import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from 'react';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { useQueryClient } from '@tanstack/react-query';
@@ -92,6 +94,7 @@ interface Attachment {
 interface Message {
   role: 'user' | 'assistant';
   content: string;
+  created_at?: string;
   data?: any[];
   query?: string;
   type?: 'text' | 'data' | 'error';
@@ -246,7 +249,7 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
       const r = await ritaLivePoll(lastAdminAt.current, false);
       if (stopped || !r?.messages.length || !mounted.current) return;
       lastAdminAt.current = r.messages[r.messages.length - 1].created_at;
-      const added = r.messages.map(m => ({ role: 'assistant', content: `**${ADMIN_REPLY_PREFIX}:** ${m.content}`, type: 'text' }) as Message);
+      const added = r.messages.map(m => ({ role: 'assistant', content: `**${ADMIN_REPLY_PREFIX}:** ${m.content}`, type: 'text', created_at: m.created_at }) as Message);
       setMessages(prev => [...prev, ...added]);
       added.forEach(m => persistRef.current(m));
     };
@@ -324,6 +327,7 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
         setMessages(data.map((r: any) => ({
           role: r.role,
           content: r.content,
+          created_at: r.created_at,
           ...(r.payload ?? {}),
         })) as Message[]);
       }
@@ -492,6 +496,7 @@ ${shareUrl}
     const sentAttachments = pendingAttachments;
     const userMsg: Message = {
       role: 'user',
+      created_at: new Date().toISOString(),
       content: text || (hasFiles ? `(נשלחו ${sentAttachments.length} קבצים לניתוח)` : ''),
       attachments: sentAttachments.map((a) => ({ name: a.name, mime: a.mime })),
     };
@@ -597,6 +602,7 @@ ${shareUrl}
           recipient_phone: data?.created_lead?.phone_number ?? data?.recipient_phone ?? null,
         };
       }
+      assistantMsg.created_at = new Date().toISOString();
       setMessages(prev => [...prev, assistantMsg]);
       persistMessage(assistantMsg);
       void ritaLiveLog('assistant', assistantMsg.content, false);
@@ -605,6 +611,7 @@ ${shareUrl}
       console.error('AI Agent error:', e);
       const errMsg: Message = {
         role: 'assistant',
+        created_at: new Date().toISOString(),
         content: GRACEFUL_FALLBACK_HE,
         type: 'text',
       };
@@ -724,7 +731,7 @@ ${shareUrl}
 
           {messages.map((msg, i) => {
             const mine = msg.role === 'user';
-            return <div key={i} className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
+            return <div key={i}>{shouldShowChatDateDivider(msg.created_at, i > 0 ? messages[i - 1]?.created_at : null) && <ChatDateDivider date={msg.created_at} />}<div className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
               {mine ? <RitaUserAvatar className="mt-0.5 h-7 w-7 shrink-0 border border-border" /> : <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />}
               <MessageContent className={cn('rounded-lg px-3 py-2 text-xs', mine ? 'bg-primary text-primary-foreground' : msg.type === 'error' ? 'bg-muted text-destructive' : 'bg-muted text-foreground')}>
                   <MessageResponse className="leading-relaxed">{msg.content}</MessageResponse>
@@ -971,6 +978,7 @@ ${shareUrl}
 
 
 
+                {msg.created_at && <time className="mt-2 block text-left text-[10px] opacity-70">{formatChatTime(msg.created_at)}</time>}
                 {msg.role === 'user' && msg.attachments && msg.attachments.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1">
                     {msg.attachments.map((a, ai) => (
@@ -982,7 +990,7 @@ ${shareUrl}
                   </div>
                 )}
               </MessageContent>
-            </div>;
+            </div></div>;
           })}
 
           {isLoading && (

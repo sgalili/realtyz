@@ -17,6 +17,10 @@ const SheetClose = SheetPrimitive.Close;
 
 const SheetPortal = SheetPrimitive.Portal;
 
+export function isPortalledOverlayTarget(target: unknown): boolean {
+  return target instanceof Element && !!target.closest('[data-radix-popper-content-wrapper], [data-radix-select-content], [data-radix-select-viewport], [role="listbox"], [role="menu"]');
+}
+
 const SheetOverlay = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay>
@@ -68,7 +72,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
     return (
     <SheetPortal>
       <SheetOverlay className={overlayClassName} style={overlayStyle} onPointerDown={event => { if (event.target === event.currentTarget) dismiss(); }} />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} onPointerDownOutside={dismiss} onInteractOutside={() => {}} onEscapeKeyDown={dismiss} data-site-dialog>
+      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} onPointerDownOutside={event => { if (isPortalledOverlayTarget(event.target)) { event.preventDefault(); return; } dismiss(); }} onInteractOutside={event => { if (isPortalledOverlayTarget(event.target)) event.preventDefault(); }} onEscapeKeyDown={dismiss} data-site-dialog>
         {children}
         <SheetPrimitive.Close
           onClick={dismiss}
