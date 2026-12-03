@@ -122,7 +122,8 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     } catch (e) {
       if (generation.current !== run || abort.signal.aborted) return;
       // Connection succeeded; group import can retry later, so continue to the wizard.
-      toast.warning((e as Error).message || 'ייבוא הקבוצות יושלם מאוחר יותר');
+      const message = (e as Error)?.message || 'ייבוא הקבוצות יושלם מאוחר יותר';
+      toast.warning(`פייסבוק מחובר. ${message} הקבוצות השמורות נשארות, ואפשר להוסיף קבוצה ידנית.`);
       onStatusChange?.(true);
       setPhase('idle'); setOpen(false); setGuidanceOpen(false); setManualUrl('');
     }

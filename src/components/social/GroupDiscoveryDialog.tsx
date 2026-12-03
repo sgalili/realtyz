@@ -85,6 +85,7 @@ export function GroupDiscoveryDialog({
   }, [open, workspaceOwnerId]);
   const [results, setResults] = useState<DiscoveredGroup[]>([]);
   const [searched, setSearched] = useState(false);
+  const [scanNote, setScanNote] = useState("");
   const [sortBy, setSortBy] = useState<(typeof SORTS)[number]["id"]>("popularity");
   const [keywords, setKeywords] = useState<string[]>([]);
   const toggleKeyword = (w: string) => setKeywords((prev) => {
@@ -179,6 +180,7 @@ export function GroupDiscoveryDialog({
     scanController.current = controller;
     setPicked(new Set());
     setProgress({});
+    setScanNote("");
     try {
       const rows = await fetchGroupsViaCloud(q, { signal: controller.signal });
       if (controller.signal.aborted) return;
@@ -190,7 +192,9 @@ export function GroupDiscoveryDialog({
       if (!fresh.length) toast.info("לא נמצאו קבוצות — נסו מילת חיפוש אחרת");
     } catch (e: any) {
       if (controller.signal.aborted) return;
-      toast.error("הסריקה בפייסבוק נכשלה", { description: e?.message });
+      const message = e?.message || "הסריקה בפייסבוק נכשלה";
+      setScanNote(`${message} הקבוצות השמורות נשארות, ואפשר להוסיף קבוצה ידנית.`);
+      toast.error("הסריקה בפייסבוק נכשלה", { description: message });
       if (e?.message?.includes("חיבור פייסבוק")) {
         setCloud((c) => (c ? { ...c, active: false } : c));
       }
@@ -295,6 +299,9 @@ export function GroupDiscoveryDialog({
               <div className="flex items-center justify-center gap-2 py-6 text-[14px] text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" /> סורק קבוצות בפייסבוק… זה עשוי לקחת עד דקה
               </div>
+            )}
+            {!cloudScanning && scanNote && (
+              <p role="status" className="rounded-md bg-muted px-3 py-2 text-center text-[14px] text-muted-foreground">{scanNote}</p>
             )}
             {!cloudScanning && searched && visible.length === 0 && (
               <p className="py-4 text-center text-[14px] text-muted-foreground">לא נמצאו קבוצות. נסה מילות חיפוש אחרות.</p>
