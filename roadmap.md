@@ -1,5 +1,11 @@
 # Roadmap
 
+## Seller and buyer workflow separation December 3
+- [ ] Map existing seller, buyer, renter and landlord categories, client actions, properties, matching, tours, signatures and Rita context without removing any type or filter.
+- [ ] Add clear seller-side and buyer-side workflow tracking and actions, including property-specific exclusivity and preserved buyer search/matching/tour/signature flows.
+- [ ] Make Rita's handling context, actions and alerts explicitly seller-side or buyer-side while preserving saved-gender behavior and existing automation settings.
+- [ ] Add focused regressions, run related tests, verify the signed-in broker flow and confirm a clean preview build. No publishing or client messages.
+
 ## Post-consent WhatsApp login-link sequence December 3
 - [x] Removed the immediate post-consent login URL and ended the opening with a saved-gender question offering the login link; unknown gender remains masculine.
 - [x] Gated preparation, Rita audio and the subsequent personal link on an affirmative link reply; the gendered demo-call question is spoken at the end of the audio and call consent remains separate.
