@@ -94,7 +94,7 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
       <div className="flex justify-between items-center gap-2"><span role="status" className="text-sm text-muted-foreground">{state.isPending || (state.isFetching && !status) ? 'בודק אישור Meta…' : state.isError && !status ? 'בדיקת Meta נכשלה' : <span className={status === 'APPROVED' ? 'font-medium text-success' : status === 'REJECTED' || status === 'DISABLED' ? 'font-medium text-destructive' : 'text-muted-foreground'}>{labels[status] || status}{state.isFetching ? ' · מרענן…' : ''}</span>}</span><Button size="icon" variant="ghost" aria-label="רענון אישור Meta" disabled={!!validation || mutation.isPending} onClick={() => { forceRefresh.current = true; void state.refetch({ cancelRefetch: true }); }}><RefreshCw className={`h-4 w-4 ${state.isFetching ? 'animate-spin' : ''}`} /></Button></div>
       <p role="note" className="text-sm font-medium">עלות שליחה לנמען חדש ללא היסטוריה: {waPrice ? `${agorotToCredits(waPrice.price_agorot).toLocaleString('he-IL')} קרדיטים להודעה` : pricing.isLoading ? 'טוען…' : 'לא הוגדרה'}</p>
       {state.error && !state.isFetching && <p role="alert" className="break-words text-sm text-destructive">{state.error.message}</p>}
-      {!whatsappEligibility.isLoading && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">שליחת הזמנה ב־WhatsApp אפשרית רק לאחר שמירת מספר וואטסאפ אישי. לא נעשה שימוש בטלפון איש הקשר או בטלפון הכניסה.</p>}
+      {!whatsappEligibility.isLoading && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">חסר מספר נייד תקין להזמנה. יש לשמור מספר וואטסאפ אישי או מספר נייד בפרופיל המתווך.</p>}
       {hasSavedWhatsApp && !canSend && <p role="status" className="text-sm text-muted-foreground">{state.data?.reason || whatsappEligibility.data?.reason || 'בודק זכאות להזמנה ראשונה…'}</p>}
       {attachmentId === undefined && <InvitationAttachmentPicker compact value={ownAttachment} onChange={setOwnAttachment} recipientRole="broker" />}
       {feedback && <p role="status" className="break-words text-sm">{feedback}</p>}
@@ -143,7 +143,7 @@ export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerCl
     }
   };
 
-  // No saved personal WhatsApp: render nothing (no disabled/faded invitation icon).
+  // Neither a saved personal WhatsApp nor a valid profile phone: hide the regular invitation trigger.
   if (!restartOnOpen && !hasSavedWhatsApp && !open) return null;
   return <>
     <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : 'שליחת הזמנה רשמית ב־WhatsApp'} title={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : whatsappEligibility.data?.reason || 'שליחת הזמנה רשמית ב־WhatsApp'} disabled={restartOnOpen ? busy : (!hasSavedWhatsApp || !whatsappEligibility.data?.canSend || whatsappEligibility.isFetching)} onClick={() => { setOpen(true); setSent(false); setError(''); restartRequestId.current = crypto.randomUUID(); sendRequestId.current = crypto.randomUUID(); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>

@@ -1,10 +1,11 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
-import { coldInvitationBody, firstContactBody, FIRST_CONTACT_WHATSAPP, firstContactWhatsApp, invitationTextFor, invitationTargetPhone, officialBrokerPhone, BROKER_TEMPLATE_LANGUAGE, templateBody, templateHasLink, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
+import { coldInvitationBody, firstContactBody, FIRST_CONTACT_WHATSAPP, firstContactWhatsApp, invitationTextFor, invitationTargetPhone, BROKER_TEMPLATE_LANGUAGE, templateBody, templateHasLink, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
 import { loadAttachment, attachmentSignedUrl, recipientFileName, markAttachmentSent } from '../_shared/invitationAttachment.ts';
 import { publicSiteOrigin, shortInvitationLink, demoInvitationLink } from '../_shared/importInvitationPolicy.ts';
 import { firstInvitationBlock } from '../_shared/firstInvitationEligibility.ts';
+import { readBrokerInvitationRecipient, bindBrokerInvitationProfilePhone } from '../_shared/brokerInvitationRecipient.ts';
 
 const schema = z.object({
   action: z.enum(['status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -83,9 +84,12 @@ Deno.serve(async req => {
     if (importedError) return json({ error: 'בדיקת המתווך נכשלה' }, 500);
     const isBroker = roles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role)) || !!importedBroker || !!invitationState?.onboarding?.invitation_restart_at;
     if (!isBroker) return json({ eligible: false });
-    const { data: whatsapp, error: whatsappError } = await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', input.broker_id).eq('workspace_owner_id', input.broker_id).maybeSingle();
-    if (whatsappError) return json({ error: 'בדיקת מספר WhatsApp השמור נכשלה' }, 500);
-    return json({ eligible: officialBrokerPhone(whatsapp?.whatsapp_phone ?? '') !== null, ...eligibility() });
+    const { data: profile, error: profileError } = await admin.from('profiles').select('phone').eq('id', input.broker_id).single();
+    if (profileError || !profile) return json({ error: 'בדיקת מספר הפרופיל נכשלה' }, 500);
+    try {
+      const recipient = await readBrokerInvitationRecipient(admin, input.broker_id, profile.phone);
+      return json({ eligible: recipient.phone !== null, ...eligibility() });
+    } catch (e) { return json({ eligible: false, can_send: false, reason: e instanceof Error ? e.message : 'בדיקת מספר WhatsApp נכשלה' }); }
   }
   const { data: saved } = await admin.from('broker_invitation_template_texts').select('gender,body');
   const savedFor = (g: unknown) => invitationTextFor(saved?.find(r => r.gender === (g === 'female' ? 'female' : 'male'))?.body, g, roles);
@@ -181,21 +185,19 @@ Deno.serve(async req => {
     const { data: importedBroker } = await admin.from('admin_broker_onboarding').select('imported_license_number').eq('user_id', input.broker_id).not('import_source', 'is', null).maybeSingle();
     const restartedInvitation = !!invitationState.onboarding?.invitation_restart_at;
     if (brokerError || !broker || (!roles.some(role => invitedRoles.includes(role)) && !importedBroker && !restartedInvitation)) return json({ error: 'הנמען אינו חשבון הממתין להזמנה' }, 400);
-    // A managed or explicitly restarted invitation needs no license or broker role; its recipient stays the saved personal WhatsApp.
+    // A managed or explicitly restarted invitation needs no license or broker role; prefer personal WhatsApp then own profile phone.
     const isBrokerRecipient = roles.some(role => ['agent','lead_agent','managing_broker','junior_agent'].includes(role)) || !!importedBroker || restartedInvitation;
     const useSavedWhatsApp = isBrokerRecipient || input.use_discovered_whatsapp;
-    const { data: discovered, error: discoveryError } = useSavedWhatsApp ? await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', broker.id).eq('workspace_owner_id', broker.id).maybeSingle() : { data: null, error: null };
-    if (discoveryError) return json({ error: 'בדיקת מספר WhatsApp השמור נכשלה' }, 500);
-    const phone = isBrokerRecipient
-      ? officialBrokerPhone(discovered?.whatsapp_phone ?? '')
-      : invitationTargetPhone(discovered?.whatsapp_phone ?? null, contact?.phone ?? null, broker.phone, useSavedWhatsApp);
-    if (isBrokerRecipient && !phone) return json({ error: 'אין מספר וואטסאפ אישי שמור למתווך. לא נעשה שימוש בטלפון איש הקשר או בטלפון הכניסה.' }, 409);
+    const recipient = useSavedWhatsApp ? await readBrokerInvitationRecipient(admin, broker.id, broker.phone) : null;
+    const phone = useSavedWhatsApp ? recipient?.phone : invitationTargetPhone(null, contact?.phone ?? null, broker.phone, false);
+    if (isBrokerRecipient && !phone) return json({ error: 'חסר מספר נייד תקין להזמנה. יש לשמור מספר וואטסאפ אישי או מספר נייד בפרופיל המתווך.' }, 409);
     if (!phone) return json({ error: 'חסר מספר נייד תקין למתווך' }, 400);
     // Approval/contact lookups can take time; recheck lifecycle immediately before claiming.
     invitationState = await readInvitationState(broker.id);
     if (invitationState.blocked) return json({ success: false, status: 'skipped', ...invitationState.blocked });
     const onboarding = invitationState.onboarding;
     if (!onboarding) return json({ error: 'לא ניתן לאשר את מצב ההצטרפות' }, 503);
+    if (recipient?.usesProfilePhone) await bindBrokerInvitationProfilePhone(admin, broker.id, phone);
     const { error: claimError } = await admin.from('broker_invitation_sends').insert({ request_id: input.request_id, broker_id: broker.id, created_by: caller.userId, template_name: name });
     if (claimError) {
       const { data: prior } = await admin.from('broker_invitation_sends').select('status,message_id,broker_id,template_name,created_by').eq('request_id', input.request_id).maybeSingle();

@@ -11,6 +11,7 @@ beforeAll(async()=>{
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE SCHEMA auth; CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS 'SELECT ''service_role''::text';
     CREATE TABLE public.profiles(id uuid,full_name text,gender text);
+    CREATE TABLE public.listings(id uuid PRIMARY KEY,workspace_owner_id uuid,address text);
     CREATE TABLE auth.users(id uuid,last_sign_in_at timestamptz);
     CREATE TABLE public.import_invitation_followups(user_id uuid PRIMARY KEY,channel text,due_at timestamptz,message text,status text,cron_job_id bigint);
     CREATE FUNCTION public.schedule_import_invitation_followup(_user uuid,_due timestamptz,_message text) RETURNS void LANGUAGE sql AS $$ INSERT INTO public.import_invitation_followups(user_id,channel,due_at,message,status) VALUES(_user,'whatsapp',_due,_message,'scheduled') ON CONFLICT(user_id) DO UPDATE SET due_at=EXCLUDED.due_at,message=EXCLUDED.message,status='scheduled' $$;
@@ -47,7 +48,7 @@ beforeAll(async()=>{
   await db.exec(readFileSync('drizzle/migrations/0373_broker_restart_preserve_visitor_history.sql','utf8'));
 },30000);
 beforeEach(async()=>{
-  await db.exec(`SET test.uid=''; DELETE FROM public.visitor_whatsapp_messages; DELETE FROM public.profiles; DELETE FROM public.demo_view_accounts; DELETE FROM public.audit_logs; DELETE FROM public.visitor_whatsapp_sessions; DELETE FROM public.broker_invite_queue; DELETE FROM public.broker_invitation_sends; DELETE FROM public.broker_outreach_recovery_jobs; UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.rita_ordered_whatsapp_sends; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
+  await db.exec(`SET test.uid=''; DELETE FROM public.listings; DELETE FROM public.visitor_whatsapp_messages; DELETE FROM public.profiles; DELETE FROM public.demo_view_accounts; DELETE FROM public.audit_logs; DELETE FROM public.visitor_whatsapp_sessions; DELETE FROM public.broker_invite_queue; DELETE FROM public.broker_invitation_sends; DELETE FROM public.broker_outreach_recovery_jobs; UPDATE public.platform_system_settings SET platform_mode='brokers_only'; DELETE FROM public.rita_ordered_whatsapp_sends; DELETE FROM public.broker_outreach_events; DELETE FROM public.broker_outreach_journeys; DELETE FROM public.broker_whatsapp_contacts; DELETE FROM public.admin_broker_onboarding; DELETE FROM public.rita_whatsapp_status_inbox; DELETE FROM public.import_invitation_followups; DELETE FROM public.user_roles; DELETE FROM auth.users;
     INSERT INTO public.broker_whatsapp_contacts VALUES('${broker}','${broker}','972500000034');
     INSERT INTO public.admin_broker_onboarding(user_id,created_by,email_invited_at,email_message_id,imported_license_number) VALUES('${broker}','${broker}',now(),'email-invite','123');`);
 });
@@ -197,6 +198,14 @@ async function restartFixture() {
 async function restartJourney() { return value(`SELECT public.restart_broker_invitation('${broker}','${resetId}') AS value`); }
 
 describe('explicit Super Admin invitation restart', () => {
+  it('preserves all nine existing property records during invitation restart', async () => {
+    await restartFixture();
+    await db.exec(`INSERT INTO public.listings SELECT gen_random_uuid(),'${broker}', 'Property ' || n FROM generate_series(1,9) n`);
+    const before = (await db.query('SELECT * FROM public.listings ORDER BY id')).rows;
+    expect(before).toHaveLength(9);
+    await restartJourney();
+    expect((await db.query('SELECT * FROM public.listings ORDER BY id')).rows).toEqual(before);
+  });
   it('clears invitation, reply, voice, OTP-progress, call-consent and call progress while retaining the real identity and history', async () => {
     await restartFixture();
     expect(await restartJourney()).toMatchObject({ restarted: true });

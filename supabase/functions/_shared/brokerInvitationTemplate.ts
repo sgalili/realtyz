@@ -74,9 +74,13 @@ export const brokerTemplateFor = (gender: unknown, roles: readonly string[] = []
 export const invitationTextFor = (saved: string | undefined, gender: unknown, roles: readonly string[] = []) =>
   saved && !/בהמשך לשיחת(?:נו|ינו)|TORAFF, לוח טו?ראף|TORAFF, לוח טורף|קוד אימות במספר הכניסה/.test(saved) ? saved : brokerTemplateFor(gender, roles);
 
-/** A broker's saved WhatsApp is never replaced by the unrelated login phone. */
-export function invitationTargetPhone(whatsapp: string | null, contact: string | null, login: string | null, useWhatsApp: boolean) {
-  return officialBrokerPhone(useWhatsApp ? whatsapp ?? '' : contact ?? login ?? '');
+/** Prefer personal WhatsApp, then the broker's own saved profile phone; never an unrelated office contact. */
+export function brokerInvitationPhone(whatsapp: string | null, profilePhone: string | null) {
+  return officialBrokerPhone(whatsapp ?? '') ?? officialBrokerPhone(profilePhone ?? '');
+}
+
+export function invitationTargetPhone(whatsapp: string | null, contact: string | null, profilePhone: string | null, useWhatsApp: boolean) {
+  return useWhatsApp ? brokerInvitationPhone(whatsapp, profilePhone) : officialBrokerPhone(contact ?? profilePhone ?? '');
 }
 
 /** Converts editable text to Meta body. {brokerName} once; {authLink} optional (link-less wording is the default). */

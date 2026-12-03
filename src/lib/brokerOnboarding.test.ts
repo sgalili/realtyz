@@ -10,10 +10,15 @@ describe('official broker invitation rules', () => {
   it('sends a broker invitation to saved WhatsApp even when the login and contact phones differ', () => {
     expect(invitationTargetPhone('972502222222', '972503333333', '972504444444', true)).toBe('972502222222');
   });
-  it('refuses a missing or invalid WhatsApp number without falling back to contact or login phones', () => {
-    expect(invitationTargetPhone(null, '972503333333', '972504444444', true)).toBeNull();
-    expect(invitationTargetPhone(null, null, '972504444444', true)).toBeNull();
-    expect(invitationTargetPhone('1234', '972503333333', '972504444444', true)).toBeNull();
+  it('uses Ben Lagziel’s saved profile phone when no personal WhatsApp is saved', () => {
+    expect(invitationTargetPhone(null, '972503333333', '052-7312731', true)).toBe('972527312731');
+  });
+  it('uses a valid profile phone when the personal WhatsApp value is invalid', () => {
+    expect(invitationTargetPhone('1234', '972503333333', '052-7312731', true)).toBe('972527312731');
+  });
+  it('refuses missing or invalid personal and profile numbers without using an office contact', () => {
+    expect(invitationTargetPhone(null, '972503333333', null, true)).toBeNull();
+    expect(invitationTargetPhone('1234', '972503333333', '1234', true)).toBeNull();
   });
   it('requires authentication after accepted invitation, never property review before login', () => {
     expect(brokerStage({ invited_at: '2026-11-10', pending_properties: 8, published_properties: 0 })).toBe('pending_otp');

@@ -36,7 +36,7 @@ it('registering new copy submits approval only and cannot send an invitation', a
   await waitFor(() => expect(state.invoke).toHaveBeenCalledWith('admin-broker-invitation', { body: { action: 'register', broker_id: 'broker-1' } }));
   expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);
 });
-it('keeps the broker invitation trigger unavailable without a saved personal WhatsApp', async () => {
+it('keeps the broker invitation trigger unavailable without either valid recipient number', async () => {
   state.eligible = false;
   mockInvocations();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-2', full_name: 'Dana' }} /></QueryClientProvider>);
@@ -44,11 +44,11 @@ it('keeps the broker invitation trigger unavailable without a saved personal Wha
   expect(screen.queryByRole('button', { name: 'שליחת הזמנה רשמית ב־WhatsApp' })).toBeNull();
   expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);
 });
-it('does not enable sending after consent when the saved WhatsApp is missing', async () => {
+it('does not enable sending when both the personal WhatsApp and profile phone are missing', async () => {
   state.eligible = false;
   mount();
   const send = await screen.findByRole('button', { name: 'שליחת הזמנה' });
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('לא נעשה שימוש בטלפון איש הקשר או בטלפון הכניסה'));
+  await waitFor(() => expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'whatsapp_eligibility')).toBe(true));
   expect(send).toBeDisabled();
   fireEvent.click(send);
   expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);

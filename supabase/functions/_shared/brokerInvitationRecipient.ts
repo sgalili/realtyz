@@ -1,0 +1,28 @@
+import { brokerInvitationPhone } from './brokerInvitationTemplate.ts';
+
+/** Caller authorization belongs to the invitation endpoint; all target reads use the exact account ID. */
+export async function readBrokerInvitationRecipient(admin: any, brokerId: string, profilePhone: string | null) {
+  const { data: contact, error } = await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', brokerId).eq('workspace_owner_id', brokerId).maybeSingle();
+  if (error) throw new Error('בדיקת מספר WhatsApp השמור נכשלה');
+  const phone = brokerInvitationPhone(contact?.whatsapp_phone ?? null, profilePhone);
+  if (!phone) return { phone: null, usesProfilePhone: false };
+  const [{ data: shared, error: sharedError }, { count, error: countError }] = await Promise.all([
+    admin.from('broker_whatsapp_shared_numbers').select('whatsapp_phone').eq('whatsapp_phone', phone).maybeSingle(),
+    admin.from('broker_whatsapp_contacts').select('broker_id', { head: true, count: 'exact' }).eq('whatsapp_phone', phone).neq('broker_id', brokerId),
+  ]);
+  if (sharedError || countError || count == null) throw new Error('לא ניתן לבדוק את שיוך מספר WhatsApp כרגע');
+  if (shared || count > 0) throw new Error('מספר הוואטסאפ משותף למספר חשבונות. יש לשמור מספר אישי חד־משמעי לפני שליחה.');
+  return { phone, usesProfilePhone: !contact?.whatsapp_phone };
+}
+
+/** Persist only the invitation identity, so replies and consumed OTPs reuse the existing account. */
+export async function bindBrokerInvitationProfilePhone(admin: any, brokerId: string, phone: string) {
+  const { error } = await admin.from('broker_whatsapp_contacts').upsert({
+    broker_id: brokerId, workspace_owner_id: brokerId, whatsapp_phone: phone,
+    whatsapp_link: `https://wa.me/${phone}`, source_url: 'profile',
+  }, { onConflict: 'broker_id', ignoreDuplicates: true });
+  if (error) throw new Error('שמירת מספר הפרופיל להזמנה נכשלה. ההזמנה לא נשלחה.');
+  // Never overwrite a personal contact saved concurrently, nor dispatch to a now-ambiguous recipient.
+  const current = await readBrokerInvitationRecipient(admin, brokerId, null);
+  if (current.phone !== phone) throw new Error('מספר הוואטסאפ השתנה. יש לרענן לפני שליחה.');
+}

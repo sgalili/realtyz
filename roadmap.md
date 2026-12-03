@@ -1,5 +1,10 @@
 # Roadmap
 
+## Saved profile phone for WhatsApp invitations December 3
+- [x] Eligibility and sending prefer personal WhatsApp, then valid own profile phone; unrelated office contacts and ambiguous/shared numbers remain excluded, with Auth/profile identity unchanged.
+- [x] Before dispatch, bind the fallback to the existing invitation contact without replacing a concurrently saved personal number; consent, voice, link and OTP reuse the account.
+- [x] All 92 focused tests and preview build pass. Deployed the existing invitation handler; signed-in live eligibility for Ben returns eligible=true/can_send=true and database readback retains all nine properties. No messages or website publication; actual send/delivery and full Profile click-through were not verified (page-data loading prevented the latter).
+
 ## App-like navigation and resilient account loading December 3
 - [x] Added transient-only silent read retries and retained same-session validated workspace/role data during background failures; denied membership and identity/workspace handoffs still fail closed.
 - [x] Reused caller/workspace-scoped property and lead caches, warmed page code on navigation intent, deferred Excel and broker metadata hydration, made avatars asynchronous, and reduced idle match polling; no automatic matching or mutation retries.
