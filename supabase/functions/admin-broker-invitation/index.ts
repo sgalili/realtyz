@@ -6,6 +6,7 @@ import { loadAttachment, attachmentSignedUrl, recipientFileName, markAttachmentS
 import { publicSiteOrigin, shortInvitationLink, demoInvitationLink } from '../_shared/importInvitationPolicy.ts';
 import { firstInvitationBlock } from '../_shared/firstInvitationEligibility.ts';
 import { readBrokerInvitationRecipient, bindBrokerInvitationProfilePhone } from '../_shared/brokerInvitationRecipient.ts';
+import { canAttachAcceptedInvitationToJourney } from '../_shared/brokerInvitationJourney.ts';
 
 const schema = z.object({
   action: z.enum(['status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -220,6 +221,20 @@ Deno.serve(async req => {
     const { error: sendError } = await admin.from('broker_invitation_sends').update({ status: 'accepted', message_id: messageId }).eq('request_id', input.request_id);
     const { error: trackError } = await admin.from('admin_broker_onboarding').update({ invited_at: new Date().toISOString(), invitation_message_id: messageId }).eq('user_id', broker.id);
     if (sendError || trackError) return json({ error: 'Meta קיבלה את ההודעה אך עדכון שלב ההצטרפות נכשל. אין לשלוח שוב.', message_id: messageId }, 500);
+    // Every accepted broker first-contact invitation needs its durable reply journey.
+    // Without it the official webhook falls through to generic Rita and the post-consent sequence stalls.
+    if (isBrokerRecipient && !input.outreach) {
+      const { data: existingJourney, error: existingJourneyError } = await admin.from('broker_outreach_journeys').select('broker_id,enabled,opted_out_at,outreach_message_id').eq('broker_id', broker.id).maybeSingle();
+      if (existingJourneyError) return json({ error: 'ההודעה התקבלה אך בדיקת מסלול ההזמנה נכשלה. אין לשלוח שוב.', message_id: messageId }, 500);
+      if (!existingJourney) {
+        const now = new Date().toISOString();
+        const { error: journeyError } = await admin.from('broker_outreach_journeys').insert({ broker_id: broker.id, workspace_owner_id: broker.id, created_by: caller.userId, enabled: true, message_consent_at: now, consent_note: 'אישור שליחת הזמנה רשמית ב-Meta', outreach_message_id: messageId, outreach_channel: 'whatsapp', stage: 'outreach_accepted', run_started_at: now, updated_at: now });
+        if (journeyError) return json({ error: 'ההודעה התקבלה אך רישום מסלול ההזמנה נכשל. אין לשלוח שוב.', message_id: messageId }, 500);
+      } else if (canAttachAcceptedInvitationToJourney(existingJourney)) {
+        const { error: journeyError } = await admin.from('broker_outreach_journeys').update({ outreach_message_id: messageId, outreach_channel: 'whatsapp', stage: 'outreach_accepted', updated_at: new Date().toISOString() }).eq('broker_id', broker.id).is('outreach_message_id', null);
+        if (journeyError) return json({ error: 'ההודעה התקבלה אך רישום מסלול ההזמנה נכשל. אין לשלוח שוב.', message_id: messageId }, 500);
+      }
+    }
     { const first = (contact?.name || broker.full_name)?.trim().split(/\s+/)[0] || 'מתווך';
       const shown = String(body ?? '').replace(/\{\{1\}\}/g, first).replace(/\{\{2\}\}/g, firstContact ? (outreachAddress ?? '') : '');
       const { error: logError } = await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: shown || `[תבנית ${name}]`, _external_id: messageId, _kind: 'invitation', _user: broker.id });

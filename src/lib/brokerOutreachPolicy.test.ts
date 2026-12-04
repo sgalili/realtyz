@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BROKER_CALL_DELAY_MS, BROKER_DEMO_MAX_SECONDS, canOverrideDemoCall, outreachReply, brokerVoiceIntro, brokerPostInviteContext, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, invitedBrokerDemoCall, shortBrokerDemoCall, brokerLoginLinkPendingAck, brokerDemoCallQuestion } from './brokerOutreachPolicy';
 import { brokerVoiceChoice } from './brokerVoiceChoice';
-import { brokerReplyContext } from '../../supabase/functions/_shared/brokerOutreachReply';
+import { brokerReplyContext, shouldRecoverBrokerInvitationHandoff } from '../../supabase/functions/_shared/brokerOutreachReply';
+import { canRestoreAcceptedBrokerInvitation, canAttachAcceptedInvitationToJourney } from '../../supabase/functions/_shared/brokerInvitationJourney';
 describe('broker outreach rules', () => {
   it('defaults an unset broker gender strictly to masculine without inferring from the name',()=>{
     expect(brokerPostInviteContext(null,null,2).gender).toBe('male');
@@ -85,6 +86,22 @@ describe('broker outreach rules', () => {
   });
 });
 import { brokerSignedInAck } from './brokerOutreachPolicy';
+describe('accepted invitation journey recovery',()=>{
+  const accepted={broker_id:'broker',message_id:'accepted-meta-id'};
+  it('recovers only a missing journey backed by the exact accepted Meta invitation',()=>{
+    expect(canRestoreAcceptedBrokerInvitation(null,accepted)).toBe(true);
+    expect(canRestoreAcceptedBrokerInvitation(null,{...accepted,message_id:null})).toBe(false);
+    expect(canRestoreAcceptedBrokerInvitation({broker_id:'broker',enabled:true,opted_out_at:null,outreach_message_id:'existing'},accepted)).toBe(false);
+    expect(shouldRecoverBrokerInvitationHandoff(null,accepted)).toBe(true);
+    expect(shouldRecoverBrokerInvitationHandoff(null,{...accepted,message_id:null})).toBe(false);
+    expect(shouldRecoverBrokerInvitationHandoff({broker_id:'broker'},accepted)).toBe(false);
+  });
+  it('never revives a disabled or opted-out journey when attaching an invitation',()=>{
+    expect(canAttachAcceptedInvitationToJourney({broker_id:'broker',enabled:true,opted_out_at:null,outreach_message_id:null})).toBe(true);
+    expect(canAttachAcceptedInvitationToJourney({broker_id:'broker',enabled:false,opted_out_at:null,outreach_message_id:null})).toBe(false);
+    expect(canAttachAcceptedInvitationToJourney({broker_id:'broker',enabled:true,opted_out_at:'2026-12-04T19:00:00Z',outreach_message_id:null})).toBe(false);
+  });
+});
 describe('signed-in broker fallback reply',()=>{
   it('matches gender and points to the right-hand menu',()=>{
     expect(brokerSignedInAck('female')).toContain('פתחי את התפריט הימני');

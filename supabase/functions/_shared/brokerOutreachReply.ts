@@ -9,3 +9,8 @@ export function outreachReply(text: string): 'positive' | 'opt_out' | 'unknown' 
 export function brokerReplyContext(text: string, replyTo: string | null): string | null {
   return outreachReply(text) === 'opt_out' ? null : replyTo;
 }
+
+/** Missing journeys are eligible only when a durable accepted Meta invitation exists. */
+export function shouldRecoverBrokerInvitationHandoff(journey: { broker_id: string } | null, acceptedInvitation: { broker_id: string; message_id: string | null } | null): acceptedInvitation is { broker_id: string; message_id: string } {
+  return !journey && !!acceptedInvitation?.message_id;
+}

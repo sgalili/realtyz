@@ -1,5 +1,11 @@
 # Roadmap
 
+## Complete עידו גלילי post-consent invitation December 4
+- [x] Traced עידו’s exact inbound “כן” and restored only the missing official Meta opening, preparation, voice and personal login-link steps without resending the opener.
+- [x] Fixed missing journey provisioning/recovery, official invitation proof, bounded safe audio retries and delayed-yes call-consent reuse; preserved opt-out and uncertain-send protections with no Green API.
+- [x] Passed 117 related regressions plus final focused checks, deployed the official invitation/webhook handlers, and verified the chronological drawer, accepted IDs and delivery/read callbacks; no website publishing.
+- [ ] עידו still needs to open his personal link and complete OTP himself; a demo call remains blocked until a separate post-audio affirmative reply.
+
 ## December 3 polish
 - [x] Rounded Rita button, no gray behind signature button
 - [x] WhatsApp campaign: official tab first, limits text into guide, 59 ILS gate before personal connection

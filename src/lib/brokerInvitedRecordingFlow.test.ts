@@ -10,8 +10,9 @@ import { handleBrokerOutreachReply, resumeBrokerOutreach } from './brokerOutreac
 import { sendBrokerPostCall } from './brokerOutreach.server';
 
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.clearAllMocks();state.steps=[];state.gender=null;});
-function fixture(gender:string|null,withOpening=true) {
+function fixture(gender:string|null,withOpening=true,withJourney=true) {
   state.gender=gender;
+  let restoredJourney=withJourney;
   const runStarted='2026-12-02T17:07:00Z';
   const journey:Record<string,unknown>={broker_id:'broker',created_by:'sender',enabled:true,run_started_at:runStarted,outreach_channel:'whatsapp',outreach_message_id:'new-invitation',interested_at:new Date().toISOString(),voice_status:'pending',first_otp_login_at:null};
   const events:Record<string,unknown>[]=[
@@ -39,13 +40,13 @@ function fixture(gender:string|null,withOpening=true) {
     from:(table:string)=>{
       const filters:Record<string,unknown>={};let values:Record<string,unknown>|undefined;
       const q:Record<string,unknown>={};
-      for(const method of ['select','order','limit','lt'])q[method]=()=>q;
+      for(const method of ['select','order','limit','lt','not'])q[method]=()=>q;
       q['eq']=(column:string,value:unknown)=>{filters[column]=value;return q;};
       q['is']=(column:string)=>{filters[column]=null;return q;};
       q['gte']=(column:string,value:string)=>{filters['since:'+column]=value;return q;};
       q['in']=(column:string,value:unknown)=>{filters[column]=value;return q;};
       q['update']=(v:Record<string,unknown>)=>{values=v;return q;};
-      q['insert']=async(v:Record<string,unknown>)=>{if(table==='broker_outreach_events')events.push({...v,created_at:new Date().toISOString()});return {error:null};};
+      q['insert']=async(v:Record<string,unknown>)=>{if(table==='broker_outreach_events')events.push({...v,created_at:new Date().toISOString()});if(table==='broker_outreach_journeys'){restoredJourney=true;Object.assign(journey,v);}return {error:null};};
       const result=(single:boolean)=>{
         if(values&&table==='broker_outreach_journeys')Object.assign(journey,values);
         if(values&&table==='rita_ordered_whatsapp_sends')Object.assign(sends.get(String(filters['flow_key'])+':'+String(filters['step']))??{},values);
@@ -53,9 +54,10 @@ function fixture(gender:string|null,withOpening=true) {
         if(table==='profiles')data=single?{gender,full_name:'דנה כהן',phone:'972500000034'}:[{id:'broker'}];
         if(table==='user_roles')data=[];
         if(table==='broker_whatsapp_contacts')data=single?{whatsapp_phone:'972500000034'}:[{broker_id:'broker',workspace_owner_id:'broker'}];
-        if(table==='broker_outreach_journeys')data=journey;
+        if(table==='broker_outreach_journeys')data=restoredJourney?journey:null;
+        if(table==='broker_invitation_sends')data={broker_id:'broker',message_id:'accepted-invitation',created_by:'sender',created_at:'2026-12-02T17:00:00Z'};
         if(table==='broker_outreach_events'){
-          const kinds=filters['kind'];data=events.filter(e=>(Array.isArray(kinds)?kinds.includes(e['kind']):e['kind']===kinds)&&String(e['created_at'])>=String(filters['since:created_at']??'')).at(-1)??null;
+          const kinds=filters['kind'];data=events.filter(e=>(Array.isArray(kinds)?kinds.includes(e['kind']):e['kind']===kinds)&&(!filters['event_key']||e['event_key']===filters['event_key'])&&String(e['created_at'])>=String(filters['since:created_at']??'')).at(-1)??null;
         }
         if(table==='admin_broker_onboarding')data={invitation_link_token:'00000000-0000-0000-0000-000000000035',first_login_at:null};
         if(table==='rita_ordered_whatsapp_sends')data=sends.get(String(filters['flow_key'])+':'+String(filters['step']))??null;
@@ -84,10 +86,21 @@ it('runs preparation, voice and the personal link immediately from the first pos
   const {reply,payloads,transcripts}=fixture('male',false);
   expect(await reply('initial-positive')).toEqual({handled:true});
   expect(payloads[0]?.['image_url']).toBeTruthy();
+  expect(payloads[0]).toMatchObject({broker_id:'broker',broker_outreach_id:'new-invitation',visitor_reply_message_id:'initial-positive'});
+  expect(payloads[1]).toMatchObject({broker_id:'broker',broker_outreach_id:'new-invitation',visitor_reply_message_id:'initial-positive'});
   expect(payloads[2]?.['message']).toContain('אני מכינה לך קישור');
   expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
   expect(transcripts).toEqual(['text-1','text-2','text-3','new-voice','text-5']);
   expect(outbound).not.toHaveBeenCalled();
+});
+
+it('restores a missing journey from the accepted Meta invitation and completes the saved affirmative',async()=>{
+  const {reply,payloads,events,journey}=fixture('male',false,false);
+  expect(await reply('initial-positive')).toEqual({handled:true});
+  expect(journey['run_started_at']).toBe('2026-12-02T17:00:00Z');
+  expect(events.some(event=>event['kind']==='invitation_journey_restored')).toBe(true);
+  expect(payloads[2]?.['message']).toContain('אני מכינה לך קישור');
+  expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
 });
 
 it('resumes a stalled saved affirmative without resetting or repeating the opening',async()=>{
@@ -154,6 +167,14 @@ it.each(['male','female',null])('sends link preparation, audio and then the link
   expect(await sendBrokerPostCall(admin,{workspace_owner_id:'broker',lead_phone:'972500000034',conversation_id:'new-call',created_at:new Date().toISOString(),dynamic_variables:{}})).toBe(true);
   expect(payloads).toHaveLength(before+2);
 });
+it('never reuses the original invitation yes as later call consent after a delayed webhook retry',async()=>{
+  const {reply,journey,events}=fixture('male');
+  journey['voice_status']='read';journey['voice_message_id']='voice-after-yes';
+  events.push({kind:'positive_reply',event_key:'whatsapp:original-yes',created_at:'2026-12-02T17:08:00Z',detail:{text:'כן'}});
+  expect(await reply('original-yes')).toEqual({handled:true});
+  expect(outbound).not.toHaveBeenCalled();
+});
+
 it('never sends a previous-run post-call message into the restarted journey',async()=>{
   const {admin,payloads}=fixture('female');
   expect(await sendBrokerPostCall(admin,{workspace_owner_id:'broker',lead_phone:'972500000034',conversation_id:'old-call',created_at:'2026-12-01T17:07:00Z',dynamic_variables:{}})).toBe(false);

@@ -25,6 +25,15 @@ describe('complete and provider-hosted recording', () => {
     expect((calls[0]?.form.get('file') as File).size).toBe(2048);
     expect(calls[0]?.form.get('type')).toBe('audio/mpeg');
   });
+  it('retries a transient media upload failure without sending a recipient message', async () => {
+    const fetchMock=vi.fn()
+      .mockResolvedValueOnce(new Response('temporary',{status:500}))
+      .mockResolvedValueOnce(Response.json({id:'recovered-media'}));
+    vi.stubGlobal('fetch',fetchMock);
+    await expect(uploadBrokerWhatsAppAudio({version:'v25.0',phoneNumberId:'official',token:'test'},new Blob([new Uint8Array(2048)],{type:'audio/mpeg'}))).resolves.toBe('recovered-media');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.every(call=>String(call[0]).endsWith('/media'))).toBe(true);
+  });
   it('fails safely when WhatsApp does not return an uploaded media ID', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
     await expect(uploadBrokerWhatsAppAudio({ version: 'v25.0', phoneNumberId: 'official', token: 'test' }, new Blob([new Uint8Array(2048)]))).rejects.toThrow('מזהה מדיה');

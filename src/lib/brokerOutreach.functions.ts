@@ -6,6 +6,7 @@ import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { brokerVoiceChoice } from './brokerVoiceChoice';
 import { scopeBrokerRun } from './brokerJourneyRun';
+import { canRestoreAcceptedBrokerInvitation } from '../../supabase/functions/_shared/brokerInvitationJourney';
 
 const brokerInput=z.object({brokerId:z.string().uuid()});
 export const configureBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({brokerId:z.string().uuid(),enabled:z.boolean(),messageConsent:z.boolean(),callConsent:z.boolean(),note:z.string().max(500)}).parse(input)).handler(async({data,context})=>{
@@ -169,8 +170,24 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   const contact=contacts[0];if(!contact||contact.broker_id!==contact.workspace_owner_id)return {handled:false};
   const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:input.phone,_message:input.messageId});
   if(prepareError)throw prepareError;
-  const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();
+  let {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();
   if(je)throw je;
+  // Older accepted first-contact invitations may predate journey provisioning. Restore only
+  // from their exact accepted Meta send; never re-enable an existing disabled/opted-out journey.
+  if(!j){
+    const {data:invitation,error:invitationError}=await admin.from('broker_invitation_sends').select('broker_id,message_id,created_by,created_at').eq('broker_id',contact.broker_id).eq('status','accepted').not('message_id','is',null).order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(invitationError)throw invitationError;
+    if(!canRestoreAcceptedBrokerInvitation(j,invitation))return {handled:false};
+    const {error:restoreError}=await admin.from('broker_outreach_journeys').insert({broker_id:contact.broker_id,workspace_owner_id:contact.broker_id,created_by:invitation.created_by,enabled:true,message_consent_at:invitation.created_at,consent_note:'שחזור מהזמנה רשמית שהתקבלה ב-Meta',outreach_message_id:invitation.message_id,outreach_channel:'whatsapp',stage:'outreach_accepted',run_started_at:invitation.created_at,updated_at:new Date().toISOString()});
+    if(restoreError&&(restoreError as {code?:string}).code!=='23505')throw restoreError;
+    const {data:restored,error:restoredError}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();
+    if(restoredError)throw restoredError;
+    j=restored;
+    if(j){
+      const {outreachEvent}=await import('./brokerOutreach.server');
+      await outreachEvent(admin,contact.broker_id,'invitation_journey_restored',{message_id:invitation.message_id,reason:'missing_journey_after_accepted_invitation'});
+    }
+  }
   if(!j?.enabled||j.outreach_channel!=='whatsapp'||!j.outreach_message_id||j.opted_out_at)return {handled:false};
   const {data:opening,error:openingError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id,detail').eq('broker_id',j.broker_id).eq('kind','initial_reply_accepted'),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(openingError)throw openingError;
@@ -180,7 +197,10 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   const {data:offer,error:offerError}=await admin.from('rita_ordered_whatsapp_sends').select('provider_message_id').eq('flow_key',`broker-call-offer:${j.broker_id}:${j.outreach_message_id}`).eq('step','text').eq('phone',input.phone).eq('workspace_owner_id',j.created_by).eq('status','accepted').maybeSingle();
   if(offerError)throw offerError;
   const voiceAccepted=['accepted','sent','delivered','read'].includes(j.voice_status);
-  if(acceptsInvitedBrokerCall(input.text,voiceAccepted||!!offer?.provider_message_id)){
+  // A delayed webhook retry cannot reuse the same affirmative for a second, later consent purpose.
+  const {data:previousPositive,error:previousPositiveError}=await admin.from('broker_outreach_events').select('id').eq('broker_id',j.broker_id).eq('event_key',`whatsapp:${input.messageId}`).eq('kind','positive_reply').maybeSingle();
+  if(previousPositiveError)throw previousPositiveError;
+  if(!previousPositive&&acceptsInvitedBrokerCall(input.text,voiceAccepted||!!offer?.provider_message_id)){
     const {data:accepted,error:consentError}=await admin.rpc('accept_invited_broker_demo',{_broker:j.broker_id,_phone:input.phone,_message:input.messageId,_text:input.text,_reply_to:input.replyTo??offer?.provider_message_id??j.voice_message_id??''});
     if(consentError)throw consentError;
     if(accepted){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');await dispatchBrokerDemo(admin,j.broker_id);}
