@@ -71,7 +71,7 @@ Deno.serve(async req=>{
     if(body.action==='test_connection'||body.action==='resume') {
       if(!settings)return json({ok:false,reason:'save_settings_first'});
       const check=await checkScannerConnection(admin);
-      if(!check.ok){await scannerError('send',check.reason??'scanner_not_ready',true,admin);return json(check);}
+      if(!check.ok){if(check.reason!=='scanner_provider_unavailable')await scannerError('send',check.reason??'scanner_not_ready',true,admin);return json(check);}
       if(body.action==='resume') {
         const {error}=await admin.from('broker_wa_scanner_settings').update({enabled:true,paused:false,pause_reason:null,send_errors:0,webhook_errors:0,updated_at:new Date().toISOString()}).eq('id',true);
         if(error)throw brokerFailure('scanner_resume_failed',error);
@@ -155,7 +155,7 @@ Deno.serve(async req=>{
       const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date());
       if(settings.budget_day===today&&settings.day_attempts>=settings.daily_cap)return json({ok:true,idle:true});
       const check=await checkScannerConnection(admin);
-      if(!check.ok||!check.phone){await scannerError('send',check.reason??'scanner_not_ready',true,admin);return json(check);}
+      if(!check.ok||!check.phone){if(check.reason==='scanner_provider_unavailable')return json({ok:true,idle:true,deferred:check.reason});await scannerError('send',check.reason??'scanner_not_ready',true,admin);return json(check);}
       const {data:claimed,error:cl}=await admin.rpc('reserve_broker_wa_scanner_send',{_instance:credentials.instance,_phone:check.phone,_jitter:scannerJitter(settings.jitter_min_seconds,settings.jitter_max_seconds)});
       if(cl)throw brokerFailure('scanner_send_reserve_failed',cl);
       const job=claimed?.[0];if(!job)return json({ok:true,idle:true});
