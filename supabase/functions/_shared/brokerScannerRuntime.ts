@@ -11,7 +11,7 @@ export function scannerCredentials() {
 }
 
 /** Green authenticates by URL path; the connector's header/query schemes cannot represent it. */
-export async function scannerGreen(method: string, body?: Record<string, unknown>) {
+export async function scannerGreen(method: string, body?: Record<string, unknown>, timeoutMs = 10000) {
   const credentials = scannerCredentials();
   if (!credentials) throw Object.assign(new Error('scanner_credentials_missing'), { status: 503 });
   const base = Deno.env.get('GREEN_SCANNER_API_BASE') ?? 'https://api.green-api.com';
@@ -20,7 +20,7 @@ export async function scannerGreen(method: string, body?: Record<string, unknown
   const request = async () => { try {
     const response = await fetch(`${url.origin}/waInstance${credentials.instance}/${method}/${credentials.token}`, {
       method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' },
-      ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(10000), redirect: 'error',
+      ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(timeoutMs), redirect: 'error',
     });
     const raw = await response.text();
     if (!response.ok) throw Object.assign(new Error(`green_http_${response.status}`), { status: response.status });
@@ -61,9 +61,16 @@ export async function checkScannerConnection(admin = adminClient()) {
   const { data: reused, error } = await admin.from('workspace_whatsapp_settings').select('workspace_owner_id').eq('green_api_instance_id',credentials.instance).limit(1).maybeSingle();
   if (error) throw brokerFailure('scanner_isolation_check_failed', error);
   if (reused) return { ok: false, reason: 'scanner_instance_in_use_by_workspace' };
-  const state = await scannerGreen('getStateInstance');
-  if (state.stateInstance !== 'authorized') return { ok: false, reason: 'scanner_disconnected' };
-  const settings = await scannerGreen('getSettings');
+  // Browser-facing check: two provider reads with retries must fit inside the 25s request deadline (3s x 3 attempts each).
+  let state: Record<string, any>, settings: Record<string, any>;
+  try {
+    state = await scannerGreen('getStateInstance', undefined, 3000);
+    if (state.stateInstance !== 'authorized') return { ok: false, reason: 'scanner_disconnected' };
+    settings = await scannerGreen('getSettings', undefined, 3000);
+  } catch (error) {
+    if (!/^green_request_failed_/.test((error as Error).message)) throw error;
+    return { ok: false, reason: 'scanner_provider_unavailable' };
+  }
   const phone = normalizeBrokerWhatsApp(String(settings.wid ?? '').replace(/@c\.us$/, ''));
   if (!phone || (await officialPhones(admin)).includes(phone) || phone === '972559895695') return { ok: false, reason: 'scanner_phone_not_dedicated' };
   const { data: usedPhone, error: pe } = await admin.from('broker_whatsapp_contacts').select('broker_id').eq('whatsapp_phone',phone).limit(1).maybeSingle();
