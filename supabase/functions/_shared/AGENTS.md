@@ -7,3 +7,5 @@
 - Fetches of caller- or page-supplied URLs use safeFetch.ts (public-address check per redirect hop, size caps). Why: prevent SSRF.
 - General/real-time questions use the web_lookup tool → webGrounding.ts (Gemini Flash + google_search via the gateway); user data never goes there. Why: live answers for chat and phone without leaking CRM data.
 - Registry start reads only paginated waiting eligibility and exact registry facts through one six-slot abortable pool after Super Admin authorization; it never fetches enriched contact lists. Why: verification must not depend on inventory/contact loading or provider availability.
+
+- Facebook GoLogin sync uses the server-linked profile: explicit sync/scans refresh before stale DB flags; passive status never stops the window. Why: avoid false expiry without interrupting users.
