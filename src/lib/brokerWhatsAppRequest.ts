@@ -15,7 +15,24 @@ export async function withBrokerStatusSlot<T>(fn: () => Promise<T>): Promise<T> 
 }
 
 /** Retry reads only; never replay saving, queue creation, sending or other mutations. */
+const contactReads = new Map<string, Promise<unknown>>();
 export async function brokerWhatsAppRequest<T = any>(fn: string, body: Record<string, unknown>): Promise<T> {
+  if (fn !== 'admin-broker-contact' || !['list', 'history', 'imports'].includes(String(body.action))) {
+    return performBrokerWhatsAppRequest<T>(fn, body);
+  }
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return performBrokerWhatsAppRequest<T>(fn, body);
+  // Only simultaneous, identical reads from the same authenticated account share work.
+  // No settled data is cached and mutations never enter this map.
+  const key = JSON.stringify([session.user.id, session.access_token, body]);
+  const pending = contactReads.get(key);
+  if (pending) return pending as Promise<T>;
+  const work = performBrokerWhatsAppRequest<T>(fn, body).finally(() => contactReads.delete(key));
+  contactReads.set(key, work);
+  return work;
+}
+
+async function performBrokerWhatsAppRequest<T = any>(fn: string, body: Record<string, unknown>): Promise<T> {
   const readOnly = ['status', 'batch_status', 'bulk_targets'].includes(String(body.action)) ||
     (fn === 'admin-broker-invitation' && ['whatsapp_eligibility','texts'].includes(String(body.action))) ||
     (fn === 'admin-broker-contact' && ['list','history','imports'].includes(String(body.action)));

@@ -8,6 +8,7 @@ import { shortInvitationLink, pendingFirstInvitation, publicSiteOrigin } from '.
 import { readAllRows } from '../_shared/readAllRows.ts';
 import { scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 import { brokerInvitationPhone } from '../_shared/brokerInvitationTemplate.ts';
+import { contactReadPool } from '../_shared/contactReadPool.ts';
 
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list'), scope: z.enum(['pending','sent']).optional() }),
@@ -26,7 +27,8 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 const normalizePhone = (v: string) => { const d = v.replace(/\D/g, ''); return /^05\d{8}$/.test(d) ? `972${d.slice(1)}` : /^9725\d{8}$/.test(d) ? d : null; };
 const realEmail = (e?: string | null) => !!e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !e.endsWith('.invalid');
 
-const handleRequest = async (req: Request): Promise<Response> => {
+const handleRequest = async (req: Request, signal?: AbortSignal): Promise<Response> => {
+  const readStarted = Date.now();
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   const caller = await requireCaller(req, ['user']); if (caller instanceof Response) return caller;
   const admin = adminClient();
@@ -278,51 +280,55 @@ const handleRequest = async (req: Request): Promise<Response> => {
   }
 
   if (input.action === 'list') {
+    const timing = (stage: string) => console.info('[admin-broker-contact] list timing', { stage, elapsed_ms: Date.now() - readStarted });
+    timing('authorized');
     const sent = input.scope === 'sent';
     const rows = [];
     for (let start = 0; ; start += 500) {
       const base = admin.from('admin_broker_onboarding').select('user_id,contact_status,import_source,imported_license_number,yad2_total_listings,first_invitation_at,first_login_at,email_consent_at,email_invited_at,invited_at,created_at').not('import_source', 'is', null);
+      if (signal) base.abortSignal(signal);
       const { data, error } = await (sent ? base.or('first_invitation_at.not.is.null,email_invited_at.not.is.null,invitation_message_id.not.is.null') : base.is('first_invitation_at', null).is('email_invited_at', null).is('invitation_message_id', null).is('first_login_at', null)).order('user_id').range(start, start + 499);
       if (error) return json({ error: 'קריאת הרשימה נכשלה' }, 500);
       rows.push(...(data ?? []));
       if ((data?.length ?? 0) < 500) break;
     }
-    const { data: pendingIds, error: pendingError } = sent ? { data: null, error: null } : await admin.rpc('pending_import_account_ids');
-    if (pendingError) return json({ error: 'בדיקת החשבונות נכשלה' }, 503);
+    const pendingIds = sent ? [] : await readAllRows<string>((from, to) => {
+      const query = admin.rpc('pending_import_account_ids').range(from, to);
+      return signal ? query.abortSignal(signal) : query;
+    });
+    timing('eligibility');
     const pendingSet = new Set(pendingIds ?? []);
     const eligible = sent ? rows : rows.filter(row => pendingSet.has(row.user_id));
     const ids = eligible.map(r => r.user_id);
     if (!ids.length) return json({ brokers: [] });
     // Large id lists overflow the request URL, so `in` filters are read in chunks.
-    const inChunks = async (make: (part: string[]) => PromiseLike<{ data: any[] | null; error: any }>) => {
-      const data: any[] = [];
-      for (let i = 0; i < ids.length; i += 150) { const r = await make(ids.slice(i, i + 150)); if (r.error) return { data: null, error: r.error }; data.push(...(r.data ?? [])); }
-      return { data, error: null };
-    };
+    const pooledRead = contactReadPool(signal);
+    const inChunks = (make: (part: string[]) => any) => pooledRead<any>(ids, part => {
+      const query = make(part);
+      return signal ? query.abortSignal(signal) : query;
+    });
     const brokerReads = await Promise.all([
       inChunks(p => admin.from('profiles').select('id,full_name,phone,email,avatar_url,city,broker_license_number,locked_broker_name,gender').in('id', p)),
       inChunks(p => admin.from('white_label_settings').select('user_id,agency_name,logo_url').in('user_id', p)),
       inChunks(p => admin.from('admin_approved_broker_licenses').select('user_id,license_number').in('user_id', p)),
-      admin.rpc('imported_account_inventory_counts', { owner_ids: ids }),
+      inChunks(p => admin.rpc('imported_account_inventory_counts', { owner_ids: p })).then(result => { timing('inventory'); return result; }),
       inChunks(p => admin.from('broker_license_verifications').select('user_id,license_number,verified_at').in('user_id', p)),
       inChunks(p => admin.from('user_roles').select('user_id').in('user_id', p).eq('role', 'developer')),
       admin.from('broker_import_jobs').select('checkpoint').in('status', ['running', 'pending']).limit(50),
+      inChunks(p => admin.from('developers').select('workspace_owner_id,company_name,logo_url,yad2_total_projects').in('workspace_owner_id', p)),
+      inChunks(p => admin.from('broker_whatsapp_contacts').select('broker_id,whatsapp_phone,whatsapp_link').in('broker_id', p)),
+      inChunks(p => admin.from('broker_registry_no_matches').select('broker_id,license_number').in('broker_id', p)),
     ]);
+    timing('enriched');
     brokerReads.forEach((r: any, i) => { if (r.error) console.error('[admin-broker-contact] broker read', i, r.error?.message ?? r.error); });
     if(brokerReads.some(result=>result.error))return json({error:'לא ניתן לקרוא את פרטי המתווכים כרגע'},503);
-    const [{data:profiles},{data:offices},{data:licenses},{data:inventory,error:inventoryError},{data:verified},{data:devRoles}]=brokerReads;
+    const [{data:profiles},{data:offices},{data:licenses},{data:inventory,error:inventoryError},{data:verified},{data:devRoles},,{data:devCompanies},{data:whatsappContacts},{data:noMatches}]=brokerReads;
     if (inventoryError || !inventory || inventory.length !== ids.length) return json({ error: 'קריאת ספירת הפרויקטים והדירות נכשלה; יש לרענן ולנסות שוב' }, 500);
-    const { data: devCompanies,error:companyError } = await inChunks(p => admin.from('developers').select('workspace_owner_id,company_name,logo_url,yad2_total_projects').in('workspace_owner_id', p));
-    if(companyError)return json({error:'לא ניתן לקרוא את פרטי המתווכים כרגע'},503);
-    const { data: whatsappContacts, error: whatsappError } = await inChunks(p => admin.from('broker_whatsapp_contacts').select('broker_id,whatsapp_phone,whatsapp_link').in('broker_id', p));
-    if (whatsappError) return json({ error: 'קריאת פרטי WhatsApp נכשלה' }, 500);
     const by = <T,>(rows: T[] | null | undefined, k: (x: T) => string) => { const m = new Map<string, T>(); for (const x of rows ?? []) if (!m.has(k(x))) m.set(k(x), x); return m; };
     const pM = by(profiles, (x: any) => x.id), invM = by(inventory as any[], (x: any) => x.user_id), waM = by(whatsappContacts, (x: any) => x.broker_id), verM = by(verified, (x: any) => x.user_id), licM = by(licenses, (x: any) => x.user_id), offM = by(offices, (x: any) => x.user_id), devM = by(devCompanies, (x: any) => x.workspace_owner_id);
     const devRoleSet = new Set((devRoles ?? []).map(d => d.user_id));
     // Broker whose ads an active import run is saving right now.
     const importingIds = new Set(((brokerReads[6] as any).data ?? []).flatMap((j: any) => j.checkpoint?.phase === 'importing' && j.checkpoint?.brokerId ? [String(j.checkpoint.brokerId)] : []));
-    const {data: noMatches,error: noMatchError}=await inChunks(p => admin.from('broker_registry_no_matches').select('broker_id,license_number').in('broker_id',p));
-    if(noMatchError)return json({error:'לא ניתן לקרוא את תוצאות האימות כרגע'},503);
     const noMatchKeys=new Set((noMatches??[]).map(r=>`${r.broker_id}:${r.license_number}`));
     const brokers = eligible.map(r => {
       const p = pM.get(r.user_id);
@@ -391,10 +397,20 @@ const boundedReadActions = new Set(['list', 'history', 'imports', 'wa_avatars', 
 Deno.serve(async req => {
   const action = await req.clone().json().then(body => String(body?.action ?? '')).catch(() => '');
   if (req.method !== 'POST' || !boundedReadActions.has(action)) return handleRequest(req);
+  const controller = new AbortController();
+  const started = Date.now();
   let timer: number | undefined;
   const deadline = new Promise<Response>(resolve => {
-    timer = setTimeout(() => resolve(json({ error: 'הטעינה ארכה יותר מהצפוי. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_deadline' }, 503)), 25000);
+    timer = setTimeout(() => {
+      console.warn('[admin-broker-contact] deadline', { action, elapsed_ms: Date.now() - started });
+      controller.abort();
+      resolve(json({ error: 'הטעינה ארכה יותר מהצפוי. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_deadline' }, 503));
+    }, 25000);
   });
-  try { return await Promise.race([handleRequest(req), deadline]); }
+  try { return await Promise.race([handleRequest(req, controller.signal), deadline]); }
+  catch (error) {
+    console.error('[admin-broker-contact] read failed', { action, elapsed_ms: Date.now() - started, message: error instanceof Error ? error.name : 'unknown' });
+    return json({ error: 'לא ניתן לטעון את הנתונים כרגע. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_unavailable' }, 503);
+  }
   finally { clearTimeout(timer); }
 });

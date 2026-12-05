@@ -10,7 +10,7 @@ vi.mock('./BrokerGenderSort',()=>({BrokerGenderSort:()=>null}));
 vi.mock('@/hooks/useAdminImportJobs',()=>({useAdminImportJobs:()=>({data:[]})}));
 vi.mock('@/lib/router-compat',()=>({useNavigate:()=>vi.fn()}));
 const api=vi.hoisted(()=>({invoke:vi.fn()}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:api.invoke}}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:api.invoke},auth:{getSession:async()=>({data:{session:{user:{id:'admin'},access_token:'test-session'}}})}}}));
 afterEach(()=>{cleanup();api.invoke.mockReset();});
 const activeLine={settings:{enabled:true,paused:false,daily_cap:15,connected:true,webhook_ready:true},credentials_ready:true,used_today:3};
 it('preserves last known quota and available controls after a background status error',async()=>{

@@ -1,5 +1,9 @@
 # Roadmap
 
+## Contact list deadline recurrence December 5
+- [x] Replace serial contact enrichment with bounded concurrent reads, cancel deadline work, paginate eligibility/inventory counts and share identical in-flight session-scoped reads without changing eligibility.
+- [x] Run regressions, deploy the contact handler and verify the signed-in import screen receives all 1,319 waiting accounts with HTTP 200 and no page errors; no messages or publishing.
+
 ## Broker scan stability and import controls December 5
 - [x] Diagnose and fix the admin-broker-contact idle timeout and blank-screen failure; keep WhatsApp scanning resilient.
 - [x] Consolidate scanner card actions into one green square control with running add and disconnected reconnect/resume states, without a stop button.

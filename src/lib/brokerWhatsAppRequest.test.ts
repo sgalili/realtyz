@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { brokerWhatsAppRequest, BrokerInvitationSkipped } from './brokerWhatsAppRequest';
 const state=vi.hoisted(()=>({invoke:vi.fn()}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:state.invoke}}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:state.invoke},auth:{getSession:async()=>({data:{session:{user:{id:'admin'},access_token:'test-session'}}})}}}));
 afterEach(()=>{state.invoke.mockReset();vi.useRealTimers();});
 it('treats lifecycle skips as a no-send outcome, never success or a retry', async () => {
   state.invoke.mockResolvedValue({ data: { success: false, status: 'skipped', code: 'already_active', reason: 'already active' }, error: null });
@@ -37,4 +37,18 @@ it.each(['list','history','imports'])('retries the read-only %s view without cha
   state.invoke.mockRejectedValueOnce(new TypeError('connection reset')).mockResolvedValueOnce({data});
   const work=brokerWhatsAppRequest('admin-broker-contact',{action});await vi.runAllTimersAsync();
   expect(await work).toBe(data);expect(state.invoke).toHaveBeenCalledTimes(2);
+});
+it('shares concurrent identical contact reads but fetches fresh data after completion', async () => {
+  let finish: ((value: unknown) => void) | undefined;
+  state.invoke.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const first = brokerWhatsAppRequest('admin-broker-contact', { action: 'list' });
+  const second = brokerWhatsAppRequest('admin-broker-contact', { action: 'list' });
+  await Promise.resolve();
+  expect(state.invoke).toHaveBeenCalledTimes(1);
+  finish?.({ data: { brokers: ['saved'] }, error: null });
+  expect(await first).toEqual({ brokers: ['saved'] });
+  expect(await second).toEqual({ brokers: ['saved'] });
+  state.invoke.mockResolvedValueOnce({ data: { brokers: ['fresh'] }, error: null });
+  expect(await brokerWhatsAppRequest('admin-broker-contact', { action: 'list' })).toEqual({ brokers: ['fresh'] });
+  expect(state.invoke).toHaveBeenCalledTimes(2);
 });

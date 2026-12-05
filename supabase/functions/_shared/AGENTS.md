@@ -3,5 +3,6 @@
 
 - Rita broker introductions and prompts share ritaBrokerMessaging; public mode and existing broker context select wording only, never roles or entitlements. Why: consistent grounded WhatsApp/chat replies without multi-role leakage.
 - brokerScannerStatus performs independent read-only queries in parallel with the endpoint's abort signal; authorization stays in the endpoint. Why: reduce status deadlines without retrying sends or exposing scanner data.
+- Contact list enrichment uses one request-local six-slot read pool, paginates eligibility/counts and cancels queued reads at the deadline; simultaneous identical client reads share only in-flight work keyed by authenticated session. Why: avoid incomplete counts, serial timeouts and duplicate loads without caching private data or changing eligibility.
 - Fetches of caller- or page-supplied URLs use safeFetch.ts (public-address check per redirect hop, size caps). Why: prevent SSRF.
 - General/real-time questions use the web_lookup tool → webGrounding.ts (Gemini Flash + google_search via the gateway); user data never goes there. Why: live answers for chat and phone without leaking CRM data.

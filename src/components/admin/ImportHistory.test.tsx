@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({ invoke: vi.fn(), switchWorkspace: vi.fn().mock
 vi.mock('@/hooks/useUserRole', () => ({ useUserRole: () => ({ isSuperAdmin: true, loading: false }) }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'admin' } }) }));
 vi.mock('@/hooks/useAdminImportJobs', () => ({ useAdminImportJobs: () => ({ data: state.jobs }) }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: state.invoke } } }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: state.invoke }, auth: { getSession: async () => ({ data: { session: { user: { id: 'admin' }, access_token: 'test-session' } } }) } } }));
 vi.mock('@/hooks/useWorkspace', () => ({ useWorkspace: () => ({ activeWorkspaceId: 'admin', setActiveWorkspace: state.switchWorkspace }) }));
 vi.mock('./OfficialBrokerInvitationDialog', () => ({ OfficialBrokerInvitationDialog: () => null }));
 vi.mock('./BrokerEmailInvitations', () => ({ BrokerEmailConsentButton: () => null, InlineEmailConsent: () => null }));
