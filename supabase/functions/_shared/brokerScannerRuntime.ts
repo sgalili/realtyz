@@ -55,7 +55,14 @@ export async function scannerError(kind: 'send' | 'webhook', reason: string, imm
   if (error) throw brokerFailure('scanner_error_record_failed', error);
 }
 
-export async function checkScannerConnection(admin = adminClient()) {
+/** Browser-facing check with one overall budget, so slow provider or database reads report "unavailable" instead of hitting the request deadline. */
+export async function checkScannerConnection(admin = adminClient(), budgetMs = 15000): Promise<{ ok: boolean; reason: string | null; phone?: string }> {
+  let timer: number | undefined;
+  const timeout = new Promise<{ ok: false; reason: string }>(resolve => { timer = setTimeout(() => resolve({ ok: false, reason: 'scanner_provider_unavailable' }), budgetMs); });
+  try { return await Promise.race([checkScannerConnectionOnce(admin), timeout]); } finally { clearTimeout(timer); }
+}
+
+async function checkScannerConnectionOnce(admin = adminClient()): Promise<{ ok: boolean; reason: string | null; phone?: string }> {
   const credentials = scannerCredentials();
   if (!credentials) return { ok: false, reason: 'scanner_credentials_missing' };
   const { data: reused, error } = await admin.from('workspace_whatsapp_settings').select('workspace_owner_id').eq('green_api_instance_id',credentials.instance).limit(1).maybeSingle();

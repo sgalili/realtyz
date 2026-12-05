@@ -185,7 +185,13 @@ Deno.serve(async req=>{
     if(machine)return await run();
     let timer:number|undefined;
     const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{reject(Object.assign(new Error('scanner_request_deadline'),{status:503,transient:true}));if(body.action==='status')statusController.abort();},25000);});
-    try { return await Promise.race([run(),deadline]); } finally { clearTimeout(timer); }
+    try { return await Promise.race([run(),deadline]); }
+    catch(error){
+      // A slow line check is a normal "not ready" answer for the panel, never a failed request.
+      if((error as Error).message==='scanner_request_deadline'&&(body.action==='resume'||body.action==='test_connection'))return json({ok:false,reason:'scanner_provider_unavailable'});
+      throw error;
+    }
+    finally { clearTimeout(timer); }
   } catch(error) {
     console.error('[broker-wa-scanner]',{action:body.action,error:(error as Error).message});
     const transient = (error as Error).message==='scanner_request_deadline' || transientBrokerConnectionError(error);
