@@ -2801,6 +2801,27 @@
       "when": 1796487256736,
       "tag": "0399_broker_email_first_whatsapp_handoff",
       "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1796495971368,
+      "tag": "0400_preserve_broker_email_invitation_evidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1796496113555,
+      "tag": "0401_disambiguate_email_invitation_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1796496253246,
+      "tag": "0402_preserve_permission_on_email_whatsapp_handoff",
+      "breakpoints": true
     }
   ]
 }

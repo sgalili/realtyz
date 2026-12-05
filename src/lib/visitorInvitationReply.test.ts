@@ -10,8 +10,8 @@ describe('immediate invitation reply', () => {
     const patches: unknown[] = [];
     const query = { update: (value: unknown) => { patches.push(value); return query; }, eq: () => query,
       then: (resolve: (value: unknown) => void) => resolve({ error: null }) };
-    const admin = { rpc: vi.fn().mockResolvedValue({ data: 'claimed', error: null }), from: vi.fn((table: string) => {
-      if (table !== 'visitor_whatsapp_messages') throw new Error('must not read tenant data');
+    const admin = { rpc: vi.fn(async(name:string)=>({data:name==='claim_rita_ordered_send'?{claimed:true}:name==='get_public_platform_settings'?[{platform_mode:'brokers_only'}]:'claimed',error:null})), from: vi.fn((table: string) => {
+      if (!['visitor_whatsapp_messages','rita_ordered_whatsapp_sends'].includes(table)) throw new Error('must not read tenant data');
       return query;
     }) };
     vi.stubGlobal('Deno', { env: { get: () => 'test-only' } });
@@ -21,6 +21,7 @@ describe('immediate invitation reply', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const request = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
     expect(JSON.parse(String(request?.body))).toMatchObject({ force_official: true, official_phone_number_id: '123456789', visitor_reply_message_id: 'incoming-1' });
+    expect(JSON.parse(String(request?.body))['message']).not.toMatch(/https?:|נשלח|בעוד רגע/);
     expect(patches).toContainEqual(expect.objectContaining({ state: 'sent' }));
   });
   it('deduplicates repeated deliveries before any send', async () => {

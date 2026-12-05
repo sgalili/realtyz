@@ -17,7 +17,7 @@ Deno.test('duplicate webhook claim cannot generate or send another reply', async
   assertEquals(await handleVisitorWhatsApp(admin, { phone: '972500000000', text: VISITOR_WHATSAPP_INTRO, messageId: 'test-message' }), true);
 });
 
-Deno.test('claimed broker-only introduction sends image then text and saves without AI', async () => {
+Deno.test('claimed broker-only introduction asks permission without a link or pitch and saves without AI', async () => {
   const originalFetch = globalThis.fetch;
   const sends: Array<Record<string, unknown>> = [];
   const updates: Array<Record<string, unknown>> = [];
@@ -41,15 +41,15 @@ Deno.test('claimed broker-only introduction sends image then text and saves with
   try {
     assertEquals(await handleVisitorWhatsApp(admin, { phone: '972500000000',
       text: VISITOR_WHATSAPP_INTRO, messageId: 'broker-intro-test', officialPhoneNumberId: 'official-test' }), true);
-    assertEquals(sends.length, 2);
-    assertEquals(sends[0]?.['image_url'], 'https://toraff.co.il/og-brokers.png?v=20261130');
+    assertEquals(sends.length, 1);
+    assertEquals(sends[0]?.['image_url'], undefined);
     assertEquals(sends[0]?.['caption'], undefined);
-    assertEquals(sends[0]?.['message'], undefined);
+    assertEquals(sends[0]?.['message'], 'האם תרצה שאשלח לך קישור להתחברות?');
     assertEquals(sends[0]?.['force_official'], true);
     assertEquals(sends[0]?.['visitor_reply_message_id'], 'broker-intro-test');
     assertEquals(sends[0]?.['official_phone_number_id'], 'official-test');
-    assertEquals(updates[2]?.['state'], 'sent');
-    assertEquals(updates[2]?.['reply'], sends[1]?.['message']);
+    assertEquals(updates[1]?.['state'], 'sent');
+    assertEquals(updates[1]?.['reply'], sends[0]?.['message']);
   } finally {
     globalThis.fetch = originalFetch;
   }

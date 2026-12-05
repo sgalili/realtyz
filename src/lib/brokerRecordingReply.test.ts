@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({ admin: {} as unknown, steps: [] as string[], failPreparation: false }));
+const state = vi.hoisted(() => ({ admin: {} as unknown, steps: [] as string[], failPreparation: false, events: [] as {kind:string;detail:unknown}[] }));
 vi.mock('@tanstack/react-start', () => ({
   createServerOnlyFn: (fn: unknown) => fn,
   createServerFn: () => {
@@ -11,7 +11,7 @@ vi.mock('@/integrations/supabase/auth-middleware', () => ({ requireSupabaseAuth:
 vi.mock('@/integrations/supabase/client.server', () => ({ get supabaseAdmin() { return state.admin; } }));
 vi.mock('./brokerOutreach.server', () => ({
   handleInviteSimulationReply: async () => ({ handled: false }),
-  outreachEvent: async (_admin: unknown, _broker: string, kind: string) => { state.steps.push(kind); },
+  outreachEvent: async (_admin: unknown, _broker: string, kind: string, detail:unknown) => { state.steps.push(kind); state.events.push({kind,detail}); },
   sendSignedInBrokerAck: async (_admin:unknown,input:{kind?:string}) => {
     state.steps.push(`ack:${input.kind??'unknown'}`);
     if(state.failPreparation)throw new Error('outreach_send_uncertain: WhatsApp התקבלה ללא מזהה הודעה');
@@ -21,7 +21,7 @@ vi.mock('./brokerOutreach.server', () => ({
 }));
 vi.mock('./brokerRitaContext.server', () => ({ loadBrokerRitaContext: async () => ({ gender: 'male' }) }));
 import { handleBrokerOutreachReply, handleBrokerOutreachEmailReply, completeInviteSimulation } from './brokerOutreach.functions';
-afterEach(() => { state.steps = []; state.failPreparation = false; });
+afterEach(() => { state.steps = []; state.failPreparation = false; state.events=[]; });
 
 function setup() {
   const rpc = vi.fn(async (name: string) => ({ data: name === 'get_public_platform_settings' ? [{ platform_mode: 'brokers_only' }] : {}, error: null }));
@@ -32,7 +32,7 @@ function setup() {
     q['in']=(column:string,value:unknown)=>{filters[column]=value;return q;};
     const result = () => ({ data: table === 'profiles' ? [{id:'broker'}] : table === 'broker_whatsapp_contacts' ? [{ broker_id: 'broker', workspace_owner_id: 'broker' }]
       : table === 'broker_outreach_journeys' ? { broker_id: 'broker', enabled: true, outreach_channel: 'whatsapp', outreach_message_id: 'invitation', created_by: 'sender', voice_status: 'pending', first_otp_login_at: null }
-      : table === 'broker_outreach_events' ? (filters['kind']==='initial_reply_accepted'?{ id: 'opening-event', detail: { message_id: 'opening-text' } }:null) : null, error: null });
+      : table === 'broker_outreach_events' ? (Array.isArray(filters['kind'])?(filters['kind'].includes('initial_reply_accepted')?{id:'opening-event',kind:'initial_reply_accepted',detail:{message_id:'opening-text',inbound_message_id:'first-yes',permission_version:2}}:state.events.at(-1)??null):null) : null, error: null });
     q['maybeSingle'] = async () => table==='broker_whatsapp_contacts'?{data:{whatsapp_phone:'972500000034'},error:null}:result(); q['then'] = (resolve: (value: unknown) => void) => resolve(result());
     return q;
   } };

@@ -1,0 +1,7 @@
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.prepare_invited_broker_reply(text,text)'::regprocedure) INTO definition; definition := replace(definition,'IF _phone IS NULL OR _phone !~ ''^9725[0-9]{8}$'' OR COALESCE(length(_message),0)<1 THEN RETURN NULL; END IF;','IF _phone IS NULL OR _phone !~ ''^9725[0-9]{8}$'' OR COALESCE(length(_message),0)<1 THEN RETURN NULL; END IF;
+UPDATE public.admin_broker_onboarding o SET email_invited_at=e.created_at,email_message_id=e.message_id
+FROM (SELECT DISTINCT ON (e.broker_id) e.broker_id,e.created_at,e.message_id FROM public.broker_invitation_emails e WHERE NOT e.is_demo AND e.message_id IS NOT NULL AND e.status=''sent'' AND EXISTS(SELECT 1 FROM public.user_roles r WHERE r.user_id=e.created_by AND r.role::text=''super_admin'') ORDER BY e.broker_id,e.created_at DESC) e
+WHERE o.user_id=e.broker_id AND o.email_message_id IS NULL AND o.email_invited_at IS NULL
+AND EXISTS(SELECT 1 FROM public.broker_whatsapp_contacts c WHERE c.broker_id=o.user_id AND c.workspace_owner_id=o.user_id AND c.whatsapp_phone=_phone)
+AND (SELECT count(*) FROM public.broker_whatsapp_contacts WHERE whatsapp_phone=_phone)=1
+AND NOT EXISTS(SELECT 1 FROM public.broker_outreach_journeys j WHERE j.broker_id=o.user_id AND (NOT j.enabled OR j.opted_out_at IS NOT NULL));'); EXECUTE definition; END $$;

@@ -23,6 +23,8 @@ const EVENT_LABEL: Record<string, string> = {
   initial_reply_accepted: 'הגיב להזמנה',
   positive_reply: 'הגיב בחיוב',
   login_link_requested: 'התקבלה הסכמה לקישור הכניסה',
+  permission_question_sent: 'נשלחה שאלת הרשאה לקישור הכניסה',
+  permission_question_failed: 'שליחת שאלת ההרשאה נכשלה',
   login_link_preparation_sent: 'הודעת ההכנה לאזור האישי נשלחה',
   login_link_preparation_failed: 'שליחת הודעת ההכנה נכשלה',
   voice_accepted: 'ההודעה הקולית נשלחה',
@@ -37,7 +39,7 @@ const EVENT_LABEL: Record<string, string> = {
   opted_out: 'הסיר את עצמו',
   first_login: 'נכנס לחשבון',
 };
-const ERROR_EVENTS = new Set(['login_link_preparation_failed', 'voice_retryable', 'voice_needs_review', 'login_link_failed', 'reply_handoff_failed']);
+const ERROR_EVENTS = new Set(['permission_question_failed', 'login_link_preparation_failed', 'voice_retryable', 'voice_needs_review', 'login_link_failed', 'reply_handoff_failed']);
 const readableEventReason = (reason: string) => reason
   .split(/<!doctype\s+html|<html[\s>]/i)[0]!
   .replace(/^Error:\s*/i, '')
@@ -141,10 +143,13 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
   const mode = useMutation({ mutationFn: (m: 'ai' | 'human') => call({ action: 'set_mode', mode: m }), onSuccess: (_, m) => { toast.success(m === 'human' ? 'השתלטת על השיחה. ריטה לא תענה עד שתחזיר לה.' : 'השיחה הוחזרה לריטה'); refresh(); }, onError: (e: Error) => toast.error(e.message) });
   const human = live.data === 'human';
   const resume = useMutation({
-    mutationFn: () => resumeBrokerOutreach({ data: { brokerId: session.user_id! } }),
+    mutationFn: () => {
+      if(!session.user_id)throw new Error('לא נמצא חשבון לשיחה');
+      return resumeBrokerOutreach({ data: { brokerId: session.user_id } });
+    },
     onSuccess: (result) => {
       if ('error' in result && result.error) toast.error(String(result.error));
-      else toast.success(result.status === 'completed' ? 'רצף ההזמנה כבר הושלם' : 'רצף ההזמנה ממשיך מהנקודה שנעצרה');
+      else toast.success(result.status === 'consent_required' ? 'ממתינים לאישור הנמען לשליחת הקישור וההקלטה' : result.status === 'completed' ? 'רצף ההזמנה כבר הושלם' : 'רצף ההזמנה ממשיך מהנקודה שנעצרה');
       refresh();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -154,7 +159,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
   const voiceComplete = ['accepted', 'sent', 'delivered', 'read'].includes(journey?.voice_status ?? '');
   const canResume = wa && !!session.user_id && !!journey && !journey.first_otp_login_at && !journey.opted_out_at && (!hasLoginLink || !voiceComplete)
     && !['sending', 'needs_review'].includes(journey.voice_status ?? '') && !/outreach_send_uncertain/.test(journey.last_error ?? '')
-    && (['interested', 'positive_reply'].includes(journey.stage ?? '') || ['pending', 'accepted', 'sent', 'delivered', 'read'].includes(journey.voice_status ?? '') || generatingStalled);
+    && (['prepared', 'interested', 'positive_reply'].includes(journey.stage ?? '') || ['pending', 'accepted', 'sent', 'delivered', 'read'].includes(journey.voice_status ?? '') || generatingStalled);
   return <Dialog open onOpenChange={o => !o && onClose()}>
     <DialogContent dir="rtl" className="flex h-[88dvh] max-w-2xl flex-col gap-3">
       <DialogHeader className="text-right">

@@ -2,7 +2,7 @@ import { isVisitorIntroduction, hasPropertyIdentity } from './visitorWhatsAppPol
 import { createResponsesCall } from './visitorWaResponses.ts';
 import { VISITOR_WA_PROMPT } from './visitorWaPrompt.ts';
 import { brokerIntroduction, readRitaPlatformMode, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from './ritaBrokerMessaging.ts';
-import { sendRitaOpening } from './ritaOpeningFlow.ts';
+import { sendRitaOpening, orderedRitaSend } from './ritaOpeningFlow.ts';
 
 /** Only called after a verified Meta signature or service-only internal dispatch. */
 export async function isVisitorWhatsApp(admin: any, phone: string, text: string): Promise<boolean> {
@@ -50,15 +50,18 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   // Public, deterministic welcome: no private tools, no AI queue or paid-provider wait.
   if (introduction) {
     try {
-      const reply=(brokerOnly ? brokerIntroduction() : 'היי, כאן ריטה מ־TORAFF.\n\n🏠 לוח נכסים ושיתופי פעולה במקום אחד\n\n💬 ניהול פניות ושיחות\n\n📢 פרסום וקמפיינים\n\n📋 משימות וחתימות דיגיטליות\n\n🤖 ריטה כאן כדי לעזור לך להכיר את המערכת')+'\n\nכניסה לTORAFF:\nhttps://toraff.co.il/auth';
-      await sendRitaOpening(admin,{flow:`visitor-opening:${input.messageId}`,phone:input.phone,owner:null,mode,text:reply,routing:{force_official:true,visitor_reply_message_id:input.messageId,...(input.officialPhoneNumberId?{official_phone_number_id:input.officialPhoneNumberId}:{})}},async payload=>{
+      const reply=brokerOnly ? 'האם תרצה שאשלח לך קישור להתחברות?' : 'היי, כאן ריטה מ־TORAFF.\n\n🏠 לוח נכסים ושיתופי פעולה במקום אחד\n\n💬 ניהול פניות ושיחות\n\n📢 פרסום וקמפיינים\n\n📋 משימות וחתימות דיגיטליות\n\n🤖 ריטה כאן כדי לעזור לך להכיר את המערכת\n\nכניסה לTORAFF:\nhttps://toraff.co.il/auth';
+      const send=async (payload:Record<string,unknown>)=>{
         const response=await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
         const raw=await response.text();
         if(!response.ok)throw new Error(`WhatsApp rejected (${response.status}): ${raw}`);
         const result=JSON.parse(raw);
         if(!result.success||!result.message_id)throw new Error(result.error??'missing_message_id');
         return result.message_id;
-      });
+      };
+      const routing={force_official:true,visitor_reply_message_id:input.messageId,...(input.officialPhoneNumberId?{official_phone_number_id:input.officialPhoneNumberId}:{})};
+      if(brokerOnly)await orderedRitaSend(admin,{flow:`visitor-opening:${input.messageId}`,step:'text',phone:input.phone,owner:null,payload:{...routing,phone_number:input.phone,message:reply}},send);
+      else await sendRitaOpening(admin,{flow:`visitor-opening:${input.messageId}`,phone:input.phone,owner:null,mode,text:reply,routing},send);
       await finish({state:'sent',reply});
     } catch (error) {
       await finish({ state: 'failed', error_code: 'welcome_send_unresolved' });
@@ -82,7 +85,7 @@ export async function handleVisitorWhatsApp(admin: any, input: {
     ]);
     const call = createResponsesCall(request ?? new Request('https://toraff.co.il'), {
       baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey: key, model: 'openai/gpt-6-astra',
-    }, messages, brokerOnly ? `${RITA_BROKER_KNOWLEDGE}\n${RITA_BROKER_RESPONSE_RULES}\nהיסטוריית השיחה ציבורית בלבד, ללא מידע פרטי או כלי ביצוע. קישור כניסה: https://toraff.co.il/auth .` : VISITOR_WA_PROMPT);
+    }, messages, brokerOnly ? `${RITA_BROKER_KNOWLEDGE}\n${RITA_BROKER_RESPONSE_RULES}\nהיסטוריית השיחה ציבורית בלבד, ללא מידע פרטי או כלי ביצוע. אין להבטיח שהקלטה נשלחה ללא תוצאת שליחה אמיתית. לאחר אישור נפרד לקישור ניתן למסור את קישור הכניסה הציבורי https://toraff.co.il/auth בלבד; אין להמציא קישור אישי או חשבון.` : VISITOR_WA_PROMPT);
     const reply = (await call.text()).trim();
     if (!reply) { await finish({ state: 'failed', error_code: 'empty_or_refused_response' }); return true; }
     await sendReply(reply);

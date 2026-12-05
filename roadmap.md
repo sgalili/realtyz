@@ -1,17 +1,19 @@
 # Roadmap
 
 ## Permission-first Rita follow-up across broker entry channels December 5
-- [ ] Trace direct WhatsApp, email-originated WhatsApp, manual/restarted and other broker entry paths into the post-“yes” sequence.
-- [ ] Replace immediate link/audio delivery with a saved-gender link-permission question; require separate explicit confirmation before sending both recording and personal link.
-- [ ] Preserve durable checkpoints, safe retries, chronological delivery/error records, official Meta-only sending and separate post-audio call consent.
-- [ ] Add and run focused cross-channel/regression tests, deploy affected handlers, verify the relevant preview behavior and clean build; do not publish.
+- [x] Traced official WhatsApp, actual email replies, email-button WhatsApp, restarted/manual and public visitor paths.
+- [x] Saved-gender permission-only question precedes recording/link; a separate affirmative tied to the exact question is required. Resume and login cannot manufacture permission; delayed consent retries cannot authorize calls.
+- [x] Preserved run history, ordered official Meta sends, bounded recording retries, chronological errors/transcripts and missing-step repair; blocked old pre-consent link reminders and removed outdated fallback links/promises.
+- [x] Recovered accepted email evidence cleared by restarts through protected unique-phone recovery, without resetting journeys or granting access; pending email permission can continue on WhatsApp.
+- [x] 93 focused tests passed; clean preview build. Deployed affected existing Meta/Rita handlers. Authorized preview opened Luna's real thread and verified its continuation button without sending messages or changing her consent.
+- [ ] Verify live permission question → recipient confirmation → recording/link delivery. Blocked: no new recipient confirmation was manufactured or requested during verification; app-internal server changes are saved in this request, not published to the live site.
 
 ## Email invitation to official WhatsApp and Rita December 5
 - [x] Inspect Luna's actual sent email, official starter link, saved phone/gender and sent-tab eligibility.
 - [x] Allow recorded non-demo email invitations to enter the existing broker journey without an imported-license prerequisite; establish the journey before first-message transcript logging.
 - [x] Refresh sent/waiting/Rita query states after single and batch email sends.
 - [x] Passed 100 focused database, invitation-flow and screen tests; deployed meta-wa-webhook; signed-in mobile verification shows Luna in Sent and her exact feminine email in the linked Rita drawer, with no page errors and a clean build.
-- [ ] Verify recipient-side WhatsApp continuation through voice/link/login. Blocked: no genuine WhatsApp reply from Luna is recorded yet; never impersonate her, manufacture inbound consent or send a duplicate email. Opening the button alone is not a sent WhatsApp message; separate post-audio consent remains mandatory for calls.
+- [ ] Verify recipient-side WhatsApp continuation through voice/link/login. Luna has a genuine saved WhatsApp starter and first yes; her restarted journey had cleared email evidence. Recovery is fixed, but she still needs a separate affirmative to the new permission question before recording/link delivery; never impersonate her or manufacture consent. Separate post-audio consent remains mandatory for calls.
 
 ## Approved invitations and explicit attachments December 5
 - [x] Remember exact official Meta approvals without repeated checks/submissions; honor genuine pending/revoked statuses.

@@ -22,10 +22,8 @@ export function brokerLoginLinkQuestion(gender: unknown): string {
   return normalizeRitaGender(gender) === 'female' ? 'האם תרצי שאשלח לך קישור להתחברות?' : 'האם תרצה שאשלח לך קישור להתחברות?';
 }
 
-export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, sameLoginPhone = true) {
-  const context = brokerPostInviteContext(gender, null, draftCount, sameLoginPhone);
-  const inventory = 'חסכתי לך את העבודה החוזרת והמייגעת: יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, כאן ריטה מTORAFF.\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}\n\n${inventory}.\n\n${context.gender === 'female' ? 'את רק צריכה' : 'אתה רק צריך'} להיכנס עם ${context.loginPhone} וקוד אימות.\n\n${brokerLoginLinkQuestion(context.gender)}`);
+export function brokerPostInviteText(_firstName: string, gender: string | null, _draftCount: number, _sameLoginPhone = true) {
+  return brokerLoginLinkQuestion(gender);
 }
 
 /** Immediate text acknowledgement so a WhatsApp message never waits silently for audio or a call. */
@@ -119,8 +117,7 @@ export function brokerSignedInAck(gender: unknown): string {
 
 /** Instant text before the approved audio and link sequence, without teasing a recording. */
 export function brokerLoginLinkPendingAck(gender: unknown): string {
-  const female = normalizeRitaGender(gender) === 'female';
-  return `מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע ${female ? 'אלייך' : 'אליך'} בעוד רגע.`;
+  return 'מעולה, קיבלתי את האישור שלך. אני מכינה את הקישור לאזור האישי שלך.';
 }
 
 export function brokerLoginLinkDeclined(gender: unknown): string {

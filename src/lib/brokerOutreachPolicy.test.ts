@@ -36,15 +36,6 @@ describe('broker outreach rules', () => {
     expect(canOverrideDemoCall('pending','2026-11-24T12:01:00Z',Date.parse('2026-11-24T12:01:00Z'))).toBe(false);
     expect(canOverrideDemoCall('dispatching','2026-11-24T12:01:00Z',Date.parse('2026-11-24T12:00:00Z'))).toBe(false);
   });
-  it.each([{gender:'female',expected:'את רק צריכה'},{gender:'male',expected:'אתה רק צריך'},{gender:null,expected:'אתה רק צריך'}])('tells every invited broker that prepared properties are already waiting: $gender',({gender,expected})=>{
-    for(const draftCount of [0,2]){
-      const text=brokerPostInviteText('דנה כהן',gender,draftCount);
-      expect(text).toContain('חסכתי לך את העבודה החוזרת והמייגעת');
-      expect(text).toContain('יצרתי עבורך חשבון וכבר ייבאתי נכסים שמחכים לך בתוכו');
-      expect(text).toContain(expected);
-      expect(text).not.toMatch(/נכס\s+ראשון|הוספת\s+נכס|ייבוא\s+נכס|לייבא\s+נכס/);
-    }
-  });
   it('removes all niqqud and never teases a forthcoming voice note',()=>{
     const text=brokerPostInviteText('דנה כהן','female',2);
     expect(text).not.toMatch(/[\u0591-\u05C7]/);expect(text).not.toContain('מיד מצרפת');expect(text).not.toContain('הודעה קולית קצרה');
@@ -69,8 +60,8 @@ describe('broker outreach rules', () => {
     expect(brokerFollowupText('דנה','female',link,false)).not.toContain('https://');
   });
   it('prepares the personal link without mentioning a recording',()=>{
-    expect(brokerLoginLinkPendingAck('female')).toBe('מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אלייך בעוד רגע.');
-    expect(brokerLoginLinkPendingAck(null)).toBe('מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אליך בעוד רגע.');
+    expect(brokerLoginLinkPendingAck('female')).toBe('מעולה, קיבלתי את האישור שלך. אני מכינה את הקישור לאזור האישי שלך.');
+    expect(brokerLoginLinkPendingAck(null)).toBe('מעולה, קיבלתי את האישור שלך. אני מכינה את הקישור לאזור האישי שלך.');
     expect(brokerLoginLinkPendingAck('female')).not.toMatch(/מוקלט|הקלטה|קולית/);
   });
   it('puts the gendered demo-call question at the end of the approved voice script',()=>{

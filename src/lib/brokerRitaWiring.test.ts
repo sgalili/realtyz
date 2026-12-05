@@ -7,10 +7,11 @@ function client(){
  const due=new Date(Date.now()+60_000).toISOString();
  const journey={enabled:true,call_consent_at:'saved',interested_at:new Date().toISOString(),first_otp_login_at:new Date().toISOString(),call_due_at:due,cancel_requested_at:null,otp_verified_phone:'972500000000',voice_status:'pending',outreach_channel:'whatsapp',outreach_message_id:'invitation',created_by:'admin'};
  const admin={rpc:vi.fn(async()=>({data:true,error:null})),from:(table:string)=>{
-  const q:any={select:()=>q,eq:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q};
+  let kinds:string[]=[];
+  const q:any={select:()=>q,eq:()=>q,is:()=>q,in:(_column:string,value:string[])=>{kinds=value;return q;},order:()=>q,limit:()=>q};
   q.update=()=>q;q.insert=async()=>({error:null});
   q.single=async()=>({data:table==='profiles'?{full_name:'דנה כהן',gender:'female'}:table==='broker_whatsapp_contacts'?{whatsapp_phone:'972500000000'}:journey,error:null});
-  q.maybeSingle=async()=>({data:table==='api_configs'?{api_key:'key:phone'}:table==='broker_outreach_events'?{kind:'login_link_requested'}:table==='admin_broker_onboarding'?{invitation_link_token:'11111111-1111-4111-8111-111111111111'}:{broker_id:'broker'},error:null});
+  q.maybeSingle=async()=>({data:table==='api_configs'?{api_key:'key:phone'}:table==='broker_outreach_events'?(kinds.includes('initial_reply_accepted')?{kind:'initial_reply_accepted',detail:{message_id:'question',inbound_message_id:'first-yes',permission_version:2}}:{kind:'login_link_requested',detail:{inbound_message_id:'separate-yes',text:'כן',question_message_id:'question',explicit_confirmation:true}}):table==='admin_broker_onboarding'?{invitation_link_token:'11111111-1111-4111-8111-111111111111'}:{broker_id:'broker'},error:null});
   q.then=(resolve:(v:unknown)=>void)=>resolve({error:null});return q;
  },storage:{from:()=>({upload:async()=>({error:null}),createSignedUrl:async()=>{journey.enabled=false;return {data:{signedUrl:'https://example.test/audio'},error:null};}})}};
  return {admin,due};

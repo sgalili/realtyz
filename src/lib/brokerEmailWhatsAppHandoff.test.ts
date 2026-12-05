@@ -15,16 +15,19 @@ beforeAll(async () => {
     CREATE TABLE platform_system_settings(id boolean,platform_mode text);
     CREATE TABLE demo_view_accounts(user_id uuid);
     CREATE TABLE user_roles(user_id uuid,role text);
-    CREATE TABLE broker_invitation_emails(broker_id uuid,message_id text,created_by uuid,is_demo boolean);
+    CREATE TABLE broker_invitation_emails(broker_id uuid,message_id text,created_by uuid,is_demo boolean,created_at timestamptz DEFAULT now(),status text DEFAULT 'sent');
     CREATE TABLE broker_outreach_journeys(broker_id uuid PRIMARY KEY,workspace_owner_id uuid,created_by uuid,enabled boolean,message_consent_at timestamptz,consent_note text,outreach_channel text,outreach_message_id text,run_started_at timestamptz,opted_out_at timestamptz,voice_status text DEFAULT 'not_requested');
     INSERT INTO platform_system_settings VALUES(true,'brokers_only');`);
   await db.exec(readFileSync('drizzle/migrations/0399_broker_email_first_whatsapp_handoff.sql', 'utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0400_preserve_broker_email_invitation_evidence.sql', 'utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0401_disambiguate_email_invitation_recovery.sql', 'utf8'));
+  await db.exec(readFileSync('drizzle/migrations/0402_preserve_permission_on_email_whatsapp_handoff.sql', 'utf8'));
 }, 30000);
 beforeEach(async () => {
   await db.exec(`SET test.role='service_role'; DELETE FROM broker_outreach_journeys; DELETE FROM broker_whatsapp_contacts; DELETE FROM admin_broker_onboarding; DELETE FROM broker_invitation_emails; DELETE FROM user_roles; DELETE FROM demo_view_accounts;
     INSERT INTO admin_broker_onboarding(user_id,created_by,email_invited_at,email_message_id) VALUES('${broker}','${sender}',now(),'accepted-email');
     INSERT INTO broker_whatsapp_contacts VALUES('${broker}','${broker}','972522854638');
-    INSERT INTO broker_invitation_emails VALUES('${broker}','accepted-email','${sender}',false);
+    INSERT INTO broker_invitation_emails(broker_id,message_id,created_by,is_demo) VALUES('${broker}','accepted-email','${sender}',false);
     INSERT INTO user_roles VALUES('${sender}','super_admin');`);
 });
 afterAll(async () => { await db.close(); });
@@ -81,4 +84,18 @@ it('does not treat a view-only demo email as onboarding consent', async () => {
 it('preserves the broker-only role boundary', async () => {
   await db.exec(`INSERT INTO user_roles VALUES('${broker}','developer')`);
   expect(await prepare()).toBeNull();
+});
+it('restores accepted email evidence cleared by restart without resetting the journey',async()=>{
+  await db.exec(`UPDATE admin_broker_onboarding SET email_message_id=NULL,email_invited_at=NULL,invitation_restart_at=now();
+    INSERT INTO broker_outreach_journeys(broker_id,workspace_owner_id,created_by,enabled,run_started_at) VALUES('${broker}','${broker}','${sender}',true,'2026-12-05T16:42:00Z');`);
+  expect(await prepare()).toMatchObject({outreach_message_id:'accepted-email',outreach_channel:'whatsapp',voice_status:'not_requested'});
+  expect((await db.query<{run:string}>('SELECT run_started_at::text AS run FROM broker_outreach_journeys')).rows[0]?.run).toContain('2026-12-05 16:42:00');
+});
+it('cannot restore a failed email as accepted invitation evidence',async()=>{
+  await db.exec("UPDATE admin_broker_onboarding SET email_message_id=NULL,email_invited_at=NULL; UPDATE broker_invitation_emails SET status='failed'");
+  expect(await prepare()).toBeNull();
+});
+it('email permission can continue on WhatsApp while keeping the same waiting checkpoint',async()=>{
+  await db.exec(`INSERT INTO broker_outreach_journeys(broker_id,workspace_owner_id,created_by,enabled,outreach_channel,outreach_message_id,voice_status,run_started_at) VALUES('${broker}','${broker}','${sender}',true,'email','accepted-email','pending','2026-12-05T16:42:00Z');`);
+  expect(await prepare()).toMatchObject({outreach_channel:'whatsapp',voice_status:'pending',outreach_message_id:'accepted-email'});
 });

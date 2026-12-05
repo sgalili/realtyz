@@ -5,20 +5,20 @@ vi.mock('@tanstack/react-start',()=>({createServerOnlyFn:(fn:unknown)=>fn,create
 vi.mock('@/integrations/supabase/auth-middleware',()=>({requireSupabaseAuth:{}}));
 vi.mock('@/integrations/supabase/client.server',()=>({get supabaseAdmin(){return state.admin;}}));
 vi.mock('./ritaVoiceOutbound.server',()=>({startRitaOutboundCall:outbound}));
-vi.mock('./brokerRitaContext.server',()=>({loadBrokerRitaContext:async()=>{state.steps.push('context');return {firstName:'דנה',gender:state.gender??'male',hasLoggedIn:false,draftCount:2,propertyContext:'',facts:''};}}));
-import { handleBrokerOutreachReply, resumeBrokerOutreach } from './brokerOutreach.functions';
+vi.mock('./brokerRitaContext.server',()=>({generateBrokerRitaScript:async()=> 'שלום דנה, כאן ריטה. החשבון שלך מוכן.',loadBrokerRitaContext:async()=>{state.steps.push('context');return {firstName:'דנה',gender:state.gender??'male',hasLoggedIn:false,draftCount:2,propertyContext:'',facts:''};}}));
+import { handleBrokerOutreachReply, handleBrokerOutreachEmailReply, resumeBrokerOutreach } from './brokerOutreach.functions';
 import { sendBrokerPostCall } from './brokerOutreach.server';
 
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.clearAllMocks();state.steps=[];state.gender=null;});
-function fixture(gender:string|null,withOpening=true,withJourney=true) {
+function fixture(gender:string|null,withOpening=true,withJourney=true,channel='whatsapp') {
   state.gender=gender;
   let restoredJourney=withJourney;
   const runStarted='2026-12-02T17:07:00Z';
-  const journey:Record<string,unknown>={broker_id:'broker',created_by:'sender',enabled:true,run_started_at:runStarted,outreach_channel:'whatsapp',outreach_message_id:'new-invitation',interested_at:new Date().toISOString(),voice_status:'pending',first_otp_login_at:null};
+  const journey:Record<string,unknown>={broker_id:'broker',created_by:'sender',enabled:true,run_started_at:runStarted,outreach_channel:channel,outreach_message_id:'new-invitation',interested_at:new Date().toISOString(),voice_status:'pending',first_otp_login_at:null};
   const events:Record<string,unknown>[]=[
     {kind:'initial_reply_accepted',created_at:'2026-12-01T17:07:00Z',detail:{message_id:'old-opening'}},
     {kind:'voice_declined',created_at:'2026-12-01T17:07:00Z'},
-    ...(withOpening?[{kind:'initial_reply_accepted',created_at:runStarted,detail:{message_id:'new-opening',inbound_message_id:'initial-positive',body:'האם תרצה שאשלח לך קישור להתחברות?'}}]:[]),
+    ...(withOpening?[{kind:'initial_reply_accepted',created_at:runStarted,detail:{message_id:'new-opening',inbound_message_id:'initial-positive',body:'האם תרצה שאשלח לך קישור להתחברות?',permission_version:2}}]:[]),
   ];
   const sends=new Map<string,Record<string,unknown>>();
   const payloads:Record<string,unknown>[]=[];const transcripts:string[]=[];
@@ -26,6 +26,7 @@ function fixture(gender:string|null,withOpening=true,withJourney=true) {
     rpc:async(name:string,input:Record<string,unknown>)=>{
       if(name==='has_role')return {data:true,error:null};
       if(name==='record_broker_outreach_reply')return {data:true,error:null};
+      if(name==='record_rita_outreach_message')return {data:'email-session',error:null};
       if(name==='claim_visitor_whatsapp_message')return {data:'claimed',error:null};
       if(name==='record_rita_whatsapp_message'){transcripts.push(String(input['_external_id']));return {data:'session',error:null};}
       if(name==='claim_rita_ordered_send'){
@@ -51,7 +52,7 @@ function fixture(gender:string|null,withOpening=true,withJourney=true) {
         if(values&&table==='broker_outreach_journeys')Object.assign(journey,values);
         if(values&&table==='rita_ordered_whatsapp_sends')Object.assign(sends.get(String(filters['flow_key'])+':'+String(filters['step']))??{},values);
         let data:unknown=null;
-        if(table==='profiles')data=single?{gender,full_name:'דנה כהן',phone:'972500000034'}:[{id:'broker'}];
+        if(table==='profiles')data=single?{gender,email:'broker@example.test',full_name:'דנה כהן',phone:'972500000034'}:[{id:'broker'}];
         if(table==='user_roles')data=[];
         if(table==='broker_whatsapp_contacts')data=single?{whatsapp_phone:'972500000034'}:[{broker_id:'broker',workspace_owner_id:'broker'}];
         if(table==='broker_outreach_journeys')data=restoredJourney?journey:null;
@@ -77,44 +78,64 @@ function fixture(gender:string|null,withOpening=true,withJourney=true) {
     if(url.includes('/with-timestamps')){state.steps.push('generate');return Response.json({audio_base64:btoa('a'.repeat(320000)),alignment:{characters:Array.from(String(body['text'])),character_end_times_seconds:[20]}});}
     payloads.push(body);
     if(body['type']==='audio'){state.steps.push('audio');return Response.json({messages:[{id:'new-voice'}]});}
-    state.steps.push('text');return Response.json({success:true,message_id:'text-'+payloads.length});
+    state.steps.push('text');return Response.json({success:true,message_id:'text-'+payloads.length,id:'text-'+payloads.length});
   }));
   return {admin:admin as never,payloads,journey,events,transcripts,reply:(id:string)=>handleBrokerOutreachReply({phone:'972500000034',messageId:id,replyTo:null,text:'כן'})};
 }
 
-it('runs preparation, voice and the personal link immediately from the first positive reply',async()=>{
-  const {reply,payloads,transcripts}=fixture('male',false);
+it('first invitation yes sends only the permission question; a second yes sends recording and link',async()=>{
+  const {reply,payloads,transcripts,events}=fixture('female',false);
   expect(await reply('initial-positive')).toEqual({handled:true});
-  expect(payloads[0]?.['image_url']).toBeTruthy();
-  expect(payloads[0]).toMatchObject({broker_id:'broker',broker_outreach_id:'new-invitation',visitor_reply_message_id:'initial-positive'});
-  expect(payloads[1]).toMatchObject({broker_id:'broker',broker_outreach_id:'new-invitation',visitor_reply_message_id:'initial-positive'});
-  expect(payloads[2]?.['message']).toContain('אני מכינה לך קישור');
+  expect(payloads).toHaveLength(1);
+  expect(events.some(e=>e['kind']==='login_link_requested')).toBe(false);
+  expect(transcripts).toEqual(['text-1']);
+  expect(state.steps).not.toContain('generate');
+  await reply('initial-positive');
+  expect(payloads).toHaveLength(1);
+  await reply('separate-confirmation');
+  expect(state.steps).toContain('audio');
   expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
-  expect(transcripts).toEqual(['text-1','text-2','text-3','new-voice','text-5']);
+  expect(transcripts).toEqual(['text-1','text-2','new-voice','text-4']);
+  await reply('separate-confirmation');
+  expect(payloads).toHaveLength(4);
   expect(outbound).not.toHaveBeenCalled();
 });
 
-it('restores a missing journey from the accepted Meta invitation and completes the saved affirmative',async()=>{
+it('restores missing official journey without manufacturing link permission',async()=>{
   const {reply,payloads,events,journey}=fixture('male',false,false);
-  expect(await reply('initial-positive')).toEqual({handled:true});
+  await reply('initial-positive');
   expect(journey['run_started_at']).toBe('2026-12-02T17:00:00Z');
   expect(events.some(event=>event['kind']==='invitation_journey_restored')).toBe(true);
-  expect(payloads[2]?.['message']).toContain('אני מכינה לך קישור');
-  expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
+  expect(events.some(event=>event['kind']==='login_link_requested')).toBe(false);
+  expect(payloads).toHaveLength(1);
 });
 
-it('resumes a stalled saved affirmative without resetting or repeating the opening',async()=>{
+it('resume waits for separate permission without repeating a saved question',async()=>{
   const {payloads,events}=fixture('male');
   const result=await resumeBrokerOutreach({data:{brokerId:'broker'},context:{userId:'admin',supabase:state.admin}} as never);
-  expect(result).toMatchObject({resumed:true,status:'accepted'});
-  expect(payloads[0]?.['message']).toContain('אני מכינה לך קישור');
-  expect(payloads[0]?.['image_url']).toBeUndefined();
-  expect(payloads.at(-1)?.['cta_url']).toBeTruthy();
-  expect(events.filter(event=>event['kind']==='initial_reply_accepted')).toHaveLength(2);
+  expect(result).toMatchObject({resumed:false,status:'consent_required'});
+  expect(payloads).toHaveLength(0);
+  expect(events.some(e=>e['kind']==='login_link_requested')).toBe(false);
 });
+
+it('upgrades an old full opening once and rejects its automatic consent',async()=>{
+  const {payloads,events}=fixture('female');
+  const opening=events.at(-1);if(opening)opening['detail']={message_id:'old-pitch',inbound_message_id:'initial-positive'};
+  events.push({kind:'login_link_requested',created_at:new Date().toISOString(),detail:{inbound_message_id:'initial-positive'}});
+  const args={data:{brokerId:'broker'},context:{userId:'admin',supabase:state.admin}} as never;
+  expect(await resumeBrokerOutreach(args)).toMatchObject({status:'consent_required'});
+  expect(await resumeBrokerOutreach(args)).toMatchObject({status:'consent_required'});
+  expect(payloads).toHaveLength(1);
+  expect(state.steps).not.toContain('generate');
+});
+
+function consent(events:Record<string,unknown>[]) {
+  events.push({kind:'login_link_requested',created_at:new Date().toISOString(),detail:{inbound_message_id:'separate-confirmation',text:'כן',explicit_confirmation:true,question_message_id:'new-opening'}});
+}
 
 it('retries a confirmed unsent preparation with broker-scoped official authorization',async()=>{
   const {payloads,events}=fixture('male');
+  consent(events);
   events.push({id:'failure-1',kind:'login_link_preparation_failed',created_at:new Date().toISOString(),detail:{reason:'send_skipped:admin_onboarding_silent'}});
   const result=await resumeBrokerOutreach({data:{brokerId:'broker'},context:{userId:'admin',supabase:state.admin}} as never);
   expect(result).toMatchObject({resumed:true,status:'accepted'});
@@ -126,7 +147,7 @@ it('resumes only the missing link after the voice was already accepted',async()=
   const {payloads,journey,events}=fixture('female');
   journey['voice_status']='accepted';journey['voice_message_id']='existing-voice';
   events.push(
-    {kind:'login_link_requested',created_at:new Date().toISOString(),detail:{}},
+    {kind:'login_link_requested',created_at:new Date().toISOString(),detail:{inbound_message_id:'separate-confirmation',text:'כן',explicit_confirmation:true,question_message_id:'new-opening'}},
     {kind:'login_link_preparation_sent',created_at:new Date().toISOString(),detail:{message_id:'existing-preparation'}},
     {kind:'voice_accepted',created_at:new Date().toISOString(),detail:{message_id:'existing-voice'}},
   );
@@ -140,7 +161,7 @@ it('resumes only the missing link after the voice was already accepted',async()=
 it('retries only the missing voice when the login link was already sent',async()=>{
   const {payloads,events,transcripts}=fixture('male');
   events.push(
-    {kind:'login_link_requested',created_at:new Date().toISOString(),detail:{}},
+    {kind:'login_link_requested',created_at:new Date().toISOString(),detail:{inbound_message_id:'separate-confirmation',text:'כן',explicit_confirmation:true,question_message_id:'new-opening'}},
     {kind:'login_link_preparation_sent',created_at:new Date().toISOString(),detail:{message_id:'existing-preparation'}},
     {kind:'login_link_accepted',created_at:new Date().toISOString(),detail:{message_id:'existing-link',voice_failed:true}},
   );
@@ -155,7 +176,7 @@ it.each(['male','female',null])('sends link preparation, audio and then the link
   const {reply,payloads,admin,transcripts}=fixture(gender);
   expect(await reply('recording-consent')).toEqual({handled:true});
   expect(state.steps.slice(0,5)).toEqual(['text','context','generate','upload','audio']);
-  expect(payloads[0]?.['message']).toBe(gender==='female'?'מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אלייך בעוד רגע.':'מעולה! אני מכינה לך קישור לאזור האישי שלך, הוא יגיע אליך בעוד רגע.');
+  expect(payloads[0]?.['message']).toBe(gender==='female'?'מעולה, קיבלתי את האישור שלך. אני מכינה את הקישור לאזור האישי שלך.':'מעולה, קיבלתי את האישור שלך. אני מכינה את הקישור לאזור האישי שלך.');
   expect(String(payloads[0]?.['message'])).not.toMatch(/מוקלט|הקלטה|קולית/);
   expect(payloads.at(-1)?.['message']).toContain('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
   expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
@@ -179,4 +200,21 @@ it('never sends a previous-run post-call message into the restarted journey',asy
   const {admin,payloads}=fixture('female');
   expect(await sendBrokerPostCall(admin,{workspace_owner_id:'broker',lead_phone:'972500000034',conversation_id:'old-call',created_at:'2026-12-01T17:07:00Z',dynamic_variables:{}})).toBe(false);
   expect(payloads).toHaveLength(0);
+});
+it('actual email replies require a separately confirmed permission question too',async()=>{
+  const {events,payloads}=fixture('female',false,true,'email');
+  const emailReply=(messageId:string)=>handleBrokerOutreachEmailReply({email:'broker@example.test',messageId,text:'כן'});
+  await emailReply('email-interest');
+  expect(events.some(e=>e['kind']==='permission_question_sent')).toBe(true);
+  expect(events.some(e=>e['kind']==='login_link_requested')).toBe(false);
+  expect(payloads).toHaveLength(1);
+  await emailReply('email-interest');
+  expect(payloads).toHaveLength(1);
+  vi.stubEnv('LOVABLE_API_KEY','test');vi.stubEnv('RESEND_API_KEY','test');
+  await emailReply('email-confirmation');
+  expect(events.some(e=>e['kind']==='login_link_requested')).toBe(true);
+  expect(events.some(e=>e['kind']==='voice_accepted')).toBe(true);
+  expect(events.some(e=>e['kind']==='login_link_accepted')).toBe(true);
+  expect(payloads.at(-1)?.['attachments']).toBeTruthy();
+  expect(String(payloads.at(-1)?.['text'])).toContain('https://toraff.co.il');
 });

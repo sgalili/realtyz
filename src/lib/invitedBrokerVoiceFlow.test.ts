@@ -13,13 +13,14 @@ function client(profilePhone='972500000034', decisionKind:string|null='login_lin
   const journey={broker_id:'broker',enabled:true,interested_at:new Date().toISOString(),opted_out_at:null,voice_status:'pending',outreach_channel:'whatsapp',outreach_message_id:'invitation',run_started_at:'2026-12-03T00:00:00Z',created_by:'sender',voice_message_id:null as string|null,first_otp_login_at:null as string|null,call_due_at:new Date().toISOString(),call_status:'scheduling'};
   const updates:Record<string,unknown>[]=[];const events:Record<string,unknown>[]=[];let initialEvent:Record<string,unknown>|null=null;
   const admin={rpc:vi.fn(async(name:string)=>({data:name==='claim_rita_ordered_send'?{claimed:true}:name==='get_public_platform_settings'?[{platform_mode:'brokers_only'}]:name==='claim_visitor_whatsapp_message'?'claimed':name==='claim_rita_broker_demo'?{...journey,call_phone:'972500000034'}:true,error:null})),from:(table:string)=>{
-    const q:Record<string,unknown>={};let selected='';
+    const q:Record<string,unknown>={};let selected='';let kinds:unknown;
     for(const method of ['select','eq','is','order','limit','lt','in','gte'])q[method]=()=>q;
     q['select']=(value:string)=>{selected=value;return q;};
+    q['in']=(column:string,value:unknown)=>{if(column==='kind')kinds=value;return q;};
     q['update']=(v:Record<string,unknown>)=>{updates.push(v);if(table==='broker_outreach_journeys')Object.assign(journey,v);return q;};
     q['insert']=async(v:Record<string,unknown>)=>{if(table==='broker_outreach_events'){events.push(v);if(v['kind']==='initial_reply_accepted')initialEvent=v;}return {error:null};};
     q['single']=async()=>({data:table==='profiles'?{full_name:'דנה כהן',gender:'female',email:null,phone:profilePhone}:table==='broker_whatsapp_contacts'?{whatsapp_phone:'972500000034'}:journey,error:null});
-    q['maybeSingle']=async()=>({data:table==='admin_broker_onboarding'?{invitation_link_token:'11111111-1111-4111-8111-111111111111'}:table==='broker_outreach_events'?(selected==='kind'?(decisionKind?{kind:decisionKind}:null):initialEvent):journey,error:null});
+    q['maybeSingle']=async()=>({data:table==='admin_broker_onboarding'?{invitation_link_token:'11111111-1111-4111-8111-111111111111'}:table==='broker_outreach_events'?(selected==='kind,detail'?(Array.isArray(kinds)&&kinds.includes('initial_reply_accepted')?initialEvent??{kind:'initial_reply_accepted',detail:{message_id:'question',inbound_message_id:'first-yes',permission_version:2}}:decisionKind?{kind:decisionKind,detail:{inbound_message_id:'confirmed-yes',text:'כן',explicit_confirmation:true,question_message_id:(initialEvent?.['detail'] as Record<string,unknown>|undefined)?.['message_id']??'question'}}:null):initialEvent):journey,error:null});
     q['then']=(resolve:(v:unknown)=>void)=>resolve({data:table==='wa_providers'?[{config:{display_phone_number:'972537983832',phone_number_id:'official',access_token:'test',api_version:'v25.0'}}]:null,error:null});
     return q;
   },storage:{from:()=>({download:async()=>({data:new Blob([new Uint8Array(2048)],{type:'audio/mpeg'}),error:null}),upload:async()=>({error:null}),createSignedUrl:async()=>({data:{signedUrl:'https://storage.example/storage/v1/object/sign/ivr-audio/sender/test.mp3'},error:null})})}};
@@ -43,10 +44,8 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     }));
     const {admin,journey,updates}=client('972500000099');
     await sendBrokerVoice(admin as never,'broker',{phone:'972500000034',messageId:'inbound-id',text:'שלום'});
-    expect(steps).toEqual(['image','text']);
-    expect(written[0]?.['image_url']).toBe('https://toraff.co.il/og-brokers.png?v=20261130');
-    expect(written[0]).not.toHaveProperty('caption');
-    const actualText=String(written[1]?.['message']);
+    expect(steps).toEqual(['text']);
+    const actualText=String(written[0]?.['message']);
     const shortLink='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
     expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,true));
     expect(actualText).not.toContain(shortLink);
@@ -54,7 +53,7 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     expect(actualText).toContain(gender==='female'?'האם תרצי שאשלח לך קישור להתחברות?':'האם תרצה שאשלח לך קישור להתחברות?');
     expect(actualText).not.toContain('מיד מצרפת');
     await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toEqual(['image','text','generate','audio','text']);
+    expect(steps).toEqual(['text','generate','audio','text']);
     expect(speech['text']).toBe(brokerVoiceIntro('דנה',gender,2,context.propertyContext,true,context.hasLoggedIn,true));
     expect(String(speech['text'])).toContain(gender==='female'?'האם תרצי שאתקשר אלייך לשיחת טלפון להדגמה?':'האם תרצה שאתקשר אליך לשיחת טלפון להדגמה?');
     expect(written.at(-1)?.['message']).toContain(shortLink);
@@ -83,14 +82,14 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     }));
     const {admin,journey,updates}=client();
     await sendBrokerVoice(admin as never,'broker',{phone:'972500000034',messageId:'inbound-id',text:'אשמח לשמוע'});
-    expect(steps).toEqual(['send_image','send_text']);
+    expect(steps).toEqual(['send_text']);
     await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toEqual(['send_image','send_text','generate_voice','send_voice','send_text']);
+    expect(steps).toEqual(['send_text','generate_voice','send_voice','send_text']);
     expect(journey.voice_status).toBe('accepted');expect(journey.voice_message_id).toBe('voice-id');
     expect(updates).toContainEqual({reply:expect.not.stringContaining('מיד מצרפת'),state:'sent'});
     expect(updates).toContainEqual({reply:expect.not.stringContaining('https://'),state:'sent'});
     await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toHaveLength(5);
+    expect(steps).toHaveLength(4);
     expect(acceptsInvitedBrokerCall('כן',true)).toBe(true);
     outbound.mockResolvedValue({conversation_id:'demo-id'});
     expect(await dispatchBrokerDemo(admin as never,'broker')).toEqual({dispatched:true});
@@ -109,7 +108,8 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
   it('uses the same short CTA for the one-time follow-up',async()=>{
     vi.stubEnv('SUPABASE_URL','https://storage.example');vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','test');
     const link='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
-    const admin={rpc:vi.fn(async(name:string)=>({data:name==='claim_import_invitation_followup'?{phone:'972500000034',full_name:'דנה',gender:'female',created_by:'sender',invitation_link_token:'11111111-1111-4111-8111-111111111111'}:true,error:null}))};
+    const {admin}=client();
+    admin.rpc=vi.fn(async(name:string)=>({data:name==='claim_import_invitation_followup'?{phone:'972500000034',full_name:'דנה',gender:'female',created_by:'sender',invitation_link_token:'11111111-1111-4111-8111-111111111111'}:true,error:null})) as typeof admin.rpc;
     let sent:Record<string,unknown>={};
     vi.stubGlobal('fetch',vi.fn(async(_url:string,init?:RequestInit)=>{sent=JSON.parse(String(init?.body)) as Record<string,unknown>;return Response.json({success:true,message_id:'followup-id'});}));
     expect(await sendBrokerFollowup(admin as never,'broker')).toEqual({handled:true,sent:true,message_id:'followup-id'});
@@ -140,5 +140,12 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     const {admin,journey}=client();
     await expect(sendBrokerVoice(admin as never,'broker',{phone:'972500000099',messageId:'inbound-id',text:'כן'})).rejects.toThrow('מספר התשובה');
     expect(fetch).not.toHaveBeenCalled();expect(journey.voice_status).toBe('pending');
+  });
+  it('an old queued reminder cannot send a login link without separate permission',async()=>{
+    const {admin}=client('972500000034',null);
+    const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+    expect(await sendBrokerFollowup(admin as never,'broker')).toMatchObject({sent:false,status:'consent_required'});
+    expect(fetch).not.toHaveBeenCalled();
+    expect(admin.rpc).not.toHaveBeenCalledWith('claim_import_invitation_followup',expect.anything());
   });
 });
