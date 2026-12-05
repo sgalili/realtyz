@@ -1,0 +1,7 @@
+CREATE FUNCTION public.enqueue_personal_wa_campaign_named(_owner uuid,_instance text,_batch uuid,_kind text,_targets jsonb,_message text,_ack boolean,_media jsonb,_name text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE result jsonb; BEGIN
+IF auth.role() IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'forbidden'; END IF;
+IF length(coalesce(_name,''))>100 THEN RAISE EXCEPTION 'invalid_campaign_name'; END IF;
+result:=public.enqueue_personal_wa_campaign_media(_owner,_instance,_batch,_kind,_targets,_message,_ack,_media);
+IF NOT coalesce((result->>'duplicate')::boolean,false) THEN UPDATE public.campaign_activity_queue SET payload=payload||jsonb_build_object('campaign_name',coalesce(nullif(trim(_name),''),left(split_part(_message,E'\n',1),100))) WHERE workspace_owner_id=_owner AND wa_instance_id=_instance AND payload->>'wa_batch'=_batch::text; END IF;
+RETURN result; END $$;
+REVOKE ALL ON FUNCTION public.enqueue_personal_wa_campaign_named(uuid,text,uuid,text,jsonb,text,boolean,jsonb,text) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.enqueue_personal_wa_campaign_named(uuid,text,uuid,text,jsonb,text,boolean,jsonb,text) TO service_role;

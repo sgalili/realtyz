@@ -9537,6 +9537,34 @@ export type Database = {
           },
         ]
       }
+      personal_whatsapp_campaign_drafts: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          name: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          name?: string
+          user_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_whatsapp_campaign_limits: {
         Row: {
           attempts: number
@@ -9635,6 +9663,7 @@ export type Database = {
       }
       personal_whatsapp_trials: {
         Row: {
+          activated_at: string | null
           admin_notified_at: string | null
           admin_notify_attempt_at: string | null
           admin_notify_error: string | null
@@ -9654,6 +9683,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          activated_at?: string | null
           admin_notified_at?: string | null
           admin_notify_attempt_at?: string | null
           admin_notify_error?: string | null
@@ -9672,6 +9702,7 @@ export type Database = {
           workspace_owner_id: string
         }
         Update: {
+          activated_at?: string | null
           admin_notified_at?: string | null
           admin_notify_attempt_at?: string | null
           admin_notify_error?: string | null
@@ -13417,6 +13448,7 @@ export type Database = {
       claim_personal_wa_trial_cleanup: {
         Args: Record<PropertyKey, never>
         Returns: {
+          activated_at: string | null
           admin_notified_at: string | null
           admin_notify_attempt_at: string | null
           admin_notify_error: string | null
@@ -13846,6 +13878,33 @@ export type Database = {
           _instance: string
           _kind: string
           _message: string
+          _owner: string
+          _targets: Json
+        }
+        Returns: Json
+      }
+      enqueue_personal_wa_campaign_media: {
+        Args: {
+          _ack: boolean
+          _batch: string
+          _instance: string
+          _kind: string
+          _media: Json
+          _message: string
+          _owner: string
+          _targets: Json
+        }
+        Returns: Json
+      }
+      enqueue_personal_wa_campaign_named: {
+        Args: {
+          _ack: boolean
+          _batch: string
+          _instance: string
+          _kind: string
+          _media: Json
+          _message: string
+          _name: string
           _owner: string
           _targets: Json
         }

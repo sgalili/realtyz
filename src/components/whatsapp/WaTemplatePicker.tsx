@@ -8,6 +8,7 @@ import { useMetaWaTemplates, renderTemplateBody, templateVariableKeys, type Meta
 import { templateParamDefault, propertyTemplateParam } from '@/lib/waTemplatePersonalization';
 import type { CampaignMessageProperty } from '@/lib/campaignMessageProperty';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { BrokerTemplateCreator } from './BrokerTemplateCreator';
 
 export type WaTemplateSelection = {
   name: string;
@@ -66,6 +67,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   useEffect(() => {
     if ((!value || !selected) && templates && templates.length > 0) {
       const t = templates[0];
+      if (!t) return;
       const keys = templateVariableKeys(t.body_text);
       onChange({ name: t.name, language: t.language, body_params: keys.map(templateParamDefault) });
     }
@@ -85,8 +87,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       <Alert className="bg-muted border-border">
         <AlertTriangle className="h-4 w-4 text-muted-foreground" />
         <AlertDescription className="text-foreground text-sm">
-          לא נמצאו תבניות מאושרות ב-Meta. יש ליצור ולאשר תבנית הודעה ב-WhatsApp Manager לפני פתיחת שיחה יזומה
-          או שיגור המוני.
+          לא נמצאו תבניות מאושרות ב-Meta. שליחה יזומה תיפתח לאחר אישור תבנית.
+          {campaignOnly && <BrokerTemplateCreator />}
         </AlertDescription>
       </Alert>
     );
@@ -99,6 +101,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
           value={value ? `${value.name}|${value.language}` : undefined}
           onValueChange={(v) => {
             const [name, language] = v.split('|');
+            if (!name || !language) return;
             const t = templates.find((x) => x.name === name && x.language === language);
             const keys = templateVariableKeys(t?.body_text ?? '');
             onChange({ name, language, body_params: keys.map(templateParamDefault) });
@@ -142,6 +145,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
           {preview}
         </div>
       )}
+      {campaignOnly && <BrokerTemplateCreator />}
     </div>
   );
 };

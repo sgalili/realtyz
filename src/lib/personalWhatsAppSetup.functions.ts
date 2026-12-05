@@ -13,7 +13,7 @@ export const getPersonalWaSetup = createServerFn({ method: 'POST' }).middleware(
   return readPersonalWaSetup(supabaseAdmin, context.userId, data.workspace);
 });
 
-export const beginPersonalWaLink = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone, method: z.enum(['code', 'qr']) }).parse(input)).handler(async ({ data, context }) => {
+export const beginPersonalWaLink = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone, method: z.literal('code') }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa } = await import('./personalWhatsAppCampaign.server');
   await authorizePersonalWa(context.supabase, context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');

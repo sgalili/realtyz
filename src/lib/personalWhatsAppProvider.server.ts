@@ -38,13 +38,15 @@ export async function personalGreenContacts(connection: PersonalGreenConnection,
   return contacts.map(record).filter(contact => /^972\d{8,9}@c\.us$/.test(String(contact['id'] ?? '')))
     .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']).slice(0, 200) })).slice(0, 2000);
 }
-export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status' | 'contact', target: string, message: string, request: typeof fetch = fetch) {
+export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status' | 'contact', target: string, message: string, request: typeof fetch = fetch, media?: { urlFile: string; fileName: string }) {
   await checkPersonalGreen(connection, request);
   if (kind === 'group') {
     const groups = await personalGreenGroups(connection, request);
     if (!groups.some(group => group.id === target)) throw new PersonalGreenError('group_no_longer_available');
   }
-  const result = record(await personalGreenRequest(connection, kind === 'status' ? 'sendTextStatus' : 'sendMessage', kind === 'status' ? { message, participants: [] } : { chatId: target, message, linkPreview: false }, request));
+  const method = media ? kind === 'status' ? 'sendMediaStatus' : 'sendFileByUrl' : kind === 'status' ? 'sendTextStatus' : 'sendMessage';
+  const body = media ? kind === 'status' ? { ...media, caption: message, participants: [] } : { ...media, chatId: target, caption: message } : kind === 'status' ? { message, participants: [] } : { chatId: target, message, linkPreview: false };
+  const result = record(await personalGreenRequest(connection, method, body, request));
   if (typeof result['idMessage'] !== 'string' || !result['idMessage']) throw new PersonalGreenError('uncertain_delivery_review');
   return result['idMessage'];
 }

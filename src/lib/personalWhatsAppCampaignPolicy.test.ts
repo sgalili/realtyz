@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { personalWaCampaignInput, personalWaContactId, PERSONAL_WA_LIMITS, personalWaGap, personalWaNextTime } from './personalWhatsAppCampaignPolicy';
 const base = { workspace: '00000000-0000-4000-8000-000000000001', batch: '00000000-0000-4000-8000-000000000002', kind: 'group' as const, targets: [{ id: '120363001@g.us', name: 'קבוצה' }], message: 'נכס חדש', acknowledged: true };
 describe('personal WhatsApp launch safeguards', () => {
+  it('rejects an attachment owned by another account', () => {
+    const media = { path: '00000000-0000-4000-8000-000000000009/00000000-0000-4000-8000-000000000003.pdf', name: 'נכס.pdf', mime: 'application/pdf', size: 100 };
+    expect(personalWaCampaignInput.safeParse({ ...base, media }).success).toBe(false);
+    expect(personalWaCampaignInput.safeParse({ ...base, media: { ...media, path: `${base.workspace}/00000000-0000-4000-8000-000000000003.pdf` } }).success).toBe(true);
+  });
   it('requires explicit acknowledgement on each launch', () => { expect(personalWaCampaignInput.safeParse({ ...base, acknowledged: false }).success).toBe(false); expect(personalWaCampaignInput.safeParse(base).success).toBe(true); });
   it('caps each launch at ten group targets', () => { expect(personalWaCampaignInput.safeParse({ ...base, targets: Array.from({ length: 11 }, (_, i) => ({ id: `${12000 + i}@g.us`, name: 'קבוצה' })) }).success).toBe(false); });
   it('does not route a private phone as a group', () => { expect(personalWaCampaignInput.safeParse({ ...base, targets: [{ id: '972501111111@c.us', name: 'פרטי' }] }).success).toBe(false); });

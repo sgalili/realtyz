@@ -2829,6 +2829,41 @@
       "when": 1796504066636,
       "tag": "0403_broker_login_sequence_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 404,
+      "version": "7",
+      "when": 1796508535781,
+      "tag": "0404_personal_whatsapp_verified_activation_clock",
+      "breakpoints": true
+    },
+    {
+      "idx": 405,
+      "version": "7",
+      "when": 1796508642896,
+      "tag": "0405_personal_whatsapp_campaign_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 406,
+      "version": "7",
+      "when": 1796508722260,
+      "tag": "0406_personal_whatsapp_owned_media_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1796509099718,
+      "tag": "0407_personal_whatsapp_pending_provision_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 408,
+      "version": "7",
+      "when": 1796509340584,
+      "tag": "0408_personal_whatsapp_campaign_names",
+      "breakpoints": true
     }
   ]
 }

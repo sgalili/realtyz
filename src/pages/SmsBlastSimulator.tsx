@@ -1,3 +1,5 @@
+import { campaignNameFromContent, emptyWhatsAppActions } from '@/lib/whatsappCampaignOptions';
+import { WhatsAppRitaActions } from '@/components/campaigns/WhatsAppRitaActions';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { CampaignMessagePropertyPicker } from '@/components/campaigns/CampaignMessagePropertyPicker';
 import { campaignMessagePropertyLabel, sameCampaignMessageContext, type CampaignMessageProperty } from '@/lib/campaignMessageProperty';
@@ -380,6 +382,9 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [waTemplate, setWaTemplate] = useState<WaTemplateSelection | null>(null);
   const [messageBody, setMessageBody] = useState('');
   const [waTemplateBody, setWaTemplateBody] = useState('');
+  const [waActions, setWaActions] = useState({ ...emptyWhatsAppActions });
+  const [waSummary, setWaSummary] = useState<{ accepted: number; failed: number; pending: number } | null>(null);
+  useEffect(() => { if (dedicatedChannel === 'whatsapp') setBlastName(campaignNameFromContent(waTemplateBody)); }, [dedicatedChannel, waTemplateBody]);
   // Per-channel message overrides — when set, overrides the master messageBody for that channel
   const [channelMessages, setChannelMessages] = useState<Partial<Record<ChannelId, string>>>({});
   const getChannelText = useCallback((channel: ChannelId) => channelMessages[channel] ?? messageBody, [channelMessages, messageBody]);
@@ -842,6 +847,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       toast.error('יש לבחור שולח מחובר לפני שיגור');
       return;
     }
+    if (dedicatedChannel === 'whatsapp' && (waActions.call || waActions.chat || waActions.ivr)) { toast.error('פעולות ריטה עדיין אינן מחוברות לשליחה'); return; }
     const parsed = BroadcastSchema.safeParse({ blastName, messageBody: sendMessageBody.slice(0, 1000), totalRecipients, selectedChannels });
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? 'נא לבדוק את פרטי הקמפיין');
@@ -1107,6 +1113,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
         toast.warning('אף הודעה לא נשלחה - חסרים נתוני התחברות לספק');
       }
 
+      if (dedicatedChannel === 'whatsapp') setWaSummary({ accepted: totalSucceeded, failed: totalFailed, pending: Math.max(0, queuedCount - totalDispatched) });
       setProgress(100);
       setPhase('done');
     } catch (err: any) {
@@ -1114,7 +1121,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       toast.error('שגיאה בשיגור: ' + (err?.message ?? 'שגיאה לא ידועה'));
       setPhase('compose');
     }
-  }, [blastName, messageBody, waTemplateBody, sendMessageBody, totalRecipients, selectedChannels, blockDemoAction, dripEnabled, dailyLimit, fireConfetti, estimatedCredits, user, isDemoMode, emailSendRate, preferResend, resendReady, trial.isTrialExpired, waTemplate, connectedChannels.whatsapp, recipientSource, pastedNumbers, dedicatedChannel, emailSenderChosen, connectionsLoaded, aliasLoaded, emailAlias, emailAccountInfo.count]);
+  }, [blastName, messageBody, waTemplateBody, sendMessageBody, totalRecipients, selectedChannels, blockDemoAction, dripEnabled, dailyLimit, fireConfetti, estimatedCredits, user, isDemoMode, emailSendRate, preferResend, resendReady, trial.isTrialExpired, waTemplate, connectedChannels.whatsapp, recipientSource, pastedNumbers, dedicatedChannel, emailSenderChosen, connectionsLoaded, aliasLoaded, emailAlias, emailAccountInfo.count, waActions]);
 
 
   useEffect(() => () => cancelAnimationFrame(animRef.current), []);
@@ -1509,15 +1516,13 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         if (mode === 'file') listFileInputRef.current?.click();
                       }}
                     >
-                      <SelectTrigger className="mb-3 text-[17px] font-bold" dir="rtl"><SelectValue placeholder={dedicatedChannel === 'sms' ? 'למי שולחים SMS?' : dedicatedChannel === 'email' ? 'למי שולחים מייל?' : 'למי שולחים ווטסאפ?'} /></SelectTrigger>
+                      <SelectTrigger className="mb-3 text-[17px] font-bold" dir="rtl"><SelectValue placeholder={dedicatedChannel === 'sms' ? 'למי שולחים SMS?' : dedicatedChannel === 'email' ? 'למי שולחים מייל?' : 'למי שולחים וואטסאפ?'} /></SelectTrigger>
                       <SelectContent dir="rtl" className="text-[17px] [&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold">
                         <SelectItem value="contacts"><span className="inline-flex items-center gap-2"><Users className="h-3.5 w-3.5" />בחירה מהמערכת</span></SelectItem>
                         <SelectItem value="file"><span className="inline-flex items-center gap-2"><FileSpreadsheet className="h-3.5 w-3.5" />העלאת רשימה</span></SelectItem>
                         <SelectItem value="paste"><span className="inline-flex items-center gap-2"><FileText className="h-3.5 w-3.5" />הדבקת מספרים</span></SelectItem>
                       </SelectContent>
                     </Select>
-                    <CampaignMessagePropertyPicker value={messageProperty} onChange={selectMessageProperty} />
-                    {messageProperty && dedicatedChannel !== 'whatsapp' && <Button type="button" variant="outline" className="mt-3 w-full gap-2" disabled={generatingMessage} onClick={() => void generatePropertyMessage()}><Sparkles className="h-4 w-4" />{generatingMessage ? 'יוצר הודעה…' : 'צור הודעה לנכס שנבחר'}</Button>}
                     {recipientMode === 'paste' && (
                       <div className="mb-3 space-y-2">
                         <Textarea
@@ -1547,6 +1552,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         </Button>
                       </div>
                     )}
+                    <CampaignMessagePropertyPicker value={messageProperty} onChange={selectMessageProperty} />
+                    {messageProperty && dedicatedChannel !== 'whatsapp' && <Button type="button" variant="outline" className="mt-3 w-full gap-2" disabled={generatingMessage} onClick={() => void generatePropertyMessage()}><Sparkles className="h-4 w-4" />{generatingMessage ? 'יוצר הודעה…' : 'צור הודעה לנכס שנבחר'}</Button>}
                     {totalRecipients > 0 && (listFileName || recipientSource) && (
                       <div className="mt-2 rounded-md border border-border/60 bg-muted/30 px-3 py-3 text-center" dir="rtl">
                         <div className="text-2xl font-bold text-primary tabular-nums">
@@ -1573,7 +1580,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
             <Card>
               <CardContent className="space-y-4 pt-6">
                 <div className="space-y-2">
-                  <Input value={blastName} onChange={(event) => setBlastName(event.target.value)} placeholder="שם הקמפיין" maxLength={100} />
+                  {dedicatedChannel !== 'whatsapp' && <Input value={blastName} onChange={(event) => setBlastName(event.target.value)} placeholder="שם הקמפיין" maxLength={100} />}
                 </div>
 
                 {selectedChannels.includes('whatsapp') && (
@@ -1793,7 +1800,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   </Card>
                 )}
 
-                <DeliverySettings enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />
+                {dedicatedChannel === 'whatsapp' && <WhatsAppRitaActions value={waActions} onChange={setWaActions} />}
+                <DeliverySettings defaultCollapsed={dedicatedChannel === 'whatsapp'} enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />
 
                 {((bar: React.ReactNode) => bar)(<div className="flex flex-col gap-3 rounded-md border border-primary/15 bg-card p-3" dir="rtl">
                   <div className="space-y-1.5 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5 text-sm">
@@ -1815,10 +1823,10 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                     {(() => {
                       const hasConnectedSelected = selectedChannels.some((c) => connectedChannels[c]);
                       const trialBlocked = false;
-                      const disabled = !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
+                      const disabled = (dedicatedChannel === 'whatsapp' && (waActions.call || waActions.chat || waActions.ivr)) || !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          <Button size="lg" className={`h-auto whitespace-normal px-6 py-2.5 text-center text-base ${dedicatedChannel === 'whatsapp' ? 'bg-whatsapp-accent text-primary-foreground hover:bg-whatsapp-accent/90' : 'bg-primary text-primary-foreground hover:bg-primary-glow'}`} onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          <Button size="lg" className={`h-auto whitespace-normal px-6 py-2.5 text-center text-base ${dedicatedChannel === 'whatsapp' ? 'personal-wa-source-button text-foreground hover:text-foreground' : 'bg-primary text-primary-foreground hover:bg-primary-glow'}`} onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
                           </Button>
@@ -1847,6 +1855,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
         </div>
       )}
 
+      <Dialog open={waSummary !== null} onOpenChange={open => { if (!open) setWaSummary(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>סיכום שליחה רשמית</DialogTitle><DialogDescription>תבנית Meta · הודעה חד־כיוונית</DialogDescription></DialogHeader><p>{waSummary?.accepted ?? 0} הודעות התקבלו אצל הספק · {waSummary?.failed ?? 0} נכשלו · {waSummary?.pending ?? 0} עדיין בתור</p><p className="leading-relaxed">ריטה לא תתחיל שיחה או שיחת טלפון אוטומטית ולא נשלחת הקלטה. אישור הספק אינו אישור מסירה לנמען; מצב המסירה מתעדכן לפי הודעות Meta.</p><DialogFooter><Button variant="outline" onClick={() => setWaSummary(null)}>סגירה</Button></DialogFooter></DialogContent></Dialog>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent dir="rtl">
           <div className="space-y-2">{broadcastCost.rows.map((row) => <div key={row.channel} className="flex items-center justify-between gap-2 text-xs"><span className="inline-flex items-center gap-2"><CampaignServiceIcon channel={row.channel} />{row.label}</span><span>{formatCampaignCredits(row.subtotal)}</span></div>)}</div>

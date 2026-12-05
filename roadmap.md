@@ -1,5 +1,13 @@
 # Roadmap
 
+## WhatsApp campaign overhaul December 6
+- [x] Two official/personal glass tabs; inline recipients/property/owned drafts, Meta template creation starters, personal owned attachments and persisted campaign names. Official campaign names derive from the content's first line.
+- [x] Code-only pairing; the protected exact-instance/phone activation starts 72 hours once, pending preparation consumes no trial time, limits stay locked and monthly pricing stays out of pre-activation.
+- [x] Independent Rita selections and accurate one-way post-send summaries; selected unimplemented follow-ups explicitly block sending rather than pretending to execute.
+- [ ] Rita campaign call/chat/IVR execution is not implemented; the existing personal receiver drops message traffic and there is no campaign-specific consent/recording dispatcher. This overhaul is partial, not an end-to-end automation completion.
+- [x] 55 focused tests passed; real signed-in mobile/desktop checks verified identity, code-only setup, no pre-activation price, paste deduplication, locked fields, two selected actions and no page errors. Preview build clean.
+- [ ] Live phone pairing, attachment delivery, template submission/approval and post-send provider results remain unverified; no real recipient campaign, new Meta template or paid subscription was created.
+
 ## Personal WhatsApp trial, Rita handoff and campaign identity December 5
 - [x] Removed routine retry/subscription controls and outdated trial copy; payment appears only after trial start with remaining-time guidance.
 - [x] Replaced the preparing dead end with an official Rita WhatsApp deep link and deterministic concise benefits/safe-use guidance.

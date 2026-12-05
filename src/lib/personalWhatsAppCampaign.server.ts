@@ -4,6 +4,7 @@ import type { Database, Json } from '@/integrations/supabase/types';
 import type { PersonalWaCampaignInput } from './personalWhatsAppCampaignPolicy';
 import { personalWaNextTime } from './personalWhatsAppCampaignPolicy';
 import { checkPersonalGreen, personalGreenGroups, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
+import { waMediaSchema, type WaCampaignMedia } from './whatsappCampaignOptions';
 
 type Client = SupabaseClient<Database>;
 export async function authorizePersonalWa(client: Client, userId: string, workspace: string) {
@@ -35,7 +36,8 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
     const groups = await personalGreenGroups(connection);
     if (input.targets.some(target => !groups.some(group => group.id === target.id))) throw new Error('בחרו רק קבוצות שמופיעות בחיבור האישי שלך');
   }
-  const { data, error } = await admin.rpc('enqueue_personal_wa_campaign', { _owner: input.workspace, _instance: connection.instance, _batch: input.batch, _kind: input.kind, _targets: input.targets, _message: input.message, _ack: input.acknowledged });
+  if (input.media) await signedPersonalMedia(admin, input.workspace, input.media);
+  const { data, error } = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: input.batch, _kind: input.kind, _targets: input.targets, _message: input.message, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
   if (error) throw new Error('לא ניתן להוסיף לתור: בדקו את החיבור, ההשהיה והמכסה (עד 10 יעדים בקמפיין ועד 20 בתור)');
   return data;
 }
@@ -57,11 +59,25 @@ export async function dispatchPersonalCampaigns(admin: Client) {
       if (connection.instance !== instance) throw new Error('connection_changed');
       const kind = payload['wa_kind']; const message = payload['body'];
       if ((kind !== 'group' && kind !== 'status' && kind !== 'contact') || typeof message !== 'string' || typeof job['target_ref'] !== 'string') throw new Error('invalid_campaign');
-      providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], message);
+      const media = payload['media'] ? waMediaSchema.parse(payload['media']) : undefined;
+      const signed = media ? await signedPersonalMedia(admin, job['workspace_owner_id'], media) : undefined;
+      providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], message, fetch, signed);
     } catch (error) { failure = error instanceof Error ? error.message : 'uncertain_delivery_review'; }
     const { error: finishError } = await admin.rpc('finish_personal_wa_job', { _job: job['id'], _claim: job['claimed_by'], _provider_id: providerId, _error: failure });
     if (finishError) throw new Error('Delivery outcome could not be recorded');
     processed++;
   }
   return { processed };
+}
+
+async function signedPersonalMedia(admin: Client, owner: string, media: WaCampaignMedia) {
+  if (!media.path.startsWith(`${owner}/`)) throw new Error('invalid_owned_media');
+  const [folder, name] = media.path.split('/');
+  if (!folder || !name) throw new Error('invalid_owned_media');
+  const { data: files, error } = await admin.storage.from('personal-wa-media').list(folder, { search: name, limit: 2 });
+  const file = files?.find(row => row.name === name);
+  if (error || !file || Number(file.metadata?.['size']) !== media.size || file.metadata?.['mimetype'] !== media.mime) throw new Error('attachment_missing_or_changed');
+  const { data, error: signError } = await admin.storage.from('personal-wa-media').createSignedUrl(media.path, 900);
+  if (signError || !data?.signedUrl) throw new Error('attachment_unavailable');
+  return { urlFile: data.signedUrl, fileName: media.name };
 }

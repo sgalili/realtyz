@@ -22,7 +22,10 @@ export function PersonalWhatsAppIdentityCard({ phone, onOpen, className }: {
     enabled: !!workspace && !!user,
     retry: false,
     staleTime: 5 * 60_000,
-    queryFn: () => readProfile({ data: { workspace: workspace!, ...(inputPhone ? { phone: inputPhone } : {}) } }),
+    queryFn: () => {
+      if (!workspace) throw new Error('יש לבחור חשבון');
+      return readProfile({ data: { workspace, ...(inputPhone ? { phone: inputPhone } : {}) } });
+    },
   });
   const fullName = identity.data?.fullName?.trim() || 'הפרופיל שלי';
   const shownPhone = inputPhone ? formatPhoneDisplay(inputPhone) : null;

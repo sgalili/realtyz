@@ -12,9 +12,14 @@ export const WA_TEMPLATE_CATALOG: Record<string, CatalogEntry> = {
   new_lead_immediate_response: { label: 'מענה מיידי לליד חדש', audiences: ['broker', 'developer', 'admin'] },
   postviewing_feedback_request: { label: 'בקשת משוב לאחר סיור בנכס', audiences: ['broker', 'admin'] },
   reengagement: { label: 'חידוש קשר עם ליד', audiences: ['broker', 'owner', 'developer', 'partner', 'admin'] },
+  property_open_house: { label: 'הזמנה ליום פתוח', audiences: ['broker', 'admin'] },
+  property_price_update: { label: 'עדכון מחיר נכס', audiences: ['broker', 'admin'] },
+  buyer_search_update: { label: 'עדכון בחיפוש נכס', audiences: ['broker', 'admin'] },
+  property_viewing_followup: { label: 'המשך לאחר ביקור בנכס', audiences: ['broker', 'admin'] },
 };
 
 export function waTemplateLabel(name: string): string {
+  if (name.startsWith('toraff_campaign_')) return `תבנית אישית · ${name.slice(-6)}`;
   return WA_TEMPLATE_CATALOG[name]?.label ?? name.replace(/_/g, ' ');
 }
 
@@ -38,7 +43,7 @@ export function dedupeTemplates(templates: MetaWaTemplate[]): MetaWaTemplate[] {
 export function templatesForAudience(templates: MetaWaTemplate[], audience: WaTemplateAudience): MetaWaTemplate[] {
   return dedupeTemplates(templates).filter((t) => {
     const entry = WA_TEMPLATE_CATALOG[t.name];
-    if (!entry) return false;
+    if (!entry) return t.name.startsWith('toraff_campaign_');
     return audience === 'admin' || entry.audiences.includes(audience);
   });
 }

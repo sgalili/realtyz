@@ -1,0 +1,7 @@
+CREATE TABLE public.personal_whatsapp_campaign_drafts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, workspace_owner_id uuid NOT NULL, name text NOT NULL CHECK(length(name) BETWEEN 1 AND 100), body text NOT NULL CHECK(length(body) BETWEEN 1 AND 4000), created_at timestamptz NOT NULL DEFAULT now(), CHECK(user_id=workspace_owner_id));
+GRANT SELECT,INSERT,DELETE ON public.personal_whatsapp_campaign_drafts TO authenticated; GRANT ALL ON public.personal_whatsapp_campaign_drafts TO service_role;
+ALTER TABLE public.personal_whatsapp_campaign_drafts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY personal_wa_draft_read ON public.personal_whatsapp_campaign_drafts FOR SELECT TO authenticated USING(user_id=(SELECT auth.uid()) AND public.ws_current_access(workspace_owner_id));
+CREATE POLICY personal_wa_draft_insert ON public.personal_whatsapp_campaign_drafts FOR INSERT TO authenticated WITH CHECK(user_id=(SELECT auth.uid()) AND workspace_owner_id=(SELECT auth.uid()) AND public.ws_current_access(workspace_owner_id));
+CREATE POLICY personal_wa_draft_delete ON public.personal_whatsapp_campaign_drafts FOR DELETE TO authenticated USING(user_id=(SELECT auth.uid()));
+CREATE INDEX personal_wa_drafts_owner_date ON public.personal_whatsapp_campaign_drafts(user_id,created_at DESC);

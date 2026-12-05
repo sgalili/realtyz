@@ -8,6 +8,20 @@ function provider(state = 'authorized', backlog: unknown[] = [], phone = connect
   });
 }
 describe('personal Green API campaign dispatch', () => {
+  it('sends the explicitly attached file with its caption once', async () => {
+    const request = provider();
+    await sendPersonalGreenCampaign(connection, 'contact', '972501111111@c.us', 'פרטי הנכס', request, { urlFile: 'https://files.example/owned.pdf', fileName: 'נכס.pdf' });
+    const sends = request.mock.calls.filter(([url]) => String(url).includes('/sendFileByUrl/'));
+    expect(sends).toHaveLength(1);
+    expect(JSON.parse(String(sends[0]?.[1]?.body))).toEqual({ chatId: '972501111111@c.us', caption: 'פרטי הנכס', urlFile: 'https://files.example/owned.pdf', fileName: 'נכס.pdf' });
+    expect(request.mock.calls.some(([url]) => String(url).includes('/sendMessage/'))).toBe(false);
+  });
+  it('uses media status for an explicitly attached story image', async () => {
+    const request = provider();
+    await sendPersonalGreenCampaign(connection, 'status', 'status', 'סטורי', request, { urlFile: 'https://files.example/owned.jpg', fileName: 'נכס.jpg' });
+    expect(request.mock.calls.filter(([url]) => String(url).includes('/sendMediaStatus/'))).toHaveLength(1);
+    expect(request.mock.calls.some(([url]) => String(url).includes('/sendTextStatus/'))).toBe(false);
+  });
   it('sends one group message using only the saved personal instance', async () => {
     const request = provider();
     expect(await sendPersonalGreenCampaign(connection, 'group', '120001@g.us', 'נכס חדש', request)).toBe('accepted-id');

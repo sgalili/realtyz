@@ -511,6 +511,10 @@ button.publication-limit-link:focus-visible {
   }
 }
 
+.whatsapp-campaign-glass { --primary: var(--inquiry-silver-bottom); --primary-foreground: var(--foreground); --ring: var(--border); }
+.whatsapp-campaign-glass button:not([role="switch"]), .whatsapp-campaign-glass [role="tab"] { background: var(--inquiry-silver-gradient); color: hsl(var(--foreground)); border-color: hsl(var(--border)); }
+.whatsapp-campaign-glass [role="tab"][data-state="active"], .whatsapp-campaign-glass button[data-active="true"] { background: var(--inquiry-silver-active-gradient); font-weight: 700; }
+.whatsapp-campaign-glass [role="switch"][data-state="checked"] { background: hsl(var(--social-whatsapp)); }
 @layer components {
   .inquiry-silver {
     background: var(--inquiry-silver-gradient);
