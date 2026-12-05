@@ -43,3 +43,10 @@ test('diagnostics never echo the worker secret and a 400 is not retried', async 
   assert.equal(requests, 1);
   assert.equal(JSON.stringify(logs).includes('test-secret'), false);
 });
+test('inbox callbacks carry the dispatched workspace so the inbox handler does not return missing_workspace', async () => {
+  let body;
+  const inbox = { job_type: 'inbox_sync', job_id: 'inbox-1', workspace_owner_id: 'ws-1', report_url: 'https://callback.example/functions/v1/cloud-social-inbox' };
+  await reportJob(inbox, { status: 'completed', threads: [] }, { secret: 'test-secret', origin: 'https://callback.example', request: async (_, init) => { body = JSON.parse(init.body); return new Response('{"ok":true}'); } });
+  assert.deepEqual([body.action, body.workspace_owner_id], ['inbox_result', 'ws-1']);
+  await assert.rejects(reportJob({ ...inbox, workspace_owner_id: undefined }, { status: 'completed' }, { secret: 'test-secret', origin: 'https://callback.example', request: async () => new Response('{}') }), /missing_workspace/);
+});

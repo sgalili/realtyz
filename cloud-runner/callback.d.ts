@@ -1,4 +1,4 @@
-type Job = { job_type: string; job_id: string; report_url: string; dispatch_token?: string };
+type Job = { job_type: string; job_id: string; report_url: string; dispatch_token?: string; workspace_owner_id?: string };
 type Result = Record<string, unknown>;
 type Options = { secret: string; origin: string; request?: typeof fetch; logger?: (code: string, details: { status: number; statusText: string; responseBody: string }) => void };
 export function callbackPayload(job: Job, result: Result): Result;
