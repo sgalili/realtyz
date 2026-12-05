@@ -115,6 +115,9 @@ export const CRM_TOOL_DEFS: ToolDef[] = [
     sqm: num("שטח הנכס הנבדק במ\"ר, לחישוב שווי לפי מחיר למ\"ר"),
     months_back: num("כמה חודשים אחורה לבדוק, ברירת מחדל 36"),
   }),
+  fn("web_lookup", "מידע כללי או בזמן אמת שאינו נמצא בנתוני TORAFF: שעה ותאריך, מזג אוויר, חדשות, ריבית ומשכנתאות, נתוני שוק ציבוריים וידע כללי. לעולם לא לנתוני לקוחות, נכסים או משימות של המשתמש.", {
+    question: str("השאלה המלאה בעברית כפי שהמשתמש שאל"),
+  }, ["question"]),
   fn("create_contact", "פתיחת כרטיס איש קשר חדש ב-CRM. חובה טלפון.", CONTACT_FIELDS, ["full_name", "phone"]),
   fn("update_contact", "עדכון פרטי איש קשר קיים. זיהוי לפי lead_id, ואם אינו ידוע לפי phone.", {
     lead_id: str("מזהה איש הקשר אם ידוע"),
@@ -167,10 +170,10 @@ export const CRM_TOOL_DEFS: ToolDef[] = [
 ];
 
 export const PUBLIC_PROPERTY_TOOL_DEFS = CRM_TOOL_DEFS.filter(
-  (tool) => tool.function.name === "search_properties" || tool.function.name === "market_research",
+  (tool) => tool.function.name === "search_properties" || tool.function.name === "market_research" || tool.function.name === "web_lookup",
 );
 
-const READ_TOOL_NAMES = new Set(["get_crm_counts", "search_contacts", "search_properties", "market_research"]);
+const READ_TOOL_NAMES = new Set(["get_crm_counts", "search_contacts", "search_properties", "market_research", "web_lookup"]);
 const WRITE_TOOL_NAMES = new Set(CRM_TOOL_DEFS.map((t) => t.function.name).filter((name) => !READ_TOOL_NAMES.has(name)));
 
 type RawToolCall = {
@@ -232,6 +235,7 @@ export function nativeToolArguments(toolCalls: unknown, name: string): Record<st
 /** Extra system-prompt clause pinning the model to native tool calling. */
 export const NATIVE_TOOLS_CONTRACT = `
 [NATIVE TOOL CALLING - MANDATORY]
+שאלה כללית או בזמן אמת שאינה על נתוני TORAFF (שעה, מזג אוויר, חדשות, ריבית, ידע כללי) מחייבת web_lookup. נתוני המשתמש נשארים בכלים הפנימיים בלבד.
 כל בקשת ספירה עדכנית, כולל "כמה אנשי קשר יש", מחייבת קריאה ל-get_crm_counts. אין לנחש מספרים מהיסטוריית השיחה.
 כל בקשה לרשימת אנשי קשר או נכסים מחייבת search_contacts או search_properties. אין ליצור SQL לקריאות אלה.
 כל שאלה על שווי נכס, מחיר מומלץ, טווח מחירים, הערכת שווי, השוואת נכסים (CMA) או מצב השוק ברחוב מחייבת קריאה ל-market_research באותו תור. לכלי הזה יש גישה מלאה לעסקאות היסטוריות, למודעות עבר ולמודעות שהוסרו מהמקור (עסקאות שנסגרו בסבירות גבוהה), ולא רק לנכסים פעילים. אסור לומר שאין גישה לעסקאות שהושלמו או שהמידע מוגבל למלאי פעיל.

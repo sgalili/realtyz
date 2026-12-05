@@ -70,6 +70,16 @@ export async function handleRitaPropertySearchRequest(request: Request): Promise
   } catch (error) { return failure(error); }
 }
 
+export async function handleRitaAppAssistantRequest(request: Request): Promise<Response> {
+  try {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { requireRitaCallbackSecret } = await import('./ritaVoiceSecurity.server');
+    await requireRitaCallbackSecret(request, supabaseAdmin);
+    const { answerRitaAppQuestion } = await import('./ritaAppAssistant.server');
+    return Response.json(await answerRitaAppQuestion(supabaseAdmin, await request.json()));
+  } catch (error) { return failure(error); }
+}
+
 export async function handleRitaWhatsappLinksRequest(request: Request): Promise<Response> {
   try {
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');

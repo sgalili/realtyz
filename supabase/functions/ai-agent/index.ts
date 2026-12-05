@@ -36,6 +36,7 @@ import { ritaWorkflowDirective } from "../_shared/ritaWorkflow.ts";
 import { fetchWorkspacePersona } from "../_shared/workspacePersona.ts";
 import { accountPersonalization } from "../_shared/accountPersonalization.ts";
 import { maskMessages } from "../_shared/pii.ts";
+import { groundedWebAnswer, israelNow } from "../_shared/webGrounding.ts";
 import { triggerAvatarFetch } from "../_shared/greenApiCreds.ts";
 
 import {
@@ -385,6 +386,7 @@ serve(async (req) => {
 
   try {
     const body = await req.json();
+    const voiceTurn = body?.channel === "voice";
     const { lead_id, lead_name, mode, context, variants: variantsReq, attachments: attachmentsReq, enable_research: enableResearchReq, workspace_owner_id, owner_phone } = body ?? {};
     let { messages } = body ?? {};
     // Callers may only contribute user/assistant turns; system instructions are server-owned.
@@ -2126,14 +2128,14 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-3.8-flash",
         max_tokens: attachments.length > 0 || researchBlock ? 2400 : 1200,
         // NATIVE FUNCTION CALLING: CRM writes travel through tool_calls, never
         // as JSON text inside the assistant message.
         tools: isInternalDashboard ? CRM_TOOL_DEFS : PUBLIC_PROPERTY_TOOL_DEFS,
         tool_choice: isInternalDashboard && clientWriteTurn ? { type:'function',function:{ name:'create_contact' } } : 'auto',
         messages: [
-          { role: "system", content: `${systemPrompt}\n\n${NATIVE_TOOLS_CONTRACT}${richResponseHint}` },
+          { role: "system", content: `${systemPrompt}\n\n${NATIVE_TOOLS_CONTRACT}${richResponseHint}\n\nהשעה עכשיו בישראל: ${israelNow()}.${voiceTurn ? "\n\n[PHONE CALL] זו שיחת טלפון: ענה בעברית מדוברת וטבעית, משפט או שניים, בלי רשימות, טבלאות, קישורים או אימוג'י. החזר תמיד {\"type\":\"text\",\"content\":\"...\"}." : ""}` },
           // PII MASKING (Compliance Layer): scrub IDs / cards / IBANs /
           // emails / phones from the chat history before it leaves our
           // backend. The originals stay in Supabase for the human Agent.
@@ -2160,6 +2162,15 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     const aiData = await aiResponse.json();
     const aiMessage = aiData.choices?.[0]?.message ?? {};
     const rawContent = String(aiMessage.content ?? "").trim();
+
+    const webLookups = nativeToolArguments(aiMessage.tool_calls, "web_lookup");
+    if (webLookups.length > 0 && !clientWriteTurn) {
+      const question = String(webLookups[0].question ?? latestText(messages as Array<{ role?: string; content?: unknown }>, "user"));
+      const answer = await groundedWebAnswer(question, { voice: voiceTurn }).catch((e) => { console.error("[web_lookup]", e); return ""; });
+      return new Response(JSON.stringify({ type: "text", content: answer || "לא הצלחתי לבדוק את זה כרגע ברשת. נסו שוב בעוד רגע." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const contactSearches = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "search_contacts") : [];
     if (contactSearches.length > 0 && currentOwnerId && !clientWriteTurn) {

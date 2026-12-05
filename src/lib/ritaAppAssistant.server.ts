@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import type { RitaAdmin } from './ritaVoiceSecurity.server';
+
+export const ritaAppAssistantSchema = z.object({
+  rita_call_context_id: z.string().uuid(),
+  question: z.string().trim().min(1).max(1500),
+});
+
+type CallContext = { workspace_owner_id: string | null; lead_id: string | null; lead_phone: string | null; source_context: unknown };
+
+const digits = (v: string | null | undefined) => String(v ?? '').replace(/\D/g, '').replace(/^0/, '972');
+
+/**
+ * Decide what the person on the phone may access. Full workspace data only when the
+ * callee is the workspace owner on their own saved phone, on a real (non-test,
+ * non-simulation) call they placed. Calls to leads stay lead-facing; others get
+ * public knowledge only.
+ */
+export function ritaCallScope(context: CallContext, ownerPhone: string | null): { mode: 'owner' | 'lead' | 'public'; owner: string | null } {
+  const src = (context.source_context ?? {}) as Record<string, unknown>;
+  const test = !!src['test_scenario'] || !!src['simulation_run'] || !!src['demo'];
+  if (context.lead_id && context.workspace_owner_id) return { mode: 'lead', owner: context.workspace_owner_id };
+  if (!test && context.workspace_owner_id && src['requested_by'] === context.workspace_owner_id && ownerPhone && digits(ownerPhone) === digits(context.lead_phone)) {
+    return { mode: 'owner', owner: context.workspace_owner_id };
+  }
+  return { mode: 'public', owner: null };
+}
+
+export async function answerRitaAppQuestion(admin: RitaAdmin, raw: unknown): Promise<{ answer: string; scope: string }> {
+  const input = ritaAppAssistantSchema.parse(raw);
+  const { data: ctx, error } = await admin.from('rita_call_contexts').select('workspace_owner_id,lead_id,lead_phone,source_context').eq('id', input.rita_call_context_id).single();
+  if (error || !ctx) throw new Error('Missing call context');
+  let ownerPhone: string | null = null;
+  if (ctx.workspace_owner_id) {
+    const { data: p } = await admin.from('profiles').select('phone').eq('id', ctx.workspace_owner_id).maybeSingle();
+    ownerPhone = p?.phone ?? null;
+  }
+  const scope = ritaCallScope(ctx, ownerPhone);
+  const url = process.env['SUPABASE_URL'];
+  const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
+  if (!url || !key) throw new Error('Rita backend unavailable');
+  const body: Record<string, unknown> = { channel: 'voice', messages: [{ role: 'user', content: input.question }] };
+  if (scope.mode === 'owner') body['workspace_owner_id'] = scope.owner;
+  if (scope.mode === 'lead') { body['lead_id'] = ctx.lead_id; body['workspace_owner_id'] = scope.owner; }
+  const res = await fetch(`${url}/functions/v1/ai-agent`, {
+    method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (!res.ok) { console.error('rita app assistant', res.status, (await res.text()).slice(0, 300)); return { answer: 'לא הצלחתי לבדוק את זה כרגע. נסה שוב בעוד רגע.', scope: scope.mode }; }
+  const data = await res.json() as { content?: unknown; type?: string };
+  const answer = String(data.content ?? '').replace(/[*#`|]/g, '').replace(/[—–]/g, ',').replace(/\s+\n/g, '\n').trim().slice(0, 1200);
+  return { answer: answer || 'אין לי מידע על זה כרגע.', scope: scope.mode };
+}
