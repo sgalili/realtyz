@@ -1,5 +1,11 @@
 # Roadmap
 
+## Approved invitations and explicit attachments December 5
+- [x] Remember exact official Meta approvals without repeated checks/submissions; honor genuine pending/revoked statuses.
+- [x] Default WhatsApp files to none, preserving explicitly attached files and existing email defaults.
+- [ ] Send Luna's authorized invitation and verify sent/Rita records. Blocked: Meta live check and send both report PENDING for her unchanged feminine template.
+- [x] 25 focused tests pass, signed-in mobile invitation shows no attachment and genuine pending block; deployed handler returns 200 with pending Luna/approved unchanged male variant. Sent-tab cache now refreshes immediately; existing official reply routing preserves linked Rita threads. Preview build clean; no site publishing.
+
 ## Automatic scanner reconnect December 5
 - [x] Added leased automatic recovery after authenticated disconnect events and settings saves, plus existing-worker retry; preserves queue positions, quotas, manual pauses, identity guards and uncertain-send stops.
 - [x] The count-side action becomes a one-click green reconnect icon when unavailable/paused; gap reduced from 8px to 4px, with transparent background preserved.

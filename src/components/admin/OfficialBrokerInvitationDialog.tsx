@@ -39,7 +39,7 @@ function useBrokerWhatsAppEligibility(brokerId: string, enabled = true) {
 /** WhatsApp invitation content, usable inside any dialog or tab. */
 export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachmentId, useDiscoveredWhatsApp = false, outreach = false }: { broker: { id: string; full_name?: string | null; recipient_name?: string | null }; onClose: () => void; onSent?: () => void; attachmentId?: string | null; useDiscoveredWhatsApp?: boolean; outreach?: boolean }) {
   const open = true;
-  // Without a caller-provided file, the panel offers its own executive-summary / file picker.
+  // No file is selected unless the user explicitly chooses or uploads one.
   const [ownAttachment, setOwnAttachment] = useState<string | null>(null);
   const effectiveAttachment = attachmentId !== undefined ? attachmentId : ownAttachment;
   // The fixed first message is itself the opt-in request; pressing send is the Super Admin's explicit confirmation.
@@ -72,8 +72,10 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   // The official number is a fixed platform constant; show it immediately instead of a blank label while the lookup runs.
   const sender = useQuery({ queryKey: ['official-wa-number'], enabled: open, queryFn: getOfficialWaNumber, placeholderData: OFFICIAL_WABA_PHONE });
   const mutation = useMutation({ mutationFn: (action: 'send') => invoke({ action, broker_id: broker.id, ...(outreach?{outreach:true}:{}), ...(action === 'send' ? { request_id: requestId.current, consent, demo, attachment_id: effectiveAttachment ?? null, use_discovered_whatsapp: useDiscoveredWhatsApp } : {}) }), onSuccess: async (d: { attachment_status?: string } | null) => {
-    setFeedback(`Meta קיבלה את ההזמנה. מסירה לנמען טרם אומתה.${d?.attachment_status === 'failed' ? ' הקובץ המצורף לא נשלח: Meta מאפשרת קובץ רק בשיחה פתוחה מ-24 השעות האחרונות.' : d?.attachment_status === 'sent' ? ' הקובץ המצורף נשלח.' : ''}`); onSent?.(); await qc.invalidateQueries({ queryKey: ['broker-onboarding'] });
-    await qc.invalidateQueries({ queryKey: ['broker-contact-history'] });
+    setFeedback(`Meta קיבלה את ההזמנה. מסירה לנמען טרם אומתה.${d?.attachment_status === 'failed' ? ' הקובץ המצורף לא נשלח: Meta מאפשרת קובץ רק בשיחה פתוחה מ-24 השעות האחרונות.' : d?.attachment_status === 'sent' ? ' הקובץ המצורף נשלח.' : ''}`); onSent?.(); void qc.invalidateQueries({ queryKey: ['broker-onboarding'] });
+    void qc.invalidateQueries({ queryKey: ['broker-contact-history'] });
+    void qc.invalidateQueries({ queryKey: ['broker-outreach'] });
+    void qc.invalidateQueries({ queryKey: ['broker-sent-brokers'] });
     void qc.invalidateQueries({ queryKey: ['broker-whatsapp-invitation-eligibility', broker.id] });
     void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] });
     void qc.invalidateQueries({ queryKey: ['broker-onboarding', broker.id] });
@@ -131,7 +133,7 @@ export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerCl
       setOpen(false);
       toast.success('Meta קיבלה את ההזמנה לשליחה ב־WhatsApp. מסירה לנמען טרם אומתה.');
       // Cache refreshes are background work: a slow status read must never hold the action in its loading state.
-      for (const key of ['broker-onboarding', 'broker-whatsapp-invitation-eligibility', 'official-broker-template', 'broker-contact-queue', 'broker-contact-history', 'broker-outreach', 'broker-invite-queue']) {
+      for (const key of ['broker-onboarding', 'broker-whatsapp-invitation-eligibility', 'official-broker-template', 'broker-contact-queue', 'broker-contact-history', 'broker-sent-brokers', 'broker-outreach', 'broker-invite-queue']) {
         void qc.invalidateQueries({ queryKey: [key] });
       }
     } catch (cause) {

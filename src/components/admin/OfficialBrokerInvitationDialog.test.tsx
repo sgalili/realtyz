@@ -10,6 +10,7 @@ vi.mock('@/hooks/useSuperAdminGate', () => ({ useSuperAdminGate: () => ({ enable
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: state.invoke }, rpc: async () => ({ data: { stage: 'not_invited', pending_properties: 2 }, error: null }) } }));
 vi.mock('@/lib/officialWa', () => ({ getOfficialWaNumber: async () => '972537983832', OFFICIAL_WABA_PHONE: '972537983832' }));
 vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: [{ action_key: 'whatsapp_marketing', price_agorot: 100 }] }) }));
+vi.mock('./InvitationAttachmentPicker', () => ({ InvitationAttachmentPicker: () => null }));
 afterEach(() => { cleanup(); state.invoke.mockReset(); state.restart.mockReset(); state.toastSuccess.mockReset(); state.toastError.mockReset(); state.status = 'APPROVED'; state.eligible = true; state.canSend = true; });
 function mockInvocations() {
   state.invoke.mockImplementation((_name, { body }) => {
@@ -28,7 +29,7 @@ it('sends only after consent and approval, binding the saved WhatsApp contact ra
   const send = await screen.findByRole('button', { name: 'שליחת הזמנה' });
   await waitFor(() => expect(send).toBeEnabled());
   fireEvent.click(send);
-  await waitFor(() => expect(state.invoke).toHaveBeenCalledWith('admin-broker-invitation', { body: expect.objectContaining({ action: 'send', broker_id: 'broker-1', use_discovered_whatsapp: true, consent: true, demo: false }) }));
+  await waitFor(() => expect(state.invoke).toHaveBeenCalledWith('admin-broker-invitation', { body: expect.objectContaining({ action: 'send', broker_id: 'broker-1', use_discovered_whatsapp: true, consent: true, demo: false, attachment_id: null }) }));
 });
 it('registering new copy submits approval only and cannot send an invitation', async () => {
   state.status = 'NOT_REGISTERED'; mount();

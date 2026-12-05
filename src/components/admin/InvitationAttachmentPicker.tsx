@@ -11,7 +11,7 @@ type Attachment = { id: string; file_name: string; size_bytes: number | null; cr
 const MAX = 20 * 1024 * 1024;
 
 /** Super Admin attachment chooser: one select (executive summaries by user type + other files), one upload action. */
-export function InvitationAttachmentPicker({ value, onChange, recipientRole, compact = false }: { value: string | null; onChange: (id: string | null) => void; recipientRole?: SummaryRole | null; compact?: boolean }) {
+export function InvitationAttachmentPicker({ value, onChange, recipientRole, autoSelectSummary = false, compact = false }: { value: string | null; onChange: (id: string | null) => void; recipientRole?: SummaryRole | null; autoSelectSummary?: boolean; compact?: boolean }) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const touched = useRef(false);
@@ -21,12 +21,12 @@ export function InvitationAttachmentPicker({ value, onChange, recipientRole, com
     const { data, error } = await supabase.from('invitation_attachments').select('id,file_name,size_bytes,created_at,summary_role').order('created_at', { ascending: false }).limit(200);
     if (error) throw error; return (data ?? []) as Attachment[];
   } });
-  // Default: the executive summary matching the recipient's user type, until the admin changes the choice.
+  // WhatsApp is opt-in for files; only email callers explicitly request a summary default.
   useEffect(() => {
-    if (touched.current || value || !list.data) return;
+    if (!autoSelectSummary || touched.current || value || !list.data) return;
     const id = defaultSummaryId(list.data, recipientRole);
     if (id) onChange(id);
-  }, [list.data, recipientRole, value, onChange]);
+  }, [list.data, recipientRole, value, onChange, autoSelectSummary]);
   const choose = (id: string | null) => { touched.current = true; onChange(id); };
   const upload = async (file?: File | null) => {
     if (!file) return;
@@ -35,7 +35,7 @@ export function InvitationAttachmentPicker({ value, onChange, recipientRole, com
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('יש להתחבר מחדש');
-      const ext = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin';
+      const ext = file.name.includes('.') ? (file.name.split('.').pop() ?? 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin';
       const path = `${crypto.randomUUID()}.${ext || 'bin'}`;
       const { error: upErr } = await supabase.storage.from('invitation-attachments').upload(path, file, { contentType: file.type || undefined });
       if (upErr) throw upErr;
@@ -65,9 +65,10 @@ export function InvitationAttachmentPicker({ value, onChange, recipientRole, com
     className={compact ? `space-y-2 ${drag ? 'bg-accent' : ''}` : `space-y-2 rounded-md border border-dashed p-3 ${drag ? 'bg-accent' : ''}`}>
     <div className="flex items-center gap-2">
       {compact ? <Button type="button" size="icon" variant="ghost" className="h-9 w-9 shrink-0" disabled={busy} aria-label="הוספת קבצים" title="הוספת קבצים (אפשר גם לגרור לכאן)" onClick={() => input.current?.click()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</Button> : <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
-      <Select value={value ?? ''} onValueChange={v => choose(v || null)}>
+      <Select value={value ?? 'no-attachment'} onValueChange={v => choose(v === 'no-attachment' ? null : v)}>
         <SelectTrigger aria-label="קובץ מצורף" className="h-10 min-w-0 flex-1"><SelectValue placeholder="ללא קובץ מצורף" /></SelectTrigger>
         <SelectContent dir="rtl" className="w-[var(--radix-select-trigger-width)] min-w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]">
+          <SelectItem value="no-attachment">ללא קובץ מצורף</SelectItem>
           <SelectGroup><SelectLabel>תקצירי מנהלים</SelectLabel>
             {list.isLoading && <SelectItem value="loading-summaries" disabled>טוען קבצים…</SelectItem>}
             {list.isError && <SelectItem value="error-summaries" disabled>טעינת הקבצים נכשלה</SelectItem>}

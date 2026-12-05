@@ -2313,6 +2313,34 @@ export type Database = {
         }
         Relationships: []
       }
+      broker_template_approval_cache: {
+        Row: {
+          body_text: string
+          checked_at: string
+          language: string
+          status: string
+          template_name: string
+          waba_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body_text: string
+          checked_at?: string
+          language: string
+          status: string
+          template_name: string
+          waba_id: string
+        }
+        Update: {
+          body_text?: string
+          checked_at?: string
+          language?: string
+          status?: string
+          template_name?: string
+          waba_id?: string
+        }
+        Relationships: []
+      }
       broker_upgrade_requests: {
         Row: {
           certificate_check_id: string | null

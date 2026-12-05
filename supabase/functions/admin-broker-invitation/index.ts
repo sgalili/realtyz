@@ -7,6 +7,7 @@ import { publicSiteOrigin, shortInvitationLink, demoInvitationLink } from '../_s
 import { firstInvitationBlock } from '../_shared/firstInvitationEligibility.ts';
 import { readBrokerInvitationRecipient, bindBrokerInvitationProfilePhone } from '../_shared/brokerInvitationRecipient.ts';
 import { canAttachAcceptedInvitationToJourney } from '../_shared/brokerInvitationJourney.ts';
+import { resolveBrokerTemplateApproval, type BrokerTemplateState } from '../_shared/brokerTemplateApproval.ts';
 
 const schema = z.object({
   action: z.enum(['status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -170,13 +171,21 @@ Deno.serve(async req => {
       if (data.error) throw new Error(`[${res.status}]: ${raw}`);
       return data;
     };
-    // Known approved templates are content-addressed (same name = same wording), so open/send skip the live Meta lookup unless refresh is requested.
-    const knownApproved = KNOWN_APPROVED_TEMPLATES.has(name) && !input.refresh && input.action !== 'register' && input.action !== 'save_text';
-    const live = knownApproved ? { data: [{ name, language: BROKER_TEMPLATE_LANGUAGE, status: 'APPROVED', components: [{ type: 'BODY', text: body }] }] } : await call(`${cfg.waba_id}/message_templates?name=${name}&fields=name,status,language,components&limit=100`);
-    let template = live.data?.find((t: { name: string; language: string }) => t.name === name && t.language === BROKER_TEMPLATE_LANGUAGE);
-    if (template && template.components?.find((c: { type: string }) => c.type === 'BODY')?.text !== body) return json({ error: 'נוסח Meta אינו תואם לתצוגה. יש לרענן לפני שליחה.' }, 409);
+    // Approval is scoped to the official account, exact content hash and language.
+    const { data: cached, error: cacheError } = await admin.from('broker_template_approval_cache').select('status,body_text').eq('waba_id', String(cfg.waba_id)).eq('template_name', name).eq('language', BROKER_TEMPLATE_LANGUAGE).maybeSingle();
+    if (cacheError) console.error('invitation approval cache read', cacheError.message);
+    const saveTemplate = async (value: BrokerTemplateState | undefined) => {
+      const { error } = await admin.from('broker_template_approval_cache').upsert({ waba_id: String(cfg.waba_id), template_name: name, language: BROKER_TEMPLATE_LANGUAGE, body_text: body, status: value?.status ?? 'NOT_REGISTERED', checked_at: new Date().toISOString() });
+      if (error) console.error('invitation approval cache save', error.message);
+    };
+    let template = await resolveBrokerTemplateApproval({ name, language: BROKER_TEMPLATE_LANGUAGE, body, refresh: input.refresh === true, knownApproved: KNOWN_APPROVED_TEMPLATES.has(name), cached: cached ?? null,
+      readLive: async () => {
+        const live = await call(`${cfg.waba_id}/message_templates?name=${name}&fields=name,status,language,components&limit=100`);
+        return live.data?.find((t: BrokerTemplateState) => t.name === name && t.language === BROKER_TEMPLATE_LANGUAGE);
+      }, save: saveTemplate });
     if ((input.action === 'register' || input.action === 'save_text') && !template) {
       template = await call(`${cfg.waba_id}/message_templates`, { name, language: BROKER_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'BODY', text: body, example: { body_text: [firstContact ? ['ישראל','הרצל 10, תל אביב'] : templateHasLink(body) ? ['ישראל ישראלי', 'https://toraff.co.il/auth'] : ['ישראל ישראלי']] } }] });
+      await saveTemplate(template);
     }
     if (input.action !== 'send') return json({ name, status: template?.status ?? 'NOT_REGISTERED', text:firstContact?text.replace('{{2}}',outreachAddress??''):text, sender: '972537983832', demo_link: demoLink, ...eligibility() });
     if (!input.broker_id || !input.request_id || !input.consent) return json({ error: 'נדרשים מתווך, מזהה שליחה ואישור הסכמת הנמען' }, 400);
