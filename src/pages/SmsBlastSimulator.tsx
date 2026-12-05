@@ -832,7 +832,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   // Map UI channels to provider service rows in api_configs
   const channelToProvider: Partial<Record<ChannelId, string[]>> = {
     sms: ['019 SMS'],
-    whatsapp: ['Green API', 'WhatsApp Business'],
+    whatsapp: ['WhatsApp Business'],
     email: ['Resend', 'Lovable Emails'],
     voice: ['Voice Provider'],
     linkedin: ['LinkedIn Direct'],

@@ -13,6 +13,7 @@ vi.mock('@/components/demo/PublicWorkspaceProvider', () => ({ usePublicWorkspace
 vi.mock('@/hooks/useUserRole', () => ({ useUserRole: () => mocks.role.current }));
 vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => 'ws' }));
 vi.mock('@/hooks/useMetaPageBinding', () => ({ useMetaPageBinding: () => ({ data: { pageId: 'page-a', pageName: 'Realtyz AI' } }) }));
+vi.mock('@/lib/facebookPageConnect', () => ({ callMetaPageConnect: async () => ({ bindings: [{ id: 'page-a', name: 'Page A' }, { id: 'page-b', name: 'Page B' }] }) }));
 vi.mock('@/lib/cloudGroupDiscovery', () => ({ fetchGroupsViaCloud: mocks.cloud }));
 vi.mock('@/lib/cloudSession', () => ({ getCloudSessionState: mocks.session }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
@@ -57,12 +58,12 @@ it('hides the entire test card from non-Super-Admin users without starting panel
   expect(mocks.session).not.toHaveBeenCalled();
 });
 
-it('lists selected-Page imports and refreshes groups only through the cloud session', async () => {
+it('lists imports from all connected Pages and refreshes only through the cloud session', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><FacebookE2ETestPanel /></QueryClientProvider>);
   fireEvent.click(await screen.findByRole('combobox'));
-  expect(await screen.findByRole('option', { name: 'קבוצה נבחרת' })).toBeVisible();
-  expect(screen.queryByRole('option', { name: 'קבוצה אחרת' })).not.toBeInTheDocument();
+  expect(await screen.findByRole('option', { name: 'קבוצה נבחרת · Page A' })).toBeVisible();
+  expect(screen.getByRole('option', { name: 'קבוצה אחרת · Page B' })).toBeVisible();
   expect(screen.queryByRole('option', { name: 'קבוצה ממתינה' })).not.toBeInTheDocument();
   fireEvent.keyDown(document.body, { key: 'Escape' });
   fireEvent.click(screen.getByRole('button', { name: 'רענון קבוצות' }));
@@ -77,7 +78,7 @@ it('enables and starts a test from the dropdown without a post textarea or group
   expect(runButton).toBeDisabled();
   expect(screen.queryByPlaceholderText('תוכן פוסט הבדיקה')).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole('combobox'));
-  fireEvent.click(await screen.findByRole('option', { name: 'קבוצה נבחרת' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'קבוצה נבחרת · Page A' }));
   expect(runButton).toBeEnabled();
   fireEvent.click(runButton);
   await waitFor(() => expect(mocks.session).toHaveBeenCalled());

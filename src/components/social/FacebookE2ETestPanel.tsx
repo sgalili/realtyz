@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useUserRole } from '@/hooks/useUserRole';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { canSeeFacebookTestCard } from '@/lib/facebookTestAccess';
+import { callMetaPageConnect } from '@/lib/facebookPageConnect';
 import { ensureMandatoryComment } from '@/lib/mandatoryComment';
 import { loadFbTestMode, saveFbTestMode, subscribeFbTestMode, type FbTestModeState } from '@/lib/fbTestMode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -52,6 +53,11 @@ function FacebookE2ETestPanelContent() {
   const ws = useActiveWorkspaceOwnerId();
   const { data: pageBinding } = useMetaPageBinding();
   const selectedPageId = pageBinding?.pageId ?? null;
+  const { data: pages = [], isSuccess: pagesLoaded, error: pagesError } = useQuery<{ id: string; name: string | null }[]>({
+    queryKey: ['managed-facebook-pages', ws], enabled: !!ws, retry: false, staleTime: 60_000,
+    queryFn: async () => { const result = await callMetaPageConnect({ action: 'bindings', owner_id: ws }); return result.bindings ?? []; },
+  });
+  const available = (group: FacebookTestGroupRow) => isFacebookTestGroupVisible(group, group.page_id) && (!group.page_id || pages.some(page => page.id === group.page_id));
   const [mode, setMode] = useState<FbTestModeState>(() => loadFbTestMode(ws));
   const [steps, setSteps] = useState<Record<StepKey, StepState>>({ session: { status: 'idle' }, fetch: { status: 'idle' }, queue: { status: 'idle' } });
   const [log, setLog] = useState<LogLine[]>([]);
@@ -60,20 +66,23 @@ function FacebookE2ETestPanelContent() {
   const [manualUrl, setManualUrl] = useState('');
   const [manualError, setManualError] = useState('');
   const [addingManual, setAddingManual] = useState(false);
+  const [filteredCount, setFilteredCount] = useState(0);
   const pollRef = useRef<number | null>(null);
 
   useEffect(() => { setMode(loadFbTestMode(ws)); return subscribeFbTestMode(() => setMode(loadFbTestMode(ws))); }, [ws]);
   useEffect(() => () => { if (pollRef.current) window.clearInterval(pollRef.current); }, []);
 
-  const { data: groups = [], isSuccess: groupsLoaded } = useQuery({
-    queryKey: ['fb-test-groups', ws, selectedPageId],
-    enabled: !!ws && mode.enabled && pageBinding !== undefined,
+  const { data: groups = [], isSuccess: groupsLoaded, isFetching: groupsFetching, error: groupsError } = useQuery({
+    queryKey: ['fb-test-groups', ws, selectedPageId, pages.map(page => page.id).join(',')],
+    enabled: !!ws && mode.enabled && pagesLoaded,
     queryFn: async () => {
       const { data, error } = await (supabase as any).from('fb_user_groups')
         .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source')
         .eq('workspace_owner_id', ws).order('group_name').limit(1000);
       if (error) throw error;
-      return ((data ?? []) as FacebookTestGroupRow[]).filter(group => isFacebookTestGroupVisible(group, selectedPageId));
+      const visible = ((data ?? []) as FacebookTestGroupRow[]).filter(available);
+      setFilteredCount((data ?? []).length - visible.length);
+      return visible;
     },
   });
 
@@ -132,7 +141,7 @@ function FacebookE2ETestPanelContent() {
         return;
       }
       const group = saved as FacebookTestGroupRow;
-      qc.setQueryData<FacebookTestGroupRow[]>(['fb-test-groups', ws, selectedPageId], (old) => [
+      qc.setQueryData<FacebookTestGroupRow[]>(['fb-test-groups', ws, selectedPageId, pages.map(page => page.id).join(',')], (old) => [
         ...(old ?? []).filter((item) => item.id !== group.id), group,
       ]);
       update({ ...mode, target: { id: group.id, name: group.group_name ?? `קבוצה ${groupId}`, url: group.group_url }, queueRowId: null });
@@ -181,7 +190,7 @@ function FacebookE2ETestPanelContent() {
       const { data: g, error: ge } = await (supabase as any).from('fb_user_groups')
         .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
       if (ge) return fail('fetch', `שגיאת שליפה: ${ge.message}`);
-      if (!g || !isFacebookTestGroupVisible(g, selectedPageId)) return fail('fetch', 'הקבוצה אינה זמינה יותר עבור העמוד או החשבון הנבחר');
+      if (!g || !available(g)) return fail('fetch', 'הקבוצה אינה זמינה יותר עבור חשבון הפייסבוק או הדפים המחוברים');
       set('fetch', { status: 'ok', detail: `${g.group_name ?? ''} · ${Math.round(performance.now() - t0)} מ״ש` });
       add('fetch', `נשלפה הקבוצה ${g.group_name ?? ''}`);
 
@@ -259,7 +268,7 @@ function FacebookE2ETestPanelContent() {
               <Select value={mode.target?.id ?? ''} disabled={running}
                 onValueChange={(id) => { const g = groups.find((x) => x.id === id); if (g) update({ ...mode, target: { id: g.id, name: g.group_name ?? '', url: g.group_url }, queueRowId: null }); }}>
                 <SelectTrigger><SelectValue placeholder="בחירת קבוצת בדיקה אחת" /></SelectTrigger>
-                <SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.group_name ?? g.id}</SelectItem>)}</SelectContent>
+                <SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.group_name ?? g.id} · {g.page_id ? pages.find(page => page.id === g.page_id)?.name || `עמוד ${g.page_id}` : 'פרופיל אישי'}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <Button type="button" size="icon" variant="outline" className="h-10 w-10 shrink-0" disabled={running}
@@ -289,7 +298,7 @@ function FacebookE2ETestPanelContent() {
             </DialogContent>
           </Dialog>
           <div className="flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">{groups.length ? `${groups.length} קבוצות זמינות` : 'עדיין לא נמצאו קבוצות שהחשבון חבר בהן'}</span>
+            <span className="text-muted-foreground">{syncing || groupsFetching || !pagesLoaded && !pagesError ? 'טוען קבוצות…' : groupsError || pagesError ? 'קריאת הקבוצות נכשלה. נסו לרענן.' : groups.length ? `${groups.length} קבוצות זמינות מכל הזהויות` : filteredCount ? `${filteredCount} קבוצות שמורות אינן זמינות לבחירה או ממתינות לאישור.` : 'אין חברויות שמורות בקבוצות. רעננו לבדיקת כל הדפים והפרופיל האישי.'}</span>
             <Button size="sm" variant="ghost" className="gap-1.5" disabled={syncing || running} onClick={() => void syncGroups()}>
               {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}רענון קבוצות
             </Button>

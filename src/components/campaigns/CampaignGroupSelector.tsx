@@ -4,22 +4,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { shortenName } from "@/lib/shortenName";
 import { openExternal } from "@/lib/openExternal";
-import { fbGroupId, fbGroupUrl, fbGroupUrlFrom } from "@/lib/fbGroupUrl";
+import { fbGroupId, fbGroupUrl } from "@/lib/fbGroupUrl";
 import { Users, Check, Loader2, Plus, ExternalLink, ChevronDown, List, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useActiveWorkspaceOwnerId } from "@/hooks/useWorkspace";
 import { useMetaPageBinding } from "@/hooks/useMetaPageBinding";
 import { fetchGroupsViaCloud } from '@/lib/cloudGroupDiscovery';
 import { GroupDiscoveryDialog } from '@/components/social/GroupDiscoveryDialog';
+import { callMetaPageConnect } from '@/lib/facebookPageConnect';
+import { buildFacebookGroupInventory, type GroupInventoryRow, type InventoryGroup } from '@/lib/facebookGroupInventory';
 
-export type FacebookGroup = {
-  group_id: string;
-  group_name: string;
-  group_icon: string | null;
-  member_count?: number | null;
-  connected: boolean;
-  group_url?: string | null;
-};
+export type FacebookGroup = InventoryGroup;
 
 /** Pull the numeric/slug group id out of a facebook.com/groups/... URL. */
 const groupIdFromUrl = (url: string): string | null => fbGroupId(url);
@@ -32,14 +27,17 @@ type Props = {
 
 /**
  * CampaignGroupSelector — group targets come from the backend only:
- * `fb_user_groups` (cached Graph API import). "סנכרן קבוצות" re-runs the
- * `fb-groups-import` edge function against the connected Facebook profile.
+ * Workspace cloud memberships across every authorized Page and personal identity.
  */
 export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Props) => {
   const workspaceOwnerId = useActiveWorkspaceOwnerId();
   const { data: pageBinding } = useMetaPageBinding();
   const [groups, setGroups] = useState<FacebookGroup[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [filteredCount, setFilteredCount] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const scopeRef = useRef(workspaceOwnerId);
+  scopeRef.current = workspaceOwnerId;
   const [syncNote, setSyncNote] = useState<string | null>(null);
   const [manualName, setManualName] = useState("");
   const [manualUrl, setManualUrl] = useState("");
@@ -51,6 +49,8 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
   const syncGroups = async () => {
     if (syncing || !workspaceOwnerId) return;
     setSyncing(true);
+    setSyncNote(null);
+    setLoadError(null);
     try {
       const rows = await fetchGroupsViaCloud('', {
         syncMemberships: true,
@@ -60,12 +60,11 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
         },
       });
       setGroups(await fetchStoredGroups());
-      setSyncNote(rows.length ? `נשמרו ${rows.length} קבוצות` : 'לא נמצאו קבוצות. אפשר לחפש לפי מילת מפתח.');
-      if (!rows.length) setDiscoveryOpen(true);
+      setSyncNote(rows.length ? `נשמרו ${rows.length} חברויות בקבוצות מכל הזהויות המחוברות` : 'הסריקה הושלמה: לא נמצאו חברויות בקבוצות באף זהות מחוברת.');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'ייבוא הקבוצות נכשל';
       // Keep existing groups and manual "+" adding usable; show the status inline.
-      setSyncNote(`${message} אפשר להמשיך עם הקבוצות הקיימות או להוסיף קבוצה ידנית.`);
+      setLoadError(`${message} הקבוצות שכבר נשמרו לא נמחקו.`);
       try { setGroups(await fetchStoredGroups()); } catch { /* keep current list */ }
       toast.error(message);
     }
@@ -74,64 +73,31 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
 
   const hasVisibleGroups = groups.length > 0;
 
-  const mapRow = (r: any): FacebookGroup => ({
-    group_id: String(r.group_id),
-    group_name: String(r.group_name || "קבוצה"),
-    group_icon: r.group_icon || null,
-    member_count: typeof r.member_count === 'number' ? r.member_count : null,
-    group_url: fbGroupUrlFrom(r.group_url, String(r.group_id)),
-    connected: true,
-  });
-
-  /** Graph-imported groups plus manually added ones, de-duplicated by id. */
+  /** Read all Page/personal memberships under workspace RLS, not the default Page only. */
   const fetchStoredGroups = async (): Promise<FacebookGroup[]> => {
-    const byId = new Map<string, FacebookGroup>();
-    const blocked = new Set<string>();
-
-    try {
-      const { data } = await (supabase as any)
-        .from("fb_user_groups")
-        .select("group_id, group_name, group_icon, group_url, member_count, is_selected, page_id, is_blocked, pool_status")
-        // Workspace-scoped: every member of this workspace sees the same groups.
-        .eq("workspace_owner_id", workspaceOwnerId)
-        // Only groups the broker approved in the connections screen are targets.
-        .neq("is_selected", false)
-        .order("group_name", { ascending: true });
-      // TENANT ISOLATION: skip groups bound to a Facebook page this workspace
-      // is not connected to.
-      const connectedPage = pageBinding?.pageId ?? null;
-      for (const r of (data ?? []) as any[]) {
-        if (!r?.group_id) continue;
-        // Blocked/restricted groups are never offered as campaign targets.
-        if (r.is_blocked) { blocked.add(String(r.group_id).replace(/^(ext:|manual:)/, '')); continue; }
-        if (r.pool_status && r.pool_status !== 'active') continue;
-        if (r.page_id && String(r.page_id) !== connectedPage) continue;
-        byId.set(String(r.group_id), mapRow(r));
-      }
-    } catch { /* Graph cache unavailable — manual groups still render */ }
-
-    try {
-      const { data } = await (supabase as any)
-        .from("custom_user_groups")
-        .select("group_name, group_url")
-        .eq("platform", "facebook")
-        .eq("workspace_owner_id", workspaceOwnerId)
-        .order("created_at", { ascending: false });
-      for (const r of (data ?? []) as any[]) {
-        const id = groupIdFromUrl(String(r?.group_url ?? ""));
-        if (!id || byId.has(id) || blocked.has(id)) continue;
-        byId.set(id, {
-          group_id: id,
-          group_name: String(r?.group_name || "קבוצה"),
-          group_icon: null,
-          member_count: null,
-          group_url: String(r?.group_url ?? ""),
-          connected: true,
-        });
-      }
-    } catch { /* ignore */ }
-
-    return [...byId.values()];
+    const scope = workspaceOwnerId;
+    if (!scope) return [];
+    const [bindingData, custom, latest] = await Promise.all([
+      callMetaPageConnect<{ bindings: { id: string; name: string | null }[] }>({ action: 'bindings', owner_id: scope }),
+      supabase.from('custom_user_groups').select('group_name,group_url').eq('platform', 'facebook').eq('workspace_owner_id', scope).order('created_at', { ascending: false }).limit(500),
+      supabase.from('fb_group_fetch_jobs').select('status,error').eq('workspace_owner_id', scope).eq('query', '__members__').order('created_at', { ascending: false }).limit(1),
+    ]);
+    if (custom.error || latest.error) throw new Error('לא ניתן לקרוא את הקבוצות או את מצב הסריקה. נסו לרענן.');
+    const rows: GroupInventoryRow[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabase.from('fb_user_groups').select('group_id,group_name,group_icon,group_url,member_count,is_selected,page_id,is_blocked,pool_status').eq('workspace_owner_id', scope).order('id').range(offset, offset + 499);
+      if (error) throw new Error('קריאת הקבוצות נכשלה. נסו לרענן.');
+      rows.push(...(data ?? []));
+      if (!data || data.length < 500) break;
+    }
+    const blocked = new Set(rows.filter(row => row.is_blocked).map(row => fbGroupId(row.group_url) || row.group_id.replace(/^(fb:|ext:|manual:)/, '')));
+    rows.push(...(custom.data ?? []).flatMap(row => { const id = groupIdFromUrl(row.group_url); return id && !blocked.has(id) ? [{ group_id: id, group_name: row.group_name, group_url: row.group_url, page_id: null }] : []; }));
+    const result = buildFacebookGroupInventory(rows, bindingData.bindings ?? []);
+    if (scopeRef.current !== scope) return [];
+    setFilteredCount(result.filteredCount);
+    const scan = latest.data?.[0];
+    if (scan?.status === 'failed') setLoadError(scan.error || 'סריקת הענן או שמירת התוצאות נכשלה. נסו לרענן.');
+    return result.groups;
   };
 
   const load = async () => {
@@ -139,12 +105,14 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
     setLoading(true);
     try {
       setGroups(await fetchStoredGroups());
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'קריאת הקבוצות נכשלה');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [workspaceOwnerId, pageBinding?.pageId]);
+  useEffect(() => { setGroups([]); setLoadError(null); setFilteredCount(0); void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [workspaceOwnerId, pageBinding?.pageId]);
 
   const addManualGroup = async () => {
     const name = manualName.trim();
@@ -178,7 +146,7 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
 
   // Compare by normalized bare id: drafts and repost prefills store ids
   // without the `ext:` prefix / URL form that fb_user_groups rows may carry.
-  const bare = (id: string) => fbGroupId(id) ?? id.replace(/^(ext:|manual:)/, '');
+  const bare = (id: string) => fbGroupId(id.replace(/^(fb:|ext:|manual:)/, '')) ?? id;
   const selection = useMemo(() => Array.isArray(selectedIds)
     ? [...new Map(selectedIds.filter((id) => typeof id === 'string' && id.trim()).map((id) => [bare(id), id])).values()]
     : [], [selectedIds]);
@@ -230,16 +198,18 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
 
       <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={syncing || !workspaceOwnerId} onClick={() => void syncGroups()}>{syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}ייבוא הקבוצות שלי</Button><Button type="button" variant="outline" onClick={() => setDiscoveryOpen(true)}><Search className="h-4 w-4" />חיפוש קבוצות</Button></div>
       <GroupDiscoveryDialog open={discoveryOpen} onOpenChange={setDiscoveryOpen} onJoined={() => void load()} />
-      {loading && !hasVisibleGroups && (
+      {(loading || syncing) && (
         <div className="flex items-center justify-center gap-2 py-6 text-[14px] text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          טוען קבוצות מחוברות…
+          {syncing ? 'סורק קבוצות בכל הדפים ובפרופיל האישי…' : 'טוען קבוצות מחוברות…'}
         </div>
       )}
 
-      {!loading && !hasVisibleGroups && syncNote && (
+      {loadError && <div role="alert" className="p-3 text-[14px] text-destructive">{loadError}</div>}
+      {!loading && syncNote && (
         <div className="p-3 text-center text-[14px] text-muted-foreground">{syncNote}</div>
       )}
+      {!loading && !syncing && !hasVisibleGroups && !loadError && !syncNote && <div className="p-3 text-center text-[14px] text-muted-foreground">{filteredCount ? `${filteredCount} חברויות שמורות אינן זמינות לבחירה: חסימה, קבוצות בהמתנה או בחירה שלא אושרה.` : 'אין חברויות שמורות בקבוצות. רעננו כדי לבדוק את כל הדפים והפרופיל האישי.'}</div>}
 
       {hasVisibleGroups && (
         <div className="min-w-0 max-w-full rounded-lg border border-border overflow-hidden">
@@ -268,11 +238,12 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
             style={{ touchAction: 'pan-y' }}
           >
 
-            {groups.map((g) => {
+            {groups.map((g, index) => {
               const active = isSelected(g);
               return (
+                <div key={g.group_id}>
+                {groups[index - 1]?.identityLabel !== g.identityLabel && <div className="border-b border-border bg-muted px-3 py-2 text-[14px] font-semibold text-foreground">{g.identityLabel}</div>}
                 <div
-                  key={g.group_id}
                   className={cn(
                     "flex w-full min-w-0 max-w-full items-center gap-3 px-3 py-2 cursor-pointer transition",
                     active ? "bg-primary/5" : "bg-background hover:bg-muted/30",
@@ -313,6 +284,7 @@ export const CampaignGroupSelector = ({ selectedIds, onChange, className }: Prop
                       <ExternalLink className="h-4 w-4" />
                     </Button>
                   )}
+                </div>
                 </div>
               );
             })}

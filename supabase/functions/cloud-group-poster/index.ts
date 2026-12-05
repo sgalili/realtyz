@@ -10,11 +10,12 @@
 //        headers: x-worker-secret: CLOUD_WORKER_SHARED_SECRET
 //        body: { job_id, status: "completed" | "failed", error?, post_url? }
 
-import { requireCaller } from "../_shared/authz.ts";
+import { requireCaller, safeEqual } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { decryptSession } from "../_shared/sessionCrypto.ts";
 import { anonymousSocialText, socialPrivacyIdentities } from '../_shared/socialIdentityPrivacy.ts';
+import { savePostCallback } from "../_shared/cloudCallbacks.ts";
 import { publishedPostText } from '../_shared/promotionalFooter.ts';
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -35,8 +36,6 @@ const json = (body: unknown, status = 200) =>
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  const __caller = await requireCaller(req, ["service", "cron"]);
-  if (__caller instanceof Response) return __caller;
 
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
@@ -45,28 +44,11 @@ Deno.serve(async (req) => {
 
   /* ── worker callback ─────────────────────────────────────────────────── */
   if (body?.action === "report") {
-    if (!WORKER_SECRET || req.headers.get("x-worker-secret") !== WORKER_SECRET) {
-      return json({ error: "unauthorized" }, 401);
-    }
-    const jobId = String(body?.job_id ?? "");
-    if (!jobId) return json({ error: "missing_job_id" }, 400);
-    const ok = body?.status === "completed";
-    const { error } = await admin
-      .from("campaign_activity_queue")
-      .update({
-        status: ok ? "completed" : "failed",
-        completed_at: ok ? new Date().toISOString() : null,
-        processed_at: new Date().toISOString(),
-        last_error: ok ? null : String(body?.error ?? "פרסום נכשל"),
-        runner_note: typeof body?.post_url === "string" ? body.post_url : null,
-        claimed_by: null,
-        claim_expires_at: null,
-      })
-      .eq("id", jobId).eq("runner", "cloud").eq("status", "processing");
-    if (error) return json({ error: error.message }, 500);
-    await admin.rpc("fb_record_post_attempt_outcome", { _job: jobId, _ok: ok, _error: ok ? null : String(body?.error ?? "failed") });
-    return json({ success: true });
+    if (!WORKER_SECRET || !safeEqual(req.headers.get("x-worker-secret") ?? "", WORKER_SECRET)) return json({ error: "unauthorized" }, 401);
+    return savePostCallback(admin, body, json);
   }
+  const caller = await requireCaller(req, ["service", "cron"]);
+  if (caller instanceof Response) return caller;
 
   if (WORKER_SECRET) {
     await fetch(`${SUPABASE_URL}/functions/v1/fb-group-manager`, { method:'POST', headers:{'Content-Type':'application/json','x-worker-secret':WORKER_SECRET}, body:JSON.stringify({action:'tick'}), signal:AbortSignal.timeout(20000) }).catch(() => {});

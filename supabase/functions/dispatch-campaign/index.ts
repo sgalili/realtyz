@@ -2,6 +2,7 @@ import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveSms019Config, sendSms019 } from "../_shared/sms019.ts";
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
+import { checkOfficialMetaReadiness } from '../_shared/officialMetaReadiness.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -649,11 +650,19 @@ Deno.serve(async (req) => {
 
     // Load the user's connected Green API (with shared admin row as fallback)
     const { session: waSession, reason: waReason } =
-      await loadUserWhatsAppSession(admin, ownerUserId, greenShared);
-    const whatsappReady = !!waSession;
+      mode === 'preflight' ? { session: null, reason: null } : await loadUserWhatsAppSession(admin, ownerUserId, greenShared);
 
     // ========== PREFLIGHT: report which providers are configured ==========
     if (mode === "preflight") {
+      // Official campaigns use Meta, never the personal/scanner Green session.
+      const centralPhone = Deno.env.get('META_WA_PHONE_NUMBER_ID') || Deno.env.get('META_PHONE_NUMBER_ID');
+      const centralToken = Deno.env.get('META_WA_ACCESS_TOKEN') || Deno.env.get('META_WHATSAPP_TOKEN');
+      let officialConfig: Record<string, unknown> | null = centralPhone && centralToken ? { phone_number_id: centralPhone, access_token: centralToken, api_version: Deno.env.get('META_WA_API_VERSION') || 'v26.0' } : null;
+      if (!officialConfig) {
+        const { data: rows } = await admin.from('wa_providers').select('config').eq('tenant_id', ownerUserId).eq('provider_name', 'WBA').eq('is_active', true).order('updated_at', { ascending: false }).limit(50);
+        officialConfig = (rows ?? []).map(row => row.config as Record<string, unknown>).find(config => config?.['phone_number_id'] && config?.['access_token']) ?? null;
+      }
+      const official = await checkOfficialMetaReadiness(officialConfig);
       let gmailUsedToday = 0;
       if (gmailSession) {
         gmailUsedToday = await gmailDailyUsedToday(admin, ownerUserId);
@@ -663,13 +672,13 @@ Deno.serve(async (req) => {
         JSON.stringify({
           providers: {
             sms: smsReady,
-            whatsapp: whatsappReady,
+            whatsapp: official.ready,
             email: gmailReady || resendReady,
             voice: false,
           },
           emailProvider: gmailReady ? "gmail_user_oauth" : (resendReady ? "resend" : null),
-          whatsappProvider: waSession?.source ?? null,
-          whatsappAccount: waSession?.accountName ?? null,
+          whatsappProvider: official.ready ? 'official_meta' : null,
+          whatsappAccount: null,
           gmail: gmailSession
             ? {
                 from: gmailSession.fromAddress,
@@ -687,7 +696,7 @@ Deno.serve(async (req) => {
           resend_ready: resendReady,
           bulk_resend_threshold: BULK_RESEND_THRESHOLD,
           gmail_reason: gmailReason,
-          whatsapp_reason: waReason,
+          whatsapp_reason: official.reason,
           fromAddress: gmailSession?.fromAddress ?? fromAddress,
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },

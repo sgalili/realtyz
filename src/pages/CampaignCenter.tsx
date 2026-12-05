@@ -329,8 +329,8 @@ const keepLongestMediaUrls = (current: unknown, incoming: unknown): string[] => 
 // Middle row (RTL): IVR → Email → AI Voice
 // Bottom row (RTL): YouTube → LinkedIn → TikTok
 const CHANNEL_CARDS: ChannelCard[] = [
-  { id: 'facebook',  label: 'Facebook',   free: true, brand: 'facebook' },
-  { id: 'instagram', label: 'Instagram',  free: true, brand: 'instagram' },
+  { id: 'facebook',  label: 'Facebook',   free: false, brand: 'facebook' },
+  { id: 'instagram', label: 'Instagram',  free: false, brand: 'instagram' },
   { id: 'x',         label: 'X',          free: true, brand: 'x' },
   { id: 'ivr',       label: 'הודעה טלפונית מוקלטת', price: '0.20', priceUnit: 'לדקה',   icon: Phone, iconColor: 'text-[#0f1b3d]' },
   { id: 'email',     label: 'אימייל',     price: '0.01', priceUnit: 'לנמען',  icon: Mail,  iconColor: 'text-rose-500' },

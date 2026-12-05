@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { reportJob, reportJobWithRetry } from './callback.js';
+import { collectGroupsInBatches } from './groupScan.js';
+const job = { job_type: 'group_fetch', job_id: 'scan-1', report_url: 'https://callback.example/functions/v1/fb-session-vault' };
+test('incremental and final membership callbacks use fetch_result and retain identity', async () => {
+  const saved = [];
+  const request = async (_, init) => { saved.push(JSON.parse(init.body)); return new Response(JSON.stringify({ success: true })); };
+  let reads = 0;
+  const groups = await collectGroupsInBatches({ readGroups: async () => ++reads === 1 ? [{ group_id: '111', page_id: '10' }] : [], scroll: async () => {}, pause: async () => {}, onBatch: async batch => { await reportJob(job, { status: 'processing', groups: batch }, { secret: 'test-secret', origin: 'https://callback.example', request }); } });
+  await reportJob(job, { status: 'completed', groups }, { secret: 'test-secret', origin: 'https://callback.example', request });
+  assert.deepEqual(saved.map(body => [body.action, body.status, body.groups[0].page_id]), [['fetch_result', 'processing', '10'], ['fetch_result', 'completed', '10']]);
+});
+test('post completion uses report and only the worker secret, not service/cron auth', async () => {
+  let received;
+  await reportJob({ ...job, job_type: 'fb_group_post', report_url: 'https://callback.example/functions/v1/cloud-group-poster' }, { status: 'completed', post_url: 'https://www.facebook.com/groups/111/posts/222' }, { secret: 'test-secret', origin: 'https://callback.example', request: async (_, init) => { received = init; return new Response('{"success":true}'); } });
+  assert.equal(JSON.parse(received.body).action, 'report');
+  assert.equal(received.headers['x-worker-secret'], 'test-secret');
+  assert.equal(received.headers.Authorization, undefined);
+});
+test('a save failure is not acknowledged and callback origins remain restricted', async () => {
+  await assert.rejects(reportJob(job, { status: 'processing' }, { secret: 'test-secret', origin: 'https://callback.example', request: async () => new Response('{"error":"save_failed"}', { status: 500 }) }), /callback_http_500/);
+  await assert.rejects(reportJob(job, {}, { secret: 'test-secret', origin: 'https://foreign.example' }), /invalid_callback/);
+});
+test('transient post callback failures retry the same completion payload without replaying a post', async () => {
+  const payloads = [];
+  const delays = [];
+  await reportJobWithRetry({ ...job, job_type: 'fb_group_post', report_url: 'https://callback.example/functions/v1/cloud-group-poster' }, { status: 'completed', post_url: 'https://www.facebook.com/groups/111/posts/222' }, { secret: 'test-secret', origin: 'https://callback.example', request: async (_, init) => { payloads.push(init.body); return payloads.length < 3 ? new Response('{}', { status: 503 }) : new Response('{"success":true}'); } }, async ms => { delays.push(ms); });
+  assert.equal(payloads.length, 3);
+  assert.equal(new Set(payloads).size, 1);
+  assert.deepEqual(delays, [1000, 2000]);
+});

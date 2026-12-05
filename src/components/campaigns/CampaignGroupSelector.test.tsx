@@ -6,15 +6,18 @@ vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => 'test-
 vi.mock('@/hooks/useMetaPageBinding', () => ({ useMetaPageBinding: () => ({ data: null }) }));
 vi.mock('@/i18n/personalLanguage', () => ({ usePersonalLanguage: () => ({ gender: 'male', command: (value: string) => value }), localizeControlNode: (node: unknown) => node }));
 const mocks = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock('@/lib/facebookPageConnect', () => ({ callMetaPageConnect: async () => ({ bindings: [{ id: '10', name: 'Page A' }, { id: '20', name: 'Page B' }] }) }));
 vi.mock('@/lib/openExternal', () => ({ openExternal: mocks.open }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   from: (table: string) => {
     const query: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'neq']) query[method] = () => query;
-    query.order = () => Promise.resolve({ data: table === 'fb_user_groups' ? [
-      { group_id: 'ext:123', group_name: 'קבוצה א', group_url: 'https://www.facebook.com/groups/123' },
-      { group_id: 'ext:456', group_name: 'קבוצה ב', group_url: 'https://www.facebook.com/groups/456' },
-    ] : [] });
+    query.order = () => query;
+    query.limit = () => Promise.resolve({ data: [], error: null });
+    query.range = () => Promise.resolve({ data: table === 'fb_user_groups' ? [
+      { group_id: 'ext:123', group_name: 'קבוצה א', group_url: 'https://www.facebook.com/groups/123', page_id: '10' },
+      { group_id: 'ext:456', group_name: 'קבוצה ב', group_url: 'https://www.facebook.com/groups/456', page_id: '20' },
+    ] : [], error: null });
     return query;
   },
 } }));

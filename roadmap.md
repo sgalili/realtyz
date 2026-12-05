@@ -1,5 +1,12 @@
 # Roadmap
 
+## Facebook callback and all-identity repair December 6
+- [x] Fix/test incremental scan and post-completion callbacks; same-payload bounded retries never rerun posting. Legacy extension post remains pending and is flagged manual_review_required.
+- [x] Display all authorized Page/personal groups and test targets with identity labels, deduplicated physical campaign targets and distinct loading/error/filtered/empty states.
+- [x] Super Admin-only red test card verified by access tests and signed-in mobile/desktop checks; Facebook/Instagram use configured credit prices. Live official Meta preflight returned ready without a Green API dependency.
+- [x] Deploy repaired existing handlers; 39 focused app tests and nine runner tests passed, preview build clean, signed-in refresh shows an explicit external-version failure without page errors.
+- [ ] External cloud-runner must be redeployed with callback.js and all-Page capability v3 before a real Facebook scan/post callback can be verified; live service still reports unsupported all-Page scanning. Deployment steps are in cloud-runner/README.md. No real post was sent.
+
 ## WhatsApp campaign overhaul December 6
 - [x] Two official/personal glass tabs; inline recipients/property/owned drafts, Meta template creation starters, personal owned attachments and persisted campaign names. Official campaign names derive from the content's first line.
 - [x] Code-only pairing; the protected exact-instance/phone activation starts 72 hours once, pending preparation consumes no trial time, limits stay locked and monthly pricing stays out of pre-activation.

@@ -16,6 +16,7 @@ import http from "node:http";
 import puppeteer from "puppeteer";
 import { membershipOutcome, approvedAnswers } from './groupPolicy.js';
 import { collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
+import { reportJobWithRetry } from './callback.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.CLOUD_WORKER_SHARED_SECRET || "";
@@ -132,26 +133,8 @@ async function publish(job) {
 }
 
 async function report(job, result) {
-  if (!job.report_url) return;
-  const callback = new URL(job.report_url);
-  const expected = process.env.CLOUD_CALLBACK_ORIGIN;
-  if (!expected || callback.origin !== new URL(expected).origin || !['/functions/v1/fb-session-vault','/functions/v1/fb-group-manager','/functions/v1/cloud-group-poster','/functions/v1/cloud-social-inbox'].includes(callback.pathname)) throw new Error('invalid_callback');
   try {
-    const response = await fetch(job.report_url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-worker-secret": SECRET },
-      body: JSON.stringify({
-        action: SOCIAL_ACTIONS[job.job_type] || (job.job_type === 'group_join' ? 'join_result' : job.job_type === "group_fetch" ? "fetch_result" : "report"),
-        job_id: job.job_id,
-        ...(job.dispatch_token ? { dispatch_token: job.dispatch_token } : {}),
-        ...result,
-      }),
-    });
-    if (!response.ok) {
-      console.error("report rejected", response.status);
-      return false;
-    }
-    return true;
+    return await reportJobWithRetry(job, result, { secret: SECRET, origin: process.env.CLOUD_CALLBACK_ORIGIN });
   } catch (e) {
     console.error("report failed", e);
     return false;
@@ -208,7 +191,6 @@ async function joinGroup(job) {
 }
 
 // ── Inbox, Messenger and comment automation (same saved cloud session) ──────
-const SOCIAL_ACTIONS = { inbox_sync: 'inbox_result', messenger_send: 'send_result', comments_sync: 'comments_result', comment_reply: 'send_result' };
 const isFacebookUrl = (raw) => { try { const u = new URL(raw); return u.protocol === 'https:' && ['facebook.com','www.facebook.com','m.facebook.com'].includes(u.hostname); } catch { return false; } };
 async function withSession(job, fn) {
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox','--disable-setuid-sandbox','--lang=he-IL'] });
