@@ -1,3 +1,4 @@
+import { scheduleBrokerAvatars } from '../_shared/brokerAvatarRuntime.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { adminClient, isSuperAdmin, requireCaller } from '../_shared/authz.ts';
@@ -21,6 +22,7 @@ const schema = z.discriminatedUnion('action',[
   z.object({action:z.literal('source_result'),job_id:z.string().uuid(),lease_token:z.string().uuid(),html:z.string().max(4000000)}).strict(),
   z.object({action:z.literal('source_failure'),job_id:z.string().uuid(),lease_token:z.string().uuid(),status:z.number().int().min(400).max(599)}).strict(),
   z.object({action:z.literal('tick')}).strict(),
+  z.object({action:z.literal('avatar_tick'),broker_id:z.string().uuid()}).strict(),
 ]);
 const json = (body: unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,'Content-Type':'application/json','Cache-Control':'no-store'}});
 const active=['pending_source','reading_source','ready','sending','awaiting_reply'];
@@ -36,15 +38,23 @@ Deno.serve(async req=>{
     await adminClient().from('broker_wa_scanner_settings').update({worker_rejected_at:new Date().toISOString()}).eq('id',true).then(()=>{},()=>{});
     return json({error:'worker_secret_mismatch'},401);
   }
-  const caller=machine?null:await requireCaller(req,['user']);
+  const caller=machine?null:await requireCaller(req,['user','service','cron']);
   if(caller instanceof Response)return caller;
   const admin=adminClient();
-  if(!machine&&(caller?.kind!=='user'||!await isSuperAdmin(caller.userId,admin)))return json({error:'forbidden'},403);
+  const backend = caller?.kind === 'service' || caller?.kind === 'cron';
+  if(!machine&&!backend&&(caller?.kind!=='user'||!await isSuperAdmin(caller.userId,admin)))return json({error:'forbidden'},403);
   const raw=await req.text();
   if(raw.length>4200000)return json({error:'payload_too_large'},413);
   const input=schema.safeParse(await Promise.resolve().then(()=>JSON.parse(raw)).catch(()=>null));
   if(!input.success)return json({error:'invalid_input'},400);
   const body=input.data;
+  // Only the trusted database wake may trigger arbitrary-card photo work; never grant scanner controls to it.
+  if (body.action === 'avatar_tick') {
+    if (!backend) return json({error:'forbidden_action'},403);
+    void scheduleBrokerAvatars(admin, scannerGreen, body.broker_id);
+    return json({ok:true,queued:true});
+  }
+  if (backend) return json({error:'forbidden_action'},403);
   const machineAction=['claim_source','source_result','source_failure','tick'].includes(body.action);
   if(machine!==machineAction)return json({error:'forbidden_action'},403);
   // Browser actions get a hard deadline so a stalled provider/database call returns a retryable answer instead of a 150s gateway timeout.
@@ -122,6 +132,7 @@ Deno.serve(async req=>{
       if(ue)throw brokerFailure('scanner_source_save_failed',ue);return json({ok:true,reason:extraction.reason});
     }
     if(body.action==='tick') {
+      void scheduleBrokerAvatars(admin, scannerGreen); // Photos never send messages or depend on the scan being enabled.
       // Heartbeat first, even while paused, so the admin card can tell "worker connected" apart from "line paused".
       if(settings){const {error:heartbeatError}=await admin.from('broker_wa_scanner_settings').update({worker_seen_at:new Date().toISOString()}).eq('id',true);
       if(heartbeatError)throw brokerFailure('scanner_heartbeat_save_failed',heartbeatError);}

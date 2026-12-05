@@ -16,7 +16,6 @@ import { emptyImportSearch } from '@/lib/adminImportPresentation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ExistingAccountsDirectory } from './ExistingAccountsDirectory';
 
 export function BrokerImportWorkspace() {
   const qc = useQueryClient();
@@ -42,7 +41,7 @@ export function BrokerImportWorkspace() {
   useEffect(() => saveSuperAdminViewState({ history: activeTab }), [activeTab]);
 
   const selectTab = (value: string) => {
-    const history: AdminHistoryTab = value === 'imports' || value === 'sends' || value === 'existing' ? value : 'pending';
+    const history: AdminHistoryTab = value === 'imports' || value === 'sends' ? value : 'pending';
     saveSuperAdminViewState({ history });
     setParams(current => {
       const next = new URLSearchParams(current);
@@ -57,7 +56,7 @@ export function BrokerImportWorkspace() {
         <Button variant="ghost" size="icon" aria-label="חיפוש מתקדם" aria-expanded={advanced} onClick={() => setAdvanced(v => !v)}><SlidersHorizontal className="h-4 w-4" /></Button>
         <Button variant="ghost" size="icon" aria-label="סגירת החיפוש" onClick={() => { setSearchOpen(false);setSearch(emptyImportSearch); }}><X className="h-4 w-4" /></Button>
       </div>
-      {advanced && activeTab !== 'existing' && <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {advanced && <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <Select value={search.kind} onValueChange={kind => setSearch(s => ({ ...s, kind }))}><SelectTrigger aria-label="סוג חשבון"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">כל סוגי החשבונות</SelectItem><SelectItem value="broker">מתווכים</SelectItem><SelectItem value="developer">יזמים</SelectItem><SelectItem value="marketing">חברות שיווק</SelectItem></SelectContent></Select>
         <Select value={search.channel} onValueChange={channel => setSearch(s => ({ ...s, channel }))}><SelectTrigger aria-label="ערוץ שליחה"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">כל ערוצי השליחה</SelectItem><SelectItem value="whatsapp">וואטסאפ</SelectItem><SelectItem value="email">מייל</SelectItem></SelectContent></Select>
         <Select value={search.whatsapp} onValueChange={whatsapp => setSearch(s => ({ ...s, whatsapp }))}><SelectTrigger aria-label="מספר וואטסאפ"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">כל מספרי הוואטסאפ</SelectItem><SelectItem value="saved">מספר שמור</SelectItem><SelectItem value="missing">מספר חסר</SelectItem></SelectContent></Select>
@@ -67,18 +66,16 @@ export function BrokerImportWorkspace() {
       {/* The import page owns an exact 6px gap below the blue hero. The opaque
           pseudo-element masks that gap while the tabs remain stuck 6px down. */}
       <div data-import-tabs className="sticky top-[6px] z-30 bg-background pb-4 before:absolute before:inset-x-0 before:-top-[6px] before:h-[6px] before:bg-background before:content-['']">
-        <TabsList secondary className="grid w-full min-w-0 grid-cols-4">
+        <TabsList secondary className="grid w-full min-w-0 grid-cols-3">
           <TabsTrigger value="pending" className="px-1 text-base">ממתינים ({pendingCount ?? 0})</TabsTrigger>
           <TabsTrigger value="sends" className="px-1 text-base">נשלחו ({sendCount})</TabsTrigger>
           <TabsTrigger value="imports" className="gap-1.5 px-1 text-base">{importRunning && <span aria-label="ייבוא פעיל" className="h-2 w-2 shrink-0 rounded-full bg-success" />}ייבוא ({importCount})</TabsTrigger>
-          <TabsTrigger value="existing" className="px-1 text-base">קיימים</TabsTrigger>
         </TabsList>
       </div>
       <BrokerBatchImportCard visible={activeTab === 'imports'} />
       <TabsContent value="pending" className="m-0"><BrokerContactQueueCard view="pending" search={search} /></TabsContent>
       <TabsContent value="imports" className="m-0"><BrokerContactQueueCard view="imports" search={search} /></TabsContent>
       <TabsContent value="sends" className="m-0"><BrokerContactQueueCard view="sends" search={search} /></TabsContent>
-      <TabsContent value="existing" className="m-0"><ExistingAccountsDirectory search={search.text} /></TabsContent>
     </Tabs>
   </div>;
 }

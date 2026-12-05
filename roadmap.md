@@ -1,5 +1,11 @@
 # Roadmap
 
+## Waiting WhatsApp photos and existing tab removal December 5
+- [x] Backfilled all 146 missing waiting-card photos using saved WhatsApp numbers without replacing existing avatars: 16 imported, 127 provider-confirmed no-photo results; three temporary failures remain in durable retries.
+- [x] Every new/changed saved number queues a photo immediately and wakes the protected existing scanner service; direct discovery/manual paths also run immediate photo work, with existing-tick recovery and no messaging.
+- [x] Removed the קיימים tab without deleting its records; old saved/tab URLs fall back to pending.
+- [x] Passed 60 focused tests, verified a newly imported 640px image on its real mobile waiting card and no runtime errors; internal wake denies browser callers (403), final backfill returns 200. Clean preview build; no publishing.
+
 ## Personal WhatsApp three-day trial December 5
 - [ ] Add atomic once-per-account/phone trial eligibility and 25-message cap with expiry access checks.
 - [ ] Replace all shared payment-first entry points with trial setup, countdown and optional 59 ILS/month activation.

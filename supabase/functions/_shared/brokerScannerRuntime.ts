@@ -1,3 +1,4 @@
+import { scheduleBrokerAvatars } from './brokerAvatarRuntime.ts';
 import { adminClient, safeEqual } from './authz.ts';
 import { normalizeBrokerWhatsApp } from './brokerWhatsApp.ts';
 import { replyContact, scannerReply } from './brokerScannerPolicy.ts';
@@ -103,7 +104,7 @@ async function processScannerEventOnce(eventId: string, admin: ReturnType<typeof
   const { data: event, error } = await admin.from('broker_wa_scanner_events').select('*').eq('id',eventId).single();
   if (error) throw brokerFailure('scanner_event_read_failed', error);
   if (event.status !== 'received') return;
-  const { data: jobs, error: je } = await admin.from('broker_wa_scanner_jobs').select('id,source_url,provider_message_id,scanner_phone,status')
+  const { data: jobs, error: je } = await admin.from('broker_wa_scanner_jobs').select('id,broker_id,source_url,provider_message_id,scanner_phone,status')
     .eq('instance_id',event.instance_id).eq('target_phone',String(event.chat_id ?? '').replace(/@c\.us$/,''))
     .in('status',['sending','awaiting_reply']).limit(50);
   if (je) throw brokerFailure('scanner_correlation_read_failed', je);
@@ -132,6 +133,7 @@ async function processScannerEventOnce(eventId: string, admin: ReturnType<typeof
   const contact = replyContact(event.reply_text ?? '', [...await officialPhones(admin),job.scanner_phone ?? '',String(event.sender ?? '').replace(/@c\.us$/,'')]);
   const { error: saveError } = await admin.rpc('complete_broker_wa_scanner_reply', { _event:event.id,_job:job.id,_phone:contact.phone,_reason:contact.reason });
   if (saveError) throw brokerFailure('scanner_reply_save_failed', saveError);
+  if (contact.phone) await scheduleBrokerAvatars(admin, scannerGreen, job.broker_id);
 }
 
 export function replySourceUrls(text: string) {

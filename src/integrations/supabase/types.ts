@@ -2649,6 +2649,48 @@ export type Database = {
         }
         Relationships: []
       }
+      broker_whatsapp_avatar_jobs: {
+        Row: {
+          attempts: number
+          broker_id: string
+          lease_token: string | null
+          lease_until: string | null
+          next_attempt_at: string
+          status: string
+          updated_at: string
+          whatsapp_phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          broker_id: string
+          lease_token?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          status?: string
+          updated_at?: string
+          whatsapp_phone: string
+        }
+        Update: {
+          attempts?: number
+          broker_id?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          status?: string
+          updated_at?: string
+          whatsapp_phone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "broker_whatsapp_avatar_jobs_broker_id_fkey"
+            columns: ["broker_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       broker_whatsapp_batches: {
         Row: {
           created_at: string
@@ -13108,6 +13150,25 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_broker_whatsapp_avatar: {
+        Args: { _broker?: string }
+        Returns: {
+          attempts: number
+          broker_id: string
+          lease_token: string | null
+          lease_until: string | null
+          next_attempt_at: string
+          status: string
+          updated_at: string
+          whatsapp_phone: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "broker_whatsapp_avatar_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_broker_whatsapp_job: {
         Args: { _worker: string }
         Returns: {
@@ -13685,6 +13746,10 @@ export type Database = {
         }
         Returns: Json
       }
+      enqueue_waiting_broker_avatars: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       ensure_affiliate_onboarding_access: {
         Args: { _affiliate_user_id: string }
         Returns: string
@@ -13821,6 +13886,16 @@ export type Database = {
           _retry?: boolean
           _status: string
           _token: string
+        }
+        Returns: boolean
+      }
+      finish_broker_whatsapp_avatar: {
+        Args: {
+          _broker: string
+          _outcome: string
+          _phone: string
+          _token: string
+          _url?: string
         }
         Returns: boolean
       }

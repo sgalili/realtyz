@@ -2731,6 +2731,27 @@
       "when": 1796435140358,
       "tag": "0389_personal_whatsapp_three_day_trials",
       "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1796435353026,
+      "tag": "0390_broker_whatsapp_avatar_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 391,
+      "version": "7",
+      "when": 1796435519386,
+      "tag": "0391_fence_broker_avatar_completion",
+      "breakpoints": true
+    },
+    {
+      "idx": 392,
+      "version": "7",
+      "when": 1796436038206,
+      "tag": "0392_wake_broker_photo_import_on_saved_number",
+      "breakpoints": true
     }
   ]
 }

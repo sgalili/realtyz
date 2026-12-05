@@ -6,6 +6,7 @@ import { z } from 'npm:zod@3';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { shortInvitationLink, pendingFirstInvitation, publicSiteOrigin } from '../_shared/importInvitationPolicy.ts';
 import { readAllRows } from '../_shared/readAllRows.ts';
+import { drainBrokerAvatars } from '../_shared/brokerAvatarRuntime.ts';
 import { scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 import { brokerInvitationPhone } from '../_shared/brokerInvitationTemplate.ts';
 import { contactReadPool } from '../_shared/contactReadPool.ts';
@@ -36,48 +37,17 @@ const handleRequest = async (req: Request, signal?: AbortSignal): Promise<Respon
   const parsed = schema.safeParse(await req.json().catch(() => null)); if (!parsed.success) return json({ error: 'invalid_input' }, 400);
   const input = parsed.data;
 
-  // Read-only WhatsApp profile photos for brokers whose personal WhatsApp number is saved.
-  // Copies the photo into public storage (provider links expire) and never overwrites an existing avatar.
+  // Explicit Super Admin backfill, scoped to the exact waiting list; old no-photo attempts do not block it.
   if (input.action === 'wa_avatars') {
-    const { data: contacts, error } = await admin.from('broker_whatsapp_contacts').select('broker_id,whatsapp_phone').not('whatsapp_phone', 'is', null).limit(2000);
-    if (error) return json({ error: 'קריאת המספרים נכשלה' }, 500);
-    const ids = [...new Set((contacts ?? []).map(c => c.broker_id))];
-    const missing: string[] = [];
-    for (let i = 0; i < ids.length; i += 150) {
-      const { data } = await admin.from('profiles').select('id').in('id', ids.slice(i, i + 150)).is('avatar_url', null);
-      missing.push(...(data ?? []).map(r => r.id));
-    }
-    const { data: attempted } = await admin.from('broker_wa_avatar_attempts').select('broker_id').in('broker_id', missing.length ? missing : ['00000000-0000-0000-0000-000000000000']);
-    const tried = new Set((attempted ?? []).map(r => r.broker_id));
-    const todo = missing.filter(id => !tried.has(id)).slice(0, input.limit ?? 20);
-    let updated = 0, none = 0, failed = 0;
-    await Promise.race([Promise.all(todo.map(async id => {
-      const phone = (contacts ?? []).find(c => c.broker_id === id)?.whatsapp_phone?.replace(/\D/g, '');
-      if (!phone) return;
-      try {
-        // A hung provider call must never hold the request open past the gateway idle limit.
-        const res = await Promise.race([scannerGreen('getAvatar', { chatId: `${phone}@c.us` }), new Promise<never>((_, reject) => setTimeout(() => reject(new Error('avatar_timeout')), 15000))]);
-        const url = typeof res?.urlAvatar === 'string' && /^https:\/\//.test(res.urlAvatar) ? res.urlAvatar : null;
-        if (!url) { none++; await admin.from('broker_wa_avatar_attempts').upsert({ broker_id: id, outcome: 'none' }); return; }
-        const img = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: 'follow' });
-        const type = img.headers.get('content-type') ?? '';
-        const size = Number(img.headers.get('content-length') ?? 0);
-        if (!img.ok || !type.startsWith('image/') || size > 3_000_000) throw new Error('bad_image');
-        const bytes = new Uint8Array(await img.arrayBuffer());
-        if (bytes.byteLength > 3_000_000) throw new Error('too_large');
-        const path = `wa-avatars/${id}-${Date.now()}.jpg`;
-        const up = await admin.storage.from('media-library').upload(path, bytes, { contentType: type, upsert: true });
-        if (up.error) throw up.error;
-        const publicUrl = admin.storage.from('media-library').getPublicUrl(path).data.publicUrl;
-        const { data: saved } = await admin.from('profiles').update({ avatar_url: publicUrl }).eq('id', id).is('avatar_url', null).select('id');
-        if (saved?.length) updated++;
-        await admin.from('broker_wa_avatar_attempts').upsert({ broker_id: id, outcome: 'saved' });
-      } catch (e) {
-        failed++;
-        console.error('wa_avatar_failed', id, e instanceof Error ? e.message : 'unknown');
-      }
-    })), new Promise(resolve => setTimeout(resolve, 40000))]);
-    return json({ ok: true, updated, none, failed, remaining: Math.max(0, missing.length - tried.size - updated - none) });
+    const { data: queued, error } = await admin.rpc('enqueue_waiting_broker_avatars');
+    if (error) return json({ ok: false, reason: 'avatar_queue_unavailable', updated: 0 });
+    try {
+      const state = await scannerGreen('getStateInstance', undefined, 3000);
+      if (state.stateInstance !== 'authorized') return json({ ok: true, supported: false, queued, updated: 0, reason: 'avatar_provider_unavailable' });
+    } catch { return json({ ok: true, supported: false, queued, updated: 0, reason: 'avatar_provider_unavailable' }); }
+    const counts = await drainBrokerAvatars(admin, scannerGreen, input.limit ?? 4);
+    const { count: remaining } = await admin.from('broker_whatsapp_avatar_jobs').select('broker_id', { head: true, count: 'exact' }).in('status', ['pending','processing','failed']);
+    return json({ ok: true, supported: true, queued, ...counts, remaining: remaining ?? 0 });
   }
 
   if (input.action === 'followups') {
@@ -404,13 +374,17 @@ Deno.serve(async req => {
     timer = setTimeout(() => {
       console.warn('[admin-broker-contact] deadline', { action, elapsed_ms: Date.now() - started });
       controller.abort();
-      resolve(json({ error: 'הטעינה ארכה יותר מהצפוי. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_deadline' }, 503));
+      resolve(action === 'wa_avatars'
+        ? json({ ok: true, supported: false, reason: 'avatar_provider_unavailable', retryable: true })
+        : json({ error: 'הטעינה ארכה יותר מהצפוי. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_deadline' }, 503));
     }, 25000);
   });
   try { return await Promise.race([handleRequest(req, controller.signal), deadline]); }
   catch (error) {
     console.error('[admin-broker-contact] read failed', { action, elapsed_ms: Date.now() - started, message: error instanceof Error ? error.name : 'unknown' });
-    return json({ error: 'לא ניתן לטעון את הנתונים כרגע. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_unavailable' }, 503);
+    return action === 'wa_avatars'
+      ? json({ ok: true, supported: false, reason: 'avatar_provider_unavailable', retryable: true })
+      : json({ error: 'לא ניתן לטעון את הנתונים כרגע. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_unavailable' }, 503);
   }
   finally { clearTimeout(timer); }
 });

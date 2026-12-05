@@ -1,3 +1,5 @@
+import { scheduleBrokerAvatars } from '../_shared/brokerAvatarRuntime.ts';
+import { scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { adminClient, isSuperAdmin, requireCaller } from '../_shared/authz.ts';
@@ -179,6 +181,7 @@ Deno.serve(async req => {
       const {data,error}=await admin.from('broker_whatsapp_contacts').upsert({broker_id:input.broker_id,workspace_owner_id:input.broker_id,whatsapp_phone:phone,whatsapp_link:`https://wa.me/${phone}`,source_url:'manual',discovered_at:new Date().toISOString()}).select('whatsapp_phone').single();
       if(error)throw error;
       await admin.from('audit_logs').insert({actor_id:caller.userId,action:'super_admin.broker_whatsapp_manual_set',target_table:'broker_whatsapp_contacts',target_id:input.broker_id,details:{manual:true}});
+      await scheduleBrokerAvatars(admin, scannerGreen, input.broker_id);
       return json({ok:true,phone:data.whatsapp_phone});
     }
     if (input.action === 'heartbeat') {
@@ -207,6 +210,7 @@ Deno.serve(async req => {
         catch { console.error('broker_scanner_continuation_failed',{job_id:job.id}); }
       }
       if (error) throw error;
+      if (contact?.phone && data?.ok && !data?.shared) await scheduleBrokerAvatars(admin, scannerGreen, job.broker_id);
       if (extraction) console.log('[broker-whatsapp-extraction]', { job_id: input.job_id, main_count: extraction.mainCount, candidates: extraction.candidates, reason: extraction.reason, saved: !!contact && data?.ok === true && !data?.shared, shared: !!data?.shared });
       return json({ ...data, extraction: extraction ? { main_count: extraction.mainCount, candidates: extraction.candidates, reason: data?.shared ? 'shared_whatsapp_number' : extraction.reason } : undefined });
     }

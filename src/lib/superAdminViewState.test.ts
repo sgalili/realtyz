@@ -2,11 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { adminHistoryFromParams, adminSectionFromParams, readSuperAdminViewState, saveSuperAdminViewState } from './superAdminViewState';
 
 describe('Super Admin view restoration', () => {
-  it('restores existing-account discovery independently of pending import eligibility', () => {
-    saveSuperAdminViewState({ history: 'existing' });
-    expect(adminHistoryFromParams(null)).toBe('existing');
-    expect(adminHistoryFromParams('existing')).toBe('existing');
-  });
   beforeEach(() => sessionStorage.clear());
   it('retains the scan filter and expansion across returns', () => {
     saveSuperAdminViewState({ pendingFilter: 'waiting', scannerExpanded: true });
