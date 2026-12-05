@@ -1,3 +1,4 @@
+import { brokerStatusErrorDelay } from '@/lib/brokerStatusPolling';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plus, Search, RefreshCw } from 'lucide-react';
@@ -48,7 +49,7 @@ export function BulkBrokerWhatsAppScan({ openSignal = 0, scanActive = false, dis
   }, [targets.data, gate.uid, gate.enabled, qc]);
   const key = ['broker-whatsapp-batch', user?.id];
   const working = useRef(false);
-  const status = useQuery({ queryKey: key, enabled: gate.enabled, retry: false, staleTime: 30000, gcTime: 1800000, queryFn: () => call({ action: 'batch_status' }), refetchInterval: query => query.state.error || query.state.data?.batch?.status === 'running' ? 4000 : 15000 });
+  const status = useQuery({ queryKey: key, enabled: gate.enabled, retry: false, staleTime: 30000, gcTime: 1800000, queryFn: () => call({ action: 'batch_status' }), refetchInterval: query => query.state.error ? brokerStatusErrorDelay(query.state.fetchFailureCount) : query.state.data?.batch?.status === 'running' ? 4000 : 15000 });
   const running = busy || scanActive || status.data?.batch?.status === 'running';
   const scan = async () => {
     if (working.current || selected.size === 0) return;

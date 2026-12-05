@@ -34,6 +34,7 @@ export function ResumePostingButton({ campaignLogId, fallbackProgress }: { campa
     },
     refetchInterval: (q) => {
       const p = q.state.data as Progress | null | undefined;
+      if (q.state.error) return Math.min(5_000 * 2 ** Math.max(0, q.state.fetchFailureCount - 1), 60_000);
       return !p || p.total < 1 || (p.pending + p.processing) > 0 ? 4_000 : 60_000;
     },
   });

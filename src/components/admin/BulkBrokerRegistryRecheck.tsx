@@ -1,3 +1,4 @@
+import { brokerStatusErrorDelay } from '@/lib/brokerStatusPolling';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, ShieldCheck, Square } from 'lucide-react';
@@ -12,7 +13,7 @@ export function BulkBrokerRegistryRecheck({ onProgress }: { onProgress: (text: s
   const gate = useSuperAdminGate(); const qc = useQueryClient(); const [confirm, setConfirm] = useState<'start' | 'cancel' | null>(null);
   const scope = useRef(''); scope.current = gate.enabled ? gate.uid : '';
   const key = ['broker-registry-batch', gate.uid];
-  const status = useQuery({ queryKey: key, enabled: gate.enabled, retry: false, queryFn: () => brokerWhatsAppRequest<{ batch: RegistryBatch | null }>('admin-broker-registry-batch', { action: 'status' }), refetchInterval: q => q.state.error || q.state.data?.batch?.status === 'running' ? 5000 : 15000 });
+  const status = useQuery({ queryKey: key, enabled: gate.enabled, retry: false, queryFn: () => brokerWhatsAppRequest<{ batch: RegistryBatch | null }>('admin-broker-registry-batch', { action: 'status' }), refetchInterval: q => q.state.error ? brokerStatusErrorDelay(q.state.fetchFailureCount) : q.state.data?.batch?.status === 'running' ? 5000 : 15000 });
   const batch = status.data?.batch;
   const progressCallback = useRef(onProgress); progressCallback.current = onProgress;
   useEffect(() => { progressCallback.current(batch ? registryProgressText(batch) : 'אימות רישיונות: 0/0'); if (batch) { void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); void qc.invalidateQueries({ queryKey: ['broker-gender-remaining'] }); } }, [batch?.id, batch?.done, batch?.total, batch?.status, qc]);
