@@ -6,3 +6,4 @@
 - Contact list enrichment uses one request-local six-slot read pool, paginates eligibility/counts and cancels queued reads at the deadline; simultaneous identical client reads share only in-flight work keyed by authenticated session. Why: avoid incomplete counts, serial timeouts and duplicate loads without caching private data or changing eligibility.
 - Fetches of caller- or page-supplied URLs use safeFetch.ts (public-address check per redirect hop, size caps). Why: prevent SSRF.
 - General/real-time questions use the web_lookup tool → webGrounding.ts (Gemini Flash + google_search via the gateway); user data never goes there. Why: live answers for chat and phone without leaking CRM data.
+- Registry start reads only paginated waiting eligibility and exact registry facts through one six-slot abortable pool after Super Admin authorization; it never fetches enriched contact lists. Why: verification must not depend on inventory/contact loading or provider availability.

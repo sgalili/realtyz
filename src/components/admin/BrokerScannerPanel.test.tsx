@@ -5,14 +5,23 @@ import { BrokerScannerPanel } from './BrokerScannerPanel';
 vi.mock('@/hooks/useSuperAdminGate',()=>({useSuperAdminGate:()=>({enabled:true,uid:'admin'})}));
 vi.mock('./BrokerInviteBatchMenu',()=>({BrokerInviteBatchMenu:()=>null}));
 vi.mock('./BulkBrokerWhatsAppScan',()=>({BulkBrokerWhatsAppScan:({onReconnect}:{onReconnect?:()=>void})=><button type="button" onClick={onReconnect}>חיבור מחדש ל-Green API והמשך הגילוי מאותה נקודה</button>}));
-vi.mock('./BulkBrokerRegistryRecheck',()=>({BulkBrokerRegistryRecheck:()=>null}));
+vi.mock('./BulkBrokerRegistryRecheck',()=>({BulkBrokerRegistryRecheck:()=><button type="button" onClick={()=>api.registryStart()}>אימות מול המאגר הלאומי</button>}));
 vi.mock('./BrokerGenderSort',()=>({BrokerGenderSort:()=>null}));
 vi.mock('@/hooks/useAdminImportJobs',()=>({useAdminImportJobs:()=>({data:[]})}));
 vi.mock('@/lib/router-compat',()=>({useNavigate:()=>vi.fn()}));
-const api=vi.hoisted(()=>({invoke:vi.fn()}));
+const api=vi.hoisted(()=>({invoke:vi.fn(),registryStart:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:api.invoke},auth:{getSession:async()=>({data:{session:{user:{id:'admin'},access_token:'test-session'}}})}}}));
-afterEach(()=>{cleanup();api.invoke.mockReset();});
+afterEach(()=>{cleanup();api.invoke.mockReset();api.registryStart.mockReset();});
 const activeLine={settings:{enabled:true,paused:false,daily_cap:15,connected:true,webhook_ready:true},credentials_ready:true,used_today:3};
+it('allows registry start even when WhatsApp scanner status is unavailable',async()=>{
+ const client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity,retry:false}}});
+ client.setQueryData(['broker-contact-queue','admin'],{brokers:[]});
+ api.invoke.mockResolvedValue({data:{error:'אין הרשאה לביצוע הפעולה',retryable:false}});
+ render(<QueryClientProvider client={client}><BrokerScannerPanel/></QueryClientProvider>);
+ await screen.findByRole('button',{name:'רענון מצב קו הסריקה'});
+ fireEvent.click(screen.getByRole('button',{name:'אימות מול המאגר הלאומי'}));
+ expect(api.registryStart).toHaveBeenCalledTimes(1);
+});
 it('preserves last known quota and available controls after a background status error',async()=>{
   const client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity}}});
   const key=['broker-wa-scanner','admin'];

@@ -66,8 +66,8 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
     void qc.invalidateQueries({ queryKey: ['broker-wa-scanner'] });
     void qc.invalidateQueries({ queryKey: ['broker-wa-scanner-job'] });
   }, onError: (e: Error) => report(false, e.message) });
-  if (status.isLoading) return <Loader2 className="h-4 w-4 animate-spin" aria-label="טוען קו סריקה" />;
-  if (!s) return <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><span>מצב קו הסריקה אינו זמין זמנית. התור לא השתנה.</span><Button variant="ghost" size="icon" aria-label="רענון מצב קו הסריקה" title="רענון מצב קו הסריקה" disabled={status.isFetching} onClick={() => void status.refetch()}><RefreshCw className={`h-4 w-4 ${status.isFetching ? 'animate-spin' : ''}`} /></Button></div>;
+  if (status.isLoading) return <div className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-label="טוען קו סריקה" /><BulkBrokerRegistryRecheck onProgress={() => undefined} /></div>;
+  if (!s) return <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><span>מצב קו הסריקה אינו זמין זמנית. התור לא השתנה.</span><Button variant="ghost" size="icon" aria-label="רענון מצב קו הסריקה" title="רענון מצב קו הסריקה" disabled={status.isFetching} onClick={() => void status.refetch()}><RefreshCw className={`h-4 w-4 ${status.isFetching ? 'animate-spin' : ''}`} /></Button><BulkBrokerRegistryRecheck onProgress={() => undefined} /></div>;
   const field = (key: keyof ScannerSettings, label: string, min: number, max: number) => <label className="flex items-center gap-1 text-sm">{label}<Input aria-label={label} type="number" inputMode="numeric" min={min} max={max} className="h-8 w-16" value={fieldValue(key)} onChange={e => setDraft(d => ({ ...d, [key]: e.target.value }))} /></label>;
   const active = s.enabled && !s.paused;
   const ready = !!(s.connected && s.webhook_ready && status.data?.credentials_ready);

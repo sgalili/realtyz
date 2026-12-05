@@ -1,5 +1,12 @@
 # Roadmap
 
+## Registry start and bare scan icon December 5
+- [x] Remove the registry start dependency on full contact/inventory enrichment while preserving exact red waiting eligibility.
+- [x] Remove all background states from the green WhatsApp scan icon.
+- [x] Passed 30 focused regressions and deployed the registry handler; signed-in list loaded 1,323 brokers with HTTP 200, start queued 186 and persisted progress advanced 0→28. Mobile scan icon verified transparent in default, hover, pressed and focus states; clean build, no publishing.
+- Checked rule: registry verification must start and advance independently of contact enrichment or WhatsApp availability; the scan action is a bare green icon in every state.
+- Checked the batch start/status/cancel endpoint and target reader (fixed slow dependency), progress component (fixed callback-triggered refetch loop), scanner loading/error/active branches (kept registry access independent), shared scan control and add/reconnect paths (transparent), single-broker registry endpoint/lookup/identity-save code (already independent), leased background runner and database start/claim/finish/release/wake/no-match/save functions (already persist progress, retry transient failures and fence identity/cancellation). Existing settled records and settings unchanged; only the requested new verification run was started.
+
 ## Contact list deadline recurrence December 5
 - [x] Replace serial contact enrichment with bounded concurrent reads, cancel deadline work, paginate eligibility/inventory counts and share identical in-flight session-scoped reads without changing eligibility.
 - [x] Run regressions, deploy the contact handler and verify the signed-in import screen receives all 1,319 waiting accounts with HTTP 200 and no page errors; no messages or publishing.
