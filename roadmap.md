@@ -1,5 +1,10 @@
 # Roadmap
 
+## Automatic scanner reconnect December 5
+- [x] Added leased automatic recovery after authenticated disconnect events and settings saves, plus existing-worker retry; preserves queue positions, quotas, manual pauses, identity guards and uncertain-send stops.
+- [x] The count-side action becomes a one-click green reconnect icon when unavailable/paused; gap reduced from 8px to 4px, with transparent background preserved.
+- [x] Passed 51 focused tests. Real signed-in settings save returned 200/resumed=true with daily limit 250 read back unchanged. The saved disconnected checkpoint recovered through the existing worker without a resume click; simulated provider failure verified the reconnect icon and exact 4px gap on mobile. Clean build; deployed scanner/webhook only, no publishing.
+
 ## Waiting WhatsApp photos and existing tab removal December 5
 - [x] Backfilled all 146 missing waiting-card photos using saved WhatsApp numbers without replacing existing avatars: 16 imported, 127 provider-confirmed no-photo results; three temporary failures remain in durable retries.
 - [x] Every new/changed saved number queues a photo immediately and wakes the protected existing scanner service; direct discovery/manual paths also run immediate photo work, with existing-tick recovery and no messaging.

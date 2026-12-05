@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus, Search, Unplug } from 'lucide-react';
+import { Loader2, Plus, Search, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
@@ -75,7 +75,7 @@ export function BulkBrokerWhatsAppScan({ openSignal = 0, scanActive = false, dis
   const label = disconnected ? 'חיבור מחדש ל-Green API והמשך הגילוי מאותה נקודה' : running ? 'הוספת כרטיסים חדשים לגילוי הפעיל' : 'איתור וייבוא WhatsApp לכל המתווכים החסרים';
   return <>
     <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 bg-transparent text-lead-whatsapp shadow-none hover:bg-transparent hover:text-lead-whatsapp active:bg-transparent focus-visible:bg-transparent" aria-label={label} title={label} disabled={connectionPending || (!disconnected && !scanActive && status.isLoading)} aria-busy={busy || connectionPending} onClick={() => { if (disconnected) onReconnect?.(); else setOpen(true); }}>
-      {busy || connectionPending ? <Loader2 className="h-4 w-4 animate-spin" /> : disconnected ? <Unplug className="h-4 w-4" /> : running ? <Plus className="h-5 w-5" /> : <Search className="h-4 w-4" />}
+      {busy || connectionPending ? <Loader2 className="h-4 w-4 animate-spin" /> : disconnected ? <RefreshCw className="h-4 w-4" /> : running ? <Plus className="h-5 w-5" /> : <Search className="h-4 w-4" />}
     </Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-lg overflow-y-auto text-right"><DialogHeader><DialogTitle>{running ? 'הוספת כרטיסים לגילוי הפעיל' : 'גילוי מספרי וואטסאפ'}</DialogTitle><DialogDescription>{running ? 'בחרו מתווכים חדשים להוספה לתור בלי לעצור את הגילוי הפעיל.' : 'להתחיל גילוי עבור המתווכים שנבחרו?'}</DialogDescription></DialogHeader>
       <p className="text-sm text-muted-foreground">המשימות ימשיכו ברקע גם לאחר יציאה מהאתר, בהתאם למכסה ולהשהיה של הקו.</p>

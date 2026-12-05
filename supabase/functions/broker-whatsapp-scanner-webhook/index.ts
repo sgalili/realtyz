@@ -1,7 +1,8 @@
+import { scheduleScannerReconnect } from '../_shared/brokerScannerReconnect.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { adminClient, safeEqual } from '../_shared/authz.ts';
-import { processScannerEvent, scannerCredentials, scannerError, scannerReply } from '../_shared/brokerScannerRuntime.ts';
+import { checkScannerConnection, processScannerEvent, scannerCredentials, scannerError, scannerReply } from '../_shared/brokerScannerRuntime.ts';
 import { brokerFailure, transientBrokerConnectionError } from '../_shared/brokerRecovery.ts';
 const schema=z.object({typeWebhook:z.string().max(100),instanceData:z.object({idInstance:z.union([z.string(),z.number()]),wid:z.string().max(100)}),idMessage:z.string().min(1).max(200).optional(),timestamp:z.number().finite().optional(),senderData:z.object({chatId:z.string().max(100),sender:z.string().max(100)}).optional(),messageData:z.record(z.unknown()).optional(),stateInstance:z.string().max(100).optional()});
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,'Content-Type':'application/json'}});
@@ -31,9 +32,10 @@ Deno.serve(async req=>{
       if(checkError)throw brokerFailure('scanner_state_check_failed',checkError);
       const stale=!!payload.timestamp&&!!chk?.config_checked_at&&payload.timestamp*1000<Date.parse(chk.config_checked_at);
       if(payload.stateInstance!=='authorized'&&!stale) {
-        const {error}=await admin.from('broker_wa_scanner_settings').update({connected:false,paused:true,pause_reason:'scanner_disconnected',webhook_seen_at:new Date().toISOString()}).eq('id',true);
+        const {error}=await admin.from('broker_wa_scanner_settings').update({connected:false,paused:true,pause_reason:'scanner_disconnected',reconnect_token:null,reconnect_lease_until:null,reconnect_after:null,webhook_seen_at:new Date().toISOString()}).eq('id',true);
         if(error)throw brokerFailure('scanner_disconnect_save_failed',error);
       }
+      if (!stale) scheduleScannerReconnect(admin, () => checkScannerConnection(admin));
       return json({ok:true});
     }
     if(payload.typeWebhook!=='incomingMessageReceived')return json({ok:true,ignored:true});

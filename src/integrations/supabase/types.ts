@@ -2579,6 +2579,9 @@ export type Database = {
           next_send_at: string | null
           pause_reason: string | null
           paused: boolean
+          reconnect_after: string | null
+          reconnect_lease_until: string | null
+          reconnect_token: string | null
           scanner_phone: string | null
           send_errors: number
           start_hour: number
@@ -2608,6 +2611,9 @@ export type Database = {
           next_send_at?: string | null
           pause_reason?: string | null
           paused?: boolean
+          reconnect_after?: string | null
+          reconnect_lease_until?: string | null
+          reconnect_token?: string | null
           scanner_phone?: string | null
           send_errors?: number
           start_hour?: number
@@ -2636,6 +2642,9 @@ export type Database = {
           next_send_at?: string | null
           pause_reason?: string | null
           paused?: boolean
+          reconnect_after?: string | null
+          reconnect_lease_until?: string | null
+          reconnect_token?: string | null
           scanner_phone?: string | null
           send_errors?: number
           start_hour?: number
@@ -13112,6 +13121,46 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_broker_scanner_reconnect: {
+        Args: { _manual?: boolean }
+        Returns: {
+          budget_day: string | null
+          config_checked_at: string | null
+          connected: boolean
+          daily_cap: number
+          day_attempts: number
+          enabled: boolean
+          end_hour: number
+          error_threshold: number
+          id: boolean
+          instance_id: string | null
+          jitter_max_seconds: number
+          jitter_min_seconds: number
+          max_outstanding: number
+          next_send_at: string | null
+          pause_reason: string | null
+          paused: boolean
+          reconnect_after: string | null
+          reconnect_lease_until: string | null
+          reconnect_token: string | null
+          scanner_phone: string | null
+          send_errors: number
+          start_hour: number
+          updated_at: string
+          updated_by: string | null
+          webhook_errors: number
+          webhook_ready: boolean
+          webhook_seen_at: string | null
+          worker_rejected_at: string | null
+          worker_seen_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "broker_wa_scanner_settings"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_broker_wa_scanner_source: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -13887,6 +13936,10 @@ export type Database = {
           _status: string
           _token: string
         }
+        Returns: boolean
+      }
+      finish_broker_scanner_reconnect: {
+        Args: { _ok: boolean; _reason?: string; _token: string }
         Returns: boolean
       }
       finish_broker_whatsapp_avatar: {

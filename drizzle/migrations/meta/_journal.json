@@ -2752,6 +2752,20 @@
       "when": 1796436038206,
       "tag": "0392_wake_broker_photo_import_on_saved_number",
       "breakpoints": true
+    },
+    {
+      "idx": 393,
+      "version": "7",
+      "when": 1796436674407,
+      "tag": "0393_broker_scanner_automatic_reconnect",
+      "breakpoints": true
+    },
+    {
+      "idx": 394,
+      "version": "7",
+      "when": 1796436862181,
+      "tag": "0394_fence_scanner_reconnect_against_new_safety_stops",
+      "breakpoints": true
     }
   ]
 }

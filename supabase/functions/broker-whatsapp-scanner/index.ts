@@ -1,3 +1,4 @@
+import { reconnectScanner, shouldReconnectScanner } from '../_shared/brokerScannerReconnect.ts';
 import { scheduleBrokerAvatars } from '../_shared/brokerAvatarRuntime.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
@@ -59,6 +60,7 @@ Deno.serve(async req=>{
   if(machine!==machineAction)return json({error:'forbidden_action'},403);
   // Browser actions get a hard deadline so a stalled provider/database call returns a retryable answer instead of a 150s gateway timeout.
   const statusController = new AbortController();
+  let configurationSaved = false;
   const run=async():Promise<Response>=>{
     if(body.action==='status') {
       const snapshot = await readBrokerScannerStatus(admin, body.broker_id, statusController.signal);
@@ -70,23 +72,20 @@ Deno.serve(async req=>{
     if(body.action==='configure') {
       if(body.jitter_max_seconds<body.jitter_min_seconds)return json({ok:false,error:'טווח ההשהיה אינו תקין'});
       const {action,...values}=body;
-      const {error}=await admin.from('broker_wa_scanner_settings').upsert({id:true,...values,paused:true,pause_reason:'configuration_changed',updated_by:caller?.kind==='user'?caller.userId:null,updated_at:new Date().toISOString()});
+      const {error}=await admin.from('broker_wa_scanner_settings').upsert({id:true,...values,enabled:true,paused:true,pause_reason:'configuration_changed',reconnect_token:null,reconnect_lease_until:null,reconnect_after:null,updated_by:caller?.kind==='user'?caller.userId:null,updated_at:new Date().toISOString()});
       if(error)throw brokerFailure('scanner_settings_save_failed',error);
-      return json({ok:true});
+      configurationSaved = true;
+      const recovery = await reconnectScanner(admin, () => checkScannerConnection(admin));
+      return json({ok:true,saved:true,resumed:recovery.ok,reason:recovery.reason});
     }
     if(body.action==='pause') {
-      const {error}=await admin.from('broker_wa_scanner_settings').update({paused:true,pause_reason:'user_paused',updated_at:new Date().toISOString()}).eq('id',true);
+      const {error}=await admin.from('broker_wa_scanner_settings').update({paused:true,pause_reason:'user_paused',reconnect_token:null,reconnect_lease_until:null,reconnect_after:null,updated_at:new Date().toISOString()}).eq('id',true);
       if(error)throw brokerFailure('scanner_pause_failed',error);return json({ok:true});
     }
     if(body.action==='test_connection'||body.action==='resume') {
       if(!settings)return json({ok:false,reason:'save_settings_first'});
-      const check=await checkScannerConnection(admin);
-      if(!check.ok){if(check.reason!=='scanner_provider_unavailable')await scannerError('send',check.reason??'scanner_not_ready',true,admin);return json(check);}
-      if(body.action==='resume') {
-        const {error}=await admin.from('broker_wa_scanner_settings').update({enabled:true,paused:false,pause_reason:null,send_errors:0,webhook_errors:0,updated_at:new Date().toISOString()}).eq('id',true);
-        if(error)throw brokerFailure('scanner_resume_failed',error);
-      }
-      return json(check);
+      if(body.action==='resume') return json(await reconnectScanner(admin, () => checkScannerConnection(admin), true));
+      return json(await checkScannerConnection(admin));
     }
     if(body.action==='cancel') {
       const {error}=await admin.from('broker_wa_scanner_jobs').update({status:'cancelled',last_error:'user_cancelled',lease_token:null,lease_until:null,updated_at:new Date().toISOString()}).eq('id',body.job_id).in('status',active);
@@ -136,6 +135,10 @@ Deno.serve(async req=>{
       // Heartbeat first, even while paused, so the admin card can tell "worker connected" apart from "line paused".
       if(settings){const {error:heartbeatError}=await admin.from('broker_wa_scanner_settings').update({worker_seen_at:new Date().toISOString()}).eq('id',true);
       if(heartbeatError)throw brokerFailure('scanner_heartbeat_save_failed',heartbeatError);}
+      if (shouldReconnectScanner(settings)) {
+        const recovery = await reconnectScanner(admin, () => checkScannerConnection(admin));
+        return json({ok:true,idle:true,reconnected:recovery.ok,deferred:recovery.ok?null:recovery.reason});
+      }
       if(!settings?.enabled||settings.paused)return json({ok:true,idle:true});
       const continuations=await admin.rpc('pending_broker_scanner_continuations');
       if(continuations.error)throw brokerFailure('scanner_continuation_read_failed',continuations.error);
@@ -166,7 +169,14 @@ Deno.serve(async req=>{
       const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date());
       if(settings.budget_day===today&&settings.day_attempts>=settings.daily_cap)return json({ok:true,idle:true});
       const check=await checkScannerConnection(admin);
-      if(!check.ok||!check.phone){if(check.reason==='scanner_provider_unavailable')return json({ok:true,idle:true,deferred:check.reason});await scannerError('send',check.reason??'scanner_not_ready',true,admin);return json(check);}
+      if(!check.ok||!check.phone){
+        if(['scanner_provider_unavailable','scanner_disconnected'].includes(check.reason??'')) {
+          const {error}=await admin.from('broker_wa_scanner_settings').update({connected:false,paused:true,pause_reason:check.reason,reconnect_after:new Date(Date.now()+60000).toISOString(),updated_at:new Date().toISOString()}).eq('id',true).eq('paused',false);
+          if(error)throw brokerFailure('scanner_connection_defer_failed',error);
+          return json({ok:true,idle:true,deferred:check.reason});
+        }
+        await scannerError('send',check.reason??'scanner_not_ready',true,admin);return json(check);
+      }
       const {data:claimed,error:cl}=await admin.rpc('reserve_broker_wa_scanner_send',{_instance:credentials.instance,_phone:check.phone,_jitter:scannerJitter(settings.jitter_min_seconds,settings.jitter_max_seconds)});
       if(cl)throw brokerFailure('scanner_send_reserve_failed',cl);
       const job=claimed?.[0];if(!job)return json({ok:true,idle:true});
@@ -199,6 +209,7 @@ Deno.serve(async req=>{
     try { return await Promise.race([run(),deadline]); }
     catch(error){
       // A slow line check is a normal "not ready" answer for the panel, never a failed request.
+      if((error as Error).message==='scanner_request_deadline'&&body.action==='configure'&&configurationSaved)return json({ok:true,saved:true,resumed:false,reason:'scanner_reconnect_pending'});
       if((error as Error).message==='scanner_request_deadline'&&(body.action==='resume'||body.action==='test_connection'))return json({ok:false,reason:'scanner_provider_unavailable'});
       throw error;
     }

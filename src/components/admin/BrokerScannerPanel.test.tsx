@@ -51,18 +51,12 @@ it('keeps no red stop square on an active line: the green square is the only sto
   expect(screen.queryByRole('button',{name:'עצירת הסריקה'})).toBeNull();
   expect(screen.queryByRole('button',{name:'הפעלת הסריקה'})).toBeNull();
 });
-it('requires confirmation before resume and never changes the line on Cancel',async()=>{
+it('reconnects the saved line in one click without an additional confirmation',async()=>{
   const client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity}}});
   client.setQueryData(['broker-wa-scanner','admin'],{settings:{enabled:true,paused:true,daily_cap:15,connected:true,webhook_ready:true},credentials_ready:true,used_today:3});
   client.setQueryData(['broker-whatsapp-batch','admin'],{batch:null});client.setQueryData(['broker-contact-queue','admin'],{brokers:[]});api.invoke.mockResolvedValue({data:{ok:true}});
   render(<QueryClientProvider client={client}><BrokerScannerPanel/></QueryClientProvider>);
-  fireEvent.click(screen.getByRole('button',{name:/וואטסאפ שהושלמו מתוך התור/}));
   fireEvent.click(screen.getByRole('button',{name:'חיבור מחדש ל-Green API והמשך הגילוי מאותה נקודה'}));
-  expect(api.invoke).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button',{name:'ביטול'}));
-  expect(api.invoke).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button',{name:'חיבור מחדש ל-Green API והמשך הגילוי מאותה נקודה'}));
-  fireEvent.click(screen.getByRole('button',{name:'הפעלת הסריקה'}));
   await waitFor(()=>expect(api.invoke).toHaveBeenCalledWith('broker-whatsapp-scanner',{body:{action:'resume'}}));
 });
 it('allows clearing the daily limit and saves 250',async()=>{
