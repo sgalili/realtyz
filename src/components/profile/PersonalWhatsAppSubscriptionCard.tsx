@@ -36,6 +36,7 @@ export function PersonalWhatsAppSubscriptionCard() {
   const [link, setLink] = useState<string | null>(null);
   const [startTrial, setStartTrial] = useState(false);
   const [subscribe, setSubscribe] = useState(false);
+  if (!setup.isEnabled) return <p role="status" className="text-sm text-muted-foreground">החשבון עדיין נטען. אפשר לרענן את הדף בעוד רגע.</p>;
   if (setup.isPending) return <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   if (setup.isError) return <p role="alert" className="text-sm text-destructive">{setup.error instanceof Error ? setup.error.message : 'לא ניתן לבדוק את מצב החיבור כרגע.'}</p>;
   const { stage, trial, paid } = setup.data;

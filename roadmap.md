@@ -12,11 +12,11 @@
 - [x] Passed 60 focused tests, verified a newly imported 640px image on its real mobile waiting card and no runtime errors; internal wake denies browser callers (403), final backfill returns 200. Clean preview build; no publishing.
 
 ## Personal WhatsApp three-day trial December 5
-- [ ] Add atomic once-per-account/phone trial eligibility and 25-message cap with expiry access checks.
-- [ ] Replace all shared payment-first entry points with trial setup, countdown and optional 59 ILS/month activation.
-- [ ] Quietly provision/pair own instances and notify Super Admin when the partner key is missing.
-- [ ] Reuse the existing dispatcher for fenced expired-instance disconnect/deletion and retries, preserving paid subscriptions and official/scanner channels.
-- [ ] Add focused tests and verify signed-in trial flow, expiry and clean build; publish the completed project as requested on December 5.
+- [x] Server-enforced once-per-account/phone three-day trial with 25-message allowance; reused trials require 59 ILS/month first.
+- [x] Shared trial offer, countdown, allowance and anytime subscription across campaigns, Connections, Leads, Excel and Rita.
+- [x] Leased quiet instance provisioning; missing partner key alerts Super Admin by official WhatsApp and shows a preparing state.
+- [x] Existing dispatcher disconnects expired unpaid trials and deletes only owner-matched instances, rechecking payment before deletion.
+- [x] 28 focused tests and build passed; trial and cleanup functions deployed. Real Green API provisioning, pairing and deletion were not exercised, and the signed-in trial screen was not reached in browser checks.
 
 ## Registry start and bare scan icon December 5
 - [x] Remove the registry start dependency on full contact/inventory enrichment while preserving exact red waiting eligibility.

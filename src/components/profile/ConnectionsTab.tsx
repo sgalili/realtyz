@@ -514,7 +514,7 @@ export function ConnectionsTab() {
             <h4 className="text-sm font-semibold">{`\n`}</h4>
             <WhatsAppConnectionModeCard />
           </section>
-          {waMode === 'qr_session' && (
+          {(waMode === 'qr_session' || !isSuperAdmin) && (
             <section className="space-y-2 border-t pt-4">
               <h4 className="text-sm font-semibold">
                 מספר ווטסאפ אישי
