@@ -180,7 +180,7 @@ Deno.serve(async req => {
     }
     if (input.action !== 'send') return json({ name, status: template?.status ?? 'NOT_REGISTERED', text:firstContact?text.replace('{{2}}',outreachAddress??''):text, sender: '972537983832', demo_link: demoLink, ...eligibility() });
     if (!input.broker_id || !input.request_id || !input.consent) return json({ error: 'נדרשים מתווך, מזהה שליחה ואישור הסכמת הנמען' }, 400);
-    if (template?.status !== 'APPROVED') return json({ error: 'התבנית טרם אושרה ב-Meta', status: template?.status ?? 'NOT_REGISTERED' }, 409);
+    if (template?.status !== 'APPROVED') return json({ error: template?.status === 'PENDING' ? 'השליחה חסומה: נוסח ההזמנה ממתין לאישור Meta. המתווך נשאר ברשימת הממתינים ואפשר לשלוח מיד לאחר האישור.' : 'התבנית טרם אושרה ב-Meta', status: template?.status ?? 'NOT_REGISTERED' }, 409);
     const { data: broker, error: brokerError } = await admin.from('profiles').select('id,full_name,phone').eq('id', input.broker_id).single();
     const invitedRoles = ['agent', 'lead_agent', 'managing_broker', 'junior_agent', 'developer', 'marketing_company', 'property_owner', 'property_seeker', 'affiliate'];
     const { data: importedBroker } = await admin.from('admin_broker_onboarding').select('imported_license_number').eq('user_id', input.broker_id).not('import_source', 'is', null).maybeSingle();
