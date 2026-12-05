@@ -133,7 +133,7 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     if (generation.current !== run || checking.current) return;
     checking.current = true; setCheckingStatus(true);
     try {
-      const { data, error } = await supabase.functions.invoke('fb-session-vault', { body: { action: 'remote_check', flush: manual } });
+      const { data, error } = await supabase.functions.invoke('fb-session-vault', { body: { action: manual ? 'sync_gologin' : 'remote_check', flush: manual } });
       if (generation.current !== run) return;
       if (error || data?.error) {
         const msg = cloudSessionErrorMessage(data?.error, data?.message);
@@ -202,6 +202,9 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
       {phase !== 'idle' ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : <Facebook className="h-[30px] w-[30px]" />}
       {phase === 'waiting' ? 'ממתינים להשלמת החיבור…' : phase === 'syncing' ? 'משלימים את החיבור…' : connected ? connectionOnly ? 'בדיקת החיבור השמור' : 'ייבוא הקבוצות שלי' : 'חיבור באמצעות פייסבוק'}
     </Button>}
+    <Button type="button" variant="outline" className="h-auto min-h-11 w-full gap-2 whitespace-normal" disabled={!owner || checkingStatus || phase === 'syncing'} onClick={() => void checkConnection(generation.current, true)}>
+      {checkingStatus ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}אימות וסנכרון סשן מ-GoLogin
+    </Button>
     {phase === 'waiting' && <p role="status" className="text-sm leading-relaxed text-muted-foreground">השלימו את הכניסה לפייסבוק בחלון שנפתח.</p>}
     {connected && <p className="flex items-center gap-1 text-sm text-success"><ShieldCheck className="h-4 w-4" />החיבור שמור ומוצפן</p>}
     {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}

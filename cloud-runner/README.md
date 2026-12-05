@@ -27,6 +27,8 @@ and I'll connect it to TORAFF. Nothing else is needed on your side.
 
 ## Notes
 
+- GoLogin session sync: redeploy the complete folder including `sessionSync.js`. `/capabilities` must return `gologin_session_sync: true`. The worker-authenticated `/session-sync` endpoint verifies the server-linked profile over GoLogin CDP, returns cookies only to the vault, and disconnects without closing the user's cloud browser. No extra Railway GoLogin token is needed; the vault supplies it privately. Until this capability is deployed, explicit sync/scans stop the linked cloud window to flush GoLogin's saved cookies before reading them. Passive status polling never stops the window.
+
 - Set `CLOUD_CALLBACK_ORIGIN` to the Cloud function origin used by the dispatcher; callbacks reject all other origins.
 - Redeploy this worker to enable `group_join` and `group_fetch`. Code changes in the app do not redeploy Railway.
 - Joined-group scans open `facebook.com/groups/joins/` for the personal profile and `facebook.com/<Page ID>/groups/` for every workspace Page. Scrolling is bounded and each batch is saved before continuing. `/capabilities` exposes `group_scan_version: 3`, `group_page_scan: true` and `incremental_group_save: true`.

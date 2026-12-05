@@ -16,6 +16,7 @@ import { encryptSession, decryptSession } from "../_shared/sessionCrypto.ts";
 import { acceptsFacebookConnectionRequest } from "../_shared/facebookConnectionPrivacy.ts";
 import { handleGroupFetchRequest } from "../_shared/cloudCallbacks.ts";
 import { safeEqual } from "../_shared/authz.ts";
+import { pullGoLoginSession } from "../_shared/goLoginSessionSync.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -244,52 +245,38 @@ Deno.serve(async (req) => {
     }
   }
 
-  // Poll the cloud browser profile: once Facebook login cookies exist there,
-  // encrypt and activate the workspace session (no Meta OAuth involved).
-  if (action === "remote_check") {
+  const refreshLinkedSession = async (flush: boolean) => {
+    const { data: row, error: readError } = await admin.from("fb_cloud_sessions")
+      .select("remote_profile_id").eq("workspace_owner_id", owner).maybeSingle();
+    if (readError) return { active: false, error: "session_read_failed" };
+    if (!row?.remote_profile_id) return { active: false, error: "no_linked_profile" };
     const { token } = await goLoginToken(admin);
-    if (!token || !ENC_KEY) return json({ success: true, active: false });
-    const { data: row } = await admin.from("fb_cloud_sessions")
-      .select("remote_profile_id,status").eq("workspace_owner_id", owner).maybeSingle();
-    if (row?.status === "active") return json({ success: true, active: true });
-    const profileId = row?.remote_profile_id as string | undefined;
-    if (!profileId) return json({ success: true, active: false });
-    const readCookies = async () => {
-      const r = await fetch(`https://api.gologin.com/browser/${profileId}/cookies`, { headers: { Authorization: `Bearer ${token}` } });
-      if (!r.ok) { console.error("gologin cookies read failed", r.status); return { ok: false, status: r.status, fb: [] as any[] }; }
-      const raw = await r.json().catch(() => null);
-      const all = Array.isArray(raw) ? raw : Array.isArray(raw?.cookies) ? raw.cookies : [];
-      const fb = all.filter((c: any) => /(^|\.)facebook\.com$/i.test(String(c?.domain ?? c?.host ?? "").replace(/^\./, "")) && ["c_user", "xs", "datr", "sb", "fr", "presence", "wd", "i_user"].includes(c?.name));
-      return { ok: true, status: r.status, fb };
-    };
-    const loggedIn = (fb: any[]) => ["c_user", "xs"].every(n => fb.some((c: any) => c?.name === n && c?.value));
+    if (!token || !ENC_KEY) return { active: false, error: "not_configured" };
     try {
-      let res = await readCookies();
-      // GoLogin persists a running cloud browser's cookies only when the session
-      // is stopped. On an explicit user check, stop the remote window to flush
-      // the authenticated Facebook cookies (incl. after switching to a Page).
-      if (!loggedIn(res.fb) && body?.flush === true) {
-        const stop = await fetch(`https://api.gologin.com/browser/${profileId}/web`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
-        console.log("gologin flush stop", stop?.status ?? "error");
-        for (let i = 0; i < 4 && !loggedIn(res.fb); i++) {
-          await new Promise(r => setTimeout(r, 2500));
-          res = await readCookies();
-        }
-      }
-      console.log("remote_check", JSON.stringify({ ok: res.ok, status: res.status, names: res.fb.map((c: any) => c?.name), flush: body?.flush === true }));
-      if (!loggedIn(res.fb)) return json({ success: true, active: false, flushed: body?.flush === true });
-      const fb = res.fb;
-      const cookies_encrypted = await encryptSession(JSON.stringify(fb), ENC_KEY);
-      const { error } = await admin.from("fb_cloud_sessions").update({
+      const result = await pullGoLoginSession({ token, profileId: row.remote_profile_id,
+        workerUrl: Deno.env.get("CLOUD_BROWSER_WORKER_URL") ?? "",
+        secret: Deno.env.get("CLOUD_WORKER_SHARED_SECRET") ?? "", flush });
+      if (!result.active) return { active: false, error: result.error ?? "facebook_sign_in_required" };
+      const cookies_encrypted = await encryptSession(JSON.stringify(result.cookies), ENC_KEY);
+      // Fence account/profile handoffs; an old response cannot activate a new profile.
+      const { data: saved, error } = await admin.from("fb_cloud_sessions").update({
         cookies_encrypted, status: "active", last_verified_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + 25 * 86400_000).toISOString(), last_error: null,
-      }).eq("workspace_owner_id", owner);
-      if (error) return json({ error: "save_failed", message: "שמירת החיבור נכשלה" }, 500);
-      return json({ success: true, active: true });
-    } catch (e) {
-      console.error("remote_check failed", (e as Error)?.message);
-      return json({ success: true, active: false });
+      }).eq("workspace_owner_id", owner).eq("remote_profile_id", row.remote_profile_id).select("status").maybeSingle();
+      if (error || !saved) return { active: false, error: "save_failed" };
+      return { active: true, source: result.source };
+    } catch {
+      return { active: false, error: "gologin_sync_unavailable" };
     }
+  };
+
+  if (action === "remote_check" || action === "sync_gologin") {
+    const result = await refreshLinkedSession(action === "sync_gologin" || body?.flush === true);
+    const message = result.active ? "הסשן סונכרן מ-GoLogin והחיבור פעיל"
+      : result.error === "facebook_sign_in_required" ? "לא נמצאה כניסה פעילה לפייסבוק בפרופיל GoLogin המקושר. השלימו את ההתחברות ונסו שוב."
+      : result.error === "no_linked_profile" ? "אין פרופיל GoLogin מקושר לחשבון זה. חברו את פייסבוק תחילה."
+      : "סנכרון הסשן מ-GoLogin לא הושלם. נסו שוב או בדקו את הגדרות החיבור.";
+    return json({ success: result.active, ...result, message });
   }
 
   if (action === "clear") {
@@ -305,6 +292,11 @@ Deno.serve(async (req) => {
     const query = syncMemberships ? "__members__" : String(body?.query ?? "").trim().slice(0, 120);
     if (query.length < 2) return json({ error: "invalid_query", message: "יש להזין מילת חיפוש" }, 400);
 
+    // User-initiated scans refresh the linked profile before consulting the DB flag.
+    const refreshed = await refreshLinkedSession(true);
+    if (!refreshed.active && refreshed.error !== "no_linked_profile") {
+      return json({ error: refreshed.error, message: "לא ניתן לסנכרן את פרופיל GoLogin. השלימו כניסה לפייסבוק ולחצו על אימות וסנכרון הסשן." });
+    }
     const { data: session } = await admin.from("fb_cloud_sessions")
       .select("cookies_encrypted, user_agent, status, expires_at")
       .eq("workspace_owner_id", owner).maybeSingle();

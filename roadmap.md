@@ -1,3 +1,8 @@
+# GoLogin session synchronization
+- [x] Refresh linked GoLogin sessions before group/test operations and add explicit sync.
+- [x] Tests/deploy passed; signed-in real test card showed active sync.
+- [ ] Redeploy external cloud-runner with sessionSync.js for live sync without closing GoLogin.
+
 # Roadmap
 
 ## Facebook callback and all-identity repair December 6

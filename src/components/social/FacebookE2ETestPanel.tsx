@@ -5,7 +5,7 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useMetaPageBinding } from '@/hooks/useMetaPageBinding';
 import { FACEBOOK_MANUAL_TEST_SOURCE, isFacebookTestGroupVisible, type FacebookTestGroupRow } from '@/lib/facebookTestGroups';
 import { fbGroupId, fbGroupUrl } from '@/lib/fbGroupUrl';
-import { getCloudSessionState } from '@/lib/cloudSession';
+import { syncGoLoginCloudSession } from '@/lib/cloudSession';
 import { fetchGroupsViaCloud } from '@/lib/cloudGroupDiscovery';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserRole } from '@/hooks/useUserRole';
@@ -89,6 +89,14 @@ function FacebookE2ETestPanelContent() {
   const qc = useQueryClient();
   const [syncing, setSyncing] = useState(false);
   const [syncNote, setSyncNote] = useState('');
+  const [sessionSyncing, setSessionSyncing] = useState(false);
+  const syncSession = async () => {
+    if (!ws || sessionSyncing || running || syncing) return;
+    setSessionSyncing(true);
+    try { await syncGoLoginCloudSession(); setSyncNote('הסשן סונכרן מ-GoLogin והחיבור פעיל'); }
+    catch (error) { setSyncNote(error instanceof Error ? error.message : 'סנכרון הסשן נכשל'); }
+    finally { setSessionSyncing(false); }
+  };
   const syncGroups = async () => {
     if (!ws || syncing) return;
     setSyncing(true); setSyncNote('');
@@ -177,7 +185,7 @@ function FacebookE2ETestPanelContent() {
     try {
       // (a) session
       add('session', 'בודק סשן ענן ומצב דפדפן');
-      const s = await getCloudSessionState();
+      const s = await syncGoLoginCloudSession();
       if (!s.workerReady) return fail('session', 'דפדפן הענן אינו מוגדר בשרת');
       if (!s.active) return fail('session', `אין סשן פעיל${s.status ? ` (מצב: ${s.status})` : ''}${s.lastError ? `: ${s.lastError}` : ''}`);
       set('session', { status: 'ok', detail: s.expiresAt ? `בתוקף עד ${new Date(s.expiresAt).toLocaleString('he-IL')}` : 'פעיל' });
@@ -263,6 +271,9 @@ function FacebookE2ETestPanelContent() {
       </CardHeader>
       {mode.enabled && (
         <CardContent className="space-y-3">
+          <Button type="button" variant="outline" className="h-auto min-h-11 w-full gap-2 whitespace-normal" disabled={sessionSyncing || running || syncing} onClick={() => void syncSession()}>
+            {sessionSyncing ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}אימות וסנכרון סשן מ-GoLogin
+          </Button>
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
               <Select value={mode.target?.id ?? ''} disabled={running}
@@ -299,7 +310,7 @@ function FacebookE2ETestPanelContent() {
           </Dialog>
           <div className="flex items-center justify-between gap-2 text-sm">
             <span className="text-muted-foreground">{syncing || groupsFetching || !pagesLoaded && !pagesError ? 'טוען קבוצות…' : groupsError || pagesError ? 'קריאת הקבוצות נכשלה. נסו לרענן.' : groups.length ? `${groups.length} קבוצות זמינות מכל הזהויות` : filteredCount ? `${filteredCount} קבוצות שמורות אינן זמינות לבחירה או ממתינות לאישור.` : 'אין חברויות שמורות בקבוצות. רעננו לבדיקת כל הדפים והפרופיל האישי.'}</span>
-            <Button size="sm" variant="ghost" className="gap-1.5" disabled={syncing || running} onClick={() => void syncGroups()}>
+            <Button size="sm" variant="ghost" className="gap-1.5" disabled={syncing || running || sessionSyncing} onClick={() => void syncGroups()}>
               {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}רענון קבוצות
             </Button>
           </div>
@@ -320,7 +331,7 @@ function FacebookE2ETestPanelContent() {
             </div>
           )}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 pb-1">
-            <Button onClick={run} disabled={running || !mode.target}>
+            <Button onClick={run} disabled={running || sessionSyncing || syncing || !mode.target}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}הרצת בדיקה
             </Button>
             <Button variant="ghost" onClick={reset}><RotateCcw className="h-4 w-4" />איפוס ויציאה</Button>

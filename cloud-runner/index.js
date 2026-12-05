@@ -17,6 +17,7 @@ import puppeteer from "puppeteer";
 import { membershipOutcome, approvedAnswers } from './groupPolicy.js';
 import { collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
 import { reportJobWithRetry } from './callback.js';
+import { syncGoLoginSession } from './sessionSync.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.CLOUD_WORKER_SHARED_SECRET || "";
@@ -428,7 +429,7 @@ async function fetchGroups(job) {
 http
   .createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/capabilities') {
-      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({group_fetch:true,group_page_scan:true,group_scan_version:3,incremental_group_save:true,group_join:true,cloud_posts:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
+      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({gologin_session_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:3,incremental_group_save:true,group_join:true,cloud_posts:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
       return;
     }
     if (req.method !== "POST") {
@@ -441,12 +442,17 @@ http
     }
     let raw = "";
     req.on("data", (c) => (raw += c));
-    req.on("end", () => {
+    req.on("end", async () => {
       let job;
       try {
         job = JSON.parse(raw);
       } catch {
         res.writeHead(400).end("bad json");
+        return;
+      }
+      if (req.url === '/session-sync') {
+        const result = await syncGoLoginSession(job, options => puppeteer.connect(options));
+        res.writeHead(result.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(result.body));
         return;
       }
       // Ack immediately, run in the background, then report.

@@ -15,7 +15,7 @@ vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => 'ws' }
 vi.mock('@/hooks/useMetaPageBinding', () => ({ useMetaPageBinding: () => ({ data: { pageId: 'page-a', pageName: 'Realtyz AI' } }) }));
 vi.mock('@/lib/facebookPageConnect', () => ({ callMetaPageConnect: async () => ({ bindings: [{ id: 'page-a', name: 'Page A' }, { id: 'page-b', name: 'Page B' }] }) }));
 vi.mock('@/lib/cloudGroupDiscovery', () => ({ fetchGroupsViaCloud: mocks.cloud }));
-vi.mock('@/lib/cloudSession', () => ({ getCloudSessionState: mocks.session }));
+vi.mock('@/lib/cloudSession', () => ({ syncGoLoginCloudSession: mocks.session }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   functions: { invoke: mocks.invoke },
   auth: { getUser: vi.fn() },

@@ -44,3 +44,13 @@ export async function getCloudSessionState(): Promise<CloudSessionState> {
     return EMPTY;
   }
 }
+
+/** Explicit operation only; passive status polling must never stop a cloud window. */
+export async function syncGoLoginCloudSession(): Promise<CloudSessionState> {
+  const { data, error } = await supabase.functions.invoke('fb-session-vault', { body: { action: 'sync_gologin' } });
+  if (error || !data?.active) throw new Error(data?.message || 'סנכרון הסשן מ-GoLogin נכשל. נסו שוב.');
+  const state = await getCloudSessionState();
+  if (!state.active) throw new Error('הסשן לא נשמר כפעיל. נסו שוב.');
+  window.dispatchEvent(new Event('realtyz:facebook-connection-changed'));
+  return state;
+}
