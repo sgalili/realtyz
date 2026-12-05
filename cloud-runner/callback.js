@@ -17,6 +17,8 @@ export function callbackPayload(job, result) {
   // Inbox/Messenger/comment callbacks are scoped by the workspace the dispatcher sent; without it the handler returns 400 missing_workspace.
   const workspaceScoped = SOCIAL_JOB_TYPES.has(job.job_type);
   if (workspaceScoped && !job.workspace_owner_id) throw new Error('missing_workspace');
+  // fb-group-manager accepts at most 20 membership questions of up to 2,000 characters; longer lists would be rejected with 400.
+  if (job.job_type === 'group_join' && Array.isArray(result.requirements)) result = { ...result, requirements: result.requirements.slice(0, 20).map(text => String(text).slice(0, 2000)) };
   return { ...result, action: CALLBACK_ACTIONS[job.job_type] ?? 'report', job_id: job.job_id, ...(workspaceScoped ? { workspace_owner_id: job.workspace_owner_id } : {}), ...(job.dispatch_token ? { dispatch_token: job.dispatch_token } : {}) };
 }
 export async function reportJob(job, result, { secret, origin, request = fetch, logger = console.error }) {

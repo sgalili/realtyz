@@ -50,3 +50,9 @@ test('inbox callbacks carry the dispatched workspace so the inbox handler does n
   assert.deepEqual([body.action, body.workspace_owner_id], ['inbox_result', 'ws-1']);
   await assert.rejects(reportJob({ ...inbox, workspace_owner_id: undefined }, { status: 'completed' }, { secret: 'test-secret', origin: 'https://callback.example', request: async () => new Response('{}') }), /missing_workspace/);
 });
+
+test('join callbacks stay within the group-join handler limits', async () => {
+  let body;
+  await reportJob({ job_type: 'group_join', job_id: 'join-1', dispatch_token: 'token-1', report_url: 'https://callback.example/functions/v1/fb-group-manager' }, { outcome: 'needs_answers', requirements: Array.from({ length: 25 }, () => 'q'.repeat(2500)) }, { secret: 'test-secret', origin: 'https://callback.example', request: async (_, init) => { body = JSON.parse(init.body); return new Response('{"success":true}'); } });
+  assert.deepEqual([body.action, body.requirements.length, body.requirements[0].length], ['join_result', 20, 2000]);
+});
