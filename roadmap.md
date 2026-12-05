@@ -1,5 +1,14 @@
 # Roadmap
 
+## Broker scan stability and import controls December 5
+- [x] Diagnose and fix the admin-broker-contact idle timeout and blank-screen failure; keep WhatsApp scanning resilient.
+- [x] Consolidate scanner card actions into one green square control with running add and disconnected reconnect/resume states, without a stop button.
+- [x] Auto-queue newly discovered Yad2 brokers for WhatsApp scanning.
+- [x] Persist scanner settings and make numeric limits fully clearable while editing.
+- [x] Remove parentheses from the gender queue count and run automatic gender assignment immediately after verification.
+- [x] Make unlimited repeat imports continue reliably, color the repeat control by state, and allow 1–1,000 brokers with default 100.
+- [x] Add focused regressions, deploy affected handlers, verify the signed-in flows and clean preview build; do not publish.
+
 ## Complete עידו גלילי post-consent invitation December 4
 - [x] Traced עידו’s exact inbound “כן” and restored only the missing official Meta opening, preparation, voice and personal login-link steps without resending the opener.
 - [x] Fixed missing journey provisioning/recovery, official invitation proof, bounded safe audio retries and delayed-yes call-consent reuse; preserved opt-out and uncertain-send protections with no Green API.

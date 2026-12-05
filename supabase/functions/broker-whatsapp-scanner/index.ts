@@ -10,7 +10,7 @@ import { readBrokerScannerStatus } from '../_shared/brokerScannerStatus.ts';
 
 const schema = z.discriminatedUnion('action',[
   z.object({action:z.literal('status'),broker_id:z.string().uuid().optional()}).strict(),
-  z.object({action:z.literal('configure'),daily_cap:z.number().int().min(1).max(150),max_outstanding:z.number().int().min(1).max(5).optional(),jitter_min_seconds:z.number().int().min(45).max(600),jitter_max_seconds:z.number().int().min(45).max(600),error_threshold:z.number().int().min(1).max(5)}).strict(),
+  z.object({action:z.literal('configure'),daily_cap:z.number().int().min(1).max(500),max_outstanding:z.number().int().min(1).max(5).optional(),jitter_min_seconds:z.number().int().min(45).max(600),jitter_max_seconds:z.number().int().min(45).max(600),error_threshold:z.number().int().min(1).max(5)}).strict(),
   z.object({action:z.literal('test_connection')}).strict(),
   z.object({action:z.literal('resume')}).strict(),
   z.object({action:z.literal('pause')}).strict(),

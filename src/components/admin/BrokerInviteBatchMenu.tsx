@@ -57,16 +57,18 @@ export function BrokerInviteBatchMenu() {
   useQueueRunner(queue.data?.items);
   const [channel, setChannel] = useState<QueueChannel | null>(null);
   const [tracking, setTracking] = useState(false);
-  const [count, setCount] = useState(10);
+  const [count, setCount] = useState('10');
   const [confirmed, setConfirmed] = useState(false);
   const items = queue.data?.items ?? [];
   const eligible = channel ? batchCandidates(pending.data?.brokers ?? [], channel, items) : [];
   const active = items.filter(i => i.status === 'queued' || i.status === 'sending').length;
-  const add = useMutation({ mutationFn: () => call<{ added: number }>({ action: 'queue_add', channel, broker_ids: eligible.slice(0, Math.max(1, Math.min(count, 200))).map(b => b.user_id) }), onSuccess: d => {
+  const countValue = Number(count);
+  const countValid = count.trim() !== '' && Number.isInteger(countValue) && countValue >= 1 && countValue <= Math.min(200, Math.max(1, eligible.length));
+  const add = useMutation({ mutationFn: () => call<{ added: number }>({ action: 'queue_add', channel, broker_ids: eligible.slice(0, Math.max(1, Math.min(countValue, 200))).map(b => b.user_id) }), onSuccess: d => {
     toast.success(d.added ? `${d.added} נוספו לתור ויישלחו ברצף` : 'לא נמצאו חשבונות מתאימים חדשים');
     setChannel(null); setConfirmed(false); void qc.invalidateQueries({ queryKey: ['broker-invite-queue'] });
   }, onError: (e: Error) => toast.error(e.message) });
-  const open = (c: QueueChannel) => { setChannel(c); setConfirmed(false); setCount(10); };
+  const open = (c: QueueChannel) => { setChannel(c); setConfirmed(false); setCount('10'); };
   return <>
     <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild>
       <Button size="icon" variant="ghost" className="relative h-8 w-7 shrink-0" aria-label="בחירה מרוכזת לשליחת הזמנות" title="בחירה מרוכזת לשליחת הזמנות"><Layers className="h-4 w-4" />{active > 0 && <span className="absolute -top-0.5 end-0 h-2 w-2 rounded-full bg-lead-whatsapp" aria-label={`${active} בתור`} />}</Button>
@@ -80,9 +82,9 @@ export function BrokerInviteBatchMenu() {
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
         <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
       <p className="text-base">זמינים כעת: <b>{eligible.length}</b></p>
-      <label className="flex items-center gap-2 text-base">כמה לכלול במחסנית<Input type="number" min={1} max={Math.max(1, eligible.length)} className="h-10 w-24" value={count} onChange={e => setCount(Number(e.target.value) || 1)} /></label>
+      <label className="flex items-center gap-2 text-base">כמה לכלול במחסנית<Input type="number" inputMode="numeric" min={1} max={Math.max(1, eligible.length)} className="h-10 w-24" value={count} onChange={e => setCount(e.target.value)} /></label>
       <label className="flex items-start gap-2 text-base"><Checkbox checked={confirmed} onCheckedChange={v => setConfirmed(v === true)} className="mt-1" />אני מאשר/ת שליחת הזמנה ראשונה {channel === 'whatsapp' ? 'מהמספר הרשמי בתבנית המאושרת' : 'במייל'} לנמענים שייבחרו</label>
-      <DialogFooter className="flex-row justify-between gap-2"><Button variant="outline" onClick={() => setChannel(null)}>ביטול</Button><Button disabled={!confirmed || !eligible.length || add.isPending} onClick={() => add.mutate()}>{add.isPending ? 'מוסיף…' : `הוספה לתור (${Math.min(count, eligible.length)})`}</Button></DialogFooter>
+      <DialogFooter className="flex-row justify-between gap-2"><Button variant="outline" onClick={() => setChannel(null)}>ביטול</Button><Button disabled={!confirmed || !eligible.length || !countValid || add.isPending} onClick={() => add.mutate()}>{add.isPending ? 'מוסיף…' : `הוספה לתור (${countValid ? Math.min(countValue, eligible.length) : 0})`}</Button></DialogFooter>
     </DialogContent></Dialog>
     <InviteTrackingDialog open={tracking} onOpenChange={setTracking} items={items} pending={pending.data?.brokers ?? []} />
   </>;

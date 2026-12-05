@@ -18,7 +18,7 @@ import { fatalImportFailure, finishFailedImportItem, recordImportItemFailure, IM
 import { alertImportBalance } from '../_shared/importBalanceAlert.ts';
 
 const schema = z.discriminatedUnion('action', [
-  z.object({action:z.literal('start'),target_brokers:z.number().int().min(1).max(100),min_listings:z.number().int().min(1).max(10),max_listings:z.number().int().min(1).max(50)}).strict(),
+  z.object({action:z.literal('start'),target_brokers:z.number().int().min(1).max(1000),min_listings:z.number().int().min(1).max(10),max_listings:z.number().int().min(1).max(50)}).strict(),
   z.object({action:z.literal('start_urls'),urls:z.array(z.string().max(500)).min(1).max(100),max_listings:z.number().int().min(1).max(50).optional(),expected_projects:z.number().int().min(1).max(100).optional(),max_projects:z.number().int().min(1).max(100).optional()}).strict(),
   z.object({action:z.literal('start_target_broker'),user_id:z.string().uuid(),url:z.string().max(500).optional(),max_listings:z.number().int().min(1).max(50)}).strict(),
   z.object({action:z.literal('start_auto_developers'),target_developers:z.number().int().min(1).max(100),max_projects:z.number().int().min(1).max(100)}).strict(),

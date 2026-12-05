@@ -26,7 +26,7 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 const normalizePhone = (v: string) => { const d = v.replace(/\D/g, ''); return /^05\d{8}$/.test(d) ? `972${d.slice(1)}` : /^9725\d{8}$/.test(d) ? d : null; };
 const realEmail = (e?: string | null) => !!e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !e.endsWith('.invalid');
 
-Deno.serve(async req => {
+const handleRequest = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   const caller = await requireCaller(req, ['user']); if (caller instanceof Response) return caller;
   const admin = adminClient();
@@ -178,11 +178,7 @@ Deno.serve(async req => {
     const bIds = [...new Set(raw.flatMap(r => r.kind === 'broker' && r.ref ? [r.ref] : []))];
     const [devs, projects, profiles, offices, listings] = await Promise.all([
       chunked(devIds, p => admin.from('developers').select('id,company_name,logo_url,workspace_owner_id,owner_user_id,yad2_total_projects').in('id', p)),
-      Promise.all(devIds.map(async developer_id => {
-        const { count, error } = await admin.from('developer_projects').select('id', { count: 'exact', head: true }).eq('developer_id', developer_id);
-        if (error || count === null) throw error ?? new Error('inventory_count_unavailable');
-        return { developer_id, count };
-      })),
+      chunked(devIds, p => readAllRows((from, to) => admin.from('developer_projects').select('developer_id').in('developer_id', p).order('id').range(from, to)).then(data => ({ data, error: null }))),
       chunked(bIds, p => admin.from('profiles').select('id,full_name,avatar_url').in('id', p)),
       chunked(bIds, p => admin.from('white_label_settings').select('user_id,agency_name,logo_url').in('user_id', p)),
       chunked(bIds, p => readAllRows((from, to) => admin.from('listings').select('workspace_owner_id,source_url').in('workspace_owner_id', p).order('id').range(from, to)).then(data => ({ data, error: null }))),
@@ -192,7 +188,8 @@ Deno.serve(async req => {
     // Index once: per-row linear scans over every listing exceeded the CPU limit.
     const devById = new Map(devs.map(d => [d.id, d]));
     const devProfileById = new Map(devProfiles.map(p => [p.id, p]));
-    const projectCount = new Map(projects.map(p => [p.developer_id, p.count]));
+    const projectCount = new Map<string, number>();
+    for (const project of projects) projectCount.set(project.developer_id, (projectCount.get(project.developer_id) ?? 0) + 1);
     const profileById = new Map(profiles.map(p => [p.id, p]));
     const officeById = new Map(offices.map(o => [o.user_id, o]));
     const listingStats = new Map<string, { count: number; yad2: string | null; first: string | null }>();
@@ -388,4 +385,16 @@ Deno.serve(async req => {
   await admin.from('admin_broker_onboarding').update(complete ? { contact_status: 'complete', contact_completed_at: new Date().toISOString(), contact_completed_by: caller.userId } : {}).eq('user_id', input.user_id);
   await admin.from('audit_logs').insert({ actor_id: caller.userId, action: 'super_admin.broker_contact_completed', target_table: 'profiles', target_id: input.user_id, details: { phone_set: !!phone, email_set: !!email, complete } });
   return json({ ok: true, complete });
+};
+
+const boundedReadActions = new Set(['list', 'history', 'imports', 'wa_avatars', 'followups', 'queue_list']);
+Deno.serve(async req => {
+  const action = await req.clone().json().then(body => String(body?.action ?? '')).catch(() => '');
+  if (req.method !== 'POST' || !boundedReadActions.has(action)) return handleRequest(req);
+  let timer: number | undefined;
+  const deadline = new Promise<Response>(resolve => {
+    timer = setTimeout(() => resolve(json({ error: 'הטעינה ארכה יותר מהצפוי. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_deadline' }, 503)), 25000);
+  });
+  try { return await Promise.race([handleRequest(req), deadline]); }
+  finally { clearTimeout(timer); }
 });

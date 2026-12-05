@@ -24,9 +24,10 @@ export function BrokerImportWorkspace() {
   useState(() => { hydrateSessionQueries(qc, uid); return true; });
   useEffect(() => persistSessionQueries(qc, uid, CACHED_KEYS), [qc, uid]);
   const [params, setParams] = useSearchParams();
+  const activeTab = adminHistoryFromParams(params.get('history'));
   const pendingCount = usePendingInvitations().data?.brokers.length;
-  const imports = useImportHistoryRows();
-  const sends = useSentBrokers();
+  const imports = useImportHistoryRows(activeTab === 'imports');
+  const sends = useSentBrokers(activeTab === 'sends');
   const importCount = imports.data?.items.filter(item => item.workspace_owner_id).length ?? 0;
   const sendCount = sends.data?.brokers.length ?? 0;
   const importRunning = useAdminImportJobs().data?.[0]?.status === 'running';
@@ -38,7 +39,6 @@ export function BrokerImportWorkspace() {
     window.addEventListener('admin-broker-import:search', toggle);
     return () => window.removeEventListener('admin-broker-import:search', toggle);
   }, []);
-  const activeTab = adminHistoryFromParams(params.get('history'));
   useEffect(() => saveSuperAdminViewState({ history: activeTab }), [activeTab]);
 
   const selectTab = (value: string) => {
