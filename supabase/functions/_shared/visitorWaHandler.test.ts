@@ -1,6 +1,7 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { handleVisitorWhatsApp, isVisitorWhatsApp } from './visitorWaHandler.ts';
 import { VISITOR_WHATSAPP_INTRO } from './visitorWhatsAppPolicy.ts';
+import { personalWaSetupReply, personalWaSetupRequest } from './personalWaOnboarding.ts';
 
 Deno.test('new visitor introduction never reads tenant tables', async () => {
   const admin = { from: () => { throw new Error('must not query CRM'); } };
@@ -9,6 +10,38 @@ Deno.test('new visitor introduction never reads tenant tables', async () => {
 Deno.test('property UUID bypasses public session without reading visitor history', async () => {
   const admin = { from: () => { throw new Error('must not query visitor history'); } };
   assertEquals(await isVisitorWhatsApp(admin, '972500000000', '12345678-1234-1234-1234-123456789abc'), false);
+});
+Deno.test('personal WhatsApp setup request enters the public Rita flow without tenant reads', async () => {
+  const admin = { from: () => { throw new Error('must not query tenant data'); } };
+  assertEquals(await isVisitorWhatsApp(admin, '972522854638', personalWaSetupRequest('0522854638')), true);
+});
+Deno.test('personal WhatsApp setup request gets an official deterministic Rita reply without AI', async () => {
+  const originalFetch = globalThis.fetch;
+  const sends: Array<Record<string, unknown>> = [];
+  const admin = {
+    rpc: async (name: string) => ({ data: name === 'get_public_platform_settings' ? [{ platform_mode: 'brokers_only' }] : 'claimed', error: null }),
+    from: (table: string) => {
+      assertEquals(table, 'visitor_whatsapp_messages');
+      return { update: (_values: Record<string, unknown>) => {
+        const chain = { eq: (_key: string, _value: unknown) => chain,
+          then: (resolve: (value: unknown) => void) => resolve({ error: null }) };
+        return chain;
+      } };
+    },
+  };
+  globalThis.fetch = async (_url, init) => {
+    sends.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ success: true, message_id: 'personal-setup-reply' }), { status: 200 });
+  };
+  try {
+    assertEquals(await handleVisitorWhatsApp(admin, { phone: '972522854638', text: personalWaSetupRequest('0522854638'), messageId: 'personal-setup-request', officialPhoneNumberId: 'official-test' }), true);
+    assertEquals(sends.length, 1);
+    assertEquals(sends[0]?.['message'], personalWaSetupReply());
+    assertEquals(sends[0]?.['force_official'], true);
+    assertEquals(sends[0]?.['visitor_reply_message_id'], 'personal-setup-request');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 Deno.test('duplicate webhook claim cannot generate or send another reply', async () => {
   const admin = { rpc: async (name: string) => {

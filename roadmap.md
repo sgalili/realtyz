@@ -1,5 +1,12 @@
 # Roadmap
 
+## Personal WhatsApp trial, Rita handoff and campaign identity December 5
+- [x] Removed routine retry/subscription controls and outdated trial copy; payment appears only after trial start with remaining-time guidance.
+- [x] Replaced the preparing dead end with an official Rita WhatsApp deep link and deterministic concise benefits/safe-use guidance.
+- [x] Replaced the personal heading/refresh with the database full name, entered WhatsApp number and immediate read-only WhatsApp photo lookup.
+- [x] Restyled contacts/Excel actions with WhatsApp green, refined silver gradients and bold darker active states.
+- [x] Passed 23 frontend policy tests and eight Rita handler tests; signed-in mobile checks verified the real photo/name/number, official prefilled link, single identity blocks and clean preview build. No real WhatsApp message was sent and no site publishing.
+
 ## Super Admin Facebook test card and all-page groups December 5
 - [x] Restricted מצב בדיקה לחשבון וקבוצה אחת to authenticated, non-simulated Super Admins across every workspace, failed closed before panel queries and added a clear red border.
 - [x] Added authorized per-Page cloud scans, Page-aware deduplication/persistence, partial-failure reporting, all-Page refresh and Page labels while retaining selected-Page campaign behavior.

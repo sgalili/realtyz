@@ -37,3 +37,39 @@ export const pollPersonalWaLink = createServerFn({ method: 'POST' }).middleware(
   const { checkPersonalWaLink } = await import('./personalWhatsAppSetup.server');
   return checkPersonalWaLink(supabaseAdmin, context.userId, data.workspace, data.phone);
 });
+
+export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone: phone.optional() }).parse(input)).handler(async ({ data, context }) => {
+  const { authorizePersonalWa } = await import('./personalWhatsAppCampaign.server');
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  const { data: profile, error } = await context.supabase.from('profiles').select('full_name,avatar_url').eq('id', context.userId).maybeSingle();
+  if (error) throw new Error('לא ניתן לטעון את פרטי הפרופיל');
+  const fullName = String(profile?.full_name ?? '').trim();
+  if (!data.phone) return { fullName, phone: null, avatarUrl: profile?.avatar_url ?? null, photoStatus: profile?.avatar_url ? 'available' as const : 'unavailable' as const };
+
+  const normalized = `972${data.phone.slice(1)}`;
+  const instance = process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '';
+  const token = process.env['GREEN_SCANNER_API_TOKEN'] ?? '';
+  if (!instance || !token) return { fullName, phone: normalized, avatarUrl: null, photoStatus: 'unavailable' as const };
+  const call = async (method: 'getAvatar' | 'getContactInfo') => {
+    const response = await fetch(`https://api.green-api.com/waInstance${encodeURIComponent(instance)}/${method}/${encodeURIComponent(token)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId: `${normalized}@c.us` }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return null;
+    return await response.json().catch(() => null) as Record<string, unknown> | null;
+  };
+  try {
+    const avatar = await call('getAvatar');
+    let url = avatar?.['available'] === false ? '' : String(avatar?.['urlAvatar'] ?? '').trim();
+    if (!url) {
+      const info = await call('getContactInfo');
+      url = String(info?.['avatar'] ?? info?.['urlAvatar'] ?? '').trim();
+    }
+    if (url && !/^https:\/\//i.test(url)) url = '';
+    return { fullName, phone: normalized, avatarUrl: url || null, photoStatus: url ? 'available' as const : 'unavailable' as const };
+  } catch {
+    return { fullName, phone: normalized, avatarUrl: null, photoStatus: 'unavailable' as const };
+  }
+});

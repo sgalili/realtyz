@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Send, RefreshCw, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, MessageCircle } from 'lucide-react';
+import { Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,6 +12,7 @@ import { PERSONAL_WA_LIMITS, personalWaContactId } from '@/lib/personalWhatsAppC
 import { ScheduledCountdown } from './ScheduledCountdown';
 import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 import { PersonalWhatsAppConnectionDialog } from '@/components/profile/PersonalWhatsAppGate';
+import { PersonalWhatsAppIdentityCard } from '@/components/profile/PersonalWhatsAppIdentityCard';
 import { personalWaEntryAction, personalWaRecipientKey, type PersonalWaEntryIntent } from '@/lib/personalWhatsAppEntryPolicy';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
@@ -107,12 +108,9 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
       <TabsContent value="direct">{direct}</TabsContent>
     </Tabs>
     {kind !== 'direct' && <>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <Button type="button" variant="ghost" className="min-w-0 flex-1 justify-start gap-2 px-0 text-lg font-semibold" onClick={() => setSetupOpen(true)}><MessageCircle className="h-5 w-5 shrink-0" />הוואטסאפ האישי שלי</Button>
-        <Button variant="ghost" size="icon" aria-label="רענון החיבור והתור" title="רענון החיבור והתור" onClick={() => { void personalSetup.refetch(); if (kind === 'group') void groups.refetch(); if (kind === 'contact') void waContacts.refetch(); void queue.refetch(); }}><RefreshCw className={groups.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
-      </div>
+      <PersonalWhatsAppIdentityCard phone={personalSetup.data?.phone ?? personalSetup.data?.trial?.phone} onOpen={() => setSetupOpen(true)} />
       <div className="space-y-2">
-        <PersonalWhatsAppSubscriptionCard />
+        <PersonalWhatsAppSubscriptionCard showIdentity={false} />
       </div>
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
       {kind === 'group' && <div className="space-y-2">
@@ -128,9 +126,9 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
         </div>
       </div>}
       {kind === 'contact' && <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant={contactSource === 'whatsapp' ? 'default' : 'outline'} className="gap-2" onClick={() => { setContactSource('whatsapp'); openEntry('contact'); }}><Users className="h-4 w-4" />אנשי הקשר בוואטסאפ שלי</Button>
-          <Button type="button" variant={contactSource === 'excel' ? 'default' : 'outline'} className="gap-2" onClick={() => { setContactSource('excel'); setSelected([]); setBatch(null); }}><FileSpreadsheet className="h-4 w-4" />רשימה מקובץ Excel</Button>
+        <div className="grid grid-cols-2 gap-2 bg-transparent">
+          <Button type="button" variant="ghost" data-active={contactSource === 'whatsapp'} className="personal-wa-source-button min-h-12 gap-2 whitespace-normal px-2 text-base leading-tight text-social-whatsapp hover:bg-transparent hover:text-social-whatsapp data-[active=true]:font-bold sm:text-lg" onClick={() => { setContactSource('whatsapp'); openEntry('contact'); }}><Users className="h-5 w-5" />אנשי הקשר בוואטסאפ שלי</Button>
+          <Button type="button" variant="ghost" data-active={contactSource === 'excel'} className="personal-wa-source-button min-h-12 gap-2 whitespace-normal px-2 text-base leading-tight text-foreground hover:bg-transparent hover:text-foreground data-[active=true]:font-bold" onClick={() => { setContactSource('excel'); setSelected([]); setBatch(null); }}><FileSpreadsheet className="h-5 w-5" />רשימה מקובץ Excel</Button>
         </div>
         {contactSource === 'excel' && <label className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground hover:bg-muted">
           <FileSpreadsheet className="h-6 w-6" /><span className="font-medium text-foreground">{excelContacts.length ? `${excelContacts.length} אנשי קשר נטענו · החלפת קובץ` : 'העלאת קובץ Excel או CSV'}</span><span>עמודה עם מספר נייד, ושם אם יש</span>

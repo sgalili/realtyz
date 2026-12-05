@@ -424,6 +424,9 @@ button.publication-limit-link:focus-visible {
     --inquiry-silver-top: 210 17% 99%;
     --inquiry-silver-bottom: 210 12% 91%;
     --inquiry-silver-gradient: linear-gradient(180deg, hsl(var(--inquiry-silver-top)), hsl(var(--inquiry-silver-bottom)));
+    --inquiry-silver-active-top: 210 13% 90%;
+    --inquiry-silver-active-bottom: 210 10% 82%;
+    --inquiry-silver-active-gradient: linear-gradient(180deg, hsl(var(--inquiry-silver-active-top)), hsl(var(--inquiry-silver-active-bottom)));
     --brand-cream: 210 30% 98%;
     --brand-hero: var(--brand-navy);
     --header-bg: 213 73% 16%;
@@ -512,6 +515,14 @@ button.publication-limit-link:focus-visible {
   .inquiry-silver {
     background: var(--inquiry-silver-gradient);
     border: 1px solid hsl(var(--border));
+  }
+  .personal-wa-source-button {
+    background: var(--inquiry-silver-gradient);
+    border: 1px solid hsl(var(--border));
+  }
+  .personal-wa-source-button[data-active="true"] {
+    background: var(--inquiry-silver-active-gradient);
+    font-weight: 700;
   }
   .property-inquiry-action.inquiry-silver {
     flex: 1 1 0;

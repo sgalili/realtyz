@@ -3,10 +3,12 @@ import { createResponsesCall } from './visitorWaResponses.ts';
 import { VISITOR_WA_PROMPT } from './visitorWaPrompt.ts';
 import { brokerIntroduction, readRitaPlatformMode, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from './ritaBrokerMessaging.ts';
 import { sendRitaOpening, orderedRitaSend } from './ritaOpeningFlow.ts';
+import { isPersonalWaSetupRequest, personalWaSetupReply } from './personalWaOnboarding.ts';
 
 /** Only called after a verified Meta signature or service-only internal dispatch. */
 export async function isVisitorWhatsApp(admin: any, phone: string, text: string): Promise<boolean> {
   if (hasPropertyIdentity(text)) return false;
+  if (isPersonalWaSetupRequest(text)) return true;
   if (isVisitorIntroduction(text)) return true;
   const { data, error } = await admin.from('visitor_whatsapp_sessions').select('phone').eq('phone', phone).maybeSingle();
   if (error) throw new Error('visitor_session_lookup_failed');
@@ -47,6 +49,10 @@ export async function handleVisitorWhatsApp(admin: any, input: {
     await finish(accepted ? { state: 'sent', reply } : { state: 'failed', error_code: String(body.skipped ?? body.error ?? `official_send_${response.status}`).slice(0, 200) });
     console[accepted ? 'info' : 'error']('[visitor-whatsapp] reply_result', { message_id: input.messageId, phone_last4: input.phone.slice(-4), status: response.status, accepted, elapsed_ms: Date.now() - startedAt, reason: body.skipped ?? null });
   };
+  if (isPersonalWaSetupRequest(input.text)) {
+    await sendReply(personalWaSetupReply());
+    return true;
+  }
   // Public, deterministic welcome: no private tools, no AI queue or paid-provider wait.
   if (introduction) {
     try {

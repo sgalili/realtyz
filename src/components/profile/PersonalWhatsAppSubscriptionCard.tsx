@@ -11,7 +11,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAuth } from '@/hooks/useAuth';
-import { personalWaTrialDaysLeft, PERSONAL_WA_TRIAL_MESSAGES } from '@/lib/personalWhatsAppTrialPolicy';
+import { personalWaTrialDaysLeft, PERSONAL_WA_TRIAL_MESSAGES, showPersonalWaSubscriptionOffer } from '@/lib/personalWhatsAppTrialPolicy';
+import { openOfficialWhatsApp } from '@/lib/officialWa';
+import { personalWaSetupRequest } from '../../../supabase/functions/_shared/personalWaOnboarding';
+import { PersonalWhatsAppIdentityCard } from './PersonalWhatsAppIdentityCard';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { GrowCustomerField } from '../../../supabase/functions/_shared/growPayment';
 
@@ -31,7 +34,7 @@ export function usePersonalWhatsAppSetup() {
 }
 
 /** Every personal sending entry uses the same account-bound trial and subscription. */
-export function PersonalWhatsAppSubscriptionCard({ onConnected }: { onConnected?: () => void }) {
+export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = true }: { onConnected?: () => void; showIdentity?: boolean }) {
   const setup = usePersonalWhatsAppSetup();
   const [link, setLink] = useState<string | null>(null);
   const [startTrial, setStartTrial] = useState(false);
@@ -44,18 +47,18 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected }: { onConnected?
   const refresh = () => { void setup.refetch(); };
   const payment = <PersonalWhatsAppPaymentStep pending={stage === 'payment_pending' || !!link} link={link} onLink={setLink} onRefresh={refresh} />;
   return <div className="space-y-3">
-    {trial?.active && <div role="status" className="space-y-1 text-sm">
+    {trial?.active && <div role="status" className="space-y-2 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-3 text-sm">
       <p className="font-semibold">נותרו {days} ימים לניסיון · לאחר מכן 59 ש"ח לחודש</p>
-      <p className="text-muted-foreground">{trial.used}/{PERSONAL_WA_TRIAL_MESSAGES} הודעות ניסיון · ללא חיוב אוטומטי לפני הפעלת מנוי</p>
+      <p className="text-muted-foreground">{trial.used}/{PERSONAL_WA_TRIAL_MESSAGES} הודעות ניסיון</p>
+      {showPersonalWaSubscriptionOffer(paid, trial.active) && <Button variant="outline" className="min-h-11 w-full bg-background" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />המשך למנוי · 59 ש"ח לחודש</Button>}
     </div>}
     {stage === 'connected' ? <div role="status" className="flex items-center gap-2 text-sm">
       <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
       <span>הוואטסאפ האישי מחובר{setup.data.phone ? <> · <span dir="ltr">{`0${setup.data.phone.slice(3, 5)}-${setup.data.phone.slice(5)}`}</span></> : null}</span>
-    </div> : stage === 'link' || (stage === 'trial_offer' && startTrial) ? <PersonalWhatsAppLinkStep paid={paid} initialPhone={trial?.phone ?? null} onConnected={onConnected} onRequirePayment={() => { setStartTrial(false); setSubscribe(true); refresh(); }} /> : stage === 'trial_offer' ? <>
+    </div> : stage === 'link' || (stage === 'trial_offer' && startTrial) ? <PersonalWhatsAppLinkStep paid={paid} initialPhone={trial?.phone ?? null} onConnected={onConnected} showIdentity={showIdentity} onRequirePayment={() => { setStartTrial(false); setSubscribe(true); refresh(); }} /> : stage === 'trial_offer' ? <>
       <Button className="min-h-11 h-auto w-full whitespace-normal py-3" onClick={() => setStartTrial(true)}><MessageCircle className="h-4 w-4 shrink-0" />התחל 3 ימי ניסיון חינם בוואטסאפ האישי</Button>
       <p className="text-sm text-muted-foreground">ניסיון חד-פעמי לחשבון ולמספר · עד 25 הודעות · לאחר מכן 59 ש"ח לחודש</p>
     </> : payment}
-    {!paid && (stage === 'connected' || stage === 'link' || stage === 'trial_offer') && <Button variant="outline" className="min-h-11 w-full" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />הפעלת מנוי · 59 ש"ח לחודש</Button>}
     <Dialog open={subscribe && !paid} onOpenChange={setSubscribe}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>מנוי וואטסאפ אישי</DialogTitle></DialogHeader>{payment}</DialogContent></Dialog>
   </div>;
 }
@@ -113,7 +116,7 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh }: { pen
   );
 }
 
-function PersonalWhatsAppLinkStep({ paid, initialPhone, onConnected, onRequirePayment }: { paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; onRequirePayment: () => void }) {
+function PersonalWhatsAppLinkStep({ paid, initialPhone, onConnected, showIdentity, onRequirePayment }: { paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; showIdentity: boolean; onRequirePayment: () => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const queryClient = useQueryClient();
   const begin = useServerFn(beginPersonalWaLink);
@@ -188,9 +191,14 @@ function PersonalWhatsAppLinkStep({ paid, initialPhone, onConnected, onRequirePa
 
   return (
     <div className="space-y-3">
-      <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-success" />{paid ? 'התשלום אושר · חיבור המספר' : 'חיבור המספר לניסיון חינם'}</p>
+      {showIdentity ? <PersonalWhatsAppIdentityCard phone={/^05\d{8}$/.test(phone) ? phone : null} /> : null}
       {result?.kind === 'unavailable' ? (
-        <div className="space-y-2"><p role="status" className="rounded-lg bg-muted p-3 text-sm">אנחנו מכינים עבורך את החיבור. אפשר לחזור ולנסות שוב בקרוב.</p><Button variant="outline" disabled={busy} onClick={() => setResult(null)}>ניסיון נוסף</Button></div>
+        <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
+          <p className="font-semibold text-foreground">ממשיכים עם ריטה בוואטסאפ</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">פתחו שיחה רשמית עם ריטה עם בקשה מלאה מראש. ריטה תלווה אתכם בחיבור האישי ותסביר על קבוצות, סטורי, מצב אוטומטי ותקשורת שוטפת עם אנשי קשר.</p>
+          <Button type="button" className="min-h-12 w-full bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><MessageCircle className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
+          <p className="text-xs leading-relaxed text-muted-foreground">לשימוש בטוח יותר, הימנעו מקמפיינים המוניים וקראו את מדריך הפעילות הבטוחה כדי להפחית סיכון להגבלה או חסימה.</p>
+        </div>
       ) : result?.kind === 'expired' ? (
         <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3 text-sm">פג תוקף קוד החיבור. אפשר לקבל קוד חדש או לעבור לסריקת QR.</p><div className="grid grid-cols-2 gap-2"><Button disabled={busy} onClick={() => void start('code')}><KeyRound className="h-4 w-4" />קוד חדש</Button><Button variant="outline" disabled={busy} onClick={() => void start('qr')}><QrCode className="h-4 w-4" />סריקת QR</Button></div></div>
       ) : !result ? (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PERSONAL_WA_TRIAL_DAYS, PERSONAL_WA_TRIAL_MESSAGES, PERSONAL_WA_MONTHLY_ILS, personalWaTrialDaysLeft } from './personalWhatsAppTrialPolicy';
+import { PERSONAL_WA_TRIAL_DAYS, PERSONAL_WA_TRIAL_MESSAGES, PERSONAL_WA_MONTHLY_ILS, personalWaTrialDaysLeft, showPersonalWaSubscriptionOffer } from './personalWhatsAppTrialPolicy';
 describe('personal WhatsApp trial rules', () => {
   const now = Date.parse('2026-12-05T02:24:00Z');
   it('offers exactly three days', () => {
@@ -14,4 +14,9 @@ describe('personal WhatsApp trial rules', () => {
   });
   it('limits the trial to 25 message attempts', () => { expect(PERSONAL_WA_TRIAL_MESSAGES).toBe(25); });
   it('uses 59 ILS for the monthly subscription', () => { expect(PERSONAL_WA_MONTHLY_ILS).toBe(59); });
+  it('surfaces subscription activation only after the free trial starts', () => {
+    expect(showPersonalWaSubscriptionOffer(false, false)).toBe(false);
+    expect(showPersonalWaSubscriptionOffer(false, true)).toBe(true);
+    expect(showPersonalWaSubscriptionOffer(true, true)).toBe(false);
+  });
 });
