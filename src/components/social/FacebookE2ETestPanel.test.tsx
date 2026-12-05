@@ -6,7 +6,11 @@ import { FacebookE2ETestPanel } from './FacebookE2ETestPanel';
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(), cloud: vi.fn(), session: vi.fn(), upsert: vi.fn(),
   manual: { current: null as Record<string, unknown> | null },
+  role: { current: { isSuperAdmin: true, fetched: true } },
 }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'admin-user' } }) }));
+vi.mock('@/components/demo/PublicWorkspaceProvider', () => ({ usePublicWorkspace: () => null }));
+vi.mock('@/hooks/useUserRole', () => ({ useUserRole: () => mocks.role.current }));
 vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => 'ws' }));
 vi.mock('@/hooks/useMetaPageBinding', () => ({ useMetaPageBinding: () => ({ data: { pageId: 'page-a', pageName: 'Realtyz AI' } }) }));
 vi.mock('@/lib/cloudGroupDiscovery', () => ({ fetchGroupsViaCloud: mocks.cloud }));
@@ -40,8 +44,18 @@ beforeEach(() => {
   mocks.session.mockResolvedValue({ workerReady: false, active: false });
   mocks.cloud.mockResolvedValue([]);
   mocks.manual.current = null;
+  mocks.role.current = { isSuperAdmin: true, fetched: true };
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
+
+it('hides the entire test card from non-Super-Admin users without starting panel work', () => {
+  mocks.role.current = { isSuperAdmin: false, fetched: true };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><FacebookE2ETestPanel /></QueryClientProvider>);
+  expect(screen.queryByText('מצב בדיקה לחשבון וקבוצה אחת')).not.toBeInTheDocument();
+  expect(mocks.cloud).not.toHaveBeenCalled();
+  expect(mocks.session).not.toHaveBeenCalled();
+});
 
 it('lists selected-Page imports and refreshes groups only through the cloud session', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -20,6 +20,8 @@ export type DiscoveredGroup = {
   privacy: string | null;
   is_member: boolean;
   activity_text: string | null;
+  /** Null for the personal identity; otherwise the authorized Facebook Page ID. */
+  page_id?: string | null;
 };
 
 export type JoinStatus = "joining" | "joined" | "requested" | "already_member" | "needs_answers" | "failed";

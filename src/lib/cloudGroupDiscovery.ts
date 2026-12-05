@@ -47,7 +47,7 @@ export async function fetchGroupsViaCloud(
     controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
     timeout = setTimeout(() => controller.abort(new Error(partialGroups.length
       ? `הסריקה עדיין לא הסתיימה, אבל נשמרו ${partialGroups.length} קבוצות וניתן כבר לבחור בהן.`
-      : 'סריקת הקבוצות בפייסבוק ארכה יותר מדי. נסו שוב בעוד רגע.')), opts?.timeoutMs ?? 120_000);
+      : 'סריקת הקבוצות בפייסבוק ארכה יותר מדי. נסו שוב בעוד רגע.')), opts?.timeoutMs ?? (opts?.syncMemberships ? 300_000 : 120_000));
   });
   const request = (body: Record<string, unknown>) => Promise.race([invoke(body, controller.signal), interrupted]);
   try {

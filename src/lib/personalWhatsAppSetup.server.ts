@@ -55,7 +55,7 @@ export async function readPersonalWaSetup(admin: Client, userId: string, workspa
   const row = settings.data;
   const connected = !!row?.green_api_instance_id && row.qr_status === 'connected' && row.connection_type === 'qr_session' && row.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID'] && (paid || (trialActive && trial?.instance_id === row.green_api_instance_id));
   const pendingPayment = request.data?.status === 'awaiting_payment' && Date.now() - Date.parse(request.data.created_at) < 3 * 3600_000;
-  return { stage: resolvePersonalWaStage({ paid, pendingPayment, connected, trialActive, trialAvailable: !trial }), phone: connected ? row?.qr_phone ?? null : null, paid, trial: trial ? { expiresAt: trial.expires_at, active: trialActive && !paid, used: trial.messages_used, phone: trial.phone } : null };
+  return { stage: resolvePersonalWaStage({ paid, pendingPayment, connected, trialActive, trialAvailable: !trial }), phone: connected ? row?.qr_phone ?? null : null, instanceId: connected ? row?.green_api_instance_id ?? null : null, paid, trial: trial ? { expiresAt: trial.expires_at, active: trialActive && !paid, used: trial.messages_used, phone: trial.phone } : null };
 }
 
 /** Reuses the workspace's own instance, or quietly creates one through the Green API partner account. */

@@ -15,7 +15,7 @@
 import http from "node:http";
 import puppeteer from "puppeteer";
 import { membershipOutcome, approvedAnswers } from './groupPolicy.js';
-import { collectGroupsInBatches, extractFacebookGroups, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
+import { collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.CLOUD_WORKER_SHARED_SECRET || "";
@@ -370,52 +370,74 @@ async function fetchGroups(job) {
     args: ["--no-sandbox", "--disable-setuid-sandbox", "--lang=he-IL"],
   });
   try {
-    const page = await browser.newPage();
-    page.setDefaultTimeout(10_000);
-    await page.setViewport({ width: 1280, height: 1000 });
-    if (job.user_agent) await page.setUserAgent(job.user_agent);
-    await page.setCookie(...parseCookies(job.session_cookies, job.user_agent));
+    const browserPage = await browser.newPage();
+    browserPage.setDefaultTimeout(10_000);
+    await browserPage.setViewport({ width: 1280, height: 1000 });
+    if (job.user_agent) await browserPage.setUserAgent(job.user_agent);
+    await browserPage.setCookie(...parseCookies(job.session_cookies, job.user_agent));
 
     const syncing = job.sync_memberships === true;
-    const url = syncing ? JOINED_GROUPS_URL : `https://www.facebook.com/search/groups/?q=${encodeURIComponent(String(job.query || ""))}`;
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 25_000 });
-    await sleep(1500);
-    if (expired(page)) throw new Error("החיבור לפייסבוק פג – יש לשמור חיבור חדש בהגדרות");
+    const seenPages = new Set();
+    const pageTargets = syncing ? (Array.isArray(job.pages) ? job.pages : []).flatMap((page) => {
+      const pageId = String(page?.page_id || '');
+      if (!/^\d+$/.test(pageId) || seenPages.has(pageId)) return [];
+      seenPages.add(pageId);
+      return [{ page_id: pageId, url: facebookPageGroupsUrl(pageId) }];
+    }) : [];
+    const targets = syncing
+      ? [{ page_id: null, url: JOINED_GROUPS_URL }, ...pageTargets]
+      : [{ page_id: null, url: `https://www.facebook.com/search/groups/?q=${encodeURIComponent(String(job.query || ""))}` }];
+    const allGroups = [];
+    const errors = [];
 
-    if (syncing) {
-      const contextText = await page.evaluate(() => String(document.body?.innerText || '').slice(0, 120_000));
-      if (isActingAsFacebookPage(contextText)) {
-        throw new Error('החיבור פועל כעת כעמוד עסקי. עברו לפרופיל האישי בחלון פייסבוק ונסו שוב לסרוק קבוצות.');
+    for (const target of targets) {
+      try {
+        await browserPage.goto(target.url, { waitUntil: "domcontentloaded", timeout: 25_000 });
+        await sleep(1500);
+        if (expired(browserPage)) throw new Error("החיבור לפייסבוק פג – יש לשמור חיבור חדש בהגדרות");
+        if (syncing && !target.page_id) {
+          const contextText = await browserPage.evaluate(() => String(document.body?.innerText || '').slice(0, 120_000));
+          if (isActingAsFacebookPage(contextText)) throw new Error('החיבור פועל כעת כעמוד עסקי. עברו לפרופיל האישי בחלון פייסבוק ונסו שוב לסרוק קבוצות.');
+        }
+
+        const readGroups = async () => {
+          const links = await browserPage.evaluate(() => Array.from(document.querySelectorAll('a[href*="/groups/"]')).slice(0, 1200).map((a) => {
+            const card = a.closest('div[role="article"]') || a.parentElement;
+            return {
+              href: a.href,
+              label: a.getAttribute('aria-label') || a.textContent || '',
+              cardText: card ? String(card.textContent || '') : '',
+            };
+          }));
+          return extractFacebookGroups(links, syncing);
+        };
+
+        const groups = await collectGroupsInBatches({
+          readGroups,
+          scroll: () => browserPage.evaluate(() => window.scrollBy(0, 1800)),
+          pause: sleep,
+          maxRounds: syncing ? 16 : 6,
+          stableRounds: syncing ? 3 : 2,
+          maxDurationMs: 35_000,
+          maxGroups: 1000,
+          onBatch: syncing ? async (batch, total) => {
+            const identified = batch.map((group) => ({ ...group, page_id: target.page_id }));
+            const saved = await report(job, { status: 'processing', stage: 'saving_groups', groups: identified, discovered_count: total, page_id: target.page_id });
+            if (!saved) throw new Error(`שמירת הקבוצות נכשלה לאחר גילוי ${total} קבוצות`);
+            console.log(`group scan saved batch for ${target.page_id || 'personal'}: ${batch.length}, total: ${total}`);
+          } : undefined,
+        });
+        const identified = groups.map((group) => ({ ...group, page_id: target.page_id }));
+        allGroups.push(...identified);
+        if (!identified.length && !syncing) throw new Error("לא נמצאו קבוצות מתאימות – נסו מילת חיפוש אחרת");
+      } catch (error) {
+        if (!syncing) throw error;
+        errors.push(`${target.page_id || 'personal'}: ${error instanceof Error ? error.message : 'scan_failed'}`);
       }
     }
 
-    const readGroups = async () => {
-      const links = await page.evaluate(() => Array.from(document.querySelectorAll('a[href*="/groups/"]')).slice(0, 1200).map((a) => {
-        const card = a.closest('div[role="article"]') || a.parentElement;
-        return {
-          href: a.href,
-          label: a.getAttribute('aria-label') || a.textContent || '',
-          cardText: card ? String(card.textContent || '') : '',
-        };
-      }));
-      return extractFacebookGroups(links, syncing);
-    };
-
-    const groups = await collectGroupsInBatches({
-      readGroups,
-      scroll: () => page.evaluate(() => window.scrollBy(0, 1800)),
-      pause: sleep,
-      maxRounds: syncing ? 12 : 6,
-      maxDurationMs: 35_000,
-      onBatch: syncing ? async (batch, total) => {
-        const saved = await report(job, { status: 'processing', stage: 'saving_groups', groups: batch, discovered_count: total });
-        if (!saved) throw new Error(`שמירת הקבוצות נכשלה לאחר גילוי ${total} קבוצות`);
-        console.log(`group scan saved batch: ${batch.length}, total: ${total}`);
-      } : undefined,
-    });
-
-    if (!groups.length && !syncing) throw new Error("לא נמצאו קבוצות מתאימות – נסו מילת חיפוש אחרת");
-    return { status: "completed", groups };
+    if (errors.length) return { status: 'failed', groups: allGroups, error: `לא כל דפי פייסבוק נסרקו (${errors.length} כשלים). ${errors[0]}` };
+    return { status: "completed", groups: allGroups };
   } finally {
     await browser.close().catch(() => {});
   }
@@ -424,7 +446,7 @@ async function fetchGroups(job) {
 http
   .createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/capabilities') {
-      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({group_fetch:true,group_scan_version:2,incremental_group_save:true,group_join:true,cloud_posts:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
+      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({group_fetch:true,group_page_scan:true,group_scan_version:3,incremental_group_save:true,group_join:true,cloud_posts:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
       return;
     }
     if (req.method !== "POST") {

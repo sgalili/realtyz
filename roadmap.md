@@ -1,15 +1,17 @@
 # Roadmap
 
 ## Super Admin Facebook test card and all-page groups December 5
-- [ ] Restrict מצב בדיקה לחשבון וקבוצה אחת to authenticated Super Admins across every workspace and give the whole card a clear red border.
-- [ ] Trace cloud browser/worker group refresh across every saved Facebook Page; preserve workspace authorization and display all associated groups.
-- [ ] Run focused role/group regressions and browser verification; no publishing.
+- [x] Restricted מצב בדיקה לחשבון וקבוצה אחת to authenticated, non-simulated Super Admins across every workspace, failed closed before panel queries and added a clear red border.
+- [x] Added authorized per-Page cloud scans, Page-aware deduplication/persistence, partial-failure reporting, all-Page refresh and Page labels while retaining selected-Page campaign behavior.
+- [x] Passed role/group regressions and signed-in mobile checks; deployed fb-session-vault, cleaned 11 expired scan jobs and verified a clean compatibility response. Nothing was published.
+- [ ] Live all-Page scanning requires redeploying the external cloud-runner; the current runner lacks group_page_scan and the app shows an explicit update notice instead of false success.
 
 ## Personal WhatsApp onboarding and immediate campaign access December 5
-- [ ] Trace every personal WhatsApp campaign entry into one interactive phone/trial-or-paid setup flow.
-- [ ] Reuse quiet Green API provisioning, pairing/verification status and Super Admin preparation alerts without exposing setup before entitlement.
-- [ ] Refresh contacts, groups and story actions immediately after connection; preserve official Meta and scanner separation.
-- [ ] Run focused regressions and signed-in mobile verification; no publishing.
+- [x] Connected the heading, WhatsApp contacts, groups and story entries to the shared interactive phone/trial-or-paid setup while preserving the selected campaign.
+- [x] Reused quiet Green API provisioning, pairing/verification status and Super Admin preparation alerts; added QR refresh, pairing-code expiry recovery and verified-connection callbacks.
+- [x] Scoped recipient caches by account/workspace/instance and invalidated contacts, groups, queue and setup immediately after connection; official Meta and scanner separation remain unchanged.
+- [x] Passed focused regressions and signed-in mobile verification of every entry and the settled pairing dialog; no real number was paired and nothing was published.
+- [ ] Verify live Green API pairing and immediate contact/group retrieval with a broker's own phone; no provider instance or campaign was created during verification.
 
 ## Luna checkpoint recovery and instant broker navigation December 5
 - [x] Resumed Luna without resetting history or reusing her earlier yes: official Meta accepted the saved-gender permission question at 22:53; no link/audio was sent.

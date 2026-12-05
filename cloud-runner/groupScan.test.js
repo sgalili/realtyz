@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectGroupsInBatches, extractFacebookGroups, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
+import { collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
 
 test('uses Facebook joined-groups page and extracts only real group links', () => {
   assert.equal(JOINED_GROUPS_URL, 'https://www.facebook.com/groups/joins/');
@@ -14,6 +14,11 @@ test('uses Facebook joined-groups page and extracts only real group links', () =
   assert.equal(groups[0].group_name, 'נדלן בישראל');
   assert.equal(groups[0].member_count, 1200);
   assert.equal(groups[0].is_member, true);
+});
+
+test('builds a bounded groups URL for every numeric Facebook Page', () => {
+  assert.equal(facebookPageGroupsUrl('123456'), 'https://www.facebook.com/123456/groups/');
+  assert.throws(() => facebookPageGroupsUrl('../other'), /invalid_facebook_page_id/);
 });
 
 test('detects Page context instead of scanning it as a personal profile', () => {

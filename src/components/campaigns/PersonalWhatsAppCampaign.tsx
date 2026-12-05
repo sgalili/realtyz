@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Send, RefreshCw, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2 } from 'lucide-react';
+import { Send, RefreshCw, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -11,6 +11,9 @@ import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaContacts, laun
 import { PERSONAL_WA_LIMITS, personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
 import { ScheduledCountdown } from './ScheduledCountdown';
 import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
+import { PersonalWhatsAppConnectionDialog } from '@/components/profile/PersonalWhatsAppGate';
+import { personalWaEntryAction, personalWaRecipientKey, type PersonalWaEntryIntent } from '@/lib/personalWhatsAppEntryPolicy';
+import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 
 export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: string; direct: React.ReactNode }) {
@@ -24,6 +27,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
   const [contactSource, setContactSource] = useState<'whatsapp' | 'excel'>('whatsapp');
   const [excelContacts, setExcelContacts] = useState<{ id: string; name: string }[]>([]);
   const [filter, setFilter] = useState('');
+  const [setupOpen, setSetupOpen] = useState(false);
+  const { user } = useAuth();
   const readQueue = useServerFn(getPersonalWaCampaign);
   const readGroups = useServerFn(getPersonalWaGroups);
   const readContacts = useServerFn(getPersonalWaContacts);
@@ -34,8 +39,16 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
   const queue = useQuery({ queryKey: key, queryFn: () => readQueue({ data: { workspace } }), refetchInterval: 10000 });
   const personalSetup = usePersonalWhatsAppSetup();
   const connected = personalSetup.data?.stage === 'connected';
-  const groups = useQuery({ queryKey: ['personal-wa-groups', workspace], queryFn: () => readGroups({ data: { workspace } }), enabled: kind === 'group' && connected, retry: false, staleTime: 60000 });
-  const waContacts = useQuery({ queryKey: ['personal-wa-contacts', workspace], queryFn: () => readContacts({ data: { workspace } }), enabled: kind === 'contact' && contactSource === 'whatsapp' && connected, retry: false, staleTime: 60000 });
+  const instanceId = personalSetup.data?.instanceId;
+  const groups = useQuery({ queryKey: personalWaRecipientKey('groups', workspace, user?.id, instanceId), queryFn: () => readGroups({ data: { workspace } }), enabled: kind === 'group' && connected && !!instanceId, retry: false, staleTime: 60000 });
+  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: () => readContacts({ data: { workspace } }), enabled: kind === 'contact' && contactSource === 'whatsapp' && connected && !!instanceId, retry: false, staleTime: 60000 });
+  useEffect(() => { setSelected([]); setBatch(null); }, [instanceId]);
+  function openEntry(intent: Exclude<PersonalWaEntryIntent, 'personal'>) {
+    setKind(intent);
+    setSelected([]);
+    setBatch(null);
+    setSetupOpen(personalWaEntryAction(personalSetup.data?.stage, intent).openSetup);
+  }
   const contactList = contactSource === 'excel' ? excelContacts : (waContacts.data ?? []);
   const shownContacts = contactList.filter(c => !filter.trim() || c.name.includes(filter.trim()) || c.id.includes(filter.replace(/\D/g, '') || '§')).slice(0, 300);
   async function loadExcel(file: File) {
@@ -86,13 +99,16 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
     finally { setBusy(false); }
   }
   return <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-5">
-    <Tabs value={kind} onValueChange={value => { setKind(value); setSelected([]); setBatch(null); }}>
+    <Tabs value={kind} onValueChange={value => {
+      setKind(value); setSelected([]); setBatch(null);
+      if (value !== 'direct') setSetupOpen(personalWaEntryAction(personalSetup.data?.stage, value as Exclude<PersonalWaEntryIntent, 'personal'>).openSetup);
+    }}>
       <TabsList className="grid w-full grid-cols-4"><TabsTrigger value="direct">הודעות רשמיות</TabsTrigger><TabsTrigger value="contact">אנשי קשר</TabsTrigger><TabsTrigger value="group">קבוצות</TabsTrigger><TabsTrigger value="status">סטורי</TabsTrigger></TabsList>
       <TabsContent value="direct">{direct}</TabsContent>
     </Tabs>
     {kind !== 'direct' && <>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <h3 className="min-w-0 flex-1 text-lg font-semibold text-foreground">הוואטסאפ האישי שלי</h3>
+        <Button type="button" variant="ghost" className="min-w-0 flex-1 justify-start gap-2 px-0 text-lg font-semibold" onClick={() => setSetupOpen(true)}><MessageCircle className="h-5 w-5 shrink-0" />הוואטסאפ האישי שלי</Button>
         <Button variant="ghost" size="icon" aria-label="רענון החיבור והתור" title="רענון החיבור והתור" onClick={() => { void personalSetup.refetch(); if (kind === 'group') void groups.refetch(); if (kind === 'contact') void waContacts.refetch(); void queue.refetch(); }}><RefreshCw className={groups.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
       </div>
       <div className="space-y-2">
@@ -102,7 +118,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
       {kind === 'group' && <div className="space-y-2">
         <p className="font-medium text-foreground">בחירת קבוצות · {selected.length}/{PERSONAL_WA_LIMITS.batch}</p>
         {connected && groups.isPending && <p role="status" className="flex gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />טוען קבוצות מהחיבור האישי…</p>}
-        {groups.isError && <p role="alert" className="text-destructive">הקבוצות אינן זמינות. יש לחבר את המספר האישי שלך תחת חיבורים, ולבדוק שאין אזהרה או שליחות ממתינות בוואטסאפ.</p>}
+        {groups.isError && <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 p-3"><p className="text-destructive">הקבוצות אינן זמינות. יש לבדוק את החיבור האישי ואזהרות או שליחות ממתינות בוואטסאפ.</p><Button variant="outline" size="sm" onClick={() => setSetupOpen(true)}>פתיחת החיבור האישי</Button></div>}
         {groups.data?.length === 0 && <p className="text-muted-foreground">אין קבוצות זמינות בחיבור האישי</p>}
         <div className="max-h-64 overflow-y-auto divide-y divide-border">
           {(groups.data ?? []).map(group => <label key={group.id} className="flex min-w-0 items-center gap-3 py-3">
@@ -113,7 +129,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
       </div>}
       {kind === 'contact' && <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant={contactSource === 'whatsapp' ? 'default' : 'outline'} className="gap-2" onClick={() => { setContactSource('whatsapp'); setSelected([]); setBatch(null); }}><Users className="h-4 w-4" />אנשי הקשר בוואטסאפ שלי</Button>
+          <Button type="button" variant={contactSource === 'whatsapp' ? 'default' : 'outline'} className="gap-2" onClick={() => { setContactSource('whatsapp'); openEntry('contact'); }}><Users className="h-4 w-4" />אנשי הקשר בוואטסאפ שלי</Button>
           <Button type="button" variant={contactSource === 'excel' ? 'default' : 'outline'} className="gap-2" onClick={() => { setContactSource('excel'); setSelected([]); setBatch(null); }}><FileSpreadsheet className="h-4 w-4" />רשימה מקובץ Excel</Button>
         </div>
         {contactSource === 'excel' && <label className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground hover:bg-muted">
@@ -121,7 +137,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
           <input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void loadExcel(file); event.target.value = ''; }} />
         </label>}
         {contactSource === 'whatsapp' && connected && waContacts.isPending && <p role="status" className="flex gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />טוען אנשי קשר מהוואטסאפ האישי…</p>}
-        {contactSource === 'whatsapp' && waContacts.isError && <p role="alert" className="text-destructive">אנשי הקשר אינם זמינים כרגע. בדקו שהוואטסאפ האישי מחובר ונסו לרענן.</p>}
+        {contactSource === 'whatsapp' && waContacts.isError && <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 p-3"><p className="text-destructive">אנשי הקשר אינם זמינים כרגע. יש לבדוק את החיבור האישי ולנסות שוב.</p><Button variant="outline" size="sm" onClick={() => setSetupOpen(true)}>פתיחת החיבור האישי</Button></div>}
         {contactList.length > 0 && <>
           <div className="flex items-center gap-2"><input value={filter} onChange={event => setFilter(event.target.value)} placeholder="חיפוש לפי שם או מספר" className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base" /><span className="shrink-0 text-sm text-muted-foreground">{selected.length}/{PERSONAL_WA_LIMITS.batch}</span></div>
           <div className="max-h-64 overflow-y-auto divide-y divide-border">
@@ -148,6 +164,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
       <p className="text-sm text-muted-foreground">{limits.reduce((sum, limit) => sum + limit.attempts, 0)} ניסיונות שליחה היום · {limits.reduce((sum, limit) => sum + limit.status_attempts, 0)} פרסומי סטורי</p>
       <div className="max-h-80 overflow-y-auto divide-y divide-border">{jobs.map(job => <div key={job.id} className="flex min-w-0 items-center gap-3 py-3 text-sm"><span className="min-w-0 flex-1 break-words text-foreground">{job.target}</span><div className="flex shrink-0 items-center gap-1 text-muted-foreground">{job.status === 'completed' ? <><Check className="h-4 w-4 text-success" />התקבל אצל הספק</> : job.status === 'failed' ? <span className="text-destructive">נעצר לבדיקה</span> : job.status === 'cancelled' ? 'בוטל' : job.status === 'processing' ? 'בודק/שולח' : <ScheduledCountdown iso={job.scheduled} />}</div></div>)}</div>
     </div>}
+    <PersonalWhatsAppConnectionDialog source={kind === 'group' ? 'קבוצות' : kind === 'status' ? 'סטורי' : 'אנשי הקשר בוואטסאפ שלי'} open={setupOpen} onOpenChange={setSetupOpen} onConnected={() => { setSelected([]); setBatch(null); }} />
     <Dialog open={confirm !== null} onOpenChange={open => { if (!open && !busy) setConfirm(null); }}>
       <DialogContent dir="rtl" className="max-h-[85dvh] max-w-xl overflow-y-auto text-right"><DialogHeader className="text-right"><DialogTitle>אישור סיכון למספר הוואטסאפ האישי</DialogTitle><DialogDescription className="text-right">{confirm === 'resume' ? 'חידוש שליחות ממתינות' : kind === 'status' ? 'פרסום סטורי לכל אנשי הקשר בהתאם להגדרות WhatsApp' : kind === 'contact' ? `שליחה ל-${selected.length} אנשי קשר מהמספר האישי שלך` : `שליחה ל-${selected.length} קבוצות בחיבור האישי שלך`}</DialogDescription></DialogHeader>
         <p className="leading-relaxed text-foreground">אוטומציה בתדירות גבוהה, תוכן חוזר או הודעות לא רצויות דרך מספר אישי המחובר ל-Green API עלולים לגרום להגבלות זמניות או לחסימה קבועה של המספר. המכסות, המרווחים והעצירה האוטומטית אינם מבטיחים הגנה מחסימה.</p>

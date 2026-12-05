@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Ban, Hourglass, ExternalLink, Loader2, Search, Trash2, Undo2, UserPlus, Users } from 'lucide-react';
@@ -16,8 +17,10 @@ import { fbGroupUrlFrom } from '@/lib/fbGroupUrl';
 import { useGroupQueueLive } from '@/hooks/useGroupQueueLive';
 import { cleanGroupName, memberCountFromText } from '@/lib/fbGroupText';
 import { boundedRequest } from '@/lib/boundedRequest';
+import { callMetaPageConnect } from '@/lib/facebookPageConnect';
 
-type GroupTarget = { id: string; groupId: string; name: string; icon: string | null; url: string | null; members: number | null; selected: boolean; blocked?: boolean; blockedReason?: string | null; joinStatus: JoinState; pool?: string; cooldownUntil?: string | null; waitingReason?: string | null; cloudState?: string; requirements?: string[]; answers?: Record<string,string>; rulesAccepted?: boolean };
+type GroupTarget = { id: string; groupId: string; name: string; icon: string | null; url: string | null; members: number | null; selected: boolean; pageId: string | null; blocked?: boolean; blockedReason?: string | null; joinStatus: JoinState; pool?: string; cooldownUntil?: string | null; waitingReason?: string | null; cloudState?: string; requirements?: string[]; answers?: Record<string,string>; rulesAccepted?: boolean };
+type PageBinding = { id: string; name: string | null };
 type JoinState = 'joined' | 'pending' | 'not_joined';
 
 const bareId = (id: string) => id.replace(/^(fb:|ext:|manual:)/, '');
@@ -83,6 +86,18 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
   const requestRef = useRef(0);
   const loadingScopeRef = useRef<string | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const { data: pageBindings = [] } = useQuery<PageBinding[]>({
+    queryKey: ['managed-facebook-pages', workspaceOwnerId],
+    enabled: !!workspaceOwnerId,
+    retry: false,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const data = await callMetaPageConnect({ action: 'bindings', owner_id: workspaceOwnerId });
+      return Array.isArray(data?.bindings) ? data.bindings : [];
+    },
+  });
+  const pageNames = new Map(pageBindings.map(page => [page.id, page.name || 'דף פייסבוק']));
+  const pageLabel = (group: GroupTarget) => group.pageId ? pageNames.get(group.pageId) ?? 'דף פייסבוק' : 'החשבון האישי';
 
   // Never keep another workspace's groups in local storage.
   useEffect(() => {
@@ -124,6 +139,7 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
         url: r.group_url ?? null,
         members: typeof r.member_count === 'number' ? r.member_count : memberCountFromText(r.group_name),
         selected: r.is_selected !== false && !r.is_blocked,
+        pageId: r.page_id ? String(r.page_id) : null,
         blocked: !!r.is_blocked,
         blockedReason: r.blocked_reason ?? null,
         joinStatus: (r.join_status as JoinState) ?? 'not_joined',
@@ -252,9 +268,9 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
     <div key={g.id} className="flex h-11 flex-nowrap items-center gap-[11px] overflow-hidden rounded-lg border border-border/70 px-2">
       {extra}
       <GroupThumb src={g.icon} />
-      <span title={g.waitingReason ? `${g.name} · ${g.waitingReason}` : g.name}
-        className={cn('min-w-0 flex-1 truncate whitespace-nowrap text-right', TEXT_MD)}>
-        {shortenName(g.name)}
+      <span className="min-w-0 flex-1 text-right" title={g.waitingReason ? `${g.name} · ${g.waitingReason}` : g.name}>
+        <span className={cn('block truncate whitespace-nowrap', TEXT_MD)}>{shortenName(g.name)}</span>
+        <span className="block truncate text-[11px] text-muted-foreground">{pageLabel(g)}</span>
       </span>
       {typeof g.members === 'number' && g.members > 0 && (
         <span className={cn('shrink-0 text-muted-foreground tabular-nums', TEXT_SM)} dir="ltr">{exactMembers(g.members)}</span>
@@ -358,6 +374,7 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
                     <Ban className="h-4 w-4 shrink-0 text-destructive" />
                     <div className={cn('min-w-0 flex-1 text-right', TEXT_MD)}>
                       <span title={g.name} className="block truncate">{shortenName(g.name)}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{pageLabel(g)}</span>
                       {g.blockedReason && <span title={g.blockedReason} className={cn('block break-words text-muted-foreground', TEXT_SM)}>{g.blockedReason.replace(/^group_post_rejected:\s*|^group_blocked:\s*/g, '')}</span>}
                     </div>
                     <Button variant="ghost" size="sm" type="button" onClick={() => void unblock(g)} title="החזר לרשימה הפעילה"
@@ -413,8 +430,9 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
                     />
                   )}
                   <GroupThumb src={g.icon} />
-                  <span className={cn('min-w-0 flex-1 truncate whitespace-nowrap text-right', TEXT_MD)} title={g.name}>
-                    {shortenName(g.name)}
+                  <span className="min-w-0 flex-1 text-right" title={g.name}>
+                    <span className={cn('block truncate whitespace-nowrap', TEXT_MD)}>{shortenName(g.name)}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{pageLabel(g)}</span>
                   </span>
                   {typeof g.members === 'number' && g.members > 0 && (
                     <span className={cn('shrink-0 text-muted-foreground tabular-nums', TEXT_SM)} dir="ltr">

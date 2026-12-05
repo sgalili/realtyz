@@ -7,6 +7,10 @@ import { FACEBOOK_MANUAL_TEST_SOURCE, isFacebookTestGroupVisible, type FacebookT
 import { fbGroupId, fbGroupUrl } from '@/lib/fbGroupUrl';
 import { getCloudSessionState } from '@/lib/cloudSession';
 import { fetchGroupsViaCloud } from '@/lib/cloudGroupDiscovery';
+import { useAuth } from '@/hooks/useAuth';
+import { useUserRole } from '@/hooks/useUserRole';
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { canSeeFacebookTestCard } from '@/lib/facebookTestAccess';
 import { ensureMandatoryComment } from '@/lib/mandatoryComment';
 import { loadFbTestMode, saveFbTestMode, subscribeFbTestMode, type FbTestModeState } from '@/lib/fbTestMode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,6 +41,14 @@ const TEST_POST_BODY = 'פוסט בדיקה מטוראף. אפשר למחוק א
  * verifies actual access, and bulk runs are clamped while test mode is on.
  */
 export function FacebookE2ETestPanel() {
+  const { user } = useAuth();
+  const simulation = usePublicWorkspace();
+  const { isSuperAdmin, fetched } = useUserRole();
+  if (!canSeeFacebookTestCard({ authenticated: !!user, simulated: !!simulation, rolesResolved: fetched, isSuperAdmin })) return null;
+  return <FacebookE2ETestPanelContent />;
+}
+
+function FacebookE2ETestPanelContent() {
   const ws = useActiveWorkspaceOwnerId();
   const { data: pageBinding } = useMetaPageBinding();
   const selectedPageId = pageBinding?.pageId ?? null;
@@ -232,7 +244,7 @@ export function FacebookE2ETestPanel() {
       : s === 'running' ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Circle className="h-4 w-4 text-muted-foreground" />;
 
   return (
-    <Card dir="rtl" className="text-right">
+    <Card dir="rtl" className="border-2 border-destructive text-right">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base"><FlaskConical className="h-4 w-4" />מצב בדיקה לחשבון וקבוצה אחת</CardTitle>

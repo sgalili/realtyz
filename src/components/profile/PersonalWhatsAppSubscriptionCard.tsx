@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Loader2, LockKeyhole, QrCode, KeyRound, MessageCircle } from 'lucide-react';
@@ -31,7 +31,7 @@ export function usePersonalWhatsAppSetup() {
 }
 
 /** Every personal sending entry uses the same account-bound trial and subscription. */
-export function PersonalWhatsAppSubscriptionCard() {
+export function PersonalWhatsAppSubscriptionCard({ onConnected }: { onConnected?: () => void }) {
   const setup = usePersonalWhatsAppSetup();
   const [link, setLink] = useState<string | null>(null);
   const [startTrial, setStartTrial] = useState(false);
@@ -51,7 +51,7 @@ export function PersonalWhatsAppSubscriptionCard() {
     {stage === 'connected' ? <div role="status" className="flex items-center gap-2 text-sm">
       <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
       <span>הוואטסאפ האישי מחובר{setup.data.phone ? <> · <span dir="ltr">{`0${setup.data.phone.slice(3, 5)}-${setup.data.phone.slice(5)}`}</span></> : null}</span>
-    </div> : stage === 'link' || (stage === 'trial_offer' && startTrial) ? <PersonalWhatsAppLinkStep paid={paid} initialPhone={trial?.phone ?? null} onRequirePayment={() => { setStartTrial(false); setSubscribe(true); refresh(); }} /> : stage === 'trial_offer' ? <>
+    </div> : stage === 'link' || (stage === 'trial_offer' && startTrial) ? <PersonalWhatsAppLinkStep paid={paid} initialPhone={trial?.phone ?? null} onConnected={onConnected} onRequirePayment={() => { setStartTrial(false); setSubscribe(true); refresh(); }} /> : stage === 'trial_offer' ? <>
       <Button className="min-h-11 h-auto w-full whitespace-normal py-3" onClick={() => setStartTrial(true)}><MessageCircle className="h-4 w-4 shrink-0" />התחל 3 ימי ניסיון חינם בוואטסאפ האישי</Button>
       <p className="text-sm text-muted-foreground">ניסיון חד-פעמי לחשבון ולמספר · עד 25 הודעות · לאחר מכן 59 ש"ח לחודש</p>
     </> : payment}
@@ -113,35 +113,77 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh }: { pen
   );
 }
 
-function PersonalWhatsAppLinkStep({ paid, initialPhone, onRequirePayment }: { paid: boolean; initialPhone: string | null; onRequirePayment: () => void }) {
+function PersonalWhatsAppLinkStep({ paid, initialPhone, onConnected, onRequirePayment }: { paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; onRequirePayment: () => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const queryClient = useQueryClient();
   const begin = useServerFn(beginPersonalWaLink);
   const poll = useServerFn(pollPersonalWaLink);
   const [phone, setPhone] = useState(initialPhone ? `0${initialPhone.slice(3)}` : '');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ kind: 'code' | 'qr' | 'unavailable' | 'linked'; value: string } | null>(null);
-  const waiting = result?.kind === 'code' || result?.kind === 'qr' || result?.kind === 'linked';
+  const [result, setResult] = useState<{ kind: 'code' | 'qr' | 'unavailable' | 'linked' | 'expired'; value: string } | null>(null);
+  const starting = useRef(false);
+  const connectedCallback = useRef(onConnected);
+  useEffect(() => { connectedCallback.current = onConnected; }, [onConnected]);
+  const resultKind = result?.kind;
+  const waiting = resultKind === 'code' || resultKind === 'qr' || resultKind === 'linked';
 
-  // Quietly watch for the phone to finish linking, then refresh everywhere.
+  // Poll the real instance, refresh expiring QR codes, and resume the intended campaign after connection.
   useEffect(() => {
     if (!waiting || !workspace) return;
     let stopped = false;
-    const t = window.setInterval(async () => {
+    let polling = false;
+    const clearTimers = () => {
+      window.clearInterval(pollTimer);
+      if (qrTimer) window.clearInterval(qrTimer);
+      if (codeTimer) window.clearTimeout(codeTimer);
+    };
+    const pollTimer = window.setInterval(async () => {
+      if (stopped || polling) return;
+      polling = true;
       try {
         const r = await poll({ data: { workspace, phone } });
-        if (r.connected && !stopped) { window.clearInterval(t); toast.success('הוואטסאפ האישי חובר'); window.dispatchEvent(new CustomEvent('realtyz:wa-mode-changed', { detail: 'qr_session' })); await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) }); }
-      } catch (e) { window.clearInterval(t); setResult(null); toast.error(e instanceof Error ? e.message : 'החיבור נכשל'); }
+        if (r.connected && !stopped) {
+          clearTimers();
+          toast.success('הוואטסאפ האישי חובר');
+          window.dispatchEvent(new CustomEvent('realtyz:wa-mode-changed', { detail: 'qr_session' }));
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) }),
+            queryClient.invalidateQueries({ queryKey: ['personal-wa-campaign', workspace] }),
+            queryClient.invalidateQueries({ queryKey: ['personal-wa-groups', workspace] }),
+            queryClient.invalidateQueries({ queryKey: ['personal-wa-contacts', workspace] }),
+          ]);
+          if (!stopped) connectedCallback.current?.();
+        }
+      } catch (e) {
+        if (!stopped) {
+          clearTimers();
+          setResult({ kind: 'unavailable', value: '' });
+          toast.error(e instanceof Error ? e.message : 'החיבור נכשל');
+        }
+      } finally { polling = false; }
     }, 4000);
-    return () => { stopped = true; window.clearInterval(t); };
-  }, [waiting, workspace, phone, poll, queryClient]);
+    const qrTimer = resultKind === 'qr' ? window.setInterval(() => { void start('qr', true); }, 15000) : null;
+    const codeTimer = resultKind === 'code' ? window.setTimeout(() => {
+      setResult(current => current?.kind === 'code' ? { kind: 'expired', value: '' } : current);
+    }, 150000) : null;
+    return () => { stopped = true; clearTimers(); };
+  }, [waiting, resultKind, workspace, phone, poll, queryClient]);
 
-  async function start(method: 'code' | 'qr') {
-    if (!workspace) return;
-    setBusy(true);
-    try { const next = await begin({ data: { workspace, phone, method } }); if (next.kind === 'payment_required') { onRequirePayment(); return; } setResult(next); await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) }); }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'לא ניתן להתחיל חיבור כרגע'); }
-    finally { setBusy(false); }
+  async function start(method: 'code' | 'qr', silent = false) {
+    if (!workspace || starting.current) return;
+    starting.current = true;
+    if (!silent) setBusy(true);
+    try {
+      const next = await begin({ data: { workspace, phone, method } });
+      if (next.kind === 'payment_required') { onRequirePayment(); return; }
+      setResult(next);
+      await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) });
+    } catch (e) {
+      if (!silent) toast.error(e instanceof Error ? e.message : 'לא ניתן להתחיל חיבור כרגע');
+    } finally {
+      starting.current = false;
+      if (!silent) setBusy(false);
+    }
   }
 
   return (
@@ -149,6 +191,8 @@ function PersonalWhatsAppLinkStep({ paid, initialPhone, onRequirePayment }: { pa
       <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-success" />{paid ? 'התשלום אושר · חיבור המספר' : 'חיבור המספר לניסיון חינם'}</p>
       {result?.kind === 'unavailable' ? (
         <div className="space-y-2"><p role="status" className="rounded-lg bg-muted p-3 text-sm">אנחנו מכינים עבורך את החיבור. אפשר לחזור ולנסות שוב בקרוב.</p><Button variant="outline" disabled={busy} onClick={() => setResult(null)}>ניסיון נוסף</Button></div>
+      ) : result?.kind === 'expired' ? (
+        <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3 text-sm">פג תוקף קוד החיבור. אפשר לקבל קוד חדש או לעבור לסריקת QR.</p><div className="grid grid-cols-2 gap-2"><Button disabled={busy} onClick={() => void start('code')}><KeyRound className="h-4 w-4" />קוד חדש</Button><Button variant="outline" disabled={busy} onClick={() => void start('qr')}><QrCode className="h-4 w-4" />סריקת QR</Button></div></div>
       ) : !result ? (
         <>
           <div className="space-y-1.5"><Label htmlFor="pwa-number">מספר הוואטסאפ האישי</Label><Input id="pwa-number" dir="ltr" inputMode="tel" placeholder="05X-XXXXXXX" disabled={!paid && !!initialPhone} value={phone} onChange={e => setPhone(digits(e.target.value))} /></div>

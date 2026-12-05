@@ -4,10 +4,26 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup } from './PersonalWhatsAppSubscriptionCard';
 
-/**
- * Entry point for sending from the user's personal WhatsApp (contacts, Excel
- * lists, Rita). Opens the same trial/subscription setup until the number is connected.
- */
+export function PersonalWhatsAppConnectionDialog({ source, open, onOpenChange, onConnected }: {
+  source: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConnected?: () => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right">
+        <DialogHeader className="text-right">
+          <DialogTitle>וואטסאפ אישי</DialogTitle>
+          <DialogDescription className="text-right">{source}: הודעות רגילות ייצאו מהמספר שלך. הודעות רשמיות וקודי אימות נשארים במספר הרשמי.</DialogDescription>
+        </DialogHeader>
+        <PersonalWhatsAppSubscriptionCard onConnected={() => { onConnected?.(); onOpenChange(false); }} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Every personal sending entry opens the same account-bound setup and pairing flow. */
 export function PersonalWhatsAppGate({ source, compact = false }: { source: string; compact?: boolean }) {
   const setup = usePersonalWhatsAppSetup();
   const [open, setOpen] = useState(false);
@@ -18,12 +34,7 @@ export function PersonalWhatsAppGate({ source, compact = false }: { source: stri
         {connected ? <CheckCircle2 className="h-4 w-4 text-success" /> : <MessageCircle className="h-4 w-4" />}
         {!compact && (connected ? 'וואטסאפ אישי מחובר' : setup.data?.stage === 'trial_offer' ? 'התחל 3 ימי ניסיון חינם בוואטסאפ האישי' : 'שליחה מהוואטסאפ האישי')}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right">
-          <DialogHeader className="text-right"><DialogTitle>וואטסאפ אישי</DialogTitle><DialogDescription className="text-right">{source}: הודעות רגילות ייצאו מהמספר שלך. הודעות רשמיות וקודי אימות נשארים במספר הרשמי.</DialogDescription></DialogHeader>
-          <PersonalWhatsAppSubscriptionCard />
-        </DialogContent>
-      </Dialog>
+      <PersonalWhatsAppConnectionDialog source={source} open={open} onOpenChange={setOpen} />
     </>
   );
 }

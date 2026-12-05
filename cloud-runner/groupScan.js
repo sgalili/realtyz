@@ -1,5 +1,11 @@
 export const JOINED_GROUPS_URL = 'https://www.facebook.com/groups/joins/';
 
+export function facebookPageGroupsUrl(pageId) {
+  const id = String(pageId || '');
+  if (!/^\d+$/.test(id)) throw new Error('invalid_facebook_page_id');
+  return `https://www.facebook.com/${id}/groups/`;
+}
+
 const RESERVED_GROUP_PATHS = new Set(['joins', 'feed', 'discover', 'create', 'search']);
 
 /** Facebook requires the personal profile for the joined-groups page. */
@@ -18,7 +24,7 @@ export function isActingAsFacebookPage(text) {
 }
 
 /** Convert the page's plain link snapshots into deduplicated group records. */
-export function extractFacebookGroups(rawLinks, syncing, limit = syncing ? 300 : 60) {
+export function extractFacebookGroups(rawLinks, syncing, limit = syncing ? 1200 : 60) {
   const out = [];
   const seen = new Set();
   for (const link of Array.isArray(rawLinks) ? rawLinks : []) {
@@ -61,6 +67,7 @@ export async function collectGroupsInBatches({
   stableRounds = 2,
   maxDurationMs = 35_000,
   pauseMs = 700,
+  maxGroups = 1000,
   now = Date.now,
 }) {
   const startedAt = now();
@@ -72,7 +79,7 @@ export async function collectGroupsInBatches({
     const found = await readGroups();
     const fresh = [];
     for (const group of found) {
-      if (!group?.group_id || seen.has(group.group_id) || all.length >= 300) continue;
+      if (!group?.group_id || seen.has(group.group_id) || all.length >= maxGroups) continue;
       seen.add(group.group_id);
       all.push(group);
       fresh.push(group);
@@ -83,7 +90,7 @@ export async function collectGroupsInBatches({
     } else {
       stable += 1;
     }
-    if (stable >= stableRounds || all.length >= 300) break;
+    if (stable >= stableRounds || all.length >= maxGroups) break;
     if (round + 1 >= maxRounds || now() - startedAt >= maxDurationMs) break;
     await scroll();
     await pause(pauseMs);

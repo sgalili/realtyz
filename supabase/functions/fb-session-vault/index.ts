@@ -14,7 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { encryptSession, decryptSession } from "../_shared/sessionCrypto.ts";
 import { acceptsFacebookConnectionRequest } from "../_shared/facebookConnectionPrivacy.ts";
-import { mergeFetchedGroups, validJoinedGroup } from "../_shared/groupFetchResults.ts";
+import { fetchedGroupKey, mergeFetchedGroups, validJoinedGroup } from "../_shared/groupFetchResults.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -26,12 +26,13 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-async function groupScanCapability(workerUrl: string): Promise<"supported" | "unsupported" | "unavailable"> {
+async function groupScanCapability(workerUrl: string): Promise<"pages" | "supported" | "unsupported" | "unavailable"> {
   try {
     const response = await fetch(new URL("/capabilities", workerUrl), { signal: AbortSignal.timeout(5000), redirect: "error" });
     if (!response.ok) return "unavailable";
     try {
       const capabilities = await response.json();
+      if (capabilities?.group_page_scan === true) return "pages";
       return capabilities?.group_fetch === true ? "supported" : "unsupported";
     } catch {
       return "unsupported";
@@ -72,25 +73,32 @@ Deno.serve(async (req) => {
     // successfully persisted rows join the job's partial result, so a later
     // browser/navigation failure never discards groups already available in UI.
     if ((ok || progress) && fetchJob.query === "__members__") {
-      const alreadySaved = new Set(savedGroups.map((group) => String(group.group_id ?? "")));
-      for (const group of incomingGroups.slice(0, 300)) {
+      const { data: pageRows, error: pagesError } = await admin.from("messenger_page_bindings").select("page_id").eq("owner_id", fetchJob.workspace_owner_id);
+      if (pagesError) return json({ error: "page_inventory_failed" }, 500);
+      const allowedPageIds = new Set((pageRows ?? []).map((page) => String(page.page_id)));
+      const failSave = async (message: string) => {
+        const partial = mergeFetchedGroups(savedGroups, []);
+        await admin.from("fb_group_fetch_jobs").update({ status: "failed", groups: partial, error: `${message}${partial.length ? `; נשמרו ${partial.length} קבוצות` : ""}`, claim_expires_at: null }).eq("id", jobId);
+        return json({ error: "sync_failed" }, 500);
+      };
+      const alreadySaved = new Set(savedGroups.map(fetchedGroupKey));
+      for (const group of incomingGroups.slice(0, 1200)) {
         const valid = validJoinedGroup(group);
-        if (!valid || alreadySaved.has(valid.id)) continue;
-        const { id, name, groupId } = valid;
-        const { data: existing } = await admin.from("fb_user_groups").select("id,is_blocked").eq("workspace_owner_id", fetchJob.workspace_owner_id).eq("group_id", groupId).is("page_id", null).maybeSingle();
+        if (!valid || alreadySaved.has(fetchedGroupKey(group)) || (valid.pageId && !allowedPageIds.has(valid.pageId))) continue;
+        const { id, name, groupId, pageId } = valid;
+        const existingQuery = admin.from("fb_user_groups").select("id,is_blocked").eq("workspace_owner_id", fetchJob.workspace_owner_id).eq("group_id", groupId);
+        const { data: existing, error: existingError } = await (pageId ? existingQuery.eq("page_id", pageId) : existingQuery.is("page_id", null)).maybeSingle();
+        if (existingError) return failSave("בדיקת הקבוצות השמורות נכשלה");
         if (existing?.is_blocked) continue;
         const values = { group_name: name, group_url: `https://www.facebook.com/groups/${id}`, join_status: "joined", cloud_join_state: "joined", cloud_checked_at: new Date().toISOString() };
         const { error } = existing
           ? await admin.from("fb_user_groups").update(values).eq("id", existing.id).eq("workspace_owner_id", fetchJob.workspace_owner_id)
-          : await admin.from("fb_user_groups").insert({ ...values, workspace_owner_id: fetchJob.workspace_owner_id, group_id: groupId, source: "cloud", is_selected: true });
+          : await admin.from("fb_user_groups").insert({ ...values, workspace_owner_id: fetchJob.workspace_owner_id, group_id: groupId, page_id: pageId, source: "cloud", is_selected: true });
         if (error) {
-          if (/group_limit_reached/.test(error.message)) break;
-          const partial = mergeFetchedGroups(savedGroups, []);
-          await admin.from("fb_group_fetch_jobs").update({ status: "failed", groups: partial, error: `שמירת הקבוצות נכשלה${partial.length ? `; נשמרו ${partial.length} קבוצות` : ""}`, claim_expires_at: null }).eq("id", jobId);
-          return json({ error: "sync_failed" }, 500);
+          return failSave(/group_limit_reached/.test(error.message) ? "הסריקה נעצרה במגבלת הקבוצות" : "שמירת הקבוצות נכשלה");
         }
         savedGroups = mergeFetchedGroups(savedGroups, [group]);
-        alreadySaved.add(id);
+        alreadySaved.add(fetchedGroupKey(group));
       }
     }
 
@@ -375,11 +383,12 @@ Deno.serve(async (req) => {
       return json({ error: "cloud_worker_not_configured", message: "שירות החיבור לפייסבוק עדיין לא הוגדר" }, 200);
     }
     const capability = await groupScanCapability(workerUrl);
-    if (capability !== "supported") {
+    const supported = capability === "supported" || capability === "pages";
+    if (!supported || (syncMemberships && capability !== "pages")) {
       return json({
-        error: capability === "unsupported" ? "group_fetch_unsupported" : "cloud_worker_unavailable",
-        message: capability === "unsupported"
-          ? "גרסת דפדפן הענן המחוברת אינה תומכת עדיין בסריקת קבוצות. יש לעדכן את שירות הענן ולנסות שוב."
+        error: supported || capability === "unsupported" ? "group_fetch_unsupported" : "cloud_worker_unavailable",
+        message: supported || capability === "unsupported"
+          ? syncMemberships ? "גרסת דפדפן הענן אינה תומכת עדיין בסריקת כל דפי פייסבוק. יש לעדכן את שירות הענן ולנסות שוב." : "גרסת דפדפן הענן המחוברת אינה תומכת עדיין בסריקת קבוצות. יש לעדכן את שירות הענן ולנסות שוב."
           : "דפדפן הענן אינו זמין כרגע. נסו שוב בעוד מספר דקות.",
         // Expected service state, not a crash: 200 lets the UI show the message inline.
         unavailable: true,
@@ -389,6 +398,19 @@ Deno.serve(async (req) => {
     let cookies: string;
     try { cookies = await decryptSession(session.cookies_encrypted, ENC_KEY); }
     catch { return json({ error: "decrypt_failed", message: "שחזור החיבור נכשל – שמרו חיבור חדש" }, 500); }
+
+    let pages: { page_id: string; page_name: string | null }[] = [];
+    if (syncMemberships) {
+      const { data: pageRows, error: pagesError } = await admin.from("messenger_page_bindings").select("page_id,page_name").eq("owner_id", owner);
+      if (pagesError) return json({ error: "page_inventory_failed", message: "לא ניתן לקרוא את רשימת דפי פייסבוק" }, 500);
+      const seen = new Set<string>();
+      pages = (pageRows ?? []).flatMap((page) => {
+        const pageId = String(page.page_id ?? "");
+        if (!/^\d+$/.test(pageId) || seen.has(pageId)) return [];
+        seen.add(pageId);
+        return [{ page_id: pageId, page_name: page.page_name ? String(page.page_name).slice(0, 200) : null }];
+      });
+    }
 
     const { data: job, error: insertError } = await admin.from("fb_group_fetch_jobs").insert({
       workspace_owner_id: owner, requested_by: user.id, query, status: "processing", claimed_at: new Date().toISOString(), claim_expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
@@ -402,6 +424,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           job_type: "group_fetch", job_id: job.id, query, sync_memberships: syncMemberships,
           workspace_owner_id: owner,
+          pages,
           session_cookies: cookies, user_agent: session.user_agent ?? null,
           report_url: `${SUPABASE_URL}/functions/v1/fb-session-vault`,
         }),
