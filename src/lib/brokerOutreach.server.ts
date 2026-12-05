@@ -23,6 +23,32 @@ export async function outreachEvent(admin: Admin, brokerId: string, kind: string
   if (error) throw error;
 }
 
+export function brokerLoginRecoveryKey(journey: { broker_id: string; outreach_message_id: string | null }) {
+  return `login-sequence:${journey.broker_id}:${journey.outreach_message_id ?? ''}`;
+}
+
+/** Durable work is queued before any external send; ordered-send claims still prevent duplicates. */
+export async function queueBrokerLoginRecovery(admin: Admin, journey: { broker_id: string; created_by: string; outreach_message_id: string | null }, phone: string | null) {
+  if (!journey.outreach_message_id) throw new Error('Missing invitation checkpoint');
+  const { error } = await admin.from('broker_outreach_recovery_jobs').upsert({
+    job_key: brokerLoginRecoveryKey(journey), kind: 'login_sequence', workspace_owner_id: journey.broker_id,
+    source_message_id: journey.outreach_message_id, phone: phone || null, sender_owner_id: journey.created_by,
+    status: 'pending', due_at: new Date().toISOString(), last_error: null,
+  }, { onConflict: 'job_key', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export async function updateBrokerLoginRecovery(admin: Admin, journey: { broker_id: string; outreach_message_id: string | null }, result: { status?: string; error?: string }) {
+  const status = result.status === 'needs_review' ? 'needs_review'
+    : result.status === 'accepted' || result.status === 'link_resumed' ? 'accepted'
+      : result.status === 'declined' || result.status === 'consent_required' ? 'cancelled' : 'pending';
+  const { error } = await admin.from('broker_outreach_recovery_jobs').update({
+    status, due_at: new Date(Date.now() + (status === 'pending' ? 60_000 : 0)).toISOString(), last_error: result.error ?? null,
+    updated_at: new Date().toISOString(),
+  }).eq('job_key', brokerLoginRecoveryKey(journey));
+  if (error) throw error;
+}
+
 export async function cancelBrokerDemo(admin: Admin, brokerId: string) {
   const { data: cancelled, error } = await admin.rpc('cancel_rita_broker_demo', { _broker: brokerId });
   if (error) throw error;
@@ -146,6 +172,32 @@ export async function officialOutreachSend(admin: Admin, ownerId: string, payloa
   const shown=typeof payload['message']==='string'?payload['message']:typeof payload['image_url']==='string'?'🖼️ תמונה':'';
   if(shown)await ensureOutreachTranscript(admin,String(payload['phone_number']??''),shown,data.message_id,typeof payload['image_url']==='string'?'image':'text');
   return data.message_id;
+}
+
+/** Continues from durable consent/preparation checkpoints; ordered sends prevent duplicates. */
+export async function continueBrokerLoginSequence(admin: Admin, j: Record<string, any>, input: { phone: string; messageId: string; resumed?: boolean; voiceOnly?: boolean }) {
+  const { decision, allowed } = await readBrokerLinkPermission(admin, j.broker_id, j.run_started_at);
+  if (decision?.kind === 'login_link_declined') return { handled: true, status: 'declined' as const };
+  if (!allowed) return { handled: true, status: 'consent_required' as const };
+  await queueBrokerLoginRecovery(admin, j, input.phone);
+  const { data: preparation, error: preparationError } = await scopeBrokerRun(admin.from('broker_outreach_events').select('id,kind,detail').eq('broker_id', j.broker_id).in('kind', ['login_link_preparation_sent', 'login_link_preparation_failed']), j.run_started_at).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (preparationError) throw preparationError;
+  const previousFailureReason = String((preparation?.detail as Record<string, unknown> | null)?.['reason'] ?? '');
+  if (preparation?.kind === 'login_link_preparation_failed' && /outreach_send_uncertain|מזהה הודעה/.test(previousFailureReason)) throw new Error('שליחת הודעת ההכנה הקודמת עדיין בבדיקה');
+  if (preparation?.kind !== 'login_link_preparation_sent') {
+    const retryKey = input.resumed && preparation?.kind === 'login_link_preparation_failed' ? `${input.messageId}:retry:${preparation.id}` : undefined;
+    try {
+      const preparationMessageId = await sendSignedInBrokerAck(admin, { brokerId: j.broker_id, owner: j.created_by, phone: input.phone, messageId: input.messageId, kind: 'link_pending', outreachId: j.outreach_message_id, ...(retryKey ? { retryKey } : {}) });
+      await outreachEvent(admin, j.broker_id, 'login_link_preparation_sent', { inbound_message_id: input.messageId, message_id: preparationMessageId, resumed: input.resumed === true, ...(retryKey ? { retry_of: preparation?.id } : {}) });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'שליחת הודעת ההכנה נכשלה';
+      await outreachEvent(admin, j.broker_id, 'login_link_preparation_failed', { inbound_message_id: input.messageId, reason, resumed: input.resumed === true });
+      throw error;
+    }
+  }
+  const result = await sendBrokerVoice(admin, j.broker_id, undefined, input.voiceOnly === true);
+  await updateBrokerLoginRecovery(admin, j, result);
+  return result;
 }
 
 /** Sends the consented opening, then resumes only missing voice/link checkpoints. */

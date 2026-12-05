@@ -4,13 +4,13 @@ import { importJobPollInterval } from '@/lib/importJobMonitoring';
 import { useSuperAdminGate } from './useSuperAdminGate';
 
 /** Used only inside authorized Super Admin import views; existing table RLS remains authoritative. */
-export function useAdminImportJobs() {
+export function useAdminImportJobs(enabled = true) {
   const gate = useSuperAdminGate();
   return useQuery({
     queryKey: ['admin-broker-import-jobs', gate.uid],
-    enabled: gate.enabled,
+    enabled: enabled && gate.enabled,
     staleTime: 4000,
-    gcTime: 60000,
+    gcTime: 30 * 60_000,
     retry: 1,
     queryFn: async () => {
       const { data, error } = await supabase.from('broker_import_jobs').select('*').order('created_at', { ascending: false }).limit(5);

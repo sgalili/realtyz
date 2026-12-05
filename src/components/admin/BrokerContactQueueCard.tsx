@@ -287,14 +287,14 @@ function SendHistoryContent({ item }: { item: HistoryItem }) {
   </> : item.content?.template ? <p>נשלחה תבנית WhatsApp מאושרת: <span dir="ltr">{item.content.template}</span></p> : <p className="text-muted-foreground">התוכן המלא לא נשמר עבור שליחה זו (נשלחה לפני הוספת התיעוד).</p>;
 }
 
-export function useSendHistoryRows() {
+export function useSendHistoryRows(enabled = true) {
   const gate = useAdminGate();
-  return useQuery({ queryKey: ['broker-contact-history', gate.uid], enabled: gate.enabled, queryFn: () => invoke<{ items: HistoryItem[] }>('admin-broker-contact', { action: 'history' }) });
+  return useQuery({ queryKey: ['broker-contact-history', gate.uid], enabled: enabled && gate.enabled, retry: false, staleTime: 5 * 60_000, queryFn: () => invoke<{ items: HistoryItem[] }>('admin-broker-contact', { action: 'history' }) });
 }
 
 export function useSentBrokers(enabled = true) {
   const gate = useAdminGate();
-  return useQuery({ queryKey: ['broker-sent-brokers', gate.uid], enabled: enabled && gate.enabled, staleTime: 30000, refetchInterval: 60000, queryFn: () => invoke<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list', scope: 'sent' }) });
+  return useQuery({ queryKey: ['broker-sent-brokers', gate.uid], enabled: enabled && gate.enabled, retry: false, staleTime: 5 * 60_000, refetchInterval: 60000, queryFn: () => invoke<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list', scope: 'sent' }) });
 }
 
 const OUTREACH_EVENT: Record<string, string> = { initial_reply_accepted: 'הגיב להזמנה', positive_reply: 'הגיב בחיוב', voice_sent: 'הודעה קולית נשלחה', call_started: 'שיחת הדגמה התחילה', call_completed: 'שיחת הדגמה הסתיימה', opted_out: 'הסיר את עצמו' };
@@ -308,12 +308,12 @@ function invitationTimeline(b: ContactBroker, thread: Array<HistoryItem & { foll
   return steps.sort((x, y) => x.at.localeCompare(y.at));
 }
 
-function SendHistory({ search }: { search: ImportSearch }) {
-  const q = useSentBrokers();
-  const history = useSendHistoryRows();
+function SendHistory({ search, active = true }: { search: ImportSearch; active?: boolean }) {
+  const q = useSentBrokers(active);
+  const history = useSendHistoryRows(active);
   const gate = useAdminGate();
   const [prioritySort, setPrioritySort] = useState<DiscoverySortMode>('off');
-  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
+  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: active && gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const threads = threadInvitationHistory(history.data?.items ?? []);
   const lastSent = new Map<string, string>();
   for (const t of threads) for (const it of [t, ...t.followups]) if (it.sent_at > (lastSent.get(t.user_id) ?? '')) lastSent.set(t.user_id, it.sent_at);
@@ -379,11 +379,11 @@ function ImportCount({ item, running }: { item: ImportItem; running: boolean }) 
 
 export function useImportHistoryRows(enabled = true) {
   const gate = useAdminGate();
-  return useQuery({ queryKey: ['broker-import-history', gate.uid], enabled: enabled && gate.enabled, queryFn: () => invoke<{ items: ImportItem[] }>('admin-broker-contact', { action: 'imports' }) });
+  return useQuery({ queryKey: ['broker-import-history', gate.uid], enabled: enabled && gate.enabled, retry: false, staleTime: 5 * 60_000, queryFn: () => invoke<{ items: ImportItem[] }>('admin-broker-contact', { action: 'imports' }) });
 }
 
-export function ImportHistory({ search = emptyImportSearch }: { search?: ImportSearch }) {
-  const { data: progress } = useAdminImportJobs();
+export function ImportHistory({ search = emptyImportSearch, active = true }: { search?: ImportSearch; active?: boolean }) {
+  const { data: progress } = useAdminImportJobs(active);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { activeWorkspaceId, setActiveWorkspace } = useWorkspace();
@@ -431,13 +431,13 @@ export function ImportHistory({ search = emptyImportSearch }: { search?: ImportS
 }
 
 /** Silently imported accounts awaiting their first successful invitation. */
-export function usePendingInvitations() {
+export function usePendingInvitations(enabled = true) {
   const gate = useAdminGate();
-  return useQuery({ queryKey: ['broker-contact-queue', gate.uid], enabled: gate.enabled, staleTime: 30000, queryFn: () => invoke<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list' }), refetchOnWindowFocus: true, refetchInterval: 60000 });
+  return useQuery({ queryKey: ['broker-contact-queue', gate.uid], enabled: enabled && gate.enabled, retry: false, staleTime: 5 * 60_000, queryFn: () => invoke<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list' }), refetchOnWindowFocus: false, refetchInterval: 60000 });
 }
 
-function PendingInvitations({ search }: { search: ImportSearch }) {
-  const q = usePendingInvitations();
+function PendingInvitations({ search, active = true }: { search: ImportSearch; active?: boolean }) {
+  const q = usePendingInvitations(active);
   const notes = useAdminAccountNotes();
   const all = newestImportsFirst((q.data?.brokers ?? []).map(row => ({ ...row, active_note: isActiveNote(notes.data?.get(row.user_id)) })));
   const gate = useAdminGate();

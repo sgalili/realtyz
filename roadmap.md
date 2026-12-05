@@ -1,5 +1,11 @@
 # Roadmap
 
+## Luna checkpoint recovery and instant broker navigation December 5
+- [x] Resumed Luna without resetting history or reusing her earlier yes: official Meta accepted the saved-gender permission question at 22:53; no link/audio was sent.
+- [ ] Add bounded automatic post-confirmation preparation/audio/link recovery for WhatsApp and email using the existing dispatcher, preserving consent and uncertain-send review.
+- [ ] Retain visited broker tabs with scoped cached data, pause hidden polling, prevent retry multiplication and lighten Rita transcript refreshes.
+- [ ] Run focused regressions, deploy affected existing handlers, verify signed-in mobile navigation and Luna's chronological thread; no publishing.
+
 ## Permission-first Rita follow-up across broker entry channels December 5
 - [x] Traced official WhatsApp, actual email replies, email-button WhatsApp, restarted/manual and public visitor paths.
 - [x] Saved-gender permission-only question precedes recording/link; a separate affirmative tied to the exact question is required. Resume and login cannot manufacture permission; delayed consent retries cannot authorize calls.

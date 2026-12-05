@@ -56,7 +56,7 @@ const SuperAdmin = () => {
 
   const { data: audit } = useQuery({
     queryKey: ['admin-audit'],
-    enabled: isSuperAdmin,
+    enabled: isSuperAdmin && section === 'activity',
     queryFn: async () => {
       const { data } = await supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(50);
       return data ?? [];
@@ -65,7 +65,7 @@ const SuperAdmin = () => {
 
   const { data: globalActivity } = useQuery({
     queryKey: ['admin-global-monitoring'],
-    enabled: isSuperAdmin,
+    enabled: isSuperAdmin && section === 'activity',
     queryFn: async () => {
       const { data } = await (supabase as any).from('interaction_activity_log').select('*').order('created_at', { ascending: false }).limit(100);
       return data ?? [];
@@ -75,7 +75,7 @@ const SuperAdmin = () => {
 
   const { data: connectionHealth, refetch: refetchConnectionHealth } = useQuery({
     queryKey: ['admin-connection-health'],
-    enabled: isSuperAdmin,
+    enabled: isSuperAdmin && section === 'connections',
     refetchInterval: 60_000,
     queryFn: async () => {
       const { data } = await supabase

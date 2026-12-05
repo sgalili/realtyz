@@ -1,0 +1,2 @@
+ALTER TABLE public.broker_outreach_recovery_jobs DROP CONSTRAINT broker_outreach_recovery_jobs_kind_check;
+ALTER TABLE public.broker_outreach_recovery_jobs ADD CONSTRAINT broker_outreach_recovery_jobs_kind_check CHECK (kind IN ('post_call','nonresponse_24h','login_sequence'));

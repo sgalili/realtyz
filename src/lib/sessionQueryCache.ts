@@ -41,10 +41,10 @@ export function persistSessionQueries(qc: QueryClient, uid: string | null, prefi
     try { window.sessionStorage.setItem(STORE, JSON.stringify({ uid, entries }, replacer)); } catch { /* quota: skip snapshot */ }
   };
   const unsub = qc.getQueryCache().subscribe(ev => {
-    if (ev.type !== 'updated' || !prefixes.includes(String(ev.query.queryKey[0]))) return;
+    if (ev.type !== 'updated' || ev.query.state.status !== 'success' || ev.query.state.data === undefined || !prefixes.includes(String(ev.query.queryKey[0]))) return;
     clearTimeout(timer); timer = setTimeout(save, 800);
   });
-  return () => { clearTimeout(timer); unsub(); save(); };
+  return () => { clearTimeout(timer); unsub(); };
 }
 
 export function clearSessionQueries() { if (typeof window !== 'undefined') window.sessionStorage.removeItem(STORE); }

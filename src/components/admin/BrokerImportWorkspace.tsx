@@ -17,19 +17,21 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-export function BrokerImportWorkspace() {
+export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
   const qc = useQueryClient();
   const uid = useAuth().user?.id ?? null;
   useState(() => { hydrateSessionQueries(qc, uid); return true; });
   useEffect(() => persistSessionQueries(qc, uid, CACHED_KEYS), [qc, uid]);
   const [params, setParams] = useSearchParams();
   const activeTab = adminHistoryFromParams(params.get('history'));
-  const pendingCount = usePendingInvitations().data?.brokers.length;
-  const imports = useImportHistoryRows(activeTab === 'imports');
-  const sends = useSentBrokers(activeTab === 'sends');
+  const [visited, setVisited] = useState<ReadonlySet<AdminHistoryTab>>(() => new Set([activeTab]));
+  useEffect(() => { setVisited(current => current.has(activeTab) ? current : new Set([...current, activeTab])); }, [activeTab]);
+  const pendingCount = usePendingInvitations(active).data?.brokers.length;
+  const imports = useImportHistoryRows(active && activeTab === 'imports');
+  const sends = useSentBrokers(active && activeTab === 'sends');
   const importCount = imports.data?.items.filter(item => item.workspace_owner_id).length ?? 0;
   const sendCount = sends.data?.brokers.length ?? 0;
-  const importRunning = useAdminImportJobs().data?.[0]?.status === 'running';
+  const importRunning = useAdminImportJobs(active).data?.[0]?.status === 'running';
   const [searchOpen, setSearchOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [search, setSearch] = useState(emptyImportSearch);
@@ -72,10 +74,10 @@ export function BrokerImportWorkspace() {
           <TabsTrigger value="imports" className="gap-1.5 px-1 text-base">{importRunning && <span aria-label="ייבוא פעיל" className="h-2 w-2 shrink-0 rounded-full bg-success" />}ייבוא ({importCount})</TabsTrigger>
         </TabsList>
       </div>
-      <BrokerBatchImportCard visible={activeTab === 'imports'} />
-      <TabsContent value="pending" className="m-0"><BrokerContactQueueCard view="pending" search={search} /></TabsContent>
-      <TabsContent value="imports" className="m-0"><BrokerContactQueueCard view="imports" search={search} /></TabsContent>
-      <TabsContent value="sends" className="m-0"><BrokerContactQueueCard view="sends" search={search} /></TabsContent>
+      <BrokerBatchImportCard visible={active && activeTab === 'imports'} />
+      <TabsContent value="pending" forceMount={visited.has('pending')} className="m-0"><BrokerContactQueueCard view="pending" search={search} active={active && activeTab === 'pending'} /></TabsContent>
+      <TabsContent value="imports" forceMount={visited.has('imports')} className="m-0"><BrokerContactQueueCard view="imports" search={search} active={active && activeTab === 'imports'} /></TabsContent>
+      <TabsContent value="sends" forceMount={visited.has('sends')} className="m-0"><BrokerContactQueueCard view="sends" search={search} active={active && activeTab === 'sends'} /></TabsContent>
     </Tabs>
   </div>;
 }

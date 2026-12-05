@@ -193,7 +193,7 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
   const {error:inboundError}=await admin.rpc('note_broker_outreach_inbound',{_phone:input.phone,_message:input.messageId});
   if(inboundError)console.error('[broker-reminder] inbound cancellation failed',inboundError.message);
-  const {handleInviteSimulationReply}=await import('./brokerOutreach.server');
+  const {handleInviteSimulationReply,continueBrokerLoginSequence}=await import('./brokerOutreach.server');
   const simulation=await handleInviteSimulationReply(admin,input);
   if(simulation.handled)return simulation;
   const {data:contacts,error:ce}=await admin.from('broker_whatsapp_contacts').select('broker_id,workspace_owner_id').eq('whatsapp_phone',input.phone);

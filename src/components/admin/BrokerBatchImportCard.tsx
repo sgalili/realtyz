@@ -63,7 +63,7 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
   const [error, setError] = useState('');
   const [repeatConfirm, setRepeatConfirm] = useState(false);
   const qc = useQueryClient();
-  const { data: jobs } = useAdminImportJobs();
+  const { data: jobs } = useAdminImportJobs(visible);
   const current = jobs?.[0];
   const gate = useSuperAdminGate();
   const repeatEnabled = current?.repeat_enabled ?? repeatDraft;
@@ -92,14 +92,14 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
   };
   // A repeating job that stays current after completion means the server could not queue its successor.
   const repeatStuck = Boolean(current && current.status === 'completed' && current.repeat_enabled && Date.now() - Date.parse(current.updated_at) > 20000);
-  const lastCompleted = useQuery({ queryKey: ['admin-import-last-completed', gate.uid, current?.id, current?.status], enabled: gate.enabled, staleTime: 60000, queryFn: async () => {
+  const lastCompleted = useQuery({ queryKey: ['admin-import-last-completed', gate.uid, current?.id, current?.status], enabled: visible && gate.enabled, staleTime: 60000, queryFn: async () => {
     const { data, error } = await supabase.from('broker_import_jobs').select('updated_at').eq('status', 'completed').order('updated_at', { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
     return data;
   } });
   const completed = lastCompleted.data ?? jobs?.find(job => job.status === 'completed');
   const [statusExpanded, setStatusExpanded] = useState(false);
-  const savedCounts = useQuery({ queryKey: ['admin-import-broker-counts', gate.uid, current?.id, current?.listings_done, current?.brokers_done, current?.status], enabled: gate.enabled && statusExpanded && Boolean(current?.id), staleTime: 4000, queryFn: async () => {
+  const savedCounts = useQuery({ queryKey: ['admin-import-broker-counts', gate.uid, current?.id, current?.listings_done, current?.brokers_done, current?.status], enabled: visible && gate.enabled && statusExpanded && Boolean(current?.id), staleTime: 4000, queryFn: async () => {
     if (!current) return [];
     const { data, error: countError } = await supabase.rpc('get_import_broker_property_counts', { _id: current.id });
     if (countError) throw countError;
