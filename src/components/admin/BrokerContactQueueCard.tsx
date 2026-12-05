@@ -86,7 +86,7 @@ function EmailSendDialog({ b, contactPhone, contactName, sendLocked }: { b: Cont
   });
   const send = useMutation({
     mutationFn: () => invoke<{ sent: number; results?: { status: string; error?: string }[] }>('admin-broker-email-invitation', { action: 'send_batch', broker_id: b.user_id, limit: 1, message: body.trim(), first_contact: true, subject: subject.trim() || DEFAULT_SUBJECT, attachment_id: attachmentId }),
-    onSuccess: d => { if (d.sent) { toast.success('המייל נשלח'); setOpen(false); } else { const r = d.results?.[0]; toast.error(r?.status === 'skipped' ? 'המייל לא נשלח: כבר נשלחה הזמנה או שהחשבון כבר נכנס' : `המייל לא נשלח${r?.error ? `: ${brokerUserError(r.error)}` : ''}`); } void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); void qc.invalidateQueries({ queryKey: ['broker-contact-history'] }); },
+    onSuccess: d => { if (d.sent) { toast.success('המייל התקבל לשליחה · מסירה לנמען טרם אומתה'); setOpen(false); } else { const r = d.results?.[0]; toast.error(r?.status === 'skipped' ? 'המייל לא נשלח: כבר נשלחה הזמנה או שהחשבון כבר נכנס' : `המייל לא נשלח${r?.error ? `: ${brokerUserError(r.error)}` : ''}`); } for (const key of ['broker-contact-queue', 'broker-contact-history', 'broker-sent-brokers', 'broker-email-states', 'broker-email-summary', 'rita-live-sessions', 'broker-outreach']) void qc.invalidateQueries({ queryKey: [key] }); },
     onError: (e: Error) => toast.error(e.message),
   });
   // Global save: the edited wording (first name restored to its placeholder) becomes the default for future email invites only.

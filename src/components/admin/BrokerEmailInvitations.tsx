@@ -71,7 +71,7 @@ export function BrokerEmailBatchCard() {
   const summary = useQuery({ queryKey: ['broker-email-summary', gate.uid], enabled: gate.enabled, refetchInterval: 30000, queryFn: () => invoke({ action: 'summary' }) as Promise<{ eligible: number; batch_max: number }> });
   const send = useMutation({ mutationFn: () => invoke({ action: 'send_batch' }) as Promise<{ sent: number; failed: number; remaining: number }>, onSuccess: d => {
     toast[d.failed ? 'warning' : 'success'](`נשלחו ${d.sent} אימיילים${d.failed ? `, ${d.failed} נכשלו` : ''}. נותרו ${d.remaining}.`);
-    void qc.invalidateQueries({ queryKey: ['broker-email-summary'] }); void qc.invalidateQueries({ queryKey: ['broker-email-states'] });
+    for (const key of ['broker-email-summary', 'broker-email-states', 'broker-contact-queue', 'broker-contact-history', 'broker-sent-brokers', 'rita-live-sessions']) void qc.invalidateQueries({ queryKey: [key] });
   }, onError: e => toast.error(e.message) });
   const n = summary.data?.eligible ?? 0;
   if (summary.isError) return <p role="alert" className="text-destructive">לא ניתן לבדוק הזמנות באימייל</p>;

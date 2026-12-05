@@ -198,6 +198,12 @@ Deno.serve(async (req) => {
               const {error:reminderError}=await admin.rpc('note_broker_outreach_inbound',{_phone:from,_message:String(m?.id??'')});
               if(reminderError)console.error('[broker-reminder] inbound cancellation failed',reminderError.message);
               const replyText=String(m?.text?.body??m?.button?.text??m?.interactive?.button_reply?.title??'');
+              // Establish the exact saved broker's email-to-WhatsApp journey BEFORE
+              // recording the first message; transcript lookup requires that journey.
+              if(replyText&&!hasPropertyIdentity(replyText)){
+                const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:from,_message:String(m?.id??'')});
+                if(prepareError)throw prepareError;
+              }
               // Invited brokers' replies join their WhatsApp transcript in Rita's chats (unknown numbers are ignored server-side).
               {const shown=replyText||m?.image?.caption||m?.video?.caption||m?.document?.caption||(m?.type==='audio'?'🎤 הודעה קולית':m?.type?`[${String(m.type)}]`:'');
               if(shown){const {error:logError}=await admin.rpc('record_rita_whatsapp_message',{_phone:from,_role:'user',_content:String(shown),_external_id:String(m?.id??''),_kind:'inbound'});if(logError)console.error('[rita-transcript] inbound',logError.message);}}
@@ -257,8 +263,6 @@ Deno.serve(async (req) => {
                 const {data:journeyContacts,error:contactError}=await admin.from('broker_whatsapp_contacts').select('broker_id').eq('whatsapp_phone',from).limit(2);
                 if(contactError)throw contactError;
                 if(journeyContacts?.length===1){
-                  const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:from,_message:String(m?.id??'')});
-                  if(prepareError)throw prepareError;
                   const {data:journey,error:journeyError}=await admin.from('broker_outreach_journeys').select('broker_id,voice_status,first_otp_login_at').eq('broker_id',journeyContacts[0].broker_id).eq('outreach_channel','whatsapp').eq('enabled',true).not('outreach_message_id','is',null).is('opted_out_at',null).maybeSingle();
                   if(journeyError)throw journeyError;
                   let handoffBrokerId=journey?.broker_id??null;

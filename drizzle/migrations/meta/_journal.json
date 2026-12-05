@@ -2794,6 +2794,13 @@
       "when": 1796479847516,
       "tag": "0398_broker_template_approval_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1796487256736,
+      "tag": "0399_broker_email_first_whatsapp_handoff",
+      "breakpoints": true
     }
   ]
 }

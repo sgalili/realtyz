@@ -1,5 +1,12 @@
 # Roadmap
 
+## Email invitation to official WhatsApp and Rita December 5
+- [x] Inspect Luna's actual sent email, official starter link, saved phone/gender and sent-tab eligibility.
+- [x] Allow recorded non-demo email invitations to enter the existing broker journey without an imported-license prerequisite; establish the journey before first-message transcript logging.
+- [x] Refresh sent/waiting/Rita query states after single and batch email sends.
+- [x] Passed 100 focused database, invitation-flow and screen tests; deployed meta-wa-webhook; signed-in mobile verification shows Luna in Sent and her exact feminine email in the linked Rita drawer, with no page errors and a clean build.
+- [ ] Verify recipient-side WhatsApp continuation through voice/link/login. Blocked: no genuine WhatsApp reply from Luna is recorded yet; never impersonate her, manufacture inbound consent or send a duplicate email. Opening the button alone is not a sent WhatsApp message; separate post-audio consent remains mandatory for calls.
+
 ## Approved invitations and explicit attachments December 5
 - [x] Remember exact official Meta approvals without repeated checks/submissions; honor genuine pending/revoked statuses.
 - [x] Default WhatsApp files to none, preserving explicitly attached files and existing email defaults.
