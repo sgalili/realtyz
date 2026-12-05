@@ -9617,6 +9617,7 @@ export type Database = {
           messages_used: number
           next_cleanup_at: string
           phone: string
+          provider_deleted_at: string | null
           provision_lease_until: string | null
           started_at: string
           status: string
@@ -9635,6 +9636,7 @@ export type Database = {
           messages_used?: number
           next_cleanup_at?: string
           phone: string
+          provider_deleted_at?: string | null
           provision_lease_until?: string | null
           started_at?: string
           status?: string
@@ -9652,6 +9654,7 @@ export type Database = {
           messages_used?: number
           next_cleanup_at?: string
           phone?: string
+          provider_deleted_at?: string | null
           provision_lease_until?: string | null
           started_at?: string
           status?: string
@@ -12655,6 +12658,8 @@ export type Database = {
           green_api_token: string | null
           id: string
           last_checked_at: string | null
+          personal_provision_claim: string | null
+          personal_provision_until: string | null
           qr_phone: string | null
           qr_status: string
           updated_at: string
@@ -12668,6 +12673,8 @@ export type Database = {
           green_api_token?: string | null
           id?: string
           last_checked_at?: string | null
+          personal_provision_claim?: string | null
+          personal_provision_until?: string | null
           qr_phone?: string | null
           qr_status?: string
           updated_at?: string
@@ -12680,6 +12687,8 @@ export type Database = {
           green_api_token?: string | null
           id?: string
           last_checked_at?: string | null
+          personal_provision_claim?: string | null
+          personal_provision_until?: string | null
           qr_phone?: string | null
           qr_status?: string
           updated_at?: string
@@ -13359,6 +13368,7 @@ export type Database = {
       }
       claim_payment_sms: { Args: { _order_id: string }; Returns: boolean }
       claim_personal_wa_job: { Args: { _instance: string }; Returns: Json }
+      claim_personal_wa_provision: { Args: { _owner: string }; Returns: string }
       claim_personal_wa_trial_cleanup: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -13372,6 +13382,7 @@ export type Database = {
           messages_used: number
           next_cleanup_at: string
           phone: string
+          provider_deleted_at: string | null
           provision_lease_until: string | null
           started_at: string
           status: string
@@ -15099,6 +15110,10 @@ export type Database = {
         Args: { _group: string; _owner: string }
         Returns: undefined
       }
+      release_personal_wa_provision: {
+        Args: { _claim: string; _owner: string }
+        Returns: undefined
+      }
       release_scheduler_lock: {
         Args: { _error?: string; _job: string }
         Returns: undefined
@@ -15255,6 +15270,15 @@ export type Database = {
       save_pending_broker_gender: {
         Args: { _broker: string; _gender: string }
         Returns: undefined
+      }
+      save_personal_wa_provision: {
+        Args: {
+          _claim: string
+          _instance: string
+          _owner: string
+          _token: string
+        }
+        Returns: boolean
       }
       save_workspace_lead_screening: {
         Args: { _form_fields: Json; _questions: Json; _questions_phone: Json }

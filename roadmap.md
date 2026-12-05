@@ -16,7 +16,7 @@
 - [ ] Replace all shared payment-first entry points with trial setup, countdown and optional 59 ILS/month activation.
 - [ ] Quietly provision/pair own instances and notify Super Admin when the partner key is missing.
 - [ ] Reuse the existing dispatcher for fenced expired-instance disconnect/deletion and retries, preserving paid subscriptions and official/scanner channels.
-- [ ] Add focused tests and verify signed-in trial flow, expiry and clean build; do not publish.
+- [ ] Add focused tests and verify signed-in trial flow, expiry and clean build; publish the completed project as requested on December 5.
 
 ## Registry start and bare scan icon December 5
 - [x] Remove the registry start dependency on full contact/inventory enrichment while preserving exact red waiting eligibility.

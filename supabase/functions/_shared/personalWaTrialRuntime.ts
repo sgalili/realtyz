@@ -59,16 +59,23 @@ export async function maintainPersonalWaTrials(admin: any, env: Env, request: ty
       if(instance){
         if(instance===env('GREEN_SCANNER_INSTANCE_ID') || !/^\d{1,12}$/.test(instance))throw new Error('protected_instance');
         const {data:settings,error:settingsError}=await admin.from('workspace_whatsapp_settings').select('workspace_owner_id,green_api_instance_id,green_api_token').eq('green_api_instance_id',instance).limit(2);
-        if(settingsError || settings?.length!==1 || settings[0].workspace_owner_id!==t.user_id)throw new Error('instance_ownership_changed');
+        if(settingsError || (!t.provider_deleted_at && (settings?.length!==1 || settings[0].workspace_owner_id!==t.user_id)) || (settings?.length && settings[0].workspace_owner_id!==t.user_id))throw new Error('instance_ownership_changed');
+        if(!t.provider_deleted_at){
         const partner = await personalWaPartner(admin,env);if(!partner)throw new Error('partner_missing');
         const token = settings[0].green_api_token;
         if(token){
           const logout=await request(`${base}/waInstance${instance}/logout/${encodeURIComponent(token)}`,{signal:AbortSignal.timeout(7000)});
           if(!logout.ok && logout.status!==404)throw new Error('logout_failed');
         }
+        const {data:latestPaid,error:latestError}=await admin.rpc('personal_wa_subscription_active',{_owner:t.user_id});
+        if(latestError)throw new Error('subscription_check_unavailable');
+        if(latestPaid===true){await admin.from('personal_whatsapp_trials').update({status:'converted',cleanup_lease_until:null}).eq('user_id',t.user_id).eq('status','deleting');continue;}
         const response=await request(`${base}/partner/deleteInstanceAccount/${encodeURIComponent(partner)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idInstance:Number(instance)}),signal:AbortSignal.timeout(7000)});
         const result=await response.json().catch(()=>({}));
         if(!response.ok || !deletionConfirmed(result))throw new Error('deletion_not_confirmed');
+        const receipt=await admin.from('personal_whatsapp_trials').update({provider_deleted_at:new Date().toISOString()}).eq('user_id',t.user_id).eq('status','deleting').eq('cleanup_lease_until',t.cleanup_lease_until);
+        if(receipt.error)throw new Error('deletion_receipt_save_failed');
+        }
         const cleared=await admin.from('workspace_whatsapp_settings').update({green_api_instance_id:null,green_api_token:null,qr_status:'disconnected',qr_phone:null}).eq('workspace_owner_id',t.user_id).eq('green_api_instance_id',instance);
         if(cleared.error)throw new Error('connection_clear_failed');
         // Only unsent personal jobs are cancelled. Completed/sent records never change.

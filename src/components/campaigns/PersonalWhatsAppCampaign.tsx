@@ -49,8 +49,9 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
         const cells = (Array.isArray(row) ? row : []).map(cell => String(cell ?? '').trim());
         const phoneIndex = cells.findIndex(cell => personalWaContactId(cell));
         if (phoneIndex < 0) continue;
-        const id = personalWaContactId(cells[phoneIndex])!;
-        const name = cells.find((cell, i) => i !== phoneIndex && cell && !/^[\d\s+()-]+$/.test(cell)) ?? cells[phoneIndex]!;
+        const id = personalWaContactId(cells[phoneIndex]);
+        if (!id) continue;
+        const name = cells.find((cell, i) => i !== phoneIndex && cell && !/^[\d\s+()-]+$/.test(cell)) ?? cells[phoneIndex] ?? id;
         if (!seen.has(id)) seen.set(id, name.slice(0, 200));
       }
       const list = [...seen].map(([id, name]) => ({ id, name }));
@@ -94,14 +95,13 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
         <h3 className="min-w-0 flex-1 text-lg font-semibold text-foreground">הוואטסאפ האישי שלי</h3>
         <Button variant="ghost" size="icon" aria-label="רענון החיבור והתור" title="רענון החיבור והתור" onClick={() => { void personalSetup.refetch(); if (kind === 'group') void groups.refetch(); if (kind === 'contact') void waContacts.refetch(); void queue.refetch(); }}><RefreshCw className={groups.isFetching ? 'animate-spin motion-reduce:animate-none' : ''} /></Button>
       </div>
-      {(!connected || groups.isError) && <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-4">
-        {!connected && <p className="font-semibold text-foreground">כדי לשלוח מהמספר האישי שלך יש לחבר וואטסאפ אישי · 59 ש״ח לחודש. קודם אישור התשלום, ורק אחריו חיבור המספר בקוד או בסריקת QR.</p>}
+      <div className="space-y-2">
         <PersonalWhatsAppSubscriptionCard />
-      </div>}
+      </div>
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
       {kind === 'group' && <div className="space-y-2">
         <p className="font-medium text-foreground">בחירת קבוצות · {selected.length}/{PERSONAL_WA_LIMITS.batch}</p>
-        {groups.isPending && <p role="status" className="flex gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />טוען קבוצות מהחיבור האישי…</p>}
+        {connected && groups.isPending && <p role="status" className="flex gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />טוען קבוצות מהחיבור האישי…</p>}
         {groups.isError && <p role="alert" className="text-destructive">הקבוצות אינן זמינות. יש לחבר את המספר האישי שלך תחת חיבורים, ולבדוק שאין אזהרה או שליחות ממתינות בוואטסאפ.</p>}
         {groups.data?.length === 0 && <p className="text-muted-foreground">אין קבוצות זמינות בחיבור האישי</p>}
         <div className="max-h-64 overflow-y-auto divide-y divide-border">

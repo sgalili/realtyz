@@ -2766,6 +2766,13 @@
       "when": 1796436862181,
       "tag": "0394_fence_scanner_reconnect_against_new_safety_stops",
       "breakpoints": true
+    },
+    {
+      "idx": 395,
+      "version": "7",
+      "when": 1796437658633,
+      "tag": "0395_complete_personal_whatsapp_trial",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { PERSONAL_WA_TRIAL_DAYS, PERSONAL_WA_TRIAL_MESSAGES, PERSONAL_WA_MONTHLY_ILS, personalWaTrialDaysLeft } from './personalWhatsAppTrialPolicy';
+describe('personal WhatsApp trial rules', () => {
+  const now = Date.parse('2026-12-05T02:24:00Z');
+  it('offers exactly three days', () => {
+    expect(PERSONAL_WA_TRIAL_DAYS).toBe(3);
+    expect(personalWaTrialDaysLeft('2026-12-08T02:24:00Z', now)).toBe(3);
+    expect(personalWaTrialDaysLeft('2026-12-06T02:24:00Z', now)).toBe(1);
+  });
+  it('expires at the three-day boundary', () => {
+    expect(personalWaTrialDaysLeft('2026-12-05T02:24:00Z', now)).toBe(0);
+    expect(personalWaTrialDaysLeft('2026-12-04T02:24:00Z', now)).toBe(0);
+    expect(personalWaTrialDaysLeft('invalid', now)).toBe(0);
+  });
+  it('limits the trial to 25 message attempts', () => { expect(PERSONAL_WA_TRIAL_MESSAGES).toBe(25); });
+  it('uses 59 ILS for the monthly subscription', () => { expect(PERSONAL_WA_MONTHLY_ILS).toBe(59); });
+});

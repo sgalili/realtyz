@@ -21,6 +21,7 @@ export const beginPersonalWaLink = createServerFn({ method: 'POST' }).middleware
   try { return await startPersonalWaLink(supabaseAdmin, context.userId, data.workspace, data.phone, data.method); }
   catch (error) {
     const reason = error instanceof Error ? error.message : '';
+    if (reason === 'trial_already_used') return { kind: 'payment_required' as const, value: '' };
     if (reason === 'provisioning_unavailable' || reason === 'provisioning_failed' || reason.startsWith('green_http_')) {
       console.error('[personal-wa] link start failed', reason);
       return { kind: 'unavailable' as const, value: '' };
