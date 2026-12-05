@@ -1,5 +1,11 @@
 # Roadmap
 
+## Personal WhatsApp onboarding and immediate campaign access December 5
+- [ ] Trace every personal WhatsApp campaign entry into one interactive phone/trial-or-paid setup flow.
+- [ ] Reuse quiet Green API provisioning, pairing/verification status and Super Admin preparation alerts without exposing setup before entitlement.
+- [ ] Refresh contacts, groups and story actions immediately after connection; preserve official Meta and scanner separation.
+- [ ] Run focused regressions and signed-in mobile verification; no publishing.
+
 ## Luna checkpoint recovery and instant broker navigation December 5
 - [x] Resumed Luna without resetting history or reusing her earlier yes: official Meta accepted the saved-gender permission question at 22:53; no link/audio was sent.
 - [x] Added bounded automatic post-confirmation preparation/audio/link recovery for WhatsApp and email using the existing dispatcher, preserving consent and uncertain-send review; failed recordings no longer degrade to link-only sends.
