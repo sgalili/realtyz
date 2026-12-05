@@ -175,7 +175,7 @@ export async function officialOutreachSend(admin: Admin, ownerId: string, payloa
 }
 
 /** Continues from durable consent/preparation checkpoints; ordered sends prevent duplicates. */
-export async function continueBrokerLoginSequence(admin: Admin, j: Record<string, any>, input: { phone: string; messageId: string; resumed?: boolean; voiceOnly?: boolean }) {
+export async function continueBrokerLoginSequence(admin: Admin, j: Record<string, any> & { broker_id: string; created_by: string; outreach_message_id: string | null; run_started_at: string | null }, input: { phone: string; messageId: string; resumed?: boolean; voiceOnly?: boolean }) {
   const { decision, allowed } = await readBrokerLinkPermission(admin, j.broker_id, j.run_started_at);
   if (decision?.kind === 'login_link_declined') return { handled: true, status: 'declined' as const };
   if (!allowed) return { handled: true, status: 'consent_required' as const };
@@ -187,7 +187,7 @@ export async function continueBrokerLoginSequence(admin: Admin, j: Record<string
   if (preparation?.kind !== 'login_link_preparation_sent') {
     const retryKey = input.resumed && preparation?.kind === 'login_link_preparation_failed' ? `${input.messageId}:retry:${preparation.id}` : undefined;
     try {
-      const preparationMessageId = await sendSignedInBrokerAck(admin, { brokerId: j.broker_id, owner: j.created_by, phone: input.phone, messageId: input.messageId, kind: 'link_pending', outreachId: j.outreach_message_id, ...(retryKey ? { retryKey } : {}) });
+      const preparationMessageId = await sendSignedInBrokerAck(admin, { brokerId: j.broker_id, owner: j.created_by, phone: input.phone, messageId: input.messageId, kind: 'link_pending', outreachId: j.outreach_message_id ?? undefined, ...(retryKey ? { retryKey } : {}) });
       await outreachEvent(admin, j.broker_id, 'login_link_preparation_sent', { inbound_message_id: input.messageId, message_id: preparationMessageId, resumed: input.resumed === true, ...(retryKey ? { retry_of: preparation?.id } : {}) });
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'שליחת הודעת ההכנה נכשלה';
@@ -331,18 +331,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     const reason=error instanceof Error?error.message:'יצירת ההודעה הקולית נכשלה';
     const {error:e}=await admin.from('broker_outreach_journeys').update({voice_status:outboundStarted?'needs_review':'pending',last_error:reason,updated_at:new Date().toISOString()}).eq('broker_id',brokerId).is('voice_message_id',null);if(e)console.error('[broker-outreach-state]',e.message);
     await outreachEvent(admin,brokerId,outboundStarted?'voice_needs_review':'voice_retryable',{reason});
-    // The login link is guaranteed even when the recording could not be produced
-    // (never after an uncertain audio send, to avoid reordering/duplicates).
-    if(!emailReply&&!voiceOnly&&!outboundStarted&&whatsAppLoginLink&&contact?.whatsapp_phone){
-      try{
-        const linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:invitationPayload(brokerId,j.outreach_message_id,{phone_number:contact.whatsapp_phone,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL})},payload=>officialOutreachSend(admin,j.created_by,payload));
-        await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkMessageId,voice_message_id:null,voice_failed:true});
-      }catch(linkError){
-        const linkReason=linkError instanceof Error?linkError.message:'שליחת קישור הכניסה נכשלה';
-        console.error('[broker-outreach-link-fallback]',linkReason);
-        try{await outreachEvent(admin,brokerId,'login_link_failed',{reason:linkReason,voice_failed:true});}catch(eventError){console.error('[broker-outreach-link-event]',eventError instanceof Error?eventError.message:eventError);}
-      }
-    }
+    // Keep the consented pair intact: a failed recording remains retryable and never degrades to a link-only send.
     return {sent:false,status:outboundStarted?'needs_review':'pending',error:reason};
   }
 }

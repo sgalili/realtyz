@@ -107,6 +107,7 @@ export const resumeBrokerOutreach=createServerFn({method:'POST'}).middleware([re
     return {resumed:false,status:'consent_required' as const};
   }
   messageId=String((permission.decision?.detail as Record<string,unknown>)['inbound_message_id']);
+  const {continueBrokerLoginSequence}=await import('./brokerOutreach.server');
   const result=await continueBrokerLoginSequence(admin,j,{phone:contact.whatsapp_phone,messageId:messageId||`resume:${j.outreach_message_id}`,resumed:true,voiceOnly});
   return {resumed:true,...result};
 });
@@ -159,33 +160,6 @@ export async function handleBrokerFollowupRequest(request: Request): Promise<Res
     const status=error instanceof z.ZodError||error instanceof SyntaxError?400:error instanceof Error&&error.message==='Unauthorized'?401:500;
     return Response.json({error:status===400?'Invalid request':status===401?'Unauthorized':'Follow-up failed'},{status});
   }
-}
-
-type OutreachAdmin=(typeof import('@/integrations/supabase/client.server'))['supabaseAdmin'];
-
-/** Continues from durable consent/preparation checkpoints; ordered sends prevent duplicates. */
-async function continueBrokerLoginSequence(admin:OutreachAdmin,j:Record<string,any>,input:{phone:string;messageId:string;resumed?:boolean;voiceOnly?:boolean}){
-  const {outreachEvent,sendSignedInBrokerAck,sendBrokerVoice}=await import('./brokerOutreach.server');
-  const {readBrokerLinkPermission}=await import('./brokerLinkPermission.server');
-  const {decision,allowed}=await readBrokerLinkPermission(admin,j.broker_id,j.run_started_at);
-  if(decision?.kind==='login_link_declined')return {handled:true,status:'declined' as const};
-  if(!allowed)return {handled:true,status:'consent_required' as const};
-  const {data:preparation,error:preparationError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id,kind,detail').eq('broker_id',j.broker_id).in('kind',['login_link_preparation_sent','login_link_preparation_failed']),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
-  if(preparationError)throw preparationError;
-  const previousFailureReason=String((preparation?.detail as Record<string,unknown>|null)?.['reason']??'');
-  if(preparation?.kind==='login_link_preparation_failed'&&/outreach_send_uncertain|מזהה הודעה/.test(previousFailureReason))throw new Error('שליחת הודעת ההכנה הקודמת עדיין בבדיקה');
-  if(preparation?.kind!=='login_link_preparation_sent'){
-    const retryKey=input.resumed&&preparation?.kind==='login_link_preparation_failed'?`${input.messageId}:retry:${preparation.id}`:undefined;
-    try{
-      const preparationMessageId=await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_pending',outreachId:j.outreach_message_id,...(retryKey?{retryKey}:{})});
-      await outreachEvent(admin,j.broker_id,'login_link_preparation_sent',{inbound_message_id:input.messageId,message_id:preparationMessageId,resumed:input.resumed===true,...(retryKey?{retry_of:preparation?.id}:{})});
-    }catch(error){
-      const reason=error instanceof Error?error.message:'שליחת הודעת ההכנה נכשלה';
-      await outreachEvent(admin,j.broker_id,'login_link_preparation_failed',{inbound_message_id:input.messageId,reason,resumed:input.resumed===true});
-      throw error;
-    }
-  }
-  return sendBrokerVoice(admin,j.broker_id,undefined,input.voiceOnly===true);
 }
 
 /** Only called by a verified provider handoff; no browser-callable RPC. */
@@ -340,7 +314,10 @@ export const handleBrokerOutreachEmailReply=createServerOnlyFn(async(input:{emai
       await sendBrokerPermissionQuestion(admin,j,whatsapp?.whatsapp_phone??'',messageId);
     }else if(messageId!==permission.questionDetail['inbound_message_id']&&brokerVoiceChoice(input.text)==='accept'){
       if(!permission.allowed)await outreachEvent(admin,j.broker_id,'login_link_requested',{inbound_message_id:messageId,text:input.text,explicit_confirmation:true,question_message_id:permission.questionDetail['message_id']});
-      await sendBrokerVoice(admin,j.broker_id);
+      const {queueBrokerLoginRecovery,updateBrokerLoginRecovery}=await import('./brokerOutreach.server');
+      await queueBrokerLoginRecovery(admin,j,whatsapp?.whatsapp_phone??null);
+      const result=await sendBrokerVoice(admin,j.broker_id);
+      await updateBrokerLoginRecovery(admin,j,result);
     }
   }
   else if(j.call_due_at&&Date.parse(j.call_due_at)>Date.now())await cancelBrokerDemo(admin,j.broker_id);

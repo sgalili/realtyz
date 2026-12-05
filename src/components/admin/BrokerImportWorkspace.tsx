@@ -26,7 +26,7 @@ export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
   const activeTab = adminHistoryFromParams(params.get('history'));
   const [visited, setVisited] = useState<ReadonlySet<AdminHistoryTab>>(() => new Set([activeTab]));
   useEffect(() => { setVisited(current => current.has(activeTab) ? current : new Set([...current, activeTab])); }, [activeTab]);
-  const pendingCount = usePendingInvitations(active).data?.brokers.length;
+  const pendingCount = usePendingInvitations(active, activeTab === 'pending').data?.brokers.length;
   const imports = useImportHistoryRows(active && activeTab === 'imports');
   const sends = useSentBrokers(active && activeTab === 'sends');
   const importCount = imports.data?.items.filter(item => item.workspace_owner_id).length ?? 0;
@@ -75,9 +75,9 @@ export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
         </TabsList>
       </div>
       <BrokerBatchImportCard visible={active && activeTab === 'imports'} />
-      <TabsContent value="pending" forceMount={visited.has('pending')} className="m-0"><BrokerContactQueueCard view="pending" search={search} active={active && activeTab === 'pending'} /></TabsContent>
-      <TabsContent value="imports" forceMount={visited.has('imports')} className="m-0"><BrokerContactQueueCard view="imports" search={search} active={active && activeTab === 'imports'} /></TabsContent>
-      <TabsContent value="sends" forceMount={visited.has('sends')} className="m-0"><BrokerContactQueueCard view="sends" search={search} active={active && activeTab === 'sends'} /></TabsContent>
+      <TabsContent value="pending" forceMount={visited.has('pending') ? true : undefined} hidden={activeTab !== 'pending'} className="m-0"><BrokerContactQueueCard view="pending" search={search} active={active && activeTab === 'pending'} /></TabsContent>
+      <TabsContent value="imports" forceMount={visited.has('imports') ? true : undefined} hidden={activeTab !== 'imports'} className="m-0"><BrokerContactQueueCard view="imports" search={search} active={active && activeTab === 'imports'} /></TabsContent>
+      <TabsContent value="sends" forceMount={visited.has('sends') ? true : undefined} hidden={activeTab !== 'sends'} className="m-0"><BrokerContactQueueCard view="sends" search={search} active={active && activeTab === 'sends'} /></TabsContent>
     </Tabs>
   </div>;
 }

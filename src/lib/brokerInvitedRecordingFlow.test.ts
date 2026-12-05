@@ -48,6 +48,7 @@ function fixture(gender:string|null,withOpening=true,withJourney=true,channel='w
       q['in']=(column:string,value:unknown)=>{filters[column]=value;return q;};
       q['update']=(v:Record<string,unknown>)=>{values=v;return q;};
       q['insert']=async(v:Record<string,unknown>)=>{if(table==='broker_outreach_events')events.push({...v,created_at:new Date().toISOString()});if(table==='broker_outreach_journeys'){restoredJourney=true;Object.assign(journey,v);}return {error:null};};
+      q['upsert']=async()=>({error:null});
       const result=(single:boolean)=>{
         if(values&&table==='broker_outreach_journeys')Object.assign(journey,values);
         if(values&&table==='rita_ordered_whatsapp_sends')Object.assign(sends.get(String(filters['flow_key'])+':'+String(filters['step']))??{},values);

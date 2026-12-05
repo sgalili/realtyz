@@ -320,12 +320,12 @@ function SendHistory({ search, active = true }: { search: ImportSearch; active?:
   const sentAt = (b: ContactBroker) => [lastSent.get(b.user_id), b.first_invitation_at, b.email_invited_at].filter(Boolean).sort().pop() ?? '';
   const all = [...(q.data?.brokers ?? [])].sort((x, y) => sentAt(y).localeCompare(sentAt(x)));
   const userIds = all.map(b => b.user_id);
-  const events = useQuery({ queryKey: ['broker-outreach-events', userIds.join(',')], enabled: userIds.length > 0, refetchInterval: 30000, queryFn: async () => {
+  const events = useQuery({ queryKey: ['broker-outreach-events', gate.uid, userIds.join(',')], enabled: active && userIds.length > 0, refetchInterval: 30000, queryFn: async () => {
     const { data, error } = await supabase.from('broker_outreach_events').select('broker_id,kind,created_at').in('broker_id', userIds).order('created_at').limit(2000);
     if (error) throw error; return (data ?? []) as { broker_id: string; kind: string; created_at: string }[];
   } });
   const devIds = all.filter(b => b.is_developer).map(b => b.user_id);
-  const marketing = useQuery({ queryKey: ['marketing-contacts', devIds.join(',')], enabled: devIds.length > 0, queryFn: async () => {
+  const marketing = useQuery({ queryKey: ['marketing-contacts', gate.uid, devIds.join(',')], enabled: active && devIds.length > 0, queryFn: async () => {
     const { data, error } = await supabase.rpc('admin_marketing_contacts', { _owners: devIds });
     if (error) throw error; return new Map((data ?? []).map(r => [r.owner_id, r as MarketingContact]));
   } });
@@ -338,6 +338,8 @@ function SendHistory({ search, active = true }: { search: ImportSearch; active?:
   const shown = prioritySort !== 'off' ? sortDiscoveryPriority(filtered, scanner.data?.overview?.rows ?? [], prioritySort) : filtered;
   const [openKey, setOpenKey] = useState<string | null>(() => readSuperAdminViewState().openSendKey ?? null);
   const toggleOpen = (key: string) => { const next = openKey === key ? null : key; setOpenKey(next); saveSuperAdminViewState({ openSendKey: next }); };
+  const [visibleCount, setVisibleCount] = useState(100);
+  useEffect(() => setVisibleCount(100), [group, search, prioritySort]);
   return <div className="space-y-4">
     <div data-import-secondary-tabs className="sticky top-[66px] z-20 space-y-4 bg-background pb-4">
       <Tabs value={group} onValueChange={v => setGroup(v as RecipientGroup)} dir="rtl"><TabsList secondary className="grid w-full grid-cols-3">
@@ -346,7 +348,7 @@ function SendHistory({ search, active = true }: { search: ImportSearch; active?:
       {group === 'broker' && <BrokerScannerPanel prioritySort={prioritySort} onPrioritySort={() => setPrioritySort(nextDiscoverySort)} />}
     </div>
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : shown.length === 0 ? <p className="text-base text-muted-foreground">אין שליחות בלשונית זו.</p> :
-      <ul className="space-y-3">{shown.map(b => { const thread = threads.filter(t => t.user_id === b.user_id); const isOpen = openKey === b.user_id;
+      <ul className="space-y-3">{shown.slice(0, visibleCount).map(b => { const thread = threads.filter(t => t.user_id === b.user_id); const isOpen = openKey === b.user_id;
         const latest = thread[0];
         const statusLabel = b.first_login_at ? 'התחבר' : latest ? STATUS[latest.status] ?? latest.status : 'נשלח';
         const steps = invitationTimeline(b, thread, (events.data ?? []).filter(e => e.broker_id === b.user_id));
@@ -355,6 +357,7 @@ function SendHistory({ search, active = true }: { search: ImportSearch; active?:
           <ol aria-label="סטטוסים" className="space-y-1 text-sm">{steps.map((st, i) => <li key={i} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{st.label}</span><span className="shrink-0 tabular-nums text-muted-foreground">{new Date(st.at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</span></li>)}</ol>
           {thread.length > 0 && <div className="space-y-2 rounded-md bg-muted/20 p-3 text-sm">{thread.map(item => <div key={invitationHistoryKey(item)} className="space-y-2"><SendHistoryContent item={item} />{item.followups.map(f => <div key={invitationHistoryKey(f)} className="space-y-2 border-t border-border/60 pt-3"><p className="font-semibold">הודעת המשך · {STATUS[f.status] ?? f.status}</p><SendHistoryContent item={f} /></div>)}</div>)}</div>}
         </div> : null} />; })}</ul>}
+    {visibleCount < shown.length && <div className="flex justify-center"><Button variant="outline" onClick={() => setVisibleCount(count => count + 100)}>הצגת עוד ({shown.length - visibleCount})</Button></div>}
   </div>;
 }
 
@@ -402,8 +405,8 @@ export function ImportHistory({ search = emptyImportSearch, active = true }: { s
     catch { /* workspace provider shows authorization errors */ }
     finally { setOpening(null); }
   };
-  const q = useImportHistoryRows();
-  useEffect(() => { if (progress?.[0]?.status !== 'running') return; const timer = setInterval(() => void q.refetch(), 30000); return () => clearInterval(timer); }, [progress?.[0]?.status, q.refetch]);
+  const q = useImportHistoryRows(active);
+  useEffect(() => { if (!active || progress?.[0]?.status !== 'running') return; const timer = setInterval(() => void q.refetch(), 30000); return () => clearInterval(timer); }, [active, progress?.[0]?.status, q.refetch]);
   const [kind, setKind] = useState<'broker' | 'developer'>(() => readSuperAdminViewState().importKind ?? 'broker');
   useEffect(() => saveSuperAdminViewState({ importKind: kind }), [kind]);
   const allImports = q.data?.items ?? [];
@@ -412,6 +415,8 @@ export function ImportHistory({ search = emptyImportSearch, active = true }: { s
   const isRemoved = (i: ImportItem) => !i.workspace_owner_id;
   const searching = search.text.trim() || search.kind !== 'all';
   const items = allImports.filter(i => (searching || i.kind === kind) && matchesImportSearch({ ...i }, { ...search, channel: 'all', whatsapp: 'all' })).sort((a, b) => Number(isRemoved(a)) - Number(isRemoved(b)));
+  const [visibleCount, setVisibleCount] = useState(100);
+  useEffect(() => setVisibleCount(100), [kind, search]);
   const kindTabs = <Tabs value={kind} onValueChange={v => setKind(v as 'broker' | 'developer')} dir="rtl" className="mb-3"><TabsList secondary className="grid w-full grid-cols-2"><TabsTrigger value="broker">מתווכים ({allImports.filter(i => i.kind === 'broker' && !isRemoved(i)).length})</TabsTrigger><TabsTrigger value="developer">יזמים ({allImports.filter(i => i.kind === 'developer' && !isRemoved(i)).length})</TabsTrigger></TabsList></Tabs>;
   if (q.isLoading) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />;
   if (q.isError && !q.data) return <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p>;
@@ -419,21 +424,22 @@ export function ImportHistory({ search = emptyImportSearch, active = true }: { s
   return <div>{kindTabs}<div className="overflow-x-auto rounded-xl border border-border/70">
     <table className="w-full min-w-[380px] text-right text-sm">
       <thead className="bg-muted/50 text-muted-foreground"><tr><th className="p-2 font-semibold">שם</th><th className="p-2 font-semibold">{kind === 'developer' ? 'פרויקטים' : 'נכסים'}</th><th className="p-2 font-semibold">תאריך</th><th className="p-2"><span className="sr-only">מחיקת רשומה</span></th></tr></thead>
-      <tbody className="divide-y divide-border/70">{items.map(i => <tr key={`${i.kind}-${i.id}`}>
+      <tbody className="divide-y divide-border/70">{items.slice(0, visibleCount).map(i => <tr key={`${i.kind}-${i.id}`}>
         <td className="p-2"><Button variant="ghost" className="h-auto justify-start gap-2 p-0 text-right font-bold whitespace-normal" disabled={!i.workspace_owner_id || opening !== null} aria-label={`פתיחת ${i.kind === 'developer' ? 'הפרויקטים' : 'הנכסים'} של ${i.name}`} onClick={() => void openInventory(i)}><ImportIdentityImage item={i} /><span>{i.name || 'ללא שם'}</span>{opening === i.id && <Loader2 className="h-4 w-4 animate-spin" />}</Button></td>
         <td className="p-2"><ImportCount item={i} running={activeIds.has(i.id)} /></td>
         <td className="p-2 whitespace-nowrap">{new Date(i.imported_at).toLocaleDateString('he-IL')}</td>
         <td className="p-2"><Button variant="ghost" size="icon" className="text-destructive" title="מחיקת רשומה מההיסטוריה" aria-label={`מחיקת רשומת היבוא של ${i.name}`} onClick={() => setDeleting(i)}><Trash2 className="h-4 w-4" /></Button></td>
       </tr>)}</tbody>
     </table>
+    {visibleCount < items.length && <div className="flex justify-center border-t border-border/70 p-3"><Button variant="outline" onClick={() => setVisibleCount(count => count + 100)}>הצגת עוד ({items.length - visibleCount})</Button></div>}
     <Dialog open={!!deleting} onOpenChange={open => { if (!open && !remove.isPending) setDeleting(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>מחיקת רשומה מההיסטוריה</DialogTitle></DialogHeader><p>למחוק את רשומת היבוא של {deleting?.name}? החשבון, הפרויקטים והנכסים יישארו ללא שינוי.</p><DialogFooter className="flex-row justify-between sm:justify-between"><Button variant="outline" disabled={remove.isPending} onClick={() => setDeleting(null)}>ביטול</Button><Button variant="destructive" disabled={remove.isPending} onClick={() => { if (deleting) remove.mutate(deleting); }}>{remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}מחיקה</Button></DialogFooter></DialogContent></Dialog>
   </div></div>;
 }
 
 /** Silently imported accounts awaiting their first successful invitation. */
-export function usePendingInvitations(enabled = true) {
+export function usePendingInvitations(enabled = true, poll = true) {
   const gate = useAdminGate();
-  return useQuery({ queryKey: ['broker-contact-queue', gate.uid], enabled: enabled && gate.enabled, retry: false, staleTime: 5 * 60_000, queryFn: () => invoke<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list' }), refetchOnWindowFocus: false, refetchInterval: 60000 });
+  return useQuery({ queryKey: ['broker-contact-queue', gate.uid], enabled: enabled && gate.enabled, retry: false, staleTime: 5 * 60_000, queryFn: () => invoke<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list' }), refetchOnWindowFocus: false, refetchInterval: poll ? 60000 : false });
 }
 
 function PendingInvitations({ search, active = true }: { search: ImportSearch; active?: boolean }) {
@@ -443,11 +449,11 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
   const gate = useAdminGate();
   const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter>(() => readSuperAdminViewState().pendingFilter ?? 'all');
   useEffect(() => saveSuperAdminViewState({ pendingFilter }), [pendingFilter]);
-  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
+  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: active && gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const [group, setGroup] = useState<RecipientGroup>(() => readSuperAdminViewState().pendingGroup ?? 'broker');
   useEffect(() => saveSuperAdminViewState({ pendingGroup: group }), [group]);
   const devIds = all.filter(b => b.is_developer).map(b => b.user_id);
-  const marketing = useQuery({ queryKey: ['marketing-contacts', devIds.join(',')], enabled: devIds.length > 0, queryFn: async () => {
+  const marketing = useQuery({ queryKey: ['marketing-contacts', gate.uid, devIds.join(',')], enabled: active && devIds.length > 0, queryFn: async () => {
     const { data, error } = await supabase.rpc('admin_marketing_contacts', { _owners: devIds });
     if (error) throw error; return new Map((data ?? []).map(r => [r.owner_id, r as MarketingContact]));
   } });
@@ -458,6 +464,8 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
   const states = new Map((scanner.data?.overview?.rows ?? []).map(row => [row.broker_id, row]));
   const counts = pendingBrokerCounts(filtered, states);
   const brokers = filtered.filter(row => matchesPendingBroker(row, pendingFilter, states));
+  const [visibleCount, setVisibleCount] = useState(100);
+  useEffect(() => setVisibleCount(100), [group, pendingFilter, search]);
   return <div className="space-y-4">
     {/* Exact 6px hero gap + 60px primary tab band. Keep both the secondary
         tabs and scanner in one opaque sticky band inside the list scrollport. */}
@@ -468,14 +476,15 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
       {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={setPendingFilter} filterCounts={counts} totalCount={filtered.length} />}
     </div>
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : brokers.length === 0 ? <p className="text-base text-muted-foreground">אין חשבונות שממתינים להזמנה ראשונה.</p> :
-      <ul className="space-y-3">{brokers.map(b => <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} />)}</ul>}
+      <ul className="space-y-3">{brokers.slice(0, visibleCount).map(b => <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} />)}</ul>}
+    {visibleCount < brokers.length && <div className="flex justify-center"><Button variant="outline" onClick={() => setVisibleCount(count => count + 100)}>הצגת עוד ({brokers.length - visibleCount})</Button></div>}
   </div>;
 }
 
 export type BrokerContactView = 'pending' | 'imports' | 'sends';
 
-export function BrokerContactQueueCard({ view = 'pending', search = emptyImportSearch }: { view?: BrokerContactView; search?: ImportSearch }) {
+export function BrokerContactQueueCard({ view = 'pending', search = emptyImportSearch, active = true }: { view?: BrokerContactView; search?: ImportSearch; active?: boolean }) {
   return <section dir="rtl" className="pb-5 text-right">
-    {view === 'pending' ? <PendingInvitations search={search} /> : view === 'imports' ? <ImportHistory search={search} /> : <SendHistory search={search} />}
+    {view === 'pending' ? <PendingInvitations search={search} active={active} /> : view === 'imports' ? <ImportHistory search={search} active={active} /> : <SendHistory search={search} active={active} />}
   </section>;
 }

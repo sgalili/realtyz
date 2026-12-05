@@ -13,11 +13,17 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
 import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
+import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null; last_error?: string | null; updated_at?: string };
 type Profile = { id: string; full_name: string | null; avatar_url: string | null };
 type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null; error?: boolean; eventKind?: string };
+
+export function mergeRitaTranscript(current: Msg[], incoming: Msg[]) {
+  return [...new Map([...current, ...incoming].map(message => [message.id, message])).values()]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
 
 const EVENT_LABEL: Record<string, string> = {
   initial_reply_accepted: 'הגיב להזמנה',
@@ -80,26 +86,44 @@ export function invitationStatus(j?: Journey): string | null {
 const when = (iso: string) => new Date(iso).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function useSessions() {
-  return useQuery({
-    queryKey: ['rita-live-sessions'],
-    refetchInterval: 4000,
+  const gate = useSuperAdminGate();
+  const sessionsQuery = useQuery({
+    queryKey: ['rita-live-sessions', gate.uid],
+    enabled: gate.enabled,
+    staleTime: 5000,
+    refetchInterval: 15000,
     refetchIntervalInBackground: false,
     queryFn: async () => {
       const { data, error } = await supabase.from('rita_live_sessions').select('id,user_id,visitor_token_hash,mode,last_message,last_role,last_message_at,channel').order('last_message_at', { ascending: false }).limit(200);
       if (error) throw error;
-      const sessions = (data ?? []) as Session[];
-      const ids = [...new Set(sessions.map(s => s.user_id).filter(Boolean))] as string[];
-      const waIds = [...new Set(sessions.filter(s => s.channel === 'whatsapp' && s.user_id).map(s => s.user_id!))];
-      const [{ data: profiles }, { data: journeys }] = await Promise.all([
-        ids.length ? supabase.from('profiles').select('id,full_name,avatar_url').in('id', ids) : Promise.resolve({ data: [] }),
-        waIds.length ? supabase.from('broker_outreach_journeys').select('broker_id,stage,voice_status,call_status,opted_out_at,first_otp_login_at,last_error,updated_at').in('broker_id', waIds) : Promise.resolve({ data: [] }),
-      ]);
-      // One card per person: signed-in users by account, anonymous visitors by their browser token.
-      const groups = new Map<string, Session[]>();
-      for (const s of sessions) { const k = s.channel === 'whatsapp' ? `w:${s.id}` : s.user_id ? `u:${s.user_id}` : s.visitor_token_hash ? `v:${s.visitor_token_hash}` : `s:${s.id}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
-      return { sessions: [...groups.values()].map(g => ({ ...g[0]!, sessionIds: g.map(x => x.id) })), profiles: new Map(((profiles ?? []) as Profile[]).map(p => [p.id, p])), journeys: new Map(((journeys ?? []) as Journey[]).map(j => [j.broker_id, j])) };
+      return (data ?? []) as Session[];
     },
   });
+  const sessions = sessionsQuery.data ?? [];
+  const ids = [...new Set(sessions.map(s => s.user_id).filter(Boolean))].sort() as string[];
+  const waIds = [...new Set(sessions.filter(s => s.channel === 'whatsapp' && s.user_id).map(s => s.user_id!))].sort();
+  const metadata = useQuery({
+    queryKey: ['rita-live-session-meta', gate.uid, ids, waIds],
+    enabled: gate.enabled && ids.length > 0,
+    staleTime: 30000,
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false,
+    queryFn: async () => {
+      const [{ data: profiles, error: profileError }, { data: journeys, error: journeyError }] = await Promise.all([
+        supabase.from('profiles').select('id,full_name,avatar_url').in('id', ids),
+        waIds.length ? supabase.from('broker_outreach_journeys').select('broker_id,stage,voice_status,call_status,opted_out_at,first_otp_login_at,last_error,updated_at').in('broker_id', waIds) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (profileError || journeyError) throw profileError ?? journeyError;
+      return { profiles: new Map(((profiles ?? []) as Profile[]).map(p => [p.id, p])), journeys: new Map(((journeys ?? []) as Journey[]).map(j => [j.broker_id, j])) };
+    },
+  });
+  // The session cards render immediately; names and invitation states arrive independently.
+  const groups = new Map<string, Session[]>();
+  for (const s of sessions) { const k = s.channel === 'whatsapp' ? `w:${s.id}` : s.user_id ? `u:${s.user_id}` : s.visitor_token_hash ? `v:${s.visitor_token_hash}` : `s:${s.id}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
+  return { ...sessionsQuery, data: sessionsQuery.data ? {
+    sessions: [...groups.values()].map(g => ({ ...g[0]!, sessionIds: g.map(x => x.id) })),
+    profiles: metadata.data?.profiles ?? new Map<string, Profile>(), journeys: metadata.data?.journeys ?? new Map<string, Journey>(),
+  } : undefined };
 }
 
 function Identity({ profile, guest, size = 'h-11 w-11' }: { profile?: Profile; guest: boolean; size?: string }) {
@@ -110,38 +134,43 @@ function Identity({ profile, guest, size = 'h-11 w-11' }: { profile?: Profile; g
 function Transcript({ session, profile, journey, status, onClose }: { session: Card; profile?: Profile; journey?: Journey; status?: string | null; onClose: () => void }) {
   const wa = session.channel === 'whatsapp';
   const qc = useQueryClient();
+  const gate = useSuperAdminGate();
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
   const guest = !session.user_id;
   const name = guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום';
+  const messageKey = ['rita-live-messages', gate.uid, session.id, [...session.sessionIds].sort()] as const;
   const msgs = useQuery({
-    queryKey: ['rita-live-messages', session.id, session.sessionIds.length],
-    refetchInterval: 2500,
+    queryKey: messageKey,
+    enabled: gate.enabled,
+    refetchInterval: 4000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
-      const [{ data, error }, ev] = await Promise.all([
-        supabase.from('rita_live_messages').select('id,role,content,created_at,channel').in('session_id', session.sessionIds).order('created_at', { ascending: false }).limit(1000),
-        wa && session.user_id ? supabase.from('broker_outreach_events').select('id,kind,detail,created_at').eq('broker_id', session.user_id).order('created_at', { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
-      ]);
-      if (error) throw error;
-      if ('error' in ev && ev.error) throw ev.error;
+      const cached = qc.getQueryData<Msg[]>(messageKey) ?? [];
+      const latestMessageAt = cached.filter(message => message.role !== 'event').at(-1)?.created_at;
+      const latestEventAt = cached.filter(message => message.role === 'event').at(-1)?.created_at;
+      let messagesQuery = supabase.from('rita_live_messages').select('id,role,content,created_at,channel').in('session_id', session.sessionIds).order('created_at', { ascending: !!latestMessageAt }).limit(1000);
+      if (latestMessageAt) messagesQuery = messagesQuery.gt('created_at', latestMessageAt);
+      let eventsQuery = wa && session.user_id ? supabase.from('broker_outreach_events').select('id,kind,detail,created_at').eq('broker_id', session.user_id).order('created_at', { ascending: !!latestEventAt }).limit(200) : null;
+      if (eventsQuery && latestEventAt) eventsQuery = eventsQuery.gt('created_at', latestEventAt);
+      const [{ data, error }, ev] = await Promise.all([messagesQuery, eventsQuery ?? Promise.resolve({ data: [], error: null })]);
+      if (error || ev.error) throw error ?? ev.error;
       const events = ((ev.data ?? []) as { id: string; kind: string; detail: { reason?: unknown } | null; created_at: string }[]).filter(e => EVENT_LABEL[e.kind]).map(e => {
         const reason = typeof e.detail?.reason === 'string' ? readableEventReason(e.detail.reason) : '';
         return { id: e.id, role: 'event' as const, content: `${EVENT_LABEL[e.kind]!}${reason ? `: ${reason}` : ''}`, created_at: e.created_at, error: ERROR_EVENTS.has(e.kind), eventKind: e.kind };
       });
-      return [...((data ?? []) as Msg[]), ...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      return mergeRitaTranscript(cached, [...((data ?? []) as Msg[]), ...events]);
     },
   });
-  const live = useQuery({ queryKey: ['rita-live-mode', session.id], refetchInterval: 3000, initialData: session.mode,
-    queryFn: async () => ((await supabase.from('rita_live_sessions').select('mode').eq('id', session.id).single()).data?.mode ?? session.mode) as 'ai' | 'human' });
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.data?.length]);
   const call = async (body: Record<string, unknown>) => {
     const { data, error } = await supabase.functions.invoke('rita-live', { body: { session_id: session.id, ...body } });
     if (error || data?.error) throw new Error('הפעולה נכשלה');
   };
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['rita-live-messages', session.id] }); void qc.invalidateQueries({ queryKey: ['rita-live-mode', session.id] }); void qc.invalidateQueries({ queryKey: ['rita-live-sessions'] }); };
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['rita-live-messages', gate.uid, session.id] }); void qc.invalidateQueries({ queryKey: ['rita-live-sessions', gate.uid] }); void qc.invalidateQueries({ queryKey: ['rita-live-session-meta', gate.uid] }); };
   const reply = useMutation({ mutationFn: () => call({ action: 'admin_reply', content: text.trim() }), onSuccess: () => { setText(''); refresh(); }, onError: (e: Error) => toast.error(e.message) });
   const mode = useMutation({ mutationFn: (m: 'ai' | 'human') => call({ action: 'set_mode', mode: m }), onSuccess: (_, m) => { toast.success(m === 'human' ? 'השתלטת על השיחה. ריטה לא תענה עד שתחזיר לה.' : 'השיחה הוחזרה לריטה'); refresh(); }, onError: (e: Error) => toast.error(e.message) });
-  const human = live.data === 'human';
+  const human = session.mode === 'human';
   const resume = useMutation({
     mutationFn: () => {
       if(!session.user_id)throw new Error('לא נמצא חשבון לשיחה');

@@ -1,7 +1,9 @@
 import type { Database } from '@/integrations/supabase/types';
 import { getRitaRuntime, type RitaAdmin } from './ritaVoiceSecurity.server';
 import { processVerifiedRitaPostCall } from './ritaVoiceWebhook.server';
-import { sendBrokerPostCall } from './brokerOutreach.server';
+import { sendBrokerPostCall, continueBrokerLoginSequence, sendBrokerVoice, updateBrokerLoginRecovery } from './brokerOutreach.server';
+import { readBrokerLinkPermission } from './brokerLinkPermission.server';
+import { scopeBrokerRun } from './brokerJourneyRun';
 import { orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { normalizeRitaGender } from './ritaVoice';
 import { verifiedBrokerReminderTemplate, type BrokerReminderMetaTemplate } from './brokerReminderTemplates';
@@ -91,17 +93,61 @@ async function sendNonresponseReminder(admin: RitaAdmin, job: Job) {
   if (logError) console.error('[rita-transcript] reminder', logError.message);
 }
 
+async function recoverLoginSequence(admin: RitaAdmin, job: Job) {
+  const { data: journey, error } = await admin.from('broker_outreach_journeys').select('*').eq('broker_id', job.workspace_owner_id).single();
+  if (error) throw error;
+  if (!journey.enabled || journey.opted_out_at || journey.created_by !== job.sender_owner_id || journey.outreach_message_id !== job.source_message_id) {
+    await saveJob(admin, job, { status: 'cancelled', last_error: 'Invitation checkpoint changed' });
+    return;
+  }
+  const permission = await readBrokerLinkPermission(admin, journey.broker_id, journey.run_started_at);
+  if (!permission.allowed) {
+    await saveJob(admin, job, { status: 'cancelled', last_error: 'Valid separate link permission is required' });
+    return;
+  }
+  const messageId = String((permission.decision?.detail as Record<string, unknown>)['inbound_message_id'] ?? '');
+  if (!messageId) throw new Error('Missing stored permission message');
+  const { data: existingLink, error: linkError } = await scopeBrokerRun(admin.from('broker_outreach_events').select('id').eq('broker_id', journey.broker_id).eq('kind', 'login_link_accepted'), journey.run_started_at).limit(1).maybeSingle();
+  if (linkError) throw linkError;
+  const voiceComplete = ['accepted', 'sent', 'delivered', 'read'].includes(journey.voice_status);
+  if (voiceComplete && existingLink) {
+    await saveJob(admin, job, { status: 'accepted', last_error: null });
+    return;
+  }
+  let result: { status?: string; error?: string };
+  if (journey.outreach_channel === 'email') {
+    result = await sendBrokerVoice(admin, journey.broker_id);
+    await updateBrokerLoginRecovery(admin, journey, result);
+  } else {
+    if (journey.outreach_channel !== 'whatsapp') throw new Error('Unsupported invitation channel');
+    const { data: contact, error: contactError } = await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', journey.broker_id).eq('workspace_owner_id', journey.broker_id).single();
+    if (contactError) throw contactError;
+    if (!contact.whatsapp_phone || contact.whatsapp_phone !== job.phone) {
+      await saveJob(admin, job, { status: 'cancelled', last_error: 'Saved recipient phone changed' });
+      return;
+    }
+    result = await continueBrokerLoginSequence(admin, journey, { phone: contact.whatsapp_phone, messageId, resumed: true, voiceOnly: !!existingLink && !voiceComplete });
+  }
+  if (result.status === 'accepted' || result.status === 'link_resumed' || result.status === 'needs_review') return;
+  throw new Error(result.error ?? `Invitation recovery incomplete (${result.status ?? 'unknown'})`);
+}
+
 export async function runBrokerOutreachRecovery(admin: RitaAdmin) {
   const { data: jobs, error } = await admin.rpc('claim_broker_outreach_recovery_jobs', { _limit: 2 });
   if (error) throw error;
   for (const job of jobs ?? []) {
     try {
       if (job.kind === 'post_call') await recoverPostCall(admin, job);
+      else if (job.kind === 'login_sequence') await recoverLoginSequence(admin, job);
       else await sendNonresponseReminder(admin, job);
     } catch (error) {
       const reason = error instanceof Error ? error.message : JSON.stringify(error);
       console.error('[broker-outreach-recovery]', job.kind, job.job_key, reason);
-      await saveJob(admin, job, { status: error instanceof TemplateApprovalRequired ? 'blocked_template' : job.kind === 'post_call' && job.attempts < 10 && !/outreach_send_uncertain|requires review/.test(reason) ? 'pending' : 'needs_review', due_at: new Date(Date.now() + 120_000).toISOString(), last_error: reason.slice(0, 1000) });
+      const retryable = job.kind === 'post_call'
+        ? job.attempts < 10 && !/outreach_send_uncertain|requires review/.test(reason)
+        : job.kind === 'login_sequence' && job.attempts < 6 && !/outreach_send_uncertain|מזהה הודעה|עדיין בבדיקה|חלון התגובה/.test(reason);
+      const delay = job.kind === 'login_sequence' ? Math.min(30 * 60_000, 60_000 * 2 ** Math.max(0, job.attempts - 1)) : 120_000;
+      await saveJob(admin, job, { status: error instanceof TemplateApprovalRequired ? 'blocked_template' : retryable ? 'pending' : 'needs_review', due_at: new Date(Date.now() + delay).toISOString(), last_error: reason.slice(0, 1000) });
     }
   }
   return { processed: jobs?.length ?? 0 };
