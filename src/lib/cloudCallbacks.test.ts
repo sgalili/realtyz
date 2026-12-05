@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { saveGroupFetchCallback, savePostCallback } from '../../supabase/functions/_shared/cloudCallbacks';
+import { handleGroupFetchRequest, saveGroupFetchCallback, savePostCallback } from '../../supabase/functions/_shared/cloudCallbacks';
+import { reportJob, reportJobWithRetry } from '../../cloud-runner/callback.js';
 
 type Row = Record<string, any>;
 function fixture() {
@@ -40,7 +41,7 @@ function fixture() {
     },
     rpc: async (_: string, args: Row) => { outcomes.push(args); return { error: null }; },
   };
-  return { tables, admin, outcomes, failInsert: () => { failInsert = true; } };
+  return { tables, admin, outcomes, failInsert: () => { failInsert = true; }, recoverInsert: () => { failInsert = false; } };
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 it('persists incremental memberships from both Pages and personal profile before acknowledging final completion', async () => {
@@ -63,7 +64,11 @@ it('retains already-saved memberships and reports a later save failure', async (
   expect(response.status).toBe(500);
   expect(f.tables['fb_user_groups']).toHaveLength(1);
   expect(f.tables['fb_group_fetch_jobs']?.[0]?.['groups']).toHaveLength(1);
-  expect(f.tables['fb_group_fetch_jobs']?.[0]?.['status']).toBe('failed');
+  expect(f.tables['fb_group_fetch_jobs']?.[0]?.['status']).toBe('processing');
+  f.recoverInsert();
+  const retry = await saveGroupFetchCallback(f.admin, { job_id: 'scan', status: 'completed', groups: [{ group_id: '222', group_name: 'Two', is_member: true }] }, json);
+  expect(retry.status).toBe(200);
+  expect(f.tables['fb_user_groups']).toHaveLength(2);
 });
 it('persists completed cloud posts and never modifies or replays a legacy extension-pending post', async () => {
   const f = fixture();
@@ -80,4 +85,71 @@ it('ignores duplicate completion without double-recording an outcome', async () 
   await savePostCallback(f.admin, { job_id: 'post', status: 'completed' }, json);
   await savePostCallback(f.admin, { job_id: 'post', status: 'completed' }, json);
   expect(f.outcomes).toHaveLength(1);
+});
+
+const workerJob = { job_type: 'group_fetch', job_id: 'scan', report_url: 'https://callback.example/functions/v1/fb-session-vault' };
+const member = (id: string, page: string | null) => ({ group_id: id, group_name: `Group ${id}`, page_id: page, is_member: true });
+function callbackTransport(f: ReturnType<typeof fixture>, statuses: number[]) {
+  const request: typeof fetch = async (input, init) => {
+    const req = new Request(input, init);
+    expect(req.headers.get('Content-Type')).toBe('application/json');
+    expect(req.headers.has('Authorization')).toBe(false);
+    const response = await handleGroupFetchRequest(f.admin, req, await req.json(), json, r => r.headers.get('x-worker-secret') === 'test-worker-secret');
+    statuses.push(response.status);
+    return response;
+  };
+  return { secret: 'test-worker-secret', origin: 'https://callback.example', request, logger: () => {} };
+}
+it('reportJob reaches the actual vault HTTP boundary and persists incremental/final personal and all Page memberships', async () => {
+  const f = fixture();
+  const statuses: number[] = [];
+  const options = callbackTransport(f, statuses);
+  await reportJob(workerJob, { status: 'processing', groups: [member('111', null), member('111', '10')] }, options);
+  await reportJob(workerJob, { status: 'completed', groups: [member('111', null), member('111', '10'), member('222', '20'), member('333', '999')] }, options);
+  await reportJob(workerJob, { status: 'completed', groups: [member('222', '20')] }, options);
+  expect(statuses).toEqual([200, 200, 200]);
+  expect(f.tables['fb_user_groups']?.map(row => [row['group_id'], row['page_id'], row['workspace_owner_id']])).toEqual([['fb:111', null, 'ws'], ['fb:111', '10', 'ws'], ['fb:222', '20', 'ws']]);
+  expect(f.tables['fb_group_fetch_jobs']?.[0]).toMatchObject({ status: 'completed', error: null });
+  expect(f.tables['fb_group_fetch_jobs']?.[0]?.['groups']).toHaveLength(3);
+});
+it('reportJob excludes unrelated browser credentials that the vault rejects with HTTP 400', async () => {
+  const f = fixture();
+  const statuses: number[] = [];
+  await reportJob(workerJob, { status: 'completed', token: 'unrelated-test-metadata', groups: [{ ...member('111', null), cookies: 'not-a-group-field' }] }, callbackTransport(f, statuses));
+  expect(statuses).toEqual([200]);
+  expect(f.tables['fb_user_groups']).toHaveLength(1);
+});
+it('rejects invalid status, missing job ID, malformed groups and unauthorized callbacks before persistence', async () => {
+  const f = fixture();
+  const req = new Request(workerJob.report_url);
+  for (const [body, code] of [
+    [{ action: 'fetch_result', job_id: 'scan', status: 'done', groups: [] }, 'invalid_status'],
+    [{ action: 'fetch_result', status: 'completed', groups: [] }, 'missing_job_id'],
+    [{ action: 'fetch_result', job_id: 'scan', status: 'processing', groups: {} }, 'invalid_groups'],
+  ] as const) {
+    const response = await handleGroupFetchRequest(f.admin, req, body, json, () => true);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: code });
+  }
+  const denied = await handleGroupFetchRequest(f.admin, req, { action: 'fetch_result', job_id: 'scan', status: 'completed', groups: [member('111', null)] }, json, () => false);
+  expect(denied.status).toBe(401);
+  expect(f.tables['fb_user_groups']).toHaveLength(0);
+});
+it('retries a transient rejected batch without acknowledging lost groups or replaying the scan', async () => {
+  const f = fixture();
+  f.failInsert();
+  const statuses: number[] = [];
+  const pauses: number[] = [];
+  await reportJobWithRetry(workerJob, { status: 'processing', groups: [member('111', null)] }, callbackTransport(f, statuses), async ms => { pauses.push(ms); f.recoverInsert(); });
+  expect(statuses).toEqual([500, 200]);
+  expect(pauses).toEqual([1000]);
+  expect(f.tables['fb_user_groups']).toHaveLength(1);
+});
+it('persists recoverable final groups even when another Page scan fails', async () => {
+  const f = fixture();
+  const statuses: number[] = [];
+  await reportJob(workerJob, { status: 'failed', groups: [member('111', null), member('222', '20')], error: 'Page 10 unavailable' }, callbackTransport(f, statuses));
+  expect(statuses).toEqual([200]);
+  expect(f.tables['fb_user_groups']).toHaveLength(2);
+  expect(f.tables['fb_group_fetch_jobs']?.[0]?.['status']).toBe('failed');
 });

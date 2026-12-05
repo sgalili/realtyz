@@ -1,10 +1,20 @@
 import { fetchedGroupKey, mergeFetchedGroups, validJoinedGroup } from "./groupFetchResults.ts";
+import { acceptsFacebookConnectionRequest } from "./facebookConnectionPrivacy.ts";
+
+// Shared HTTP boundary used by fb-session-vault and runner integration tests.
+export async function handleGroupFetchRequest(admin: any, req: Request, body: any, json: (body: unknown, status?: number) => Response, authorized: (req: Request) => boolean) {
+  if (!authorized(req)) return json({ error: "unauthorized" }, 401);
+  if (!acceptsFacebookConnectionRequest(body)) return json({ error: "credentials_not_accepted" }, 400);
+  if (body.action !== "fetch_result") return json({ error: "unknown_action", expected_action: "fetch_result" }, 400);
+  return saveGroupFetchCallback(admin, body, json);
+}
 
 // Invoked only after authenticating the worker; durable results are acknowledged after saves.
 export async function saveGroupFetchCallback(admin: any, body: any, json: (body: unknown, status?: number) => Response) {
-    if (!["processing", "completed", "failed"].includes(body.status)) return json({ error: "invalid_status" }, 400);
+    if (!["processing", "completed", "failed"].includes(body.status)) return json({ error: "invalid_status", expected_statuses: ["processing", "completed", "failed"] }, 400);
     const jobId = String(body?.job_id ?? "");
     if (!jobId) return json({ error: "missing_job_id" }, 400);
+    if ((body.status !== "failed" || body.groups !== undefined) && !Array.isArray(body.groups)) return json({ error: "invalid_groups", expected: "array" }, 400);
     const ok = body?.status === "completed";
     const progress = body?.status === "processing";
     const { data: fetchJob, error: readError } = await admin.from("fb_group_fetch_jobs").select("workspace_owner_id,query,status,groups").eq("id", jobId).maybeSingle();
@@ -16,13 +26,14 @@ export async function saveGroupFetchCallback(admin: any, body: any, json: (body:
     // Membership scans report small batches while the browser continues. Only
     // successfully persisted rows join the job's partial result, so a later
     // browser/navigation failure never discards groups already available in UI.
-    if ((ok || progress) && fetchJob.query === "__members__") {
+    if (fetchJob.query === "__members__" && incomingGroups.length) {
       const { data: pageRows, error: pagesError } = await admin.from("messenger_page_bindings").select("page_id").eq("owner_id", fetchJob.workspace_owner_id);
       if (pagesError) return json({ error: "page_inventory_failed" }, 500);
       const allowedPageIds = new Set((pageRows ?? []).map((page: { page_id: string }) => String(page.page_id)));
       const failSave = async (message: string) => {
         const partial = mergeFetchedGroups(savedGroups, []);
-        await admin.from("fb_group_fetch_jobs").update({ status: "failed", groups: partial, error: `${message}${partial.length ? `; נשמרו ${partial.length} קבוצות` : ""}`, claim_expires_at: null }).eq("id", jobId);
+        // A rejected callback may retry its exact payload; don't close the job first.
+        await admin.from("fb_group_fetch_jobs").update({ groups: partial, error: `${message}${partial.length ? `; נשמרו ${partial.length} קבוצות` : ""}` }).eq("id", jobId).eq("status", "processing");
         return json({ error: "sync_failed" }, 500);
       };
       const alreadySaved = new Set(savedGroups.map(fetchedGroupKey));

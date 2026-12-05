@@ -30,3 +30,16 @@ test('transient post callback failures retry the same completion payload without
   assert.equal(new Set(payloads).size, 1);
   assert.deepEqual(delays, [1000, 2000]);
 });
+test('HTTP 400 logs the full status and body alongside its error code', async () => {
+  const logs = [];
+  const body = JSON.stringify({ error: 'invalid_status', expected_statuses: ['processing', 'completed', 'failed'] });
+  await assert.rejects(reportJob(job, { status: 'processing', groups: [] }, { secret: 'test-secret', origin: 'https://callback.example', logger: (...args) => logs.push(args), request: async () => new Response(body, { status: 400, statusText: 'Bad Request' }) }), /callback_http_400: 400 Bad Request.*invalid_status/);
+  assert.deepEqual(logs, [['callback_http_400', { status: 400, statusText: 'Bad Request', responseBody: body }]]);
+});
+test('diagnostics never echo the worker secret and a 400 is not retried', async () => {
+  const logs = [];
+  let requests = 0;
+  await assert.rejects(reportJobWithRetry(job, { status: 'processing', groups: [] }, { secret: 'test-secret', origin: 'https://callback.example', logger: (...args) => logs.push(args), request: async () => { requests++; return new Response('bad test-secret', { status: 400 }); } }, async () => assert.fail('400 must not retry')), /bad \[redacted\]/);
+  assert.equal(requests, 1);
+  assert.equal(JSON.stringify(logs).includes('test-secret'), false);
+});

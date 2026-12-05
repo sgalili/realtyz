@@ -1,12 +1,34 @@
 // Browser job callbacks share one module-level mapping, including incremental scans.
 export const CALLBACK_ACTIONS = Object.freeze({ group_fetch: 'fetch_result', group_join: 'join_result', inbox_sync: 'inbox_result', messenger_send: 'send_result', comments_sync: 'comments_result', comment_reply: 'send_result', fb_group_post: 'report' });
-export async function reportJob(job, result, { secret, origin, request = fetch }) {
+const GROUP_FIELDS = ['group_id', 'group_name', 'group_url', 'group_icon', 'member_count', 'posts_per_day', 'privacy', 'is_member', 'activity_text', 'page_id'];
+export function callbackPayload(job, result) {
+  if (!job.job_id) throw new Error('missing_job_id');
+  if (job.job_type === 'group_fetch') {
+    if (!['processing', 'completed', 'failed'].includes(result.status)) throw new Error('invalid_callback_status');
+    if (result.groups !== undefined && !Array.isArray(result.groups)) throw new Error('invalid_callback_groups');
+    // Never forward browser credentials or unrelated metadata to the connection API.
+    return {
+      action: 'fetch_result', job_id: job.job_id, status: result.status,
+      groups: (result.groups ?? []).map(group => Object.fromEntries(GROUP_FIELDS.filter(key => group?.[key] !== undefined).map(key => [key, group[key]]))),
+      ...(typeof result.error === 'string' ? { error: result.error } : {}),
+    };
+  }
+  return { ...result, action: CALLBACK_ACTIONS[job.job_type] ?? 'report', job_id: job.job_id, ...(job.dispatch_token ? { dispatch_token: job.dispatch_token } : {}) };
+}
+export async function reportJob(job, result, { secret, origin, request = fetch, logger = console.error }) {
   if (!job.report_url) throw new Error('missing_callback');
   const callback = new URL(job.report_url);
   if (!origin || callback.origin !== new URL(origin).origin || !['/functions/v1/fb-session-vault', '/functions/v1/fb-group-manager', '/functions/v1/cloud-group-poster', '/functions/v1/cloud-social-inbox'].includes(callback.pathname)) throw new Error('invalid_callback');
   if (!secret) throw new Error('missing_worker_secret');
-  const response = await request(callback.href, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-worker-secret': secret }, body: JSON.stringify({ ...result, action: CALLBACK_ACTIONS[job.job_type] ?? 'report', job_id: job.job_id, ...(job.dispatch_token ? { dispatch_token: job.dispatch_token } : {}) }), signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error(`callback_http_${response.status}`);
+  const response = await request(callback.href, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-worker-secret': secret }, body: JSON.stringify(callbackPayload(job, result)), signal: AbortSignal.timeout(15000) });
+  if (!response.ok) {
+    const rawBody = await response.text();
+    // Full response diagnostics, never the request, shared secret, or callback URL.
+    const responseBody = rawBody.split(secret).join('[redacted]');
+    const code = `callback_http_${response.status}`;
+    logger(code, { status: response.status, statusText: response.statusText, responseBody });
+    throw new Error(`${code}: ${response.status} ${response.statusText}; ${responseBody}`);
+  }
   const body = await response.json();
   if (body.error || body.success === false || body.ok === false) throw new Error('callback_not_persisted');
   return true;
@@ -16,7 +38,7 @@ export async function reportJobWithRetry(job, result, options, pause = ms => new
   for (let attempt = 0; attempt < 3; attempt++) {
     try { return await reportJob(job, result, options); }
     catch (error) {
-      if (attempt === 2 || /invalid_callback|missing_callback|missing_worker_secret|callback_http_4/.test(String(error?.message))) throw error;
+      if (attempt === 2 || /invalid_callback|missing_job_id|missing_callback|missing_worker_secret|callback_http_4/.test(String(error?.message))) throw error;
       await pause(1000 * 2 ** attempt);
     }
   }

@@ -14,7 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { encryptSession, decryptSession } from "../_shared/sessionCrypto.ts";
 import { acceptsFacebookConnectionRequest } from "../_shared/facebookConnectionPrivacy.ts";
-import { saveGroupFetchCallback } from "../_shared/cloudCallbacks.ts";
+import { handleGroupFetchRequest } from "../_shared/cloudCallbacks.ts";
 import { safeEqual } from "../_shared/authz.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -50,18 +50,14 @@ Deno.serve(async (req) => {
 
   let body: any = {};
   try { body = await req.json(); } catch { body = {}; }
-  if (!acceptsFacebookConnectionRequest(body)) {
-    return json({ error: "credentials_not_accepted", message: "ההתחברות מתבצעת רק באתר פייסבוק. אין לשלוח פרטי התחברות ל-TORAFF." }, 400);
-  }
   const action = String(body?.action ?? "status");
-
-  // ── Cloud runner callback: group-fetch results (worker secret, no user JWT).
+  // Worker results use their own authenticated, validated HTTP boundary.
   if (action === "fetch_result") {
     const workerSecret = Deno.env.get("CLOUD_WORKER_SHARED_SECRET") ?? "";
-    if (!workerSecret || !safeEqual(req.headers.get("x-worker-secret") ?? "", workerSecret)) {
-      return json({ error: "unauthorized" }, 401);
-    }
-    return saveGroupFetchCallback(admin, body, json);
+    return handleGroupFetchRequest(admin, req, body, json, (request) => !!workerSecret && safeEqual(request.headers.get("x-worker-secret") ?? "", workerSecret));
+  }
+  if (!acceptsFacebookConnectionRequest(body)) {
+    return json({ error: "credentials_not_accepted", message: "ההתחברות מתבצעת רק באתר פייסבוק. אין לשלוח פרטי התחברות ל-TORAFF." }, 400);
   }
 
   const authHeader = req.headers.get("Authorization") ?? "";

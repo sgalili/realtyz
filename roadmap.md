@@ -1701,3 +1701,9 @@ Recent AI routing:
 - [x] Confirm Ben Lagziel still has nine properties, reuse the exact account after OTP without an import prerequisite, and preserve reset/consent/uncertain-send safeguards.
 - [x] Pass 65 focused regressions and a clean preview build; signed-in mobile Import search found Ben by office, opened his profile and both channel confirmations, and cancelled without sending. Nothing published.
 - [ ] Live User Management click-through and actual invitation delivery/login remain unverified: subsequent browser initialization stalled on the existing platform-settings request; Ben has no separately saved invitation WhatsApp number, and no real sends were made.
+
+## December 5 — Facebook group callback contract
+- [x] Align runner payloads and the authenticated callback boundary; retain all authorized identities and retryable partial saves.
+- [x] Log complete non-2xx callback responses; 40 focused tests passed, including runner-to-handler HTTP 200, fixture group persistence, failed-final partial results and bounded retries.
+- [x] Deploy fb-session-vault and verify live reportJob processing/completed acceptance, malformed groups 400 and wrong-secret 401 without changing scan records; preview build OK. Earlier 400 body was unavailable and the reported failure was not reproduced.
+- [ ] External Railway rollout requires redeploying the complete cloud-runner directory; real Facebook scan/group persistence after that rollout remains unverified. No site publishing or legacy post replay.
