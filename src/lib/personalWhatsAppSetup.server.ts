@@ -1,8 +1,9 @@
+import { personalWaAccess, personalWaPartner, notifyPersonalWaTrial } from '../../supabase/functions/_shared/personalWaTrialRuntime';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 
 type Client = SupabaseClient<Database>;
-export type PersonalWaStage = 'unpaid' | 'payment_pending' | 'link' | 'connected';
+export type PersonalWaStage = 'trial_offer' | 'unpaid' | 'payment_pending' | 'link' | 'connected';
 const GREEN = 'https://api.green-api.com';
 const intl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
 
@@ -36,21 +37,25 @@ export async function personalWaPaid(admin: Client, userId: string, workspace: s
   return (data?.length ?? 0) > 0;
 }
 
-export function resolvePersonalWaStage(input: { paid: boolean; pendingPayment: boolean; connected: boolean }): PersonalWaStage {
-  if (!input.paid) return input.pendingPayment ? 'payment_pending' : 'unpaid';
+export function resolvePersonalWaStage(input: { paid: boolean; pendingPayment: boolean; connected: boolean; trialAvailable?: boolean; trialActive?: boolean }): PersonalWaStage {
+  if (!input.paid && !input.trialActive) return input.pendingPayment ? 'payment_pending' : input.trialAvailable ? 'trial_offer' : 'unpaid';
   return input.connected ? 'connected' : 'link';
 }
 
 export async function readPersonalWaSetup(admin: Client, userId: string, workspace: string) {
-  const [paid, settings, request] = await Promise.all([
+  const [paid, settings, request, trialRead] = await Promise.all([
     personalWaPaid(admin, userId, workspace),
     admin.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status,qr_phone,connection_type').eq('workspace_owner_id', workspace).maybeSingle(),
     admin.from('personal_whatsapp_requests').select('status,created_at,phone').eq('user_id', userId).eq('workspace_owner_id', workspace).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    admin.from('personal_whatsapp_trials').select('phone,expires_at,status,messages_used,instance_id').eq('user_id', userId).maybeSingle(),
   ]);
+  if (settings.error || request.error || trialRead.error) throw new Error('בדיקת החיבור נכשלה');
+  const trial = trialRead.data;
+  const trialActive = trial?.status === 'active' && Date.parse(trial.expires_at) > Date.now();
   const row = settings.data;
   const connected = !!row?.green_api_instance_id && row.qr_status === 'connected' && row.connection_type === 'qr_session' && row.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID'];
   const pendingPayment = request.data?.status === 'awaiting_payment' && Date.now() - Date.parse(request.data.created_at) < 3 * 3600_000;
-  return { stage: resolvePersonalWaStage({ paid, pendingPayment, connected }), phone: connected ? row?.qr_phone ?? null : null };
+  return { stage: resolvePersonalWaStage({ paid, pendingPayment, connected, trialActive, trialAvailable: !trial }), phone: connected ? row?.qr_phone ?? null : null, paid, trial: trial ? { expiresAt: trial.expires_at, active: trialActive && !paid, used: trial.messages_used, phone: trial.phone } : null };
 }
 
 /** Reuses the workspace's own instance, or quietly creates one through the Green API partner account. */
@@ -74,8 +79,24 @@ async function ensureInstance(admin: Client, workspace: string) {
 }
 
 export async function startPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string, method: 'code' | 'qr') {
-  if (!(await personalWaPaid(admin, userId, workspace))) throw new Error('נדרש תשלום מאושר לפני חיבור המספר');
-  const { instance, token } = await ensureInstance(admin, workspace);
+  const { data: accepted, error: trialError } = await admin.rpc('begin_personal_wa_trial', { _owner: userId, _phone: intl(phone) });
+  if (trialError) throw new Error('לא ניתן להתחיל ניסיון כרגע');
+  if (!accepted) throw new Error('החשבון או המספר כבר השתמשו בניסיון. נדרש מנוי של 59 ש״ח לחודש לפני החיבור');
+  const paid = await personalWaPaid(admin, userId, workspace);
+  if (!paid) {
+    const {data:locked,error}=await admin.rpc('claim_personal_wa_trial_provision',{_owner:userId});
+    if(error || !locked) throw new Error('provisioning_unavailable');
+  }
+  let connection: {instance:string;token:string};
+  try { connection = await ensureInstance(admin,workspace); }
+  catch(error) { if(!paid) await notifyPersonalWaTrial(admin,userId,name=>process.env[name]); throw error; }
+  finally { if(!paid) await admin.from('personal_whatsapp_trials').update({provision_lease_until:null}).eq('user_id',userId); }
+  const { instance, token } = connection;
+  if (!paid) {
+    const saved=await admin.from('personal_whatsapp_trials').update({instance_id:instance}).eq('user_id',userId).eq('status','active').gt('expires_at',new Date().toISOString()).select('user_id');
+    if(saved.error || !saved.data?.length) throw new Error('הניסיון הסתיים, יש להפעיל מנוי');
+  }
+  if (!(await personalWaAccess(admin,userId,instance))) throw new Error('יש להפעיל מנוי כדי לחבר וואטסאפ אישי');
   const { webhookUrl, webhookUrlToken, ...flags } = webhookSettings(instance, await webhookToken(instance));
   delete (flags as Record<string, unknown>)['instance'];
   await green(`waInstance${instance}/setSettings/${token}`, { body: { webhookUrl, webhookUrlToken, ...flags } }).catch(() => null);
@@ -93,7 +114,9 @@ export async function startPersonalWaLink(admin: Client, userId: string, workspa
 }
 
 export async function checkPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string) {
-  if (!(await personalWaPaid(admin, userId, workspace))) throw new Error('נדרש תשלום מאושר לפני חיבור המספר');
+  if (!(await personalWaAccess(admin, userId))) throw new Error('הניסיון הסתיים או שנדרש מנוי מאושר');
+  const {data:trial}=await admin.from('personal_whatsapp_trials').select('phone').eq('user_id',userId).eq('status','active').maybeSingle();
+  if (trial && trial.phone!==intl(phone)) throw new Error('יש לחבר רק את המספר שנרשם לניסיון');
   const { data } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token').eq('workspace_owner_id', workspace).maybeSingle();
   if (!data?.green_api_instance_id || !data.green_api_token) return { connected: false };
   const base = `waInstance${data.green_api_instance_id}`;

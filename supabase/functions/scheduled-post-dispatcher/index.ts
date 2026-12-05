@@ -1,3 +1,4 @@
+import { maintainPersonalWaTrials } from '../_shared/personalWaTrialRuntime.ts';
 // TORAFF — Scheduled Post Dispatcher (JIT lazy-generator for recurring campaigns)
 //
 // Called by pg_cron every minute. Finds `campaign_logs` rows that were inserted
@@ -249,6 +250,7 @@ Deno.serve(async (req) => {
   if (__caller instanceof Response) return __caller;
 
   const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
+  try { await maintainPersonalWaTrials(admin, name => Deno.env.get(name)); } catch { console.error('[personal-wa-trials] maintenance temporarily unavailable'); }
   // Share the existing tick: no additional timer, and blocked reminders never enter the processor.
   const {count:brokerRecoveryDue,error:brokerRecoveryError}=await admin.from('broker_outreach_recovery_jobs').select('job_key',{count:'exact',head:true}).in('status',['pending','processing']).lte('due_at',new Date().toISOString());
   if(brokerRecoveryError)console.error('[broker-recovery-tick]',brokerRecoveryError.message);

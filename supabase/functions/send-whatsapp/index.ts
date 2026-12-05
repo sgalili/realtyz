@@ -1,3 +1,4 @@
+import { personalWaAccess } from '../_shared/personalWaTrialRuntime.ts';
 /**
  * send-whatsapp
  * ─────────────
@@ -1011,6 +1012,9 @@ Deno.serve(async (req) => {
       !parsed.data.template_id && !parsed.data.file;
     const greenCreds = wantsPersonal ? await resolveGreenCreds(admin, routing.owner_id) : null;
     const usePersonal = !!greenCreds;
+    if (wantsPersonal && (!greenCreds || greenCreds.owner_id !== routing.owner_id || !(await personalWaAccess(admin, routing.owner_id, greenCreds.instance_id)))) {
+      return json({success:false,provider:'GREEN_API',error:'הניסיון הסתיים או שהחיבור האישי אינו פעיל. יש להפעיל מנוי של 59 ש״ח לחודש'},403);
+    }
 
     const provider = await resolveProvider(admin, userId, routingTenantId, true, parsed.data.official_phone_number_id);
 
@@ -1131,6 +1135,7 @@ Deno.serve(async (req) => {
 
     let result: StdResponse;
     if (usePersonal && greenCreds && outboundMessage) {
+      if (!(await personalWaAccess(admin,routing.owner_id,greenCreds.instance_id,true))) return json({success:false,provider:'GREEN_API',error:'מכסת 25 הודעות הניסיון הסתיימה. יש להפעיל מנוי של 59 ש״ח לחודש'},403);
       const sent = await sendGreenApiText(
         { instance_id: greenCreds.instance_id, token: greenCreds.token },
         phone,

@@ -2724,6 +2724,13 @@
       "when": 1796432480733,
       "tag": "0388_fix_external_repeat_claim_alias",
       "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1796435140358,
+      "tag": "0389_personal_whatsapp_three_day_trials",
+      "breakpoints": true
     }
   ]
 }

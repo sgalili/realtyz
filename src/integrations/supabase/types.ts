@@ -9554,6 +9554,61 @@ export type Database = {
           },
         ]
       }
+      personal_whatsapp_trials: {
+        Row: {
+          admin_notified_at: string | null
+          admin_notify_attempt_at: string | null
+          admin_notify_error: string | null
+          cleanup_error: string | null
+          cleanup_lease_until: string | null
+          expires_at: string
+          instance_id: string | null
+          messages_used: number
+          next_cleanup_at: string
+          phone: string
+          provision_lease_until: string | null
+          started_at: string
+          status: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_notified_at?: string | null
+          admin_notify_attempt_at?: string | null
+          admin_notify_error?: string | null
+          cleanup_error?: string | null
+          cleanup_lease_until?: string | null
+          expires_at?: string
+          instance_id?: string | null
+          messages_used?: number
+          next_cleanup_at?: string
+          phone: string
+          provision_lease_until?: string | null
+          started_at?: string
+          status?: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        Update: {
+          admin_notified_at?: string | null
+          admin_notify_attempt_at?: string | null
+          admin_notify_error?: string | null
+          cleanup_error?: string | null
+          cleanup_lease_until?: string | null
+          expires_at?: string
+          instance_id?: string | null
+          messages_used?: number
+          next_cleanup_at?: string
+          phone?: string
+          provision_lease_until?: string | null
+          started_at?: string
+          status?: string
+          user_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       plans: {
         Row: {
           contact_limit: number
@@ -12790,6 +12845,10 @@ export type Database = {
         Returns: Json
       }
       ban_user: { Args: { _reason: string; _user: string }; Returns: Json }
+      begin_personal_wa_trial: {
+        Args: { _owner: string; _phone: string }
+        Returns: boolean
+      }
       begin_social_draft: {
         Args: {
           _confirm?: boolean
@@ -13190,6 +13249,36 @@ export type Database = {
       }
       claim_payment_sms: { Args: { _order_id: string }; Returns: boolean }
       claim_personal_wa_job: { Args: { _instance: string }; Returns: Json }
+      claim_personal_wa_trial_cleanup: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          admin_notified_at: string | null
+          admin_notify_attempt_at: string | null
+          admin_notify_error: string | null
+          cleanup_error: string | null
+          cleanup_lease_until: string | null
+          expires_at: string
+          instance_id: string | null
+          messages_used: number
+          next_cleanup_at: string
+          phone: string
+          provision_lease_until: string | null
+          started_at: string
+          status: string
+          user_id: string
+          workspace_owner_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "personal_whatsapp_trials"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_personal_wa_trial_provision: {
+        Args: { _owner: string }
+        Returns: boolean
+      }
       claim_published_post_footer: {
         Args: { _publication_key: string; _workspace: string }
         Returns: number
@@ -14710,6 +14799,14 @@ export type Database = {
       pending_import_account_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
+      }
+      personal_wa_access: {
+        Args: { _consume?: boolean; _instance?: string; _owner: string }
+        Returns: boolean
+      }
+      personal_wa_subscription_active: {
+        Args: { _owner: string }
+        Returns: boolean
       }
       post_media_source_key: { Args: { _url: string }; Returns: string }
       prepare_account_self_deletion: {

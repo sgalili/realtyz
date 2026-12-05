@@ -1,3 +1,4 @@
+import { personalWaAccess } from '../../supabase/functions/_shared/personalWaTrialRuntime';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/integrations/supabase/types';
 import type { PersonalWaCampaignInput } from './personalWhatsAppCampaignPolicy';
@@ -11,11 +12,13 @@ export async function authorizePersonalWa(client: Client, userId: string, worksp
   if (error || accessError || !allowed || active !== workspace || workspace !== userId) throw new Error('קמפיין אישי זמין רק בחשבון שלך ובחיבור הוואטסאפ שלך');
 }
 export async function loadPersonalConnection(admin: Client, owner: string): Promise<PersonalGreenConnection> {
+  if (!(await personalWaAccess(admin,owner))) throw new Error('הניסיון הסתיים. יש להפעיל מנוי של 59 ש״ח לחודש');
   const { data, error } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token,qr_phone,qr_status,connection_type').eq('workspace_owner_id', owner).maybeSingle();
   if (error || data?.connection_type !== 'qr_session' || data.qr_status !== 'connected' || !data.green_api_instance_id || !data.green_api_token || !data.qr_phone) throw new Error('יש לחבר את הוואטסאפ האישי שלך תחת חיבורים');
   if (data.green_api_instance_id === process.env['GREEN_SCANNER_INSTANCE_ID']) throw new Error('מספר הסריקה אינו זמין לקמפיינים אישיים');
   const { count, error: duplicateError } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id).neq('workspace_owner_id', owner);
   if (duplicateError || count) throw new Error('החיבור האישי אינו ייחודי לחשבון שלך');
+  if (!(await personalWaAccess(admin,owner,data.green_api_instance_id))) throw new Error('החיבור אינו כלול בניסיון או במנוי שלך');
   return { instance: data.green_api_instance_id, token: data.green_api_token, phone: data.qr_phone };
 }
 export async function readPersonalQueue(client: Client, workspace: string) {
