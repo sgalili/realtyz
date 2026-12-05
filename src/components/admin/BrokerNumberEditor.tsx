@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { brokerStatusErrorDelay } from '@/lib/brokerStatusPolling';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Search, Save } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,7 +28,7 @@ export function BrokerNumberEditor({ brokerId, name, phone, kind, discoveryBusy 
   const label = kind === 'phone' ? 'טלפון' : 'וואטסאפ';
   const status = useQuery({ queryKey: ['broker-whatsapp-job', brokerId], enabled: open && tracking, retry: false,
     queryFn: () => call('broker-whatsapp-worker', { action: 'status', broker_id: brokerId }),
-    refetchInterval: query => query.state.error || ['pending', 'running', 'retry'].includes(query.state.data?.job?.status ?? '') ? 4000 : false });
+    refetchInterval: query => query.state.error ? brokerStatusErrorDelay(query.state.fetchFailureCount) : ['pending', 'running', 'retry'].includes(query.state.data?.job?.status ?? '') ? 4000 : false });
   const job = status.data?.job;
   const discover = useMutation({ mutationFn: () => call('broker-whatsapp-worker', { action: 'enqueue', broker_id: brokerId }),
     onSuccess: data => { processed.current = null; qc.setQueryData<{ job?: Job | null; contact?: { whatsapp_phone: string } | null }>(['broker-whatsapp-job', brokerId], previous => ({ ...previous, ...data })); setTracking(true); },

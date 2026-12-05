@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { brokerStatusErrorDelay } from '@/lib/brokerStatusPolling';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -31,7 +32,7 @@ export function BrokerWhatsAppContact({ brokerId, name, phone, profilePhone, sta
   const currentBroker = useRef(brokerId);
   currentBroker.current = brokerId;
   const [sendOpen, setSendOpen] = useState(false);
-  const status = useQuery({ queryKey: ['broker-whatsapp-job', brokerId], retry: false, queryFn: () => invoke({ action: 'status', broker_id: brokerId }), refetchInterval: query => query.state.error || activeStates.includes(query.state.data?.job?.status ?? '') ? 4000 : false });
+  const status = useQuery({ queryKey: ['broker-whatsapp-job', brokerId], retry: false, queryFn: () => invoke({ action: 'status', broker_id: brokerId }), refetchInterval: query => query.state.error ? brokerStatusErrorDelay(query.state.fetchFailureCount) : activeStates.includes(query.state.data?.job?.status ?? '') ? 4000 : false });
   const job = status.data?.job;
   // Inquiry component owns polling; subscribing to the same key keeps the action locked through both queues.
   const scanner = useQuery<ScannerStatus>({ queryKey: ['broker-wa-scanner-job', brokerId], enabled: false, queryFn: () => scannerCall({ action: 'status', broker_id: brokerId }) });

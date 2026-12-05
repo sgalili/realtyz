@@ -70,7 +70,8 @@ Deno.serve(async req => {
       }).map(r=>({user_id:r.user_id,created_at:r.created_at,full_name:nameBy.get(r.user_id) ?? ''}));
       return json({brokers});
     }
-    if (userAction || input.action==='claim') {
+    // Read-only polls (status/batch_status/bulk_targets) never run recovery: per-card polling made it a hot write path.
+    if (['claim','enqueue','enqueue_missing','save_contact','start_batch','start_selected_batch','cancel_batch'].includes(input.action)) {
       const recovery = await recoverBrokerWhatsAppJobs(admin);
       if (!recovery.recovered) console.warn('[broker-whatsapp-recovery-deferred]', { action: input.action, attempts: recovery.attempts, transient: recovery.transient });
     }

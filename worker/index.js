@@ -1273,6 +1273,7 @@ async function startImportWorker() {
   };
   console.log("TORAFF import worker started");
   let idle = 0;
+  let connectionFailures = 0;
   try {
     while (!stopping) {
       if (providerSuspended) {
@@ -1283,6 +1284,7 @@ async function startImportWorker() {
       }
       try {
         const { job } = await api({ action: "claim" });
+        connectionFailures = 0;
         if (job) {
           idle = 0;
           await runJob(job);
@@ -1291,8 +1293,10 @@ async function startImportWorker() {
           idle = Math.min(idle + 1, 6);
         }
       } catch (error) {
-        console.error(JSON.stringify({ event: "worker_connection_error", error: error.message }));
-        await delay(15e3);
+        const wait = Math.min(15e3 * 2 ** connectionFailures, 3e5);
+        connectionFailures = Math.min(connectionFailures + 1, 5);
+        console.error(JSON.stringify({ event: "worker_connection_error", error: error.message, retry_in_ms: wait }));
+        await delay(wait);
       }
     }
   } finally {
