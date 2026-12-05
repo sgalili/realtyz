@@ -1,5 +1,10 @@
 # Roadmap
 
+## Super Admin Facebook test card and all-page groups December 5
+- [ ] Restrict מצב בדיקה לחשבון וקבוצה אחת to authenticated Super Admins across every workspace and give the whole card a clear red border.
+- [ ] Trace cloud browser/worker group refresh across every saved Facebook Page; preserve workspace authorization and display all associated groups.
+- [ ] Run focused role/group regressions and browser verification; no publishing.
+
 ## Personal WhatsApp onboarding and immediate campaign access December 5
 - [ ] Trace every personal WhatsApp campaign entry into one interactive phone/trial-or-paid setup flow.
 - [ ] Reuse quiet Green API provisioning, pairing/verification status and Super Admin preparation alerts without exposing setup before entitlement.
