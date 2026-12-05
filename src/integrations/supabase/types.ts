@@ -12804,6 +12804,23 @@ export type Database = {
         Args: { _company: string; _id: string; _kind: string }
         Returns: undefined
       }
+      admin_broker_contact_enrichment: {
+        Args: { owner_ids: string[] }
+        Returns: {
+          apartments: number
+          approved_license: string
+          developer: Json
+          drafts: number
+          is_developer: boolean
+          no_match_licenses: string[]
+          office: Json
+          profile: Json
+          projects: number
+          user_id: string
+          verification: Json
+          whatsapp: Json
+        }[]
+      }
       admin_broker_onboarding_statuses: {
         Args: Record<PropertyKey, never>
         Returns: Json
