@@ -68,3 +68,8 @@ test('failure payload names stage and reason, never generic cloud_task_failed, a
 test('classifies unavailable groups', () => {
   assert.equal(classifyGroupPage({ url: job.group_url, text: "This content isn't available right now", hasLoginForm: false })?.code, 'group_unavailable');
 });
+import { COMPOSER_PATTERN, composerLabel } from './groupPost.js';
+test('composer labels match English and Hebrew variants', () => {
+  for (const raw of ['Write something...', 'write something', '  Write   something…', 'WRITE SOMETHING', 'כתבו משהו...', 'יצירת פוסט', "What's on your mind?"]) assert.ok(COMPOSER_PATTERN.test(composerLabel(raw)), raw);
+  for (const raw of ['Write somethings', 'Rewrite something', 'Post']) assert.ok(!COMPOSER_PATTERN.test(composerLabel(raw)), raw);
+});

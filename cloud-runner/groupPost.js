@@ -18,7 +18,9 @@ export function postFailure(error, fallbackStage = 'unexpected') {
   return { status: 'failed', stage, failure_code: code, error: `${POST_STAGES[stage] ?? stage} · ${code}: ${message}` };
 }
 
-export const COMPOSER_PATTERN = /^(כתוב|כתבי|כתבו|כתיבת|מה חדש|מה עובר|Write something|What's on your mind|Create a public post|Create post|יצירת פוסט|יצירת פוסט ציבורי)/i;
+export const COMPOSER_PATTERN = /^(כתוב|כתבי|כתבו|כתיבת|מה חדש|מה עובר|write something|what's on your mind|create a public post|create post|יצירת פוסט|יצירת פוסט ציבורי)(\s|\.|…|\?|$)/i;
+/** Normalizes a composer label: trims, collapses spaces, drops trailing ellipsis. */
+export const composerLabel = (raw) => String(raw || '').replace(/\s+/g, ' ').trim().replace(/(\.{2,}|…)$/, '').trim();
 export const POST_BUTTON_LABELS = ['פרסם', 'פרסום', 'פרסמו', 'פרסמי', 'Post'];
 export const PENDING_PATTERN = /(ממתין לאישור|ממתינה לאישור|יפורסם לאחר|נשלח לאישור|pending (admin )?approval|post is pending|submitted for (admin )?approval|admins? will review)/i;
 
@@ -40,9 +42,19 @@ const pageText = page => page.evaluate(() => String(document.body?.innerText || 
 async function markComposer(page, pattern) {
   return page.evaluate((source) => {
     const re = new RegExp(source, 'i');
-    for (const el of document.querySelectorAll('[role="main"] [role="button"], [role="feed"] [role="button"], [role="button"]')) {
-      const label = String(el.getAttribute('aria-label') || el.textContent || '').trim();
-      if (re.test(label) && el.getBoundingClientRect().height > 0) { el.setAttribute('data-toraff-composer', '1'); return true; }
+    const norm = (raw) => String(raw || '').replace(/\s+/g, ' ').trim().replace(/(\.{2,}|…)$/, '').trim();
+    const visible = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.width > 0; };
+    const matches = (el) => [el.getAttribute('aria-label'), el.getAttribute('aria-placeholder'), el.getAttribute('placeholder'), el.getAttribute('data-placeholder'), el.textContent]
+      .some((value) => { const label = norm(value); return label.length > 0 && label.length <= 80 && re.test(label); });
+    // Desktop/mobile group feeds: role=button openers, placeholder editors, or a bare span inside a clickable box.
+    const selectors = ['[role="main"] [role="button"]', '[role="feed"] [role="button"]', '[contenteditable="true"]', '[aria-placeholder]', 'textarea[placeholder]', '[data-placeholder]', '[role="button"]', '[role="main"] span', 'span'];
+    for (const sel of selectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (!visible(el) || !matches(el)) continue;
+        const target = el.closest('[role="button"],[contenteditable="true"],textarea,a,[tabindex]') || el;
+        target.setAttribute('data-toraff-composer', '1');
+        return true;
+      }
     }
     return false;
   }, pattern.source);
