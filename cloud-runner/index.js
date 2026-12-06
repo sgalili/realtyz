@@ -18,6 +18,10 @@ import { membershipOutcome, approvedAnswers } from './groupPolicy.js';
 import { collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
 import { reportJobWithRetry } from './callback.js';
 import { syncGoLoginSession } from './sessionSync.js';
+import { publishGroupPost, postFailure, PostStageError } from './groupPost.js';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.CLOUD_WORKER_SHARED_SECRET || "";
@@ -58,78 +62,76 @@ function parseCookies(raw, userAgent) {
     .filter((c) => c.name && c.value);
 }
 
+// Opens the browser for a post: the linked GoLogin cloud profile (same
+// fingerprint, proxy and live Facebook login the user sees) when the
+// dispatcher supplied it, otherwise a local headless Chromium with cookies.
+async function openPostBrowser(job) {
+  if (/^[a-f0-9]{24}$/i.test(String(job.gologin_profile_id || '')) && job.gologin_token) {
+    try {
+      const endpoint = new URL('https://cloudbrowser.gologin.com/connect');
+      endpoint.searchParams.set('token', job.gologin_token);
+      endpoint.searchParams.set('profile', job.gologin_profile_id);
+      const browser = await puppeteer.connect({ browserWSEndpoint: endpoint.href, protocolTimeout: 90_000 });
+      const page = await browser.newPage();
+      // Disconnect only our client; never close the user's cloud window.
+      return { mode: 'gologin', page, close: async () => { await page.close().catch(() => {}); browser.disconnect(); } };
+    } catch (error) {
+      console.error('[cloud-post] gologin connect failed, using local browser', { job_id: job.job_id, reason: error instanceof Error ? error.message.slice(0, 200) : 'connect' });
+    }
+  }
+  if (!job.session_cookies) throw new PostStageError('browser', 'missing_session', 'אין חיבור פייסבוק שמור לחשבון');
+  let browser;
+  try { browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox", "--disable-setuid-sandbox", "--lang=he-IL"] }); }
+  catch (error) { throw new PostStageError('browser', 'browser_launch_failed', error instanceof Error ? error.message : 'launch'); }
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 1000 });
+  if (job.user_agent) await page.setUserAgent(job.user_agent);
+  await page.setCookie(...parseCookies(job.session_cookies, job.user_agent));
+  return { mode: 'local', page, close: () => browser.close().catch(() => {}) };
+}
+
+async function downloadImages(urls) {
+  const dir = await mkdtemp(join(tmpdir(), 'toraff-post-'));
+  const files = [];
+  for (const [index, src] of urls.entries()) {
+    const response = await fetch(src, { redirect: 'follow', signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) throw new Error(`image_http_${response.status}`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > 10 * 1024 * 1024) throw new Error('image_too_large');
+    const type = response.headers.get('content-type') || '';
+    const file = join(dir, `image-${index}.${type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'}`);
+    await writeFile(file, bytes);
+    files.push(file);
+  }
+  return files;
+}
+
 async function publish(job) {
-  const browser = await puppeteer.launch({
-    headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--lang=he-IL"],
-  });
+  const session = await openPostBrowser(job);
+  const { page } = session;
   try {
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1280, height: 1000 });
-    if (job.user_agent) await page.setUserAgent(job.user_agent);
-    await page.setCookie(...parseCookies(job.session_cookies, job.user_agent));
-
-    const url = job.group_url;
-    if (!url) throw new Error("חסר קישור לקבוצה");
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    await sleep(4000);
-
-    if (page.url().includes("/login")) throw new Error("החיבור לפייסבוק פג – יש לשמור חיבור חדש בהגדרות");
-
-    // Open the composer.
-    const openers = [
-      'div[role="button"][aria-label*="כתוב"]',
-      'div[role="button"][aria-label*="Write"]',
-      'div[role="button"][aria-label*="Create"]',
-      'span:has-text("כתוב משהו")',
-    ];
-    let opened = false;
-    for (const sel of openers) {
-      const el = await page.$(sel).catch(() => null);
-      if (el) {
-        await el.click();
-        opened = true;
-        break;
-      }
-    }
-    if (!opened) throw new Error("לא נמצא תיבת כתיבת פוסט בקבוצה");
-    await sleep(3000);
-
-    const box = await page.waitForSelector('div[role="dialog"] div[contenteditable="true"]', { timeout: 25_000 });
-    await box.click();
-    for (const line of String(job.text || "").split("\n")) {
-      await page.keyboard.type(line, { delay: 8 });
-      await page.keyboard.down("Shift");
-      await page.keyboard.press("Enter");
-      await page.keyboard.up("Shift");
-    }
-    await sleep(1500);
-
-    const postBtn =
-      (await page.$('div[role="dialog"] div[aria-label="פרסם"][role="button"]')) ||
-      (await page.$('div[role="dialog"] div[aria-label="Post"][role="button"]'));
-    if (!postBtn) throw new Error("לא נמצא כפתור פרסום");
-    await postBtn.click();
-    await sleep(8000);
-
-    // Optional first comment on the fresh post.
-    if (job.first_comment) {
+    page.setDefaultTimeout(20_000);
+    const result = await publishGroupPost(page, job, { sleep, loadImages: downloadImages });
+    // Optional first comment on the fresh post (best effort, never fails the post).
+    if (job.first_comment && !result.pending_approval) {
       const commentBox = await page
-        .waitForSelector('div[aria-label*="תגובה"][contenteditable="true"], div[aria-label*="comment"][contenteditable="true"]', {
-          timeout: 15_000,
-        })
+        .waitForSelector('div[aria-label*="תגובה"][contenteditable="true"], div[aria-label*="comment"][contenteditable="true"]', { timeout: 15_000 })
         .catch(() => null);
       if (commentBox) {
         await commentBox.click();
-        await page.keyboard.type(String(job.first_comment), { delay: 8 });
+        await page.keyboard.sendCharacter(String(job.first_comment));
         await page.keyboard.press("Enter");
         await sleep(4000);
       }
     }
-
-    return { status: "completed", post_url: page.url() };
+    console.log('[cloud-post] completed', { job_id: job.job_id, mode: session.mode, pending_approval: result.pending_approval });
+    return { ...result, browser_mode: session.mode };
+  } catch (error) {
+    const failure = postFailure(error);
+    console.error('[cloud-post] failed', { job_id: job.job_id, mode: session.mode, stage: failure.stage, code: failure.failure_code, url: page.url().split('?')[0], error: failure.error });
+    return { ...failure, browser_mode: session.mode };
   } finally {
-    await browser.close().catch(() => {});
+    await session.close();
   }
 }
 
@@ -333,10 +335,13 @@ function schedule(job) {
     const run = SOCIAL_RUNNERS[job.job_type] || (job.job_type === 'group_join' ? joinGroup : job.job_type === 'group_fetch' ? fetchGroups : publish);
     try { await report(job, await run(job)); }
     catch (error) {
-      const message = error instanceof Error ? error.message.slice(0, 500) : 'cloud_task_failed';
-      await report(job, job.job_type === 'group_join'
-        ? { outcome: 'failed', error: 'cloud_join_failed' }
-        : { status: 'failed', error: job.job_type === 'group_fetch' ? message : 'cloud_task_failed' });
+      const message = error instanceof Error ? error.message.slice(0, 500) : 'runner_exception';
+      // Posts (and social jobs) report the real stage/reason, never a generic failure.
+      const failure = job.job_type === 'group_join' ? { outcome: 'failed', error: `cloud_join_failed: ${message}` }
+        : job.job_type === 'group_fetch' ? { status: 'failed', error: message }
+        : postFailure(error, 'browser');
+      console.error('[cloud-runner] job failed', { job_id: job.job_id, job_type: job.job_type || 'fb_group_post', error: failure.error });
+      await report(job, failure);
     }
     if(job.job_type === 'group_join') await sleep(120000);
   });
@@ -429,7 +434,7 @@ async function fetchGroups(job) {
 http
   .createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/capabilities') {
-      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({gologin_session_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:3,incremental_group_save:true,group_join:true,cloud_posts:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
+      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({gologin_session_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:3,incremental_group_save:true,group_join:true,cloud_posts:true,post_diagnostics:true,gologin_posting:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
       return;
     }
     if (req.method !== "POST") {
