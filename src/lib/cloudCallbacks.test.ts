@@ -95,6 +95,19 @@ it('persists a runner failure as failed rather than time-bank waiting or publica
   expect(f.outcomes).toEqual([{ _job: 'post', _ok: false, _error: 'cloud_task_failed' }]);
 });
 
+it('persists the runner stage and reason instead of a generic failure', async () => {
+  const f = fixture();
+  const error = 'פתיחת תיבת הכתיבה · not_group_member: החשבון המחובר אינו חבר בקבוצה';
+  await savePostCallback(f.admin, { job_id: 'post', status: 'failed', stage: 'composer', failure_code: 'not_group_member', error }, json);
+  expect(f.tables['campaign_activity_queue']?.[0]).toMatchObject({ status: 'failed', last_error: error });
+  expect(f.outcomes).toEqual([{ _job: 'post', _ok: false, _error: error }]);
+});
+it('marks a completed post that waits for group admin approval', async () => {
+  const f = fixture();
+  await savePostCallback(f.admin, { job_id: 'post', status: 'completed', pending_approval: true, post_url: 'https://www.facebook.com/groups/1' }, json);
+  expect(f.tables['campaign_activity_queue']?.[0]).toMatchObject({ status: 'completed', runner_note: 'ממתין לאישור מנהלי הקבוצה · https://www.facebook.com/groups/1' });
+});
+
 const workerJob = { job_type: 'group_fetch', job_id: 'scan', report_url: 'https://callback.example/functions/v1/fb-session-vault' };
 const member = (id: string, page: string | null) => ({ group_id: id, group_name: `Group ${id}`, page_id: page, is_member: true });
 function callbackTransport(f: ReturnType<typeof fixture>, statuses: number[]) {

@@ -17,6 +17,7 @@ import { decryptSession } from "../_shared/sessionCrypto.ts";
 import { anonymousSocialText, socialPrivacyIdentities } from '../_shared/socialIdentityPrivacy.ts';
 import { savePostCallback } from "../_shared/cloudCallbacks.ts";
 import { publishedPostText } from '../_shared/promotionalFooter.ts';
+import { goLoginToken } from '../_shared/gologin.ts';
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -97,21 +98,27 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
 
   const results: any[] = [];
-  const sessionCache = new Map<string, { cookies: string; user_agent: string | null } | null>();
+  const sessionCache = new Map<string, { cookies: string; user_agent: string | null; profile_id: string | null } | null>();
+  // Lazily resolved once per tick; travels only to the trusted worker, never to a browser.
+  let goLoginTokenValue: string | null | undefined;
+  const goLogin = async () => {
+    if (goLoginTokenValue === undefined) goLoginTokenValue = (await goLoginToken(admin).catch(() => ({ token: '' }))).token || null;
+    return goLoginTokenValue;
+  };
 
   async function sessionFor(ws: string) {
     if (sessionCache.has(ws)) return sessionCache.get(ws)!;
     const { data } = await admin
       .from("fb_cloud_sessions")
-      .select("cookies_encrypted, user_agent, status, expires_at")
+      .select("cookies_encrypted, user_agent, status, expires_at, remote_profile_id")
       .eq("workspace_owner_id", ws)
       .maybeSingle();
-    let out: { cookies: string; user_agent: string | null } | null = null;
+    let out: { cookies: string; user_agent: string | null; profile_id: string | null } | null = null;
     if (data?.cookies_encrypted && data.status === "active" && ENC_KEY) {
       const expired = data.expires_at ? new Date(data.expires_at).getTime() < Date.now() : false;
       if (!expired) {
         try {
-          out = { cookies: await decryptSession(data.cookies_encrypted, ENC_KEY), user_agent: data.user_agent ?? null };
+          out = { cookies: await decryptSession(data.cookies_encrypted, ENC_KEY), user_agent: data.user_agent ?? null, profile_id: data.remote_profile_id ?? null };
         } catch { out = null; }
       }
     }
@@ -177,6 +184,8 @@ Deno.serve(async (req) => {
       session_cookies: session.cookies,
       user_agent: session.user_agent,
       page_id: payload.page_id ?? null,
+      // Post inside the linked GoLogin profile (its proxy, fingerprint and live login).
+      ...(session.profile_id && await goLogin() ? { gologin_profile_id: session.profile_id, gologin_token: await goLogin() } : {}),
       report_url: `${SUPABASE_URL}/functions/v1/cloud-group-poster`,
     };
 

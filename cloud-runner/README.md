@@ -27,6 +27,8 @@ and I'll connect it to TORAFF. Nothing else is needed on your side.
 
 ## Notes
 
+- Group posts (`groupPost.js`): when the dispatcher sends the linked GoLogin profile, the post is written inside that cloud profile (its proxy, fingerprint and live Facebook login) and the runner only disconnects; without it a local headless Chromium uses the saved cookies. Every failure is reported as `stage · code: reason` (e.g. `session · facebook_sign_in_required`, `composer · not_group_member`, `submit · post_button_disabled`) and logged as `[cloud-post] failed`. `/capabilities` exposes `post_diagnostics: true` and `gologin_posting: true`. Redeploy the complete folder including `groupPost.js`.
+
 - GoLogin session sync: redeploy the complete folder including `sessionSync.js`. `/capabilities` must return `gologin_session_sync: true`. The worker-authenticated `/session-sync` endpoint verifies the server-linked profile over GoLogin CDP, returns cookies only to the vault, and disconnects without closing the user's cloud browser. No extra Railway GoLogin token is needed; the vault supplies it privately. Until this capability is deployed, explicit sync/scans stop the linked cloud window to flush GoLogin's saved cookies before reading them. Passive status polling never stops the window.
 
 - Set `CLOUD_CALLBACK_ORIGIN` to the Cloud function origin used by the dispatcher; callbacks reject all other origins.

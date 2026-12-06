@@ -89,10 +89,15 @@ export async function savePostCallback(admin: any, body: any, json: (body: unkno
   if (readError) return json({ error: "post_completion_read_failed" }, 500);
   if (!existing) return json({ success: true, ignored: true });
   const ok = body.status === "completed";
+  // Runner failures arrive as "stage · code: reason"; keep them readable in logs and the queue.
+  const failure = ok ? null : String(body.error ?? "פרסום נכשל").slice(0, 1000);
+  if (!ok) console.error("[cloud-post] runner failure", { job_id: jobId, stage: typeof body.stage === "string" ? body.stage : null, code: typeof body.failure_code === "string" ? body.failure_code : null, browser_mode: typeof body.browser_mode === "string" ? body.browser_mode : null, error: failure });
+  const postUrl = typeof body.post_url === "string" ? body.post_url : null;
+  const note = ok && body.pending_approval === true ? `ממתין לאישור מנהלי הקבוצה${postUrl ? ` · ${postUrl}` : ""}` : postUrl;
   // Record the idempotent attempt first: a later queue save failure can safely retry.
-  const { error: outcomeError } = await admin.rpc("fb_record_post_attempt_outcome", { _job: jobId, _ok: ok, _error: ok ? null : String(body.error ?? "failed") });
+  const { error: outcomeError } = await admin.rpc("fb_record_post_attempt_outcome", { _job: jobId, _ok: ok, _error: failure });
   if (outcomeError) return json({ error: "post_attempt_save_failed" }, 500);
-  const { data, error } = await admin.from("campaign_activity_queue").update({ status: ok ? "completed" : "failed", publication_status: ok ? "published" : "failed", completed_at: ok ? new Date().toISOString() : null, processed_at: new Date().toISOString(), last_error: ok ? null : String(body.error ?? "פרסום נכשל").slice(0, 1000), runner_note: typeof body.post_url === "string" ? body.post_url : null, claimed_by: null, claim_expires_at: null }).eq("id", jobId).eq("runner", "cloud").eq("activity_type", "fb_group_post").eq("status", "processing").select("id");
+  const { data, error } = await admin.from("campaign_activity_queue").update({ status: ok ? "completed" : "failed", publication_status: ok ? "published" : "failed", completed_at: ok ? new Date().toISOString() : null, processed_at: new Date().toISOString(), last_error: failure, runner_note: note, claimed_by: null, claim_expires_at: null }).eq("id", jobId).eq("runner", "cloud").eq("activity_type", "fb_group_post").eq("status", "processing").select("id");
   if (error) return json({ error: "post_completion_save_failed" }, 500);
   if (!data?.length) return json({ success: true, ignored: true });
   return json({ success: true });
