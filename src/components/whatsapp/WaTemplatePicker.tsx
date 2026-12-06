@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -9,6 +9,7 @@ import { templateParamDefault, propertyTemplateParam } from '@/lib/waTemplatePer
 import type { CampaignMessageProperty } from '@/lib/campaignMessageProperty';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { BrokerTemplateCreator } from './BrokerTemplateCreator';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export type WaTemplateSelection = {
   name: string;
@@ -29,7 +30,7 @@ type Props = {
   property?: CampaignMessageProperty | null;
 };
 
-const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invite|wallet|payment|receipt|dispute|lead_alert|notification)/i;
+const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /**
  * Picker for APPROVED Meta templates. Meta blocks free-form business-initiated
@@ -37,11 +38,12 @@ const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|i
  */
 export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
+  const [creatorOpen, setCreatorOpen] = useState(false);
   const { data: allTemplates, isLoading, error } = useMetaWaTemplates();
   const templates = useMemo(() => {
     if (!allTemplates) return allTemplates;
     const base = campaignOnly
-      ? allTemplates.filter((t) => (t.category ?? '').toUpperCase() === 'MARKETING' && !SYSTEM_TEMPLATE.test(t.name))
+      ? allTemplates.filter((t) => !SYSTEM_TEMPLATE.test(t.name))
       : allTemplates;
     return audience ? templatesForAudience(base, audience) : dedupeTemplates(base);
   }, [allTemplates, campaignOnly, audience]);
@@ -55,23 +57,16 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   // stale (older syncs did not count named {{first_name}} placeholders).
   const selectedKeys = useMemo(() => templateVariableKeys(selected?.body_text ?? ''), [selected]);
   const preview = selected ? rebrandTemplateText(renderTemplateBody(selected.body_text, value?.body_params ?? [])) : '';
-  useEffect(() => { onBodyChange?.(preview); }, [preview, onBodyChange]);
-  useEffect(() => { onChange(null); }, [ownerId]);
+  useEffect(() => { if (selected) onBodyChange?.(preview); }, [selected, preview, onBodyChange]);
+  useEffect(() => { onChange(null); onBodyChange?.(''); }, [ownerId]);
+  useEffect(() => { if (!campaignOnly && !value && templates?.[0]) { const row = templates[0]; onChange({ name: row.name, language: row.language, body_params: templateVariableKeys(row.body_text).map(templateParamDefault) }); } }, [campaignOnly, templates, value, onChange]);
+  useEffect(() => { if (templates && value && !selected) onChange(null); }, [templates, value, selected, onChange]);
   useEffect(() => {
     if (!value || !selected || property === undefined) return;
     const params = selectedKeys.map((key, index) => propertyTemplateParam(key, property) ?? value.body_params[index] ?? '');
     if (params.some((param, index) => param !== value.body_params[index])) onChange({ ...value, body_params: params });
   }, [property, selected, selectedKeys, value, onChange]);
 
-  // Auto-select the first approved template so the broker isn't blocked.
-  useEffect(() => {
-    if ((!value || !selected) && templates && templates.length > 0) {
-      const t = templates[0];
-      if (!t) return;
-      const keys = templateVariableKeys(t.body_text);
-      onChange({ name: t.name, language: t.language, body_params: keys.map(templateParamDefault) });
-    }
-  }, [templates, value, selected, onChange]);
 
 
   if (isLoading) {
@@ -82,17 +77,6 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     );
   }
 
-  if (error || !templates || templates.length === 0) {
-    return (
-      <Alert className="bg-muted border-border">
-        <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-        <AlertDescription className="text-foreground text-sm">
-          לא נמצאו תבניות מאושרות ב-Meta. שליחה יזומה תיפתח לאחר אישור תבנית.
-          {campaignOnly && <BrokerTemplateCreator />}
-        </AlertDescription>
-      </Alert>
-    );
-  }
 
   return (
     <div className="space-y-3">
@@ -100,22 +84,24 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         <Select dir="rtl"
           value={value ? `${value.name}|${value.language}` : undefined}
           onValueChange={(v) => {
+            if (v === '__create') { setCreatorOpen(true); return; }
             const [name, language] = v.split('|');
             if (!name || !language) return;
-            const t = templates.find((x) => x.name === name && x.language === language);
+            const t = templates?.find((x) => x.name === name && x.language === language);
             const keys = templateVariableKeys(t?.body_text ?? '');
             onChange({ name, language, body_params: keys.map(templateParamDefault) });
           }}
         >
           <SelectTrigger className={`bg-background border-border font-bold${campaignOnly ? ' text-[17px]' : ''}`}>
-            <SelectValue placeholder={campaignOnly ? 'תבנית וואטסאפ מאושרת לשליחה' : 'בחר תבנית'} />
+            <SelectValue placeholder={campaignOnly ? 'תבנית להודעה ראשונית' : 'בחר תבנית'} />
           </SelectTrigger>
           <SelectContent dir="rtl" className={campaignOnly ? '[&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold' : '[&_[role=option][data-state=checked]]:font-bold'}>
-            {templates.map((t) => (
+            {(templates ?? []).map((t) => (
               <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>
                 {waTemplateLabel(t.name)}
               </SelectItem>
             ))}
+            {campaignOnly && <SelectItem value="__create">+ הוסף תבנית</SelectItem>}
           </SelectContent>
         </Select>
       </div>
@@ -145,7 +131,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
           {preview}
         </div>
       )}
-      {campaignOnly && <BrokerTemplateCreator />}
+      {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
+      {campaignOnly && <Dialog open={creatorOpen} onOpenChange={setCreatorOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>תבנית חדשה לאישור Meta</DialogTitle></DialogHeader><BrokerTemplateCreator initiallyOpen /></DialogContent></Dialog>}
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { agorotToCredits } from './credits';
 
 export const whatsappActionsSchema = z.object({ call: z.boolean(), chat: z.boolean(), ivr: z.boolean(), topic: z.string().max(1000) });
 export type WhatsAppActions = z.infer<typeof whatsappActionsSchema>;
@@ -10,4 +11,12 @@ export type WaCampaignMedia = z.infer<typeof waMediaSchema>;
 export function campaignNameFromContent(content: string): string { return content.trim().split(/\r?\n/)[0]?.trim().slice(0, 100) ?? ''; }
 export function acceptsWaMedia(mime: string, size: number, story = false): boolean {
   return size > 0 && size <= WA_MEDIA_MAX_BYTES && WA_MEDIA_TYPES.some(type => type === mime) && (!story || mime.startsWith('image/') || mime === 'video/mp4' || mime === 'video/3gpp');
+}
+export function whatsappActionPrice(action: 'call' | 'chat' | 'ivr', prices: { action_key: string; price_agorot: number; unit_he: string }[]) {
+  const row = prices.find(price => price.action_key === (action === 'chat' ? 'rita_chat' : 'ai_call_minute'));
+  return row && Number.isFinite(row.price_agorot) ? { credits: agorotToCredits(row.price_agorot), unit: row.unit_he } : null;
+}
+
+export function canEnableWhatsAppAction(consent: boolean, price: { credits: number } | null, pricingFailed: boolean) {
+  return consent && !pricingFailed && price !== null && Number.isFinite(price.credits) && price.credits >= 0;
 }

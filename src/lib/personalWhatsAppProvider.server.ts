@@ -1,3 +1,6 @@
+export function personalGreenLinkedPhone(settings: Record<string, unknown>): string {
+  return String(settings['phone'] || settings['wid'] || '').split(/[:@]/)[0]?.replace(/\D/g, '') ?? '';
+}
 export type PersonalGreenConnection = { instance: string; token: string; phone: string };
 export class PersonalGreenError extends Error {
   constructor(public readonly reason: string) { super(reason === 'provider_permission_or_restriction' ? 'הספק סירב לפעולה (403). ייתכן שנדרשת הרשאת סטורי או שיש הגבלה בחיבור; התור נעצר לבדיקה.' : reason === 'provider_rate_limit' ? 'הספק ביקש להאט (429). התור נעצר להגנה על המספר האישי.' : reason === 'provider_backlog_stop' ? 'יש שליחות ממתינות אצל הספק. התור נעצר כדי למנוע שליחה מרוכזת.' : 'לא ניתן לשלוח בבטחה מהחיבור האישי. בדקו את החיבור והאזהרות בטלפון; אין ניסיון חוזר אוטומטי.'); }
@@ -21,7 +24,7 @@ export async function checkPersonalGreen(connection: PersonalGreenConnection, re
   const state = record(await personalGreenRequest(connection, 'getStateInstance', undefined, request));
   if (state['stateInstance'] !== 'authorized') throw new PersonalGreenError('whatsapp_not_authorized_or_warning');
   const settings = record(await personalGreenRequest(connection, 'getWaSettings', undefined, request));
-  const livePhone = String(settings['wid'] ?? settings['phone'] ?? '').replace(/\D/g, '');
+  const livePhone = personalGreenLinkedPhone(settings);
   if (!livePhone || livePhone !== connection.phone.replace(/\D/g, '')) throw new PersonalGreenError('linked_phone_changed');
   const queue = await personalGreenRequest(connection, 'showMessagesQueue', undefined, request);
   if (!Array.isArray(queue) || queue.length) throw new PersonalGreenError('provider_backlog_stop');

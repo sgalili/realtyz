@@ -19,9 +19,9 @@ const starters = [
   { title: 'חידוש קשר', body: 'שלום, רציתי לבדוק אם חיפוש הנכס שלך עדיין רלוונטי. אשמח לשמוע מה חשוב לך כיום ולהציע נכסים מתאימים. אם כבר נמצא נכס, אפשר לעדכן אותי כדי שאפסיק לשלוח הצעות.' },
   { title: 'לאחר ביקור', body: 'שלום, תודה על הביקור בנכס. אשמח לשמוע איך התרשמת ואם יש שאלות נוספות לגבי הנכס או העסקה. אפשר להשיב כאן ואחזור עם הפרטים, או נתאם המשך שיחה בזמן נוח.' },
 ];
-export function BrokerTemplateCreator() {
+export function BrokerTemplateCreator({ initiallyOpen = false }: { initiallyOpen?: boolean } = {}) {
   const workspace = useActiveWorkspaceOwnerId(); const { user } = useAuth(); const { isDemoMode } = useDemoMode();
-  const [open, setOpen] = useState(false); const [body, setBody] = useState(''); const [busy, setBusy] = useState(false); const [submitted, setSubmitted] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen); const [body, setBody] = useState(''); const [busy, setBusy] = useState(false); const [submitted, setSubmitted] = useState(false);
   const submit = useServerFn(submitBrokerWhatsAppTemplate); const client = useQueryClient();
   async function refreshApproval() {
     setBusy(true);
@@ -34,8 +34,8 @@ export function BrokerTemplateCreator() {
     finally { setBusy(false); }
   }
   if (!user || !workspace || workspace !== user.id || isDemoMode) return null;
-  return <div className="space-y-3 border-t border-border pt-3">
-    <Button type="button" variant="outline" className="w-full" aria-expanded={open} onClick={() => setOpen(value => !value)}><Plus className="h-4 w-4" />תבנית חדשה</Button>
+  return <div className="space-y-3">
+    {!initiallyOpen && <Button type="button" variant="outline" className="w-full" aria-expanded={open} onClick={() => setOpen(value => !value)}><Plus className="h-4 w-4" />תבנית חדשה</Button>}
     {submitted && <Button type="button" variant="outline" disabled={busy} onClick={() => void refreshApproval()}><RefreshCw className="h-4 w-4" />בדיקת אישור Meta</Button>}
     {open && <><Select onValueChange={value => { setBody(starters[Number(value)]?.body ?? ''); setSubmitted(false); }}><SelectTrigger><SelectValue placeholder="תבניות התחלה למתווכים" /></SelectTrigger><SelectContent dir="rtl">{starters.map((item, index) => <SelectItem key={item.title} value={String(index)}>{item.title}</SelectItem>)}</SelectContent></Select><Textarea aria-label="תוכן תבנית חדשה" value={body} onChange={event => { setBody(event.target.value); setSubmitted(false); }} maxLength={1024} className="min-h-40 text-base" /><p className="text-sm text-muted-foreground">התבנית תישלח לאישור Meta, שעשוי להימשך עד 24 שעות או יותר. אפשר לשלוח רק לאחר אישור.</p>{submitted ? <p role="status" className="text-success">הבקשה התקבלה ב-Meta. התבנית תופיע לבחירה לאחר אישורה.</p> : <Button type="button" variant="outline" disabled={busy || body.trim().length < 30} onClick={async () => { setBusy(true); try { await submit({ data: { workspace, body } }); setSubmitted(true); await client.invalidateQueries({queryKey:['meta-wa-templates',workspace]}); } catch (error) { toast.error(error instanceof Error ? error.message : 'שליחת הבקשה נכשלה'); } finally { setBusy(false); } }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}בקשת אישור מ-Meta</Button>}</>}
   </div>;

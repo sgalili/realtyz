@@ -57,15 +57,15 @@ export function DeliverySettings({
 
   return (
     <div className="space-y-3" dir="rtl">
-      <div className="relative flex items-center justify-between rounded-md border border-border bg-card pb-9 p-3">
+      <div className="relative flex items-center justify-between rounded-md border border-border bg-card px-3 py-2">
         <div className="flex items-center gap-2">
           <div>
             <Label className="flex items-center gap-1.5 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-foreground" />הגדרות שליחה</Label>
-            {!compact && <p className="text-xs text-muted-foreground">הגבלת קצב, והשהייה אקראית להגנה מסימון כספאם.</p>}
+
           </div>
         </div>
-        <Button variant="ghost" size="icon" className="absolute bottom-0 left-1 h-8 w-8" aria-label={expanded ? 'צמצום הגדרות שליחה' : 'הרחבת הגדרות שליחה'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
-        <Switch disabled={locked} checked={enabled} onCheckedChange={onEnabledChange} />
+        <div className="flex items-center gap-1"><Switch disabled={locked} checked={enabled} onCheckedChange={onEnabledChange} /><Button variant="ghost" size="icon" className="wa-settings-arrow h-8 w-8 border-0 bg-transparent" aria-label={expanded ? 'צמצום הגדרות שליחה' : 'הרחבת הגדרות שליחה'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
+        </div>
       </div>
 
       {expanded && (

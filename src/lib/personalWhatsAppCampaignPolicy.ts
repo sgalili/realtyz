@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { waMediaSchema } from './whatsappCampaignOptions';
+import { campaignNameFromContent, waMediaSchema } from './whatsappCampaignOptions';
 
 export const PERSONAL_WA_LIMITS = { batch: 10, daily: 20, statusDaily: 3, minGapSeconds: 120, maxGapSeconds: 300, campaignGapMinutes: 30 } as const;
 export const personalWaCampaignInput = z.object({
@@ -14,7 +14,7 @@ export const personalWaCampaignInput = z.object({
   if (new Set(value.targets.map(target => target.id)).size !== value.targets.length) context.addIssue({ code: 'custom', message: 'אין לבחור קבוצה פעמיים' });
   if (value.media && !value.media.path.startsWith(`${value.workspace}/`)) context.addIssue({ code: 'custom', message: 'הקובץ אינו שייך לחשבון שלך' });
   if (value.kind === 'status' && value.media && !value.media.mime.startsWith('image/') && !value.media.mime.startsWith('video/')) context.addIssue({ code: 'custom', message: 'סטורי תומך בתמונה או בווידאו בלבד' });
-});
+}).transform(value => ({ ...value, campaignName: campaignNameFromContent(value.message) }));
 export type PersonalWaCampaignInput = z.infer<typeof personalWaCampaignInput>;
 export function personalWaGap(random: number) {
   return PERSONAL_WA_LIMITS.minGapSeconds + Math.floor(Math.max(0, Math.min(0.999999, random)) * 181);

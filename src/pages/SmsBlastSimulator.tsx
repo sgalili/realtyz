@@ -1,4 +1,5 @@
 import { campaignNameFromContent, emptyWhatsAppActions } from '@/lib/whatsappCampaignOptions';
+import { WhatsAppOfficialHistory } from '@/components/campaigns/WhatsAppOfficialHistory';
 import { WhatsAppRitaActions } from '@/components/campaigns/WhatsAppRitaActions';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { CampaignMessagePropertyPicker } from '@/components/campaigns/CampaignMessagePropertyPicker';
@@ -1553,6 +1554,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       </div>
                     )}
                     <CampaignMessagePropertyPicker value={messageProperty} onChange={selectMessageProperty} />
+                    {dedicatedChannel === 'whatsapp' && <div className="mt-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly audience={templateAudience} property={messageProperty} /></div>}
                     {messageProperty && dedicatedChannel !== 'whatsapp' && <Button type="button" variant="outline" className="mt-3 w-full gap-2" disabled={generatingMessage} onClick={() => void generatePropertyMessage()}><Sparkles className="h-4 w-4" />{generatingMessage ? 'יוצר הודעה…' : 'צור הודעה לנכס שנבחר'}</Button>}
                     {totalRecipients > 0 && (listFileName || recipientSource) && (
                       <div className="mt-2 rounded-md border border-border/60 bg-muted/30 px-3 py-3 text-center" dir="rtl">
@@ -1583,7 +1585,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   {dedicatedChannel !== 'whatsapp' && <Input value={blastName} onChange={(event) => setBlastName(event.target.value)} placeholder="שם הקמפיין" maxLength={100} />}
                 </div>
 
-                {selectedChannels.includes('whatsapp') && (
+                {dedicatedChannel !== 'whatsapp' && selectedChannels.includes('whatsapp') && (
                   <div className="space-y-2">
                     <WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly audience={templateAudience} property={messageProperty} />
                   </div>
@@ -1800,7 +1802,6 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   </Card>
                 )}
 
-                {dedicatedChannel === 'whatsapp' && <WhatsAppRitaActions value={waActions} onChange={setWaActions} />}
                 <DeliverySettings defaultCollapsed={dedicatedChannel === 'whatsapp'} enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />
 
                 {((bar: React.ReactNode) => bar)(<div className="flex flex-col gap-3 rounded-md border border-primary/15 bg-card p-3" dir="rtl">
@@ -1819,17 +1820,17 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       <span className="font-bold tabular-nums text-foreground">{formatCampaignCredits(broadcastCost.totalCredits)}</span>
                     </div>
                   </div>
-                  <div className="mb-[6px] flex flex-col items-center gap-1.5 [&_button_svg]:scale-[1.3]">
+                  <div className="mb-[6px] w-full">
                     {(() => {
                       const hasConnectedSelected = selectedChannels.some((c) => connectedChannels[c]);
                       const trialBlocked = false;
                       const disabled = (dedicatedChannel === 'whatsapp' && (waActions.call || waActions.chat || waActions.ivr)) || !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          <Button size="lg" className={`h-auto whitespace-normal px-6 py-2.5 text-center text-base ${dedicatedChannel === 'whatsapp' ? 'personal-wa-source-button text-foreground hover:text-foreground' : 'bg-primary text-primary-foreground hover:bg-primary-glow'}`} onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          {dedicatedChannel === 'whatsapp' ? <div className="space-y-3"><WhatsAppOfficialHistory body={waTemplateBody} template={waTemplate} onRestore={setWaTemplate} /><WhatsAppRitaActions value={waActions} onChange={setWaActions}><Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button></WhatsAppRitaActions></div> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
-                          </Button>
+                          </Button>}
                           {trialBlocked && (
                             <p className="text-[11px] text-destructive">
                               ההפצה אינה זמינה כרגע בחשבון זה

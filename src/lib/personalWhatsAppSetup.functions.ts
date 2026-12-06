@@ -73,3 +73,17 @@ export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middlewar
     return { fullName, phone: normalized, avatarUrl: null, photoStatus: 'unavailable' as const };
   }
 });
+
+/** Public-facing official identity only; never returns credentials or personal account data. */
+export const getOfficialWaCampaignAvatar = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async () => {
+  const id = process.env['META_WA_PHONE_NUMBER_ID'];
+  const token = process.env['META_WA_ACCESS_TOKEN'];
+  if (!id || !token || !/^\d+$/.test(id)) return { avatarUrl: null };
+  try {
+    const response = await fetch(`https://graph.facebook.com/v25.0/${id}/whatsapp_business_profile?fields=profile_picture_url`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000) });
+    if (!response.ok) { console.error('[official-wa-avatar] profile read failed', response.status); return { avatarUrl: null }; }
+    const body = await response.json() as { data?: { profile_picture_url?: string }[] };
+    const url = body.data?.[0]?.profile_picture_url;
+    return { avatarUrl: url && /^https:\/\//i.test(url) ? url : null };
+  } catch { return { avatarUrl: null }; }
+});

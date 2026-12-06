@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveSms019Config, sendSms019 } from "../_shared/sms019.ts";
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
 import { checkOfficialMetaReadiness } from '../_shared/officialMetaReadiness.ts';
+import { approvedCampaignGenderTemplate } from '../_shared/waCampaignGender.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -151,15 +152,22 @@ function parseWaTemplate(raw: unknown): WaTemplateSpec | null {
 async function sendWhatsAppTemplate(
   intlPhone: string,
   template: WaTemplateSpec,
-  ctx: { full_name?: string | null; city?: string | null; booth?: string | null },
+  ctx: { full_name?: string | null; city?: string | null; booth?: string | null; gender?: string | null },
   routerCtx: { supabaseUrl: string; serviceRoleKey: string; userId: string | null },
   previewText: string,
 ): Promise<SendResult> {
   const params = template.body_params.map((v) => personalize(v, ctx));
   const templateAdmin = createClient(routerCtx.supabaseUrl, routerCtx.serviceRoleKey);
-  const { data: cachedTemplate } = await templateAdmin.from('wa_message_templates')
-    .select('body_text').eq('owner_user_id', routerCtx.userId).eq('name', template.name)
-    .eq('language', template.language).eq('status', 'APPROVED').maybeSingle();
+  const familyName = template.name.replace(/_(male|female)$/, '');
+  const { data: candidates, error: templateError } = await templateAdmin.from('wa_message_templates')
+    .select('name,language,status,body_text').eq('owner_user_id', routerCtx.userId)
+    .in('name', [template.name, `${familyName}_male`, `${familyName}_female`])
+    .eq('language', template.language).eq('status', 'APPROVED');
+  const original = candidates?.find((row: any) => row.name === template.name);
+  if (templateError || !original) return { ok: false, failure_reason: 'התבנית אינה מאושרת בחשבון הפעיל' };
+  const cachedTemplate = approvedCampaignGenderTemplate(original, candidates ?? [], ctx.gender);
+  if (!cachedTemplate) return { ok: false, failure_reason: 'נדרשת גרסת תבנית Meta מאושרת המתאימה למגדר השמור של הנמען' };
+
   const keys = [...new Set(Array.from(String(cachedTemplate?.body_text ?? '').matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g), m => m[1].trim()))];
   const components = params.length > 0
     ? [{ type: "body", parameters: params.map((text, i) => ({ type: "text", text, ...(keys[i] && !/^\d+$/.test(keys[i]) ? { parameter_name: keys[i] } : {}) })) }]
@@ -175,7 +183,7 @@ async function sendWhatsAppTemplate(
       body: JSON.stringify({
         phone_number: intlPhone,
         message: previewText || undefined,
-        template_id: template.name,
+        template_id: cachedTemplate.name,
         template_language: template.language,
         template_components: components,
         tenant_id: routerCtx.userId ?? undefined,
@@ -722,7 +730,9 @@ Deno.serve(async (req) => {
       const message = String(body.message ?? "TORAFF test send");
       const subject = String(body.subject ?? "TORAFF - בדיקת שיגור");
       // Personalize using sender's own profile if voter data not provided
+      const { data: savedProfile } = await admin.from("profiles").select("gender").eq("id", userData.user.id).maybeSingle();
       const ctx = {
+        gender: savedProfile?.gender ?? null,
         full_name: body?.preview_name ?? userData.user.user_metadata?.full_name ?? "",
         city: body?.preview_city ?? "",
         booth: body?.preview_booth ?? "",
@@ -845,16 +855,18 @@ Deno.serve(async (req) => {
     // Fetch voter context (city, booth) in one batch so we can personalize,
     // plus the WhatsApp opt-out flag so we never message an opted-out contact.
     const voterIds = Array.from(new Set(rows.map((r: any) => r.lead_id).filter(Boolean)));
-    const voterCtx = new Map<string, { city: string | null; booth: string | null; full_name: string | null }>();
+    const voterCtx = new Map<string, { city: string | null; booth: string | null; full_name: string | null; gender: string | null }>();
     const waOptedOut = new Set<string>();
     if (voterIds.length > 0) {
       const { data: voters } = await admin
         .from("leads")
-        .select("id, full_name, city, wa_opt_out")
+        .select("id, full_name, city, gender, wa_opt_out")
+        .eq("workspace_owner_id", ownerUserId)
         .in("id", voterIds);
       for (const v of voters ?? []) {
         voterCtx.set(v.id, {
           full_name: v.full_name ?? null,
+          gender: v.gender ?? null,
           city: v.city ?? null,
           booth: null,
         });
@@ -902,6 +914,7 @@ Deno.serve(async (req) => {
       const channel = String(row.channel);
       const ctx = voterCtx.get(row.lead_id) ?? {
         full_name: row.recipient_name ?? null,
+        gender: null,
         city: null,
         booth: null,
       };
@@ -935,7 +948,7 @@ Deno.serve(async (req) => {
             intl,
             campaignWaTemplate,
             ctx,
-            { supabaseUrl, serviceRoleKey: serviceKey, userId },
+            { supabaseUrl, serviceRoleKey: serviceKey, userId: ownerUserId },
             message,
           );
         }

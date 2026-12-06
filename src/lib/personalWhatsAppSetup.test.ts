@@ -18,3 +18,37 @@ describe('personal WhatsApp setup order', () => {
     expect(resolvePersonalWaStage({ paid: true, pendingPayment: false, connected: true })).toBe('connected');
   });
 });
+
+describe('saved-number connection readback', () => {
+  async function readFixture(activatedAt: string | null, connected = true) {
+    const { readPersonalWaSetup } = await import('./personalWhatsAppSetup.server');
+    const tables: Record<string, { data: unknown; error: null }> = {
+      grow_subscription_entitlements: { data: [], error: null },
+      profiles: { data: { phone: '0546811841' }, error: null },
+      workspace_whatsapp_settings: { data: { green_api_instance_id: '123456', connection_type: 'qr_session', qr_status: connected ? 'connected' : 'pending', qr_phone: '972546811841' }, error: null },
+      personal_whatsapp_requests: { data: null, error: null },
+      personal_whatsapp_trials: { data: { status: 'active', activated_at: activatedAt, expires_at: '2099-01-01T00:00:00Z', phone: '972546811841', instance_id: '123456', messages_used: 0 }, error: null },
+    };
+    const admin = { from: (table: string) => {
+      const result = Promise.resolve(tables[table] ?? { data: null, error: null });
+      const chain = { select: () => chain, eq: () => chain, neq: () => chain, gt: () => chain, order: () => chain, limit: () => chain, maybeSingle: () => result, then: result.then.bind(result) };
+      return chain;
+    } } as unknown as Parameters<typeof readPersonalWaSetup>[0];
+    return readPersonalWaSetup(admin, 'owner', 'owner');
+  }
+  it('does not unlock sending from an unactivated trial even when cached settings say connected', async () => {
+    const setup = await readFixture(null);
+    expect(setup.stage).toBe('link');
+    expect(setup.instanceId).toBeNull();
+  });
+  it('unlocks sending only after the exact trial instance and phone were activated', async () => {
+    const setup = await readFixture('2026-12-06T03:01:00Z');
+    expect(setup.stage).toBe('connected');
+    expect(setup.instanceId).toBe('123456');
+  });
+  it('retains the saved personal number while pairing is pending', async () => {
+    const setup = await readFixture(null, false);
+    expect(setup.phone).toBe('972546811841');
+    expect(setup.stage).toBe('link');
+  });
+});

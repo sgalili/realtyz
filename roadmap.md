@@ -1720,6 +1720,15 @@ Recent AI routing:
 - [x] Pass 65 focused regressions and a clean preview build; signed-in mobile Import search found Ben by office, opened his profile and both channel confirmations, and cancelled without sending. Nothing published.
 - [ ] Live User Management click-through and actual invitation delivery/login remain unverified: subsequent browser initialization stalled on the existing platform-settings request; Ben has no separately saved invitation WhatsApp number, and no real sends were made.
 
+## December 6 — WhatsApp campaign redesign
+- [x] Embed official/personal identities in tabs and gate personal controls until verified activation.
+- [x] Repair saved-phone code pairing without Rita request loops; preserve one-time 72-hour activation; fixture verifies code → authorized same-number readback without Rita messages.
+- [x] Unify template/recipient selection and compact settings; add shared consent-gated bottom actions and account-scoped official session drafts/history.
+- [x] Verify focused safeguards and signed-in mobile/desktop identity, template preview, consent and disconnected-state flows without sending or publishing.
+- [ ] Live personal pairing/contact/group lists require the missing Green API Partner configuration and the user linking their phone.
+- [ ] Real Rita campaign execution remains unavailable: the existing recipient-consent/call/audio dispatch workflows are not implemented; selected actions explicitly block sending.
+- [ ] Feminine Meta sends require approved matching-gender template variants; immutable masculine approved wording is never rewritten.
+
 ## December 5 — Facebook group callback contract
 - [x] Align runner payloads and the authenticated callback boundary; retain all authorized identities and retryable partial saves.
 - [x] Log complete non-2xx callback responses; 40 focused tests passed, including runner-to-handler HTTP 200, fixture group persistence, failed-final partial results and bounded retries.

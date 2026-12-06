@@ -43,7 +43,7 @@ export function dedupeTemplates(templates: MetaWaTemplate[]): MetaWaTemplate[] {
 export function templatesForAudience(templates: MetaWaTemplate[], audience: WaTemplateAudience): MetaWaTemplate[] {
   return dedupeTemplates(templates).filter((t) => {
     const entry = WA_TEMPLATE_CATALOG[t.name];
-    if (!entry) return t.name.startsWith('toraff_campaign_');
+    if (!entry) return true;
     return audience === 'admin' || entry.audiences.includes(audience);
   });
 }

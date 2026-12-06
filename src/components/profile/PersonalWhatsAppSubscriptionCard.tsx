@@ -59,7 +59,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
     {stage === 'connected' ? <div role="status" className="flex items-center gap-2 text-sm">
       <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
       <span>הוואטסאפ האישי מחובר{setup.data.phone ? <> · <span dir="ltr">{`0${setup.data.phone.slice(3, 5)}-${setup.data.phone.slice(5)}`}</span></> : null}</span>
-    </div> : stage === 'link' || (stage === 'trial_offer' && startTrial) ? <PersonalWhatsAppLinkStep paid={paid} initialPhone={trial?.phone ?? null} onConnected={onConnected} showIdentity={showIdentity} onRequirePayment={refresh} /> : stage === 'trial_offer' ? <>
+    </div> : stage === 'link' || (stage === 'trial_offer' && startTrial) ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} showIdentity={showIdentity} onRequirePayment={refresh} /> : stage === 'trial_offer' ? <>
       <Button className="min-h-11 h-auto w-full whitespace-normal py-3" onClick={() => setStartTrial(true)}><MessageCircle className="h-4 w-4 shrink-0" />התחל 3 ימי ניסיון חינם בוואטסאפ האישי</Button>
       <p className="text-sm text-muted-foreground">ניסיון חד-פעמי לחשבון ולמספר · עד 25 הודעות</p>
     </> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><MessageCircle className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
@@ -120,19 +120,19 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh }: { pen
   );
 }
 
-function PersonalWhatsAppLinkStep({ paid, initialPhone, onConnected, showIdentity, onRequirePayment }: { paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; showIdentity: boolean; onRequirePayment: () => void }) {
+function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onConnected, showIdentity, onRequirePayment }: { provisioningReady: boolean; paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; showIdentity: boolean; onRequirePayment: () => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const queryClient = useQueryClient();
   const begin = useServerFn(beginPersonalWaLink);
   const poll = useServerFn(pollPersonalWaLink);
-  const [phone, setPhone] = useState(initialPhone ? `0${initialPhone.slice(3)}` : '');
+  const phone = initialPhone?.startsWith('972') ? `0${initialPhone.slice(3)}` : initialPhone ?? '';
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ kind: 'code' | 'unavailable' | 'linked' | 'expired'; value: string } | null>(null);
   const starting = useRef(false);
   const connectedCallback = useRef(onConnected);
   useEffect(() => { connectedCallback.current = onConnected; }, [onConnected]);
   const resultKind = result?.kind;
-  const waiting = resultKind === 'code' || resultKind === 'linked';
+  const waiting = resultKind === 'code' || resultKind === 'linked' || resultKind === 'expired';
 
   // Poll the real instance and resume the intended campaign only after verified connection.
   useEffect(() => {
@@ -193,20 +193,20 @@ function PersonalWhatsAppLinkStep({ paid, initialPhone, onConnected, showIdentit
 
   return (
     <div className="space-y-3">
-      <PersonalWhatsAppIdentityCard phone={/^05\d{8}$/.test(phone) ? phone : null} />
-      {result?.kind === 'unavailable' ? (
+      {showIdentity && <PersonalWhatsAppIdentityCard phone={/^05\d{8}$/.test(phone) ? phone : null} />}
+      {!provisioningReady || result?.kind === 'unavailable' ? (
         <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
-          <p className="font-semibold text-foreground">ממשיכים עם ריטה בוואטסאפ</p>
-          <p className="text-sm leading-relaxed text-muted-foreground">פתחו שיחה רשמית עם ריטה עם בקשה מלאה מראש. ריטה תלווה אתכם בחיבור האישי ותסביר על קבוצות, סטורי, מצב אוטומטי ותקשורת שוטפת עם אנשי קשר.</p>
+          <p role="status" className="font-semibold text-foreground">החיבור בהכנה</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">הכנת החיבור ממתינה להגדרת השירות. הניסיון לא התחיל. אפשר לפנות לריטה לעזרה; קוד הקישור יתקבל כאן באפליקציה לאחר שהשירות יהיה מוכן.</p>
           <Button type="button" className="min-h-12 w-full bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><MessageCircle className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
-          <p className="text-xs leading-relaxed text-muted-foreground">לשימוש בטוח יותר, הימנעו מקמפיינים המוניים וקראו את מדריך הפעילות הבטוחה כדי להפחית סיכון להגבלה או חסימה.</p>
+          <Button variant="outline" size="sm" disabled={busy || !provisioningReady} onClick={() => void start('code')}>קבלת קוד</Button>
         </div>
       ) : result?.kind === 'expired' ? (
         <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3 text-sm">פג תוקף קוד החיבור. אפשר לקבל קוד חדש.</p><div className="grid gap-2"><Button disabled={busy} onClick={() => void start('code')}><KeyRound className="h-4 w-4" />קוד חדש</Button></div></div>
       ) : !result ? (
         <>
-          <div className="space-y-1.5"><Label htmlFor="pwa-number">מספר הוואטסאפ האישי</Label><Input id="pwa-number" dir="ltr" inputMode="tel" placeholder="05X-XXXXXXX" disabled={!paid && !!initialPhone} value={phone} onChange={e => setPhone(digits(e.target.value))} /></div>
-          <div className="grid gap-2">
+          {!/^05\d{8}$/.test(phone) && <p role="alert" className="text-sm text-destructive">יש לשמור מספר נייד בפרופיל שלך לפני החיבור.</p>}
+          <div className="flex gap-2">
             <Button className="min-h-11" disabled={busy || !/^05\d{8}$/.test(phone)} onClick={() => void start('code')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}קבלת קוד</Button>
             
           </div>
@@ -216,7 +216,7 @@ function PersonalWhatsAppLinkStep({ paid, initialPhone, onConnected, showIdentit
           {result.kind === 'code' && <><p className="text-sm">בוואטסאפ בטלפון: הגדרות ← מכשירים מקושרים ← קישור מכשיר ← קישור באמצעות מספר טלפון, והזינו את הקוד:</p><p dir="ltr" className="text-2xl font-bold tracking-normal">{result.value}</p></>}
 
           <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />מתחברים ברקע…</p>
-          <Button variant="ghost" size="sm" onClick={() => setResult(null)}>שינוי מספר</Button>
+
         </div>
       )}
     </div>
