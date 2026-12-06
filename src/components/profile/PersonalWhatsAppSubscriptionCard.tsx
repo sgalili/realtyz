@@ -198,8 +198,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
           <p role="status" className="font-semibold text-foreground">החיבור בהכנה</p>
           <p className="text-sm leading-relaxed text-muted-foreground">הכנת החיבור ממתינה להגדרת השירות. הניסיון לא התחיל. אפשר לפנות לריטה לעזרה; קוד הקישור יתקבל כאן באפליקציה לאחר שהשירות יהיה מוכן.</p>
-          <Button type="button" className="min-h-12 w-full bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><MessageCircle className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
-          <Button variant="outline" size="sm" disabled={busy || !provisioningReady} onClick={() => void start('code')}>קבלת קוד</Button>
+          <div className="flex flex-wrap items-center justify-between gap-2"><Button type="button" className="min-h-11 bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><MessageCircle className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
+          {provisioningReady && /^05\d{8}$/.test(phone) && <Button variant="outline" size="sm" disabled={busy} onClick={() => void start('code')}>קבלת קוד</Button>}</div>
         </div>
       ) : result?.kind === 'expired' ? (
         <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3 text-sm">פג תוקף קוד החיבור. אפשר לקבל קוד חדש.</p><div className="grid gap-2"><Button disabled={busy} onClick={() => void start('code')}><KeyRound className="h-4 w-4" />קוד חדש</Button></div></div>

@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ShieldCheck, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type DelayUnit = 'sec' | 'min' | 'hour' | 'day';
@@ -13,6 +13,7 @@ const UNIT_LABELS: Record<DelayUnit, string> = { sec: 'שניות', min: 'דקו
 type DeliverySettingsProps = {
   locked?: boolean;
   defaultCollapsed?: boolean;
+  unframed?: boolean;
   enabled: boolean;
   onEnabledChange: (value: boolean) => void;
   dailyLimit: number;
@@ -35,6 +36,7 @@ export function DeliverySettings({
   enabled,
   locked = false,
   defaultCollapsed = false,
+  unframed = false,
   onEnabledChange,
   dailyLimit,
   onDailyLimitChange,
@@ -57,14 +59,14 @@ export function DeliverySettings({
 
   return (
     <div className="space-y-3" dir="rtl">
-      <div className="relative flex items-center justify-between rounded-md border border-border bg-card px-3 py-2">
+      <div className={`relative flex items-center justify-between py-2 ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`}>
         <div className="flex items-center gap-2">
           <div>
-            <Label className="flex items-center gap-1.5 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-foreground" />הגדרות שליחה</Label>
+            <div className="flex items-center gap-1.5"><Button variant="ghost" size="icon" className="wa-settings-arrow h-8 w-8 border-0 bg-transparent" aria-label={expanded ? 'צמצום הגדרות שליחה' : 'הרחבת הגדרות שליחה'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button><Label className="text-sm font-semibold">הגדרות שליחה</Label></div>
 
           </div>
         </div>
-        <div className="flex items-center gap-1"><Switch disabled={locked} checked={enabled} onCheckedChange={onEnabledChange} /><Button variant="ghost" size="icon" className="wa-settings-arrow h-8 w-8 border-0 bg-transparent" aria-label={expanded ? 'צמצום הגדרות שליחה' : 'הרחבת הגדרות שליחה'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button>
+        <div className="flex items-center gap-1"><Switch disabled={locked} checked={enabled} onCheckedChange={onEnabledChange} />
         </div>
       </div>
 

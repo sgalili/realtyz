@@ -2892,6 +2892,27 @@
       "when": 1796514984920,
       "tag": "0412_facebook_queue_failure_and_review_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1796529157221,
+      "tag": "0413_template_approval_rita_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 414,
+      "version": "7",
+      "when": 1796529252993,
+      "tag": "0414_template_approval_exact_official_window",
+      "breakpoints": true
+    },
+    {
+      "idx": 415,
+      "version": "7",
+      "when": 1796529562619,
+      "tag": "0415_protect_template_approval_notifications",
+      "breakpoints": true
     }
   ]
 }

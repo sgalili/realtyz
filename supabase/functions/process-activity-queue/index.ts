@@ -17,6 +17,7 @@ import { requireCaller } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { enforceOwnerLaws, fetchOwnerBranding } from "../_shared/owner-laws.ts";
+import { deliverTemplateApprovalNotices } from '../_shared/templateApprovalDelivery.ts';
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -53,6 +54,9 @@ Deno.serve(async (req) => {
   });
 
   const now = new Date().toISOString();
+  // Reuse the existing tick; at most three private notices, with quiet-window backoff.
+  try { await deliverTemplateApprovalNotices(admin, SUPABASE_URL, SERVICE_KEY, undefined, Deno.env.get('META_WA_PHONE_NUMBER_ID') ?? ''); }
+  catch (error) { console.error('[template-approval] recovery deferred', String(error)); }
   const { data: due, error } = await admin
     .from("campaign_activity_queue")
     .select("*")

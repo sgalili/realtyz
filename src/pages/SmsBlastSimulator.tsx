@@ -1,3 +1,4 @@
+import { WhatsAppSendDock } from '@/components/campaigns/WhatsAppSendDock';
 import { campaignNameFromContent, emptyWhatsAppActions } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppOfficialHistory } from '@/components/campaigns/WhatsAppOfficialHistory';
 import { WhatsAppRitaActions } from '@/components/campaigns/WhatsAppRitaActions';
@@ -1234,7 +1235,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   }
 
   return (
-    <div className={`space-y-6 [&_[role=combobox]]:font-bold ${dedicatedChannel ? 'pb-6' : ''}`} dir="rtl">
+    <div className={`space-y-6 [&_[role=combobox]]:font-bold ${dedicatedChannel === 'whatsapp' ? 'wa-campaign-controls pb-28' : dedicatedChannel ? 'pb-6' : ''}`} dir="rtl">
 
       {phase === 'compose' && (
         <div className={dedicatedChannel ? 'mx-auto w-full max-w-3xl' : 'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]'}>
@@ -1497,8 +1498,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
               </CardContent>
             </Card>}
 
-            <Card>
-              <CardContent className="pt-6">
+            <Card className={dedicatedChannel === 'whatsapp' ? 'border-0 bg-transparent shadow-none' : undefined}>
+              <CardContent className={dedicatedChannel === 'whatsapp' ? 'px-0 py-0' : 'pt-6'}>
                 <div className="space-y-2">
                   <div>
                     <input
@@ -1517,7 +1518,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         if (mode === 'file') listFileInputRef.current?.click();
                       }}
                     >
-                      <SelectTrigger className="mb-3 text-[17px] font-bold" dir="rtl"><SelectValue placeholder={dedicatedChannel === 'sms' ? 'למי שולחים SMS?' : dedicatedChannel === 'email' ? 'למי שולחים מייל?' : 'למי שולחים וואטסאפ?'} /></SelectTrigger>
+                      <SelectTrigger className="mb-3 text-[17px] font-bold" dir="rtl"><SelectValue placeholder={dedicatedChannel === 'sms' ? 'למי שולחים SMS?' : dedicatedChannel === 'email' ? 'למי שולחים מייל?' : 'למי שולחים וואטסאפ?'} />{dedicatedChannel === 'whatsapp' && totalRecipients > 0 && <span className="ms-1 tabular-nums">({totalRecipients})</span>}</SelectTrigger>
                       <SelectContent dir="rtl" className="text-[17px] [&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold">
                         <SelectItem value="contacts"><span className="inline-flex items-center gap-2"><Users className="h-3.5 w-3.5" />בחירה מהמערכת</span></SelectItem>
                         <SelectItem value="file"><span className="inline-flex items-center gap-2"><FileSpreadsheet className="h-3.5 w-3.5" />העלאת רשימה</span></SelectItem>
@@ -1554,9 +1555,9 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       </div>
                     )}
                     <CampaignMessagePropertyPicker value={messageProperty} onChange={selectMessageProperty} />
-                    {dedicatedChannel === 'whatsapp' && <div className="mt-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly audience={templateAudience} property={messageProperty} /></div>}
+                    {dedicatedChannel === 'whatsapp' && <div className="mt-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly audience={templateAudience} property={messageProperty} /><WhatsAppRitaActions value={waActions} onChange={setWaActions}><WhatsAppOfficialHistory body={waTemplateBody} template={waTemplate} onRestore={setWaTemplate} /></WhatsAppRitaActions></div>}
                     {messageProperty && dedicatedChannel !== 'whatsapp' && <Button type="button" variant="outline" className="mt-3 w-full gap-2" disabled={generatingMessage} onClick={() => void generatePropertyMessage()}><Sparkles className="h-4 w-4" />{generatingMessage ? 'יוצר הודעה…' : 'צור הודעה לנכס שנבחר'}</Button>}
-                    {totalRecipients > 0 && (listFileName || recipientSource) && (
+                    {dedicatedChannel !== 'whatsapp' && totalRecipients > 0 && (listFileName || recipientSource) && (
                       <div className="mt-2 rounded-md border border-border/60 bg-muted/30 px-3 py-3 text-center" dir="rtl">
                         <div className="text-2xl font-bold text-primary tabular-nums">
                           {totalRecipients.toLocaleString('he-IL')}
@@ -1579,8 +1580,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
               </CardContent>
             </Card>
 
-            <Card>
-              <CardContent className="space-y-4 pt-6">
+            <Card className={dedicatedChannel === 'whatsapp' ? 'border-0 bg-transparent shadow-none' : undefined}>
+              <CardContent className={dedicatedChannel === 'whatsapp' ? 'space-y-3 px-0 py-0' : 'space-y-4 pt-6'}>
                 <div className="space-y-2">
                   {dedicatedChannel !== 'whatsapp' && <Input value={blastName} onChange={(event) => setBlastName(event.target.value)} placeholder="שם הקמפיין" maxLength={100} />}
                 </div>
@@ -1802,10 +1803,10 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   </Card>
                 )}
 
-                <DeliverySettings defaultCollapsed={dedicatedChannel === 'whatsapp'} enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />
+                <DeliverySettings unframed={dedicatedChannel === 'whatsapp'} defaultCollapsed={dedicatedChannel === 'whatsapp'} enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />
 
-                {((bar: React.ReactNode) => bar)(<div className="flex flex-col gap-3 rounded-md border border-primary/15 bg-card p-3" dir="rtl">
-                  <div className="space-y-1.5 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5 text-sm">
+                {((bar: React.ReactNode) => bar)(<div className={dedicatedChannel === 'whatsapp' ? 'wa-campaign-cost flex flex-col gap-3' : 'flex flex-col gap-3 rounded-md border border-primary/15 bg-card p-3'} dir="rtl">
+                  <div className={dedicatedChannel === 'whatsapp' ? 'space-y-1.5 py-2.5 text-sm' : 'space-y-1.5 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5 text-sm'}>
                     {broadcastCost.rows.map((r) => {
                       const unitPrice = campaignServicePrice(r.channel, servicePrices);
                       return (
@@ -1827,7 +1828,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       const disabled = (dedicatedChannel === 'whatsapp' && (waActions.call || waActions.chat || waActions.ivr)) || !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          {dedicatedChannel === 'whatsapp' ? <div className="space-y-3"><WhatsAppOfficialHistory body={waTemplateBody} template={waTemplate} onRestore={setWaTemplate} /><WhatsAppRitaActions value={waActions} onChange={setWaActions}><Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button></WhatsAppRitaActions></div> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          {dedicatedChannel === 'whatsapp' ? <WhatsAppSendDock><Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button></WhatsAppSendDock> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
                           </Button>}

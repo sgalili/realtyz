@@ -84,7 +84,7 @@ const fmtTs = (iso: string) => {
   return `${dd}.${mm}.${d.getFullYear()}, ${hh}:${mi}:${ss}`;
 };
 
-export const IvrBroadcastPanel = () => {
+export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } = {}) => {
   const workspaceId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const historyKey = `${HISTORY_KEY}:${user?.id}:${workspaceId}`;
@@ -590,8 +590,8 @@ export const IvrBroadcastPanel = () => {
   const audienceCount = targetLeads.length;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 pb-[calc(var(--app-footer-space)+6rem)] [&_[role=combobox]]:font-bold" dir="rtl">
-      <div className="rounded-lg border border-border bg-card p-6">
+    <div className={`mx-auto w-full max-w-3xl space-y-6 [&_[role=combobox]]:font-bold ${embedded ? 'pb-8' : 'pb-[calc(var(--app-footer-space)+6rem)]'}`} dir="rtl">
+      <div className={embedded ? 'space-y-3' : 'rounded-lg border border-border bg-card p-6'}>
           {/* Audience selector */}
           <div className="space-y-2">
             <Select value={audience} onValueChange={(v) => setAudience(v as AudienceMode)} dir="rtl">

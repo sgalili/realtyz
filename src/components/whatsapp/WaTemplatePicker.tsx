@@ -10,6 +10,8 @@ import type { CampaignMessageProperty } from '@/lib/campaignMessageProperty';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { BrokerTemplateCreator } from './BrokerTemplateCreator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { WHATSAPP_INITIAL_TEMPLATES, initialTemplateBody } from '@/lib/whatsappInitialTemplates';
+import { usePersonalLanguage } from '@/i18n/personalLanguage';
 
 export type WaTemplateSelection = {
   name: string;
@@ -39,6 +41,8 @@ const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|i
 export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const [creatorOpen, setCreatorOpen] = useState(false);
+  const [creatorBody, setCreatorBody] = useState('');
+  const { gender } = usePersonalLanguage();
   const { data: allTemplates, isLoading, error } = useMetaWaTemplates();
   const templates = useMemo(() => {
     if (!allTemplates) return allTemplates;
@@ -82,9 +86,10 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     <div className="space-y-3">
       <div className="space-y-1.5">
         <Select dir="rtl"
-          value={value ? `${value.name}|${value.language}` : undefined}
+          value={value ? `${value.name}|${value.language}` : ''}
           onValueChange={(v) => {
-            if (v === '__create') { setCreatorOpen(true); return; }
+            if (v === '__create') { setCreatorBody(''); setCreatorOpen(true); return; }
+            if (v.startsWith('__starter:')) { setCreatorBody(initialTemplateBody(v.slice(10), gender, null)); setCreatorOpen(true); return; }
             const [name, language] = v.split('|');
             if (!name || !language) return;
             const t = templates?.find((x) => x.name === name && x.language === language);
@@ -96,12 +101,16 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
             <SelectValue placeholder={campaignOnly ? 'תבנית להודעה ראשונית' : 'בחר תבנית'} />
           </SelectTrigger>
           <SelectContent dir="rtl" className={campaignOnly ? '[&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold' : '[&_[role=option][data-state=checked]]:font-bold'}>
-            {(templates ?? []).map((t) => (
+            {campaignOnly && WHATSAPP_INITIAL_TEMPLATES.map(item => {
+              const approved = templates?.find(row => row.name === item.key || row.name === `${item.key}_male` || row.name === `${item.key}_female`);
+              return <SelectItem key={item.key} value={approved ? `${approved.name}|${approved.language}` : `__starter:${item.key}`}>{item.title}</SelectItem>;
+            })}
+            {(templates ?? []).filter(t => !campaignOnly || t.name.startsWith('toraff_campaign_')).map((t) => (
               <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>
                 {waTemplateLabel(t.name)}
               </SelectItem>
             ))}
-            {campaignOnly && <SelectItem value="__create">+ הוסף תבנית</SelectItem>}
+            {campaignOnly && <SelectItem value="__create">יצירת תבנית חדשה</SelectItem>}
           </SelectContent>
         </Select>
       </div>
@@ -132,7 +141,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         </div>
       )}
       {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
-      {campaignOnly && <Dialog open={creatorOpen} onOpenChange={setCreatorOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>תבנית חדשה לאישור Meta</DialogTitle></DialogHeader><BrokerTemplateCreator initiallyOpen /></DialogContent></Dialog>}
+      {campaignOnly && <Dialog open={creatorOpen} onOpenChange={setCreatorOpen}><DialogContent dir="rtl" className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>תבנית חדשה לאישור Meta</DialogTitle></DialogHeader><BrokerTemplateCreator key={creatorBody} initialBody={creatorBody} initiallyOpen /></DialogContent></Dialog>}
     </div>
   );
 };

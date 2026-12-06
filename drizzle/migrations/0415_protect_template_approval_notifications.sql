@@ -1,0 +1,4 @@
+CREATE POLICY template_approval_owner_read ON public.notifications AS RESTRICTIVE FOR SELECT TO authenticated USING (event_type <> 'template_approved' OR user_id=(select auth.uid()));
+CREATE POLICY template_approval_server_insert ON public.notifications AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (event_type <> 'template_approved');
+CREATE POLICY template_approval_server_update ON public.notifications AS RESTRICTIVE FOR UPDATE TO authenticated USING (event_type <> 'template_approved') WITH CHECK (event_type <> 'template_approved');
+CREATE POLICY template_approval_server_delete ON public.notifications AS RESTRICTIVE FOR DELETE TO authenticated USING (event_type <> 'template_approved');

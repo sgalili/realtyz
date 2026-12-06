@@ -27,6 +27,7 @@ import { acceptsInvitedBrokerCall } from '../_shared/invitedBrokerReply.ts';
 import { invitedBrokerFallbackText } from '../_shared/invitedBrokerFallback.ts';
 import { orderedRitaSend } from '../_shared/ritaOpeningFlow.ts';
 import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
+import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -92,6 +93,12 @@ Deno.serve(async (req) => {
       for (const change of changes) {
         const field = String(change?.field ?? "");
         const value = change?.value ?? {};
+
+        if (field === 'message_template_status_update') {
+          try { await applyCustomTemplateStatus(admin, wabaId, value, Deno.env.get('META_WABA_ID') ?? ''); }
+          catch { return json({ error: 'Unable to persist template status' }, 503); }
+          continue;
+        }
 
         // ── Inbound messages (field = "messages") ────────────────────────────
         if (field === "messages") {

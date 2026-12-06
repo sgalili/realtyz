@@ -1740,3 +1740,13 @@ Recent AI routing:
 - [x] Share crisp-square avatars before group names across campaign, profile, discovery, monitoring and status views; use a minimal dropdown with icon-only refresh before it and manual + after it, while the test card stays Super Admin-only.
 - [x] Pass focused runner/backend/UI tests, verify clean legacy names and control ordering in the signed-in mobile selector with no page errors, and deploy fb-session-vault only. No site publication.
 - [ ] Live avatar discovery requires redeploying the complete cloud-runner directory on Railway, then one manual group refresh; no automatic scan was started.
+
+## December 6 — campaign layout and action expansion
+- [x] Unframe campaign controls, scroll account tabs and pin only sending; move history/actions under selectors and show counts.
+- [x] Hide unavailable pairing codes; consolidate seven initial options and gender-aware approval dialog; draft saving stays inside history.
+- [x] Reuse IVR recording/cloning/upload and call setup without arming unavailable follow-ups; selected preparation no longer blocks one-way sending.
+- [x] Add server-only, owner-only approval notifications, exact WABA callback updates and Meta-only ordered-send recovery on the existing dispatcher; deploy three handlers.
+- [x] Pass 35 focused tests and clean preview build; signed-in mobile/desktop layout, template creation, IVR tools, call setup and disconnected-code gates checked without real sends or publishing.
+- [ ] Automatic recipient chat/call execution still needs durable recipient-consent workflows; this change exposes working preparation only, never implies automatic execution.
+- [ ] Live personal pairing remains blocked by missing Green API Partner configuration; no connected phone was available to verify recipient count selection end-to-end.
+- [ ] Real approval-event and WhatsApp delivery remain unverified; outside the exact official service window alerts wait for a recipient reply because no approved notification template exists.

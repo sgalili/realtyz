@@ -15607,6 +15607,12 @@ export type Database = {
         Args: { _context_id: string; _conversation_id: string; _result: Json }
         Returns: Json
       }
+      template_approval_service_window:
+        | { Args: { _phone: string }; Returns: boolean }
+        | {
+            Args: { _phone: string; _phone_number_id: string }
+            Returns: boolean
+          }
       track_affiliate_click: { Args: { _code: string }; Returns: undefined }
       track_listing_referral_view: {
         Args: { _code?: string; _id_or_slug: string }

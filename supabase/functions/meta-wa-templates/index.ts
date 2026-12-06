@@ -10,6 +10,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
+import { deliverTemplateApprovalNotices } from '../_shared/templateApprovalDelivery.ts';
 
 const DEFAULT_API_VERSION = "v21.0";
 
@@ -202,6 +203,7 @@ Deno.serve(async (req) => {
       // Cache write is best-effort; the live list is still returned below.
     }
 
+    await deliverTemplateApprovalNotices(admin, supabaseUrl, serviceRoleKey, ownerId, Deno.env.get('META_WA_PHONE_NUMBER_ID') ?? '');
     return json({
       success: true,
       templates: approved,
