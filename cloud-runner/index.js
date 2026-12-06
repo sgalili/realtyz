@@ -338,7 +338,7 @@ function schedule(job) {
       const message = error instanceof Error ? error.message.slice(0, 500) : 'runner_exception';
       // Posts (and social jobs) report the real stage/reason, never a generic failure.
       const failure = job.job_type === 'group_join' ? { outcome: 'failed', error: `cloud_join_failed: ${message}` }
-        : job.job_type === 'group_fetch' ? { status: 'failed', error: message }
+        : job.job_type ? { status: 'failed', error: message }
         : postFailure(error, 'browser');
       console.error('[cloud-runner] job failed', { job_id: job.job_id, job_type: job.job_type || 'fb_group_post', error: failure.error });
       await report(job, failure);
