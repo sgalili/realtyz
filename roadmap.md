@@ -1,3 +1,7 @@
+# Facebook group title and batch-save repair
+- [x] Extract real group headings without English/Hebrew activity labels; dedupe physical groups per workspace and preserve successful per-group saves for retry. Backend deployed; 49 focused tests passed.
+- [ ] Redeploy external cloud-runner with groupScan.js/index.js (`group_scan_version: 4`, `clean_group_titles: true`), then manually refresh groups to verify live Facebook titles and recover the remaining 18 groups; no automatic rescan.
+
 # Facebook time-bank dispatch repair
 - [x] Fix due-time starvation and cloud/extension routing; preserve manual-review posts, settled history and account/Page quotas.
 - [x] Dispatch the existing 01:42 test once: runner accepted it, attempts advanced 0→1, processing replaced pending_time_bank, and runner callback persisted failed/cloud_task_failed. Align this requested failed row's display without replay.

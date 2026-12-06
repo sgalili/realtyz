@@ -7,6 +7,29 @@ export function facebookPageGroupsUrl(pageId) {
 }
 
 const RESERVED_GROUP_PATHS = new Set(['joins', 'feed', 'discover', 'create', 'search']);
+const ACTIVITY_ONLY = /^(?:last\s+active\b|פעילה?\s+לאחרונה)/iu;
+const ACTIVITY_SUFFIX = /\s*(?:[·•|]\s*)?(?:last\s+active\b.*|פעילה?\s+לאחרונה.*)$/iu;
+
+/** Remove Facebook presence metadata without confusing it with the group's title. */
+export function cleanFacebookGroupTitle(value) {
+  for (const rawLine of String(value || '').split(/\n+/)) {
+    const line = rawLine.replace(/\s+/g, ' ').trim();
+    if (!line || ACTIVITY_ONLY.test(line)) continue;
+    const cleaned = line.replace(ACTIVITY_SUFFIX, '').trim();
+    if (!cleaned || ACTIVITY_ONLY.test(cleaned)) continue;
+    return cleaned.slice(0, 200).trim();
+  }
+  return '';
+}
+
+/** Prefer the actual heading/link text over ARIA or surrounding presence metadata. */
+export function extractFacebookGroupName(link) {
+  for (const candidate of [link?.heading, link?.text, link?.label]) {
+    const name = cleanFacebookGroupTitle(candidate);
+    if (name) return name;
+  }
+  return '';
+}
 
 /** Facebook requires the personal profile for the joined-groups page. */
 export function isActingAsFacebookPage(text) {
@@ -32,7 +55,7 @@ export function extractFacebookGroups(rawLinks, syncing, limit = syncing ? 1200 
     if (!match) continue;
     const id = match[1];
     if (RESERVED_GROUP_PATHS.has(id) || seen.has(id)) continue;
-    const name = String(link?.label || '').trim().split('\n')[0].slice(0, 200);
+    const name = extractFacebookGroupName(link);
     if (name.length < 2) continue;
     seen.add(id);
     const member = String(link?.cardText || '').match(/([\d.,]+)\s*(K|אלף)?\s*(חברים|members)/i);

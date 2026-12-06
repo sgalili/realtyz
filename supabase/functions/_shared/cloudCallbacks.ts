@@ -37,24 +37,37 @@ export async function saveGroupFetchCallback(admin: any, body: any, json: (body:
         return json({ error: "sync_failed" }, 500);
       };
       const alreadySaved = new Set(savedGroups.map(fetchedGroupKey));
+      const saveFailures: string[] = [];
       for (const group of incomingGroups.slice(0, 1200)) {
         const valid = validJoinedGroup(group);
         if (!valid || alreadySaved.has(fetchedGroupKey(group)) || (valid.pageId && !allowedPageIds.has(valid.pageId))) continue;
         const { id, name, groupId, pageId } = valid;
-        const existingQuery = admin.from("fb_user_groups").select("id,is_blocked").eq("workspace_owner_id", fetchJob.workspace_owner_id).eq("group_id", groupId);
-        const { data: existing, error: existingError } = await (pageId ? existingQuery.eq("page_id", pageId) : existingQuery.is("page_id", null)).maybeSingle();
-        if (existingError) return failSave("בדיקת הקבוצות השמורות נכשלה");
+        const normalizedGroup = { ...group, group_name: name };
+        // A workspace has one physical copy of each Facebook group. The same
+        // group may be discovered personally and through a Page; dedupe it
+        // instead of letting the database's group_already_saved guard abort.
+        const { data: existingRows, error: existingError } = await admin.from("fb_user_groups").select("id,is_blocked").eq("workspace_owner_id", fetchJob.workspace_owner_id).eq("group_id", groupId).limit(1);
+        if (existingError) {
+          console.error("[group-fetch] existing group read failed", { job_id: jobId, group_id: groupId, message: existingError.message });
+          saveFailures.push("בדיקת הקבוצות השמורות נכשלה");
+          continue;
+        }
+        const existing = existingRows?.[0];
         if (existing?.is_blocked) continue;
         const values = { group_name: name, group_url: `https://www.facebook.com/groups/${id}`, join_status: "joined", cloud_join_state: "joined", cloud_checked_at: new Date().toISOString() };
         const { error } = existing
           ? await admin.from("fb_user_groups").update(values).eq("id", existing.id).eq("workspace_owner_id", fetchJob.workspace_owner_id)
           : await admin.from("fb_user_groups").insert({ ...values, workspace_owner_id: fetchJob.workspace_owner_id, group_id: groupId, page_id: pageId, source: "cloud", is_selected: true });
-        if (error) {
-          return failSave(/group_limit_reached/.test(error.message) ? "הסריקה נעצרה במגבלת הקבוצות" : "שמירת הקבוצות נכשלה");
+        if (error && !/group_already_saved|duplicate key value/.test(error.message)) {
+          console.error("[group-fetch] group save failed", { job_id: jobId, group_id: groupId, message: error.message });
+          saveFailures.push(/group_limit_reached/.test(error.message) ? "הסריקה נעצרה במגבלת הקבוצות" : "שמירת הקבוצות נכשלה");
+          continue;
         }
-        savedGroups = mergeFetchedGroups(savedGroups, [group]);
-        alreadySaved.add(fetchedGroupKey(group));
+        // A concurrent duplicate insert is also an idempotent success.
+        savedGroups = mergeFetchedGroups(savedGroups, [normalizedGroup]);
+        alreadySaved.add(fetchedGroupKey(normalizedGroup));
       }
+      if (saveFailures.length) return failSave(`${saveFailures[0]}; ${saveFailures.length} קבוצות לא נשמרו`);
     }
 
     if (progress) {

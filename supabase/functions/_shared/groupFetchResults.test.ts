@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { fetchedGroupKey, mergeFetchedGroups, validJoinedGroup } from "./groupFetchResults.ts";
+import { cleanFetchedGroupName, fetchedGroupKey, mergeFetchedGroups, validJoinedGroup } from "./groupFetchResults.ts";
 
 Deno.test("incremental group callbacks retain earlier saved batches without duplicates", () => {
   const first = [{ group_id: "1", group_name: "א", is_member: true }];
@@ -14,6 +14,16 @@ Deno.test("the same group remains distinct for personal and each Facebook Page",
   const merged = mergeFetchedGroups([personal, pageA], [pageA, pageB]);
   assertEquals(merged.length, 3);
   assertEquals(merged.map(fetchedGroupKey), ["personal:1", "100:1", "200:1"]);
+});
+
+Deno.test("activity metadata never becomes a group name and missing names get a stable ID fallback", () => {
+  assertEquals(cleanFetchedGroupName("Last active 2 hours ago\nActual group"), "Actual group");
+  assertEquals(cleanFetchedGroupName("פעיל לאחרונה לפני שעה\nנדלן בישראל"), "נדלן בישראל");
+  assertEquals(cleanFetchedGroupName("Real Estate · Last active yesterday"), "Real Estate");
+  assertEquals(cleanFetchedGroupName("Last active yesterday"), "");
+  assertEquals(validJoinedGroup({ group_id: "123", group_name: "Last active yesterday", is_member: true })?.name, "קבוצה 123");
+  assertEquals(validJoinedGroup({ group_id: "123", group_name: "", is_member: true })?.name, "קבוצה 123");
+  assertEquals(validJoinedGroup({ group_id: "123", group_name: "א".repeat(240), is_member: true })?.name.length, 200);
 });
 
 Deno.test("only confirmed memberships with valid group and Page identity are saved as joined", () => {

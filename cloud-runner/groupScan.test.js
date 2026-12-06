@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
+import { cleanFacebookGroupTitle, collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
 
 test('uses Facebook joined-groups page and extracts only real group links', () => {
   assert.equal(JOINED_GROUPS_URL, 'https://www.facebook.com/groups/joins/');
@@ -14,6 +14,27 @@ test('uses Facebook joined-groups page and extracts only real group links', () =
   assert.equal(groups[0].group_name, 'נדלן בישראל');
   assert.equal(groups[0].member_count, 1200);
   assert.equal(groups[0].is_member, true);
+});
+
+test('uses real group headings and rejects English and Hebrew activity timestamps', () => {
+  const groups = extractFacebookGroups([
+    { href: 'https://www.facebook.com/groups/english', label: 'Last active 2 hours ago', text: 'Israel Real Estate\nLast active 2 hours ago', heading: 'Israel Real Estate' },
+    { href: 'https://www.facebook.com/groups/hebrew', label: 'פעיל לאחרונה לפני שעה', text: 'נדלן בישראל\nפעילה לאחרונה לפני שעה' },
+    { href: 'https://www.facebook.com/groups/timestamp-only', label: 'Last active yesterday', text: 'Last active yesterday' },
+    { href: 'https://www.facebook.com/groups/hebrew', label: 'נדלן בישראל', text: 'נדלן בישראל' },
+  ], true);
+  assert.deepEqual(groups.map(group => [group.group_id, group.group_name]), [['english', 'Israel Real Estate'], ['hebrew', 'נדלן בישראל']]);
+  assert.equal(cleanFacebookGroupTitle('Real Estate · Last active 2 hours ago'), 'Real Estate');
+  assert.equal(cleanFacebookGroupTitle('נדלן · פעיל לאחרונה לפני שעה'), 'נדלן');
+  assert.equal(cleanFacebookGroupTitle('Last active 2 hours ago'), '');
+});
+
+test('a timestamp-only duplicate link cannot hide a later real group heading', () => {
+  const groups = extractFacebookGroups([
+    { href: 'https://www.facebook.com/groups/123', label: 'Last active 2 hours ago' },
+    { href: 'https://www.facebook.com/groups/123', label: 'Last active 2 hours ago', heading: 'Actual group name' },
+  ], true);
+  assert.deepEqual(groups.map(group => group.group_name), ['Actual group name']);
 });
 
 test('builds a bounded groups URL for every numeric Facebook Page', () => {
