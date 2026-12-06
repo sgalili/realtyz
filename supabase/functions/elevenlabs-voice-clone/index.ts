@@ -42,6 +42,10 @@ Deno.serve(async (req) => {
     const { data: workspaceId } = await userClient.rpc('current_workspace_owner');
     if (!workspaceId) return json({ error: 'workspace_unavailable' }, 403);
 
+    const { count: existingClones, error: cloneCountError } = await admin.from('cloned_voices').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('source', 'upload');
+    if (cloneCountError) return json({ error: 'clone_limit_unavailable' }, 503);
+    if ((existingClones ?? 0) >= 1) return json({ error: 'one_custom_clone_per_user' }, 409);
+
     const form = await req.formData();
     const name = String(form.get("name") ?? "").trim();
     const gender = (form.get("gender") as string | null) ?? null;

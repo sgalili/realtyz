@@ -4,6 +4,8 @@ import { approvalNoticePayload, customTemplateOwner } from '../../supabase/funct
 describe('custom template approval authorization', () => {
   it('binds a submitted template to its embedded owner, never arbitrary names', () => {
     expect(customTemplateOwner('toraff_campaign_123456781234123412341234567890ab_abcdef123456')).toBe('12345678-1234-1234-1234-1234567890ab');
+    expect(customTemplateOwner('toraff_campaign_123456781234123412341234567890ab_abcdef123456_male')).toBe('12345678-1234-1234-1234-1234567890ab');
+    expect(customTemplateOwner('toraff_campaign_123456781234123412341234567890ab_abcdef123456_female')).toBe('12345678-1234-1234-1234-1234567890ab');
     expect(customTemplateOwner('new_lead_immediate_response')).toBeNull();
     expect(customTemplateOwner('toraff_campaign_12345678_abcdef123456')).toBeNull();
   });

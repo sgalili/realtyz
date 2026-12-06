@@ -13,6 +13,7 @@ import { checkGuard, geoOf, guardIdentity, recordGuard } from "./guard.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { normalizePhone } from "../_shared/leadIntake.ts";
 import { toPublicCard } from "../_shared/publicMask.ts";
+import { hasVerifiedCallbackPhone } from "../_shared/callbackVerification.ts";
 
 const OFFICIAL_WA = "972537983832";
 
@@ -196,7 +197,7 @@ Deno.serve(async (req) => {
       const { data: listing } = await admin.from("listings").select("id, city, address, house_number, property_title, deal_type, workspace_owner_id, user_id, contact_options, affiliate_enabled, is_published, affiliate_tier3_amount, latitude, longitude").eq("id", listingId).maybeSingle();
       if (!listing || (!brokersOnly && (!(listing.affiliate_enabled || listing.is_published) || !(Number(listing.affiliate_tier3_amount) > 0)))) return json({ error: "אפשרות השיחה אינה זמינה" }, 404);
       const gid = await guardIdentity(req, body, phone);
-      const guard = await checkGuard(admin, gid, geoOf(listing), body?.verification, listing.workspace_owner_id ?? listing.user_id);
+      const guard = await checkGuard(admin, gid, geoOf(listing), body?.verification, listing.workspace_owner_id ?? listing.user_id, true);
       if (guard) return json(guard, guard.blocked ? 429 : 200);
       await recordGuard(admin, gid, listing.id, geoOf(listing), "callback");
       const ownerId = listing.workspace_owner_id ?? listing.user_id;
@@ -249,10 +250,10 @@ Deno.serve(async (req) => {
       let callId: string | null = null;
       let conversationId: string | null = null;
       let callContextId: string | null = null;
-      // Security: an unauthenticated visitor's phone is not verified, so we never
-      // place an automated outbound call to it. The request is saved as a
-      // callback task for the broker instead (needs_callback below).
-      const phoneVerified = false;
+      // Rita may dial only after this phone completed the inquiry OTP challenge.
+      // Otherwise the broker receives a callback task instead of an automated call.
+      const { data: verifiedChallenge, error: verificationError } = await admin.from('inquiry_guard_challenges').select('status,otp_verified_at,cleared_until').eq('phone', phone).eq('status', 'cleared').not('otp_verified_at', 'is', null).gt('cleared_until', new Date().toISOString()).limit(1);
+      const phoneVerified = !verificationError && hasVerifiedCallbackPhone(verifiedChallenge);
       if (!phoneVerified) callError = "awaiting_broker_callback";
       if (phoneVerified) try {
         const appUrl = (Deno.env.get("PUBLIC_SITE_URL") || "https://toraff.co.il").replace(/\/$/, "");
@@ -291,7 +292,7 @@ Deno.serve(async (req) => {
       // A callback request is identity capture, NOT a satisfactory conversation.
       const billing = await chargeLead(admin, listing.id, 1, refCode, leadId ?? null);
       // Always a success for the visitor.
-      return json({ success: true });
+      return json({ success: true, call_initiated: callOk });
     }
 
     // ------------------------------------------------------------- rita

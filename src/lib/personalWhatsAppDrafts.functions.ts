@@ -7,18 +7,20 @@ export const readPersonalWaDrafts = createServerFn({ method: 'POST' }).middlewar
   await authorizePersonalWa(context.supabase, context.userId, data.workspace);
   const [drafts, previous] = await Promise.all([
     context.supabase.from('personal_whatsapp_campaign_drafts').select('id,name,body').eq('workspace_owner_id', data.workspace).eq('user_id', context.userId).order('created_at', { ascending: false }).limit(100),
-    context.supabase.from('campaign_activity_queue').select('id,payload,status').eq('workspace_owner_id', data.workspace).eq('created_by', context.userId).not('wa_instance_id', 'is', null).in('status', ['completed','pending','processing']).order('created_at', { ascending: false }).limit(100),
+    context.supabase.from('campaign_activity_queue').select('id,payload,status').eq('workspace_owner_id', data.workspace).eq('created_by', context.userId).not('wa_instance_id', 'is', null).in('status', ['completed','pending','processing','failed']).order('created_at', { ascending: false }).limit(100),
   ]);
   if (drafts.error || previous.error) throw new Error('טעינת ההודעות השמורות נכשלה');
-  const rows = [...(drafts.data ?? [])]; const seen = new Set(rows.map(row => row.body));
+  const sent: { id: string; name: string; body: string; status: string }[] = [];
+  const seen = new Set<string>();
   for (const row of previous.data ?? []) {
     const payload = row.payload;
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) continue;
     const body = payload['body'];
     if (typeof body !== 'string' || !body || seen.has(body)) continue;
-    rows.push({ id: row.id, name: `${row.status === 'completed' ? 'נשלחה' : 'בתור'} · ${String(payload['campaign_name'] || body.split('\n')[0] || '').slice(0, 60)}`, body }); seen.add(body);
+    sent.push({ id: row.id, name: String(payload['campaign_name'] || body.split('\n')[0] || '').slice(0, 100), body, status: row.status });
+    seen.add(body);
   }
-  return rows;
+  return { drafts: drafts.data ?? [], sent };
 });
 export const savePersonalWaDraft = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ name: z.string().trim().min(1).max(100), body: z.string().trim().min(1).max(4000) }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa } = await import('./personalWhatsAppCampaign.server');

@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock3 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type DelayUnit = 'sec' | 'min' | 'hour' | 'day';
@@ -32,100 +30,23 @@ type DeliverySettingsProps = {
   onTestSend?: () => void;
 };
 
-export function DeliverySettings({
-  enabled,
-  locked = false,
-  defaultCollapsed = false,
-  unframed = false,
-  onEnabledChange,
-  dailyLimit,
-  onDailyLimitChange,
-  windowStart,
-  onWindowStartChange,
-  windowEnd,
-  onWindowEndChange,
-  delayMin,
-  onDelayMinChange,
-  delayMax,
-  onDelayMaxChange,
-  compact = false,
-  testPhone,
-  onTestPhoneChange,
-  onTestSend,
-}: DeliverySettingsProps) {
+export function DeliverySettings({ enabled, locked = false, defaultCollapsed = false, unframed = false, onEnabledChange, dailyLimit, onDailyLimitChange, windowStart, onWindowStartChange, windowEnd, onWindowEndChange, delayMin, onDelayMinChange, delayMax, onDelayMaxChange, testPhone, onTestPhoneChange, onTestSend }: DeliverySettingsProps) {
   const [expanded, setExpanded] = useState(!defaultCollapsed);
   const [delayUnit, setDelayUnit] = useState<DelayUnit>('min');
   const safeDelay = Math.max(delayMin, Math.min(delayMax, 240));
-
-  return (
-    <div className="space-y-3" dir="rtl">
-      <div className={`relative flex items-center justify-between py-2 ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`}>
-        <div className="flex items-center gap-2">
-          <div>
-            <div className="flex items-center gap-1.5"><Button variant="ghost" size="icon" className="wa-settings-arrow h-8 w-8 border-0 bg-transparent" aria-label={expanded ? 'צמצום הגדרות שליחה' : 'הרחבת הגדרות שליחה'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button><Label className="text-sm font-semibold">הגדרות שליחה</Label></div>
-
-          </div>
-        </div>
-        <div className="flex items-center gap-1"><Switch disabled={locked} checked={enabled} onCheckedChange={onEnabledChange} />
-        </div>
-      </div>
-
-      {expanded && (
-        <>
-          <div className="flex flex-wrap gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs">מקסימום יומי</Label>
-              <Input disabled={locked || !enabled} type="number" min="1" value={dailyLimit} onChange={(e) => onDailyLimitChange(Number(e.target.value))} className="w-20" />
-            </div>
-            <div className={locked ? "hidden" : "space-y-1"}>
-              <Label className="text-xs">חלון שעות</Label>
-              <div className="flex items-center gap-1">
-                <Input disabled={locked || !enabled} type="time" value={windowEnd} onChange={(e) => onWindowEndChange(e.target.value)} className="w-24 [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none" />
-                <span className="text-xs text-muted-foreground">-</span>
-                <Input disabled={locked || !enabled} type="time" value={windowStart} onChange={(e) => onWindowStartChange(e.target.value)} className="w-24 [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none" />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">השהייה אקראית</Label>
-              <div className="flex gap-1">
-                <Input disabled={locked || !enabled}
-                  type="number"
-                  min="1"
-                  value={delayMax}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    onDelayMinChange(v);
-                    onDelayMaxChange(v);
-                  }}
-                  className="w-14"
-                />
-                <Select disabled={locked || !enabled} value={delayUnit} onValueChange={(v) => setDelayUnit(v as DelayUnit)}>
-                  <SelectTrigger className="w-20 px-2"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(UNIT_LABELS) as DelayUnit[]).map((u) => (
-                      <SelectItem key={u} value={u}>{UNIT_LABELS[u]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-md bg-muted/30 p-2 text-xs text-muted-foreground">
-            <span>{locked ? `עד ${dailyLimit} ניסיונות ביום, עד 3 סטורי ו-25 הודעות בכל הניסיון; 2–5 דקות בין שליחות. המכסות נעולות.` : `המערכת תשלח עד ${dailyLimit.toLocaleString()} ביום, רק בין ${windowStart}-${windowEnd}, עם ${delayMin}-${safeDelay} ${UNIT_LABELS[delayUnit]} בין הודעות.`}</span>
-          </div>
-        </>
-      )}
-
-      {onTestPhoneChange && (
-        <div className="space-y-1 max-w-sm">
-          <Label className="text-xs">מספר בדיקה</Label>
-          <div className="flex gap-1">
-            <Input value={testPhone ?? ''} onChange={(e) => onTestPhoneChange(e.target.value)} dir="rtl" inputMode="tel" className="text-right" />
-            <Button type="button" variant="outline" size="sm" onClick={onTestSend} className="shrink-0">שלח</Button>
-          </div>
-        </div>
-      )}
+  return <div className="space-y-3" dir="rtl">
+    <div className={`relative flex items-center justify-between py-2 ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`}>
+      <div className="flex items-center gap-1.5"><Button variant="ghost" size="icon" className="wa-settings-arrow h-8 w-8 border-0 bg-transparent" aria-label={expanded ? 'צמצום הגדרות שליחה' : 'הרחבת הגדרות שליחה'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button><Label className="text-sm font-semibold">הגדרות שליחה</Label></div>
+      <Button type="button" variant="outline" size="icon" disabled={locked} className="wa-rita-action h-9 w-9" data-active={enabled} aria-pressed={enabled} aria-label={enabled ? 'השהיית שליחה מדורגת' : 'הפעלת שליחה מדורגת'} title={enabled ? 'שליחה מדורגת פעילה' : 'שליחה מדורגת כבויה'} onClick={() => onEnabledChange(!enabled)}><Clock3 className="h-4 w-4" /></Button>
     </div>
-  );
+    {expanded && <>
+      <div className="flex flex-wrap gap-3">
+        <div className="space-y-1"><Label className="text-xs">מקסימום יומי</Label><Input disabled={locked || !enabled} type="number" min="1" value={dailyLimit} onChange={(e) => onDailyLimitChange(Number(e.target.value))} className="w-20" /></div>
+        <div className={locked ? 'hidden' : 'space-y-1'}><Label className="text-xs">חלון שעות</Label><div className="flex items-center gap-1"><Input disabled={locked || !enabled} type="time" value={windowEnd} onChange={(e) => onWindowEndChange(e.target.value)} className="w-24 [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none" /><span className="text-xs text-muted-foreground">-</span><Input disabled={locked || !enabled} type="time" value={windowStart} onChange={(e) => onWindowStartChange(e.target.value)} className="w-24 [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none" /></div></div>
+        <div className="space-y-1"><Label className="text-xs">השהייה אקראית</Label><div className="flex gap-1"><Input disabled={locked || !enabled} type="number" min="1" value={delayMax} onChange={(e) => { const v = Number(e.target.value); onDelayMinChange(v); onDelayMaxChange(v); }} className="w-14" /><Select disabled={locked || !enabled} value={delayUnit} onValueChange={(v) => setDelayUnit(v as DelayUnit)}><SelectTrigger className="w-20 px-2"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(UNIT_LABELS) as DelayUnit[]).map((u) => <SelectItem key={u} value={u}>{UNIT_LABELS[u]}</SelectItem>)}</SelectContent></Select></div></div>
+      </div>
+      <div className="rounded-md bg-muted/30 p-2 text-xs text-muted-foreground"><span>{locked ? `עד ${dailyLimit} ניסיונות ביום, עד 3 סטורי ו-25 הודעות בכל הניסיון; 2–5 דקות בין שליחות. המכסות נעולות.` : `המערכת תשלח עד ${dailyLimit.toLocaleString()} ביום, רק בין ${windowStart}-${windowEnd}, עם ${delayMin}-${safeDelay} ${UNIT_LABELS[delayUnit]} בין הודעות.`}</span></div>
+    </>}
+    {onTestPhoneChange && <div className="max-w-sm space-y-1"><Label className="text-xs">מספר בדיקה</Label><div className="flex gap-1"><Input value={testPhone ?? ''} onChange={(e) => onTestPhoneChange(e.target.value)} dir="rtl" inputMode="tel" className="text-right" /><Button type="button" variant="outline" size="sm" onClick={onTestSend} className="shrink-0">שלח</Button></div></div>}
+  </div>;
 }

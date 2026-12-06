@@ -883,7 +883,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
         <AlertDialogContent dir="rtl"><AlertDialogHeader>
           <AlertDialogTitle>אישור הפצת הודעה טלפונית מוקלטת</AlertDialogTitle>
           <AlertDialogDescription>
-            <span className="flex items-center gap-2"><CampaignServiceIcon channel="ivr" />{audienceCount} נמענים · {price ? `${formatCampaignCredits(price.credits)} ל${price.unit}` : 'המחירון אינו זמין'}</span>
+            <span className="flex items-center gap-2"><CampaignServiceIcon channel="ivr" /><span>{audienceCount} נמענים</span>{price ? <span className="flex flex-col"><span>{formatCampaignCredits(price.credits)}</span><span>ל{price.unit}</span></span> : 'המחירון אינו זמין'}</span>
             <span className="block mt-2">משך ההקלטה: <span dir="ltr">{formatIvrDuration(review?.seconds)}</span></span>
             <span className="block mt-2">מחיר מקסימום משוער לקמפיין: {totalLabel}</span>
           </AlertDialogDescription>

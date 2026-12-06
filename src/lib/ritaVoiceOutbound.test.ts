@@ -13,7 +13,7 @@ function mockClients(brokerAccount = true, gender: string | null = null) {
     const query: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'update']) query[method] = () => query;
     query['maybeSingle'] = async () => ({ data: table === 'leads'
-      ? { id: LEAD_ID, full_name: 'דנה כהן', phone_number: '972501234567', workspace_owner_id: BROKER_ID, linked_listing_id: PROPERTY_ID }
+      ? { id: LEAD_ID, full_name: 'דנה כהן', phone_number: '972501234567', workspace_owner_id: BROKER_ID, linked_listing_id: PROPERTY_ID, gender }
       : table === 'listings'
         ? { id: PROPERTY_ID, property_title: 'דירת גן', city: 'הרצליה', neighborhood: 'המרכז', rooms: 4, asking_price: 2500000, deal_type: 'sale', workspace_owner_id: BROKER_ID }
         : table === 'profiles'
@@ -70,13 +70,13 @@ describe('Rita outbound context', () => {
     vi.stubEnv('ELEVENLABS_API_KEY', 'test-key');
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(_url.endsWith('/user/subscription') ? { character_count: 0, character_limit: 1000, can_extend_character_limit: false } : { success: true, conversation_id: 'conversation-a', callSid: 'call-a' })));
     vi.stubGlobal('fetch', fetchMock);
-    const { admin, userClient } = mockClients();
+    const { admin, userClient } = mockClients(true, 'female');
     const result = await startRitaOutboundCall({ admin, userClient, userId: BROKER_ID, rawInput: { lead_id: LEAD_ID, property_id: PROPERTY_ID, source: 'property_callback', phone_number: '+972599999999' } });
     expect(result.success).toBe(true);
     const request = JSON.parse(String(fetchMock.mock.calls.find(call => call[0].endsWith('/outbound-call'))?.[1]?.body));
     const variables = request.conversation_initiation_client_data.dynamic_variables;
     expect(request.to_number).toBe('+972501234567');
-    expect(variables).toMatchObject({ call_role: 'property_lead', hat: 'property_lead', agency_name: 'משרד הדוגמה', agent_name: 'דני לוי', broker_id: BROKER_ID, lead_name: 'דנה', lead_full_name: 'דנה כהן', lead_phone: '+972501234567', property_id: PROPERTY_ID, rita_call_context_id: 'context-a' });
+    expect(variables).toMatchObject({ call_role: 'property_lead', hat: 'property_lead', gender: 'female', agency_name: 'משרד הדוגמה', agent_name: 'דני לוי', broker_id: BROKER_ID, lead_name: 'דנה', lead_full_name: 'דנה כהן', lead_phone: '+972501234567', property_id: PROPERTY_ID, rita_call_context_id: 'context-a' });
     expect(JSON.parse(variables.property_context)).toMatchObject({ title: 'דירת גן', city: 'הרצליה', neighborhood: 'המרכז', rooms: 4, price: 2500000 });
     expect(request.conversation_initiation_client_data.conversation_config_override.agent.first_message).toContain('שלום דנה, אני ריטה');
   });

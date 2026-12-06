@@ -112,7 +112,7 @@ function verifyPayload(ch: any, phone: string | null, extra: Record<string, unkn
 }
 
 /** Returns null when allowed, or a JSON-able response describing the block/challenge. */
-export async function checkGuard(admin: any, id: GuardId, geo: Geo, verification?: any, workspaceOwnerId: string | null = null): Promise<Record<string, unknown> | null> {
+export async function checkGuard(admin: any, id: GuardId, geo: Geo, verification?: any, workspaceOwnerId: string | null = null, forceOtp = false): Promise<Record<string, unknown> | null> {
   const filter = orFilter(id);
   if (!filter) return null;
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -139,7 +139,7 @@ export async function checkGuard(admin: any, id: GuardId, geo: Geo, verification
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) maxKm = Math.max(maxKm, km(all[i], all[j]));
   const geoFlag = maxKm >= GEO_DISTANCE_KM || cities.size >= GEO_CITY_LIMIT;
   const volumeFlag = list.length >= VOLUME_OTP;
-  if (!geoFlag && !volumeFlag) return null;
+  if (!geoFlag && !volumeFlag && !forceOtp) return null;
   if (!id.phone) return { blocked: true, error: "נדרש מספר טלפון תקין לאימות." };
 
   // Visitor is answering / resending for a pending challenge.

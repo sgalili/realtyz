@@ -1750,3 +1750,10 @@ Recent AI routing:
 - [ ] Automatic recipient chat/call execution still needs durable recipient-consent workflows; this change exposes working preparation only, never implies automatic execution.
 - [ ] Live personal pairing remains blocked by missing Green API Partner configuration; no connected phone was available to verify recipient count selection end-to-end.
 - [ ] Real approval-event and WhatsApp delivery remain unverified; outside the exact official service window alerts wait for a recipient reply because no approved notification template exists.
+
+## December 6 — unified WhatsApp composer and property actions
+- [ ] Reduce the campaign to recipient and content dropdowns; keep property, seven built-ins, drafts, history, active-chat text and paired custom templates together.
+- [ ] Replace heavy IVR expansion with a compact multi-select voice/upload/record strip; pin channel actions opposite Send and clarify delivery/credit controls.
+- [ ] Resolve Karin and Karinit dynamically from available ElevenLabs account voices, without hardcoded IDs, and keep both selectable.
+- [ ] Default all three property inquiry actions, retain broker per-property hiding and verify the authorized gender-aware Rita callback path.
+- [ ] Run focused regressions and signed-in mobile/desktop checks without sending, publishing or adding a publish command.

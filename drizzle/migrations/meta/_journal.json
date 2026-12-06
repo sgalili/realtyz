@@ -2913,6 +2913,13 @@
       "when": 1796529562619,
       "tag": "0415_protect_template_approval_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 416,
+      "version": "7",
+      "when": 1796530833543,
+      "tag": "0416_limit_one_custom_voice_clone_per_user",
+      "breakpoints": true
     }
   ]
 }

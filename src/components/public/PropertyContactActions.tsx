@@ -21,6 +21,7 @@ import { cleanFormFields, type LeadContactOptions } from '@/lib/leadTiers';
 import InquiryVerificationDialog, { inquiryDeviceId, type InquiryChallenge } from '@/components/public/InquiryVerificationDialog';
 import { personalPropertyLink, propertyInquiryRef } from '@/lib/propertyReferral';
 import BrokerageCommissionDisclosure from './BrokerageCommissionDisclosure';
+import { PROPERTY_CONTACT_OPTIONS_EVENT } from '@/lib/propertyContactOptions';
 
 export type ContactOptions = LeadContactOptions;
 
@@ -63,11 +64,21 @@ export default function PropertyContactActions({
   singleRow?: boolean;
 }) {
   const brokersOnly = useBrokersOnly();
-  const settings = options ?? {};
+  const [liveOptions, setLiveOptions] = useState<ContactOptions | null>(null);
+  useEffect(() => {
+    setLiveOptions(null);
+    const onOptions = (event: Event) => {
+      const detail = (event as CustomEvent<{ listingId?: string; options?: ContactOptions }>).detail;
+      if (detail?.listingId === listingId && detail.options) setLiveOptions(detail.options);
+    };
+    window.addEventListener(PROPERTY_CONTACT_OPTIONS_EVENT, onOptions);
+    return () => window.removeEventListener(PROPERTY_CONTACT_OPTIONS_EVENT, onOptions);
+  }, [listingId]);
+  const settings = liveOptions ?? options ?? {};
   // Preserve priced identity capture, but avoid a redundant form when a
   // configured conversation can collect it itself.
   const showWhatsapp = !shareOnly && (settings.whatsapp === true || (brokersOnly && settings.whatsapp !== false));
-  const showPhone = !shareOnly && settings.phone === true;
+  const showPhone = !shareOnly && (settings.phone === true || (brokersOnly && settings.phone !== false));
   const showDigital = !shareOnly && (settings.digital === true || (brokersOnly && settings.digital !== false));
   const [mode, setMode] = useState<'digital' | 'phone' | null>(null);
   const [name, setName] = useState('');
@@ -178,17 +189,17 @@ export default function PropertyContactActions({
       toast.error(serverMessage || 'שליחת הפרטים נכשלה, אנא נסו שוב');
       return;
     }
-    toast.success(callback ? 'תודה, נחזור אליכם טלפונית בהקדם' : 'הפרטים נשלחו בהצלחה');
+    toast.success(callback ? ((data as { call_initiated?: boolean } | null)?.call_initiated ? 'ריטה מתקשרת אליך עכשיו' : 'הבקשה נשמרה והמתווך יחזור אליך טלפונית') : 'הפרטים נשלחו בהצלחה');
     setMode(null); setName(''); setPhone(''); setAnswers({});
   };
 
   return (
     <>
-      <div data-property-contact-row onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} style={style} className={cn(shareOnly ? 'inline-flex shrink-0' : 'flex w-full flex-wrap items-center gap-1.5', !compact && !shareOnly && 'sticky bottom-0 right-0 z-10 rounded-md bg-card pb-3 pt-2', className)}>
+      <div data-property-contact-row onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} style={style} className={cn(shareOnly ? 'inline-flex shrink-0' : 'sticky bottom-0 right-0 z-10 flex w-full flex-wrap items-center gap-1.5 rounded-md bg-card pb-3 pt-2', className)}>
         {!shareOnly && <div data-inquiry-actions className="mt-1 flex w-full min-w-0 items-center gap-1.5">
           {showDigital && <Button variant="inquiryForm" className="property-inquiry-action" onClick={() => { trackClick('form'); setMode('digital'); setInquiryStarted(true); }}><ClipboardList /><span>השארת פרטים</span></Button>}
-          {showWhatsapp && <Button variant="inquiryWhatsapp" className="property-inquiry-action" onClick={() => { trackClick('whatsapp'); openRita(); }}><WhatsAppIcon /><span>ווטסאפ</span></Button>}
-          {showPhone && <Button variant="inquiryPhone" className="property-inquiry-action" onClick={() => { trackClick('phone'); setMode('phone'); setInquiryStarted(true); }}><Phone /><span>שיחת טלפון</span></Button>}
+          {showWhatsapp && <Button variant="inquiryWhatsapp" className="property-inquiry-action" onClick={() => { trackClick('whatsapp'); openRita(); }}><WhatsAppIcon /><span>צ'אט עם ריטה</span></Button>}
+          {showPhone && <Button variant="inquiryPhone" className="property-inquiry-action" onClick={() => { trackClick('phone'); setMode('phone'); setInquiryStarted(true); }}><Phone /><span>שיחה עם ריטה</span></Button>}
           {!brokersOnly && closingOnly && brokerAllowed && <Button variant="outline" className="property-inquiry-action border-primary text-primary" onClick={() => window.open(officialWaLink(`שלום, אני מתווך/ת מורשה ומעוניין/ת בשיתוף פעולה על חלוקת עמלת הסגירה עבור ${title}. מזהה נכס: ${listingId}`), '_blank', 'noopener,noreferrer')}><Handshake /><span>שיתופי פעולה בין מתווכים</span></Button>}
         </div>}
         {showShare && !user && (
@@ -239,7 +250,7 @@ export default function PropertyContactActions({
       </Dialog>
       <Drawer open={mode !== null} onOpenChange={(open) => !open && setMode(null)} shouldScaleBackground={false}>
         <DrawerContent dir="rtl" aria-describedby={undefined} className="mx-auto max-h-[85dvh] w-[calc(100%-30px)] max-w-lg overflow-y-auto rounded-t-lg" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-          <DrawerHeader><DrawerTitle className="text-center">{mode === 'phone' ? 'שיחת טלפון' : 'השארת פרטים'}</DrawerTitle></DrawerHeader>
+          <DrawerHeader><DrawerTitle className="text-center">{mode === 'phone' ? 'שיחה עם ריטה' : 'השארת פרטים'}</DrawerTitle>{mode === 'phone' && <p className="text-center text-sm text-muted-foreground">הטלפון יאומת בקוד SMS לפני החיוג. לאחר האימות ריטה תתקשר לגבי הנכס; אם החיוג אינו זמין, המתווך יקבל משימת חזרה.</p>}</DrawerHeader>
           <div className="px-4 pb-3"><BrokerageCommissionDisclosure audience={audience} /></div>
         {mode === 'digital' && (
           <form id={`property-inquiry-${listingId}`} className="space-y-3 px-4" onFocusCapture={() => setInquiryStarted(true)} onSubmit={(event) => { event.preventDefault(); void submit(); }}>

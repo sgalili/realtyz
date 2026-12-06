@@ -1,6 +1,4 @@
-import { WhatsAppSendDock } from '@/components/campaigns/WhatsAppSendDock';
 import { campaignNameFromContent, emptyWhatsAppActions } from '@/lib/whatsappCampaignOptions';
-import { WhatsAppOfficialHistory } from '@/components/campaigns/WhatsAppOfficialHistory';
 import { WhatsAppRitaActions } from '@/components/campaigns/WhatsAppRitaActions';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { CampaignMessagePropertyPicker } from '@/components/campaigns/CampaignMessagePropertyPicker';
@@ -384,6 +382,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [waTemplate, setWaTemplate] = useState<WaTemplateSelection | null>(null);
   const [messageBody, setMessageBody] = useState('');
   const [waTemplateBody, setWaTemplateBody] = useState('');
+  const [waActiveConversation, setWaActiveConversation] = useState(false);
   const [waActions, setWaActions] = useState({ ...emptyWhatsAppActions });
   const [waSummary, setWaSummary] = useState<{ accepted: number; failed: number; pending: number } | null>(null);
   useEffect(() => { if (dedicatedChannel === 'whatsapp') setBlastName(campaignNameFromContent(waTemplateBody)); }, [dedicatedChannel, waTemplateBody]);
@@ -500,7 +499,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [loyaltyOptions, setLoyaltyOptions] = useState<string[]>([]);
   const [recipientSource, setRecipientSource] = useState<string | null>(null);
   const [selectedChannels, setSelectedChannels] = useState<ChannelId[]>(dedicatedChannel ? [dedicatedChannel] : []);
-  const templateOnly = selectedChannels.length === 1 && selectedChannels[0] === 'whatsapp';
+  const templateOnly = selectedChannels.length === 1 && selectedChannels[0] === 'whatsapp' && !waActiveConversation;
   const sendMessageBody = templateOnly ? waTemplateBody : messageBody;
   useEffect(() => {
     if (dedicatedChannel) { setSelectedChannels([dedicatedChannel]); return; }
@@ -806,7 +805,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       return;
     }
 
-    if (channel === 'whatsapp' && !waTemplate) { toast.error('בחרו תבנית Meta מאושרת לפני שליחה'); return; }
+    if (channel === 'whatsapp' && !waTemplate && !waActiveConversation) { toast.error('בחרו תבנית Meta מאושרת או שיחה פעילה לפני שליחה'); return; }
     toast.loading('שולח הודעת בדיקה...', { id: 'test-send' });
     try {
       const { data, error } = await supabase.functions.invoke('dispatch-campaign', {
@@ -817,7 +816,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
           message: channel === 'whatsapp' ? waTemplateBody : messageBody,
           subject: blastName || 'TORAFF - בדיקה',
           preview_name: user?.user_metadata?.full_name ?? user?.email ?? '',
-          wa_template: channel === 'whatsapp' ? waTemplate ?? undefined : undefined,
+          wa_template: channel === 'whatsapp' && !waActiveConversation ? waTemplate ?? undefined : undefined,
+          allow_active_session: channel === 'whatsapp' && waActiveConversation,
         },
       });
       if (error) throw error;
@@ -829,7 +829,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     } catch (e: any) {
       toast.error(`שגיאה בשליחת בדיקה: ${e?.message ?? 'לא ידוע'}`, { id: 'test-send' });
     }
-  }, [messageBody, waTemplateBody, selectedChannels, testPhone, isDemoMode, blastName, waTemplate]);
+  }, [messageBody, waTemplateBody, selectedChannels, testPhone, isDemoMode, blastName, waTemplate, waActiveConversation]);
 
   // Map UI channels to provider service rows in api_configs
   const channelToProvider: Partial<Record<ChannelId, string[]>> = {
@@ -849,7 +849,6 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       toast.error('יש לבחור שולח מחובר לפני שיגור');
       return;
     }
-    if (dedicatedChannel === 'whatsapp' && (waActions.call || waActions.chat || waActions.ivr)) { toast.error('פעולות ריטה עדיין אינן מחוברות לשליחה'); return; }
     const parsed = BroadcastSchema.safeParse({ blastName, messageBody: sendMessageBody.slice(0, 1000), totalRecipients, selectedChannels });
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? 'נא לבדוק את פרטי הקמפיין');
@@ -906,7 +905,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
         return;
       }
       const providerStatus = (preflightData as any)?.providers ?? {};
-      providerStatus.whatsapp = connectedChannels.whatsapp && !!waTemplate;
+      providerStatus.whatsapp = connectedChannels.whatsapp && (!!waTemplate || waActiveConversation);
       // Cache Resend availability + multi-Gmail count for the Safe-Sending UI.
       setResendReady(!!(preflightData as any)?.resend_ready);
       const gmailCountFromPreflight = Number((preflightData as any)?.gmail_account_count ?? 0);
@@ -1009,7 +1008,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
             recipient_phone: v.phone_number ?? null,
             recipient_email: (v as any).email ?? null,
             recipient_name: v.full_name ?? null,
-            message_body: channel === 'whatsapp' ? waTemplateBody : messageBody,
+            message_body: channel === 'whatsapp' ? sendMessageBody : messageBody,
             status,
             failure_reason,
             created_at: now,
@@ -1048,7 +1047,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
               email_send_rate: emailSendRate,
               prefer_resend: dedicatedChannel === 'email' ? emailSenderChosen === 'alias' : autoPreferResend,
               email_sender: dedicatedChannel === 'email' ? emailSenderChosen : undefined,
-              wa_template: selectedChannels.includes('whatsapp') ? waTemplate ?? undefined : undefined,
+              wa_template: selectedChannels.includes('whatsapp') && !waActiveConversation ? waTemplate ?? undefined : undefined,
+              allow_active_session: selectedChannels.includes('whatsapp') && waActiveConversation,
             },
           });
           if (dispatchErr) {
@@ -1123,7 +1123,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       toast.error('שגיאה בשיגור: ' + (err?.message ?? 'שגיאה לא ידועה'));
       setPhase('compose');
     }
-  }, [blastName, messageBody, waTemplateBody, sendMessageBody, totalRecipients, selectedChannels, blockDemoAction, dripEnabled, dailyLimit, fireConfetti, estimatedCredits, user, isDemoMode, emailSendRate, preferResend, resendReady, trial.isTrialExpired, waTemplate, connectedChannels.whatsapp, recipientSource, pastedNumbers, dedicatedChannel, emailSenderChosen, connectionsLoaded, aliasLoaded, emailAlias, emailAccountInfo.count, waActions]);
+  }, [blastName, messageBody, waTemplateBody, sendMessageBody, totalRecipients, selectedChannels, blockDemoAction, dripEnabled, dailyLimit, fireConfetti, estimatedCredits, user, isDemoMode, emailSendRate, preferResend, resendReady, trial.isTrialExpired, waTemplate, connectedChannels.whatsapp, recipientSource, pastedNumbers, dedicatedChannel, emailSenderChosen, connectionsLoaded, aliasLoaded, emailAlias, emailAccountInfo.count, waActions, waActiveConversation]);
 
 
   useEffect(() => () => cancelAnimationFrame(animRef.current), []);
@@ -1355,12 +1355,12 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                                 : 'text-foreground'
                           }`}
                         >
-                          {priceText}
+                          {priceText}{configuredPrice && channel.id !== 'ivr' ? ` ל${configuredPrice.unit}` : ''}
                         </span>
 
-                        <span className="text-[10px] sm:text-[10.5px] text-muted-foreground leading-tight truncate max-w-full">
+                        {channel.id === 'ivr' && <span className="text-[10px] sm:text-[10.5px] text-muted-foreground leading-tight truncate max-w-full">
                           {configuredPrice ? `ל${configuredPrice.unit}` : channel.unitLabel}
-                        </span>
+                        </span>}
 
                         {!isConnected && !isPending && (
                           <span
@@ -1554,8 +1554,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         </Button>
                       </div>
                     )}
-                    <CampaignMessagePropertyPicker value={messageProperty} onChange={selectMessageProperty} />
-                    {dedicatedChannel === 'whatsapp' && <div className="mt-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly audience={templateAudience} property={messageProperty} /><WhatsAppRitaActions value={waActions} onChange={setWaActions}><WhatsAppOfficialHistory body={waTemplateBody} template={waTemplate} onRestore={setWaTemplate} /></WhatsAppRitaActions></div>}
+                    {dedicatedChannel !== 'whatsapp' && <CampaignMessagePropertyPicker value={messageProperty} onChange={selectMessageProperty} />}
+                    {dedicatedChannel === 'whatsapp' && <div className="mt-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly account="official" audience={templateAudience} property={messageProperty} onPropertyChange={selectMessageProperty} activeConversation={waActiveConversation} onActiveConversationChange={setWaActiveConversation} activeBody={messageBody} onActiveBodyChange={setMessageBody} /></div>}
                     {messageProperty && dedicatedChannel !== 'whatsapp' && <Button type="button" variant="outline" className="mt-3 w-full gap-2" disabled={generatingMessage} onClick={() => void generatePropertyMessage()}><Sparkles className="h-4 w-4" />{generatingMessage ? 'יוצר הודעה…' : 'צור הודעה לנכס שנבחר'}</Button>}
                     {dedicatedChannel !== 'whatsapp' && totalRecipients > 0 && (listFileName || recipientSource) && (
                       <div className="mt-2 rounded-md border border-border/60 bg-muted/30 px-3 py-3 text-center" dir="rtl">
@@ -1825,10 +1825,10 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                     {(() => {
                       const hasConnectedSelected = selectedChannels.some((c) => connectedChannels[c]);
                       const trialBlocked = false;
-                      const disabled = (dedicatedChannel === 'whatsapp' && (waActions.call || waActions.chat || waActions.ivr)) || !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
+                      const disabled = !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate && !waActiveConversation) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          {dedicatedChannel === 'whatsapp' ? <WhatsAppSendDock><Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button></WhatsAppSendDock> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
                           </Button>}

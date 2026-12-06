@@ -4,7 +4,7 @@ import { returnState } from "@/lib/returnNav";
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
-import { ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
+import { ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,9 @@ import { sourceYad2Url } from '@/lib/yad2Ad';
 import { mapLocalListingRow, type UnifiedResult } from '@/lib/propertySearch';
 import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { RotateFirstTwoPhotosAction } from '@/components/admin/RotateFirstTwoPhotosAction';
+import { PropertyContactVisibilityDialog } from './PropertyContactVisibilityDialog';
+import { propertyContactOptionsEvent } from '@/lib/propertyContactOptions';
+import type { ContactOptions } from '@/components/public/PropertyContactActions';
 
 export function Yad2AdButton({ url }: { url: string }) {
   const status = useYad2AdStatus(url);
@@ -97,6 +100,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
   const [confirm, setConfirm] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const { isSuperAdmin } = useUserRole();
@@ -146,6 +150,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => navigate(`/properties/${listingId}`, { state: { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true } })}>
             <Pencil className="h-4 w-4" /> עריכת הנכס
           </DropdownMenuItem>
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setContactOpen(true)}><MousePointerClick className="h-4 w-4" />כפתורי פנייה בנכס</DropdownMenuItem>
           <RotateFirstTwoPhotosAction scope={{ type: 'listing', listingId, label: row.title || 'הנכס' }} onCompleted={() => setReloadKey(key => key + 1)} />
           <DropdownMenuSeparator />
           <DropdownMenuItem className="gap-2 text-sm text-destructive focus:text-destructive" onSelect={() => setConfirm(true)}>
@@ -156,6 +161,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
       <PropertyShareMenu results={[row]} iconOnly variant="ghost" hidePublish hideTrigger open={shareOpen} onOpenChange={setShareOpen} />
       <RewardDialog listing={rewardOpen ? raw : null} open={rewardOpen}
         onOpenChange={(v) => { setRewardOpen(v); if (!v) setReloadKey((k) => k + 1); }} />
+      <PropertyContactVisibilityDialog listingId={listingId} workspaceOwnerId={String(raw.workspace_owner_id ?? activeWorkspaceId ?? '')} options={(raw.contact_options ?? null) as ContactOptions | null} open={contactOpen} onOpenChange={setContactOpen} onSaved={options => { window.dispatchEvent(propertyContactOptionsEvent(listingId, options)); setReloadKey(key => key + 1); }} />
       <PropertyDeleteDialog count={1} open={confirm} deleting={del.isPending} onOpenChange={setConfirm}
         onConfirm={() => del.mutate([listingId], {
           onSuccess: () => { setConfirm(false); toast.success('הנכס נמחק'); window.location.reload(); },

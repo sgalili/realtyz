@@ -50,6 +50,9 @@ Deno.serve(async (req) => {
 
   try {
     if (action === "clone_from_upload") {
+      const { count: existingClones, error: cloneCountError } = await supabase.from('cloned_voices').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('source', 'upload');
+      if (cloneCountError) return json({ error: 'clone_limit_unavailable' }, 503);
+      if ((existingClones ?? 0) >= 1) return json({ error: 'one_custom_clone_per_user' }, 409);
       if (!apiKey) return json({ error: "missing_elevenlabs_api_key" }, 500);
       const audioB64 = String(body?.audio_base64 ?? "");
       const mime = String(body?.mime ?? "audio/mpeg");

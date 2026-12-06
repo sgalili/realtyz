@@ -522,7 +522,7 @@ button.publication-limit-link:focus-visible {
 .wa-campaign-controls [data-slot="card"] { border: 0; box-shadow: none; background: transparent; }
 .wa-campaign-controls [data-slot="card-content"] { padding-inline: 0; }
 .wa-campaign-controls .wa-campaign-cost { border: 0; background: transparent; padding-inline: 0; }
-.wa-campaign-send-dock { position: fixed; bottom: calc(var(--app-footer-space) + 12px); z-index: 20; display: flex; justify-content: flex-end; padding: 10px 0; background: hsl(var(--background) / .94); backdrop-filter: blur(12px); }
+.wa-campaign-send-dock { position: fixed; bottom: calc(var(--app-footer-space) + 12px); z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; background: hsl(var(--background) / .94); backdrop-filter: blur(12px); }
 @layer components {
   .inquiry-silver {
     background: var(--inquiry-silver-gradient);

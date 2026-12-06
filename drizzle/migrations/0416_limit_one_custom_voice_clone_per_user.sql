@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX IF NOT EXISTS cloned_voices_one_upload_clone_per_user ON public.cloned_voices (user_id) WHERE source = 'upload';

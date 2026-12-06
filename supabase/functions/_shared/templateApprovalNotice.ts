@@ -8,7 +8,7 @@ export function templateApprovalNotice(gender: unknown) {
   });
 }
 export function customTemplateOwner(name: unknown): string | null {
-  const match = /^toraff_campaign_([a-f0-9]{32})_[a-f0-9]{12}$/.exec(String(name));
+  const match = /^toraff_campaign_([a-f0-9]{32})_[a-f0-9]{12}(?:_(?:male|female))?$/.exec(String(name));
   const value = match?.[1];
   return value ? `${value.slice(0,8)}-${value.slice(8,12)}-${value.slice(12,16)}-${value.slice(16,20)}-${value.slice(20)}` : null;
 }

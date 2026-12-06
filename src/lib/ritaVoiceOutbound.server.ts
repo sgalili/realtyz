@@ -6,7 +6,7 @@ import { getRitaRuntime, type RitaAdmin } from './ritaVoiceSecurity.server';
 import { requireRitaStartupBalance } from './ritaVoiceQuota.server';
 import { stripHebrewNiqqud } from './brokerOutreachPolicy';
 
-const LEAD_COLUMNS = 'id,full_name,phone_number,workspace_owner_id,linked_listing_id,deal_type,city,preferences';
+const LEAD_COLUMNS = 'id,full_name,phone_number,workspace_owner_id,linked_listing_id,deal_type,city,gender,preferences';
 const PROPERTY_COLUMNS = 'id,property_title,address,city,neighborhood,rooms,asking_price,deal_type,workspace_owner_id';
 
 type Client = SupabaseClient<Database>;
@@ -61,7 +61,8 @@ export async function resolveLeadCallContext(admin: RitaAdmin, leadId: string, r
   if (fullName.length < 2) throw new Error('יש להשלים שם מלא בליד לפני שיחה עם ריטה');
   const phone = ritaPhoneE164(lead.phone_number);
   if (!phone) throw new Error('מספר הטלפון של הליד אינו תקין');
-  return { workspaceId, leadId, propertyId, fullName, phone, ...ownerIdentity, property };
+  const savedGender = lead.gender ?? (lead.preferences && typeof lead.preferences === 'object' && !Array.isArray(lead.preferences) ? (lead.preferences as Record<string, unknown>)['gender'] : null);
+  return { workspaceId, leadId, propertyId, fullName, phone, ...ownerIdentity, property, gender: typeof savedGender === 'string' ? savedGender : null };
 }
 
 async function resolveGeneralContext(admin: RitaAdmin, input: ReturnType<typeof ritaOutboundInputSchema.parse>, userId: string | null, service: boolean): Promise<ResolvedContext> {

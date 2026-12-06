@@ -4,6 +4,7 @@ import { resolveSms019Config, sendSms019 } from "../_shared/sms019.ts";
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
 import { checkOfficialMetaReadiness } from '../_shared/officialMetaReadiness.ts';
 import { approvedCampaignGenderTemplate } from '../_shared/waCampaignGender.ts';
+import { activeSessionFailure, ACTIVE_WHATSAPP_SESSION_MS } from '../_shared/waActiveSession.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -94,6 +95,7 @@ async function sendWhatsAppGreen(
   intlPhone: string,
   body: string,
   routerCtx?: { supabaseUrl: string; serviceRoleKey: string; userId: string | null },
+  officialOnly = false,
 ): Promise<SendResult> {
   // Route via the unified send-whatsapp gateway (WBA → GreenAPI fallback).
   // We keep the legacy parameter signature for back-compat at call sites.
@@ -111,6 +113,8 @@ async function sendWhatsAppGreen(
       body: JSON.stringify({
         phone_number: intlPhone,
         message: body,
+        // Active-session campaign text must stay on the official Meta account.
+        force_official: officialOnly || undefined,
         // tenant_id falls back to the campaign owner so wa_providers can be looked up server-side.
         tenant_id: routerCtx.userId ?? undefined,
       }),
@@ -937,12 +941,21 @@ Deno.serve(async (req) => {
             ok: false,
             failure_reason: "opt_out — הנמען ביקש להסיר את עצמו מהודעות WhatsApp",
           };
-        } else if (!campaignWaTemplate) {
+        } else if (!campaignWaTemplate && body.allow_active_session !== true) {
           result = {
             ok: false,
             failure_reason:
               "שליחה המונית בוואטסאפ מחייבת תבנית מאושרת של Meta (Template) — בחר תבנית לפני השיגור",
           };
+        } else if (!campaignWaTemplate) {
+          if (!row.lead_id) {
+            result = { ok: false, failure_reason: 'שיחה פעילה ניתנת לאימות רק עבור ליד שמור במערכת' };
+          } else {
+            const { data: inbound, error: inboundError } = await admin.from('messages').select('id').eq('workspace_owner_id', ownerUserId).eq('lead_id', row.lead_id).eq('direction', 'inbound').eq('channel', 'whatsapp').gte('created_at', new Date(Date.now() - ACTIVE_WHATSAPP_SESSION_MS).toISOString()).limit(1);
+            const failure = activeSessionFailure({ leadId: row.lead_id, inboundError, inboundCount: inbound?.length ?? 0 });
+            if (failure) result = { ok: false, failure_reason: failure };
+            else result = await sendWhatsAppGreen(waSession.instanceId, waSession.apiToken, intl, message, { supabaseUrl, serviceRoleKey: serviceKey, userId: ownerUserId }, true);
+          }
         } else {
           result = await sendWhatsAppTemplate(
             intl,
