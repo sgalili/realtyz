@@ -32,6 +32,7 @@ it('updates each row once, preserves preselection and toggles all repeatedly wit
     return <CampaignGroupSelector selectedIds={ids} onChange={(next) => { updates(next); setIds(next); }} />;
   }
   render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: 'בחירת קבוצות' }));
   const first = await screen.findByRole('checkbox', { name: 'קבוצה א' });
   expect(first).toHaveAttribute('aria-checked', 'true');
   fireEvent.click(first);
@@ -55,6 +56,7 @@ it('updates each row once, preserves preselection and toggles all repeatedly wit
 it('accepts malformed selection input without crashing when toggled', async () => {
   const onChange = vi.fn();
   render(<CampaignGroupSelector selectedIds={null as unknown as string[]} onChange={onChange} />);
+  fireEvent.click(screen.getByRole('button', { name: 'בחירת קבוצות' }));
   const row = await screen.findByRole('checkbox', { name: 'קבוצה א' });
   fireEvent.click(row);
   await waitFor(() => expect(onChange).toHaveBeenCalledWith(['ext:123']));

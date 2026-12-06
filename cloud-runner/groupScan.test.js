@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanFacebookGroupTitle, collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
+import { cleanFacebookGroupIcon, cleanFacebookGroupTitle, collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, isActingAsFacebookPage, JOINED_GROUPS_URL } from './groupScan.js';
 
 test('uses Facebook joined-groups page and extracts only real group links', () => {
   assert.equal(JOINED_GROUPS_URL, 'https://www.facebook.com/groups/joins/');
@@ -35,6 +35,19 @@ test('a timestamp-only duplicate link cannot hide a later real group heading', (
     { href: 'https://www.facebook.com/groups/123', label: 'Last active 2 hours ago', heading: 'Actual group name' },
   ], true);
   assert.deepEqual(groups.map(group => group.group_name), ['Actual group name']);
+});
+
+test('keeps the real title and HTTPS avatar, including when a later duplicate supplies the image', () => {
+  const groups = extractFacebookGroups([
+    { href: 'https://www.facebook.com/groups/123', heading: 'נדלן 🏠 בישראל', label: 'Last active yesterday' },
+    { href: 'https://www.facebook.com/groups/123', heading: 'נדלן 🏠 בישראל', image: 'https://scontent.example/group.jpg?x=1' },
+    { href: 'https://www.facebook.com/groups/456', heading: 'No safe image', image: 'javascript:alert(1)' },
+  ], true);
+  assert.equal(groups[0].group_icon, 'https://scontent.example/group.jpg?x=1');
+  assert.equal(groups[1].group_icon, null);
+  assert.equal(cleanFacebookGroupIcon('not a URL'), null);
+  assert.equal(cleanFacebookGroupTitle(`קבוצה\u0000 ${'א'.repeat(199)}🏠`).length <= 200, true);
+  assert.equal(cleanFacebookGroupTitle('Last active 2 hours ago'), '');
 });
 
 test('builds a bounded groups URL for every numeric Facebook Page', () => {

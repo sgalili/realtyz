@@ -9,17 +9,28 @@ export function facebookPageGroupsUrl(pageId) {
 const RESERVED_GROUP_PATHS = new Set(['joins', 'feed', 'discover', 'create', 'search']);
 const ACTIVITY_ONLY = /^(?:last\s+active\b|פעילה?\s+לאחרונה)/iu;
 const ACTIVITY_SUFFIX = /\s*(?:[·•|]\s*)?(?:last\s+active\b.*|פעילה?\s+לאחרונה.*)$/iu;
+const UNSAFE_TITLE_CONTROLS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
 /** Remove Facebook presence metadata without confusing it with the group's title. */
 export function cleanFacebookGroupTitle(value) {
   for (const rawLine of String(value || '').split(/\n+/)) {
-    const line = rawLine.replace(/\s+/g, ' ').trim();
+    const line = rawLine.replace(UNSAFE_TITLE_CONTROLS, '').replace(/\s+/g, ' ').trim();
     if (!line || ACTIVITY_ONLY.test(line)) continue;
     const cleaned = line.replace(ACTIVITY_SUFFIX, '').trim();
     if (!cleaned || ACTIVITY_ONLY.test(cleaned)) continue;
-    return cleaned.slice(0, 200).trim();
+    return Array.from(cleaned).slice(0, 200).join('').trim();
   }
   return '';
+}
+
+/** Only absolute HTTPS images are persisted; missing or malformed avatars stay null. */
+export function cleanFacebookGroupIcon(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    return url.protocol === 'https:' ? url.href.slice(0, 4096) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Prefer the actual heading/link text over ARIA or surrounding presence metadata. */
@@ -49,29 +60,36 @@ export function isActingAsFacebookPage(text) {
 /** Convert the page's plain link snapshots into deduplicated group records. */
 export function extractFacebookGroups(rawLinks, syncing, limit = syncing ? 1200 : 60) {
   const out = [];
-  const seen = new Set();
+  const byId = new Map();
   for (const link of Array.isArray(rawLinks) ? rawLinks : []) {
     const match = String(link?.href || '').match(/facebook\.com\/groups\/([A-Za-z0-9._-]+)/);
     if (!match) continue;
     const id = match[1];
-    if (RESERVED_GROUP_PATHS.has(id) || seen.has(id)) continue;
+    if (RESERVED_GROUP_PATHS.has(id)) continue;
+    const groupIcon = cleanFacebookGroupIcon(link?.image || link?.icon);
+    const existing = byId.get(id);
+    if (existing) {
+      if (!existing.group_icon && groupIcon) existing.group_icon = groupIcon;
+      continue;
+    }
+    if (out.length >= limit) break;
     const name = extractFacebookGroupName(link);
     if (name.length < 2) continue;
-    seen.add(id);
     const member = String(link?.cardText || '').match(/([\d.,]+)\s*(K|אלף)?\s*(חברים|members)/i);
     const base = member ? Number.parseFloat(member[1].replace(/,/g, '')) : NaN;
-    out.push({
+    const group = {
       group_id: id,
       group_name: name,
       group_url: `https://www.facebook.com/groups/${id}`,
-      group_icon: null,
+      group_icon: groupIcon,
       member_count: Number.isFinite(base) ? Math.round(base * (member[2] ? 1000 : 1)) : null,
       posts_per_day: null,
       privacy: null,
       is_member: syncing,
       activity_text: null,
-    });
-    if (out.length >= limit) break;
+    };
+    byId.set(id, group);
+    out.push(group);
   }
   return out;
 }

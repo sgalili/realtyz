@@ -13,6 +13,8 @@ import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { canSeeFacebookTestCard } from '@/lib/facebookTestAccess';
 import { callMetaPageConnect } from '@/lib/facebookPageConnect';
 import { ensureMandatoryComment } from '@/lib/mandatoryComment';
+import { FacebookGroupAvatar } from './FacebookGroupAvatar';
+import { cleanGroupName } from '@/lib/fbGroupText';
 import { loadFbTestMode, saveFbTestMode, subscribeFbTestMode, type FbTestModeState } from '@/lib/fbTestMode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -77,7 +79,7 @@ function FacebookE2ETestPanelContent() {
     enabled: !!ws && mode.enabled && pagesLoaded,
     queryFn: async () => {
       const { data, error } = await (supabase as any).from('fb_user_groups')
-        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source')
+        .select('id, group_name, group_icon, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source')
         .eq('workspace_owner_id', ws).order('group_name').limit(1000);
       if (error) throw error;
       const visible = ((data ?? []) as FacebookTestGroupRow[]).filter(available);
@@ -142,7 +144,7 @@ function FacebookE2ETestPanelContent() {
         imported_at: now,
         updated_at: now,
       }, { onConflict: 'workspace_owner_id,page_scope,group_id' })
-        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source')
+        .select('id, group_name, group_icon, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source')
         .single();
       if (error || !saved) {
         setManualError(error?.message || 'הוספת הקבוצה נכשלה. נסו שוב.');
@@ -196,7 +198,7 @@ function FacebookE2ETestPanelContent() {
       add('fetch', 'שולף את קבוצת הבדיקה מהשרת');
       const t0 = performance.now();
       const { data: g, error: ge } = await (supabase as any).from('fb_user_groups')
-        .select('id, group_id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
+        .select('id, group_id, group_name, group_icon, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
       if (ge) return fail('fetch', `שגיאת שליפה: ${ge.message}`);
       if (!g || !available(g)) return fail('fetch', 'הקבוצה אינה זמינה יותר עבור חשבון הפייסבוק או הדפים המחוברים');
       set('fetch', { status: 'ok', detail: `${g.group_name ?? ''} · ${Math.round(performance.now() - t0)} מ״ש` });
@@ -279,11 +281,22 @@ function FacebookE2ETestPanelContent() {
             {sessionSyncing ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}אימות וסנכרון סשן מ-GoLogin
           </Button>
           <div className="flex items-center gap-2">
+            <Button type="button" size="icon" variant="outline" className="h-10 w-10 shrink-0" disabled={syncing || running || sessionSyncing}
+              aria-label="רענון קבוצות" title="רענון קבוצות" onClick={() => void syncGroups()}>
+              {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            </Button>
             <div className="min-w-0 flex-1">
               <Select value={mode.target?.id ?? ''} disabled={running}
                 onValueChange={(id) => { const g = groups.find((x) => x.id === id); if (g) update({ ...mode, target: { id: g.id, name: g.group_name ?? '', url: g.group_url }, queueRowId: null }); }}>
                 <SelectTrigger><SelectValue placeholder="בחירת קבוצת בדיקה אחת" /></SelectTrigger>
-                <SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{g.group_name ?? g.id} · {g.page_id ? pages.find(page => page.id === g.page_id)?.name || `עמוד ${g.page_id}` : 'פרופיל אישי'}</SelectItem>)}</SelectContent>
+                <SelectContent>{groups.map((g) => (
+                  <SelectItem key={g.id} value={g.id}>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <FacebookGroupAvatar src={g.group_icon} className="h-6 w-6" iconClassName="h-3 w-3" />
+                      <span className="min-w-0 truncate">{cleanGroupName(g.group_name) ?? g.id} · {g.page_id ? pages.find(page => page.id === g.page_id)?.name || `עמוד ${g.page_id}` : 'פרופיל אישי'}</span>
+                    </span>
+                  </SelectItem>
+                ))}</SelectContent>
               </Select>
             </div>
             <Button type="button" size="icon" variant="outline" className="h-10 w-10 shrink-0" disabled={running}
@@ -312,14 +325,9 @@ function FacebookE2ETestPanelContent() {
               </form>
             </DialogContent>
           </Dialog>
-          <div className="flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">{syncing || groupsFetching || !pagesLoaded && !pagesError ? 'טוען קבוצות…' : groupsError || pagesError ? 'קריאת הקבוצות נכשלה. נסו לרענן.' : groups.length ? `${groups.length} קבוצות זמינות מכל הזהויות` : filteredCount ? `${filteredCount} קבוצות שמורות אינן זמינות לבחירה או ממתינות לאישור.` : 'אין חברויות שמורות בקבוצות. רעננו לבדיקת כל הדפים והפרופיל האישי.'}</span>
-            <Button size="sm" variant="ghost" className="gap-1.5" disabled={syncing || running || sessionSyncing} onClick={() => void syncGroups()}>
-              {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}רענון קבוצות
-            </Button>
-          </div>
+          <div className="text-sm text-muted-foreground">{syncing || groupsFetching || !pagesLoaded && !pagesError ? 'טוען קבוצות…' : groupsError || pagesError ? 'קריאת הקבוצות נכשלה. נסו לרענן.' : groups.length ? `${groups.length} קבוצות זמינות מכל הזהויות` : filteredCount ? `${filteredCount} קבוצות שמורות אינן זמינות לבחירה או ממתינות לאישור.` : 'אין חברויות שמורות בקבוצות. רעננו לבדיקת כל הדפים והפרופיל האישי.'}</div>
           {syncNote && <p role="status" className="text-sm text-muted-foreground">{syncNote}</p>}
-          {mode.target && <Badge variant="secondary">יעד נעול: {mode.target.name}</Badge>}
+          {mode.target && <Badge variant="secondary" className="inline-flex items-center gap-2"><FacebookGroupAvatar src={groups.find((group) => group.id === mode.target?.id)?.group_icon} className="h-5 w-5" iconClassName="h-3 w-3" />יעד נעול: {cleanGroupName(mode.target.name) ?? mode.target.name}</Badge>}
           <ul className="space-y-1.5">
             {(Object.keys(STEP_LABEL) as StepKey[]).map((k) => (
               <li key={k} className="flex items-start gap-2 text-sm">

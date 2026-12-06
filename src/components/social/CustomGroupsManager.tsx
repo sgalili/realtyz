@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Trash2, Plus, ExternalLink, Users } from 'lucide-react';
+import { FacebookGroupAvatar } from './FacebookGroupAvatar';
+import { useFbGroupMeta, groupKeyFrom } from '@/hooks/useFbGroupMeta';
 import { toast } from 'sonner';
 import { fbGroupUrl } from '@/lib/fbGroupUrl';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -19,6 +21,7 @@ type CustomGroup = {
 
 export function CustomGroupsManager() {
   const workspaceOwnerId = useActiveWorkspaceOwnerId();
+  const groupMeta = useFbGroupMeta();
   const [groups, setGroups] = useState<CustomGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState('');
@@ -214,6 +217,7 @@ export function CustomGroupsManager() {
                 onCheckedChange={() => toggleSelect(g.id)}
                 aria-label={`בחר ${g.group_name}`}
               />
+              <FacebookGroupAvatar src={(groupMeta[g.id] ?? groupMeta[groupKeyFrom(g.group_url)])?.icon} className="h-7 w-7" iconClassName="h-3.5 w-3.5" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold text-foreground">{g.group_name}</div>
                 <a

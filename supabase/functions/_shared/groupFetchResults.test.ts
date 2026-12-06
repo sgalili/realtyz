@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { cleanFetchedGroupName, fetchedGroupKey, mergeFetchedGroups, validJoinedGroup } from "./groupFetchResults.ts";
+import { cleanFetchedGroupIcon, cleanFetchedGroupName, fetchedGroupKey, mergeFetchedGroups, validJoinedGroup } from "./groupFetchResults.ts";
 
 Deno.test("incremental group callbacks retain earlier saved batches without duplicates", () => {
   const first = [{ group_id: "1", group_name: "א", is_member: true }];
@@ -27,9 +27,16 @@ Deno.test("activity metadata never becomes a group name and missing names get a 
 });
 
 Deno.test("only confirmed memberships with valid group and Page identity are saved as joined", () => {
-  assertEquals(validJoinedGroup({ group_id: "123", group_name: "קבוצה", is_member: true }), { id: "123", name: "קבוצה", groupId: "fb:123", pageId: null });
-  assertEquals(validJoinedGroup({ group_id: "123", group_name: "קבוצה", is_member: true, page_id: "456" }), { id: "123", name: "קבוצה", groupId: "fb:123", pageId: "456" });
+  assertEquals(validJoinedGroup({ group_id: "123", group_name: "קבוצה", is_member: true }), { id: "123", name: "קבוצה", groupId: "fb:123", pageId: null, groupIcon: null });
+  assertEquals(validJoinedGroup({ group_id: "123", group_name: "קבוצה", is_member: true, page_id: "456", group_icon: "https://scontent.example/group.jpg" }), { id: "123", name: "קבוצה", groupId: "fb:123", pageId: "456", groupIcon: "https://scontent.example/group.jpg" });
   assertEquals(validJoinedGroup({ group_id: "123", group_name: "קבוצה", is_member: true, page_id: "../other" }), null);
   assertEquals(validJoinedGroup({ group_id: "123", group_name: "קבוצה", is_member: false }), null);
   assertEquals(validJoinedGroup({ group_id: "../bad", group_name: "קבוצה", is_member: true }), null);
+});
+
+Deno.test("unsafe controls and avatar URLs are normalized without splitting Unicode characters", () => {
+  assertEquals(cleanFetchedGroupName(`קבוצה\u0000 ${"א".repeat(199)}🏠`).length <= 200, true);
+  assertEquals(cleanFetchedGroupIcon("javascript:alert(1)"), null);
+  assertEquals(cleanFetchedGroupIcon("http://unsafe.example/a.jpg"), null);
+  assertEquals(cleanFetchedGroupIcon("https://scontent.example/a.jpg"), "https://scontent.example/a.jpg");
 });

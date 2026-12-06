@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { Ban, Hourglass, ExternalLink, Loader2, Search, Trash2, Undo2, UserPlus, Users } from 'lucide-react';
+import { Ban, Hourglass, ExternalLink, Loader2, Search, Trash2, Undo2, UserPlus } from 'lucide-react';
 import { GroupDiscoveryDialog } from '@/components/social/GroupDiscoveryDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ import { useGroupQueueLive } from '@/hooks/useGroupQueueLive';
 import { cleanGroupName, memberCountFromText } from '@/lib/fbGroupText';
 import { boundedRequest } from '@/lib/boundedRequest';
 import { callMetaPageConnect } from '@/lib/facebookPageConnect';
+import { FacebookGroupAvatar } from '@/components/social/FacebookGroupAvatar';
 
 type GroupTarget = { id: string; groupId: string; name: string; icon: string | null; url: string | null; members: number | null; selected: boolean; pageId: string | null; blocked?: boolean; blockedReason?: string | null; joinStatus: JoinState; pool?: string; cooldownUntil?: string | null; waitingReason?: string | null; cloudState?: string; requirements?: string[]; answers?: Record<string,string>; rulesAccepted?: boolean };
 type PageBinding = { id: string; name: string | null };
@@ -36,21 +37,6 @@ const formatMemberCount = (n: number): string => {
   return String(n);
 };
 
-/** Square group thumbnail with a neutral placeholder when no image exists. */
-function GroupThumb({ src }: { src?: string | null }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) {
-    return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted" aria-hidden>
-        <Users className="h-4 w-4 text-muted-foreground" />
-      </span>
-    );
-  }
-  return (
-    <img src={src} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" loading="lazy"
-      referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-  );
-}
 const TEXT_MD = 'text-[15px]';
 const exactMembers = (n: number) => n.toLocaleString('he-IL');
 const MAX_GROUPS = 200;
@@ -267,7 +253,7 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
   const renderSimpleRow = (g: GroupTarget, extra?: ReactNode) => (
     <div key={g.id} className="flex h-11 flex-nowrap items-center gap-[11px] overflow-hidden rounded-lg border border-border/70 px-2">
       {extra}
-      <GroupThumb src={g.icon} />
+      <FacebookGroupAvatar src={g.icon} />
       <span className="min-w-0 flex-1 text-right" title={g.waitingReason ? `${g.name} · ${g.waitingReason}` : g.name}>
         <span className={cn('block truncate whitespace-nowrap', TEXT_MD)}>{shortenName(g.name)}</span>
         <span className="block truncate text-[11px] text-muted-foreground">{pageLabel(g)}</span>
@@ -356,7 +342,7 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
               </div>
               {notJoinedGroups.filter(g => g.cloudState === 'needs_answers').map(g => (
                 <div key={g.id} className="space-y-2 border-t border-border pt-2">
-                  <p className="text-sm font-medium">{g.name}</p>
+                  <p className="flex items-center gap-2 text-sm font-medium"><FacebookGroupAvatar src={g.icon} className="h-6 w-6" iconClassName="h-3 w-3" />{g.name}</p>
                   {(g.requirements ?? []).map(q => <label key={q} className="block text-sm">{q}<Input value={g.answers?.[q] ?? ''} onChange={e => setGroups(prev => prev.map(x => x.id === g.id ? { ...x, answers: { ...x.answers, [q]: e.target.value } } : x))} /></label>)}
                   <label className="flex items-center gap-2 text-sm"><Checkbox checked={g.rulesAccepted} onCheckedChange={v => setGroups(prev => prev.map(x => x.id === g.id ? { ...x, rulesAccepted: v === true } : x))} />קראתי ואני מסכים לכללי הקבוצה</label>
                   <Button size="sm" onClick={() => void saveRequirements(g)}>שמירת תשובות והמשך בענן</Button>
@@ -372,6 +358,7 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
                 {blockedGroups.map((g) => (
                   <div key={g.id} className="flex flex-nowrap items-center gap-[11px] rounded-lg border border-border/70 px-2 py-1.5">
                     <Ban className="h-4 w-4 shrink-0 text-destructive" />
+                    <FacebookGroupAvatar src={g.icon} />
                     <div className={cn('min-w-0 flex-1 text-right', TEXT_MD)}>
                       <span title={g.name} className="block truncate">{shortenName(g.name)}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">{pageLabel(g)}</span>
@@ -429,7 +416,7 @@ export function FacebookTargetsCard({ className, actions, onActiveCount }: { cla
                       label={g.name}
                     />
                   )}
-                  <GroupThumb src={g.icon} />
+                  <FacebookGroupAvatar src={g.icon} />
                   <span className="min-w-0 flex-1 text-right" title={g.name}>
                     <span className={cn('block truncate whitespace-nowrap', TEXT_MD)}>{shortenName(g.name)}</span>
                     <span className="block truncate text-[11px] text-muted-foreground">{pageLabel(g)}</span>

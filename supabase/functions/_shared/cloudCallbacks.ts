@@ -41,12 +41,12 @@ export async function saveGroupFetchCallback(admin: any, body: any, json: (body:
       for (const group of incomingGroups.slice(0, 1200)) {
         const valid = validJoinedGroup(group);
         if (!valid || alreadySaved.has(fetchedGroupKey(group)) || (valid.pageId && !allowedPageIds.has(valid.pageId))) continue;
-        const { id, name, groupId, pageId } = valid;
-        const normalizedGroup = { ...group, group_name: name };
+        const { id, name, groupId, pageId, groupIcon } = valid;
+        const normalizedGroup = { ...group, group_name: name, group_icon: groupIcon };
         // A workspace has one physical copy of each Facebook group. The same
         // group may be discovered personally and through a Page; dedupe it
         // instead of letting the database's group_already_saved guard abort.
-        const { data: existingRows, error: existingError } = await admin.from("fb_user_groups").select("id,is_blocked").eq("workspace_owner_id", fetchJob.workspace_owner_id).eq("group_id", groupId).limit(1);
+        const { data: existingRows, error: existingError } = await admin.from("fb_user_groups").select("id,is_blocked,group_icon").eq("workspace_owner_id", fetchJob.workspace_owner_id).eq("group_id", groupId).limit(1);
         if (existingError) {
           console.error("[group-fetch] existing group read failed", { job_id: jobId, group_id: groupId, message: existingError.message });
           saveFailures.push("בדיקת הקבוצות השמורות נכשלה");
@@ -54,7 +54,7 @@ export async function saveGroupFetchCallback(admin: any, body: any, json: (body:
         }
         const existing = existingRows?.[0];
         if (existing?.is_blocked) continue;
-        const values = { group_name: name, group_url: `https://www.facebook.com/groups/${id}`, join_status: "joined", cloud_join_state: "joined", cloud_checked_at: new Date().toISOString() };
+        const values = { group_name: name, group_icon: groupIcon ?? existing?.group_icon ?? null, group_url: `https://www.facebook.com/groups/${id}`, join_status: "joined", cloud_join_state: "joined", cloud_checked_at: new Date().toISOString() };
         const { error } = existing
           ? await admin.from("fb_user_groups").update(values).eq("id", existing.id).eq("workspace_owner_id", fetchJob.workspace_owner_id)
           : await admin.from("fb_user_groups").insert({ ...values, workspace_owner_id: fetchJob.workspace_owner_id, group_id: groupId, page_id: pageId, source: "cloud", is_selected: true });

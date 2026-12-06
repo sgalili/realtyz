@@ -10,6 +10,8 @@ import { useFbGroupMeta, groupKeyFrom, localQueueGroupNames, type FbGroupMeta } 
 import { fbGroupUrlFrom } from '@/lib/fbGroupUrl';
 import { openExternal } from '@/lib/openExternal';
 import { shortenName } from '@/lib/shortenName';
+import { FacebookGroupAvatar } from '@/components/social/FacebookGroupAvatar';
+import { cleanGroupName } from '@/lib/fbGroupText';
 
 export type GroupResult = {
   group_id?: string;
@@ -109,8 +111,22 @@ export function GroupStatusChips({
   const lookup = (gid: string): FbGroupMeta | undefined => {
     const bare = gid.replace(/^(ext:|manual:)/, '');
     const key = groupKeyFrom(gid);
-    const clean = (m?: FbGroupMeta) => (m && m.name && !/^\d+$/.test(m.name) && !/^https?:/i.test(m.name) ? m : undefined);
-    return clean(meta?.[gid]) ?? clean(meta?.[bare]) ?? clean(meta?.[key]) ?? clean(shared[gid]) ?? clean(shared[bare]) ?? clean(shared[key]) ?? local[gid] ?? local[key];
+    const clean = (m?: FbGroupMeta) => {
+      const name = cleanGroupName(m?.name);
+      return m && name && !/^\d+$/.test(name) && !/^https?:/i.test(name) ? { ...m, name } : undefined;
+    };
+    const candidates = [meta?.[gid], meta?.[bare], meta?.[key], shared[gid], shared[bare], shared[key], local[gid], local[key]];
+    const named = candidates.map(clean).find((m): m is FbGroupMeta => !!m);
+    const icon = candidates.find((m) => m?.icon)?.icon ?? null;
+    if (!named && !icon) return undefined;
+    const memberCount = named?.memberCount ?? candidates.find((m) => m?.memberCount != null)?.memberCount;
+    const url = named?.url ?? candidates.find((m) => m?.url)?.url;
+    return {
+      name: named?.name || 'קבוצת פייסבוק',
+      icon: named?.icon ?? icon,
+      ...(memberCount !== undefined ? { memberCount } : {}),
+      ...(url !== undefined ? { url } : {}),
+    };
   };
   const nameOf = (gid: string) => lookup(gid)?.name || 'קבוצת פייסבוק';
 
@@ -147,6 +163,7 @@ export function GroupStatusChips({
         aria-label={name}
         className="h-7 min-w-0 max-w-full justify-start gap-2 overflow-hidden whitespace-nowrap rounded-none border-0 bg-transparent px-0 py-0.5 text-[11px] hover:bg-transparent">
         {showStatus && <span className={`shrink-0 ${STATE_STYLE[state]}`} aria-label={STATE_LABEL[state]}><StateIcon state={state} /></span>}
+        <FacebookGroupAvatar src={info?.icon} className="h-5 w-5" iconClassName="h-3 w-3" />
         <span className="min-w-0 truncate text-right text-foreground">{shortenName(name)}</span>
       </Button>
     );
@@ -202,7 +219,7 @@ export function GroupStatusChips({
     const state = stateOf(gid);
     const result = results?.[gid] ?? results?.[groupKeyFrom(gid)];
     const url = groupPostDestination(result, fbGroupUrlFrom(lookup(gid)?.url, groupKeyFrom(gid)));
-    return <SingleGroupPill name={name} url={url}
+    return <SingleGroupPill name={name} icon={lookup(gid)?.icon} url={url}
       status={showStatus ? <span className={`shrink-0 ${STATE_STYLE[state]}`} aria-label={STATE_LABEL[state]}><StateIcon state={state} /></span> : null} />;
   }
   return (
@@ -225,7 +242,7 @@ export function GroupStatusChips({
 }
 
 /** One group: full name opens the post; truncated names add a chevron popover with a post link. */
-function SingleGroupPill({ name, url, status }: { name: string; url: string | null; status: ReactNode }) {
+function SingleGroupPill({ name, icon, url, status }: { name: string; icon: string | null | undefined; url: string | null; status: ReactNode }) {
   const textRef = useRef<HTMLSpanElement>(null);
   const [truncated, setTruncated] = useState(false);
   useLayoutEffect(() => {
@@ -240,9 +257,10 @@ function SingleGroupPill({ name, url, status }: { name: string; url: string | nu
   return (
     <div className="flex h-7 min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-full border border-border bg-background px-2 text-[11px]">
       {status}
+      <FacebookGroupAvatar src={icon} className="h-5 w-5" iconClassName="h-3 w-3" />
       <button type="button" title={name} onClick={(e) => { e.stopPropagation(); openExternal(url); }}
         className="min-w-0 flex-1 text-right hover:underline">
-        <span ref={textRef} className="block overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
+        <span ref={textRef} className="block truncate">{name}</span>
       </button>
       {truncated && (
         <Popover>
@@ -253,6 +271,7 @@ function SingleGroupPill({ name, url, status }: { name: string; url: string | nu
           </PopoverTrigger>
           <PopoverContent align="end" dir="rtl" className="w-[min(20rem,calc(100vw-2rem))] p-3 text-sm" onClick={(e) => e.stopPropagation()}>
             <a href={url ?? undefined} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 break-words text-primary hover:underline">
+              <FacebookGroupAvatar src={icon} className="h-6 w-6" iconClassName="h-3 w-3" />
               <span className="min-w-0 flex-1">{name}</span>
               <ExternalLink className="mt-0.5 h-4 w-4 shrink-0" />
             </a>

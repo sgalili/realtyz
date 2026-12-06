@@ -1725,3 +1725,9 @@ Recent AI routing:
 - [x] Log complete non-2xx callback responses; 40 focused tests passed, including runner-to-handler HTTP 200, fixture group persistence, failed-final partial results and bounded retries.
 - [x] Deploy fb-session-vault and verify live reportJob processing/completed acceptance, malformed groups 400 and wrong-secret 401 without changing scan records; preview build OK. Earlier 400 body was unavailable and the reported failure was not reproduced.
 - [ ] External Railway rollout requires redeploying the complete cloud-runner directory; real Facebook scan/group persistence after that rollout remains unverified. No site publishing or legacy post replay.
+
+## December 6 — group import identity and minimal selectors
+- [x] Extract actual group titles and HTTPS avatars, reject activity timestamps, preserve existing avatars, and persist every valid group independently through duplicates and unusual fields.
+- [x] Share crisp-square avatars before group names across campaign, profile, discovery, monitoring and status views; use a minimal dropdown with icon-only refresh before it and manual + after it, while the test card stays Super Admin-only.
+- [x] Pass focused runner/backend/UI tests, verify clean legacy names and control ordering in the signed-in mobile selector with no page errors, and deploy fb-session-vault only. No site publication.
+- [ ] Live avatar discovery requires redeploying the complete cloud-runner directory on Railway, then one manual group refresh; no automatic scan was started.

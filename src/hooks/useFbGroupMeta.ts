@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { cleanGroupName } from '@/lib/fbGroupText';
 
 export type FbGroupMeta = {
   name: string;
@@ -16,7 +17,7 @@ export function groupKeyFrom(value: string): string {
 }
 
 function addNamed(map: Record<string, FbGroupMeta>, name: unknown, url: unknown, ids: string[] = []) {
-  const n = String(name || '').trim();
+  const n = cleanGroupName(String(name || '')) || '';
   if (!n || /^\d+$/.test(n) || /^https?:/i.test(n)) return;
   const u = url ? String(url) : null;
   const keys = [...ids, ...(u ? [u, groupKeyFrom(u)] : [])].filter(Boolean);
@@ -54,7 +55,7 @@ async function fetchGroupMeta(owner: string): Promise<Record<string, FbGroupMeta
         const id = String(g?.group_id ?? '');
         if (!id) return;
         const meta: FbGroupMeta = {
-          name: g.group_name || id,
+          name: cleanGroupName(g.group_name) || id,
           icon: g.group_icon ?? null,
           memberCount: typeof g.member_count === 'number' ? g.member_count : null,
           url: g.group_url ?? null,

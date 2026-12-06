@@ -9,6 +9,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { GroupDiscoveryDialog } from './GroupDiscoveryDialog';
+import { FacebookGroupAvatar } from './FacebookGroupAvatar';
+import { cleanGroupName } from '@/lib/fbGroupText';
 
 type Scope = 'connected' | 'append' | 'replace';
 interface Props { ruleId: string; scope: Scope; extraIds: string[]; onSaved: () => void }
@@ -28,7 +30,7 @@ export function FbMonitorGroupsPicker({ ruleId, scope, extraIds, onSaved }: Prop
     queryKey: ['fb_monitor_groups', ws], enabled: !!ws,
     queryFn: async () => {
       const { data, error } = await supabase.from('fb_user_groups')
-        .select('group_id, group_name, member_count, is_selected, is_blocked')
+        .select('group_id, group_name, group_icon, member_count, is_selected, is_blocked')
         .eq('workspace_owner_id', ws!).eq('is_blocked', false).order('member_count', { ascending: false, nullsFirst: false }).limit(1000);
       if (error) throw error; return data ?? [];
     },
@@ -80,7 +82,8 @@ export function FbMonitorGroupsPicker({ ruleId, scope, extraIds, onSaved }: Prop
                 <Checkbox checked={picked.has(g.group_id)} onCheckedChange={(v) => setPicked((prev) => {
                   const n = new Set(prev); if (v) n.add(g.group_id); else n.delete(g.group_id); return n;
                 })} />
-                <span className="min-w-0 flex-1 truncate">{g.group_name || g.group_id}</span>
+                <FacebookGroupAvatar src={g.group_icon} className="h-7 w-7" iconClassName="h-3.5 w-3.5" />
+                <span className="min-w-0 flex-1 truncate">{cleanGroupName(g.group_name) || g.group_id}</span>
                 {g.member_count ? <span className="shrink-0 text-xs text-muted-foreground">{g.member_count.toLocaleString('he-IL')}</span> : null}
               </label>
             ))}

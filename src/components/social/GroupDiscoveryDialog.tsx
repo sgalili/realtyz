@@ -16,6 +16,7 @@ import { useActiveWorkspaceOwnerId } from "@/hooks/useWorkspace";
 import { useMetaPageBinding } from "@/hooks/useMetaPageBinding";
 import { getCloudSessionState, type CloudSessionState } from "@/lib/cloudSession";
 import { fetchGroupsViaCloud } from "@/lib/cloudGroupDiscovery";
+import { FacebookGroupAvatar } from "./FacebookGroupAvatar";
 import {
   sortDiscovered,
   type DiscoveredGroup, type JoinStatus,
@@ -354,11 +355,7 @@ export function GroupDiscoveryDialog({
                         member ? "border-muted bg-muted" : active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background")}>
                         {active && <Check className="h-3 w-3" />}
                       </span>
-                      {g.group_icon ? (
-                        <img src={g.group_icon} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
-                      ) : (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted"><Users className="h-4 w-4 text-muted-foreground" /></span>
-                      )}
+                      <FacebookGroupAvatar src={g.group_icon} />
                       <span className="min-w-0 flex-1">
                         <span title={g.group_name} className="block truncate text-[15px] font-medium">{shortenName(g.group_name)}</span>
                         <span className="flex min-w-0 flex-wrap gap-x-3 text-[13px] text-muted-foreground">

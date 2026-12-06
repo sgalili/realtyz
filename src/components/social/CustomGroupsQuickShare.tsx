@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { stageActivity } from '@/lib/activityQueue';
 import { Textarea } from '@/components/ui/textarea';
+import { FacebookGroupAvatar } from './FacebookGroupAvatar';
+import { useFbGroupMeta, groupKeyFrom } from '@/hooks/useFbGroupMeta';
 
 type CustomGroup = {
   id: string;
@@ -72,6 +74,7 @@ export function CustomGroupsQuickShare({
   restrictToGroupIds?: string[] | null;
 }) {
   const workspaceOwnerId = useActiveWorkspaceOwnerId();
+  const groupMeta = useFbGroupMeta();
   const [groups, setGroups] = useState<CustomGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -459,6 +462,7 @@ export function CustomGroupsQuickShare({
                   </span>
                 )}
 
+                <FacebookGroupAvatar src={(groupMeta[g.id] ?? groupMeta[groupKeyFrom(g.group_url)])?.icon} className="h-7 w-7" iconClassName="h-3.5 w-3.5" />
                 <button
                   type="button"
                   onClick={() => toggleExpand(g.id)}

@@ -3,6 +3,7 @@ export const FACEBOOK_MANUAL_TEST_SOURCE = 'manual_test';
 export type FacebookTestGroupRow = {
   id: string;
   group_name: string | null;
+  group_icon?: string | null;
   group_url: string | null;
   page_id: string | null;
   join_status: string | null;

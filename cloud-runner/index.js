@@ -391,12 +391,14 @@ async function fetchGroups(job) {
         const readGroups = async () => {
           const links = await browserPage.evaluate(() => Array.from(document.querySelectorAll('a[href*="/groups/"]')).slice(0, 1200).map((a) => {
             const card = a.closest('div[role="article"]') || a.parentElement;
-            const heading = a.matches('h1,h2,h3,h4,[role="heading"]') ? a : a.querySelector('h1,h2,h3,h4,[role="heading"]');
+            const heading = a.closest('h1,h2,h3,h4,[role="heading"]') || a.querySelector('h1,h2,h3,h4,[role="heading"]');
+            const image = a.querySelector('img') || (card ? card.querySelector('img') : null);
             return {
               href: a.href,
               label: a.getAttribute('aria-label') || '',
               text: a.innerText || a.textContent || '',
               heading: heading ? heading.innerText || heading.textContent || '' : '',
+              image: image ? image.currentSrc || image.src || '' : '',
               cardText: card ? String(card.textContent || '') : '',
             };
           }));
@@ -437,7 +439,7 @@ async function fetchGroups(job) {
 http
   .createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/capabilities') {
-      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({gologin_session_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:4,incremental_group_save:true,clean_group_titles:true,group_join:true,cloud_posts:true,post_diagnostics:true,gologin_posting:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
+      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({gologin_session_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:5,incremental_group_save:true,clean_group_titles:true,group_avatars:true,group_join:true,cloud_posts:true,post_diagnostics:true,gologin_posting:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
       return;
     }
     if (req.method !== "POST") {

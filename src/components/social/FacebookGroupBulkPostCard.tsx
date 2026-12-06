@@ -15,6 +15,8 @@ import { toast } from 'sonner';
 import { ensureMandatoryComment } from '@/lib/mandatoryComment';
 import { loadFbTestMode, clampToTestTarget } from '@/lib/fbTestMode';
 import { Users, Send, Loader2, CheckCircle2, XCircle, Search, Eye, MessageCircle, Share2, Sparkles, CalendarClock, Megaphone } from 'lucide-react';
+import { FacebookGroupAvatar } from './FacebookGroupAvatar';
+import { useFbGroupMeta, groupKeyFrom } from '@/hooks/useFbGroupMeta';
 
 type Group = {
   group_id: string;
@@ -35,6 +37,7 @@ type Result = { ok: boolean; reason?: string };
  */
 export const FacebookGroupBulkPostCard = () => {
   const workspaceOwnerId = useActiveWorkspaceOwnerId();
+  const groupMeta = useFbGroupMeta();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
@@ -354,7 +357,7 @@ export const FacebookGroupBulkPostCard = () => {
                     onCheckedChange={() => toggle(g.group_id)}
                     className="mt-0.5"
                   />
-                  <Users className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
+                  <FacebookGroupAvatar src={(groupMeta[g.group_id] ?? groupMeta[groupKeyFrom(g.group_url ?? g.group_id)])?.icon} className="mt-0.5 h-7 w-7" iconClassName="h-3.5 w-3.5" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-medium">{g.group_name}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground" dir="rtl">

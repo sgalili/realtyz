@@ -10,6 +10,9 @@ import { pokeExtension } from '@/lib/extensionPairing';
 import { Button } from '@/components/ui/button';
 import { useGroupQueueLive } from '@/hooks/useGroupQueueLive';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { FacebookGroupAvatar } from '@/components/social/FacebookGroupAvatar';
+import { useFbGroupMeta, groupKeyFrom } from '@/hooks/useFbGroupMeta';
+import { cleanGroupName } from '@/lib/fbGroupText';
 
 type Progress = { total: number; completed: number; pending: number; processing: number; stalled: number; failed: number };
 
@@ -19,6 +22,7 @@ export function ResumePostingButton({ campaignLogId, fallbackProgress }: { campa
   const demoWorkspace = usePublicWorkspace();
   const simulation = usePublicWorkspace();
   const owner = useActiveWorkspaceOwnerId();
+  const groupMeta = useFbGroupMeta();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -129,7 +133,8 @@ export function ResumePostingButton({ campaignLogId, fallbackProgress }: { campa
       ? `${data.processing > 0 ? `מפרסם לקבוצה ${Math.min(data.completed + 1, data.total)} מתוך ${data.total}` : `ממתין לפרסום · ${data.completed}/${data.total}`} · לחיצה תחדש את התור`
       : `פורסמו ${data.completed}/${data.total} · לחיצה תמשיך ל-${remaining} קבוצות שנותרו`;
   const groupLabel = (j: { group_name: string | null; group_url: string | null }) => {
-    if (j.group_name) return j.group_name;
+    const savedName = cleanGroupName(j.group_name);
+    if (savedName) return savedName;
     const m = String(j.group_url || '').match(/groups\/([^/?#]+)/);
     return m ? m[1] : 'קבוצה';
   };
@@ -193,6 +198,7 @@ export function ResumePostingButton({ campaignLogId, fallbackProgress }: { campa
                     : processing ? <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     : <SendClockIcon className="h-4 w-4 text-muted-foreground" />}
                 </span>
+                <FacebookGroupAvatar src={groupMeta[groupKeyFrom(j.group_url ?? j.group_name ?? '')]?.icon} className="h-6 w-6" iconClassName="h-3 w-3" />
                 <span className="min-w-0 flex-1 truncate" title={groupLabel(j)}>{groupLabel(j)}</span>
                 <span className="shrink-0 text-[10px] text-muted-foreground" title={j.last_error || undefined}>
                   {done ? 'פורסם' : failed ? 'נכשל' : processing ? 'מפרסם…' : `ממתין ${timeOf(j.scheduled_for)}`}
