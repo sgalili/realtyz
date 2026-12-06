@@ -74,6 +74,7 @@ it('persists completed cloud posts and never modifies or replays a legacy extens
   const f = fixture();
   await savePostCallback(f.admin, { job_id: 'post', status: 'completed', post_url: 'https://www.facebook.com/groups/111/posts/222' }, json);
   expect(f.tables['campaign_activity_queue']?.[0]?.['status']).toBe('completed');
+  expect(f.tables['campaign_activity_queue']?.[0]?.['publication_status']).toBe('published');
   expect(f.tables['campaign_activity_queue']?.[0]?.['runner_note']).toContain('/posts/222');
   expect(f.outcomes).toEqual([{ _job: 'post', _ok: true, _error: null }]);
   await savePostCallback(f.admin, { job_id: 'legacy', status: 'completed' }, json);
@@ -85,6 +86,13 @@ it('ignores duplicate completion without double-recording an outcome', async () 
   await savePostCallback(f.admin, { job_id: 'post', status: 'completed' }, json);
   await savePostCallback(f.admin, { job_id: 'post', status: 'completed' }, json);
   expect(f.outcomes).toHaveLength(1);
+});
+it('persists a runner failure as failed rather than time-bank waiting or publication', async () => {
+  const f = fixture();
+  const response = await savePostCallback(f.admin, { job_id: 'post', status: 'failed', error: 'cloud_task_failed' }, json);
+  expect(response.status).toBe(200);
+  expect(f.tables['campaign_activity_queue']?.[0]).toMatchObject({ status: 'failed', publication_status: 'failed', last_error: 'cloud_task_failed', completed_at: null });
+  expect(f.outcomes).toEqual([{ _job: 'post', _ok: false, _error: 'cloud_task_failed' }]);
 });
 
 const workerJob = { job_type: 'group_fetch', job_id: 'scan', report_url: 'https://callback.example/functions/v1/fb-session-vault' };

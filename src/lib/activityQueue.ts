@@ -47,6 +47,7 @@ export async function stageActivity(input: StageInput): Promise<{ id: string; sc
     workspace_owner_id: input.workspaceOwnerId,
     created_by: input.createdBy,
     activity_type: input.activityType,
+    ...(input.activityType === 'fb_group_post' ? { runner: 'cloud' } : {}),
     target_ref: input.targetRef ?? null,
     target_label: input.targetLabel ?? null,
     payload: input.payload ?? {},

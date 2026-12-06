@@ -26,7 +26,7 @@ export function BrokerLiveActivity({ focus, defaultOpen = true }: { focus: 'chat
         .select('id,activity_type,target_label,status,publication_status,updated_at,comments_count,likes_count,last_error')
         .eq('workspace_owner_id', ws).order('updated_at', { ascending: false }).limit(focus === 'campaigns' ? 12 : 5);
       for (const r of q ?? []) {
-        const failed = r.status === 'failed' || !!r.last_error;
+        const failed = r.status === 'failed' || r.status === 'cancelled';
         const done = ['completed', 'published'].includes(r.status) || r.publication_status === 'published';
         const what = QUEUE_LABEL[r.activity_type] ?? 'פעולת קמפיין';
         const stats = done && (r.comments_count || r.likes_count) ? ` · ${r.likes_count ?? 0} לייקים · ${r.comments_count ?? 0} תגובות` : '';

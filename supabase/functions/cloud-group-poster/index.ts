@@ -10,7 +10,7 @@
 //        headers: x-worker-secret: CLOUD_WORKER_SHARED_SECRET
 //        body: { job_id, status: "completed" | "failed", error?, post_url? }
 
-import { requireCaller, safeEqual } from "../_shared/authz.ts";
+import { requireCaller, safeEqual, canAccessWorkspace } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { decryptSession } from "../_shared/sessionCrypto.ts";
@@ -47,19 +47,22 @@ Deno.serve(async (req) => {
     if (!WORKER_SECRET || !safeEqual(req.headers.get("x-worker-secret") ?? "", WORKER_SECRET)) return json({ error: "unauthorized" }, 401);
     return savePostCallback(admin, body, json);
   }
-  const caller = await requireCaller(req, ["service", "cron"]);
+  const caller = await requireCaller(req, ["service", "cron", "user"]);
   if (caller instanceof Response) return caller;
+  const jobId = typeof body.job_id === 'string' ? body.job_id : null;
+  if (caller.kind === 'user') {
+    if (!jobId) return json({ error: 'job_id_required' }, 400);
+    const { data: job, error } = await admin.from('campaign_activity_queue').select('workspace_owner_id').eq('id', jobId).maybeSingle();
+    if (error || !job || !await canAccessWorkspace(caller.userId, job.workspace_owner_id, admin)) return json({ error: 'forbidden' }, 403);
+  }
 
-  if (WORKER_SECRET) {
+  if (WORKER_SECRET && !jobId) {
     await fetch(`${SUPABASE_URL}/functions/v1/fb-group-manager`, { method:'POST', headers:{'Content-Type':'application/json','x-worker-secret':WORKER_SECRET}, body:JSON.stringify({action:'tick'}), signal:AbortSignal.timeout(20000) }).catch(() => {});
     // Messenger, comments and lead capture ride the same cron (self-throttled to every 10 min).
     await fetch(`${SUPABASE_URL}/functions/v1/cloud-social-inbox`, { method:'POST', headers:{'Content-Type':'application/json','x-worker-secret':WORKER_SECRET}, body:JSON.stringify({action:'tick'}), signal:AbortSignal.timeout(20000) }).catch(() => {});
   }
 
   /* ── dispatch tick ───────────────────────────────────────────────────── */
-  const now = new Date();
-  const nowIso = now.toISOString();
-
   // Re-evaluate due reservations and backlog with current daily capacity.
   // Uses the existing tick; no additional scheduler or provider requests.
   const { error: capacityError } = await admin.rpc('monitor_distribution_queue');
@@ -67,16 +70,19 @@ Deno.serve(async (req) => {
     console.error('[cloud-group-poster] distribution capacity check failed', { code: capacityError.code, message: capacityError.message });
     return json({ error: 'distribution_capacity_check_failed' }, 503);
   }
+  const nowIso = new Date().toISOString();
 
   // Release expired leases so a crashed worker never strands a job.
-  await admin
+  let expired = admin
     .from("campaign_activity_queue")
     .update({ status: "pending", claimed_by: null, claim_expires_at: null, last_error: "cloud_lease_expired" })
     .eq("runner", "cloud")
     .eq("status", "processing")
     .lt("claim_expires_at", nowIso);
+  if (jobId) expired = expired.eq('id', jobId);
+  await expired;
 
-  const { data: due, error } = await admin
+  let dueQuery = admin
     .from("campaign_activity_queue")
     .select("*")
     .eq("runner", "cloud")
@@ -85,6 +91,8 @@ Deno.serve(async (req) => {
     .lte("scheduled_for", nowIso)
     .order("scheduled_for", { ascending: true })
     .limit(BATCH);
+  if (jobId) dueQuery = dueQuery.eq('id', jobId);
+  const { data: due, error } = await dueQuery;
 
   if (error) return json({ error: error.message }, 500);
 
@@ -113,6 +121,10 @@ Deno.serve(async (req) => {
 
   for (let row of due ?? []) {
     const ws = row.workspace_owner_id as string;
+    if (row.last_error === 'manual_review_required' || row.payload?.manual_review_required) {
+      results.push({ id: row.id, status: 'deferred', reason: 'manual_review_required' });
+      continue;
+    }
 
     if (!WORKER_URL) {
       await admin
@@ -130,6 +142,7 @@ Deno.serve(async (req) => {
         .from("campaign_activity_queue")
         .update({
           status: "failed",
+          publication_status: "failed",
           last_error: "אין חיבור פייסבוק שמור – התחברו מחדש בהגדרות הפרסום",
           processed_at: nowIso,
         })
@@ -140,7 +153,11 @@ Deno.serve(async (req) => {
     }
 
     const { data: ready, error: preflightError } = await admin.rpc('fb_claim_cloud_group_post', { _job: row.id });
-    if (preflightError || !ready) { results.push({ id: row.id, status: 'deferred', reason: 'group_not_ready' }); continue; }
+    if (preflightError || !ready) {
+      const { data: deferred } = await admin.from('campaign_activity_queue').select('last_error,scheduled_for').eq('id', row.id).maybeSingle();
+      results.push({ id: row.id, status: 'deferred', reason: preflightError?.message ?? deferred?.last_error ?? 'group_not_ready', scheduled_for: deferred?.scheduled_for });
+      continue;
+    }
     const { data: prepared } = await admin.from('campaign_activity_queue').select('*').eq('id', row.id).eq('status', 'processing').maybeSingle();
     if (!prepared) continue;
     row = prepared;
@@ -159,6 +176,7 @@ Deno.serve(async (req) => {
       first_comment: anonymousSocialText(payload.first_comment ?? payload.firstComment, identities) || null,
       session_cookies: session.cookies,
       user_agent: session.user_agent,
+      page_id: payload.page_id ?? null,
       report_url: `${SUPABASE_URL}/functions/v1/cloud-group-poster`,
     };
 
@@ -172,12 +190,13 @@ Deno.serve(async (req) => {
       results.push({ id: row.id, status: "dispatched" });
     } catch (e) {
       await admin.rpc("fb_record_post_attempt_outcome", { _job: row.id, _ok: false, _error: String((e as Error).message) });
-      const attempts = (row.cloud_attempts ?? 0) + 1;
+      const attempts = row.cloud_attempts ?? 1;
       const giveUp = attempts >= MAX_ATTEMPTS;
       await admin
         .from("campaign_activity_queue")
         .update({
           status: giveUp ? "failed" : "pending",
+          publication_status: giveUp ? "failed" : "pending_time_bank",
           claimed_by: null,
           claim_expires_at: null,
           scheduled_for: giveUp ? row.scheduled_for : new Date(Date.now() + 15 * 60_000).toISOString(),

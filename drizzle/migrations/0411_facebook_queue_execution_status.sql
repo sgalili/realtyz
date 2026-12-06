@@ -1,0 +1,3 @@
+ALTER TABLE public.campaign_activity_queue DROP CONSTRAINT campaign_activity_queue_publication_status_check;
+ALTER TABLE public.campaign_activity_queue ADD CONSTRAINT campaign_activity_queue_publication_status_check CHECK(publication_status IN ('pending_time_bank','ready_awaiting_whatsapp_auth','published','dispatching','failed'));
+DO $$ DECLARE body text; BEGIN SELECT pg_get_functiondef('public.fb_claim_cloud_group_post(uuid)'::regprocedure) INTO body; IF position('publication_status=NULL' in body)=0 THEN RAISE EXCEPTION 'unexpected_claim_definition'; END IF; EXECUTE replace(body,'publication_status=NULL',$replacement$publication_status='dispatching'$replacement$); END $$;

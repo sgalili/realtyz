@@ -182,6 +182,7 @@ export const FacebookGroupBulkPostCard = () => {
           workspace_owner_id: workspaceOwnerId,
           created_by: createdBy,
           activity_type: 'fb_group_post',
+          runner: 'cloud',
           target_ref: ids[i],
           target_label: group?.group_name ?? null,
           scheduled_for: when.toISOString(),

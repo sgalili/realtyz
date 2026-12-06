@@ -6619,7 +6619,7 @@ const PublishedFeed = ({
                     />
                   </div>
                 )}
-                {hasGroupTargets && inGroupOverlay !== true && <ResumePostingButton campaignLogId={r.id} fallbackProgress={fallbackProgress} />}
+                {hasGroupTargets && inGroupOverlay !== true && <ResumePostingButton campaignLogId={r._parentCampaignId || (matchingJobs.length === 1 ? matchingJobs[0]?.cloudId : null) || r.id} fallbackProgress={fallbackProgress} />}
                 <div className="ms-auto flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-2"
                   title={r.metrics_updated_at ? `עודכן: ${new Date(r.metrics_updated_at).toLocaleString('he-IL')}` : undefined}>
                   {!scheduled && (

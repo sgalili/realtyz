@@ -196,7 +196,7 @@ function FacebookE2ETestPanelContent() {
       add('fetch', 'שולף את קבוצת הבדיקה מהשרת');
       const t0 = performance.now();
       const { data: g, error: ge } = await (supabase as any).from('fb_user_groups')
-        .select('id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
+        .select('id, group_id, group_name, group_url, page_id, join_status, pool_status, is_selected, is_blocked, source').eq('workspace_owner_id', ws).eq('id', mode.target.id).maybeSingle();
       if (ge) return fail('fetch', `שגיאת שליפה: ${ge.message}`);
       if (!g || !available(g)) return fail('fetch', 'הקבוצה אינה זמינה יותר עבור חשבון הפייסבוק או הדפים המחוברים');
       set('fetch', { status: 'ok', detail: `${g.group_name ?? ''} · ${Math.round(performance.now() - t0)} מ״ש` });
@@ -215,14 +215,17 @@ function FacebookE2ETestPanelContent() {
       if (!auth?.user?.id) return fail('queue', 'נדרשת התחברות מחדש');
       const { data: row, error: qe } = await (supabase as any).from('campaign_activity_queue').insert({
         workspace_owner_id: ws, created_by: auth.user.id, activity_type: 'fb_group_post',
-        target_ref: g.id, target_label: g.group_name, scheduled_for: new Date().toISOString(),
+        target_ref: g.group_id, target_label: g.group_name, runner: 'cloud', scheduled_for: new Date().toISOString(),
         status: 'pending', publication_status: 'pending_time_bank', variation_index: 0,
         variations: [{ body: text }],
-        payload: { body: text, link: null, image_url: null, first_comment: ensureMandatoryComment(null), group_url: g.group_url, ai_variation: true, e2e_test: true },
+        payload: { body: text, link: null, image_url: null, first_comment: ensureMandatoryComment(null), group_url: g.group_url, page_id: g.page_id, ai_variation: true, e2e_test: true },
       }).select('id').single();
       if (qe) return fail('queue', `הכנסה לתור נכשלה: ${qe.message}`);
       update({ ...mode, queueRowId: row.id });
       add('queue', 'נוסף לתור, ממתין לביצוע');
+      const { data: dispatch, error: dispatchError } = await supabase.functions.invoke('cloud-group-poster', { body: { job_id: row.id } });
+      if (dispatchError) add('queue', `ההפעלה המיידית נכשלה; הפריט נשמר בתור: ${dispatchError.message}`, true);
+      else for (const result of dispatch?.results ?? []) add('queue', `הפעלת ענן: ${result.status}${result.reason ? ` · ${result.reason}` : ''}`);
       const started = Date.now();
       let last = '';
       pollRef.current = window.setInterval(async () => {
@@ -232,9 +235,10 @@ function FacebookE2ETestPanelContent() {
         const sig = `${r.status}/${r.publication_status}`;
         if (sig !== last) { last = sig; add('queue', `מצב: ${r.status} · ${r.publication_status}${r.runner_note ? ` · ${r.runner_note}` : ''}`); }
         const done = FINAL.has(r.status) || FINAL.has(r.publication_status);
-        if (r.last_error) { window.clearInterval(pollRef.current!); setRunning(false); fail('queue', `שגיאת ביצוע: ${r.last_error}`); }
-        else if (done) { window.clearInterval(pollRef.current!); setRunning(false); set('queue', { status: 'ok', detail: sig }); add('queue', 'הבדיקה הסתיימה'); }
-        else if (Date.now() - started > 5 * 60_000) { window.clearInterval(pollRef.current!); setRunning(false); fail('queue', `לא בוצע תוך 5 דקות (מצב אחרון ${sig}, ניסיונות ${r.attempts})`); }
+        const stopPolling = () => { if (pollRef.current) window.clearInterval(pollRef.current); pollRef.current = null; setRunning(false); };
+        if (done && !['completed', 'published'].includes(r.status) && r.publication_status !== 'published') { stopPolling(); fail('queue', `שגיאת ביצוע: ${r.last_error || sig}`); }
+        else if (done) { stopPolling(); set('queue', { status: 'ok', detail: sig }); add('queue', 'הבדיקה הסתיימה'); }
+        else if (Date.now() - started > 5 * 60_000) { stopPolling(); fail('queue', `לא בוצע תוך 5 דקות (מצב אחרון ${sig}, ניסיונות ${r.attempts}${r.last_error ? ` · ${r.last_error}` : ''})`); }
       }, 4000);
       return;
     } catch (e: any) {

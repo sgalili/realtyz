@@ -91,6 +91,26 @@ Deno.serve(async (req) => {
     // User-scheduled Facebook group posts were explicitly authorized when
     // they were queued, so they are not gated on the AI autopilot switch.
     const isScheduledGroupPost = row.activity_type === "fb_group_post";
+    if (isScheduledGroupPost && (row.last_error === 'manual_review_required' || row.payload?.manual_review_required)) {
+      results.push({ id: row.id, status: 'deferred', reason: 'manual_review_required', workspace: ws });
+      continue;
+    }
+    if (isScheduledGroupPost && row.runner === 'cloud') {
+      try {
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/cloud-group-poster`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY },
+          body: JSON.stringify({ job_id: row.id }), signal: AbortSignal.timeout(30_000),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? `cloud_dispatch_http_${response.status}`);
+        perWsCount.set(ws, used + 1);
+        results.push({ id: row.id, status: 'cloud_dispatch_checked', workspace: ws, result });
+      } catch (error) {
+        console.error('[process-activity-queue] cloud dispatch failed', { id: row.id, error: String(error) });
+        results.push({ id: row.id, status: 'deferred', reason: 'cloud_dispatch_failed', workspace: ws });
+      }
+      continue;
+    }
     if (!isScheduledGroupPost && !(await isAutopilotEnabled(ws))) {
       await admin
         .from("campaign_activity_queue")

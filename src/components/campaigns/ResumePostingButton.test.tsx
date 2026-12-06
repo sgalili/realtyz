@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), poke: vi.fn(), live: { notify: () => {} }, owner: 'workspace-a' }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mocks.rpc, from: () => { const c: any = { select: () => c, eq: () => c, order: () => Promise.resolve({ data: [{ id: 'j1', status: 'pending', publication_status: null, last_error: null, scheduled_for: null, group_url: 'https://facebook.com/groups/RentApTLV', group_name: null }], error: null }) }; return c; } } }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mocks.rpc, from: () => { const c: any = { select: () => c, eq: () => c, or: () => c, order: () => Promise.resolve({ data: [{ id: 'j1', status: 'pending', publication_status: null, last_error: null, scheduled_for: null, group_url: 'https://facebook.com/groups/RentApTLV', group_name: null }], error: null }) }; return c; } } }));
 vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => mocks.owner }));
 vi.mock('@/hooks/useGroupQueueLive', () => ({ useGroupQueueLive: (_owner: string, notify: () => void) => { mocks.live.notify = notify; } }));
 vi.mock('@/lib/extensionPairing', () => ({ pokeExtension: mocks.poke }));

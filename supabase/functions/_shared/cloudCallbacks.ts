@@ -92,7 +92,7 @@ export async function savePostCallback(admin: any, body: any, json: (body: unkno
   // Record the idempotent attempt first: a later queue save failure can safely retry.
   const { error: outcomeError } = await admin.rpc("fb_record_post_attempt_outcome", { _job: jobId, _ok: ok, _error: ok ? null : String(body.error ?? "failed") });
   if (outcomeError) return json({ error: "post_attempt_save_failed" }, 500);
-  const { data, error } = await admin.from("campaign_activity_queue").update({ status: ok ? "completed" : "failed", completed_at: ok ? new Date().toISOString() : null, processed_at: new Date().toISOString(), last_error: ok ? null : String(body.error ?? "פרסום נכשל").slice(0, 1000), runner_note: typeof body.post_url === "string" ? body.post_url : null, claimed_by: null, claim_expires_at: null }).eq("id", jobId).eq("runner", "cloud").eq("activity_type", "fb_group_post").eq("status", "processing").select("id");
+  const { data, error } = await admin.from("campaign_activity_queue").update({ status: ok ? "completed" : "failed", publication_status: ok ? "published" : "failed", completed_at: ok ? new Date().toISOString() : null, processed_at: new Date().toISOString(), last_error: ok ? null : String(body.error ?? "פרסום נכשל").slice(0, 1000), runner_note: typeof body.post_url === "string" ? body.post_url : null, claimed_by: null, claim_expires_at: null }).eq("id", jobId).eq("runner", "cloud").eq("activity_type", "fb_group_post").eq("status", "processing").select("id");
   if (error) return json({ error: "post_completion_save_failed" }, 500);
   if (!data?.length) return json({ success: true, ignored: true });
   return json({ success: true });

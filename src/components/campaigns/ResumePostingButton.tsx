@@ -48,7 +48,8 @@ export function ResumePostingButton({ campaignLogId, fallbackProgress }: { campa
       const { data: rows, error } = await (supabase as any)
         .from('campaign_activity_queue')
         .select('id, status, publication_status, last_error, scheduled_for, payload->group_url, payload->group_name')
-        .eq('payload->>campaign_log_id', campaignLogId)
+        .eq('workspace_owner_id', owner)
+        .or(`payload->>campaign_log_id.eq.${campaignLogId},id.eq.${campaignLogId}`)
         .order('scheduled_for', { ascending: true });
       if (error) throw error;
       return (rows ?? []) as Array<{ id: string; status: string; publication_status: string | null; last_error: string | null; scheduled_for: string | null; group_url: string | null; group_name: string | null }>;
