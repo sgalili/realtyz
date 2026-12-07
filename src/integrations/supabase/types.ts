@@ -5899,6 +5899,53 @@ export type Database = {
         }
         Relationships: []
       }
+      fb_monitor_attributions: {
+        Row: {
+          match_id: string
+          matched_keywords: string[]
+          rule_id: string
+          run_id: string | null
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          match_id: string
+          matched_keywords?: string[]
+          rule_id: string
+          run_id?: string | null
+          workspace_owner_id: string
+        }
+        Update: {
+          match_id?: string
+          matched_keywords?: string[]
+          rule_id?: string
+          run_id?: string | null
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fb_monitor_attributions_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "fb_monitor_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fb_monitor_attributions_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "fb_monitor_rules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fb_monitor_attributions_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "fb_monitor_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fb_monitor_matches: {
         Row: {
           author_id: string | null
@@ -5906,15 +5953,26 @@ export type Database = {
           content: string
           created_at: string
           draft_message: string | null
+          draft_version: number
           external_id: string
+          group_name: string | null
           id: string
+          last_error: string | null
+          lead_id: string | null
           matched_keywords: string[]
+          mode: string
+          next_step: string | null
           permalink: string | null
+          post_title: string | null
+          post_url: string | null
           reason: string | null
           recommended_action: string
           rule_id: string | null
+          sequence_step: number
           source_kind: string
           status: string
+          thread_id: string | null
+          updated_at: string
           workspace_owner_id: string
         }
         ComputedFields: never
@@ -5924,15 +5982,26 @@ export type Database = {
           content?: string
           created_at?: string
           draft_message?: string | null
+          draft_version?: number
           external_id: string
+          group_name?: string | null
           id?: string
+          last_error?: string | null
+          lead_id?: string | null
           matched_keywords?: string[]
+          mode?: string
+          next_step?: string | null
           permalink?: string | null
+          post_title?: string | null
+          post_url?: string | null
           reason?: string | null
           recommended_action: string
           rule_id?: string | null
+          sequence_step?: number
           source_kind?: string
           status?: string
+          thread_id?: string | null
+          updated_at?: string
           workspace_owner_id: string
         }
         Update: {
@@ -5941,15 +6010,26 @@ export type Database = {
           content?: string
           created_at?: string
           draft_message?: string | null
+          draft_version?: number
           external_id?: string
+          group_name?: string | null
           id?: string
+          last_error?: string | null
+          lead_id?: string | null
           matched_keywords?: string[]
+          mode?: string
+          next_step?: string | null
           permalink?: string | null
+          post_title?: string | null
+          post_url?: string | null
           reason?: string | null
           recommended_action?: string
           rule_id?: string | null
+          sequence_step?: number
           source_kind?: string
           status?: string
+          thread_id?: string | null
+          updated_at?: string
           workspace_owner_id?: string
         }
         Relationships: [
@@ -5958,6 +6038,63 @@ export type Database = {
             columns: ["rule_id"]
             isOneToOne: false
             referencedRelation: "fb_monitor_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fb_monitor_outbox: {
+        Row: {
+          body: string
+          channel: string
+          created_at: string
+          dispatch_token: string
+          draft_version: number
+          error: string | null
+          id: string
+          match_id: string
+          request_key: string
+          requested_by: string | null
+          sent_at: string | null
+          status: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          channel?: string
+          created_at?: string
+          dispatch_token?: string
+          draft_version: number
+          error?: string | null
+          id?: string
+          match_id: string
+          request_key: string
+          requested_by?: string | null
+          sent_at?: string | null
+          status?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          body?: string
+          channel?: string
+          created_at?: string
+          dispatch_token?: string
+          draft_version?: number
+          error?: string | null
+          id?: string
+          match_id?: string
+          request_key?: string
+          requested_by?: string | null
+          sent_at?: string | null
+          status?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fb_monitor_outbox_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "fb_monitor_matches"
             referencedColumns: ["id"]
           },
         ]
@@ -5976,8 +6113,11 @@ export type Database = {
           extra_group_ids: string[]
           group_scope: string
           id: string
+          intent: string
           keywords: string[]
           name: string
+          page_ids: string[]
+          scan_scope: string
           updated_at: string
           whatsapp_after_turns: number
           workspace_owner_id: string
@@ -5996,8 +6136,11 @@ export type Database = {
           extra_group_ids?: string[]
           group_scope?: string
           id?: string
+          intent?: string
           keywords?: string[]
           name?: string
+          page_ids?: string[]
+          scan_scope?: string
           updated_at?: string
           whatsapp_after_turns?: number
           workspace_owner_id: string
@@ -6015,13 +6158,109 @@ export type Database = {
           extra_group_ids?: string[]
           group_scope?: string
           id?: string
+          intent?: string
           keywords?: string[]
           name?: string
+          page_ids?: string[]
+          scan_scope?: string
           updated_at?: string
           whatsapp_after_turns?: number
           workspace_owner_id?: string
         }
         Relationships: []
+      }
+      fb_monitor_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          dispatch_token: string
+          error: string | null
+          found_count: number
+          id: string
+          requested_by: string
+          rule_id: string | null
+          rule_snapshot: NonNullable<Json>
+          status: string
+          targets: NonNullable<Json>
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          dispatch_token?: string
+          error?: string | null
+          found_count?: number
+          id?: string
+          requested_by: string
+          rule_id?: string | null
+          rule_snapshot: NonNullable<Json>
+          status?: string
+          targets: NonNullable<Json>
+          workspace_owner_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          dispatch_token?: string
+          error?: string | null
+          found_count?: number
+          id?: string
+          requested_by?: string
+          rule_id?: string | null
+          rule_snapshot?: NonNullable<Json>
+          status?: string
+          targets?: NonNullable<Json>
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fb_monitor_runs_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "fb_monitor_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fb_monitor_turns: {
+        Row: {
+          content: string
+          created_at: string
+          direction: string
+          external_id: string
+          id: string
+          match_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          direction: string
+          external_id: string
+          id?: string
+          match_id: string
+          workspace_owner_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          direction?: string
+          external_id?: string
+          id?: string
+          match_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fb_monitor_turns_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "fb_monitor_matches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       fb_personal_connections: {
         Row: {
@@ -14015,6 +14254,38 @@ export type Database = {
           >
         }
         Returns: string
+      }
+      fb_monitor_claim_reply: {
+        Args: {
+          _actor: string
+          _body: string
+          _key: string
+          _match: string
+          _version: number
+        }
+        Returns: string
+      }
+      fb_monitor_claim_send: {
+        Args: {
+          _actor: string
+          _body: string
+          _channel: string
+          _key: string
+          _match: string
+          _require_autopilot: boolean
+          _version: number
+        }
+        Returns: string
+      }
+      fb_monitor_finish_reply: {
+        Args: {
+          _error: string
+          _outbox: string
+          _status: string
+          _token: string
+          _workspace: string
+        }
+        Returns: boolean
       }
       fb_prepare_cloud_group_post: { Args: { _job: string }; Returns: boolean }
       fb_rebalance_all_group_pools: {

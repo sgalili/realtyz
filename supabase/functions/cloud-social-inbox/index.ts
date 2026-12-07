@@ -52,7 +52,8 @@ async function dispatch(admin: any, ws: string, job: Record<string, unknown>) {
 
 /** Queue Messenger + comment scans for one workspace. */
 async function syncWorkspace(admin: any, ws: string) {
-  const inbox = await dispatch(admin, ws, { job_type: "inbox_sync", max_threads: 8 });
+  const { data: managed } = await admin.from('fb_monitor_matches').select('thread_id').eq('workspace_owner_id', ws).neq('status', 'dismissed').not('thread_id', 'is', null).limit(200);
+  const inbox = await dispatch(admin, ws, { job_type: "inbox_sync", max_threads: 8, monitor_thread_ids: [...new Set((managed ?? []).map((m: any) => m.thread_id))] });
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
   const { data: posts } = await admin.from("campaign_activity_queue")
     .select("id, runner_note").eq("workspace_owner_id", ws).eq("activity_type", "fb_group_post").eq("status", "completed")
@@ -111,6 +112,17 @@ Deno.serve(async (req) => {
         // Rita answers only when the newest message in the thread is a fresh inbound one.
         if (lastInserted) {
           const dm = lastInserted;
+          const { data: managed } = await admin.from('fb_monitor_matches').select('id').eq('workspace_owner_id', ws).eq('thread_id', threadId).neq('status', 'dismissed').limit(1);
+          if (managed?.length) {
+            // Managed manual/copilot threads must never fall through to the global autopilot.
+            const leadId = await resolveDmLead(admin, ws, dm);
+            const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+            await fetch(`${origin.replace(/\/$/, '')}/api/public/facebook-monitor/callback`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json', 'x-worker-secret': WORKER_SECRET },
+              body: JSON.stringify({ action: 'inbound', workspace_owner_id: ws, thread_id: threadId, lead_id: leadId, external_id: dm.messageId, text: dm.text }),
+            }).catch(() => null);
+            continue;
+          }
           await runRitaForDm(admin, ws, null, dm, async (reply) => {
             const r = await dispatch(admin, ws, { job_type: "messenger_send", thread_id: threadId, text: reply });
             return r.ok ? { ok: true, messageId: null } : { ok: false, error: String((r as any).error) };
@@ -148,20 +160,25 @@ Deno.serve(async (req) => {
           await admin.from("messages").insert({ lead_id: leadId, content: text, direction: "inbound", sender_type: "voter", channel: "messenger", platform: "facebook", metadata: { source: "facebook_group_comment", comment_id: commentId, post_url: p?.post_url ?? null } } as any);
         }
         const postGroup = groupIdFromUrl(p?.post_url ?? p?.group_url);
+        let monitored = false;
         for (const rule of monitorRules ?? []) {
           // Only comments from the rule's groups (connected by default).
           if (postGroup && !monitoredGroupIds(rule.group_scope, connectedIds, rule.extra_group_ids ?? []).has(postGroup)) continue;
           const d = evaluateMonitorRule(rule, text);
           if (!d.matched) continue;
-          await admin.from("fb_monitor_matches").insert({
+          monitored = true;
+          await admin.from("fb_monitor_matches").upsert({
             workspace_owner_id: ws, rule_id: rule.id, external_id: commentId, source_kind: "comment",
             author_name: author, author_id: c?.author_id ? String(c.author_id) : null, content: text,
-            permalink: p?.post_url ?? null, matched_keywords: d.matchedKeywords, recommended_action: d.action, reason: d.reason,
+            permalink: p?.post_url ? `${p.post_url}${p.post_url.includes('?') ? '&' : '?'}comment_id=${commentId}` : null, post_url: p?.post_url ?? null,
+            thread_id: /^\d+$/.test(String(c?.author_id ?? '')) ? String(c.author_id) : null,
+            matched_keywords: d.matchedKeywords, recommended_action: d.action, reason: d.reason,
             draft_message: d.action === "messenger" ? messengerOpener(author) : d.action === "public_reply" ? publicReplyDraft() : null,
-          });
-          break;
+          }, { onConflict: 'workspace_owner_id,external_id', ignoreDuplicates: true });
+          const { data: savedMatch } = await admin.from('fb_monitor_matches').select('id').eq('workspace_owner_id', ws).eq('external_id', commentId).maybeSingle();
+          if (savedMatch) await admin.from('fb_monitor_attributions').upsert({ match_id: savedMatch.id, rule_id: rule.id, workspace_owner_id: ws, matched_keywords: d.matchedKeywords }, { onConflict: 'match_id,rule_id' });
         }
-        if (cfg.enabled && ev?.id && p?.post_url) {
+        if (!monitored && cfg.enabled && ev?.id && p?.post_url) {
           const r = await dispatch(admin, ws, { job_type: "comment_reply", post_url: p.post_url, comment_id: commentId, text: cfg.text });
           await admin.from("engagement_events").update({ ai_reply_text: cfg.text, status: r.ok ? "replied" : "new", metadata: { source: "cloud-social-inbox", campaign_job_id: jobId || null, auto_reply: { ok: r.ok, at: new Date().toISOString(), error: (r as any).error ?? null } } }).eq("id", ev.id);
         }

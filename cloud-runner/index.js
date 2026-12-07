@@ -19,6 +19,7 @@ import { collectGroupsInBatches, extractFacebookGroups, facebookPageGroupsUrl, i
 import { reportJobWithRetry } from './callback.js';
 import { syncGoLoginSession } from './sessionSync.js';
 import { publishGroupPost, postFailure, PostStageError } from './groupPost.js';
+import { scanMonitorTargets, verifyOutgoingText, verifyCommittedComment } from './monitorScan.js';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -137,7 +138,7 @@ async function publish(job) {
 
 async function report(job, result) {
   try {
-    return await reportJobWithRetry(job, result, { secret: SECRET, origin: process.env.CLOUD_CALLBACK_ORIGIN });
+    return await reportJobWithRetry(job, result, { secret: SECRET, origin: process.env.CLOUD_CALLBACK_ORIGIN, monitorOrigin: process.env.CLOUD_MONITOR_CALLBACK_ORIGIN });
   } catch (e) {
     console.error("report failed", e);
     return false;
@@ -196,6 +197,11 @@ async function joinGroup(job) {
 // ── Inbox, Messenger and comment automation (same saved cloud session) ──────
 const isFacebookUrl = (raw) => { try { const u = new URL(raw); return u.protocol === 'https:' && ['facebook.com','www.facebook.com','m.facebook.com'].includes(u.hostname); } catch { return false; } };
 async function withSession(job, fn) {
+  if (job.job_type==='monitor_scan' || job.verify_delivery) {
+    const session=await openPostBrowser(job);
+    try { const page=await session.browser.newPage(); await page.setViewport({width:1280,height:1000}); return await fn(page); }
+    finally { await session.close(); }
+  }
   const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox','--disable-setuid-sandbox','--lang=he-IL'] });
   try {
     const page = await browser.newPage();
@@ -222,8 +228,9 @@ async function syncInbox(job) {
       }
       return out.slice(0, 10);
     });
+    for(const thread_id of job.monitor_thread_ids||[]) if(/^\d+$/.test(String(thread_id)) && !threads.some(t=>t.thread_id===String(thread_id))) threads.push({thread_id:String(thread_id),name:''});
     const results = [];
-    for (const t of threads.slice(0, Number(job.max_threads) || 8)) {
+    for (const t of threads) {
       await page.goto(`https://www.facebook.com/messages/t/${t.thread_id}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await sleep(3500);
       const data = await page.evaluate(() => {
@@ -264,7 +271,9 @@ async function sendMessenger(job) {
     if (expired(page)) return { status: 'session_expired', error: 'נדרש חידוש התחברות לפייסבוק' };
     const box = await page.waitForSelector('[role="main"] div[role="textbox"][contenteditable="true"]', { timeout: 20000 }).catch(() => null);
     if (!box) return { status: 'failed', error: 'לא נמצאה תיבת הודעה' };
+    const before=job.verify_delivery?await page.evaluate(verifyOutgoingText,job.text):0;
     await typeAndSend(page, box, job.text);
+    if(job.verify_delivery && (await page.evaluate(verifyOutgoingText,job.text))<=before) return {status:'uncertain',error:'ההודעה נמסרה לתיבת השליחה אך לא נצפתה בשיחה; נדרשת בדיקה לפני ניסיון נוסף'};
     return { status: 'completed' };
   });
 }
@@ -320,11 +329,16 @@ async function replyComment(job) {
     await sleep(1500);
     const box = await page.waitForSelector('div[contenteditable="true"][role="textbox"]:focus, div[contenteditable="true"][role="textbox"]', { timeout: 15000 }).catch(() => null);
     if (!box) return { status: 'failed', error: 'לא נמצאה תיבת תגובה' };
+    const before=job.verify_delivery?await page.evaluate(verifyCommittedComment,job.text):0;
     await typeAndSend(page, box, job.text);
+    if(job.verify_delivery && (await page.evaluate(verifyCommittedComment,job.text))<=before) return {status:'uncertain',error:'התגובה לא נצפתה בפייסבוק; יש לבדוק לפני ניסיון נוסף'};
     return { status: 'completed' };
   });
 }
-const SOCIAL_RUNNERS = { inbox_sync: syncInbox, messenger_send: sendMessenger, comments_sync: syncComments, comment_reply: replyComment };
+async function monitorScan(job) {
+  return withSession(job,page=>scanMonitorTargets(job,page,async result=>{if(!await report(job,result))throw new Error('monitor_callback_not_persisted');},sleep));
+}
+const SOCIAL_RUNNERS = { monitor_scan: monitorScan, inbox_sync: syncInbox, messenger_send: sendMessenger, comments_sync: syncComments, comment_reply: replyComment };
 
 // One serialized lane per Facebook account/workspace, no concurrent joins.
 const lanes = new Map();
@@ -439,7 +453,7 @@ async function fetchGroups(job) {
 http
   .createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/capabilities') {
-      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({gologin_session_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:5,incremental_group_save:true,clean_group_titles:true,group_avatars:true,group_join:true,cloud_posts:true,post_diagnostics:true,gologin_posting:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
+      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({monitor_scan:true,monitor_verified_send:true,gologin_session_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:5,incremental_group_save:true,clean_group_titles:true,group_avatars:true,group_join:true,cloud_posts:true,post_diagnostics:true,gologin_posting:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
       return;
     }
     if (req.method !== "POST") {

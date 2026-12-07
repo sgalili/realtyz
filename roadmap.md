@@ -1,3 +1,10 @@
+## Facebook search stack and Rita modes December 7
+- [x] Persist editable independent search cards, intent/scope, manual runs and deduplicated findings under workspace authorization.
+- [x] Add manual replies, explicitly enabled autopilot and approval-only copilot with atomic confirmed-delivery sequence state; Gemini 3.8 Flash prepares drafts.
+- [x] Extend existing cloud scanner/callback and inbound routing in source; manual default, per-thread approval, no unknown-name recipients or uncertain-send replay.
+- [x] Focused app/database/runner tests and signed-in temporary-account CRUD/reload/pause/delete checks passed; no Facebook sends or real scans.
+- [ ] Deploy external cloud-runner with monitorScan.js and CLOUD_MONITOR_CALLBACK_ORIGIN, publish app callback, then deploy updated cloud-social-inbox; blocked on external deployment access and explicit website publication authorization. Real scan, AI draft and recipient-side conversation delivery remain unverified.
+
 ## Udi account data visibility December 7
 - [x] Compare Udi/Yehuda Whitman account identity and active workspace with imported leads, tasks, activities, chats and source properties.
 - [x] Audit RLS and dashboard/tasks/chats queries for owner-only or default filters that hide his records.

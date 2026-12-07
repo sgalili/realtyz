@@ -1,0 +1,5 @@
+CREATE TABLE public.fb_monitor_attributions (match_id uuid NOT NULL REFERENCES public.fb_monitor_matches(id) ON DELETE CASCADE, rule_id uuid NOT NULL REFERENCES public.fb_monitor_rules(id) ON DELETE CASCADE, workspace_owner_id uuid NOT NULL, matched_keywords text[] NOT NULL DEFAULT '{}', PRIMARY KEY(match_id,rule_id));
+GRANT SELECT ON public.fb_monitor_attributions TO authenticated; GRANT ALL ON public.fb_monitor_attributions TO service_role;
+ALTER TABLE public.fb_monitor_attributions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "workspace read monitor attribution" ON public.fb_monitor_attributions FOR SELECT TO authenticated USING (public.ws_current_access(workspace_owner_id));
+INSERT INTO public.fb_monitor_attributions(match_id,rule_id,workspace_owner_id,matched_keywords) SELECT id,rule_id,workspace_owner_id,matched_keywords FROM public.fb_monitor_matches WHERE rule_id IS NOT NULL ON CONFLICT DO NOTHING;

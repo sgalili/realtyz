@@ -27,6 +27,22 @@ describe("fb monitoring", () => {
     expect(messengerOpener("דנה", "female")).toContain("מחפשת");
     expect(messengerOpener("דן", null)).toContain("מחפש ");
   });
+  it('detects buy intent without matching a rental request', () => {
+    expect(evaluateMonitorRule({id:'b',keywords:['דירה'],intent:'buy'},'מחפש לקנות דירה').matched).toBe(true);
+    expect(evaluateMonitorRule({id:'b',keywords:['דירה'],intent:'buy'},'מחפש לשכור דירה').matched).toBe(false);
+  });
+  it('detects rent intent independently', () => {
+    expect(evaluateMonitorRule({id:'r',keywords:['דירה'],intent:'rent'},'מחפשת לשכור דירה').matched).toBe(true);
+    expect(evaluateMonitorRule({id:'r',keywords:['דירה'],intent:'rent'},'לקנות דירה').matched).toBe(false);
+  });
+  it('finds private sellers but never automatically approaches them', () => {
+    const d=evaluateMonitorRule({id:'s',keywords:['דירה'],intent:'sell_private'},'דירה למכירה ללא תיווך');
+    expect(d.matched).toBe(true); expect(d.action).toBe('skip');
+  });
+  it('requires a recommendation request', () => {
+    expect(evaluateMonitorRule({id:'q',keywords:['מתווך'],intent:'recommendation'},'מבקש המלצה על מתווך').matched).toBe(true);
+    expect(evaluateMonitorRule({id:'q',keywords:['מתווך'],intent:'recommendation'},'אני מתווך').matched).toBe(false);
+  });
 });
 
 import { monitoredGroupIds, groupIdFromUrl } from "../../supabase/functions/_shared/fbMonitor";

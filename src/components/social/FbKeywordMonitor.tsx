@@ -1,152 +1,36 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { useQuery,useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import type { Database } from '@/integrations/supabase/types';
+import { readMonitorStack,changeMonitorRule,runMonitorRule } from '@/lib/fbMonitor.functions';
+import { MONITOR_INTENTS } from '@/lib/fbMonitorPolicy';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { Dialog,DialogContent,DialogHeader,DialogTitle } from '@/components/ui/dialog';
+import { Plus,Play,Pencil,Trash2,RefreshCw,Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { FbMonitorGroupsPicker } from './FbMonitorGroupsPicker';
-import { Trash2, Copy, ExternalLink } from 'lucide-react';
-
-const split = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
-const ACTION_LABEL: Record<string, string> = { messenger: 'הודעה פרטית במסנג׳ר', public_reply: 'תגובה ציבורית מועילה', skip: 'לא לפנות' };
-const STATUS_LABEL: Record<string, string> = { new: 'חדש', sent: 'נשלח', dismissed: 'נדחה', failed: 'נכשל' };
-
-/** Keyword/parameter monitoring of Facebook comments with Messenger-first outreach by Rita. */
-export function FbKeywordMonitor() {
-  const ws = useActiveWorkspaceOwnerId();
-  const qc = useQueryClient();
-  const [form, setForm] = useState({ name: '', keywords: '', exclude: '', cities: '', deal: 'sale', min: '', max: '' });
-
-  const rules = useQuery({
-    queryKey: ['fb_monitor_rules', ws], enabled: !!ws,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('fb_monitor_rules').select('*').eq('workspace_owner_id', ws!).order('created_at');
-      if (error) throw error; return data;
-    },
-  });
-  const matches = useQuery({
-    queryKey: ['fb_monitor_matches', ws], enabled: !!ws,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('fb_monitor_matches').select('*').eq('workspace_owner_id', ws!)
-        .order('created_at', { ascending: false }).limit(50);
-      if (error) throw error; return data;
-    },
-  });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['fb_monitor_rules', ws] }); qc.invalidateQueries({ queryKey: ['fb_monitor_matches', ws] }); };
-
-  const add = useMutation({
-    mutationFn: async () => {
-      const keywords = split(form.keywords);
-      if (!keywords.length) throw new Error('יש להזין לפחות מילת מפתח אחת');
-      const { error } = await supabase.from('fb_monitor_rules').insert({
-        workspace_owner_id: ws!, name: form.name.trim(), keywords, exclude_keywords: split(form.exclude),
-        cities: split(form.cities), deal_type: form.deal,
-        budget_min: form.min ? Number(form.min) : null, budget_max: form.max ? Number(form.max) : null,
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => { setForm({ name: '', keywords: '', exclude: '', cities: '', deal: 'sale', min: '', max: '' }); refresh(); toast.success('הכלל נשמר'); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const update = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: Record<string, unknown> }) => {
-      const { error } = await supabase.from('fb_monitor_rules').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
-      if (error) throw error;
-    },
-    onSuccess: refresh, onError: (e: Error) => toast.error(e.message),
-  });
-  const remove = useMutation({
-    mutationFn: async (id: string) => { const { error } = await supabase.from('fb_monitor_rules').delete().eq('id', id); if (error) throw error; },
-    onSuccess: refresh, onError: (e: Error) => toast.error(e.message),
-  });
-  const setMatch = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const { error } = await supabase.from('fb_monitor_matches').update({ status }).eq('id', id); if (error) throw error;
-    },
-    onSuccess: refresh, onError: (e: Error) => toast.error(e.message),
-  });
-
-  const cloud = useQuery({
-    queryKey: ['fb-cloud-session-status', ws],
-    enabled: !!ws,
-    queryFn: async () => {
-      const { data } = await supabase.from('fb_cloud_sessions').select('status').eq('workspace_owner_id', ws!).order('updated_at', { ascending: false }).limit(1).maybeSingle();
-      return (data?.status as string | undefined) ?? null;
-    },
-  });
-  if (!ws) return null;
-  return (
-    <Card dir="rtl">
-      <CardHeader><div className="flex items-center justify-between gap-2"><CardTitle className="text-lg">ניטור פוסטים ותגובות לפי מילות מפתח</CardTitle>
-        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${cloud.data === 'active' ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>{cloud.data === 'active' ? 'דפדפן ענן מחובר' : cloud.data === 'connecting' ? 'מתחבר…' : 'לא מחובר'}</span></div>
-        <p className="text-sm text-muted-foreground">הניטור רץ דרך דפדפן הענן בקבוצות המחוברות. ריטה ממליצה על פנייה פרטית קצרה במסנג׳ר, תגובה ציבורית רק כשהיא מועילה ומותרת.</p>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Input placeholder="שם הכלל (למשל: קונים בתל אביב)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Input placeholder="מילות מפתח, מופרדות בפסיק (מחפש דירה, לקנות)" value={form.keywords} onChange={(e) => setForm({ ...form, keywords: e.target.value })} />
-          <Input placeholder="ערים / אזורים, מופרדים בפסיק" value={form.cities} onChange={(e) => setForm({ ...form, cities: e.target.value })} />
-          <Input placeholder="מילים לסינון החוצה, מופרדות בפסיק" value={form.exclude} onChange={(e) => setForm({ ...form, exclude: e.target.value })} />
-          <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={form.deal} onChange={(e) => setForm({ ...form, deal: e.target.value })}>
-            <option value="sale">קנייה</option><option value="rent">שכירות</option><option value="any">הכל</option>
-          </select>
-          <div className="grid grid-cols-2 gap-2">
-            <Input inputMode="numeric" placeholder="תקציב מ-₪" value={form.min} onChange={(e) => setForm({ ...form, min: e.target.value.replace(/\D/g, '') })} />
-            <Input inputMode="numeric" placeholder="תקציב עד ₪" value={form.max} onChange={(e) => setForm({ ...form, max: e.target.value.replace(/\D/g, '') })} />
-          </div>
-        </div>
-        <Button onClick={() => add.mutate()} disabled={add.isPending}>הוספת כלל ניטור</Button>
-
-        <div className="space-y-3">
-          {(rules.data ?? []).map((r) => (
-            <div key={r.id} className="rounded-lg border border-border p-3 space-y-2">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                <div className="min-w-0"><p className="font-semibold truncate">{r.name || r.keywords.join(', ')}</p>
-                  <p className="text-xs text-muted-foreground truncate">{r.keywords.join(', ')}{r.cities.length ? ` · ${r.cities.join(', ')}` : ''}</p></div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Switch checked={r.enabled} onCheckedChange={(v) => update.mutate({ id: r.id, patch: { enabled: v } })} aria-label="פעיל" />
-                  <Button size="icon" variant="ghost" onClick={() => remove.mutate(r.id)} aria-label="מחיקת כלל"><Trash2 className="h-4 w-4" /></Button>
-                </div>
-              </div>
-              <FbMonitorGroupsPicker ruleId={r.id} scope={r.group_scope as 'connected' | 'append' | 'replace'} extraIds={r.extra_group_ids ?? []} onSaved={refresh} />
-              <div className="flex flex-wrap gap-4 text-sm">
-                <label className="flex items-center gap-2"><Switch checked={r.allow_public_reply} onCheckedChange={(v) => update.mutate({ id: r.id, patch: { allow_public_reply: v } })} />לאפשר תגובה ציבורית מועילה</label>
-                <label className="flex items-center gap-2">הצעת וואטסאפ אחרי
-                  <Input className="h-8 w-16" type="number" min={1} max={20} defaultValue={r.whatsapp_after_turns}
-                    onBlur={(e) => { const n = Math.min(20, Math.max(1, Number(e.target.value) || 3)); if (n !== r.whatsapp_after_turns) update.mutate({ id: r.id, patch: { whatsapp_after_turns: n } }); }} />הודעות</label>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="space-y-2">
-          <h3 className="font-semibold">התאמות אחרונות</h3>
-          {(matches.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">עדיין אין התאמות.</p>}
-          {(matches.data ?? []).map((m) => (
-            <div key={m.id} className="rounded-lg border border-border p-3 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-medium">{m.author_name || 'משתמש פייסבוק'}</span>
-                <Badge variant="secondary">{ACTION_LABEL[m.recommended_action] ?? m.recommended_action}</Badge>
-                <Badge variant="outline">{STATUS_LABEL[m.status] ?? m.status}</Badge>
-                {m.permalink && <a href={m.permalink} target="_blank" rel="noopener noreferrer" className="text-muted-foreground" aria-label="פתיחה בפייסבוק"><ExternalLink className="h-4 w-4" /></a>}
-              </div>
-              <p className="text-sm whitespace-pre-wrap">{m.content}</p>
-              {m.draft_message && <div className="rounded-md bg-muted p-2 text-sm grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-start">
-                <span className="min-w-0">{m.draft_message}</span>
-                <Button size="icon" variant="ghost" className="shrink-0" aria-label="העתקה" onClick={() => { navigator.clipboard.writeText(m.draft_message!); toast.success('הועתק'); }}><Copy className="h-4 w-4" /></Button>
-              </div>}
-              {m.status === 'new' && <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => setMatch.mutate({ id: m.id, status: 'sent' })}>סימון כנשלח</Button>
-                <Button size="sm" variant="ghost" onClick={() => setMatch.mutate({ id: m.id, status: 'dismissed' })}>דחייה</Button>
-              </div>}
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  );
+import { FbMonitorRuleEditor } from './FbMonitorRuleEditor';
+import { FbMonitorFinding } from './FbMonitorFinding';
+type Rule=Database['public']['Tables']['fb_monitor_rules']['Row'];
+export function FbKeywordMonitor(){
+ const workspace=useActiveWorkspaceOwnerId();const qc=useQueryClient();const read=useServerFn(readMonitorStack);const change=useServerFn(changeMonitorRule);const run=useServerFn(runMonitorRule);
+ const [editor,setEditor]=useState<Rule|null|undefined>(undefined);const [remove,setRemove]=useState<Rule|null>(null);const [busy,setBusy]=useState<string[]>([]);const [filter,setFilter]=useState<string|null>(null);const [expanded,setExpanded]=useState<string|null>(null);const [limit,setLimit]=useState(100);
+ const stack=useQuery({queryKey:['fb-monitor-stack',workspace,limit],enabled:!!workspace,queryFn:()=>{if(!workspace)throw new Error('אין סביבת עבודה');return read({data:{workspace,limit}});},refetchInterval:q=>q.state.data?.runs.some(r=>r.status==='running'||r.status==='queued')?4000:15000});
+ const refresh=()=>{void qc.invalidateQueries({queryKey:['fb-monitor-stack',workspace]});};
+ const launch=async(id:string)=>{if(!workspace)return;setBusy(p=>[...p,id]);try{await run({data:{workspace,id,origin:window.location.origin}});toast.success('הסריקה הועברה להרצה');}catch(e){toast.error(e instanceof Error?e.message:'הרצה נכשלה');}finally{setBusy(p=>p.filter(x=>x!==id));refresh();}};
+ const launchAll=async()=>{const active=(stack.data?.rules??[]).filter(r=>r.enabled);for(let i=0;i<active.length;i+=4)await Promise.all(active.slice(i,i+4).map(r=>launch(r.id)));};
+ if(!workspace)return null;
+ const data=stack.data;const findings=(data?.matches??[]).filter(m=>!filter||(data?.attributions??[]).some(a=>a.match_id===m.id&&a.rule_id===filter));
+ return <section dir="rtl" className="space-y-6">
+ <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-bold">מחסנית חיפושים</h1><div className="flex flex-wrap gap-2"><Button variant="ghost" size="icon" aria-label="רענון ממצאים" onClick={refresh}><RefreshCw className="size-4"/></Button><Button variant="outline" disabled={!!busy.length||!data?.rules.some(r=>r.enabled)} onClick={()=>void launchAll()}><Play className="size-4"/>הרצת הפעילים</Button><Button onClick={()=>setEditor(null)}><Plus className="size-4"/>חיפוש חדש</Button></div></div>
+ {stack.isLoading&&<p className="text-sm text-muted-foreground">טוען חיפושים…</p>}{stack.isError&&<p className="text-sm text-destructive">{stack.error.message}</p>}
+ {!stack.isLoading&&!stack.isError&&!data?.rules.length&&<div className="py-8 text-center text-muted-foreground"><Search className="mx-auto mb-2 size-6"/><p>אין חיפושים שמורים</p></div>}
+ <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(data?.rules??[]).map(rule=>{const latest=data?.runs.find(r=>r.rule_id===rule.id);const running=busy.includes(rule.id)||latest?.status==='running'||latest?.status==='queued';return <article key={rule.id} className="rounded-lg border border-border bg-card p-4 space-y-3 min-w-0"><div className="flex justify-between items-start gap-2"><div className="min-w-0"><h2 className="font-semibold break-words">{rule.name}</h2><p className="text-sm text-muted-foreground">{MONITOR_INTENTS[rule.intent as keyof typeof MONITOR_INTENTS]??rule.intent}</p></div><Switch checked={rule.enabled} aria-label={`הפעלת ${rule.name}`} onCheckedChange={enabled=>void change({data:{workspace,id:rule.id,enabled}}).then(refresh).catch((e:Error)=>toast.error(e.message))}/></div><div className="flex flex-wrap gap-1">{rule.keywords.map(k=><Badge key={k} variant="secondary">{k}</Badge>)}</div><p className="text-xs text-muted-foreground">{rule.scan_scope==='groups'?(rule.group_scope==='replace'?`${rule.extra_group_ids.length} קבוצות נבחרות`:'כל הקבוצות המחוברות'):rule.scan_scope==='page'?'פוסטים ותגובות בדף':'קבוצות ודפים'}</p>{latest&&<p className={`text-xs ${latest.error?'text-destructive':'text-muted-foreground'}`}>{running?'סריקה בתהליך':latest.status==='completed'?`הסריקה הושלמה · ${latest.found_count} ממצאים`:latest.status==='partial'?'סריקה חלקית':'הסריקה נכשלה'}{latest.error?` · ${latest.error}`:''}</p>}<div className="flex justify-between gap-2"><Button size="sm" variant="outline" disabled={running} onClick={()=>void launch(rule.id)}><Play className="size-4"/>הרצה</Button><div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`עריכת ${rule.name}`} onClick={()=>setEditor(rule)}><Pencil className="size-4"/></Button><Button variant="ghost" size="icon" aria-label={`מחיקת ${rule.name}`} onClick={()=>setRemove(rule)}><Trash2 className="size-4"/></Button></div></div></article>;})}</div>
+ <div className="space-y-3"><h2 className="text-lg font-semibold">ממצאים</h2><div className="flex gap-1 overflow-x-auto pb-1"><Button size="sm" variant={filter===null?'default':'ghost'} onClick={()=>setFilter(null)}>הכל</Button>{(data?.rules??[]).map(r=><Button key={r.id} size="sm" className="shrink-0" variant={filter===r.id?'default':'ghost'} onClick={()=>setFilter(r.id)}>{r.name}</Button>)}</div>{!findings.length&&<p className="text-sm text-muted-foreground">אין ממצאים לחיפוש הזה</p>}
+ <div className="grid items-start gap-3 lg:grid-cols-2">{findings.map(match=><FbMonitorFinding key={`${match.id}:${match.draft_version}`} match={match} expanded={expanded===match.id} onExpand={()=>setExpanded(p=>p===match.id?null:match.id)} onSaved={refresh} labels={(data?.attributions??[]).filter(a=>a.match_id===match.id).map(a=>`${data?.rules.find(r=>r.id===a.rule_id)?.name??'חיפוש'} · ${a.matched_keywords.join(', ')}`)}/>)}</div>{(data?.matches.length??0)>=limit&&limit<1000&&<Button variant="outline" onClick={()=>setLimit(n=>n+100)}>ממצאים נוספים</Button>}</div>
+ {editor!==undefined&&<FbMonitorRuleEditor key={editor?.id??'new'} workspace={workspace} rule={editor} groups={data?.groups??[]} pages={data?.pages??[]} onClose={()=>setEditor(undefined)} onSaved={refresh}/>}
+ <Dialog open={!!remove} onOpenChange={open=>{if(!open)setRemove(null);}}><DialogContent dir="rtl" className="max-w-md"><DialogHeader><DialogTitle>מחיקת חיפוש</DialogTitle></DialogHeader><p className="text-sm">למחוק את ״{remove?.name}״? הממצאים והשיחות יישמרו.</p><div className="flex justify-between gap-2"><Button variant="ghost" onClick={()=>setRemove(null)}>ביטול</Button><Button variant="destructive" onClick={()=>{if(!remove)return;void change({data:{workspace,id:remove.id,remove:true}}).then(()=>{setRemove(null);if(filter===remove.id)setFilter(null);refresh();}).catch((e:Error)=>toast.error(e.message));}}>אישור מחיקה</Button></div></DialogContent></Dialog>
+ </section>;
 }

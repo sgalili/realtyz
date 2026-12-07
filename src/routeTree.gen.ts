@@ -133,6 +133,7 @@ import { Route as ApiPublicBrokerOutreachRecoveryRouteImport } from './routes/ap
 import { Route as ApiPublicBrokerOutreachReplyRouteImport } from './routes/api/public/broker-outreach/reply'
 import { Route as ApiPublicBuyerSearchRunRouteImport } from './routes/api/public/buyer-search/run'
 import { Route as ApiPublicCampaignsPersonalWhatsappTickRouteImport } from './routes/api/public/campaigns/personal-whatsapp-tick'
+import { Route as ApiPublicFacebookMonitorCallbackRouteImport } from './routes/api/public/facebook-monitor/callback'
 import { Route as ApiPublicRitaAppAssistantRouteImport } from './routes/api/public/rita/app-assistant'
 import { Route as ApiPublicRitaBrokerDispatchRouteImport } from './routes/api/public/rita/broker-dispatch'
 import { Route as ApiPublicRitaConversationInitiationRouteImport } from './routes/api/public/rita/conversation-initiation'
@@ -768,6 +769,12 @@ const ApiPublicCampaignsPersonalWhatsappTickRoute =
     path: '/api/public/campaigns/personal-whatsapp-tick',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicFacebookMonitorCallbackRoute =
+  ApiPublicFacebookMonitorCallbackRouteImport.update({
+    id: '/api/public/facebook-monitor/callback',
+    path: '/api/public/facebook-monitor/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRitaAppAssistantRoute =
   ApiPublicRitaAppAssistantRouteImport.update({
     id: '/api/public/rita/app-assistant',
@@ -934,6 +941,7 @@ export interface FileRoutesByFullPath {
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
+  '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
   '/api/public/rita/app-assistant': typeof ApiPublicRitaAppAssistantRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1067,6 +1075,7 @@ export interface FileRoutesByTo {
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
+  '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
   '/api/public/rita/app-assistant': typeof ApiPublicRitaAppAssistantRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1201,6 +1210,7 @@ export interface FileRoutesById {
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
+  '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
   '/api/public/rita/app-assistant': typeof ApiPublicRitaAppAssistantRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1336,6 +1346,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/reply'
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
+    | '/api/public/facebook-monitor/callback'
     | '/api/public/rita/app-assistant'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1469,6 +1480,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/reply'
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
+    | '/api/public/facebook-monitor/callback'
     | '/api/public/rita/app-assistant'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1602,6 +1614,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/reply'
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
+    | '/api/public/facebook-monitor/callback'
     | '/api/public/rita/app-assistant'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1736,6 +1749,7 @@ export interface RootRouteChildren {
   ApiPublicBrokerOutreachReplyRoute: typeof ApiPublicBrokerOutreachReplyRoute
   ApiPublicBuyerSearchRunRoute: typeof ApiPublicBuyerSearchRunRoute
   ApiPublicCampaignsPersonalWhatsappTickRoute: typeof ApiPublicCampaignsPersonalWhatsappTickRoute
+  ApiPublicFacebookMonitorCallbackRoute: typeof ApiPublicFacebookMonitorCallbackRoute
   ApiPublicRitaAppAssistantRoute: typeof ApiPublicRitaAppAssistantRoute
   ApiPublicRitaBrokerDispatchRoute: typeof ApiPublicRitaBrokerDispatchRoute
   ApiPublicRitaConversationInitiationRoute: typeof ApiPublicRitaConversationInitiationRoute
@@ -2615,6 +2629,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCampaignsPersonalWhatsappTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/facebook-monitor/callback': {
+      id: '/api/public/facebook-monitor/callback'
+      path: '/api/public/facebook-monitor/callback'
+      fullPath: '/api/public/facebook-monitor/callback'
+      preLoaderRoute: typeof ApiPublicFacebookMonitorCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/rita/app-assistant': {
       id: '/api/public/rita/app-assistant'
       path: '/api/public/rita/app-assistant'
@@ -2795,6 +2816,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBuyerSearchRunRoute: ApiPublicBuyerSearchRunRoute,
   ApiPublicCampaignsPersonalWhatsappTickRoute:
     ApiPublicCampaignsPersonalWhatsappTickRoute,
+  ApiPublicFacebookMonitorCallbackRoute: ApiPublicFacebookMonitorCallbackRoute,
   ApiPublicRitaAppAssistantRoute: ApiPublicRitaAppAssistantRoute,
   ApiPublicRitaBrokerDispatchRoute: ApiPublicRitaBrokerDispatchRoute,
   ApiPublicRitaConversationInitiationRoute:

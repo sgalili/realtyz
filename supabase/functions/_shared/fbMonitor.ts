@@ -11,6 +11,7 @@ export interface MonitorRule {
   budget_max?: number | null;
   allow_public_reply?: boolean;
   enabled?: boolean;
+  intent?: 'any' | 'buy' | 'rent' | 'sell_private' | 'recommendation';
 }
 
 export type MonitorAction = "messenger" | "public_reply" | "skip";
@@ -60,6 +61,10 @@ export function evaluateMonitorRule(rule: MonitorRule, text: string): MonitorDec
   const matchedKeywords = (rule.keywords ?? []).filter((k) => k.trim() && t.includes(norm(k)));
   if ((rule.keywords ?? []).some((k) => k.trim()) && matchedKeywords.length === 0) return none("no_keyword");
   if ((rule.exclude_keywords ?? []).some((k) => k.trim() && t.includes(norm(k)))) return none("excluded_keyword");
+  if (rule.intent === 'buy' && !SALE_RE.test(t)) return none('intent');
+  if (rule.intent === 'rent' && !RENT_RE.test(t)) return none('intent');
+  if (rule.intent === 'sell_private' && !(/למכירה|מוכר|מוכרת|for sale/i.test(t) && /ללא תיווך|בלי תיווך|פרטי|פרטית|ללא מתווכים|בלי מתווכים/i.test(t))) return none('intent');
+  if (rule.intent === 'recommendation' && !/המלצה|ממליצים|ממליץ|מישהו מכיר|recommend/i.test(t)) return none('intent');
 
   const cities = (rule.cities ?? []).filter((c) => c.trim());
   if (cities.length && !cities.some((c) => t.includes(norm(c)))) return none("no_city");
