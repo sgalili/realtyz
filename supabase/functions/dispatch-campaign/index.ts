@@ -4,7 +4,7 @@ import { resolveSms019Config, sendSms019 } from "../_shared/sms019.ts";
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
 import { checkOfficialMetaReadiness } from '../_shared/officialMetaReadiness.ts';
 import { approvedCampaignGenderTemplate } from '../_shared/waCampaignGender.ts';
-import { activeSessionFailure, ACTIVE_WHATSAPP_SESSION_MS } from '../_shared/waActiveSession.ts';
+import { resolveCampaignWhatsAppDelivery, ACTIVE_WHATSAPP_SESSION_MS } from '../_shared/waActiveSession.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -941,29 +941,26 @@ Deno.serve(async (req) => {
             ok: false,
             failure_reason: "opt_out — הנמען ביקש להסיר את עצמו מהודעות WhatsApp",
           };
-        } else if (!campaignWaTemplate && body.allow_active_session !== true) {
-          result = {
-            ok: false,
-            failure_reason:
-              "שליחה המונית בוואטסאפ מחייבת תבנית מאושרת של Meta (Template) — בחר תבנית לפני השיגור",
-          };
-        } else if (!campaignWaTemplate) {
-          if (!row.lead_id) {
-            result = { ok: false, failure_reason: 'שיחה פעילה ניתנת לאימות רק עבור ליד שמור במערכת' };
-          } else {
-            const { data: inbound, error: inboundError } = await admin.from('messages').select('id').eq('workspace_owner_id', ownerUserId).eq('lead_id', row.lead_id).eq('direction', 'inbound').eq('channel', 'whatsapp').gte('created_at', new Date(Date.now() - ACTIVE_WHATSAPP_SESSION_MS).toISOString()).limit(1);
-            const failure = activeSessionFailure({ leadId: row.lead_id, inboundError, inboundCount: inbound?.length ?? 0 });
-            if (failure) result = { ok: false, failure_reason: failure };
-            else result = await sendWhatsAppGreen(waSession.instanceId, waSession.apiToken, intl, message, { supabaseUrl, serviceRoleKey: serviceKey, userId: ownerUserId }, true);
-          }
         } else {
-          result = await sendWhatsAppTemplate(
-            intl,
-            campaignWaTemplate,
-            ctx,
-            { supabaseUrl, serviceRoleKey: serviceKey, userId: ownerUserId },
-            message,
-          );
+          let inboundCount = 0;
+          let inboundError: unknown = null;
+          if (body.allow_active_session === true && row.lead_id) {
+            const { data: inbound, error } = await admin.from('messages').select('id').eq('workspace_owner_id', ownerUserId).eq('lead_id', row.lead_id).eq('direction', 'inbound').eq('channel', 'whatsapp').gte('created_at', new Date(Date.now() - ACTIVE_WHATSAPP_SESSION_MS).toISOString()).limit(1);
+            inboundCount = inbound?.length ?? 0;
+            inboundError = error;
+          }
+          const delivery = resolveCampaignWhatsAppDelivery({ hasTemplate: !!campaignWaTemplate, allowActiveSession: body.allow_active_session === true, leadId: row.lead_id ?? null, inboundError, inboundCount });
+          if (delivery.kind === 'failed') result = { ok: false, failure_reason: delivery.reason };
+          else if (delivery.kind === 'active') result = await sendWhatsAppGreen(waSession.instanceId, waSession.apiToken, intl, message, { supabaseUrl, serviceRoleKey: serviceKey, userId: ownerUserId }, true);
+          else if (campaignWaTemplate) {
+            result = await sendWhatsAppTemplate(
+              intl,
+              campaignWaTemplate,
+              ctx,
+              { supabaseUrl, serviceRoleKey: serviceKey, userId: ownerUserId },
+              message,
+            );
+          }
         }
       } else if (channel === "email") {
         const emailAddr = (row as any).recipient_email as string | null;

@@ -833,7 +833,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
           message: channel === 'whatsapp' ? waTemplateBody : messageBody,
           subject: blastName || 'TORAFF - בדיקה',
           preview_name: user?.user_metadata?.full_name ?? user?.email ?? '',
-          wa_template: channel === 'whatsapp' && !waActiveConversation ? waTemplate ?? undefined : undefined,
+          wa_template: channel === 'whatsapp' ? waTemplate ?? undefined : undefined,
           allow_active_session: channel === 'whatsapp' && waActiveConversation,
         },
       });
@@ -1064,7 +1064,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
               email_send_rate: emailSendRate,
               prefer_resend: dedicatedChannel === 'email' ? emailSenderChosen === 'alias' : autoPreferResend,
               email_sender: dedicatedChannel === 'email' ? emailSenderChosen : undefined,
-              wa_template: selectedChannels.includes('whatsapp') && !waActiveConversation ? waTemplate ?? undefined : undefined,
+              wa_template: selectedChannels.includes('whatsapp') ? waTemplate ?? undefined : undefined,
               allow_active_session: selectedChannels.includes('whatsapp') && waActiveConversation,
             },
           });

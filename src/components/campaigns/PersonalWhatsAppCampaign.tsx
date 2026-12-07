@@ -27,9 +27,11 @@ import { toast } from 'sonner';
 import { WhatsAppAccountIdentity } from './WhatsAppAccountIdentity';
 import { WaTemplatePicker, type WaTemplateSelection } from '@/components/whatsapp/WaTemplatePicker';
 import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
+import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 
 export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: string; direct: React.ReactNode }) {
   const [channel, setChannel] = useState('official');
+  const [personalOpenRequest, setPersonalOpenRequest] = useState(0);
   const [kind, setKind] = useState('contact');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -132,15 +134,15 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
     finally { setBusy(false); }
   }
   return <section dir="rtl" className="whatsapp-campaign-glass wa-campaign-controls mx-auto w-full max-w-3xl space-y-5 pb-28">
-    <Tabs value={channel} onValueChange={setChannel}>
-      <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 bg-background p-0">
-        <TabsTrigger value="official" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col gap-2 px-2 py-3 text-sm font-bold"><span>וואטסאפ רשמי Meta</span><WhatsAppAccountIdentity workspace={workspace} official /></TabsTrigger>
-        <TabsTrigger value="personal" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col gap-2 px-2 py-3 text-sm font-bold"><span>וואטסאפ אישי</span>{personalSetup.data?.stage === 'connected' && <WhatsAppAccountIdentity workspace={workspace} phone={personalSetup.data?.phone ?? personalSetup.data?.trial?.phone} />}</TabsTrigger>
+    <Tabs value={channel} onValueChange={value => { setChannel(value); if (value === 'personal' && !connected && !personalSetup.data?.connectionPending) setPersonalOpenRequest(request => request + 1); }}>
+      <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 border-0 bg-transparent p-0">
+        <TabsTrigger value="official" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col gap-2 border-0 px-2 py-3 text-sm font-bold"><span>וואטסאפ רשמי Meta</span><WhatsAppAccountIdentity workspace={workspace} official /></TabsTrigger>
+        <TabsTrigger value="personal" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col gap-2 border-0 px-2 py-3 text-sm font-bold"><span>וואטסאפ אישי</span>{connected ? <WhatsAppAccountIdentity workspace={workspace} phone={personalSetup.data?.phone ?? personalSetup.data?.trial?.phone} /> : personalSetup.data?.connectionPending ? <span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />ממתין לחיבור</span> : <span onClick={() => setPersonalOpenRequest(request => request + 1)} className="inline-flex min-h-9 items-center justify-center gap-2 rounded-md bg-social-whatsapp px-4 py-2 text-sm font-bold text-social-foreground"><WhatsAppIcon className="h-5 w-5" />התחבר לוואטסאפ</span>}</TabsTrigger>
       </TabsList>
       <TabsContent value="official">{direct}</TabsContent>
-      <TabsContent value="personal">
+      <TabsContent value="personal" className="pt-4">
     {channel === 'personal' && <>
-      <PersonalWhatsAppSubscriptionCard showIdentity={false} />
+      <PersonalWhatsAppSubscriptionCard showIdentity={false} openRequest={personalOpenRequest} />
       {connected && <>
       <Select value={source || undefined} onValueChange={value => { setSource(value); setSelected([]); setMedia(undefined); setBatch(null); setContactSource(value === 'excel' || value === 'paste' ? 'excel' : 'whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setRecipientsOpen(value === 'group' || value === 'whatsapp' || value === 'system'); }}><SelectTrigger className="h-11 text-[17px] font-bold" aria-label="למי שולחים וואטסאפ?"><SelectValue placeholder="למי שולחים וואטסאפ?" />{selected.length > 0 && <span className="ms-1 tabular-nums">({selected.length})</span>}</SelectTrigger><SelectContent dir="rtl"><SelectItem value="whatsapp">אנשי קשר</SelectItem><SelectItem value="group">קבוצות</SelectItem><SelectItem value="status">סטורי</SelectItem><SelectItem value="system">בחירה מהמערכת</SelectItem><SelectItem value="excel">העלאת רשימה</SelectItem><SelectItem value="paste">הדבקת מספרים</SelectItem></SelectContent></Select>
       {source === 'paste' && <div className="space-y-2"><Textarea aria-label="הדבקת מספרים" value={paste} onChange={event => setPaste(event.target.value)} placeholder="הדביקו מספרי וואטסאפ" /><Button variant="outline" onClick={() => { const list = extractWhatsAppNumbers(paste).map(phone => ({ id: `${phone}@c.us`, name: phone })); setExcelContacts(list); setSelected(list.slice(0, PERSONAL_WA_LIMITS.batch).map(row => row.id)); setBatch(null); }}>חילוץ מספרים</Button></div>}

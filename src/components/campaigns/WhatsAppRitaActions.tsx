@@ -47,11 +47,10 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, cos
   });
   const rate = pending ? whatsappActionPrice(pending.key, prices) : null;
   return <>
-    {expanded && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
+    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip /><Textarea dir="rtl" rows={2} value={ivrText} onChange={event => setIvrText(event.target.value)} placeholder="הודעת טקסט קצרה שתצורף להקלטה (לא חובה)" maxLength={500} /></div> : expanded && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
       <div className="flex items-center justify-between gap-2">{(() => { const feature = features.find(item => item.key === expanded); if (!feature) return null; const Icon = feature.icon; return <h3 className="inline-flex min-w-0 items-center gap-2 font-semibold"><Icon className="h-5 w-5 shrink-0 text-success" aria-hidden="true" /><span className="truncate">{feature.label}</span></h3>; })()}<Button variant="ghost" size="icon" aria-label="סגירת אפשרויות ריטה" onClick={() => setExpanded(null)}><X className="h-4 w-4" /></Button></div>
-      {expanded === 'ivr' && <><CompactIvrStrip /><Textarea dir="rtl" rows={2} value={ivrText} onChange={event => setIvrText(event.target.value)} placeholder="הודעת טקסט קצרה שתצורף להקלטה (לא חובה)" maxLength={500} /></>}
       {expanded === 'call' && <><p className="text-sm text-muted-foreground">שיחות לנמעני הקמפיין ממתינות להסכמה נפרדת לאחר ההקלטה. ההגדרות ושיחת הבדיקה למספר המאומת שלך זמינות כאן; שליחת WhatsApp אינה מפעילה חיוג.</p><VoiceAgentPanel /></>}
-      {expanded === 'chat' && <p role="status" className="text-sm text-muted-foreground">מענה ריטה לנמעני הקמפיין עדיין אינו מחובר. ההודעה תישלח ללא מעקב אוטומטי; בחירה כאן אינה מפעילה שיחה.</p>}
+      {expanded === 'chat' && <p role="status" className="text-sm text-muted-foreground">כתבו את הודעת הפתיחה בשדה ההודעה. לנמענים ללא חלון שיחה פעיל של 24 שעות, בחרו גם תבנית Meta מאושרת שתישלח במקומה.</p>}
     </div>}
     {settings}
     {cost}

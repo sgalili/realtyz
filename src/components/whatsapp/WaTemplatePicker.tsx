@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Mic, Paperclip, X } from 'lucide-react';
+import { AudioLines, Building2, FilePenLine, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, X } from 'lucide-react';
 import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
 import { openRitaAction } from '@/lib/whatsappRitaActionEvents';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
 import { readPersonalWaDrafts, savePersonalWaDraft } from '@/lib/personalWhatsAppDrafts.functions';
+import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { toast } from 'sonner';
 
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
@@ -56,6 +57,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const [contentMode, setContentMode] = useState<'template' | 'property' | 'active'>('template');
   const [opened, setOpened] = useState<HistoryRow | null>(null);
   const [rootMode, setRootMode] = useState<RootMode>('');
+  const [draftComposer, setDraftComposer] = useState(false);
   const [activeRecipients, setActiveRecipients] = useState<string[]>([]);
   const [activeFiles, setActiveFiles] = useState<File[]>([]);
   const activeFilesRef = useRef<HTMLInputElement>(null);
@@ -92,9 +94,9 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const storage = `toraff-official-wa-drafts:${user?.id}:${ownerId}`;
 
   useEffect(() => { if (activeConversation) { setContentMode('active'); setRootMode(mode => mode || 'active'); } }, [activeConversation]);
-  useEffect(() => { if (selected) onBodyChange?.(preview); }, [selected, preview, onBodyChange]);
+  useEffect(() => { if (selected && contentMode !== 'active') onBodyChange?.(preview); }, [selected, contentMode, preview, onBodyChange]);
   useEffect(() => {
-    onChange(null); onBodyChange?.(''); setContentMode('template'); setRootMode(''); setActiveRecipients([]); setActiveFiles([]); setOfficialDrafts([]); setOpened(null); onActiveConversationChange?.(false);
+    onChange(null); onBodyChange?.(''); setContentMode('template'); setRootMode(''); setDraftComposer(false); setActiveRecipients([]); setActiveFiles([]); setOfficialDrafts([]); setOpened(null); onActiveConversationChange?.(false);
     if (account === 'official') {
       try {
         const rows: unknown = JSON.parse(sessionStorage.getItem(storage) ?? '[]');
@@ -140,6 +142,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         setOfficialDrafts(rows);
         try { sessionStorage.setItem(storage, JSON.stringify(rows)); } catch { /* retain scoped in-memory draft */ }
       }
+      setDraftComposer(false);
       toast.success('הטיוטה נשמרה');
     } catch { toast.error('שמירת הטיוטה נכשלה'); }
   }
@@ -151,6 +154,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const customTemplates = (templates ?? []).filter(t => t.name.startsWith('toraff_campaign_') && !/_female$/.test(t.name)).filter(t => !/_male$/.test(t.name) || (templates ?? []).some(other => other.name === `${t.name.slice(0, -5)}_female` && other.language === t.language));
 
   const pickDraft = (id: string) => {
+    setDraftComposer(false);
     if (account === 'personal') {
       const draft = (personalHistory.data?.drafts ?? []).find(row => row.id === id);
       if (draft) { chooseMode('active'); setRootMode('drafts'); onActiveBodyChange?.(draft.body); onBodyChange?.(draft.body); }
@@ -164,6 +168,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const approvedBuiltIns = approvedInitialTemplates(templates ?? []);
   const fieldClass = 'h-11 w-full bg-background text-[17px] font-bold';
   const menuClass = '[&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold';
+  const iconClass = 'h-4 w-4 shrink-0 text-muted-foreground';
+  const showApprovedFallback = account === 'official' && contentMode === 'active' && rootMode !== 'precall';
 
   if (!campaignOnly) return <div className="space-y-3">
     <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => { const [name, language] = v.split('|'); if (!name || !language) return; const t = templates?.find(x => x.name === name && x.language === language); onChange({ name, language, body_params: templateVariableKeys(t?.body_text ?? '').map(templateParamDefault) }); }}>
@@ -178,23 +184,25 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     <Select dir="rtl" value={rootMode || undefined} onValueChange={v => {
       const mode = v as RootMode;
       setRootMode(mode);
+      setDraftComposer(false);
+      setVoiceOpen(false);
       if (mode === 'precall') { chooseMode('active'); const body = 'שלום, כאן ריטה מ-TORAFF. אפשר להתקשר אליך לשיחה קצרה בטלפון? אפשר להשיב "כן" או "לא".'; onActiveBodyChange?.(body); onBodyChange?.(body); openRitaAction('call'); return; }
       if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
-      if (mode === 'rita_chat') { chooseMode('template'); openRitaAction('chat'); return; }
+      if (mode === 'rita_chat') { chooseMode('active'); openRitaAction('chat'); return; }
       if (mode === 'property') chooseMode('property');
       else if (mode === 'active') chooseMode('active');
       else chooseMode('template');
     }}>
       <SelectTrigger aria-label="מה שולחים?" className={`${fieldClass} border-border`}><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
       <SelectContent dir="rtl" className={menuClass}>
-        <SelectItem value="property">קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</SelectItem>
-        <SelectItem value="templates">תבנית להודעה ראשונית</SelectItem>
-        <SelectItem value="active">הודעה לנמענים בשיחה פעילה</SelectItem>
-        <SelectItem value="precall">שיחת טלפון עם ריטה (בקשת הסכמה בוואטסאפ)</SelectItem>
-        <SelectItem value="recorded">הודעה מוקלטת</SelectItem>
-        <SelectItem value="rita_chat">שיחת וואטסאפ עם ריטה</SelectItem>
-        <SelectItem value="drafts">טיוטות{withCount(drafts.length)}</SelectItem>
-        <SelectItem value="sent">הודעות שנשלחו{withCount(sent.length)}</SelectItem>
+        <SelectItem value="property"><span className="inline-flex items-center gap-2"><Building2 className={iconClass} />קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</span></SelectItem>
+        <SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
+        <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem>
+        <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />שיחת טלפון עם ריטה (בקשת הסכמה בוואטסאפ)</span></SelectItem>
+        <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
+        <SelectItem value="rita_chat"><span className="inline-flex items-center gap-2"><WhatsAppIcon className={iconClass} />שיחת וואטסאפ עם ריטה</span></SelectItem>
+        <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><FilePenLine className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
+        <SelectItem value="sent"><span className="inline-flex items-center gap-2"><Send className={iconClass} />הודעות שנשלחו{withCount(sent.length)}</span></SelectItem>
       </SelectContent>
     </Select>
 
@@ -215,13 +223,13 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       </SelectContent>
     </Select>}
 
-    {rootMode === 'drafts' && <Select dir="rtl" onValueChange={v => { if (v === '__save_draft') { void saveDraft(); return; } if (v === '__new_draft') { chooseMode('active'); setRootMode('drafts'); onActiveBodyChange?.(''); return; } pickDraft(v); }}>
+    {rootMode === 'drafts' && <Select dir="rtl" onValueChange={v => { if (v === '__save_draft') { void saveDraft(); return; } if (v === '__new_draft') { chooseMode('active'); setRootMode('drafts'); setDraftComposer(true); onActiveBodyChange?.(''); onBodyChange?.(''); return; } pickDraft(v); }}>
       <SelectTrigger aria-label="בחירת טיוטה" className={`${fieldClass} border-border`}><SelectValue placeholder="בחירת טיוטה" /></SelectTrigger>
       <SelectContent dir="rtl" className={menuClass}>
         {drafts.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}
         {drafts.length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין טיוטות שמורות</div>}
         {(activeBody.trim() || preview.trim()) && <SelectItem value="__save_draft">שמירת הטיוטה הנוכחית</SelectItem>}
-        <SelectItem value="__new_draft">+ יצירת טיוטה חדשה</SelectItem>
+        <SelectItem value="__new_draft"><span className="inline-flex items-center gap-2"><FilePlus2 className={iconClass} />+ יצירת טיוטה חדשה</span></SelectItem>
       </SelectContent>
     </Select>}
 
@@ -235,17 +243,33 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
 
     {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker value={property ?? null} onChange={onPropertyChange} />}
     {contentMode === 'active' && <div className="space-y-2">
-      <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} />
-      <Textarea dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתבו הודעה חופשית" maxLength={account === 'personal' ? 4000 : 1000} />
-      <div className="flex items-center gap-2">
+      {rootMode === 'active' && <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} />}
+      <Textarea dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder={rootMode === 'rita_chat' ? 'כתבו את הודעת הפתיחה של ריטה' : draftComposer ? 'כתבו את תוכן הטיוטה' : 'כתבו הודעה חופשית'} maxLength={account === 'personal' ? 4000 : 1000} />
+      <div className="flex flex-wrap items-center gap-2">
         <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
         <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="צירוף קבצים מכל סוג" title="צירוף קבצים מכל סוג" onClick={() => activeFilesRef.current?.click()}><Paperclip className="h-5 w-5" /></Button>
         <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="צירוף הודעה קולית" title="צירוף הודעה קולית" aria-pressed={voiceOpen} onClick={() => setVoiceOpen(open => !open)}><Mic className="h-5 w-5" /></Button>
+        {draftComposer && <Button type="button" variant="outline" className="h-10 gap-2" disabled={!activeBody.trim()} onClick={() => void saveDraft()}><Save className="h-4 w-4" />שמירת טיוטה</Button>}
         <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.length ? activeFiles.map(file => file.name).join(', ') : 'קבצים מכל סוג'}</span>
         {activeFiles.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="הסרת הקבצים" onClick={() => setActiveFiles([])}><X className="h-4 w-4" /></Button>}
       </div>
       {voiceOpen && <CompactIvrStrip onAudio={file => { setActiveFiles(rows => [...rows, file].slice(0, 10)); }} />}
-      <p className="text-xs text-muted-foreground">{account === 'official' ? 'בחשבון הרשמי ההודעה תישלח רק לנמען עם חלון שיחה פעיל של 24 שעות; ללא חלון פעיל נדרשת תבנית מאושרת.' : 'ההודעה תישלח מהחיבור האישי שאומת, במסגרת המכסות והמרווחים השמורים.'}</p>
+      {showApprovedFallback && <div className="space-y-2 pt-1">
+        <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {
+          const [name, language] = v.split('|');
+          if (!name || !language) return;
+          const template = templates?.find(row => row.name === name && row.language === language);
+          onChange({ name, language, body_params: templateVariableKeys(template?.body_text ?? '').map(templateParamDefault) });
+        }}>
+          <SelectTrigger aria-label="תבנית לנמענים ללא שיחה פעילה" className="h-10 w-full bg-background text-[15px] font-semibold"><SelectValue placeholder="תבנית מאושרת לנמענים ללא שיחה פעילה" /></SelectTrigger>
+          <SelectContent dir="rtl" className={menuClass}>
+            {(templates ?? []).map(template => <SelectItem key={`${template.name}|${template.language}`} value={`${template.name}|${template.language}`}>{waTemplateLabel(template.name)}</SelectItem>)}
+            {(templates ?? []).length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין תבניות מאושרות זמינות</div>}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">בשיחה פעילה תישלח ההודעה שכתבתם. לנמען ללא חלון של 24 שעות תישלח התבנית המאושרת שנבחרה.</p>
+      </div>}
+      <p className="text-xs text-muted-foreground">{account === 'official' ? 'הודעה חופשית בחשבון הרשמי מוגבלת לחלון שיחה פעיל של 24 שעות.' : 'ההודעה תישלח מהחיבור האישי שאומת, במסגרת המכסות והמרווחים השמורים.'}</p>
     </div>}
 
     {selected && selectedKeys.length > 0 && <div className="space-y-2">{selectedKeys.map((key, i) => templateParamDefault(key) ? null : <div key={key} className="space-y-1"><Input className="bg-background border-border" value={value?.body_params[i] ?? ''} onChange={e => { const params = [...(value?.body_params ?? [])]; params[i] = e.target.value; onChange({ name: selected.name, language: selected.language, body_params: params }); }} aria-label={`פרט להשלמה: ${key}`} placeholder={`פרט להשלמה: ${key}`} /></div>)}</div>}

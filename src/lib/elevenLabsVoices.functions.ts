@@ -24,3 +24,20 @@ export const listElevenLabsAccountVoices = createServerFn({ method: 'POST' }).mi
     const parsed = responseSchema.parse(await response.json());
     return parsed.voices.map(row => ({ id: row.voice_id, name: row.name.trim(), previewUrl: row.preview_url ?? null }));
   });
+
+/** Delete only the caller's own recording clone, then allow its single replacement. */
+export const deleteOwnVoiceClone = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: clone, error: readError } = await context.supabase.from('cloned_voices').select('id,voice_id').eq('id', data.id).eq('user_id', context.userId).eq('source', 'upload').maybeSingle();
+    if (readError) throw new Error('בדיקת שיבוט הקול נכשלה');
+    if (!clone) throw new Error('שיבוט הקול לא נמצא');
+    const key = process.env['ELEVENLABS_API_KEY'];
+    if (key) {
+      const response = await fetch(`https://api.elevenlabs.io/v1/voices/${encodeURIComponent(clone.voice_id)}`, { method: 'DELETE', headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(12000) });
+      if (!response.ok && response.status !== 404) throw new Error('מחיקת הקול מ-ElevenLabs נכשלה');
+    }
+    const { error: deleteError } = await context.supabase.from('cloned_voices').delete().eq('id', clone.id).eq('user_id', context.userId).eq('source', 'upload');
+    if (deleteError) throw new Error('מחיקת שיבוט הקול נכשלה');
+    return { ok: true as const };
+  });

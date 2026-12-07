@@ -1757,3 +1757,11 @@ Recent AI routing:
 - [ ] Resolve Karin and Karinit dynamically from available ElevenLabs account voices, without hardcoded IDs, and keep both selectable.
 - [ ] Default all three property inquiry actions, retain broker per-property hiding and verify the authorized gender-aware Rita callback path.
 - [ ] Run focused regressions and signed-in mobile/desktop checks without sending, publishing or adding a publish command.
+
+## December 7 — WhatsApp campaign final refinements
+- [x] Clean the personal tab, put its WhatsApp connect control inside the tab, preserve verified pending state and compact the live 72-hour countdown.
+- [x] Unframe and animate sending settings; add content icons and the exact initial-template label.
+- [x] Remove the recorded-message header, unclip voice choices, play real previews, put Rita first and support one replaceable 30-second recording clone.
+- [x] Add approved-template fallback previews to free-text/Rita messages and open new drafts directly with attachment, recording and save controls.
+- [x] Pass 32 focused tests and signed-in mobile checks of drafts, template fallback, settings, pending state, real voice playback and the clone window; deploy dispatch-campaign only, with no sends or site publication.
+- [ ] Live OTP/pairing, actual clone creation/deletion and real recipient delivery were not exercised to avoid account changes and messaging.

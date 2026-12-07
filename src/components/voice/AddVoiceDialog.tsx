@@ -7,18 +7,21 @@ import { Mic, Upload, KeyRound, Square, Play, Pause, Trash2 } from "lucide-react
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { PERSONAL_VOICE_CLONE_SECONDS } from '@/lib/voiceClonePolicy';
 
 type Mode = "clone" | "voice_id";
 
 export const AddVoiceDialog = ({
-  open, onClose, onAdded,
+  open, onClose, onAdded, recordingLimitSeconds = 60, cloneOnly = false,
 }: {
   open: boolean;
   onClose: () => void;
   onAdded: (v: { id: string; name: string; voice_id: string }) => void;
+  recordingLimitSeconds?: number;
+  cloneOnly?: boolean;
 }) => {
   const [mode, setMode] = useState<Mode>("clone");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(cloneOnly ? "הקול שלי" : "");
   const [voiceId, setVoiceId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -34,7 +37,7 @@ export const AddVoiceDialog = ({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
-    setName(""); setVoiceId(""); setFile(null);
+    setName(cloneOnly ? "הקול שלי" : ""); setVoiceId(""); setFile(null);
     setRecordedBlob(null); setElapsed(0); setPreviewing(false);
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
     if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
@@ -59,7 +62,7 @@ export const AddVoiceDialog = ({
       setRecordedBlob(null);
       timerRef.current = window.setInterval(() => setElapsed((s) => {
         const next = s + 1;
-        if (next >= 60) { stopRecording(); }
+        if (next >= recordingLimitSeconds) { stopRecording(); }
         return next;
       }), 1000);
     } catch {
@@ -143,11 +146,11 @@ export const AddVoiceDialog = ({
     <Dialog open={open} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
       <DialogContent className="max-w-md p-5" dir="rtl">
         <DialogHeader>
-          <DialogTitle className="text-[#0f1b3d] text-right">הוספת קול חדש</DialogTitle>
-          <DialogDescription className="text-right text-xs">בחרו שיבוט מהיר או חיבור לפי Voice ID של ElevenLabs.</DialogDescription>
+          <DialogTitle className="text-[#0f1b3d] text-right">{cloneOnly ? `שיבוט קול אישי בהקלטה של ${PERSONAL_VOICE_CLONE_SECONDS} שניות` : 'הוספת קול חדש'}</DialogTitle>
+          <DialogDescription className="text-right text-xs">{cloneOnly ? 'הקליטו דוגמה ברורה אחת. לכל משתמש שיבוט אישי אחד; יש למחוק אותו לפני יצירת חדש.' : 'בחרו שיבוט מהיר או חיבור לפי Voice ID של ElevenLabs.'}</DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-2 gap-2 mt-2">
+        {!cloneOnly && <div className="grid grid-cols-2 gap-2 mt-2">
           {[
             { id: "clone" as Mode, label: "שיבוט מהיר", Icon: Mic },
             { id: "voice_id" as Mode, label: "לפי Voice ID", Icon: KeyRound },
@@ -160,7 +163,7 @@ export const AddVoiceDialog = ({
               <Icon className="h-4 w-4" />{label}
             </button>
           ))}
-        </div>
+        </div>}
 
         <div className="space-y-3 mt-3">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="שם הקול" className="text-right h-10 rounded-xl placeholder:text-muted-foreground/50" />
@@ -170,7 +173,7 @@ export const AddVoiceDialog = ({
               <div className="rounded-xl border border-[#0f1b3d]/15 bg-muted/30 p-4 text-center space-y-3">
                 <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
                   <span className={cn("h-2 w-2 rounded-full", recording ? "bg-red-500 animate-pulse" : recordedBlob ? "bg-emerald-500" : "bg-muted-foreground/40")} />
-                  {recording ? "מקליט… (עד 60 שניות)" : recordedBlob ? "ההקלטה מוכנה" : "קראו טקסט קצר וברור (~30 שניות)"}
+                  {recording ? `מקליט… (עד ${recordingLimitSeconds} שניות)` : recordedBlob ? "ההקלטה מוכנה" : `קראו טקסט קצר וברור (${recordingLimitSeconds} שניות)`}
                 </div>
                 <div className="text-3xl font-mono tabular-nums text-[#0f1b3d]" dir="ltr">{mm}:{ss}</div>
                 <div className="flex items-center justify-center gap-2">
@@ -199,12 +202,12 @@ export const AddVoiceDialog = ({
                 </div>
               </div>
 
-              <label className="rounded-xl border-2 border-dashed border-[#0f1b3d]/25 bg-muted/30 p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-muted/50">
+              {!cloneOnly && <label className="rounded-xl border-2 border-dashed border-[#0f1b3d]/25 bg-muted/30 p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-muted/50">
                 <Upload className="h-6 w-6 text-[#0f1b3d]/50" />
                 <p className="text-[11px] text-muted-foreground text-center">קובץ אודיו (10-60 שניות) — mp3 / wav / m4a / webm</p>
                 <input ref={fileRef} type="file" accept="audio/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
                 <div className="text-[11px] text-[#0f1b3d] font-medium">{file ? file.name : "בחרו קובץ"}</div>
-              </label>
+              </label>}
 
               <Button type="button" onClick={handleSaveClone}
                 disabled={submitting || recording || (!recordedBlob && !file)}
@@ -214,7 +217,7 @@ export const AddVoiceDialog = ({
             </>
           )}
 
-          {mode === "voice_id" && (
+          {!cloneOnly && mode === "voice_id" && (
             <>
               <div className="space-y-1.5">
                 <Label className="text-right block text-xs font-semibold text-[#0f1b3d]">Voice ID של ElevenLabs</Label>
