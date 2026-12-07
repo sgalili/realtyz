@@ -73,7 +73,7 @@ export function CampaignMessagePropertyPicker({ value, onChange }: {
     <PopoverTrigger asChild>
       <Button type="button" variant="outline" role="combobox" aria-expanded={open}
         aria-label="בחירת נכס לקמפיין" className="w-full justify-between gap-2 text-right text-[17px] font-bold">
-        <span className="min-w-0 truncate">{value ? campaignMessagePropertyLabel(value) : 'קידום נכס מהמאגר'}</span>
+        <span className="min-w-0 truncate">{value ? campaignMessagePropertyLabel(value) : 'בחירת נכס מהמאגר'}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
       </Button>
     </PopoverTrigger>

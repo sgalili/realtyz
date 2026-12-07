@@ -752,8 +752,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       const unitPrice = campaignServicePrice(r.channel, servicePrices);
                       return (
                         <div key={r.channel} className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><CampaignServiceIcon channel={r.channel} />{r.units.toLocaleString('he-IL')} הודעות</span>
-                          <span className="tabular-nums text-muted-foreground">{unitPrice ? `${formatCampaignCredits(unitPrice.credits)} להודעה` : 'בחישוב עלויות'}</span>
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground"><CampaignServiceIcon channel={r.channel} />{r.units.toLocaleString('he-IL')} הודעות</span>
+                          <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{unitPrice ? `${formatCampaignCredits(unitPrice.credits)} להודעה` : 'בחישוב עלויות'}</span>
                         </div>
                       );
                     })}
@@ -1364,7 +1364,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         )}
 
                         <span
-                          className={`text-[11px] font-medium tabular-nums leading-tight ${
+                          className={`whitespace-nowrap text-[11px] font-medium tabular-nums leading-tight ${
                             isPending
                               ? 'text-amber-600 dark:text-amber-400 italic'
                               : isFree

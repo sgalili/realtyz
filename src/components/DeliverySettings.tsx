@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, Clock3 } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type DelayUnit = 'sec' | 'min' | 'hour' | 'day';
@@ -32,13 +34,34 @@ type DeliverySettingsProps = {
 
 export function DeliverySettings({ enabled, locked = false, defaultCollapsed = false, unframed = false, onEnabledChange, dailyLimit, onDailyLimitChange, windowStart, onWindowStartChange, windowEnd, onWindowEndChange, delayMin, onDelayMinChange, delayMax, onDelayMaxChange, testPhone, onTestPhoneChange, onTestSend }: DeliverySettingsProps) {
   const [expanded, setExpanded] = useState(!defaultCollapsed);
+  const [confirming, setConfirming] = useState(false);
   const [delayUnit, setDelayUnit] = useState<DelayUnit>('min');
   const safeDelay = Math.max(delayMin, Math.min(delayMax, 240));
   return <div className="space-y-3" dir="rtl">
-    <div className={`relative flex items-center justify-between py-2 ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`}>
-      <div className="flex items-center gap-1.5"><Button variant="ghost" size="icon" className="wa-settings-arrow h-8 w-8 border-0 bg-transparent" aria-label={expanded ? 'צמצום הגדרות שליחה' : 'הרחבת הגדרות שליחה'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</Button><Label className="text-sm font-semibold">הגדרות שליחה</Label></div>
-      <Button type="button" variant="outline" size="icon" disabled={locked} className="wa-rita-action h-9 w-9" data-active={enabled} aria-pressed={enabled} aria-label={enabled ? 'השהיית שליחה מדורגת' : 'הפעלת שליחה מדורגת'} title={enabled ? 'שליחה מדורגת פעילה' : 'שליחה מדורגת כבויה'} onClick={() => onEnabledChange(!enabled)}><Clock3 className="h-4 w-4" /></Button>
+    <div className={`relative flex items-center justify-end gap-2 py-2 ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`}>
+      <button type="button" className="flex items-center gap-2 bg-transparent text-sm font-semibold" aria-expanded={expanded} aria-label={expanded ? 'הגדרות שליחה' : 'פתיחת הגדרות שליחה'} onClick={() => setExpanded(true)}>
+        <span>הגדרות שליחה</span>
+        <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${enabled ? 'bg-success' : 'bg-muted-foreground/40'}`} />
+        <span className="sr-only">{enabled ? 'פעיל' : 'כבוי'}</span>
+      </button>
+      {expanded && <Button variant="ghost" size="icon" className="wa-settings-arrow h-8 w-8 border-0 bg-transparent" aria-label="צמצום הגדרות שליחה" onClick={() => setExpanded(false)}><ChevronUp className="h-4 w-4" /></Button>}
     </div>
+    {expanded && <div className="flex items-center justify-between gap-3">
+      <Label htmlFor="delivery-settings-switch" className="text-sm">{enabled ? 'שליחה מדורגת פעילה' : 'שליחה מדורגת כבויה'}</Label>
+      <Switch id="delivery-settings-switch" checked={enabled} disabled={locked} onCheckedChange={() => setConfirming(true)} aria-label="שליחה מדורגת" />
+    </div>}
+    <AlertDialog open={confirming} onOpenChange={setConfirming}>
+      <AlertDialogContent dir="rtl">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{enabled ? 'לכבות את השליחה המדורגת?' : 'להפעיל שליחה מדורגת?'}</AlertDialogTitle>
+          <AlertDialogDescription>{enabled ? 'ההודעות יישלחו מיד לכל הנמענים, בלי מגבלה יומית, חלון שעות או השהייה בין הודעות.' : 'ההודעות יישלחו בהדרגה לפי המגבלה היומית, חלון השעות וההשהייה בין הודעות שהגדרת.'}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="flex-row justify-between gap-2">
+          <AlertDialogCancel className="mt-0">ביטול</AlertDialogCancel>
+          <AlertDialogAction onClick={() => onEnabledChange(!enabled)}>אישור</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     {expanded && <>
       <div className="flex flex-wrap gap-3">
         <div className="space-y-1"><Label className="text-xs">מקסימום יומי</Label><Input disabled={locked || !enabled} type="number" min="1" value={dailyLimit} onChange={(e) => onDailyLimitChange(Number(e.target.value))} className="w-20" /></div>

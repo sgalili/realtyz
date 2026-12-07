@@ -108,6 +108,16 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     if (params.some((param, index) => param !== value.body_params[index])) onChange({ ...value, body_params: params });
   }, [property, selected, selectedKeys, value, onChange]);
 
+  const propertyCount = useQuery({
+    queryKey: ['wa-campaign-property-count', ownerId],
+    enabled: campaignOnly && !!ownerId,
+    queryFn: async () => {
+      const { count, error } = await supabase.from('listings').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ownerId!);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+
   function chooseMode(mode: 'template' | 'property' | 'active') {
     setContentMode(mode);
     onActiveConversationChange?.(mode === 'active');
@@ -147,6 +157,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       else if (draft) { chooseMode('active'); setRootMode('drafts'); onActiveBodyChange?.(draft.body); onBodyChange?.(draft.body); }
     }
   };
+  const withCount = (count?: number) => count && count > 0 ? ` (${count.toLocaleString('he-IL')})` : '';
   const approvedBuiltIns = approvedInitialTemplates(templates ?? []);
   const fieldClass = 'h-11 w-full bg-background text-[17px] font-bold';
   const menuClass = '[&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold';
@@ -162,7 +173,6 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
 
   return <div className="space-y-3">
     <Select dir="rtl" value={rootMode || undefined} onValueChange={v => {
-      if (v === 'create') { setCreatorOpen(true); return; }
       const mode = v as RootMode;
       setRootMode(mode);
       if (mode === 'property') chooseMode('property');
@@ -171,12 +181,11 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     }}>
       <SelectTrigger aria-label="מה שולחים?" className={`${fieldClass} border-border`}><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
       <SelectContent dir="rtl" className={menuClass}>
-        <SelectItem value="property">קידום נכס מהמאגר שלי</SelectItem>
+        <SelectItem value="property">קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</SelectItem>
         <SelectItem value="templates">תבנית להודעה ראשונית</SelectItem>
-        <SelectItem value="active">שליחה לנמענים בשיחה פעילה</SelectItem>
-        <SelectItem value="create" className="font-bold">+ יצירת תבנית חדשה</SelectItem>
-        <SelectItem value="drafts">טיוטות</SelectItem>
-        <SelectItem value="sent">הודעות שנשלחו</SelectItem>
+        <SelectItem value="active">הודעה לנמענים בשיחה פעילה</SelectItem>
+        <SelectItem value="drafts">טיוטות{withCount(drafts.length)}</SelectItem>
+        <SelectItem value="sent">הודעות שנשלחו{withCount(sent.length)}</SelectItem>
       </SelectContent>
     </Select>
 
@@ -193,16 +202,17 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         {approvedBuiltIns.map(({ item, approved }) => <SelectItem key={item.key} value={`${approved.name}|${approved.language}`}>{item.title}</SelectItem>)}
         {customTemplates.map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{waTemplateLabel(t.name)}</SelectItem>)}
         {approvedBuiltIns.length + customTemplates.length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין עדיין תבניות מאושרות</div>}
-        <SelectItem value="__create" className="font-bold">+ יצירת תבנית חדשה</SelectItem>
+        <SelectItem value="__create">+ יצירת תבנית חדשה</SelectItem>
       </SelectContent>
     </Select>}
 
-    {rootMode === 'drafts' && <Select dir="rtl" onValueChange={v => { if (v === '__save_draft') { void saveDraft(); return; } pickDraft(v); }}>
+    {rootMode === 'drafts' && <Select dir="rtl" onValueChange={v => { if (v === '__save_draft') { void saveDraft(); return; } if (v === '__new_draft') { chooseMode('active'); setRootMode('drafts'); onActiveBodyChange?.(''); return; } pickDraft(v); }}>
       <SelectTrigger aria-label="בחירת טיוטה" className={`${fieldClass} border-border`}><SelectValue placeholder="בחירת טיוטה" /></SelectTrigger>
       <SelectContent dir="rtl" className={menuClass}>
         {drafts.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}
         {drafts.length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין טיוטות שמורות</div>}
         {(activeBody.trim() || preview.trim()) && <SelectItem value="__save_draft">שמירת הטיוטה הנוכחית</SelectItem>}
+        <SelectItem value="__new_draft">+ יצירת טיוטה חדשה</SelectItem>
       </SelectContent>
     </Select>}
 

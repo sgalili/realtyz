@@ -135,7 +135,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
     <Tabs value={channel} onValueChange={setChannel}>
       <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 bg-background p-0">
         <TabsTrigger value="official" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col gap-2 px-2 py-3 text-sm font-bold"><span>וואטסאפ רשמי Meta</span><WhatsAppAccountIdentity workspace={workspace} official /></TabsTrigger>
-        <TabsTrigger value="personal" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col gap-2 px-2 py-3 text-sm font-bold"><span>וואטסאפ אישי</span><WhatsAppAccountIdentity workspace={workspace} phone={personalSetup.data?.phone ?? personalSetup.data?.trial?.phone} /></TabsTrigger>
+        <TabsTrigger value="personal" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col gap-2 px-2 py-3 text-sm font-bold"><span>וואטסאפ אישי</span>{personalSetup.data?.stage === 'connected' && <WhatsAppAccountIdentity workspace={workspace} phone={personalSetup.data?.phone ?? personalSetup.data?.trial?.phone} />}</TabsTrigger>
       </TabsList>
       <TabsContent value="official">{direct}</TabsContent>
       <TabsContent value="personal">
