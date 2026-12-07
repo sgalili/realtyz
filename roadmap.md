@@ -2,7 +2,7 @@
 - [x] Analyze authorized messages, chats, activities and notes with explicit-only extraction; distinguish residence facts from search preferences. Removed the older heuristic auto-fill without provenance.
 - [x] Fill only empty native fields/preference keys atomically, with per-field source evidence and pending-verification records; conflicts stay blank.
 - [x] Add client-card controls, provenance/verification UI and an orderly post-run summary of fills, sources and items to verify.
-- [x] 13 focused extraction/database tests and typecheck passed. Real mobile Udi workflow on אתי ויניב: 29 sources, budget ₪2,000,000 and search areas filled from CRM evidence, both pending verification; conflicting requirements left blank; rerun filled zero and created no duplicates; no browser/network errors. Commit pending.
+- [x] 13 focused extraction/database tests and typecheck passed. Real mobile Udi workflow on אתי ויניב: 29 sources, budget ₪2,000,000 and search areas filled from CRM evidence, both pending verification; conflicting requirements left blank; rerun filled zero and created no duplicates; no browser/network errors. Committed d53317b64.
 
 ## Four lead pages, campaigns, tasks, dates and timeline December 8
 - [x] Remove old combined lead pages/routes/menu; keep four isolated category pages with hero counts and context-only back arrows. Property inventory and lead-profile deep links remain intact.
