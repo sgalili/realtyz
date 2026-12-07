@@ -5,6 +5,7 @@ import { leadWhatsAppNumber } from '../_shared/leadWhatsApp.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
+import { scannerCredentials } from '../_shared/brokerScannerRuntime.ts';
 import { z } from 'npm:zod@3';
 import {
   fetchGreenAvatarDetailed,
@@ -55,7 +56,9 @@ const unsupported = (reason: string, results: WaAvatarDiagnostic[] = []) =>
 /** Return a precise connection state without exposing instance IDs or tokens. */
 async function authorizedCreds(admin: any, ownerId: string): Promise<{ creds: GreenCreds | null; reason: 'credentials_missing' | 'unauthorized' }> {
   let found = false;
-  const candidates = [await resolveGreenCreds(admin, ownerId), await resolveGreenCreds(admin, null)];
+  // The platform scanner line is a read-only fallback here: avatars are only looked up, never sent from it.
+  const scanner = scannerCredentials();
+  const candidates = [await resolveGreenCreds(admin, ownerId), await resolveGreenCreds(admin, null), scanner ? { instance_id: scanner.instance, token: scanner.token, owner_id: null, source: 'env' } as GreenCreds : null];
   for (const creds of candidates) {
     if (!creds) continue;
     found = true;
