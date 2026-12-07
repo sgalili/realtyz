@@ -763,6 +763,12 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                     </div>
                   </div>
   );
+  const waCostLine = (
+    <div className="flex items-center justify-between gap-2 text-sm" aria-label="סיכום עלות">
+      <span className="text-muted-foreground">{totalRecipients.toLocaleString('he-IL')} הודעות</span>
+      <span className="whitespace-nowrap font-semibold tabular-nums">עלות משוערת: {broadcastCost.hasPending && broadcastCost.totalCredits === 0 ? 'בחישוב' : formatCampaignCredits(broadcastCost.totalCredits)}</span>
+    </div>
+  );
   const estimatedCredits = broadcastCost.totalCredits;
 
   const fireConfetti = useCallback(() => {
@@ -1611,8 +1617,12 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
 
                 {!templateOnly && <div className="space-y-2">
                   <div className="relative">
-                    <Textarea className="pb-8" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} rows={6} maxLength={1000} placeholder="תוכן ההודעה" />
+                    <Textarea className="pb-12 text-[16px]" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} rows={6} maxLength={1000} placeholder="כתוב כאן את ההודעה שלך" />
                     <span className="pointer-events-none absolute bottom-2 left-3 text-xs text-muted-foreground" dir="ltr">{messageBody.length}/1000</span>
+                    {!dedicatedChannel && <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => attachInputRef.current?.click()}><Paperclip className="h-5 w-5" /></Button>
+                      <Button type="button" variant={recording ? 'destructive' : 'ghost'} size="icon" className="h-8 w-8" aria-label={recording ? 'עצירת הקלטה' : 'הקלטת הודעה קולית'} title={recording ? 'עצירת הקלטה' : 'הקלטת הודעה קולית'} onClick={recording ? stopRecording : startRecording}>{recording ? <StopCircle className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</Button>
+                    </div>}
                   </div>
 
                   {/* Attachments toolbar */}
@@ -1634,39 +1644,6 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         {personalizationTags.map((tag) => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}
                       </SelectContent>
                     </Select>
-                    {!dedicatedChannel && <><Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-xs"
-                      onClick={() => attachInputRef.current?.click()}
-                    >
-                      <Paperclip className="ml-1 h-3.5 w-3.5" />
-                      צרף קובץ
-                    </Button>
-                    {recording ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="h-8 text-xs animate-pulse"
-                        onClick={stopRecording}
-                      >
-                        <StopCircle className="ml-1 h-3.5 w-3.5" />
-                        עצור הקלטה
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs"
-                        onClick={startRecording}
-                      >
-                        <Mic className="ml-1 h-3.5 w-3.5" />
-                        הקלט הודעה קולית
-                      </Button>
-                    )}</>}
                   </div>
 
                   {/* Attachment previews */}
@@ -1831,7 +1808,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       const disabled = !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate && !waActiveConversation) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} settings={<DeliverySettings unframed defaultCollapsed enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} cost={costSummary} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} settingsEnabled={dripEnabled} settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} cost={waCostLine} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
                           </Button>}

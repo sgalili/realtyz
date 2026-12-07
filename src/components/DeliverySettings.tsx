@@ -14,6 +14,8 @@ type DeliverySettingsProps = {
   locked?: boolean;
   defaultCollapsed?: boolean;
   unframed?: boolean;
+  /** Rendered inside an external opener (the send-dock gear): no own header. */
+  headless?: boolean;
   enabled: boolean;
   onEnabledChange: (value: boolean) => void;
   dailyLimit: number;
@@ -32,16 +34,16 @@ type DeliverySettingsProps = {
   onTestSend?: () => void;
 };
 
-export function DeliverySettings({ enabled, locked = false, defaultCollapsed = false, unframed = false, onEnabledChange, dailyLimit, onDailyLimitChange, windowStart, onWindowStartChange, windowEnd, onWindowEndChange, delayMin, onDelayMinChange, delayMax, onDelayMaxChange, testPhone, onTestPhoneChange, onTestSend }: DeliverySettingsProps) {
-  const [expanded, setExpanded] = useState(!defaultCollapsed);
+export function DeliverySettings({ enabled, locked = false, defaultCollapsed = false, unframed = false, headless = false, onEnabledChange, dailyLimit, onDailyLimitChange, windowStart, onWindowStartChange, windowEnd, onWindowEndChange, delayMin, onDelayMinChange, delayMax, onDelayMaxChange, testPhone, onTestPhoneChange, onTestSend }: DeliverySettingsProps) {
+  const [expanded, setExpanded] = useState(headless || !defaultCollapsed);
   const [confirming, setConfirming] = useState(false);
   const [delayUnit, setDelayUnit] = useState<DelayUnit>('min');
   const safeDelay = Math.max(delayMin, Math.min(delayMax, 240));
   return <div className="space-y-3" dir="rtl">
-    <button type="button" className={`wa-settings-trigger flex w-full items-center justify-between gap-3 py-2 text-sm font-semibold ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`} aria-expanded={expanded} aria-label="הגדרות שליחה" onClick={() => setExpanded(open => !open)}>
+    {!headless && <button type="button" className={`wa-settings-trigger flex w-full items-center justify-between gap-3 py-2 text-sm font-semibold ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`} aria-expanded={expanded} aria-label="הגדרות שליחה" onClick={() => setExpanded(open => !open)}>
       <span className="flex items-center gap-2"><ChevronDown className={`h-4 w-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" /><span>הגדרות שליחה</span></span>
       <span className="flex items-center gap-2"><span className="sr-only">{enabled ? 'פעיל' : 'כבוי'}</span><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${enabled ? 'bg-success' : 'bg-muted-foreground/40'}`} /></span>
-    </button>
+    </button>}
     <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
       <div className="min-h-0 overflow-hidden">
         <div className="space-y-3 pt-1">

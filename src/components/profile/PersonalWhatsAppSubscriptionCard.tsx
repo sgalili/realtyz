@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Loader2, LockKeyhole, KeyRound } from 'lucide-react';
+import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink } from '@/lib/personalWhatsAppSetup.functions';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -104,7 +104,7 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh }: { pen
       </div>
       {pending ? (
         <div role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-          <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />ממתינים לאישור התשלום. חיבור המספר ייפתח מיד לאחר האישור.</p>
+          <p className="flex items-center gap-2"><Hourglass className="h-4 w-4 animate-[pulse_3s_ease-in-out_infinite]" aria-hidden="true" />ממתינים לאישור התשלום. חיבור המספר ייפתח מיד לאחר האישור.</p>
           {link && <Button asChild variant="outline" className="min-h-11 w-full"><a href={link} target="_blank" rel="noopener"><LockKeyhole className="h-4 w-4" />מעבר לתשלום מאובטח</a></Button>}
         </div>
       ) : offer.isPending ? <div className="flex justify-center py-2"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div> : !available ? (
@@ -246,7 +246,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         <div className="space-y-3 text-center">
           {result.kind === 'code' && <><p role="status" className="rounded-lg bg-social-whatsapp/10 p-2 text-sm">הבקשה התקבלה. החיבור צפוי להיות מאושר תוך 2–3 דקות מהזנת הקוד בטלפון, ותקבל/י הודעת וואטסאפ עם תחילת 72 שעות הניסיון.</p><p className="text-sm">בוואטסאפ בטלפון: הגדרות ← מכשירים מקושרים ← קישור מכשיר ← קישור באמצעות מספר טלפון, והזינו את הקוד:</p><p dir="ltr" className="text-2xl font-bold tracking-normal">{result.value}</p></>}
 
-          <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />מתחברים ברקע…</p>
+          <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Hourglass className="h-4 w-4 animate-[pulse_3s_ease-in-out_infinite]" aria-hidden="true" />מתחברים ברקע…</p>
 
         </div>
       )}

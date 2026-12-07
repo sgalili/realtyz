@@ -7,6 +7,8 @@ const responseSchema = z.object({
     voice_id: z.string().min(1).max(100),
     name: z.string().min(1).max(120),
     preview_url: z.string().nullable().optional(),
+    category: z.string().nullable().optional(),
+    labels: z.record(z.string(), z.string().nullable()).nullable().optional(),
   })),
 });
 
@@ -22,7 +24,7 @@ export const listElevenLabsAccountVoices = createServerFn({ method: 'POST' }).mi
     const response = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(12000) });
     if (!response.ok) throw new Error('טעינת ספריית הקול נכשלה');
     const parsed = responseSchema.parse(await response.json());
-    return parsed.voices.map(row => ({ id: row.voice_id, name: row.name.trim(), previewUrl: row.preview_url ?? null }));
+    return parsed.voices.map(row => ({ id: row.voice_id, name: row.name.trim(), previewUrl: row.preview_url ?? null, gender: row.labels?.['gender'] === 'female' ? 'female' as const : row.labels?.['gender'] === 'male' ? 'male' as const : null, premade: row.category === 'premade' }));
   });
 
 /** Delete only the caller's own recording clone, then allow its single replacement. */

@@ -244,15 +244,19 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker value={property ?? null} onChange={onPropertyChange} />}
     {contentMode === 'active' && <div className="space-y-2">
       {rootMode === 'active' && <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} />}
-      <Textarea dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder={rootMode === 'rita_chat' ? 'כתבו את הודעת הפתיחה של ריטה' : draftComposer ? 'כתבו את תוכן הטיוטה' : 'כתבו הודעה חופשית'} maxLength={account === 'personal' ? 4000 : 1000} />
-      <div className="flex flex-wrap items-center gap-2">
-        <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
-        <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="צירוף קבצים מכל סוג" title="צירוף קבצים מכל סוג" onClick={() => activeFilesRef.current?.click()}><Paperclip className="h-5 w-5" /></Button>
-        <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="צירוף הודעה קולית" title="צירוף הודעה קולית" aria-pressed={voiceOpen} onClick={() => setVoiceOpen(open => !open)}><Mic className="h-5 w-5" /></Button>
-        {draftComposer && <Button type="button" variant="outline" className="h-10 gap-2" disabled={!activeBody.trim()} onClick={() => void saveDraft()}><Save className="h-4 w-4" />שמירת טיוטה</Button>}
-        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.length ? activeFiles.map(file => file.name).join(', ') : 'קבצים מכל סוג'}</span>
-        {activeFiles.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="הסרת הקבצים" onClick={() => setActiveFiles([])}><X className="h-4 w-4" /></Button>}
+      <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
+      <div className="relative">
+        <Textarea dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתוב כאן את ההודעה שלך" aria-label="תוכן ההודעה" className="pb-12 text-[16px]" maxLength={account === 'personal' ? 4000 : 1000} />
+        <div className="absolute bottom-2 right-2 flex items-center gap-1">
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => activeFilesRef.current?.click()}><Paperclip className="h-5 w-5" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף הודעה קולית" title="צירוף הודעה קולית" aria-pressed={voiceOpen} onClick={() => setVoiceOpen(open => !open)}><Mic className="h-5 w-5" /></Button>
+        </div>
       </div>
+      {(draftComposer || activeFiles.length > 0) && <div className="flex flex-wrap items-center gap-2">
+        {draftComposer && <Button type="button" variant="outline" className="h-10 gap-2" disabled={!activeBody.trim()} onClick={() => void saveDraft()}><Save className="h-4 w-4" />שמירת טיוטה</Button>}
+        {activeFiles.length > 0 && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.map(file => file.name).join(', ')}</span>}
+        {activeFiles.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="הסרת הקבצים" onClick={() => setActiveFiles([])}><X className="h-4 w-4" /></Button>}
+      </div>}
       {voiceOpen && <CompactIvrStrip onAudio={file => { setActiveFiles(rows => [...rows, file].slice(0, 10)); }} />}
       {showApprovedFallback && <div className="space-y-2 pt-1">
         <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {

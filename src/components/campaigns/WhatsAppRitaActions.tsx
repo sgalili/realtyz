@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Textarea } from '@/components/ui/textarea';
 import { RITA_ACTION_EVENT, type RitaActionKey } from '@/lib/whatsappRitaActionEvents';
-import { PhoneCall, MessageCircle, AudioLines, X, ArrowRight } from 'lucide-react';
+import { PhoneCall, MessageCircle, AudioLines, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -22,7 +22,7 @@ const features = [
 ] as const;
 type Feature = typeof features[number];
 
-export function WhatsAppRitaActions({ value, onChange, sendAction, settings, cost }: { value: WhatsAppActions; onChange: (value: WhatsAppActions) => void; sendAction: ReactNode; settings?: ReactNode; cost?: ReactNode }) {
+export function WhatsAppRitaActions({ value, onChange, sendAction, settings, settingsEnabled, cost }: { value: WhatsAppActions; onChange: (value: WhatsAppActions) => void; sendAction: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; cost?: ReactNode }) {
   const [pending, setPending] = useState<Feature | null>(null);
   const [expanded, setExpanded] = useState<Feature['key'] | null>(null);
   const [consent, setConsent] = useState(false);
@@ -47,14 +47,11 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, cos
   });
   const rate = pending ? whatsappActionPrice(pending.key, prices) : null;
   return <>
-    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip /><Textarea dir="rtl" rows={2} value={ivrText} onChange={event => setIvrText(event.target.value)} placeholder="הודעת טקסט קצרה שתצורף להקלטה (לא חובה)" maxLength={500} /></div> : expanded && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
-      <div className="flex items-center justify-between gap-2">{(() => { const feature = features.find(item => item.key === expanded); if (!feature) return null; const Icon = feature.icon; return <h3 className="inline-flex min-w-0 items-center gap-2 font-semibold"><Icon className="h-5 w-5 shrink-0 text-success" aria-hidden="true" /><span className="truncate">{feature.label}</span></h3>; })()}<Button variant="ghost" size="icon" aria-label="סגירת אפשרויות ריטה" onClick={() => setExpanded(null)}><X className="h-4 w-4" /></Button></div>
+    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip /><Textarea dir="rtl" rows={2} className="text-[16px]" value={ivrText} onChange={event => setIvrText(event.target.value)} placeholder="הודעת טקסט קצרה שתצורף להקלטה (לא חובה)" maxLength={500} /></div> : expanded === 'call' && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
+      <div className="flex items-center justify-between gap-2">{(() => { const feature = features.find(item => item.key === expanded); if (!feature) return null; const Icon = feature.icon; return <h3 className="inline-flex min-w-0 items-center gap-2 font-semibold"><Icon className="h-5 w-5 shrink-0 text-success" aria-hidden="true" /><span className="truncate">{feature.label}</span></h3>; })()}</div>
       {expanded === 'call' && <><p className="text-sm text-muted-foreground">שיחות לנמעני הקמפיין ממתינות להסכמה נפרדת לאחר ההקלטה. ההגדרות ושיחת הבדיקה למספר המאומת שלך זמינות כאן; שליחת WhatsApp אינה מפעילה חיוג.</p><VoiceAgentPanel /></>}
-      {expanded === 'chat' && <p role="status" className="text-sm text-muted-foreground">כתבו את הודעת הפתיחה בשדה ההודעה. לנמענים ללא חלון שיחה פעיל של 24 שעות, בחרו גם תבנית Meta מאושרת שתישלח במקומה.</p>}
     </div>}
-    {settings}
-    {cost}
-    <WhatsAppSendDock>{sendAction}</WhatsAppSendDock>
+    <WhatsAppSendDock settings={settings} settingsEnabled={settingsEnabled} summary={cost}>{sendAction}</WhatsAppSendDock>
     <Dialog open={!!pending} onOpenChange={open => { if (!open) { setPending(null); setLegal(null); } }}><DialogContent dir="rtl" className={legal ? 'max-h-[85dvh] max-w-2xl overflow-y-auto' : 'max-w-md'}>
       {legal ? <>
         <div className="sticky top-0 z-10 -mx-6 -mt-6 flex items-center bg-background px-3 py-2"><Button type="button" variant="ghost" className="gap-1 text-[17px]" onClick={() => setLegal(null)}><ArrowRight className="h-4 w-4" />חזרה</Button></div>

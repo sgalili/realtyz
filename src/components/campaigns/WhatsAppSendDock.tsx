@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Settings } from 'lucide-react';
 
-/** Keep channel actions and Send on opposite sides of the live composer bounds. */
-export function WhatsAppSendDock({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+/** Fixed composer footer: optional settings panel, one summary line, then Send opposite the settings gear. */
+export function WhatsAppSendDock({ children, summary, settings, settingsEnabled }: { children: ReactNode; summary?: ReactNode; settings?: ReactNode; settingsEnabled?: boolean }) {
   const anchor = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState<{ left: number; width: number } | null>(null);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     const element = anchor.current;
     if (!element) return;
@@ -19,5 +21,15 @@ export function WhatsAppSendDock({ children, actions }: { children: ReactNode; a
     document.addEventListener('scroll', measure, true);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); document.removeEventListener('scroll', measure, true); };
   }, []);
-  return <div ref={anchor} aria-hidden="true">{bounds && createPortal(<div dir="rtl" className="whatsapp-campaign-glass wa-campaign-send-dock" style={bounds}><div className="flex shrink-0 items-center gap-2">{actions}</div><div className="shrink-0">{children}</div></div>, document.body)}</div>;
+  return <div ref={anchor} aria-hidden="true" className={summary ? 'h-8' : undefined}>{bounds && createPortal(<div dir="rtl" className="whatsapp-campaign-glass wa-campaign-send-dock" style={bounds}>
+    {settings && <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} aria-hidden={!open}><div className="min-h-0 overflow-hidden"><div className="max-h-[50dvh] overflow-y-auto pb-2">{settings}</div></div></div>}
+    {summary}
+    <div className="flex items-center justify-between gap-2">
+      <div className="shrink-0">{children}</div>
+      {settings && <button type="button" className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-muted" aria-label={`הגדרות שליחה (${settingsEnabled ? 'פעיל' : 'כבוי'})`} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        <Settings className="h-5 w-5" />
+        <span aria-hidden className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-background ${settingsEnabled ? 'bg-success' : 'bg-muted-foreground/50'}`} />
+      </button>}
+    </div>
+  </div>, document.body)}</div>;
 }

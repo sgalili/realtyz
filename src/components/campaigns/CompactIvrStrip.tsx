@@ -1,39 +1,55 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Loader2, Mic, Pause, Play, Plus, Square, Trash2, Upload } from 'lucide-react';
+import * as SelectPrimitive from '@radix-ui/react-select';
+import { Check, Loader2, Mic, Pause, Play, Plus, Square, Trash2, Upload, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AddVoiceDialog } from '@/components/voice/AddVoiceDialog';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { IVR_DEFAULT_VOICES } from '../../../supabase/functions/_shared/ivrVoices';
+import { IVR_DEFAULT_VOICES, RITA_DEFAULT_VOICE_ID } from '../../../supabase/functions/_shared/ivrVoices';
 import { deleteOwnVoiceClone, listElevenLabsAccountVoices } from '@/lib/elevenLabsVoices.functions';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { canCreatePersonalVoiceClone, PERSONAL_VOICE_CLONE_SECONDS } from '@/lib/voiceClonePolicy';
+import { curateVoices } from '@/lib/curatedVoices';
+import ritaAvatar from '@/assets/rita-avatar.jpg';
 
 type VoiceRow = { id: string; name: string; voice_id: string; source: string | null };
-const voicePriority = (name: string) => /^קרין$|^karin$/i.test(name.trim()) ? 0 : /^קרינית$|^karinit$/i.test(name.trim()) ? 1 : 2;
+type Generated = { id: string; label: string; url: string; file: File };
 const SAMPLE_TEXT = 'שלום, כאן ריטה מ-TORAFF. אשמח לספר לכם בקצרה על נכס שמתאים לכם.';
+const DEFAULT_GENDER = Object.fromEntries(IVR_DEFAULT_VOICES.map(row => [row.voice_id, row.gender]));
 
-/** Compact preparation only: no agent, webhook or campaign dispatch configuration. */
+async function synthesize(text: string, voiceId: string): Promise<Blob> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('נדרשת התחברות');
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ivr-broadcast`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'tts', text, voice_id: voiceId, generate_only: true, preview_only: true }) });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) throw new Error('preview_failed');
+  return response.blob();
+}
+
+/** Recorded-message tools: one voice menu (Rita, personal clone, self-recording, upload, curated and workspace voices), text-to-recording and a saved list. */
 export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } = {}) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const readAccountVoices = useServerFn(listElevenLabsAccountVoices);
   const deleteClone = useServerFn(deleteOwnVoiceClone);
   const [voice, setVoice] = useState<string>('');
+  const [mode, setMode] = useState<'voice' | 'record'>('voice');
+  const [script, setScript] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [generated, setGenerated] = useState<Generated[]>([]);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [loadingPreview, setLoadingPreview] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const previewCache = useRef(new Map<string, string>());
   const previewRequest = useRef(0);
-  const [uploadName, setUploadName] = useState('');
   const [recording, setRecording] = useState(false);
-  const [recordedReady, setRecordedReady] = useState(false);
+  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [addVoiceOpen, setAddVoiceOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -41,7 +57,9 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
   const fileRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
-  const recordedUrlRef = useRef<string | null>(null);
+  const urls = useRef<string[]>([]);
+  const track = (url: string) => { urls.current.push(url); return url; };
+
   const savedVoices = useQuery({
     queryKey: ['compact-ivr-voices', workspace], enabled: !!workspace, staleTime: 60_000,
     queryFn: async () => {
@@ -62,20 +80,24 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     queryKey: ['elevenlabs-account-voices', workspace], enabled: !!workspace, staleTime: 300_000, retry: false,
     queryFn: () => readAccountVoices({ data: { workspace: workspace ?? '' } }),
   });
-  const customClone = ownClone.data ?? savedVoices.data?.find(row => row.source === 'upload') ?? null;
-  const dynamicVoices = [...(accountVoices.data ?? [])].sort((a, b) => voicePriority(a.name) - voicePriority(b.name) || a.name.localeCompare(b.name, 'he'));
-  const shownDynamic = dynamicVoices.filter(row => !IVR_DEFAULT_VOICES.some(defaultVoice => defaultVoice.voice_id === row.id));
-  const featured = shownDynamic.filter(row => voicePriority(row.name) < 2);
-  const otherDynamic = shownDynamic.filter(row => voicePriority(row.name) >= 2);
-  const cloneId = customClone?.voice_id ?? null;
-  const shownSaved = (savedVoices.data ?? []).filter(row => row.id !== customClone?.id && row.voice_id && !IVR_DEFAULT_VOICES.some(defaultVoice => defaultVoice.voice_id === row.voice_id) && !dynamicVoices.some(dynamic => dynamic.id === row.voice_id));
+  const library = accountVoices.data ?? [];
+  const customClone = ownClone.data ?? null;
+  // Workspace voices (e.g. a broker's own recorded voice) come only from this workspace's saved rows.
+  const workspaceVoices = (savedVoices.data ?? []).filter(row => row.voice_id && row.id !== customClone?.id && row.voice_id !== RITA_DEFAULT_VOICE_ID);
+  const exclude = new Set<string>([RITA_DEFAULT_VOICE_ID, ...(customClone ? [customClone.voice_id] : []), ...workspaceVoices.map(row => row.voice_id)]);
+  const defaults = IVR_DEFAULT_VOICES.filter(row => row.voice_id !== RITA_DEFAULT_VOICE_ID).map(row => ({ id: row.voice_id, name: row.label, previewUrl: library.find(item => item.id === row.voice_id)?.previewUrl ?? null, gender: DEFAULT_GENDER[row.voice_id] as 'female' | 'male' }));
+  const curated = curateVoices([...defaults, ...library.filter(row => !defaults.some(item => item.id === row.id))], exclude);
 
   useEffect(() => () => {
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
-    if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
     audioRef.current?.pause();
-    for (const url of previewCache.current.values()) URL.revokeObjectURL(url);
+    for (const url of [...urls.current, ...previewCache.current.values()]) URL.revokeObjectURL(url);
   }, []);
+  useEffect(() => {
+    if (!recording) return;
+    const timer = window.setInterval(() => setSeconds(value => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [recording]);
 
   async function preview(voiceId: string, directUrl?: string | null) {
     const request = ++previewRequest.current;
@@ -84,30 +106,42 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     setPreviewing(null); setLoadingPreview(voiceId);
     try {
       let url = directUrl || previewCache.current.get(voiceId) || null;
-      if (!url) {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error('נדרשת התחברות');
-        const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ivr-broadcast`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'tts', text: SAMPLE_TEXT, voice_id: voiceId, generate_only: true, preview_only: true }) });
-        if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) throw new Error('preview_failed');
-        url = URL.createObjectURL(await response.blob());
-        previewCache.current.set(voiceId, url);
-      }
+      if (!url) { url = URL.createObjectURL(await synthesize(SAMPLE_TEXT, voiceId)); previewCache.current.set(voiceId, url); }
       if (request !== previewRequest.current) return;
       const audio = new Audio(url);
       audioRef.current = audio;
       audio.onended = () => { if (audioRef.current === audio) setPreviewing(null); };
-      audio.onerror = () => { if (audioRef.current === audio) { setPreviewing(null); toast.error('השמעת הדוגמה נכשלה'); } };
       await audio.play();
       setPreviewing(voiceId);
     } catch { if (request === previewRequest.current) toast.error('השמעת הדוגמה נכשלה'); }
     finally { if (request === previewRequest.current) setLoadingPreview(null); }
   }
-  const option = (id: string, voiceId: string, label: string, directUrl?: string | null) => <SelectItem key={id} value={voiceId} className="pe-10 [&>span:nth-of-type(2)]:min-w-0 [&>span:nth-of-type(2)]:flex-1 [&>span:nth-of-type(2)]:overflow-hidden">
-    <span className="block truncate text-right">{label}</span>
+
+  const item = (key: string, voiceId: string, label: string, directUrl?: string | null, avatar?: string) => <SelectPrimitive.Item key={key} value={voiceId} className="relative flex w-full cursor-default select-none items-center gap-2 rounded-sm py-1.5 pe-8 ps-10 text-[17px] outline-hidden focus:bg-accent focus:text-accent-foreground">
+    <span className="absolute end-2 flex h-3.5 w-3.5 items-center justify-center"><SelectPrimitive.ItemIndicator><Check className="h-4 w-4" /></SelectPrimitive.ItemIndicator></span>
+    <SelectPrimitive.ItemText><span className="inline-flex min-w-0 items-center gap-2">{avatar && <img src={avatar} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" />}<span className="truncate">{label}</span></span></SelectPrimitive.ItemText>
     <button type="button" aria-label={`השמעת דוגמה: ${label}`} className="absolute left-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { event.preventDefault(); event.stopPropagation(); }} onClick={event => { event.preventDefault(); event.stopPropagation(); void preview(voiceId, directUrl); }}>
       {loadingPreview === voiceId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : previewing === voiceId ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
     </button>
-  </SelectItem>;
+  </SelectPrimitive.Item>;
+
+  function addRecording(file: File, label: string) {
+    const row = { id: crypto.randomUUID(), label, url: track(URL.createObjectURL(file)), file };
+    setGenerated(rows => [row, ...rows].slice(0, 20));
+    setChosen(row.id);
+    onAudio?.(file);
+  }
+
+  async function generate() {
+    if (!voice || !script.trim()) return;
+    setGenerating(true);
+    try {
+      const blob = await synthesize(script.trim(), voice);
+      addRecording(new File([blob], `rita-${Date.now()}.mp3`, { type: blob.type || 'audio/mpeg' }), script.trim().slice(0, 40));
+      toast.success('ההקלטה נוצרה ונוספה לרשימה');
+    } catch { toast.error('יצירת ההקלטה נכשלה'); }
+    finally { setGenerating(false); }
+  }
 
   async function toggleRecording() {
     if (recording) { recorderRef.current?.stop(); setRecording(false); return; }
@@ -118,17 +152,19 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
       recorder.ondataavailable = event => { if (event.data.size) chunksRef.current.push(event.data); };
       recorder.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
-        recordedUrlRef.current = URL.createObjectURL(blob);
-        stream.getTracks().forEach(track => track.stop());
-        setRecordedReady(true);
-        setPreviewUrl(recordedUrlRef.current);
-        onAudio?.(new File([blob], `recording-${Date.now()}.webm`, { type: blob.type }));
-        toast.success('ההקלטה מוכנה');
+        stream.getTracks().forEach(t => t.stop());
+        const file = new File([blob], `recording-${Date.now()}.webm`, { type: blob.type });
+        setRecordedUrl(track(URL.createObjectURL(blob)));
+        addRecording(file, `הקלטה שלי (${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })})`);
       };
       recorderRef.current = recorder;
-      recorder.start(); setSeconds(0); setRecordedReady(false); setRecording(true);
+      recorder.start(); setSeconds(0); setRecordedUrl(null); setRecording(true);
     } catch { toast.error('לא ניתן לגשת למיקרופון'); }
+  }
+
+  function exitRecordMode() {
+    if (recording) { recorderRef.current?.stop(); setRecording(false); }
+    setMode('voice'); setRecordedUrl(null);
   }
 
   async function removeClone() {
@@ -144,35 +180,56 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     finally { setDeleting(false); }
   }
 
-  useEffect(() => {
-    if (!recording) return;
-    const timer = window.setInterval(() => setSeconds(value => value + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, [recording]);
+  const ritaPreview = library.find(row => row.id === RITA_DEFAULT_VOICE_ID)?.previewUrl;
+  const chosenRow = generated.find(row => row.id === chosen);
 
-  return <>
-    <div className="flex min-w-0 flex-nowrap items-center gap-2" dir="rtl" aria-label="אפשרויות IVR">
-      <Select value={voice} onValueChange={value => { if (value === '__add_voice') { setAddVoiceOpen(true); return; } setVoice(value); }}>
-        <SelectTrigger className="h-10 min-w-0 flex-1 text-[17px] font-bold" aria-label="בחירת קול להקלטה"><SelectValue placeholder="בחירת קול להקלטה" /></SelectTrigger>
-        <SelectContent dir="rtl" align="start" collisionPadding={8} className="w-[min(24rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] [&_[data-radix-select-viewport]]:h-auto [&_[data-radix-select-viewport]]:max-h-80 [&_[data-radix-select-viewport]]:overflow-y-auto">
-          {IVR_DEFAULT_VOICES.map(row => option(row.voice_id, row.voice_id, row.label, dynamicVoices.find(dynamic => dynamic.id === row.voice_id)?.previewUrl))}
-          {customClone && cloneId && !IVR_DEFAULT_VOICES.some(row => row.voice_id === cloneId) && option(customClone.id, cloneId, `${customClone.name} · הקול שלי`, dynamicVoices.find(row => row.id === cloneId)?.previewUrl)}
-          {featured.map(row => option(row.id, row.id, row.name, row.previewUrl))}
-          {otherDynamic.filter(row => row.id !== cloneId).map(row => option(row.id, row.id, row.name, row.previewUrl))}
-          {shownSaved.filter(row => row.voice_id !== cloneId).map(row => option(row.id, row.voice_id, row.name))}
-          {canCreatePersonalVoiceClone(customClone) && <SelectItem value="__add_voice"><span className="inline-flex items-center gap-1"><Plus className="h-4 w-4" />שיבוט קול אישי בהקלטת {PERSONAL_VOICE_CLONE_SECONDS} שניות</span></SelectItem>}
-        </SelectContent>
-      </Select>
-      <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { setUploadName(file.name); setPreviewUrl(URL.createObjectURL(file)); onAudio?.(file); toast.success('קובץ האודיו מוכן'); } event.target.value = ''; }} />
-      <Button type="button" variant="outline" size="icon" className="wa-rita-action h-10 w-10 shrink-0" data-active={!!uploadName} aria-pressed={!!uploadName} aria-label="העלאת קובץ אודיו" title={uploadName || 'העלאת קובץ אודיו'} onClick={() => fileRef.current?.click()}><Upload className="h-5 w-5" /></Button>
-      <Button type="button" variant="outline" size="icon" className="wa-rita-action h-10 w-10 shrink-0" data-active={recording || recordedReady} aria-pressed={recording} aria-label={recording ? 'עצירת הקלטה' : 'הקלטת אודיו'} title={recording ? `מקליט ${seconds} שניות` : 'הקלטת אודיו'} onClick={() => void toggleRecording()}>{recording ? <Square className="h-4 w-4" /> : <Mic className="h-5 w-5" />}</Button>
-    </div>
-    {customClone && <div className="flex justify-start"><Button type="button" variant="ghost" size="sm" className="h-8 gap-2 text-xs text-muted-foreground" onClick={() => setDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" />מחיקת השיבוט הקיים לפני יצירת חדש</Button></div>}
-    {previewUrl && <audio controls src={previewUrl} className="h-10 w-full" aria-label="האזנה להקלטה לפני שליחה" />}
-    {accountVoices.isError && <p className="text-xs text-muted-foreground">ספריית החשבון אינה זמינה כרגע; הקולות השמורים עדיין ניתנים לבחירה.</p>}
+  return <div className="space-y-2" dir="rtl">
+    <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { addRecording(file, file.name); toast.success('קובץ האודיו נוסף'); } event.target.value = ''; }} />
+    {mode === 'record' ? <div className="flex min-w-0 items-center gap-2" aria-label="הקלטה שלי">
+      <Button type="button" size="icon" className="h-10 w-10 shrink-0 bg-success text-success-foreground hover:bg-success/90" aria-label="סגירת מצב הקלטה" title="סגירת מצב הקלטה" onClick={exitRecordMode}><Mic className="h-5 w-5" /></Button>
+      <Button type="button" variant="outline" className="h-10 shrink-0 gap-2" aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? <><Square className="h-4 w-4 text-destructive" />עצירה · {seconds} שנ׳</> : <><span className="h-3 w-3 rounded-full bg-destructive" aria-hidden />התחלת הקלטה</>}</Button>
+      {recordedUrl && !recording && <audio controls src={recordedUrl} className="h-10 min-w-0 flex-1" aria-label="האזנה להקלטה" />}
+    </div> : <Select value={voice} onValueChange={value => {
+      if (value === '__add_voice') { setAddVoiceOpen(true); return; }
+      if (value === '__record') { setMode('record'); return; }
+      if (value === '__upload') { fileRef.current?.click(); return; }
+      setVoice(value);
+    }}>
+      <SelectTrigger className="h-11 w-full min-w-0 text-[17px] font-bold" aria-label="בחירת קול להקלטה"><SelectValue placeholder="בחירת קול להקלטה" /></SelectTrigger>
+      <SelectContent dir="rtl" align="start" collisionPadding={8} className="w-[min(24rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] [&_[data-radix-select-viewport]]:h-auto [&_[data-radix-select-viewport]]:max-h-80 [&_[data-radix-select-viewport]]:overflow-y-auto">
+        {item('rita', RITA_DEFAULT_VOICE_ID, 'ריטה', ritaPreview, ritaAvatar)}
+        {customClone ? item(customClone.id, customClone.voice_id, `${customClone.name} · הקול שלי`, library.find(row => row.id === customClone.voice_id)?.previewUrl)
+          : canCreatePersonalVoiceClone(customClone) && <SelectItem value="__add_voice" className="text-[17px]"><span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" />שיבוט קול אישי</span></SelectItem>}
+        <SelectItem value="__record" className="text-[17px]"><span className="inline-flex items-center gap-2"><Mic className="h-4 w-4" />הקלטה שלי</span></SelectItem>
+        <SelectItem value="__upload" className="text-[17px]"><span className="inline-flex items-center gap-2"><Upload className="h-4 w-4" />העלאת הקלטה מקובץ</span></SelectItem>
+        {(curated.length > 0 || workspaceVoices.length > 0) && <SelectSeparator />}
+        {curated.map(row => item(row.id, row.id, row.label, row.previewUrl))}
+        {workspaceVoices.map(row => item(row.id, row.voice_id, row.name, library.find(lib => lib.id === row.voice_id)?.previewUrl))}
+      </SelectContent>
+    </Select>}
+
+    {mode === 'voice' && voice && <div className="relative">
+      <Textarea dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder="כתוב כאן את הטקסט להקלטה" maxLength={1000} className="pb-12 text-[16px]" aria-label="טקסט להקלטה" />
+      <Button type="button" size="sm" className="absolute bottom-2 right-2 h-8 gap-1" disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}יצירת הקלטה</Button>
+    </div>}
+
+    {generated.length > 0 && <ul className="space-y-1" aria-label="הקלטות שנוצרו">
+      {generated.map(row => <li key={row.id} className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1 ${chosen === row.id ? 'bg-success/10' : ''}`}>
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { setChosen(row.id); onAudio?.(row.file); }}>
+          <span className={`h-3 w-3 shrink-0 rounded-full border ${chosen === row.id ? 'border-success bg-success' : 'border-muted-foreground/50'}`} aria-hidden />
+          <span className="truncate">{row.label}</span>
+        </button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`השמעה: ${row.label}`} onClick={() => { audioRef.current?.pause(); const audio = new Audio(row.url); audioRef.current = audio; void audio.play(); }}><Play className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={`מחיקה: ${row.label}`} onClick={() => { setGenerated(rows => rows.filter(item => item.id !== row.id)); if (chosen === row.id) setChosen(null); }}><Trash2 className="h-4 w-4" /></Button>
+      </li>)}
+    </ul>}
+    {chosenRow && <audio controls src={chosenRow.url} className="h-10 w-full" aria-label="האזנה להקלטה שנבחרה לפני שליחה" />}
+
+    {customClone && mode === 'voice' && <div className="flex justify-start"><Button type="button" variant="ghost" size="sm" className="h-8 gap-2 text-xs text-muted-foreground" onClick={() => setDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" />מחיקת השיבוט הקיים לפני יצירת חדש</Button></div>}
+    {accountVoices.isError && <p className="text-xs text-muted-foreground">ספריית הקולות אינה זמינה כרגע; ריטה והקולות השמורים עדיין ניתנים לבחירה.</p>}
     <AddVoiceDialog open={addVoiceOpen} onClose={() => setAddVoiceOpen(false)} onAdded={row => { setVoice(row.voice_id); setAddVoiceOpen(false); void ownClone.refetch(); void savedVoices.refetch(); void accountVoices.refetch(); }} cloneOnly recordingLimitSeconds={PERSONAL_VOICE_CLONE_SECONDS} />
     <AlertDialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open); }}>
-      <AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>למחוק את שיבוט הקול הקיים?</AlertDialogTitle><AlertDialogDescription>הקול יימחק מ-ElevenLabs ומהחשבון. רק לאחר המחיקה יהיה אפשר ליצור שיבוט חדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between gap-2"><AlertDialogCancel className="mt-0">ביטול</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={event => { event.preventDefault(); void removeClone(); }}>{deleting ? 'מוחק…' : 'מחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+      <AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>למחוק את שיבוט הקול הקיים?</AlertDialogTitle><AlertDialogDescription>הקול יימחק מהחשבון. רק לאחר המחיקה יהיה אפשר ליצור שיבוט חדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between gap-2"><AlertDialogCancel className="mt-0">ביטול</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={event => { event.preventDefault(); void removeClone(); }}>{deleting ? 'מוחק…' : 'מחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
     </AlertDialog>
-  </>;
+  </div>;
 }
