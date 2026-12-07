@@ -1,0 +1,13 @@
+import { expect, it } from 'vitest';
+import { canShowWaContentEditor } from './waComposerVisibility';
+it('hides content when no active conversation recipients exist', () => {
+  expect(canShowWaContentEditor('active', false, false)).toBe(false);
+  expect(canShowWaContentEditor('active', true, false)).toBe(true);
+});
+it('requires an inventory property before showing its editable message', () => {
+  expect(canShowWaContentEditor('property', false, false)).toBe(false);
+  expect(canShowWaContentEditor('property', false, true)).toBe(true);
+});
+it('never adds a message editor beside the recorded voice script', () => {
+  expect(canShowWaContentEditor('recorded', true, true)).toBe(false);
+});

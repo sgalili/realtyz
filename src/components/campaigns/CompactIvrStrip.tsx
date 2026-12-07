@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import * as SelectPrimitive from '@radix-ui/react-select';
-import { ArrowRight, Check, Loader2, Mic, Pause, Play, Plus, Square, Tags, Trash2, Upload, Wand2 } from 'lucide-react';
+import { Check, Loader2, Mic, Pause, Play, Plus, Square, Tags, Trash2, Upload, Wand2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { audibleAudio, unmuteAudioElement } from '@/lib/audiblePlayback';
+import { audibleAudio } from '@/lib/audiblePlayback';
 import { personalizationTagsFor } from '@/lib/waTemplateCatalog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,19 +22,24 @@ import { loadSavedRecordings, saveRecording, deleteSavedRecording } from '@/lib/
 import ritaAvatar from '@/assets/rita-avatar.jpg';
 
 type VoiceRow = { id: string; name: string; voice_id: string; source: string | null };
-type Generated = { id: string; label: string; url: string; file: File };
-const SAMPLE_TEXT = 'שלום, כאן ריטה מ-TORAFF. אשמח לספר לכם בקצרה על נכס שמתאים לכם.';
+type Generated = { id: string; label: string; url: string; file: File; createdAt?: number; durationSeconds?: number };
+const SAMPLE_TEXT = 'שלום, רציתי לעדכן שמצאתי דירה שיכולה להתאים לך. אשמח לתאם ביקור בנכס ולענות על כל שאלה. מתי נוח לך לדבר?';
 
-async function synthesize(text: string, voiceId: string): Promise<Blob> {
+async function synthesize(text: string, voiceId: string, sample = false): Promise<Blob> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('נדרשת התחברות');
-  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ivr-broadcast`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'tts', text, voice_id: voiceId, generate_only: true, preview_only: true }) });
-  if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) throw new Error('preview_failed');
-  return response.blob();
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ivr-broadcast`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'tts', text, voice_id: voiceId, generate_only: true, preview_only: sample }) });
+  if (!response.ok) throw new Error('audio_failed');
+  if (response.headers.get('content-type')?.startsWith('audio/')) return response.blob();
+  const data = await response.json() as { audio_url?: string };
+  if (!data.audio_url) throw new Error('audio_missing');
+  const audio = await fetch(data.audio_url);
+  if (!audio.ok) throw new Error('audio_download_failed');
+  return audio.blob();
 }
 
 /** Recorded-message tools: one voice menu (Rita, personal clone, self-recording, upload, curated and workspace voices), text-to-recording and a saved list. */
-export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } = {}) {
+export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, validationAttempt = 0 }: { onAudio?: (file: File) => void; hideScript?: boolean; scriptValue?: string; validationAttempt?: number } = {}) {
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const readAccountVoices = useServerFn(listElevenLabsAccountVoices);
@@ -54,6 +59,8 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
   const [latest, setLatest] = useState<string | null>(null);
   const scriptRef = useRef<HTMLTextAreaElement>(null);
   const [seconds, setSeconds] = useState(0);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [playback, setPlayback] = useState({ elapsed: 0, total: 0 });
   const [addVoiceOpen, setAddVoiceOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -72,9 +79,9 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     },
   });
   const ownClone = useQuery({
-    queryKey: ['own-upload-voice-clone', user?.id], enabled: !!user, staleTime: 30_000,
+    queryKey: ['own-upload-voice-clone', user?.id, workspace], enabled: !!user, staleTime: 30_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from('cloned_voices').select('id,name,voice_id,source').eq('user_id', user!.id).eq('source', 'upload').limit(1);
+      const { data, error } = await supabase.from('cloned_voices').select('id,name,voice_id,source').eq('user_id', user?.id ?? '').eq('source', 'upload').eq('workspace_owner_id', workspace ?? '').limit(1);
       if (error) throw error;
       return (data?.[0] as VoiceRow | undefined) ?? null;
     },
@@ -103,14 +110,14 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     return () => window.clearInterval(timer);
   }, [recording]);
 
-  async function preview(voiceId: string, directUrl?: string | null) {
+  async function preview(voiceId: string, _directUrl?: string | null) {
     const request = ++previewRequest.current;
     audioRef.current?.pause();
     if (previewing === voiceId) { setPreviewing(null); return; }
-    setPreviewing(null); setLoadingPreview(voiceId);
+    setPlaying(null); setPreviewing(null); setLoadingPreview(voiceId);
     try {
-      let url = directUrl || previewCache.current.get(voiceId) || null;
-      if (!url) { url = URL.createObjectURL(await synthesize(SAMPLE_TEXT, voiceId)); previewCache.current.set(voiceId, url); }
+      let url = previewCache.current.get(voiceId) || null;
+      if (!url) { url = URL.createObjectURL(await synthesize(SAMPLE_TEXT, voiceId, true)); previewCache.current.set(voiceId, url); }
       if (request !== previewRequest.current) return;
       const audio = audibleAudio(url);
       audioRef.current = audio;
@@ -131,16 +138,17 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
 
   const storeKey = user?.id && workspace ? `${user.id}:${workspace}` : null;
   useEffect(() => {
+    setGenerated([]); setChosen(null); setPlaying(null); audioRef.current?.pause();
     if (!storeKey) return;
     let live = true;
     void loadSavedRecordings(storeKey).then(rows => { if (live) setGenerated(rows.map(row => ({ ...row, url: track(URL.createObjectURL(row.file)) }))); }).catch(() => undefined);
     return () => { live = false; };
   }, [storeKey]);
 
-  function addRecording(file: File, label: string) {
-    const row = { id: crypto.randomUUID(), label, url: track(URL.createObjectURL(file)), file };
+  function addRecording(file: File, label: string, durationSeconds?: number) {
+    const row = { id: crypto.randomUUID(), label, createdAt: Date.now(), ...(durationSeconds === undefined ? {} : { durationSeconds }), url: track(URL.createObjectURL(file)), file };
     setGenerated(rows => [row, ...rows].slice(0, 20));
-    if (storeKey) void saveRecording(storeKey, { id: row.id, label, file }).catch(() => toast.error('שמירת ההקלטה ברשימה נכשלה'));
+    if (storeKey) void saveRecording(storeKey, { id: row.id, label, file, createdAt: row.createdAt, ...(durationSeconds === undefined ? {} : { durationSeconds }) }).catch(() => toast.error('שמירת ההקלטה ברשימה נכשלה'));
     setChosen(row.id); setLatest(row.id);
     onAudio?.(file);
   }
@@ -152,12 +160,13 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(start + tag.length, start + tag.length); });
   }
 
+  const spokenScript = scriptValue ?? script;
   async function generate() {
-    if (!voice || !script.trim()) return;
+    if (!voice || !spokenScript.trim()) return;
     setGenerating(true);
     try {
-      const blob = await synthesize(script.trim(), voice);
-      addRecording(new File([blob], `rita-${Date.now()}.mp3`, { type: blob.type || 'audio/mpeg' }), script.trim().slice(0, 40));
+      const blob = await synthesize(spokenScript.trim(), voice);
+      addRecording(new File([blob], `rita-${Date.now()}.mp3`, { type: blob.type || 'audio/mpeg' }), spokenScript.trim().slice(0, 40));
       toast.success('ההקלטה נוצרה ונוספה לרשימה');
     } catch { toast.error('יצירת ההקלטה נכשלה'); }
     finally { setGenerating(false); }
@@ -168,13 +177,14 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
+      const startedAt = performance.now();
       chunksRef.current = [];
       recorder.ondataavailable = event => { if (event.data.size) chunksRef.current.push(event.data); };
       recorder.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         stream.getTracks().forEach(t => t.stop());
         const file = new File([blob], `recording-${Date.now()}.webm`, { type: blob.type });
-        addRecording(file, `הקלטה שלי (${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })})`);
+        addRecording(file, 'הקלטה שלי', Math.floor((performance.now() - startedAt) / 1000));
       };
       recorderRef.current = recorder;
       recorder.start(); setSeconds(0); setRecording(true);
@@ -199,20 +209,34 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     finally { setDeleting(false); }
   }
 
+  function playRecording(row: Generated) {
+    audioRef.current?.pause(); setPreviewing(null); ++previewRequest.current; setLoadingPreview(null);
+    if (playing === row.id) { setPlaying(null); return; }
+    const audio = audibleAudio(row.url);
+    audioRef.current = audio;
+    setPlayback({ elapsed: 0, total: 0 });
+    const update = () => { if (audioRef.current === audio) setPlayback({ elapsed: Math.floor(audio.currentTime), total: Number.isFinite(audio.duration) ? Math.floor(audio.duration) : row.durationSeconds ?? 0 }); };
+    audio.onloadedmetadata = update; audio.ontimeupdate = update;
+    audio.onended = () => { if (audioRef.current === audio) setPlaying(null); };
+    setPlaying(row.id);
+    void audio.play().catch(() => { setPlaying(null); toast.error('ההשמעה נכשלה'); });
+  }
+  const voiceName = voice === RITA_DEFAULT_VOICE_ID ? 'ריטה' : curated.find(row => row.id === voice)?.label ?? workspaceVoices.find(row => row.voice_id === voice)?.name ?? customClone?.name ?? 'הקול שבחרת';
   const ritaPreview = library.find(row => row.id === RITA_DEFAULT_VOICE_ID)?.previewUrl;
 
   return <div className="space-y-2" dir="rtl">
     <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { addRecording(file, file.name); toast.success('קובץ האודיו נוסף'); } event.target.value = ''; }} />
-    {mode === 'record' ? <div className="flex flex-col items-center gap-2 pt-4" aria-label="הקלטה שלי">
+    {mode === 'record' && <div className="flex flex-col items-center gap-2 pt-4" aria-label="הקלטה שלי">
       <Button type="button" variant="outline" className="h-11 gap-2 px-6" aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? <><Square className="h-4 w-4 text-destructive" />עצירה · {seconds} שנ׳</> : <><span className="h-3 w-3 rounded-full bg-destructive" aria-hidden />התחלת הקלטה</>}</Button>
-      <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 text-xs text-muted-foreground" onClick={exitRecordMode}><ArrowRight className="h-3.5 w-3.5" />חזרה לבחירת קול</Button>
-    </div> : <Select value={voice} onValueChange={value => {
+      <Button type="button" variant="ghost" size="icon" aria-label="בחירת קול אחר" onClick={exitRecordMode}><Mic className="h-5 w-5 text-success" /></Button>
+    </div>}
+    <Select value={voice} onValueChange={value => {
       if (value === '__add_voice') { setAddVoiceOpen(true); return; }
       if (value === '__record') { setMode('record'); return; }
       if (value === '__upload') { fileRef.current?.click(); return; }
-      setVoice(value);
+      exitRecordMode(); setVoice(value);
     }}>
-      <SelectTrigger className="h-11 w-full min-w-0 text-[17px] font-bold" aria-label="בחירת קול להקלטה"><SelectValue placeholder="בחירת קול להקלטה" /></SelectTrigger>
+      <SelectTrigger className={`h-11 w-full min-w-0 text-[17px] font-bold ${validationAttempt && !voice && !generated.length ? 'border-destructive/50' : ''}`} aria-label="בחירת קול להקלטה"><SelectValue placeholder="בחירת קול להקלטה" /></SelectTrigger>
       <SelectContent dir="rtl" align="start" collisionPadding={8} className="w-[min(24rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] [&_[data-radix-select-viewport]]:h-auto [&_[data-radix-select-viewport]]:max-h-80 [&_[data-radix-select-viewport]]:overflow-y-auto">
         {item('rita', RITA_DEFAULT_VOICE_ID, 'ריטה', ritaPreview, ritaAvatar)}
         {customClone ? item(customClone.id, customClone.voice_id, `${customClone.name} · הקול שלי`, library.find(row => row.id === customClone.voice_id)?.previewUrl)
@@ -223,24 +247,25 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
         {curated.map(row => item(row.id, row.id, row.label, row.previewUrl))}
         {workspaceVoices.map(row => item(row.id, row.voice_id, row.name, library.find(lib => lib.id === row.voice_id)?.previewUrl))}
       </SelectContent>
-    </Select>}
+    </Select>
 
-    {mode === 'voice' && voice && <div className="relative">
-      <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder="כתבו כאן את הטקסט שהקול שבחרתם יקריא לנמען. למשל: שלום {שם}, כאן ריטה מ-TORAFF, יש לי נכס שמתאים לך." maxLength={1000} className="pb-12 text-[16px]" aria-label="טקסט להקלטה" />
+    {!hideScript && mode === 'voice' && voice && <div className="relative">
+      <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הקלד כאן טקסט לדיבור בקול של ${voiceName}… למשל: שלום, מצאתי נכס שיכול להתאים לך. מתי נוח לך להגיע לביקור?`} maxLength={1000} className="pb-12 text-[16px]" aria-label="טקסט להקלטה" />
       <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="absolute bottom-2 right-2 h-8 w-8" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></Button></PopoverTrigger>
         <PopoverContent dir="rtl" align="start" className="w-48 p-1">{personalizationTagsFor('broker').map(tag => <button key={tag} type="button" className="block w-full rounded-sm px-2 py-1.5 text-right text-sm hover:bg-muted" onClick={() => insertTag(tag)}>{tag}</button>)}</PopoverContent></Popover>
       <Button type="button" size="sm" className="absolute bottom-2 left-2 h-8 gap-1" disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}יצירת הקלטה</Button>
     </div>}
 
+    {hideScript && voice && mode === 'voice' && <Button type="button" size="sm" disabled={generating || !spokenScript.trim()} onClick={() => void generate()}><Wand2 className="h-4 w-4" />יצירת הקלטה</Button>}
     {generated.length > 0 && <ul className="space-y-1" aria-label="הקלטות שנוצרו">
       {generated.map((row, index) => <li key={row.id} className={`rounded-md border px-2 py-1 ${index === 0 && row.id === latest ? 'border-primary bg-primary/5' : chosen === row.id ? 'border-success/40 bg-success/10' : 'border-transparent'}`}><div className="flex min-w-0 items-center gap-2">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { setChosen(row.id); onAudio?.(row.file); }}>
           <span className={`h-3 w-3 shrink-0 rounded-full border ${chosen === row.id ? 'border-success bg-success' : 'border-muted-foreground/50'}`} aria-hidden />
-          <span className="truncate">{row.label}</span>
+          <span className="min-w-0 truncate">{row.label}</span>{row.createdAt && <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={new Date(row.createdAt).toISOString()}>{new Date(row.createdAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>}
         </button>
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`השמעה: ${row.label}`} onClick={() => { audioRef.current?.pause(); const audio = audibleAudio(row.url); audioRef.current = audio; void audio.play().catch(() => toast.error('ההשמעה נכשלה')); }}><Play className="h-4 w-4" /></Button>
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={`מחיקה: ${row.label}`} onClick={() => { setGenerated(rows => rows.filter(item => item.id !== row.id)); if (storeKey) void deleteSavedRecording(storeKey, row.id); if (chosen === row.id) setChosen(null); }}><Trash2 className="h-4 w-4" /></Button>
-      </div>{chosen === row.id && <audio ref={unmuteAudioElement} data-allow-sound="true" controls src={row.url} className="mt-1 h-10 w-full" aria-label="האזנה להקלטה שנבחרה" />}</li>)}
+        <span dir="ltr" className="shrink-0 text-xs tabular-nums" aria-live="off">{playing === row.id ? `${playback.elapsed}/${playback.total}` : null}</span><Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`השמעה: ${row.label}`} aria-pressed={playing === row.id} onClick={() => playRecording(row)}>{playing === row.id ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={`מחיקה: ${row.label}`} onClick={() => { if (playing === row.id) { audioRef.current?.pause(); setPlaying(null); } setGenerated(rows => rows.filter(item => item.id !== row.id)); if (storeKey) void deleteSavedRecording(storeKey, row.id); if (chosen === row.id) setChosen(null); }}><Trash2 className="h-4 w-4" /></Button>
+      </div></li>)}
     </ul>}
 
     {customClone && mode === 'voice' && <div className="flex justify-start"><Button type="button" variant="ghost" size="sm" className="h-8 gap-2 text-xs text-muted-foreground" onClick={() => setDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" />מחיקת השיבוט הקיים לפני יצירת חדש</Button></div>}

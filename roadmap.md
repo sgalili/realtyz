@@ -1765,3 +1765,8 @@ Recent AI routing:
 - [x] Add approved-template fallback previews to free-text/Rita messages and open new drafts directly with attachment, recording and save controls.
 - [x] Pass 32 focused tests and signed-in mobile checks of drafts, template fallback, settings, pending state, real voice playback and the clone window; deploy dispatch-campaign only, with no sends or site publication.
 - [ ] Live OTP/pairing, actual clone creation/deletion and real recipient delivery were not exercised to avoid account changes and messaging.
+
+## December 7 — WhatsApp voice and composer corrections
+- [x] Replace Dahlia with Laura and use Hebrew brokerage previews; one inline recording player with persisted creation timestamps.
+- [x] Enforce one composer, editable selected-property promotion, inline active-recipient empty states, bare gear and missing-field validation.
+- [x] Pass 22 focused tests and signed-in mobile/desktop property/editing checks; verify real Laura preview HTTP 200, unmuted playback, inline counter, saved-list restoration/deletion and unavailable-send feedback; nothing sent or published.

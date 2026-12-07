@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '@/components/ui/button';
 import { Settings } from 'lucide-react';
 
 /** Fixed composer footer: optional settings panel, one summary line, then Send opposite the settings gear. */
@@ -25,10 +26,10 @@ export function WhatsAppSendDock({ children, summary, settings, settingsEnabled 
     {settings && <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} aria-hidden={!open}><div className="min-h-0 overflow-hidden"><div className="max-h-[50dvh] overflow-y-auto pb-2">{settings}</div></div></div>}
     {summary}
     <div className="flex items-center justify-between gap-2">
-      {settings && <button type="button" className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-foreground outline-hidden hover:bg-transparent active:bg-transparent focus-visible:ring-2 focus-visible:ring-ring rounded-md" aria-label={`הגדרות שליחה (${settingsEnabled ? 'פעיל' : 'כבוי'})`} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      {settings && <Button type="button" variant="ghost" size="icon" className="wa-settings-trigger relative h-10 w-10 shrink-0 p-0 text-foreground" aria-label={`הגדרות שליחה (${settingsEnabled ? 'פעיל' : 'כבוי'})`} aria-expanded={open} onClick={() => setOpen(value => !value)}>
         <Settings className="h-6 w-6" />
         <span aria-hidden className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-background ${settingsEnabled ? 'bg-success' : 'bg-muted-foreground/50'}`} />
-      </button>}
+      </Button>}
       <div className="shrink-0">{children}</div>
     </div>
   </div>, document.body)}</div>;

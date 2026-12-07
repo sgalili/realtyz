@@ -518,7 +518,11 @@ button.publication-limit-link:focus-visible {
 .whatsapp-campaign-glass button.wa-rita-action[data-active="true"] { background: hsl(var(--social-whatsapp)); color: hsl(var(--social-foreground)); border-color: hsl(var(--social-whatsapp)); }
 .whatsapp-campaign-glass button.wa-settings-arrow,
 .whatsapp-campaign-glass button.wa-settings-trigger { background: transparent; border: 0; box-shadow: none; }
-.whatsapp-campaign-glass button.wa-settings-trigger:hover { background: transparent; }
+.whatsapp-campaign-glass button.wa-settings-trigger,
+.whatsapp-campaign-glass button.wa-settings-trigger:hover,
+.whatsapp-campaign-glass button.wa-settings-trigger:active,
+.whatsapp-campaign-glass button.wa-settings-trigger:focus { background: none; border: 0; box-shadow: none; outline: none; opacity: 1; }
+.wa-campaign-controls [data-wa-invalid="true"], .wa-campaign-controls [data-wa-invalid="true"] > button { border-color: hsl(var(--destructive) / .5); }
 .whatsapp-campaign-glass [role="switch"][data-state="checked"] { background: hsl(var(--social-whatsapp)); }
 .wa-campaign-controls > div > div > div > [data-slot="card"],
 .wa-campaign-controls [data-slot="card"] { border: 0; box-shadow: none; background: transparent; }

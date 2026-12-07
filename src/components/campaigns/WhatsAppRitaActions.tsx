@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, cloneElement, isValidElement, type ReactNode } from 'react';
 import { RITA_ACTION_EVENT, type RitaActionKey } from '@/lib/whatsappRitaActionEvents';
 import { PhoneCall, MessageCircle, AudioLines, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -21,16 +21,19 @@ const features = [
 ] as const;
 type Feature = typeof features[number];
 
-export function WhatsAppRitaActions({ value, onChange, sendAction, settings, settingsEnabled, cost }: { value: WhatsAppActions; onChange: (value: WhatsAppActions) => void; sendAction: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; cost?: ReactNode }) {
+export function WhatsAppRitaActions({ value, onChange, sendAction, settings, settingsEnabled, cost, validationErrors = [] }: { value: WhatsAppActions; onChange: (value: WhatsAppActions) => void; sendAction: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; cost?: ReactNode; validationErrors?: string[] }) {
   const [pending, setPending] = useState<Feature | null>(null);
   const [expanded, setExpanded] = useState<Feature['key'] | null>(null);
   const [consent, setConsent] = useState(false);
   // Consent is remembered for this campaign form only; a new campaign mounts a fresh component.
   const [accepted, setAccepted] = useState<Set<Feature['key']>>(() => new Set());
+  const [validationAttempt, setValidationAttempt] = useState(0);
+  const [validationMessage, setValidationMessage] = useState('');
   const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
   const { text } = usePersonalLanguage();
   const { data: prices = [], isError } = useCampaignPricing();
   const open = (key: RitaActionKey) => {
+    if (key === 'close') { setExpanded(null); setPending(null); setValidationMessage(''); setValidationAttempt(0); return; }
     // Preparation never arms recipient follow-ups or locks the ordinary one-way send.
     onChange({ ...value, call: false, chat: false, ivr: false });
     const action = features.find(item => item.key === key);
@@ -43,13 +46,32 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
     window.addEventListener(RITA_ACTION_EVENT, listener);
     return () => window.removeEventListener(RITA_ACTION_EVENT, listener);
   });
+  const guardedSend = isValidElement<{ disabled?: boolean; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; 'aria-disabled'?: boolean }>(sendAction) ? cloneElement(sendAction, {
+    disabled: false,
+    'aria-disabled': sendAction.props.disabled,
+    onClick: event => {
+      if (sendAction.props.disabled) {
+        setValidationAttempt(value => value + 1);
+        const errors = validationErrors.length ? validationErrors : ['יש להשלים את התוכן, לבחור נמענים ולוודא שהחיבור זמין לפני שליחה.'];
+        setValidationMessage(errors.join(' '));
+        window.dispatchEvent(new CustomEvent('toraff:wa-validate'));
+        document.querySelectorAll<HTMLElement>('.wa-campaign-controls [role="combobox"], .wa-campaign-controls textarea').forEach(el => {
+          const empty = el instanceof HTMLTextAreaElement ? !el.value.trim() : !!el.querySelector('[data-placeholder]');
+          el.dataset['waInvalid'] = String(empty);
+          if (empty) el.addEventListener('focus', () => { el.dataset['waInvalid'] = 'false'; }, { once: true });
+        });
+        return;
+      }
+      setValidationMessage(''); sendAction.props.onClick?.(event);
+    },
+  }) : sendAction;
   const rate = pending ? whatsappActionPrice(pending.key, prices) : null;
   return <>
-    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip /></div> : expanded === 'call' && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
+    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip validationAttempt={validationAttempt} /></div> : expanded === 'call' && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
       <div className="flex items-center justify-between gap-2">{(() => { const feature = features.find(item => item.key === expanded); if (!feature) return null; const Icon = feature.icon; return <h3 className="inline-flex min-w-0 items-center gap-2 font-semibold"><Icon className="h-5 w-5 shrink-0 text-success" aria-hidden="true" /><span className="truncate">{feature.label}</span></h3>; })()}</div>
-      {expanded === 'call' && <><p className="text-sm text-muted-foreground">שיחות לנמעני הקמפיין ממתינות להסכמה נפרדת לאחר ההקלטה. ההגדרות ושיחת הבדיקה למספר המאומת שלך זמינות כאן; שליחת WhatsApp אינה מפעילה חיוג.</p><VoiceAgentPanel /></>}
+      {expanded === 'call' && <><p className="text-sm text-muted-foreground">שיחות לנמעני הקמפיין ממתינות להסכמה נפרדת לאחר ההקלטה. ההגדרות ושיחת הבדיקה למספר המאומת שלך זמינות כאן; שליחת WhatsApp אינה מפעילה חיוג.</p><div className="[&_.space-y-2:has(#voice-agent-greeting)]:hidden"><VoiceAgentPanel /></div></>}
     </div>}
-    <WhatsAppSendDock settings={settings} settingsEnabled={settingsEnabled} summary={undefined}>{sendAction}</WhatsAppSendDock>
+    <WhatsAppSendDock settings={settings} settingsEnabled={settingsEnabled} summary={validationMessage ? <p role="alert" className="text-sm text-destructive">{validationMessage}</p> : undefined}>{guardedSend}</WhatsAppSendDock>
     <Dialog open={!!pending} onOpenChange={open => { if (!open) { setPending(null); setLegal(null); } }}><DialogContent dir="rtl" className={legal ? 'max-h-[85dvh] max-w-2xl overflow-y-auto' : 'max-w-md'}>
       {legal ? <>
         <div className="sticky top-0 z-10 -mx-6 -mt-6 flex items-center bg-background px-3 py-2"><Button type="button" variant="ghost" className="gap-1 text-[17px]" onClick={() => setLegal(null)}><ArrowRight className="h-4 w-4" />חזרה</Button></div>

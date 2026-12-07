@@ -1,8 +1,6 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Button } from '@/components/ui/button';
-import { ChevronDown } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useAuth } from '@/hooks/useAuth';
@@ -10,7 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 type Row = { id: string; name: string };
 
 /** Leads in this workspace who wrote on WhatsApp within the last 24 hours (Meta's open service window). */
-export function ActiveConversationRecipients({ account, value, onChange }: { account: 'official' | 'personal'; value: string[]; onChange: (ids: string[]) => void }) {
+export function ActiveConversationRecipients({ account, value, onChange, onAvailabilityChange }: { account: 'official' | 'personal'; value: string[]; onChange: (ids: string[]) => void; onAvailabilityChange?: (available: boolean) => void }) {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const list = useQuery({
@@ -29,18 +27,16 @@ export function ActiveConversationRecipients({ account, value, onChange }: { acc
     },
   });
   const rows = list.data ?? [];
+  useEffect(() => { onAvailabilityChange?.(list.isSuccess && rows.length > 0); }, [list.isSuccess, rows.length, onAvailabilityChange]);
+  if (list.isPending) return <p role="status" className="text-sm text-muted-foreground">טוען נמענים בשיחה פעילה…</p>;
+  if (list.isError) return <p role="alert" className="text-sm text-destructive">לא ניתן לטעון שיחות פעילות כרגע</p>;
+  if (!rows.length) return <p role="status" className="text-sm text-muted-foreground">אין נמענים עם שיחה פעילה ב-24 השעות האחרונות</p>;
   const all = rows.length > 0 && rows.every(row => value.includes(row.id));
   const some = value.length > 0 && !all;
-  return <Popover>
-    <PopoverTrigger asChild><Button type="button" variant="outline" className="h-11 w-full justify-between text-[17px] font-bold" aria-label="נמענים בשיחה פעילה"><span className="min-w-0 truncate">נמענים בשיחה פעילה{value.length > 0 && <span className="ms-1 tabular-nums">({value.length})</span>}</span><ChevronDown className="h-4 w-4 shrink-0 opacity-60" /></Button></PopoverTrigger>
-    <PopoverContent dir="rtl" align="start" className="w-[var(--radix-popover-trigger-width)] p-2">
-      {list.isPending && <p role="status" className="p-2 text-[15px] text-muted-foreground">טוען…</p>}
-      {list.isError && <p role="alert" className="p-2 text-[15px] text-destructive">לא ניתן לטעון שיחות פעילות כרגע</p>}
-      {list.isSuccess && rows.length === 0 && <p className="p-2 text-[15px] text-muted-foreground">אין נמענים עם שיחה פעילה ב-24 השעות האחרונות</p>}
+  return <div aria-label="נמענים בשיחה פעילה" className="space-y-1">
       {rows.length > 0 && <>
         <label className="flex items-center gap-3 border-b border-border p-2 text-[15px] font-bold"><Checkbox checked={all ? true : some ? 'indeterminate' : false} onCheckedChange={checked => onChange(checked === true ? rows.map(row => row.id) : [])} />בחירת הכול</label>
         <div className="max-h-64 overflow-y-auto">{rows.map(row => <label key={row.id} className="flex min-w-0 items-center gap-3 p-2 text-[15px]"><Checkbox checked={value.includes(row.id)} onCheckedChange={checked => onChange(checked === true ? [...new Set([...value, row.id])] : value.filter(id => id !== row.id))} /><span className="min-w-0 flex-1 truncate">{row.name}</span></label>)}</div>
       </>}
-    </PopoverContent>
-  </Popover>;
+  </div>;
 }
