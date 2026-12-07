@@ -26,6 +26,14 @@ import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
 import { readPersonalWaDrafts, savePersonalWaDraft } from '@/lib/personalWhatsAppDrafts.functions';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { toast } from 'sonner';
+import { startRitaCall } from '@/lib/ritaVoice.functions';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+
+// Ready consent wording for new Meta submissions; never treated as approved until Meta confirms.
+const CONSENT_STARTERS = [
+  { key: 'property', title: 'עדכון על נכס', body: 'שלום, כאן ריטה מ-TORAFF. יש לי עדכון קצר על נכס שיכול להתאים לך. האם אפשר להתקשר אליך לשיחה קצרה? השב כן לאישור.' },
+  { key: 'needs', title: 'היכרות וצרכים', body: 'היי, כאן ריטה מ-TORAFF. אשמח לשיחת טלפון קצרה כדי להבין מה אתה מחפש ולהציע נכסים מתאימים. מתאים לך שנתקשר? השב כן לאישור.' },
+] as const;
 
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
 type OfficialDraft = { id: string; name: string; body: string; template: WaTemplateSelection | null };
@@ -63,6 +71,18 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const [draftComposer, setDraftComposer] = useState(false);
   const [activeAvailable, setActiveAvailable] = useState(false);
   const [callTopic, setCallTopic] = useState('');
+  const [consentDraft, setConsentDraft] = useState<string | null>(null);
+  const [demoConfirm, setDemoConfirm] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const demoCall = useServerFn(startRitaCall);
+  async function runDemoCall() {
+    setDemoBusy(true);
+    try {
+      await demoCall({ data: { demo: true, call_role: 'general_inbound', source: 'campaign_demo_call', record_call: false, instructions: `שיחת הדגמה למתווך לפני קמפיין. נושא השיחה וההנחיות: ${callTopic.trim()}` } });
+      toast.success('ריטה מחייגת כעת למספר שלך');
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'שיחת ההדגמה נכשלה'); }
+    finally { setDemoBusy(false); }
+  }
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const [activeRecipients, setActiveRecipients] = useState<string[]>([]);
   const [activeFiles, setActiveFiles] = useState<File[]>([]);
@@ -244,13 +264,21 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
           onChange({ name: consentTemplate.name, language: consentTemplate.language, body_params: params });
           onBodyChange?.(renderTemplateBody(consentTemplate.body_text, params));
         }} />)}
-        {consentBody ? <p className="whitespace-pre-wrap wa-message-content" aria-label="בקשת ההסכמה שתישלח">{consentBody}</p> : <p className="text-sm text-muted-foreground">{consentTemplates.length ? 'יש לבחור את הודעת בקשת ההסכמה שתישלח לנמענים ללא שיחה פעילה של 24 שעות.' : 'אין כרגע בקשת הסכמה מאושרת של Meta. שליחה לנמענים ללא שיחה פעילה אינה זמינה.'}</p>}
+        {consentBody ? <p className="whitespace-pre-wrap wa-message-content" aria-label="בקשת ההסכמה שתישלח">{consentBody}</p> : <p className="text-sm text-muted-foreground">{consentTemplates.length ? 'יש לבחור את הודעת בקשת ההסכמה שתישלח לנמענים ללא שיחה פעילה של 24 שעות.' : 'עדיין אין בקשת הסכמה מאושרת. אפשר לבחור נוסח מוכן למטה ולהגיש אותו לאישור Meta.'}</p>}
+        {account === 'official' && <div className="space-y-2 border-t border-border pt-2" aria-label="נוסחי הסכמה מוכנים">
+          <p className="text-sm font-semibold">נוסחים מוכנים להגשה לאישור</p>
+          {CONSENT_STARTERS.map(row => <button key={row.key} type="button" aria-pressed={consentDraft === row.body} onClick={() => setConsentDraft(row.body)} className={`block w-full rounded-md border p-2 text-right ${consentDraft === row.body ? 'border-primary bg-primary/5' : 'border-border'}`}><span className="block text-sm font-semibold">{row.title}</span><span className="block whitespace-pre-wrap wa-message-content">{row.body}</span></button>)}
+          <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={() => setConsentDraft('')}><FilePlus2 className="h-4 w-4" />נוסח חדש משלי</Button>
+          {consentDraft !== null && <BrokerTemplateCreator key={consentDraft} initiallyOpen initialBody={consentDraft} />}
+        </div>}
       </div>
       <div className="space-y-2 rounded-md border border-border p-3">
         <label htmlFor={`rita-call-topic-${account}`} className="font-semibold">נושא השיחה והתוכן לריטה</label>
         <Textarea id={`rita-call-topic-${account}`} value={callTopic} onChange={event => setCallTopic(event.target.value)} rows={5} maxLength={1000} className={`wa-message-content ${showValidation && !callTopic.trim() ? 'border-destructive/50' : ''}`} placeholder="למשל: לתאם ביקור בדירה, לברר את התקציב והאזור הרצוי ולענות על שאלות הלקוח." />
         <p className="text-sm text-muted-foreground">זהו ההקשר לשיחה לאחר הסכמה נפרדת של הנמען. שיחה פעילה בוואטסאפ אינה אישור לחייג, ושליחת בקשת ההסכמה אינה מתחילה שיחה.</p>
+        <Button type="button" variant="outline" className="gap-2" disabled={!callTopic.trim() || demoBusy} onClick={() => setDemoConfirm(true)}>{demoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PhoneCall className="h-4 w-4" />}ריטה תתקשר אליי להדגמה</Button>
       </div>
+      <AlertDialog open={demoConfirm} onOpenChange={setDemoConfirm}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>שיחת הדגמה אליך</AlertDialogTitle><AlertDialogDescription>ריטה תחייג כעת למספר המאומת בפרופיל שלך, לפי נושא השיחה וההנחיות שכתבת. לא תתבצע שום שיחה או שליחה לנמענים.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0">ביטול</AlertDialogCancel><AlertDialogAction onClick={() => { setDemoConfirm(false); void runDemoCall(); }}>אישור וחיוג</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>}
 
     {rootMode === 'templates' && <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {

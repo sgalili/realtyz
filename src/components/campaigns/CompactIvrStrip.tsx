@@ -226,31 +226,30 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
 
   return <div className="space-y-2" dir="rtl">
     <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { addRecording(file, file.name); toast.success('קובץ האודיו נוסף'); } event.target.value = ''; }} />
-    {mode === 'record' && <div className="flex flex-col items-center gap-2 pt-4" aria-label="הקלטה שלי">
-      <p className="text-[17px] font-bold">הקלטה שלי</p>
-      <Button type="button" variant="outline" className="h-11 gap-2 px-6" aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? <><Square className="h-4 w-4 text-destructive" />סיום הקלטה · {seconds} שנ׳</> : <><span className="h-3 w-3 rounded-full bg-destructive" aria-hidden />התחלת הקלטה</>}</Button>
-    </div>}
-    {mode !== 'record' && <Select value={voice} onValueChange={value => {
+    <Select value={mode === 'record' ? '__record' : voice} onValueChange={value => {
       if (value === '__add_voice') { setAddVoiceOpen(true); return; }
-      if (value === '__record') { setMode('record'); return; }
+      if (value === '__record') { setMode('record'); setVoice(''); return; }
       if (value === '__upload') { fileRef.current?.click(); return; }
       exitRecordMode(); setVoice(value);
     }}>
       <SelectTrigger className={`h-11 w-full min-w-0 text-[17px] font-bold ${validationAttempt && !voice && !generated.length ? 'border-destructive/50' : ''}`} aria-label="בחירת קול להקלטה"><SelectValue placeholder="בחירת קול להקלטה" /></SelectTrigger>
       <SelectContent dir="rtl" align="start" collisionPadding={8} className="w-[min(24rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] [&_[data-radix-select-viewport]]:h-auto [&_[data-radix-select-viewport]]:max-h-80 [&_[data-radix-select-viewport]]:overflow-y-auto">
-        {item('rita', RITA_DEFAULT_VOICE_ID, 'ריטה', ritaPreview, ritaAvatar)}
         {customClone ? item(customClone.id, customClone.voice_id, `${customClone.name} · הקול שלי`, library.find(row => row.id === customClone.voice_id)?.previewUrl)
           : canCreatePersonalVoiceClone(customClone) && <SelectItem value="__add_voice" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Plus className="h-4 w-4" /></span>שיבוט קול אישי</span></SelectItem>}
         <SelectItem value="__record" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Mic className="h-4 w-4" /></span>הקלטה שלי</span></SelectItem>
         <SelectItem value="__upload" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Upload className="h-4 w-4" /></span>העלאת הקלטה מקובץ</span></SelectItem>
-        {(curated.length > 0 || workspaceVoices.length > 0) && <SelectSeparator />}
+        <SelectSeparator />
+        {item('rita', RITA_DEFAULT_VOICE_ID, 'ריטה', ritaPreview, ritaAvatar)}
         {curated.map(row => item(row.id, row.id, row.label, row.previewUrl))}
         {workspaceVoices.map(row => item(row.id, row.voice_id, row.name, library.find(lib => lib.id === row.voice_id)?.previewUrl))}
       </SelectContent>
-    </Select>}
+    </Select>
+    {mode === 'record' && <div className="flex justify-center pt-3" aria-label="הקלטה שלי">
+      <Button type="button" variant="outline" className="h-11 gap-2 px-6" aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? <><Square className="h-4 w-4 text-destructive" />סיום הקלטה · {seconds} שנ׳</> : <><span className="h-3 w-3 rounded-full bg-destructive" aria-hidden />התחלת הקלטה</>}</Button>
+    </div>}
 
     {!hideScript && mode === 'voice' && voice && <div className="relative">
-      <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הקלד כאן טקסט לדיבור בקול של ${voiceName}… למשל: שלום, מצאתי נכס שיכול להתאים לך. מתי נוח לך להגיע לביקור?`} maxLength={1000} className="pb-12 wa-message-content" aria-label="טקסט להקלטה" />
+      <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הקלד טקסט לתמלול הודעה קולית בקול של ${voiceName}… הטקסט שתכתוב כאן יהפוך להקלטה מדוברת. למשל: שלום, מצאתי נכס שיכול להתאים לך. מתי נוח לך להגיע לביקור?`} maxLength={1000} className="pb-12 wa-message-content" aria-label="טקסט להקלטה" />
       <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="wa-tags-trigger absolute bottom-2 right-2 h-8 w-8" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></Button></PopoverTrigger>
         <PopoverContent dir="rtl" align="start" className="w-48 p-1">{personalizationTagsFor('broker').map(tag => <button key={tag} type="button" className="block w-full rounded-sm px-2 py-1.5 text-right text-sm hover:bg-muted" onClick={() => insertTag(tag)}>{tag}</button>)}</PopoverContent></Popover>
       <Button type="button" size="sm" className="absolute bottom-2 left-2 h-8 gap-1" disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}יצירת הקלטה</Button>
@@ -270,7 +269,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
 
     {customClone && mode === 'voice' && <div className="flex justify-start"><Button type="button" variant="ghost" size="sm" className="h-8 gap-2 text-xs text-muted-foreground" onClick={() => setDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" />מחיקת השיבוט הקיים לפני יצירת חדש</Button></div>}
     {accountVoices.isError && <p className="text-xs text-muted-foreground">ספריית הקולות אינה זמינה כרגע; ריטה והקולות השמורים עדיין ניתנים לבחירה.</p>}
-    <AddVoiceDialog open={addVoiceOpen} onClose={() => setAddVoiceOpen(false)} onAdded={row => { setVoice(row.voice_id); setAddVoiceOpen(false); void ownClone.refetch(); void savedVoices.refetch(); void accountVoices.refetch(); }} cloneOnly recordingLimitSeconds={PERSONAL_VOICE_CLONE_SECONDS} />
+    <AddVoiceDialog inline open={addVoiceOpen} onClose={() => setAddVoiceOpen(false)} onAdded={row => { setVoice(row.voice_id); setAddVoiceOpen(false); void ownClone.refetch(); void savedVoices.refetch(); void accountVoices.refetch(); }} cloneOnly recordingLimitSeconds={PERSONAL_VOICE_CLONE_SECONDS} />
     <AlertDialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open); }}>
       <AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>למחוק את שיבוט הקול הקיים?</AlertDialogTitle><AlertDialogDescription>הקול יימחק מהחשבון. רק לאחר המחיקה יהיה אפשר ליצור שיבוט חדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between gap-2"><AlertDialogCancel className="mt-0">ביטול</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={event => { event.preventDefault(); void removeClone(); }}>{deleting ? 'מוחק…' : 'מחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
     </AlertDialog>

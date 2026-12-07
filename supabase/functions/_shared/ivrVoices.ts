@@ -6,7 +6,7 @@ export const IVR_VOICE_SETTINGS = { stability: 0.5, similarity_boost: 0.9, style
 export const IVR_DEFAULT_VOICES = [
   { id: 'rita', label: 'ריטה', voice_id: RITA_DEFAULT_VOICE_ID, gender: 'female' },
   { id: 'sarah', label: 'שרה', voice_id: 'EXAVITQu4vr4xnSDxMaL', gender: 'female' },
-  { id: 'laura', label: 'לורה', voice_id: 'FGY2WhTYpPnrIDTdsKH5', gender: 'female' },
+  { id: 'danit', label: 'דנית', voice_id: 's0T0DT6EAPeX57MQpn3I', gender: 'female' },
   { id: 'lulu', label: 'לולו', voice_id: 'itMkRQx56fOF4CJe1D0C', gender: 'female' },
   { id: 'itamar', label: 'איתמר', voice_id: 'l7Q9rbdCC6j3J5dNlOOg', gender: 'male' },
   { id: 'nimrod', label: 'נמרוד', voice_id: 'ZiofZHcEBTn5sRySe5h8', gender: 'male' },

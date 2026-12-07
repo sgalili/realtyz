@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,8 +12,9 @@ import { PERSONAL_VOICE_CLONE_SECONDS } from '@/lib/voiceClonePolicy';
 type Mode = "clone" | "voice_id";
 
 export const AddVoiceDialog = ({
-  open, onClose, onAdded, recordingLimitSeconds = 60, cloneOnly = false,
+  open, onClose, onAdded, recordingLimitSeconds = 60, cloneOnly = false, inline = false,
 }: {
+  inline?: boolean;
   open: boolean;
   onClose: () => void;
   onAdded: (v: { id: string; name: string; voice_id: string }) => void;
@@ -142,13 +143,19 @@ export const AddVoiceDialog = ({
   const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
   const ss = String(elapsed % 60).padStart(2, "0");
 
+  const shell = (children: ReactNode) => inline
+    ? (open ? <section dir="rtl" aria-label="שיבוט קול אישי" className="relative rounded-md border border-border p-3"><button type="button" aria-label="סגירה" className="absolute left-2 top-2 text-muted-foreground" onClick={() => { reset(); onClose(); }}>✕</button>{children}</section> : null)
+    : <Dialog open={open} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}><DialogContent className="max-w-md p-5" dir="rtl">{children}</DialogContent></Dialog>;
+  const Header = inline ? 'div' : DialogHeader;
+  const Title = inline ? 'p' : DialogTitle;
+  const Desc = inline ? 'p' : DialogDescription;
+
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
-      <DialogContent className="max-w-md p-5" dir="rtl">
-        <DialogHeader>
-          <DialogTitle className="text-[#0f1b3d] text-right">{cloneOnly ? `שיבוט קול אישי בהקלטה של ${PERSONAL_VOICE_CLONE_SECONDS} שניות` : 'הוספת קול חדש'}</DialogTitle>
-          <DialogDescription className="text-right text-xs">{cloneOnly ? 'הקליטו דוגמה ברורה אחת. לכל משתמש שיבוט אישי אחד; יש למחוק אותו לפני יצירת חדש.' : 'בחרו שיבוט מהיר או חיבור לפי Voice ID של ElevenLabs.'}</DialogDescription>
-        </DialogHeader>
+    shell(<>
+        <Header className="space-y-1">
+          <Title className="text-[#0f1b3d] text-right font-semibold">{cloneOnly ? `שיבוט קול אישי בהקלטה של ${PERSONAL_VOICE_CLONE_SECONDS} שניות` : 'הוספת קול חדש'}</Title>
+          <Desc className="text-right text-xs text-muted-foreground">{cloneOnly ? 'הקליטו דוגמה ברורה אחת. לכל משתמש שיבוט אישי אחד; יש למחוק אותו לפני יצירת חדש.' : 'בחרו שיבוט מהיר או חיבור לפי Voice ID של ElevenLabs.'}</Desc>
+        </Header>
 
         {!cloneOnly && <div className="grid grid-cols-2 gap-2 mt-2">
           {[
@@ -230,7 +237,6 @@ export const AddVoiceDialog = ({
             </>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+    </>)
   );
 };
