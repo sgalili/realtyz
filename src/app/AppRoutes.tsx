@@ -365,7 +365,7 @@ export function ListingsRoute({ children }: { children: React.ReactNode }) {
   if (isPartnerMode) return <Navigate to="/public-listings" replace />;
   if (access.loading || roleLoading) return <PageLoader />;
   // My Properties is open to every signed-in account; data stays scoped to the active workspace by RLS.
-  if (!listingsEnabled) return <Navigate to="/lead-crm" replace />;
+  if (!listingsEnabled) return <Navigate to="/clients/buyers" replace />;
   return <>{children}</>;
 }
 
@@ -405,7 +405,7 @@ export function DealsRoute({ children }: { children: React.ReactNode }) {
   const { roles } = useUserRole();
   const { isPartnerMode } = useAppMode();
   if (activityAudience(roles, isPartnerMode) !== 'professional') return <>{children}</>;
-  if (!dealsEnabled) return <Navigate to="/lead-crm" replace />;
+  if (!dealsEnabled) return <Navigate to="/clients/buyers" replace />;
   return <>{children}</>;
 }
 
@@ -414,7 +414,7 @@ export function PartnersRoute({ children }: { children: React.ReactNode }) {
   const { isAffiliate } = useUserRole();
   const { isPartnerMode } = useAppMode();
   if (isAffiliate || isPartnerMode) return <>{children}</>;
-  if (!partnersEnabled) return <Navigate to="/lead-crm" replace />;
+  if (!partnersEnabled) return <Navigate to="/clients/buyers" replace />;
   return <>{children}</>;
 }
 
@@ -428,7 +428,7 @@ export function PartnerOnlyRoute({ children }: { children: React.ReactNode }) {
   const { isPartnerMode } = useAppMode();
   if (loading) return null;
   if (isAffiliateOnly || (isAffiliate && isPartnerMode)) return <>{children}</>;
-  return <Navigate to="/lead-crm" replace />;
+  return <Navigate to="/clients/buyers" replace />;
 }
 
 export function AuthRoute() {

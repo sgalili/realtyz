@@ -1,3 +1,12 @@
+## Four lead pages, campaigns, tasks, dates and timeline December 8
+- [x] Remove old combined lead pages/routes/menu; keep four isolated category pages with hero counts and context-only back arrows. Property inventory and lead-profile deep links remain intact.
+- [x] Move category search/filter into hero drawer; align name header and place multiselect checkbox plus table-settings gear in the header row.
+- [x] Campaigns default to six-channel creation when empty, history when at least one exists; explicit deep links win and query errors never look empty.
+- [x] Tasks share list/calendar mode across every tab including leads; default list, undated sections and post-render scroll to selected day's records.
+- [x] Restore original lead received dates from import/history, blank unknown dates, and preserve real creation time for new leads. Udi: 36 restored dates, six exact times, 29 unknown blank; future imports cannot erase known dates.
+- [x] Put a collapsed rotating cross-channel timeline at the client-card top, expandable with filters/open tasks and exact chat-message deep links, including targeted old imported-message loading.
+- [x] Verify focused rules/tests, browser flows, build and commit. 82 focused tests passed; mobile browser verified counts/search/select/settings, internal back and return, shared calendar, six channels, timeline-first and exact imported-message target. Direct sidebar click selector was not resolved; direct entry without back and sidebar-origin policy were verified separately.
+
 ## Menu, CRM back, matches, Green API, enrichment, WhatsApp group monitor December 8
 - [x] Side menu reopens reliably after any close (shared dismiss layer reset); verified 5 cycles.
 - [x] CRM hero back arrow after the plus, returning to the exact previous screen/scroll.

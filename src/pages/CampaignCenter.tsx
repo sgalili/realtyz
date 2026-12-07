@@ -35,7 +35,8 @@ import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { safeChannel, removeChannelSafe } from '@/lib/safeRealtime';
 import { shortenName } from "@/lib/shortenName";
 import { useNavigate, useSearchParams } from '@/lib/router-compat';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { campaignLandingTab } from '@/lib/campaignEntry';
 import { useServerFn } from '@tanstack/react-start';
 import { startRitaCall, inspectRitaVoiceInfrastructure } from '@/lib/ritaVoice.functions';
 import { RITA_PHONE_NUMBER } from '@/lib/ritaVoice';
@@ -8431,10 +8432,22 @@ const CampaignCenter = () => {
 
 
 
-  // Default landing view = sent campaigns feed. The composer panel is now
-  // opened on demand via the "+" button in the page hero (see PageHero).
-  const initial = (searchParams.get('tab') as string) ?? 'published';
-  const active: TabValue = initial === 'broadcast' ? 'broadcast' : initial === 'calendar' ? 'calendar' : initial === 'create' ? 'create' : 'published';
+  const activityQuery = useQuery({
+    queryKey: ['campaign-activity-exists', workspaceOwnerId],
+    enabled: !!workspaceOwnerId,
+    queryFn: async () => {
+      const [logs, campaigns] = await Promise.all([
+        supabase.from('campaign_logs').select('id').eq('workspace_owner_id', workspaceOwnerId!).limit(1),
+        supabase.from('campaigns').select('id').eq('workspace_owner_id', workspaceOwnerId!).limit(1),
+      ]);
+      if (logs.error) throw logs.error;
+      if (campaigns.error) throw campaigns.error;
+      return (logs.data?.length ?? 0) + (campaigns.data?.length ?? 0) > 0;
+    },
+  });
+  const landingTab = campaignLandingTab(searchParams, activityQuery.isSuccess ? activityQuery.data : undefined);
+  // Explicit composer/history links win; an unresolved workspace never looks empty.
+  const active: TabValue = landingTab ?? 'published';
 
   /**
    * CLEAN SLATE: opening the composer for a brand-new post starts from
@@ -8743,6 +8756,15 @@ const CampaignCenter = () => {
   );
 
 
+  if (landingTab === null) {
+    return activityQuery.isError ? (
+      <div role="alert" className="space-y-3 py-10 text-center" dir="rtl">
+        <p>לא ניתן לטעון את פעילות הקמפיינים.</p>
+        <Button variant="outline" onClick={() => void activityQuery.refetch()}>ניסיון נוסף</Button>
+      </div>
+    ) : <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  }
+
   return (
     <div className="-mt-[25px] space-y-6" dir="rtl">
       {isTargetedMode && (
@@ -8751,7 +8773,7 @@ const CampaignCenter = () => {
           <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center px-4 py-[10px] sm:px-6">
             <div className="flex justify-start">
               <Button variant="ghost" size="icon"
-                onClick={() => fromCrm ? navigate(`/lead-crm?lead=${encodeURIComponent(leadId!)}`) : navigate('/lead-crm')}
+                onClick={() => fromCrm ? navigate(`/lead-crm/${encodeURIComponent(leadId!)}`) : navigate('/clients/buyers')}
                 className="text-primary-foreground hover:bg-primary-foreground/10" aria-label="חזרה לפרופיל הליד">
                 <ArrowRight className="h-5 w-5" />
               </Button>

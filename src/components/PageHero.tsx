@@ -41,6 +41,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { useWorkspace } from '@/hooks/useWorkspace';
+import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { RealtyzWave } from "@/components/RealtyzWave";
 import { PublicListingPublisher } from "@/components/public/PublicListingPublisher";
@@ -83,6 +84,17 @@ function PropertiesHeroSearchButton() {
     <Button size="icon" variant="ghost" aria-label={open ? 'סגירת חיפוש' : 'חיפוש נכסים'} title={open ? 'סגירת חיפוש' : 'חיפוש נכסים'} aria-expanded={open} aria-controls="inventory-search-row" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('properties:toggle-search'))}><Search className="!h-5 !w-5" /></Button>
     {open && <X aria-hidden className="pointer-events-none absolute end-0 top-0 !h-3 !w-3 text-primary-foreground" strokeWidth={3} />}
   </div>;
+}
+
+function LeadsHeroSearchButton() {
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    const onState = (event: Event) => setOpen((event as CustomEvent<{ open?: boolean }>).detail?.open === true);
+    window.addEventListener('leads:search-state', onState);
+    window.dispatchEvent(new Event('leads:request-search-state'));
+    return () => window.removeEventListener('leads:search-state', onState);
+  }, []);
+  return <Button size="icon" variant="ghost" aria-label={open ? 'סגירת חיפוש לידים' : 'חיפוש לידים'} title={open ? 'סגירת חיפוש' : 'חיפוש וסינון'} aria-expanded={open} aria-controls="lead-search-drawer" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('leads:toggle-search'))}><Search className="!h-5 !w-5" /></Button>;
 }
 
 function usePropertyHeroSuffix(pathname: string): string {
@@ -248,12 +260,12 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/clients\/buyers/, title: "קונים" },
   { match: /^\/clients\/landlords/, title: "משכירים" },
   { match: /^\/clients\/renters/, title: "שוכרים" },
-  { match: /^\/lead-crm/, title: "קונים / שוכרים" },
+  { match: /^\/lead-crm/, title: "כרטיס לקוח" },
   { match: /^\/inbox/, title: "צ׳אטים" },
   { match: /^\/communication/, title: "צ׳אטים" },
   { match: /^\/deal-room/, title: "עסקאות" },
   { match: /^\/properties\/[^/]+/, title: "פרטי נכס" },
-  { match: /^\/properties/, title: "מוכרים / משכירים" },
+  { match: /^\/properties/, title: "ניהול נכסים" },
   { match: /^\/automations/, title: "Automation Studio" },
   { match: /^\/campaigns/, title: "קמפיינים" },
   { match: /^\/posts/, title: "קמפיינים" },
@@ -370,6 +382,13 @@ export function PageHero() {
   void propertySuffix;
   void isPropertyDetail;
   const displayTitle = isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "תמחור וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
+  const { data: sidebarCounts } = useSidebarCounts();
+  const categoryCountKey = location.pathname.startsWith('/clients/sellers') ? 'sellers'
+    : location.pathname.startsWith('/clients/buyers') ? 'buyers'
+      : location.pathname.startsWith('/clients/landlords') ? 'landlords'
+        : location.pathname.startsWith('/clients/renters') ? 'renters' : null;
+  const categoryCount = categoryCountKey ? sidebarCounts?.[categoryCountKey] : undefined;
+  const displayTitleWithCount = typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
   const [inboxSearchOpen, setInboxSearchOpen] = React.useState(false);
   const inboxSection = searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads';
   React.useEffect(() => {
@@ -450,6 +469,7 @@ export function PageHero() {
               <ArrowLeft className="!h-5 !w-5 -scale-x-100" strokeWidth={2.5} />
             </Button>
           )}
+          {location.pathname.startsWith('/clients/') && <LeadsHeroSearchButton />}
           {location.pathname.startsWith("/lead-crm") && <AiResponseToggle module="leads" />}
           {isPostsPage && <AiResponseToggle module="campaigns" />}
           {location.pathname.startsWith("/inbox") && !clientChatMode && <AiResponseToggle module="chats" />}
@@ -486,7 +506,7 @@ export function PageHero() {
           </div>
         ) : !isFaqPage ? (
           <h1 className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center text-xl font-bold tracking-tight text-white sm:text-2xl">
-            {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : displayTitle}
+            {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : displayTitleWithCount}
           </h1>
         ) : null}
 
@@ -556,8 +576,8 @@ export function PageHero() {
             <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>
           )}
           {isCrmPage && <LeadsHeroAddButton />}
-          {/* CRM: back arrow always sits after the plus, at the row's edge, returning to the exact previous screen and scroll. */}
-          {isCrmPage && !dashboardDestination && <Button size="icon" variant="ghost" onClick={() => { if (origin) { void goBackToOrigin(); return; } const idx = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index; if (typeof idx === 'number' && idx > 0) navigate(-1); else navigate('/'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
+          {isCrmPage && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <CampaignsHeroAddButton />}
           {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button

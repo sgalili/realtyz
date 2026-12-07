@@ -2,6 +2,7 @@
  * Aggregated property notes for the Today's Tasks page.
  * Shows every note attached to a property in FULL, with edit and delete.
  */
+import { ScheduleMonthGrid, type ScheduleView } from '@/components/dashboard/ScheduleViews';
 import { useEffect, useState } from 'react';
 import { Link } from '@/lib/router-compat';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
@@ -22,7 +23,10 @@ import {
   type PropertyNote,
 } from '@/hooks/usePropertyNotes';
 
-export function PropertyNotesCard() {
+export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthChange, openDay = null, onOpenDay = () => {} }: {
+  view?: ScheduleView; month?: Date; onMonthChange?: (month: Date) => void;
+  openDay?: string | null; onOpenDay?: (day: string) => void;
+} = {}) {
   const access = usePropertyPageAccess();
   const { data: notes = [], isLoading } = usePropertyNotes();
   const qc = useQueryClient();
@@ -61,25 +65,7 @@ export function PropertyNotesCard() {
     }
   };
 
-  return (
-    <div dir="rtl">
-      <div className="mb-4 flex items-center gap-2">
-        <StickyNote className="h-5 w-5 text-amber-600" />
-        <h2 className="text-lg font-semibold">הערות על נכסים</h2>
-        {notes.length > 0 && <Badge variant="secondary" className="text-[13px]">{notes.length}</Badge>}
-      </div>
-
-      {isLoading ? (
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-14 w-full" />
-          ))}
-        </div>
-      ) : notes.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">אין הערות על נכסים.</p>
-      ) : (
-        <ul className="space-y-2">
-          {notes.map((n) => (
+  const renderNote = (n: PropertyNote) => (
             <li key={n.id} className="w-full rounded-lg border border-border bg-card p-3">
               <div className="flex items-start gap-3">
                 {n.listingThumb ? (
@@ -139,8 +125,34 @@ export function PropertyNotesCard() {
                 </div>
               </div>
             </li>
+  );
+
+  return (
+    <div dir="rtl">
+      <div className="mb-4 flex items-center gap-2">
+        <StickyNote className="h-5 w-5 text-amber-600" />
+        <h2 className="text-lg font-semibold">הערות על נכסים</h2>
+        {notes.length > 0 && <Badge variant="secondary" className="text-[13px]">{notes.length}</Badge>}
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-2">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-14 w-full" />
           ))}
-        </ul>
+        </div>
+      ) : notes.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">אין הערות על נכסים.</p>
+      ) : (
+        view === 'calendar' ? <div className="space-y-3">
+          <ScheduleMonthGrid items={notes.map(n => ({ id: n.id, at: n.createdAt, label: n.listingLabel ?? 'נכס', note: n }))}
+            monthCursor={month} onMonthChange={onMonthChange} openDay={openDay} onOpenDay={onOpenDay}
+            renderItem={item => <ul key={item.id} className="space-y-2">{renderNote(item.note)}</ul>} />
+          {notes.some(n => !n.createdAt) && <section aria-label="הערות ללא תאריך">
+            <h3 className="text-sm font-semibold">הערות ללא תאריך</h3>
+            <ul className="space-y-2">{notes.filter(n => !n.createdAt).map(renderNote)}</ul>
+          </section>}
+        </div> : <ul className="space-y-2">{notes.map(renderNote)}</ul>
 
       )}
 

@@ -1,3 +1,10 @@
+import { useLocation, useNavigate } from '@/lib/router-compat';
+import { useReducedMotion } from 'framer-motion';
+import { BrandIcon } from '@/components/BrandIcon';
+import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
+import { CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK, importedTaskTitle, importedTaskStatus, importedTaskDueAt, importedTaskAction, importedActivityNextAction } from '@/lib/crmImport';
+import { timelineDate as asDate, timelineEvents, recentTimelineEvents, timelineMessageTarget, timelineInboxUrl, isOpenTimelineTask, shouldRotateTimeline, TIMELINE_ROTATION_MS, type TimelineEvent } from '@/lib/smartTimeline';
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
@@ -10,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Clock, Phone, MessageSquare, Home, StickyNote, Handshake, CalendarDays, Loader2,
-  Sparkles, Plus, CheckCircle2, X, ChevronDown, FileSignature,
+  Sparkles, Plus, CheckCircle2, X, ChevronDown, FileSignature, Mail,
 } from 'lucide-react';
 
 import { toast } from 'sonner';
@@ -20,34 +27,49 @@ import {
   type NoteCategory, type SuggestedAction,
 } from '@/lib/noteActions';
 
-type TimelineEvent = {
-  id: string;
-  kind: NoteCategory | 'task' | 'system' | 'signature';
-  label: string;
-  detail: string;
-  at: string;
-  actor?: string | null;
-  /** Live signature status, rendered as a badge on the entry. */
-  signatureStatus?: 'pending' | 'signed';
-};
-
 const KIND_STYLE: Record<string, { icon: typeof Phone; cls: string }> = {
-  call: { icon: Phone, cls: 'bg-blue-100 text-blue-700' },
-  message: { icon: MessageSquare, cls: 'bg-emerald-100 text-emerald-700' },
-  showing: { icon: Home, cls: 'bg-amber-100 text-amber-700' },
-  meeting: { icon: CalendarDays, cls: 'bg-violet-100 text-violet-700' },
-  offer: { icon: Handshake, cls: 'bg-rose-100 text-rose-700' },
-  note: { icon: StickyNote, cls: 'bg-slate-100 text-slate-700' },
-  task: { icon: CheckCircle2, cls: 'bg-sky-100 text-sky-700' },
-  signature: { icon: FileSignature, cls: 'bg-orange-100 text-orange-500' },
-  system: { icon: Clock, cls: 'bg-slate-100 text-slate-600' },
+  call: { icon: Phone, cls: 'bg-deal-blue/10 text-deal-blue' },
+  message: { icon: MessageSquare, cls: 'bg-success/10 text-success' },
+  showing: { icon: Home, cls: 'bg-warning/10 text-warning' },
+  meeting: { icon: CalendarDays, cls: 'bg-social-messenger/10 text-social-messenger' },
+  offer: { icon: Handshake, cls: 'bg-destructive/10 text-destructive' },
+  note: { icon: StickyNote, cls: 'bg-muted text-muted-foreground' },
+  task: { icon: CheckCircle2, cls: 'bg-primary/10 text-primary' },
+  signature: { icon: FileSignature, cls: 'bg-signature/10 text-signature' },
+  system: { icon: Clock, cls: 'bg-muted text-muted-foreground' },
 };
 
 const CATEGORIES: NoteCategory[] = ['note', 'call', 'message', 'showing', 'meeting', 'offer'];
 
 
-function asDate(v: any) {
-  return v ? new Date(v).toISOString() : new Date().toISOString();
+const CHANNEL_STYLE: Record<string, string> = {
+  whatsapp: 'bg-social-whatsapp/10 text-social-whatsapp',
+  facebook: 'bg-social-facebook/10 text-social-facebook',
+  messenger: 'bg-social-messenger/10 text-social-messenger',
+  instagram: 'bg-social-instagram/10 text-social-instagram',
+  email: 'bg-social-email/10 text-social-email',
+  telegram: 'bg-social-telegram/10 text-social-telegram',
+  sms: 'bg-social-sms/10 text-social-sms',
+};
+const CHANNEL_LABEL: Record<string, string> = { whatsapp: 'וואטסאפ', facebook: 'פייסבוק', messenger: 'מסנג׳ר', instagram: 'אינסטגרם', email: 'אימייל', telegram: 'טלגרם', sms: 'SMS', phone: 'טלפון', internal: 'פנימי', crm: 'CRM' };
+const KIND_LABEL: Record<string, string> = { ...NOTE_CATEGORY_LABEL, task: 'משימות', system: 'מערכת', signature: 'חתימה' };
+function EventIcon({ event }: { event: TimelineEvent }) {
+  const Icon = KIND_STYLE[event.kind]?.icon ?? Clock;
+  const branded = event.channel && ['whatsapp', 'facebook', 'messenger', 'instagram', 'telegram'].includes(event.channel);
+  return <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${CHANNEL_STYLE[event.channel ?? ''] ?? (KIND_STYLE[event.kind] ?? KIND_STYLE.system).cls}`}>
+    {branded ? <BrandIcon name={event.channel!} className="h-5 w-5" /> : event.channel === 'email' ? <Mail className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
+  </span>;
+}
+
+async function readTimelineRows(makeQuery: () => any, listingLimit?: number): Promise<{ data: any[] }> {
+  const rows: any[] = [];
+  const size = listingLimit ?? 500;
+  for (let from = 0; ; from += size) {
+    const { data, error } = await makeQuery().order('id', { ascending: false }).range(from, from + size - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (listingLimit || (data?.length ?? 0) < size) return { data: rows };
+  }
 }
 
 export default function SmartTimelineCard({
@@ -67,6 +89,16 @@ export default function SmartTimelineCard({
 }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const workspaceOwnerId = useActiveWorkspaceOwnerId();
+  const workspaceScope = workspaceOwnerId ?? user?.id ?? null;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const reducedMotion = useReducedMotion();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [rotation, setRotation] = useState(0);
+  const [channelFilter, setChannelFilter] = useState('');
+  const [kindFilter, setKindFilter] = useState('');
   const [note, setNote] = useState('');
   const [category, setCategory] = useState<NoteCategory>('note');
   const [autoCategory, setAutoCategory] = useState(true);
@@ -84,15 +116,15 @@ export default function SmartTimelineCard({
 
   const scopeKey = leadId ? `lead:${leadId}` : listingId ? `listing:${listingId}` : 'none';
 
-  const { data: events = [], isLoading } = useQuery({
-    queryKey: ['smart-timeline', scopeKey],
-    enabled: !!(leadId || listingId),
+  const { data: timeline, isLoading } = useQuery({
+    queryKey: ['smart-timeline', workspaceScope, scopeKey],
+    enabled: !!workspaceScope && !!(leadId || listingId),
     staleTime: 15_000,
     // Keeps signature badges (pending → signed) current without a page refresh.
     refetchInterval: 20_000,
     refetchOnWindowFocus: true,
 
-    queryFn: async (): Promise<TimelineEvent[]> => {
+    queryFn: async () => {
       const out: TimelineEvent[] = [];
 
       const activityFilter = leadId
@@ -100,51 +132,46 @@ export default function SmartTimelineCard({
         : `thread_key.eq.listing:${listingId},metadata->>listing_id.eq.${listingId}`;
 
       const [activity, msgs, meets, tours, tasks, docs, entity] = await Promise.all([
-        (supabase as any)
+        readTimelineRows(() => (supabase as any)
           .from('interaction_activity_log')
           .select('id, action_type, platform, content, actor_label, actor_type, created_at, metadata')
+          .eq('workspace_owner_id', workspaceScope)
           .or(activityFilter)
-          .order('created_at', { ascending: false })
-          .limit(80),
+          .order('created_at', { ascending: false }), leadId ? undefined : 80),
         leadId
-          ? (supabase as any)
+          ? readTimelineRows(() => (supabase as any)
               .from('messages')
               .select('id, content, channel, platform, sender_type, direction, created_at')
               .eq('lead_id', leadId)
-              .order('created_at', { ascending: false })
-              .limit(60)
+              .order('created_at', { ascending: false }), leadId ? undefined : 60)
           : Promise.resolve({ data: [] }),
         leadId
-          ? (supabase as any)
+          ? readTimelineRows(() => (supabase as any)
               .from('meetings')
               .select('id, title, description, starts_at, status, location')
               .eq('lead_id', leadId)
-              .order('starts_at', { ascending: false })
-              .limit(30)
+              .order('starts_at', { ascending: false }), leadId ? undefined : 30)
           : Promise.resolve({ data: [] }),
         listingId
-          ? (supabase as any)
+          ? readTimelineRows(() => (supabase as any)
               .from('property_tours')
               .select('id, client_name, notes, scheduled_at, status')
               .eq('listing_id', listingId)
-              .order('scheduled_at', { ascending: false })
-              .limit(30)
+              .order('scheduled_at', { ascending: false }), leadId ? undefined : 30)
           : Promise.resolve({ data: [] }),
-        (supabase as any)
+        readTimelineRows(() => (supabase as any)
           .from('scheduled_items')
           .select('id, title, content, status, scheduled_for, item_type, metadata')
           .or(leadId ? `metadata->>lead_id.eq.${leadId}` : `metadata->>listing_id.eq.${listingId}`)
-          .order('scheduled_for', { ascending: false })
-          .limit(40),
+          .order('scheduled_for', { ascending: false }), leadId ? undefined : 40),
         leadId
-          ? (supabase as any)
+          ? readTimelineRows(() => (supabase as any)
               .from('closing_documents')
               .select('id, title, template_key, status, created_at, sent_at, signed_at, viewed_at')
               .eq('lead_id', leadId)
-              .order('created_at', { ascending: false })
-              .limit(30)
+              .order('created_at', { ascending: false }), leadId ? undefined : 30)
           : Promise.resolve({ data: [] }),
-        leadId ? supabase.from('leads').select('created_at,preferences,gender').eq('id',leadId).maybeSingle() : supabase.from('listings').select('created_at,source').eq('id',listingId ?? '').maybeSingle(),
+        leadId ? supabase.from('leads').select('created_at,preferences,gender,full_name,profile_picture_url').eq('id',leadId).maybeSingle() : supabase.from('listings').select('created_at,source').eq('id',listingId ?? '').maybeSingle(),
       ]);
 
       if (entity.error) throw entity.error;
@@ -179,6 +206,14 @@ export default function SmartTimelineCard({
       }
 
       for (const r of (activity?.data ?? []) as any[]) {
+        if (r.action_type === CRM_IMPORT_TASK) {
+          out.push({ id: `act-${r.id}`, kind: 'task', label: importedTaskTitle(r),
+            detail: String(r.content ?? ''), at: asDate(importedTaskDueAt(r) ?? r.created_at),
+            channel: r.platform ?? 'crm', taskStatus: importedTaskStatus(r),
+            actionGuidance: importedTaskAction(r) ?? 'יש לעיין במשימה ולבצע את הפעולה הנדרשת.',
+          });
+          continue;
+        }
         const meta = (r.metadata ?? {}) as any;
         // Skip signature log rows we already render from closing_documents.
         if (
@@ -199,6 +234,11 @@ export default function SmartTimelineCard({
               : `${r.action_type === 'interaction' ? 'אינטראקציה' : 'פעילות'} · ${r.platform}`,
           detail: String(r.content ?? ''),
           at: asDate(r.created_at),
+          channel: r.platform ?? 'internal',
+          ...(r.action_type === CRM_IMPORT_ACTIVITY ? {
+            messageTarget: timelineMessageTarget(String(r.id), true),
+            actionGuidance: importedActivityNextAction(r),
+          } : {}),
           actor: r.actor_label ?? (r.actor_type === 'ai' ? 'AI' : null),
           ...(isSignature
             ? { signatureStatus: meta.signature_status === 'signed' ? 'signed' as const : 'pending' as const }
@@ -210,6 +250,8 @@ export default function SmartTimelineCard({
       for (const r of (msgs?.data ?? []) as any[]) {
         out.push({
           id: `msg-${r.id}`,
+          channel: r.channel ?? r.platform ?? 'whatsapp',
+          messageTarget: timelineMessageTarget(String(r.id)),
           kind: 'message',
           label: `${r.sender_type === 'voter' || r.direction === 'inbound' ? female ? 'הודעה מהלקוחה' : 'הודעה מהלקוח' : 'הודעה יוצאת'} · ${r.channel ?? r.platform ?? ''}`,
           detail: String(r.content ?? ''),
@@ -241,6 +283,8 @@ export default function SmartTimelineCard({
         if (String(r.item_type ?? '') === 'social_post') continue;
         out.push({
           id: `task-${r.id}`,
+          taskStatus: String(r.status ?? 'pending'),
+          actionGuidance: String(r.metadata?.next_action ?? r.metadata?.action_type ?? r.title ?? 'יש לעיין במשימה ולבצע את הפעולה הנדרשת.'),
           kind: 'task',
           label: `משימה · ${r.status ?? ''}`,
           detail: [r.title, r.content].filter(Boolean).join(' · '),
@@ -248,7 +292,10 @@ export default function SmartTimelineCard({
         });
       }
 
-      return out.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+      return { events: timelineEvents(out), identity: {
+        name: typeof entityRow?.full_name === 'string' ? entityRow.full_name : 'ללא שם',
+        avatarUrl: typeof entityRow?.profile_picture_url === 'string' ? entityRow.profile_picture_url : null,
+      } };
     },
   });
 
@@ -309,16 +356,41 @@ export default function SmartTimelineCard({
       toast.success(vars.createTask ? 'ההערה נשמרה ונוצרה משימת מעקב' : 'ההערה נשמרה');
       setNote('');
       setDismissedSuggestion(false);
-      queryClient.invalidateQueries({ queryKey: ['smart-timeline', scopeKey] });
+      queryClient.invalidateQueries({ queryKey: ['smart-timeline', workspaceScope, scopeKey] });
       queryClient.invalidateQueries({ queryKey: ['command-center-tasks'] });
     },
     onError: (e: any) => toast.error(e?.message ?? 'שמירת ההערה נכשלה'),
   });
 
-  const visible = events.slice(0, limit);
+  const events = timeline?.events ?? [];
+  const filtered = timelineEvents(events, { channel: channelFilter, kind: kindFilter });
+  const visible = filtered.slice(0, limit);
+  const recent = recentTimelineEvents(events);
+  const summary = recent[rotation % Math.max(1, recent.length)];
+  const channels = [...new Set(events.flatMap(event => event.channel ? [event.channel] : []))];
+  const kinds = [...new Set(events.map(event => event.kind))];
+  useEffect(() => {
+    setRotation(0);
+    setLimit(20);
+    setChannelFilter('');
+    setKindFilter('');
+  }, [scopeKey, workspaceScope]);
+  useEffect(() => {
+    if (!shouldRotateTimeline(recent.length, timelineOpen, hovered || focused, !!reducedMotion)) return;
+    const timer = window.setInterval(() => setRotation(value => value + 1), TIMELINE_ROTATION_MS);
+    return () => window.clearInterval(timer);
+  }, [recent.length, timelineOpen, hovered, focused, reducedMotion, scopeKey, workspaceScope]);
+  const openMessage = (event: TimelineEvent) => {
+    if (!leadId) return;
+    const url = timelineInboxUrl(leadId, event);
+    if (url) navigate(url, { state: buildClientChatNavigation({
+      leadId, name: timeline?.identity.name ?? 'ללא שם', avatarUrl: timeline?.identity.avatarUrl,
+      returnTo: location.pathname + location.search, returnScroll: window.scrollY, profileReturnLeadId: leadId,
+    }) });
+  };
 
   return (
-    <div className={`space-y-4 ${className ?? ''}`} dir="rtl">
+    <div className={`flex flex-col gap-4 ${className ?? ''}`} dir="rtl">
       <div className={`rounded-xl border border-border bg-card p-3 ${noteOpen ? 'space-y-3' : ''}`}>
         <button type="button" className="flex w-full items-center justify-between gap-2 text-start" onClick={() => { if (collapsible) { setNoteOpen((value) => !value); setTimelineOpen(false); } }} aria-expanded={noteOpen}>
           <p className="flex items-center gap-2 text-sm font-bold text-foreground">
@@ -386,62 +458,77 @@ export default function SmartTimelineCard({
         </AnimatedExpansion>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-3">
-        <button type="button" className={`flex w-full items-center gap-2 text-start text-sm font-semibold ${timelineOpen ? 'mb-3' : ''}`} onClick={() => { if (collapsible) { setTimelineOpen((value) => !value); setNoteOpen(false); } }} aria-expanded={timelineOpen}>
+      <div className="order-first rounded-xl border border-border bg-card p-3"
+        onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+        onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
+        <button type="button" className={`flex w-full items-center gap-2 text-start text-sm font-semibold ${timelineOpen ? 'mb-3' : ''}`} onClick={() => { setTimelineOpen((value) => !value); if (collapsible) setNoteOpen(false); }} aria-expanded={timelineOpen}>
           <Clock className="h-4 w-4" /> {title}
           <Badge variant="outline" className="text-[10px] ms-auto">{events.length} אירועים</Badge>
-          {collapsible && <ChevronDown className={`h-4 w-4 transition-transform ${timelineOpen ? 'rotate-180' : ''}`} />}
+          <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${timelineOpen ? 'rotate-180' : ''}`} />
         </button>
 
-        <AnimatedExpansion open={timelineOpen}>
+        {!timelineOpen && <button type="button" className="mt-3 flex w-full items-center gap-3 rounded-lg bg-muted/40 p-4 text-start focus-visible:outline focus-visible:outline-ring" onClick={() => { setTimelineOpen(true); if (collapsible) setNoteOpen(false); }} aria-expanded={false} aria-label="הרחבת ציר הזמן">
+          {summary ? <><EventIcon event={summary} /><span className="min-w-0 flex-1"><span className="block text-base font-bold">{summary.label}</span><span className="mt-1 block line-clamp-2 text-base text-muted-foreground">{summary.detail || '—'}</span><span className="mt-2 block text-sm text-muted-foreground">{format(new Date(summary.at), 'dd/MM/yyyy HH:mm')} · {recent.length > 1 ? `${rotation % recent.length + 1}/${recent.length}` : 'פעילות אחרונה'}</span></span></> : <span className="text-base text-muted-foreground">{isLoading ? 'טוען פעילות…' : 'אין אירועים מתועדים'}</span>}
+        </button>}
+        <AnimatedExpansion open={timelineOpen} autoReveal={false}>
+        <div className="mb-4 space-y-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="סינון לפי ערוץ">
+            {['', ...channels].map(channel => <Button key={channel} size="sm" variant={channelFilter === channel ? 'default' : 'outline'} aria-pressed={channelFilter === channel} onClick={() => { setChannelFilter(channel); setLimit(20); }}>{CHANNEL_LABEL[channel] ?? (channel || 'כל הערוצים')}</Button>)}
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="סינון לפי סוג פעילות">
+            {['', ...kinds].map(kind => <Button key={kind} size="sm" variant={kindFilter === kind ? 'default' : 'outline'} aria-pressed={kindFilter === kind} onClick={() => { setKindFilter(kind); setLimit(20); }}>{KIND_LABEL[kind] ?? 'כל הפעילויות'}</Button>)}
+          </div>
+        </div>
         {isLoading && (
           <div className="flex justify-center py-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
         )}
-        {!isLoading && events.length === 0 && (
+        {!isLoading && filtered.length === 0 && (
           <p className="py-4 text-center text-sm text-muted-foreground">אין אירועים מתועדים</p>
         )}
 
         <div className="space-y-0">
           {visible.map((evt, idx) => {
-            const style = KIND_STYLE[evt.kind] ?? KIND_STYLE.system;
-            const Icon = style.icon;
             return (
-              <div key={evt.id} className="flex gap-3">
+              <div key={evt.id}>
+                {(idx === 0 || isOpenTimelineTask(evt) !== isOpenTimelineTask(visible[idx - 1])) && <h3 className="mb-3 text-base font-bold">{isOpenTimelineTask(evt) ? 'משימות פתוחות · מה לעשות עכשיו' : 'היסטוריית פעילות'}</h3>}
+                <div className="flex gap-3">
                 <div className="flex flex-col items-center">
-                  <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${style.cls}`}>
-                    <Icon className="h-3.5 w-3.5" />
-                  </div>
+                  <EventIcon event={evt} />
                   {idx < visible.length - 1 && <div className="mt-1 w-px flex-1 bg-border" />}
                 </div>
                 <div className="min-w-0 flex-1 pb-4">
-                  <div className="mb-0.5 flex items-center gap-2">
-                    <span className="text-xs font-semibold">{evt.label}</span>
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <span className="text-base font-semibold">{evt.label}</span>
+                    {evt.taskStatus && <Badge variant="outline">{evt.taskStatus}</Badge>}
                     {evt.actor && <span className="text-[10px] text-muted-foreground">· {evt.actor}</span>}
                     {evt.signatureStatus && (
                       <Badge
                         variant="outline"
                         className={`text-[10px] ${evt.signatureStatus === 'signed'
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                          : 'border-amber-300 bg-amber-50 text-amber-700'}`}
+                          ? 'border-success/30 bg-success/10 text-success'
+                          : 'border-warning/30 bg-warning/10 text-warning'}`}
                       >
                         {evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}
                       </Badge>
                     )}
 
-                    <span className="text-[10px] text-muted-foreground ms-auto">
+                    <span className="text-sm text-muted-foreground ms-auto">
                       {format(new Date(evt.at), 'dd/MM/yyyy HH:mm')}
                     </span>
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground line-clamp-3">{evt.detail || '—'}</p>
+                  <p className="whitespace-pre-wrap break-words text-base leading-7 text-muted-foreground">{evt.detail || '—'}</p>
+                  {evt.actionGuidance && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-base font-medium text-primary">הפעולה הבאה: {evt.actionGuidance}</p>}
+                  {leadId && evt.messageTarget && <Button type="button" variant="link" className="h-auto px-0 py-2 text-base" onClick={() => openMessage(evt)}>פתיחה בשיחה</Button>}
                 </div>
+              </div>
               </div>
             );
           })}
         </div>
 
-        {events.length > limit && (
+        {filtered.length > limit && (
           <Button variant="outline" size="sm" className="w-full text-xs" onClick={() => setLimit((l) => l + 30)}>
-            הצג עוד {events.length - limit} אירועים
+            הצג עוד {filtered.length - limit} אירועים
           </Button>
         )}
         </AnimatedExpansion>

@@ -389,7 +389,7 @@ const RealEstateDashboard = () => {
         <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
           {[
             { icon: Building2, label: 'הנכסים שלי', to: '/properties', tone: 'nav-properties', count: activeListings },
-            { icon: Users, label: 'לידים', to: '/lead-crm', tone: 'nav-tasks', count: cockpit?.leads },
+            { icon: Users, label: 'קונים', to: '/clients/buyers', tone: 'nav-tasks', count: cockpit?.leads },
             { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: cockpit?.chats },
             { icon: Megaphone, label: 'קמפיינים', to: '/campaigns', tone: 'nav-posts', count: cockpit?.campaigns },
             { icon: ClipboardList, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'nav-deals', count: taskSummary?.open },
@@ -464,7 +464,7 @@ const RealEstateDashboard = () => {
           loading={loadingHot}
           tooltip="לידים שיצרו אינטראקציה ב-24 השעות האחרונות."
           accent="warning"
-          to="/lead-crm"
+          to="/clients/buyers"
         />
         <KpiCard
           icon={CalendarCheck2}

@@ -54,7 +54,7 @@ export function BrokerActivityShortcuts({ owner, onNavigate }: { owner: string; 
   const counts = useBrokerActivityCounts(owner).data;
   const items = [
     { icon: Building2, label: 'הנכסים שלי', value: counts?.listings, to: '/properties' },
-    { icon: Users, label: 'לידים', value: counts?.leads, to: '/lead-crm' },
+    { icon: Users, label: 'קונים', value: counts?.leads, to: '/clients/buyers' },
     { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox' },
     { icon: Megaphone, label: 'קמפיינים', to: '/campaigns' },
     { icon: CalendarClock, label: 'סיורים ושיחות קרובים', value: counts?.meetings, to: '/command-center' },

@@ -38,7 +38,7 @@ describe('sidebar wallet and incoming-lead counter', () => {
     expect(badge.compareDocumentPosition(screen.getByText('לידים')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('button', { name: /מה מייצג/ })).not.toBeInTheDocument();
     fireEvent.click(button);
-    expect(mocks.navigate).toHaveBeenCalledWith('/lead-crm');
+    expect(mocks.navigate).toHaveBeenCalledWith('/clients/buyers');
     expect(mocks.mobile).toHaveBeenCalledWith(false);
   });
   it('never shows the Super Admin shortcut in the drawer; it lives in the site header', () => {

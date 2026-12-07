@@ -5,11 +5,11 @@ describe('broker sidebar navigation', () => {
   it('keeps the exact requested broker menu order', () => {
     expect(BROKER_MENU_ORDER).toEqual([
       '/',
-      '/properties',
       '/clients/sellers',
       '/clients/buyers',
       '/clients/landlords',
       '/clients/renters',
+      '/properties',
       '/my-ads',
       '/command-center',
       '/signatures',

@@ -7972,6 +7972,8 @@ export type Database = {
           priority_score_components: NonNullable<Json>
           priority_score_updated_at: string | null
           profile_picture_url: string | null
+          received_at: string | null
+          received_at_has_time: boolean
           sentiment: string | null
           status: string | null
           telegram_username: string | null
@@ -8034,6 +8036,8 @@ export type Database = {
           priority_score_components?: NonNullable<Json>
           priority_score_updated_at?: string | null
           profile_picture_url?: string | null
+          received_at?: string | null
+          received_at_has_time?: boolean
           sentiment?: string | null
           status?: string | null
           telegram_username?: string | null
@@ -8094,6 +8098,8 @@ export type Database = {
           priority_score_components?: NonNullable<Json>
           priority_score_updated_at?: string | null
           profile_picture_url?: string | null
+          received_at?: string | null
+          received_at_has_time?: boolean
           sentiment?: string | null
           status?: string | null
           telegram_username?: string | null

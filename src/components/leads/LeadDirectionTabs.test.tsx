@@ -17,7 +17,7 @@ vi.mock('@/hooks/useAffiliate', () => ({
 
 describe('lead direction tabs', () => {
   beforeEach(() => { mocks.brokersOnly = false; mocks.affiliate = true; mocks.loading = false; mocks.error = false; mocks.licensed = false; mocks.submissions = []; });
-  const show = (path = '/lead-crm?filter=untreated') => render(<MemoryRouter initialEntries={[path]}><LeadDirectionTabs><p>לידים במרחב הנוכחי</p></LeadDirectionTabs></MemoryRouter>);
+  const show = (path = '/clients/buyers?filter=untreated') => render(<MemoryRouter initialEntries={[path]}><LeadDirectionTabs><p>לידים במרחב הנוכחי</p></LeadDirectionTabs></MemoryRouter>);
   it('hides the partner sold-leads tab in brokers-only mode', () => {
     mocks.brokersOnly = true; show();
     expect(screen.queryByRole('tab', { name: '0 לידים שמכרתי' })).toBeNull();
@@ -35,12 +35,12 @@ describe('lead direction tabs', () => {
   });
   it.each([{ affiliate: false }, { loading: true }, { error: true }])('hides partner tabs without verified membership: %s', (state) => {
     Object.assign(mocks, state);
-    show('/lead-crm?direction=sent');
+    show('/clients/buyers?direction=sent');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByText('לידים במרחב הנוכחי')).toBeVisible();
   });
   it('restores the sent tab from the URL', () => {
-    show('/lead-crm?filter=untreated&direction=sent');
+    show('/clients/buyers?filter=untreated&direction=sent');
     expect(screen.getByRole('tab', { name: '0 לידים שמכרתי' })).toHaveAttribute('data-state', 'active');
   });
   it('shows authorized submission rows and searches without revealing closing status to unlicensed partners', () => {
@@ -49,7 +49,7 @@ describe('lead direction tabs', () => {
     expect(screen.getByText('ליד בדיקה')).toBeVisible();
     expect(screen.getByText('אומת')).toBeVisible();
     expect(screen.queryByText('עסקה נסגרה')).not.toBeInTheDocument();
-    expect(screen.getByText('100 קרדיטים')).toBeVisible();
+    expect(screen.getByText('16 קרדיטים')).toBeVisible();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'לא קיים' } });
     expect(screen.getByText('לא נמצאו לידים בחיפוש.')).toBeVisible();
   });

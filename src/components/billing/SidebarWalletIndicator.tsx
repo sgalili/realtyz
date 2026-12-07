@@ -66,7 +66,7 @@ export function SidebarWalletIndicator() {
   // Every account except pure seekers sees the leads shortcut, even with zero leads or while roles load.
   void loading; void error; void isTeamMember; void isDeveloper;
   const showContacts = !isPropertySeekerOnly;
-  const leadsPath = isPartnerMode || isAffiliateOnly ? '/partner/contacts' : isPropertyOwnerOnly ? '/owner/leads' : '/lead-crm';
+  const leadsPath = isPartnerMode || isAffiliateOnly ? '/partner/contacts' : isPropertyOwnerOnly ? '/owner/leads' : '/clients/buyers';
 
   const walletButton = (
     <Button

@@ -408,7 +408,7 @@ const OmnichannelInbox = () => {
     },
   });
 
-  const { data: crmImportRows } = useQuery({
+  const { data: workspaceCrmImportRows } = useQuery({
     queryKey: ['crm-import-timeline', workspaceScope],
     enabled: !isDemoMode && !!workspaceScope,
     staleTime: 15000,
@@ -425,6 +425,52 @@ const OmnichannelInbox = () => {
       return (data ?? []) as CrmImportRow[];
     },
   });
+  // Workspace previews are capped. Load the selected lead independently, and
+  // fetch the exact target independently of that history's ordering/cap.
+  const importedHistoryLeadId = searchParams.get('lead') ?? selectedVoterId;
+  const importedTargetId = highlightMessageId?.startsWith('crm-activity-')
+    ? highlightMessageId.slice('crm-activity-'.length) : null;
+  const validImportedLead = !!importedHistoryLeadId && /^[0-9a-f-]{36}$/i.test(importedHistoryLeadId);
+  const { data: selectedLeadCrmRows } = useQuery({
+    queryKey: ['crm-import-selected-lead', workspaceScope, importedHistoryLeadId],
+    enabled: !isDemoMode && !!workspaceScope && validImportedLead,
+    staleTime: 15000,
+    refetchInterval: 30000,
+    queryFn: async () => {
+      const rows: CrmImportRow[] = [];
+      for (let from = 0; ; from += 500) {
+        const { data, error } = await supabase.from('interaction_activity_log')
+          .select('id, action_type, platform, content, metadata, created_at')
+          .eq('workspace_owner_id', workspaceScope!)
+          .eq('metadata->>lead_id', importedHistoryLeadId!)
+          .in('action_type', [CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK])
+          .order('created_at', { ascending: true }).order('id', { ascending: true })
+          .range(from, from + 499);
+        if (error) throw error;
+        rows.push(...(data ?? []) as CrmImportRow[]);
+        if ((data?.length ?? 0) < 500) return rows;
+      }
+    },
+  });
+  const { data: targetedCrmRows } = useQuery({
+    queryKey: ['crm-import-target', workspaceScope, importedHistoryLeadId, importedTargetId],
+    enabled: !isDemoMode && !!workspaceScope && validImportedLead && !!importedTargetId && /^[0-9a-f-]{36}$/i.test(importedTargetId),
+    staleTime: 15000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('interaction_activity_log')
+        .select('id, action_type, platform, content, metadata, created_at')
+        .eq('workspace_owner_id', workspaceScope!)
+        .eq('metadata->>lead_id', importedHistoryLeadId!)
+        .eq('id', importedTargetId!)
+        .in('action_type', [CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK]);
+      if (error) throw error;
+      return (data ?? []) as CrmImportRow[];
+    },
+  });
+  const crmImportRows = useMemo(() => [...new Map(
+    [...(workspaceCrmImportRows ?? []), ...(selectedLeadCrmRows ?? []), ...(targetedCrmRows ?? [])]
+      .map(row => [row.id, row] as const),
+  ).values()], [workspaceCrmImportRows, selectedLeadCrmRows, targetedCrmRows]);
   const crmActivitiesByLead = useMemo(() => {
     const map = new Map<string, CrmImportRow[]>();
     for (const row of crmImportRows ?? []) {

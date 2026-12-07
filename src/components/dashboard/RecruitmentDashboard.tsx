@@ -118,7 +118,7 @@ export function RecruitmentDashboard() {
             value={brokerContacts ?? 0}
             loading={loadingContacts}
             tooltip="כל המתווכים שנמצאים איתם בקשר במרחב העבודה הזה."
-            to="/lead-crm"
+            to="/clients/buyers"
           />
           <KpiCard
             icon={UserPlus}
@@ -127,7 +127,7 @@ export function RecruitmentDashboard() {
             loading={loadingSignups}
             tooltip="בקשות הדגמה והרשמות שהתקבלו בשבעת הימים האחרונים."
             accent="success"
-            to="/lead-crm"
+            to="/clients/buyers"
           />
           <KpiCard
             icon={MessageCircle}
@@ -156,7 +156,7 @@ export function RecruitmentDashboard() {
         icon={<Megaphone className="h-4 w-4 text-primary" />}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Button className="h-auto justify-start py-3" variant="outline" onClick={() => navigate('/lead-crm')}>
+          <Button className="h-auto justify-start py-3" variant="outline" onClick={() => navigate('/clients/buyers')}>
             <Users className="me-2 h-4 w-4 text-emerald-600" />
             פנייה למתווכים חדשים
           </Button>

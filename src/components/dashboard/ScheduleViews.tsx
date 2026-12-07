@@ -4,7 +4,7 @@
  * Shared list/calendar switch plus month grid, used by BOTH the tours tab and
  * the tasks tab so the display toggle behaves identically in each of them.
  */
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { CalendarDays, ChevronLeft, ChevronRight, List } from 'lucide-react';
 
@@ -15,6 +15,7 @@ export type ScheduleItem = {
   /** ISO timestamp the item is scheduled for. */
   at: string | null;
   label: string;
+  hasTime?: boolean;
 };
 
 const DAY_LABELS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
@@ -126,6 +127,13 @@ export function ScheduleMonthGrid<T extends ScheduleItem>({
   renderItem: (item: T) => React.ReactNode;
   emptyLabel?: string;
 }) {
+  const recordsRef = useRef<HTMLDivElement>(null);
+  const [click, setClick] = useState<{ day: string; sequence: number } | null>(null);
+  useLayoutEffect(() => {
+    if (click && openDay === click.day) {
+      recordsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [click, openDay]);
   const byDay = useMemo(() => {
     const map = new Map<string, T[]>();
     for (const item of items) {
@@ -167,7 +175,10 @@ export function ScheduleMonthGrid<T extends ScheduleItem>({
             <button
               key={k}
               type="button"
-              onClick={() => onOpenDay(k)}
+              onClick={() => {
+                onOpenDay(k);
+                setClick(previous => ({ day: k, sequence: (previous?.sequence ?? 0) + 1 }));
+              }}
               className={`h-16 rounded-md border p-1 text-right transition-colors ${
                 isSelected ? 'border-primary bg-primary/10' : 'bg-muted/20 hover:bg-muted/40'
               } ${isToday ? 'ring-1 ring-primary/50' : ''}`}
@@ -176,7 +187,7 @@ export function ScheduleMonthGrid<T extends ScheduleItem>({
               <span className="mt-0.5 block space-y-0.5">
                 {list.slice(0, 2).map((item) => (
                   <span key={item.id} className="block truncate rounded bg-primary/15 px-1 text-[10px] text-primary">
-                    {item.at ? `${formatTime(item.at)} ` : ''}{item.label}
+                    {item.at && item.hasTime !== false ? `${formatTime(item.at)} ` : ''}{item.label}
                   </span>
                 ))}
                 {list.length > 2 ? (
@@ -187,7 +198,7 @@ export function ScheduleMonthGrid<T extends ScheduleItem>({
           );
         })}
       </div>
-      <div className="space-y-2">
+      <div ref={recordsRef} className="space-y-2 scroll-mt-4">
         {selected.length === 0 ? (
           <p className="py-2 text-center text-[13px] text-muted-foreground">{emptyLabel}</p>
         ) : (

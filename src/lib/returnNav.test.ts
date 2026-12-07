@@ -9,3 +9,8 @@ it('does not create return markers for dashboard-only view changes', () => {
   window.history.replaceState({__TSR_index:7},'', '/dashboard');
   expect(dashboardNavigationState(undefined,'?section=matches')).toBeUndefined();
 });
+it('remembers internal category origins but not direct sidebar entry', () => {
+  window.history.replaceState({},'', '/command-center?tab=leads');
+  expect(dashboardNavigationState(undefined,'/clients/buyers')).toMatchObject({ returnTo:'/command-center?tab=leads' });
+  expect(dashboardNavigationState({ sidebarDirect:true },'/clients/buyers')).toEqual({ sidebarDirect:true });
+});

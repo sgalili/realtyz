@@ -10,7 +10,7 @@ export default function LeadPublicProfilePage() {
   const { leadId } = useParams();
   const navigate = useNavigate();
   const access = useLeadProfileAccess(leadId);
-  const close = () => { if (window.history.state?.idx > 0) navigate(-1); else navigate(leadId ? `/lead-crm/${encodeURIComponent(leadId)}` : '/lead-crm'); };
+  const close = () => { if (window.history.state?.idx > 0) navigate(-1); else navigate(leadId ? `/lead-crm/${encodeURIComponent(leadId)}` : '/clients/buyers'); };
   const p = access.data;
   return <main dir="rtl" className="mx-auto w-full max-w-2xl space-y-6 pb-6">
     <header className="flex items-center justify-between gap-2"><h1 className="text-xl font-bold">הפרופיל של {p?.full_name || 'הלקוח'}</h1><ProfilePageClose onClose={close} /></header>

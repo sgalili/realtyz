@@ -87,14 +87,12 @@ import { Route as ClientsBuyersRouteImport } from './routes/clients/buyers'
 import { Route as ClientsLandlordsRouteImport } from './routes/clients/landlords'
 import { Route as ClientsRentersRouteImport } from './routes/clients/renters'
 import { Route as ClientsSellersRouteImport } from './routes/clients/sellers'
-import { Route as CrmIndexRouteImport } from './routes/crm/index'
 import { Route as DemoIndexRouteImport } from './routes/demo/index'
 import { Route as DemoTypeRouteImport } from './routes/demo/$type'
 import { Route as DeveloperUserIdRouteImport } from './routes/developer/$userId'
 import { Route as GoIndexRouteImport } from './routes/go/index'
 import { Route as GoCodeIdRouteImport } from './routes/go/$codeId'
 import { Route as ITokenRouteImport } from './routes/i/$token'
-import { Route as LeadCrmIndexRouteImport } from './routes/lead-crm/index'
 import { Route as LeadCrmLeadIdRouteImport } from './routes/lead-crm/$leadId'
 import { Route as LeadProfileLeadIdRouteImport } from './routes/lead-profile/$leadId'
 import { Route as MyAdsIndexRouteImport } from './routes/my-ads/index'
@@ -536,11 +534,6 @@ const ClientsSellersRoute = ClientsSellersRouteImport.update({
   path: '/clients/sellers',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CrmIndexRoute = CrmIndexRouteImport.update({
-  id: '/crm/',
-  path: '/crm/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DemoIndexRoute = DemoIndexRouteImport.update({
   id: '/demo/',
   path: '/demo/',
@@ -569,11 +562,6 @@ const GoCodeIdRoute = GoCodeIdRouteImport.update({
 const ITokenRoute = ITokenRouteImport.update({
   id: '/i/$token',
   path: '/i/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeadCrmIndexRoute = LeadCrmIndexRouteImport.update({
-  id: '/lead-crm/',
-  path: '/lead-crm/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeadCrmLeadIdRoute = LeadCrmLeadIdRouteImport.update({
@@ -948,10 +936,8 @@ export interface FileRoutesByFullPath {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
-  '/crm/': typeof CrmIndexRoute
   '/demo/': typeof DemoIndexRoute
   '/go/': typeof GoIndexRoute
-  '/lead-crm/': typeof LeadCrmIndexRoute
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -1086,10 +1072,8 @@ export interface FileRoutesByTo {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
-  '/crm': typeof CrmIndexRoute
   '/demo': typeof DemoIndexRoute
   '/go': typeof GoIndexRoute
-  '/lead-crm': typeof LeadCrmIndexRoute
   '/my-ads': typeof MyAdsIndexRoute
   '/properties': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -1225,10 +1209,8 @@ export interface FileRoutesById {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
-  '/crm/': typeof CrmIndexRoute
   '/demo/': typeof DemoIndexRoute
   '/go/': typeof GoIndexRoute
-  '/lead-crm/': typeof LeadCrmIndexRoute
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -1365,10 +1347,8 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
-    | '/crm/'
     | '/demo/'
     | '/go/'
-    | '/lead-crm/'
     | '/my-ads/'
     | '/properties/'
     | '/.lovable/oauth/consent'
@@ -1503,10 +1483,8 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
-    | '/crm'
     | '/demo'
     | '/go'
-    | '/lead-crm'
     | '/my-ads'
     | '/properties'
     | '/.lovable/oauth/consent'
@@ -1641,10 +1619,8 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
-    | '/crm/'
     | '/demo/'
     | '/go/'
-    | '/lead-crm/'
     | '/my-ads/'
     | '/properties/'
     | '/.lovable/oauth/consent'
@@ -1780,10 +1756,8 @@ export interface RootRouteChildren {
   SignTokenRoute: typeof SignTokenRoute
   SocialEngagementRoute: typeof SocialEngagementRoute
   TourConfirmTokenRoute: typeof TourConfirmTokenRoute
-  CrmIndexRoute: typeof CrmIndexRoute
   DemoIndexRoute: typeof DemoIndexRoute
   GoIndexRoute: typeof GoIndexRoute
-  LeadCrmIndexRoute: typeof LeadCrmIndexRoute
   MyAdsIndexRoute: typeof MyAdsIndexRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -2359,13 +2333,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientsSellersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/crm/': {
-      id: '/crm/'
-      path: '/crm'
-      fullPath: '/crm/'
-      preLoaderRoute: typeof CrmIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/demo/': {
       id: '/demo/'
       path: '/demo'
@@ -2406,13 +2373,6 @@ declare module '@tanstack/react-router' {
       path: '/i/$token'
       fullPath: '/i/$token'
       preLoaderRoute: typeof ITokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lead-crm/': {
-      id: '/lead-crm/'
-      path: '/lead-crm'
-      fullPath: '/lead-crm/'
-      preLoaderRoute: typeof LeadCrmIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lead-crm/$leadId': {
@@ -2876,10 +2836,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignTokenRoute: SignTokenRoute,
   SocialEngagementRoute: SocialEngagementRoute,
   TourConfirmTokenRoute: TourConfirmTokenRoute,
-  CrmIndexRoute: CrmIndexRoute,
   DemoIndexRoute: DemoIndexRoute,
   GoIndexRoute: GoIndexRoute,
-  LeadCrmIndexRoute: LeadCrmIndexRoute,
   MyAdsIndexRoute: MyAdsIndexRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

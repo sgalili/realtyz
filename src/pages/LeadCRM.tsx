@@ -37,7 +37,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
-import { SelectModeToggle } from '@/components/ui/multi-select-controls';
 import { LeadSnapshot } from '@/components/leads/LeadSnapshot';
 import { CallHistoryList } from '@/components/dealroom/CallHistoryList';
 import { RitaLatestCallBadge, RitaQualificationTags } from '@/components/dealroom/RitaCallSummary';
@@ -52,7 +51,8 @@ import {
   Users, Trash2, X, Eye, Filter,
   Heart, MessageCircle, UserPlus, Map, Smile, Meh, Frown,
   Wallet, Compass, Radio, Target, Home as HomeIcon, Phone as PhoneIcon, Mail,
-  Loader2, Pencil, Check, Send, SlidersHorizontal, Snowflake, Sun, Flame, Handshake, PenLine, Mountain
+  Loader2, Pencil, Check, Send, SlidersHorizontal, Snowflake, Sun, Flame, Handshake, PenLine, Mountain,
+  Square, SquareCheckBig, Settings2,
 } from 'lucide-react';
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -97,6 +97,7 @@ import LeadDirectionTabs from '@/components/leads/LeadDirectionTabs';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useAffiliateLicense } from '@/hooks/useAffiliateLicense';
 import { activeLeadSide, leadCategoryOrFilter, leadKindsForSide, parseLeadSide, resolveLeadKind, visibleLeadKinds, type LeadKind, type LeadSide } from '@/lib/leadCategoryFilters';
+import { leadCategoryRoute } from '@/lib/leadCategoryRoutes';
 
 /**
  * isOwnerLead — Sellers and Landlords are property OWNERS, not seekers.
@@ -750,6 +751,20 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     }
   };
 
+  useEffect(() => {
+    const toggle = () => setSearchOpen((open) => !open);
+    const request = () => window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: searchOpen } }));
+    window.addEventListener('leads:toggle-search', toggle);
+    window.addEventListener('leads:request-search-state', request);
+    return () => {
+      window.removeEventListener('leads:toggle-search', toggle);
+      window.removeEventListener('leads:request-search-state', request);
+    };
+  }, [searchOpen]);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: searchOpen } }));
+  }, [searchOpen]);
+
   // Listen for hero-emitted add events (the '+' button lives in PageHero now).
   useEffect(() => {
     const handler = (e: Event) => {
@@ -929,7 +944,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       .slice(0, 12)
       .map(([k]) => k);
   }, [leads]);
-  const baseColCount = selectMode ? 6 : 5;
+  // Avatar/selection, name, phone, city, type and stage are always stable columns.
+  const baseColCount = 6;
 
   // Owner-only Homely columns. Only injected when the agent has filtered the
   // table to sellers or landlords (property owners). Each column is rendered
@@ -964,7 +980,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   });
   const listingsById: Record<string, any> = ownerListings ?? {};
 
-  const totalColCount = baseColCount + extraColumns.length + (isOwnerView ? HOMELY_OWNER_COLUMNS.length : 0);
+  const totalColCount = baseColCount + extraColumns.length + (isOwnerView ? HOMELY_OWNER_COLUMNS.length : 0) + 1;
 
   // Lightweight query for filter options (distinct values)
   const { data: filterOptions } = useQuery({
@@ -1445,7 +1461,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       ]);
       setSingleDeleteId(null);
       setSelectedVoterId(null);
-      if (routeLeadId) navigate('/lead-crm');
+      if (routeLeadId) navigate(leadCategoryRoute(resolveLeadKind(selectedVoter)));
       toast.success('הליד נמחק לצמיתות');
     } catch (err: any) {
       toast.error('מחיקה נכשלה: ' + (err?.message || 'שגיאה'));
@@ -1927,14 +1943,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       {!embeddedLeadId && !managedLeadOpen && <Card className="border-border/50 shadow-xs">
         <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
-            {/* Selection starts at the right; search stays collapsed at the far left. */}
-            <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label="חיפוש, בחירה וסינון לידים">
-              <SelectModeToggle
-                total={filtered?.length ?? 0}
-                active={selectMode}
-                className={selectMode ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground ring-2 ring-primary/20' : 'border border-border'}
-                onToggle={() => { setSelectMode((v) => !v); setSelectedIds(new Set()); }}
-              />
+            {/* Category filters stay here; search opens from the blue hero. */}
+            <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label="סינון לידים">
               <div className="scrollbar-none flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto">
                 {(lockedKind ? [] : leadKindOptions).map((t) => {
                   const on = leadKinds.includes(t.v);
@@ -1958,18 +1968,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   );
                 })}
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={`h-8 w-8 shrink-0 ${searchOpen || search ? 'text-primary' : 'text-muted-foreground'}`}
-                aria-label={searchOpen ? 'סגירת חיפוש לידים' : 'חיפוש לידים'}
-                title="חיפוש לידים"
-                aria-expanded={searchOpen}
-                onClick={() => setSearchOpen(open => !open)}
-              >
-                <Search className="h-4 w-4" />
-              </Button>
             </div>
             {selectMode && (
               <div className="flex shrink-0 animate-fade-in items-center gap-1 overflow-x-auto whitespace-nowrap" role="toolbar" aria-label="פעולות על לידים נבחרים">
@@ -1981,7 +1979,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               </div>
             )}
             {searchOpen && (
-              <div className="relative min-w-0 flex-1 animate-fade-in">
+              <div id="lead-search-drawer" className="relative min-w-0 flex-1 origin-top animate-fade-in rounded-lg border border-border/60 bg-background p-2 shadow-sm">
                 <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input autoFocus placeholder="חיפוש לידים ואנשי קשר" className="h-9 w-full pl-9 pr-9" value={search} onChange={(e) => setSearch(e.target.value)} />
                 <button
@@ -2068,10 +2066,24 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             <Table className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
               <TableHeader>
                 <TableRow className="hover:bg-transparent bg-muted/30">
-                  {selectMode && <TableHead className="w-10 min-w-10 text-center">
-                    <Checkbox className="rounded-none align-middle" checked={allFilteredSelected} onCheckedChange={toggleAll} aria-label="בחר הכל" title="בחר הכל" />
-                  </TableHead>}
-                  <TableHead className="w-auto font-semibold text-xs text-left">שם</TableHead>
+                  <TableHead className="w-20 min-w-20 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-primary"
+                        aria-label={selectMode ? 'סגירת בחירה מרובה' : 'בחירה מרובה'}
+                        title={selectMode ? 'סגירת בחירה מרובה' : 'בחירה מרובה'}
+                        aria-pressed={selectMode}
+                        onClick={() => { setSelectMode((value) => !value); setSelectedIds(new Set()); }}
+                      >
+                        {selectMode ? <SquareCheckBig className="h-4 w-4" /> : <Square className="h-4 w-4" />}
+                      </Button>
+                      {selectMode && <Checkbox className="rounded-none align-middle" checked={allFilteredSelected} onCheckedChange={toggleAll} aria-label="בחר הכל" title="בחר הכל" />}
+                    </div>
+                  </TableHead>
+                  <TableHead className="w-auto text-start font-semibold text-xs">שם</TableHead>
                   <TableHead className="w-auto font-semibold text-xs text-left">טלפון</TableHead>
                   <TableHead className="w-auto font-semibold text-xs text-left">עיר</TableHead>
                   <TableHead className="w-auto text-center font-semibold text-xs">סוג</TableHead>
@@ -2082,6 +2094,17 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   {isOwnerView && HOMELY_OWNER_COLUMNS.map((col) => (
                     <TableHead key={`oh-${col.key}`} className="w-auto font-semibold text-xs text-center bg-blue-50/60">{col.label}</TableHead>
                   ))}
+                  <TableHead className="w-12 min-w-12 text-center">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="הגדרות טבלה" title="הגדרות טבלה"><Settings2 className="h-4 w-4" /></Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setCompactMode(false)}>{!compactMode && <Check className="h-4 w-4" />}תצוגה רגילה</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setCompactMode(true)}>{compactMode && <Check className="h-4 w-4" />}תצוגה קומפקטית</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -2145,12 +2168,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     const homelyId = prefs.homely_id ? String(prefs.homely_id) : null;
                     return (
                       <TableRow key={lead.id} className={rowCls} tabIndex={0} onClick={() => setSelectedVoterId(lead.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedVoterId(lead.id); } }}>
-                        {selectMode && <TableCell className="w-10 min-w-10 text-center" onClick={(e) => e.stopPropagation()}>
-                          <Checkbox className="rounded-none align-middle" checked={selectedIds.has(lead.id)} onCheckedChange={() => toggleOne(lead.id)} aria-label={`בחר ליד ${lead.full_name || ''}`} />
-                        </TableCell>}
-                        <TableCell className="font-medium whitespace-nowrap" onClick={() => setSelectedVoterId(lead.id)}>
-                          <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                        <TableCell className="w-20 min-w-20 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            {selectMode && <span onClick={(event) => event.stopPropagation()}><Checkbox className="rounded-none align-middle" checked={selectedIds.has(lead.id)} onCheckedChange={() => toggleOne(lead.id)} aria-label={`בחר ליד ${lead.full_name || ''}`} /></span>}
                             <VoterAvatar fullName={lead.full_name} profilePictureUrl={(lead as any).profile_picture_url} className="h-9 w-9" textClassName="text-xs" />
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-start font-medium whitespace-nowrap" onClick={() => setSelectedVoterId(lead.id)}>
+                          <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                             <div className="flex flex-col min-w-0">
                               <span className="min-w-0 truncate whitespace-nowrap text-sm font-semibold">{lead.full_name || '-'}</span>
                               <RitaLatestCallBadge summary={parseRitaCallSummary(prefs.rita_last_call)} />
@@ -2233,6 +2258,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                             );
                           });
                         })()}
+                        <TableCell className="w-12 min-w-12" aria-hidden="true" />
                       </TableRow>
                     );
                   })}
@@ -2428,6 +2454,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
             return (
               <>
+                <SmartTimelineCard leadId={selectedVoter.id} title="ציר זמן מלא" collapsible />
                 <div className="flex flex-col items-center gap-1.5 pb-1">
                   {(() => {
                     // Merge column-level social identifiers with the enrichment
@@ -2803,9 +2830,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
                   
 
-
-                  {/* Smart timeline + quick note + follow-up extraction */}
-                  <SmartTimelineCard leadId={selectedVoter.id} title="ציר זמן מלא" collapsible />
 
 
                 </div>

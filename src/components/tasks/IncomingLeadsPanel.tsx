@@ -5,6 +5,8 @@
  * scheduled demo of the ACTIVE workspace so the whole intake queue is handled
  * in one place instead of on the dashboard.
  */
+import { ScheduleMonthGrid, type ScheduleView } from '@/components/dashboard/ScheduleViews';
+import { formatLeadReceivedAt, intakeScheduleAt } from '@/lib/taskIntakeDates';
 import { useNavigate } from '@/lib/router-compat';
 import { useQuery } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
@@ -78,7 +80,14 @@ export function useScheduledDemosCount() {
   return data;
 }
 
-export function IncomingLeadsPanel({ mode }: { mode: Mode }) {
+export function IncomingLeadsPanel({ mode, view, month, onMonthChange, openDay, onOpenDay }: {
+  mode: Mode;
+  view: ScheduleView;
+  month: Date;
+  onMonthChange: (month: Date) => void;
+  openDay: string | null;
+  onOpenDay: (day: string) => void;
+}) {
   const navigate = useNavigate();
   const ownerId = useActiveWorkspaceOwnerId();
 
@@ -90,7 +99,7 @@ export function IncomingLeadsPanel({ mode }: { mode: Mode }) {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
       const { data } = await supabase
         .from('leads')
-        .select('id, full_name, phone_number, city, interest_tag, lead_stage, status, created_at, profile_picture_url')
+        .select('id, full_name, phone_number, city, interest_tag, lead_stage, status, created_at, received_at, received_at_has_time, profile_picture_url')
         .eq('workspace_owner_id', ownerId!)
         .gte('created_at', since)
         .order('created_at', { ascending: false })
@@ -137,15 +146,13 @@ export function IncomingLeadsPanel({ mode }: { mode: Mode }) {
     );
   }
 
-  return (
-    <ul className="space-y-2">
-      {rows.map((row: any) => {
+  const renderCard = (row: any) => {
         const isLead = mode === 'leads';
         const name = isLead
           ? row.full_name || 'ליד חדש'
           : [row.first_name, row.last_name].filter(Boolean).join(' ') || 'מתווך חדש';
         const phone = isLead ? row.phone_number : row.phone;
-        const target = isLead ? `/lead-crm/${row.id}` : row.lead_id ? `/lead-crm/${row.lead_id}` : '/lead-crm';
+        const target = isLead ? `/lead-crm/${row.id}` : row.lead_id ? `/lead-crm/${row.lead_id}` : '/clients/buyers';
         return (
           <li key={row.id}>
             <button
@@ -177,7 +184,7 @@ export function IncomingLeadsPanel({ mode }: { mode: Mode }) {
                   )}
                 </span>
                 <span className="block text-[13px] text-muted-foreground">
-                  {row.created_at ? formatDistanceToNow(new Date(row.created_at), { addSuffix: true, locale: he }) : ''}
+                  {isLead ? formatLeadReceivedAt(row.received_at, row.received_at_has_time) : row.created_at ? formatDistanceToNow(new Date(row.created_at), { addSuffix: true, locale: he }) : ''}
                   {!isLead && row.notes ? ` · ${row.notes}` : ''}
                 </span>
               </span>
@@ -198,9 +205,25 @@ export function IncomingLeadsPanel({ mode }: { mode: Mode }) {
             )}
           </li>
         );
-      })}
-    </ul>
-  );
+  };
+  if (view === 'list') return <ul className="space-y-2">{rows.map(renderCard)}</ul>;
+  const items = rows.map(row => ({
+    id: row.id,
+    at: intakeScheduleAt(mode, row),
+    hasTime: mode !== 'leads' || row.received_at_has_time !== false,
+    label: mode === 'leads' ? row.full_name || 'ליד חדש' : [row.first_name, row.last_name].filter(Boolean).join(' ') || 'מתווך חדש',
+    row,
+  }));
+  const undated = items.filter(item => !item.at);
+  return <div className="space-y-4">
+    <ScheduleMonthGrid items={items} monthCursor={month} onMonthChange={onMonthChange}
+      openDay={openDay} onOpenDay={onOpenDay}
+      renderItem={item => <ul key={item.id} className="space-y-2">{renderCard(item.row)}</ul>} />
+    {undated.length > 0 && <section aria-label="ללא תאריך קבלה" className="space-y-2">
+      <h3 className="text-sm font-semibold">ללא תאריך קבלה</h3>
+      <ul className="space-y-2">{undated.map(item => renderCard(item.row))}</ul>
+    </section>}
+  </div>;
 }
 
 export default IncomingLeadsPanel;

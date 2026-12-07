@@ -14,7 +14,7 @@ const PROPERTY_QUICK_LINK = { label: 'נכסים', path: '/properties', icon: Bu
 
 const QUICK_LINKS = [
   { label: 'לוח בקרה', path: '/command-center', icon: LayoutDashboard },
-  { label: 'לידים', path: '/lead-crm', icon: User },
+  { label: 'קונים', path: '/clients/buyers', icon: User },
   PROPERTY_QUICK_LINK,
   { label: 'תיבת הודעות', path: '/inbox', icon: MessageSquare },
   { label: 'שידור לקהילה', path: '/broadcast', icon: Radio },
@@ -157,7 +157,7 @@ export function GlobalSearch({ open: openProp, onOpenChange }: GlobalSearchProps
         type: 'lead',
         title: v.full_name || 'ללא שם',
         subtitle: `${formatPhoneDisplay(v.phone_number)}${v.city ? ` · ${v.city}` : ''}`,
-        path: `/lead-crm?lead=${v.id}`,
+        path: `/lead-crm/${v.id}`,
       }));
 
       const listingResults: SearchResult[] = (listingsRes.data ?? []).map((l: any) => ({

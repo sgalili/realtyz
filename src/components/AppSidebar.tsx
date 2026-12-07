@@ -92,14 +92,6 @@ const MY_ADS_ITEM: NavItem = {
   badgeClass: 'bg-primary/10 text-primary ring-primary/20',
 };
 
-const MY_CLIENTS_ITEM: NavItem = {
-  title: 'קונים / שוכרים',
-  url: '/lead-crm',
-  icon: ClientsIcon,
-  iconColor: '!text-[hsl(var(--sale))]',
-  badgeClass: 'bg-sky-50 text-sky-700 ring-sky-200',
-};
-
 /** Four isolated client-type pages, in the fixed broker order. */
 const CLIENT_TYPE_ITEMS: NavItem[] = [
   { title: 'מוכרים', url: '/clients/sellers', icon: Home, iconColor: '!text-[hsl(var(--success))]', badgeClass: 'bg-amber-50 text-amber-700 ring-amber-200' },
@@ -136,7 +128,7 @@ const NAV_ITEMS: NavItem[] = [
     aliases: ['/broadcast', '/automations', '/campaign-strategy', '/approval-queue', '/calendar', '/sms-blast', '/ads'],
   },
   {
-    title: 'מוכרים / משכירים',
+    title: 'ניהול נכסים',
     url: '/properties',
     icon: Home,
     iconColor: '!text-[hsl(var(--success))]',
@@ -277,7 +269,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
       const projects = NAV_ITEMS.find((i) => i.url === '/developers');
       return projects ? [{ ...projects, title: 'הפרויקטים שלנו', url: '/developer-dashboard' }, ...base] : base;
     }
-    const availableItems = [...NAV_ITEMS, MY_ADS_ITEM, ...(brokersOnly ? [MY_CLIENTS_ITEM, ...CLIENT_TYPE_ITEMS] : [])];
+    const availableItems = [...NAV_ITEMS, MY_ADS_ITEM, ...(brokersOnly ? CLIENT_TYPE_ITEMS : [])];
     return BROKER_NAV_PATHS
       .map((path) => availableItems.find((item) => item.url === path))
       .filter((item): item is NavItem => {
@@ -312,7 +304,6 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     if (!counts || audience !== 'professional') return undefined;
     switch (url) {
       case '/command-center': return counts.tasks;
-      case '/lead-crm': return counts.leads;
       case '/clients/sellers': return counts.sellers;
       case '/clients/buyers': return counts.buyers;
       case '/clients/landlords': return counts.landlords;
@@ -472,7 +463,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                     <SidebarMenuButton asChild isActive={active}>
                       <NavLink
                         to={item.url}
-                        state={item.url === '/developer-dashboard' ? returnState() : undefined}
+                        state={item.url === '/developer-dashboard' ? returnState() : item.url.startsWith('/clients/') ? { sidebarDirect: true } : undefined}
                         data-walkthrough-path={item.url}
                         data-walkthrough-title={item.title.trim()}
                         end={item.url === '/command-center'}

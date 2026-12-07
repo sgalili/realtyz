@@ -33,7 +33,7 @@ const PAGE_COPY: Record<string, string> = {
   '/dashboard': 'בודקים את תמונת הפעילות העדכנית של המשרד.',
   '/campaigns': 'מכינים תוכן ושומרים בממתין לפרסום; לאחר חיבור החשבון ובחירת יעדים משחררים לפרסום או לתזמון.',
   '/posts': 'עוקבים אחרי הקמפיינים והשיתופים שלכם.',
-  '/lead-crm': 'מחפשים לידים, מעדכנים פרטים ועוקבים אחרי הפעילות.',
+  '/clients/buyers': 'מחפשים לידים, מעדכנים פרטים ועוקבים אחרי הפעילות.',
   '/properties': 'מנהלים את מלאי הנכסים, מייבאים מיד2 ומכינים מודעות לפרסום.',
   '/developers': 'מנהלים חברות יזמיות ואת פרטי הפרויקטים שלהן.',
   '/developer-dashboard': 'מנהלים פרויקטים, תמהיל יחידות, תמונות ומפרטים, או מייבאים מעמוד היזם ביד2.',
@@ -51,7 +51,7 @@ const PAGE_COPY: Record<string, string> = {
 const ACTION_COPY: Record<string, { selector: string; title: string; body: string }> = {
   '/developer-dashboard': { selector: '[aria-label="הוספת פרויקט"]', title: 'מוסיפים פרויקט', body: 'הפלוס פותח בחירה בין ייבוא מעמוד היזם ביד2 לבין יצירה ידנית בשלבים.' },
   '/properties': { selector: '[data-page-hero] button[title*="נכס"], [data-page-hero] button[aria-label*="הוספ"]', title: 'מוסיפים נכס', body: 'פותחים את טופס הנכס, משלימים את הפרטים ובודקים אותם לפני אישור.' },
-  '/lead-crm': { selector: '[data-page-hero] button[aria-label*="הוספ"], [data-page-hero] button[title*="ליד"]', title: 'מוסיפים ליד', body: 'מוסיפים פרטים וממשיכים במעקב האישי.' },
+  '/clients/buyers': { selector: '[data-page-hero] button[aria-label*="הוספ"], [data-page-hero] button[title*="ליד"]', title: 'מוסיפים ליד', body: 'מוסיפים פרטים וממשיכים במעקב האישי.' },
   '/': { selector: 'main input[placeholder="חיפוש נכס"]', title: 'מוצאים את הנכס המתאים', body: 'מצמצמים את המודעות בעזרת חיפוש וסינון.' },
   '/public-listings': { selector: 'main input[placeholder="חיפוש נכס"]', title: 'מוצאים את הנכס המתאים', body: 'מצמצמים את המודעות בעזרת חיפוש וסינון.' },
 };

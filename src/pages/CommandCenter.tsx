@@ -187,7 +187,6 @@ function ProfessionalCommandCenter() {
   const qc = useQueryClient();
   const ownerId = useActiveWorkspaceOwnerId();
   const [newCallOpen, setNewCallOpen] = useState(false);
-  const [callView, setCallView] = useState<ScheduleView>('calendar');
   const { data: tasks = [], isLoading } = useCommandCenterTasks();
   // Incoming leads and scheduled demos now live inside this page.
   const leadsCount = useIncomingLeadsCount();
@@ -264,7 +263,7 @@ function ProfessionalCommandCenter() {
       return;
     }
     if (section === 'leads') {
-      navigate('/lead-crm');
+      navigate('/clients/buyers');
       return;
     }
     if (section === 'tours') {
@@ -477,7 +476,7 @@ function ProfessionalCommandCenter() {
           setTaskMonth(new Date(new Date(values.when).getFullYear(), new Date(values.when).getMonth(), 1));
           const d = new Date(values.when);
           setTaskDay(`${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`);
-          setCallView('calendar');
+          setTaskView('calendar');
           await qc.invalidateQueries({ queryKey: ['command-center-tasks'] });
           toast.success('השיחה נשמרה');
         }}
@@ -497,8 +496,8 @@ function ProfessionalCommandCenter() {
         <div className="mb-4 flex flex-col items-center justify-center gap-[25px] md:gap-0">
           <div dir="rtl" className="-mx-[6px] flex w-[calc(100%+12px)] max-w-none items-center gap-2 self-stretch md:mx-auto md:w-full md:max-w-2xl md:self-auto">
           <ScrollableTabsRow tab={tab} setTab={changeTab} visibleTabs={visibleTabs} counts={counts} />
-          {tab !== 'leads' && tab !== 'demos' && tasksHeroHost && createPortal(
-            <ScheduleViewToggle view={tab === 'calls' ? callView : taskView} onViewChange={tab === 'calls' ? setCallView : setTaskView} monthCursor={taskMonth} onMonthChange={setTaskMonth} />,
+          {tasksHeroHost && createPortal(
+            <ScheduleViewToggle view={taskView} onViewChange={setTaskView} monthCursor={taskMonth} onMonthChange={setTaskMonth} />,
             tasksHeroHost,
           )}
           </div>
@@ -528,7 +527,7 @@ function ProfessionalCommandCenter() {
         {tab === 'tours' ? (
           <ScheduledToursCard view={taskView} onViewChange={setTaskView} month={taskMonth} onMonthChange={setTaskMonth} />
         ) : tab === 'leads' || tab === 'demos' ? (
-          <IncomingLeadsPanel mode={tab} />
+          <IncomingLeadsPanel mode={tab} view={taskView} month={taskMonth} onMonthChange={setTaskMonth} openDay={taskDay} onOpenDay={setTaskDay} />
 
         ) : isLoading ? (
           <div className="space-y-2">
@@ -538,7 +537,7 @@ function ProfessionalCommandCenter() {
           </div>
         ) : (
           <div className="space-y-3">
-            {(tab === 'calls' ? callView : taskView) === 'calendar' ? (
+            {taskView === 'calendar' ? (
               <ScheduleMonthGrid
                 items={visible.map((t) => ({
                   id: `${t.source}-${t.id}`,
@@ -569,7 +568,7 @@ function ProfessionalCommandCenter() {
         )}
       </div>
 
-      {tab === 'notes' && <PropertyNotesCard />}
+      {tab === 'notes' && <PropertyNotesCard view={taskView} month={taskMonth} onMonthChange={setTaskMonth} openDay={taskDay} onOpenDay={setTaskDay} />}
 
       {/* The edit button routes by entity type: call summaries open the call
           summary dialog, everything else opens the task form. */}
