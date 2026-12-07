@@ -14,6 +14,25 @@ export interface GreenCreds {
   token: string;
   owner_id: string | null;
   source: "workspace_settings" | "api_configs" | "social_connections" | "env";
+  /** Instance-specific API host from the Super Admin Connections card (default api.green-api.com). */
+  api_url?: string;
+}
+
+/** Only HTTPS Green API hosts are accepted, so a saved URL can never redirect credentials elsewhere. */
+export function safeGreenBase(raw: unknown): string {
+  try {
+    const u = new URL(String(raw ?? ""));
+    if (u.protocol === "https:" && !u.username && !u.password && /^(?:\d{4}\.)?api\.(?:green-api|greenapi)\.com$/.test(u.hostname)) return u.origin;
+  } catch { /* default */ }
+  return "https://api.green-api.com";
+}
+
+async function savedApiUrl(admin: any): Promise<string | undefined> {
+  try {
+    const { data } = await admin.from("api_configs").select("api_key").eq("service_name", "Green API URL").limit(1);
+    const v = clean((data ?? [])[0]?.api_key);
+    return v ? safeGreenBase(v) : undefined;
+  } catch { return undefined; }
 }
 
 const clean = (v: unknown) => String(v ?? "").trim();
@@ -66,7 +85,7 @@ export async function resolveGreenCreds(
     const row = (data ?? [])[0] as any;
     const pair = splitPair(row?.api_key);
     if (pair) {
-      return { ...pair, owner_id: null, source: "api_configs" };
+      return { ...pair, owner_id: null, source: "api_configs", api_url: await savedApiUrl(admin) };
     }
   } catch { /* silent */ }
 
@@ -89,8 +108,8 @@ export async function resolveGreenCreds(
   } catch { /* silent */ }
 
   // 4. env
-  const envInstance = clean(Deno.env.get("GREEN_API_INSTANCE_ID"));
-  const envToken = clean(Deno.env.get("GREEN_API_TOKEN"));
+  const envInstance = clean((globalThis as any).Deno?.env?.get("GREEN_API_INSTANCE_ID"));
+  const envToken = clean((globalThis as any).Deno?.env?.get("GREEN_API_TOKEN"));
   if (envInstance && envToken) {
     return { instance_id: envInstance, token: envToken, owner_id: ownerId ?? null, source: "env" };
   }
@@ -133,6 +152,7 @@ export function toIntlDigits(raw: unknown): string | null {
 import {
   avatarProviderDiagnostic,
   NO_WHATSAPP_PHOTO_REASON,
+  NOT_ON_WHATSAPP_REASON,
   type WaAvatarStatus,
 } from './waAvatarDiagnostics.ts';
 
@@ -144,7 +164,7 @@ export interface GreenAvatarLookup {
 
 /** Detailed read-only avatar lookup. Credentials stay inside the provider URL and are never returned. */
 export async function fetchGreenAvatarDetailed(
-  creds: { instance_id: string; token: string },
+  creds: { instance_id: string; token: string; api_url?: string },
   chatId: string,
 ): Promise<GreenAvatarLookup> {
   const call = async (method: string): Promise<{ httpStatus: number; body: any; networkError: boolean }> => {
@@ -152,7 +172,7 @@ export async function fetchGreenAvatarDetailed(
     const timer = setTimeout(() => ctl.abort(), 8_000);
     try {
       const res = await fetch(
-        `https://api.green-api.com/waInstance${creds.instance_id}/${method}/${creds.token}`,
+        `${safeGreenBase(creds.api_url)}/waInstance${creds.instance_id}/${method}/${creds.token}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -184,6 +204,7 @@ export async function fetchGreenAvatarDetailed(
   const direct = validUrl(avatarResponse.body?.urlAvatar);
   if (direct && avatarResponse.body?.available !== false) return { url: direct, status: 'updated', reason: 'תמונת הפרופיל נשמרה מ־WhatsApp.' };
 
+  if (avatarResponse.body?.available === false) return { url: null, status: 'not_whatsapp', reason: NOT_ON_WHATSAPP_REASON };
   // Fallback: getContactInfo also carries photos for contacts without an active chat.
   const infoResponse = await call("getContactInfo");
   if (infoResponse.networkError) return failure(infoResponse);

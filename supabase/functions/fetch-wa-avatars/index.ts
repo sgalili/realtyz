@@ -9,6 +9,7 @@ import { z } from 'npm:zod@3';
 import {
   fetchGreenAvatarDetailed,
   resolveGreenCreds,
+  safeGreenBase,
   type GreenCreds,
 } from "../_shared/greenApiCreds.ts";
 import {
@@ -61,7 +62,7 @@ async function authorizedCreds(admin: any, ownerId: string): Promise<{ creds: Gr
     if (!creds) continue;
     found = true;
     try {
-      const res = await fetch(`https://api.green-api.com/waInstance${creds.instance_id}/getStateInstance/${creds.token}`, { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(`${safeGreenBase(creds.api_url)}/waInstance${creds.instance_id}/getStateInstance/${creds.token}`, { signal: AbortSignal.timeout(8000) });
       const data: any = await res.json().catch(() => ({}));
       if (!res.ok || data?.stateInstance !== 'authorized') console.warn('[fetch-wa-avatars] getStateInstance', { source: creds.source, http: res.status, state: data?.stateInstance ?? null });
       if (res.ok && data?.stateInstance === 'authorized') return { creds, reason: 'unauthorized' };

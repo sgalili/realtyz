@@ -332,6 +332,7 @@ export function PageHero() {
   const isProfilePage = location.pathname.startsWith('/profile');
   const isPostsPage = location.pathname.startsWith("/campaigns") || location.pathname.startsWith("/posts");
   const isPropertyDetail = /^\/properties\/[^/]+/.test(location.pathname);
+  const isCrmPage = location.pathname.startsWith("/lead-crm") || location.pathname.startsWith("/clients/");
   const isAdminImport = location.pathname.startsWith('/super-admin') && adminSectionFromParams(searchParams.get('section')) === 'import';
   const isAdminUsers = location.pathname === '/super-admin' && adminSectionFromParams(searchParams.get('section')) === 'users';
   // Remember where the user came from for this page, even after in-page
@@ -554,9 +555,11 @@ export function PageHero() {
           {!dashboardDestination && origin && location.pathname === '/developer-dashboard' && (
             <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>
           )}
-          {(location.pathname.startsWith("/lead-crm") || location.pathname.startsWith("/clients/")) && <LeadsHeroAddButton />}
+          {isCrmPage && <LeadsHeroAddButton />}
+          {/* CRM: back arrow always sits after the plus, at the row's edge, returning to the exact previous screen and scroll. */}
+          {isCrmPage && !dashboardDestination && <Button size="icon" variant="ghost" onClick={() => { if (origin) { void goBackToOrigin(); return; } const idx = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index; if (typeof idx === 'number' && idx > 0) navigate(-1); else navigate('/'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <CampaignsHeroAddButton />}
-          {!dashboardDestination && origin && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
+          {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button
               size="icon"
               variant="ghost"

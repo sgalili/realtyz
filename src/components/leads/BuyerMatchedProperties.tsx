@@ -8,6 +8,8 @@ import { Search, Loader2, ExternalLink, BedDouble, Ruler, MapPin } from 'lucide-
 import { useBuyerSearch } from '@/hooks/useBuyerSearch';
 import type { BuyerProperty } from '@/lib/buyerMatching';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { refineMatches } from '@/lib/matchRefinement';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',network:'נכסי מתווכים',additional:'מקורות נוספים' }[source] ?? source);
 const price = (value:number | null) => value === null ? 'מחיר לא צוין' : `₪${value.toLocaleString('he-IL')}`;
@@ -20,6 +22,8 @@ export function BuyerMatchedProperties({ leadId,preferences }: { leadId:string;p
   const request = useServerFn(requestBuyerSearch);
   const run = useServerFn(startBuyerSearch);
   const [now,setNow] = useState(Date.now());
+  const [keywords,setKeywords] = useState('');
+  const [visible,setVisible] = useState(10);
   const trigger = useMutation({
     mutationFn:() => request({ data:{ leadId,workspaceId:workspaceId ?? '' } }),
     onSuccess:({jobId}) => { void queryClient.invalidateQueries({ queryKey:['buyer-search'] }); void run({data:{jobId}}).catch(() => {}).finally(() => { void queryClient.invalidateQueries({queryKey:['buyer-search']}); }); },
@@ -44,6 +48,10 @@ export function BuyerMatchedProperties({ leadId,preferences }: { leadId:string;p
     window.addEventListener('client-match:run',onRun);
     return () => window.removeEventListener('client-match:run',onRun);
   },[leadId,active,workspaceId,trigger]);
+  const refined = refineMatches(matches, keywords);
+  const ordered = [...refined.filter(isNew), ...refined.filter(p => !isNew(p))];
+  const shown = ordered.slice(0, visible);
+  useEffect(() => { setVisible(10); }, [keywords, job?.id]);
   const lastChecked = job && !active ? new Date(String((job as Record<string, unknown>)['updated_at'] ?? job.created_at)) : null;
   return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4 border-t border-border pt-4" aria-label="התאמת נכסים">
     <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-base font-semibold flex-1">התאמת נכסים</h3></div>
@@ -57,12 +65,15 @@ export function BuyerMatchedProperties({ leadId,preferences }: { leadId:string;p
     {lastChecked && <p className="text-xs text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(isNew).length.toLocaleString('en-US')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
     {!active && job?.error && <p role="status" className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">{job.error}</p>}
     {!active && job && (job.status === 'complete' || job.status === 'partial') && !matches.length && <p role="status" className="text-sm text-muted-foreground">לא נמצאה התאמה מדויקת ביד2 או במאגר הפנימי לפי הדרישות בכרטיס ובשיחות.</p>}
+    <label className="block space-y-1"><span className="text-xs text-muted-foreground">מילות מפתח לדיוק ההתאמות (למשל: מרפסת, חניה, משופצת)</span><Input value={keywords} onChange={e => setKeywords(e.target.value)} placeholder="הוספת מילות מפתח…" dir="rtl" /></label>
+    {matches.length > 0 && <p className="text-xs text-muted-foreground">מוצגות {shown.length.toLocaleString('en-US')} ההתאמות המובילות מתוך {refined.length.toLocaleString('en-US')}{keywords.trim() ? ' התואמות למילות המפתח' : ''}.</p>}
     <div className="divide-y divide-border">
-      {[...matches.filter(isNew), ...matches.filter(p => !isNew(p))].map(property => <Button key={`${property.source}:${property.id}`} variant="ghost" className="w-full h-auto min-h-16 rounded-none px-0 py-2 text-start justify-start gap-3 whitespace-normal" onClick={() => setSelected(property)}>
+      {shown.map(property => <Button key={`${property.source}:${property.id}`} variant="ghost" className="w-full h-auto min-h-16 rounded-none px-0 py-2 text-start justify-start gap-3 whitespace-normal" onClick={() => setSelected(property)}>
         {property.photos[0] && <img src={property.photos[0]} alt="" className="w-16 h-12 rounded-sm object-cover shrink-0" loading="lazy" />}
         <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 min-w-0">{isNew(property) && <span className="shrink-0 rounded-full bg-success px-2 py-0.5 text-[11px] font-semibold text-success-foreground">חדש</span>}<span className="block text-sm font-medium truncate">{property.title || property.address}</span></span><span className="block text-xs text-muted-foreground">{[property.city,property.rooms ? `${property.rooms} חדרים` : '',sourceName(property.source)].filter(Boolean).join(' · ')}</span>{!!property.match_reasons?.length && <span className="block text-xs text-success">התאמה: {property.match_reasons.join(' · ')}</span>}</span><span className="text-sm shrink-0">{price(property.price)}</span>
       </Button>)}
     </div>
+    {ordered.length > shown.length && <Button type="button" variant="outline" className="w-full" onClick={() => setVisible(v => v + 10)}>טען 10 נוספות</Button>}
     <Dialog open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }}><DialogContent dir="rtl" className="max-w-2xl max-h-[85vh] overflow-y-auto">
       {selected && <><DialogHeader><DialogTitle>{selected.title || selected.address}</DialogTitle></DialogHeader>
         {selected.photos[0] && <img src={selected.photos[0]} alt={selected.title} className="w-full aspect-[4/3] object-cover rounded-md" />}

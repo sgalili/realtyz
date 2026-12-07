@@ -1,3 +1,4 @@
+import { GreenApiAdminCard } from '@/components/admin/GreenApiAdminCard';
 import { RitaChatsManager } from '@/components/admin/RitaChatsManager';
 import { useEffect, useState } from 'react';
 import { GoLoginTokenCard } from '@/components/admin/GoLoginTokenCard';
@@ -196,6 +197,7 @@ const SuperAdmin = () => {
 
       {section === 'connections' && (
         <div className="space-y-4">
+          <GreenApiAdminCard />
           <GoLoginTokenCard />
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">

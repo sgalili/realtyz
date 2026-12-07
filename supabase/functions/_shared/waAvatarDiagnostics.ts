@@ -53,6 +53,7 @@ export function avatarProviderDiagnostic(httpStatus: number, networkError = fals
   return { status: 'provider_error', reason: `שירות התמונות של WhatsApp נכשל (HTTP ${httpStatus || 0}).` };
 }
 
-export const NO_WHATSAPP_PHOTO_REASON = 'WhatsApp לא החזיר תמונת פרופיל. ייתכן שאין למספר תמונה או שהגדרות הפרטיות חוסמות אותה.';
+export const NO_WHATSAPP_PHOTO_REASON = 'המספר פעיל ב־WhatsApp אך לא הוחזרה תמונה: אין לו תמונת פרופיל או שהגדרות הפרטיות שלו מסתירות אותה מאיתנו (WhatsApp אינו מבחין בין השניים).';
+export const NOT_ON_WHATSAPP_REASON = 'המספר אינו רשום ב־WhatsApp, ולכן אין תמונת פרופיל.';
 export const INVALID_WHATSAPP_PHONE_REASON = 'מספר הטלפון אינו תקין ולא ניתן לנרמל אותו למספר WhatsApp בפורמט בינלאומי.';
 export const AVATAR_SAVE_FAILED_REASON = 'התמונה נמצאה אך שמירתה בכרטיס איש הקשר נכשלה.';

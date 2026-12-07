@@ -13,11 +13,12 @@ export function ClientMatchButton({ listingId, leadId }: { listingId?: string; l
   const workspaceId = useActiveWorkspaceOwnerId();
   const run = useServerFn(matchClientsForProperty);
   const [open, setOpen] = useState(false);
+  const [visible, setVisible] = useState(10);
   const match = useMutation({ mutationFn: (): Promise<ClientMatchResult> => run({ data: { workspaceId: workspaceId ?? '', ...(listingId ? { listingId } : {}), ...(leadId ? { leadId } : {}) } }) });
   const result = match.data;
   const kindLabel = result?.property?.dealType === 'rent' ? 'שוכרים' : 'קונים';
   return <>
-    <button type="button" aria-label="התאמת קונים ושוכרים" title="התאמת קונים ושוכרים לנכס" disabled={!workspaceId} onClick={(e) => { e.stopPropagation(); setOpen(true); match.mutate(); }} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10 disabled:opacity-50">
+    <button type="button" aria-label="התאמת קונים ושוכרים" title="התאמת קונים ושוכרים לנכס" disabled={!workspaceId} onClick={(e) => { e.stopPropagation(); setOpen(true); setVisible(10); match.mutate(); }} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10 disabled:opacity-50">
       <Users className="h-[23px] w-[23px]" strokeWidth={1.8} />
     </button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-w-2xl max-h-[85vh] overflow-y-auto">
@@ -27,11 +28,12 @@ export function ClientMatchButton({ listingId, leadId }: { listingId?: string; l
       {result && result.missingPropertyFacts.length > 0 && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">לא בוצעה התאמה: חסרים בנכס {result.missingPropertyFacts.join(', ')}.</p>}
       {result && !result.missingPropertyFacts.length && <>
         <p className="text-sm text-muted-foreground">נבדקו {result.checked.toLocaleString('en-US')} {kindLabel}. {result.matches.length ? `${result.matches.length.toLocaleString('en-US')} התאמות מדויקות.` : 'אין התאמה מדויקת.'}{result.skippedMissingData ? ` ${result.skippedMissingData.toLocaleString('en-US')} כרטיסים דולגו כי חסרים בהם עיר, תקציב או סוג עסקה.` : ''}</p>
-        <ul className="divide-y divide-border">{result.matches.map((m) => <li key={m.leadId} className="flex flex-wrap items-center gap-2 py-2">
+        <ul className="divide-y divide-border">{result.matches.slice(0, visible).map((m) => <li key={m.leadId} className="flex flex-wrap items-center gap-2 py-2">
           <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{m.name || 'ללא שם'}</span><span className="block text-xs text-success">התאמה: {m.reasons.join(' · ')}</span></span>
           <Button variant="outline" size="sm" asChild><Link to="/lead-crm/$leadId" params={{ leadId: m.leadId }}>לכרטיס</Link></Button>
           {m.phone && <Button variant="outline" size="sm" asChild><a href={`https://wa.me/${m.phone}`} target="_blank" rel="noopener noreferrer">וואטסאפ</a></Button>}
         </li>)}</ul>
+        {result.matches.length > visible && <Button variant="outline" className="w-full" onClick={() => setVisible((v) => v + 10)}>טען 10 נוספות</Button>}
       </>}
     </DialogContent></Dialog>
   </>;

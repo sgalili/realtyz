@@ -1,3 +1,11 @@
+## Menu, CRM back, matches, Green API, enrichment, WhatsApp group monitor December 8
+- [x] Side menu reopens reliably after any close (shared dismiss layer reset); verified 5 cycles.
+- [x] CRM hero back arrow after the plus, returning to the exact previous screen/scroll.
+- [x] Matches show top 10, keyword refinement and "טען 10 נוספות" (client cards and property cards).
+- [x] Super Admin Connections: Green API instance/token/apiUrl/mediaUrl, live status, per-number photo test with exact reason; "not on WhatsApp" separated from "no photo / privacy".
+- [ ] Auto-complete missing client-card details from all chats/messages/activities with source marking, never overwriting verified manual data.
+- [ ] Keyword monitoring in the user's personal WhatsApp groups: free-text search stack, run all/some, edit/delete, manual / Rita autopilot / approval-only copilot per finding.
+
 ## Facebook search stack and Rita modes December 7
 - [x] Persist editable independent search cards, intent/scope, manual runs and deduplicated findings under workspace authorization.
 - [x] Add manual replies, explicitly enabled autopilot and approval-only copilot with atomic confirmed-delivery sequence state; Gemini 3.8 Flash prepares drafts.
