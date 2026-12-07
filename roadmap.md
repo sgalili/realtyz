@@ -1805,3 +1805,8 @@ Recent AI routing:
 - [x] Replace Dahlia with Laura and use Hebrew brokerage previews; one inline recording player with persisted creation timestamps.
 - [x] Enforce one composer, editable selected-property promotion, inline active-recipient empty states, bare gear and missing-field validation.
 - [x] Pass 22 focused tests and signed-in mobile/desktop property/editing checks; verify real Laura preview HTTP 200, unmuted playback, inline counter, saved-list restoration/deletion and unavailable-send feedback; nothing sent or published.
+
+## Udi cleanup and Yad2 free-text search December 7
+- [x] Deleted the 100 incomplete draft properties from Udi's workspace (476f8cdf…); his My Properties is empty.
+- [x] Added "חיפוש חופשי ביד2" tab in the Yad2 import card, using yad2-unlocker native AI search (preview only); "הוסף לנכסים שלי" reuses the full single-ad import.
+- [ ] Live search against Yad2 not yet run (costs Bright Data credits).
