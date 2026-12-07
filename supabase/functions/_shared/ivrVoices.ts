@@ -5,8 +5,12 @@ export const IVR_VOICE_SETTINGS = { stability: 0.5, similarity_boost: 0.9, style
 // Rita's platform clone first, then public Hebrew Voice Library entries.
 export const IVR_DEFAULT_VOICES = [
   { id: 'rita', label: 'ריטה', voice_id: RITA_DEFAULT_VOICE_ID, gender: 'female' },
+  { id: 'sarah', label: 'שרה', voice_id: 'EXAVITQu4vr4xnSDxMaL', gender: 'female' },
+  { id: 'dahlia', label: 'דליה', voice_id: 'JaagUurP1dmW3WscoJ79', gender: 'female' },
+  { id: 'lulu', label: 'לולו', voice_id: 'itMkRQx56fOF4CJe1D0C', gender: 'female' },
   { id: 'itamar', label: 'איתמר', voice_id: 'l7Q9rbdCC6j3J5dNlOOg', gender: 'male' },
   { id: 'nimrod', label: 'נמרוד', voice_id: 'ZiofZHcEBTn5sRySe5h8', gender: 'male' },
+  { id: 'gad', label: 'גד', voice_id: 'SSaO8heNHx6ee5ZRpZ1X', gender: 'male' },
 ] as const;
 
 export function canUseIvrVoice(voiceId: string, workspaceId: string, custom: { voice_id: string; workspace_owner_id: string }[]) {

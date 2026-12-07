@@ -15,13 +15,12 @@ import { IVR_DEFAULT_VOICES, RITA_DEFAULT_VOICE_ID } from '../../../supabase/fun
 import { deleteOwnVoiceClone, listElevenLabsAccountVoices } from '@/lib/elevenLabsVoices.functions';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { canCreatePersonalVoiceClone, PERSONAL_VOICE_CLONE_SECONDS } from '@/lib/voiceClonePolicy';
-import { curateVoices } from '@/lib/curatedVoices';
+import { loadSavedRecordings, saveRecording, deleteSavedRecording } from '@/lib/savedRecordings';
 import ritaAvatar from '@/assets/rita-avatar.jpg';
 
 type VoiceRow = { id: string; name: string; voice_id: string; source: string | null };
 type Generated = { id: string; label: string; url: string; file: File };
 const SAMPLE_TEXT = 'שלום, כאן ריטה מ-TORAFF. אשמח לספר לכם בקצרה על נכס שמתאים לכם.';
-const DEFAULT_GENDER = Object.fromEntries(IVR_DEFAULT_VOICES.map(row => [row.voice_id, row.gender]));
 
 async function synthesize(text: string, voiceId: string): Promise<Blob> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -85,8 +84,9 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
   // Workspace voices (e.g. a broker's own recorded voice) come only from this workspace's saved rows.
   const workspaceVoices = (savedVoices.data ?? []).filter(row => row.voice_id && row.id !== customClone?.id && row.voice_id !== RITA_DEFAULT_VOICE_ID);
   const exclude = new Set<string>([RITA_DEFAULT_VOICE_ID, ...(customClone ? [customClone.voice_id] : []), ...workspaceVoices.map(row => row.voice_id)]);
-  const defaults = IVR_DEFAULT_VOICES.filter(row => row.voice_id !== RITA_DEFAULT_VOICE_ID).map(row => ({ id: row.voice_id, name: row.label, previewUrl: library.find(item => item.id === row.voice_id)?.previewUrl ?? null, gender: DEFAULT_GENDER[row.voice_id] as 'female' | 'male' }));
-  const curated = curateVoices([...defaults, ...library.filter(row => !defaults.some(item => item.id === row.id))], exclude);
+  // Fixed curated list: three female then three male voices, Hebrew names only; never depends on provider gender labels.
+  const curated = (['female', 'male'] as const).flatMap(gender => IVR_DEFAULT_VOICES.filter(row => row.voice_id !== RITA_DEFAULT_VOICE_ID && row.gender === gender && !exclude.has(row.voice_id)))
+    .map(row => ({ id: row.voice_id, label: row.label as string, previewUrl: library.find(item => item.id === row.voice_id)?.previewUrl ?? null }));
 
   useEffect(() => () => {
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
@@ -125,9 +125,18 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     </button>
   </SelectPrimitive.Item>;
 
+  const storeKey = user?.id && workspace ? `${user.id}:${workspace}` : null;
+  useEffect(() => {
+    if (!storeKey) return;
+    let live = true;
+    void loadSavedRecordings(storeKey).then(rows => { if (live) setGenerated(rows.map(row => ({ ...row, url: track(URL.createObjectURL(row.file)) }))); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [storeKey]);
+
   function addRecording(file: File, label: string) {
     const row = { id: crypto.randomUUID(), label, url: track(URL.createObjectURL(file)), file };
     setGenerated(rows => [row, ...rows].slice(0, 20));
+    if (storeKey) void saveRecording(storeKey, { id: row.id, label, file }).catch(() => toast.error('שמירת ההקלטה ברשימה נכשלה'));
     setChosen(row.id);
     onAudio?.(file);
   }
@@ -220,7 +229,7 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
           <span className="truncate">{row.label}</span>
         </button>
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`השמעה: ${row.label}`} onClick={() => { audioRef.current?.pause(); const audio = new Audio(row.url); audioRef.current = audio; void audio.play(); }}><Play className="h-4 w-4" /></Button>
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={`מחיקה: ${row.label}`} onClick={() => { setGenerated(rows => rows.filter(item => item.id !== row.id)); if (chosen === row.id) setChosen(null); }}><Trash2 className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={`מחיקה: ${row.label}`} onClick={() => { setGenerated(rows => rows.filter(item => item.id !== row.id)); if (storeKey) void deleteSavedRecording(storeKey, row.id); if (chosen === row.id) setChosen(null); }}><Trash2 className="h-4 w-4" /></Button>
       </li>)}
     </ul>}
     {chosenRow && <audio controls src={chosenRow.url} className="h-10 w-full" aria-label="האזנה להקלטה שנבחרה לפני שליחה" />}
