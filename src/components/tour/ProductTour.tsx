@@ -19,7 +19,7 @@ import { useBrokersOnly as useTourBrokersOnly } from '@/hooks/usePlatformMode';
 import realtyzLogo from '@/assets/realtyz-logo.webp';
 
 /* TORAFF — סיור מוצר לנרשמים חדשים.
-   טקסט גדול, הסברים קצרים, וכולל מקטע תמחור לפי חבילות. */
+   טקסט גדול, הסברים קצרים, וכולל מקטע מחירים לפי חבילות. */
 
 /** One short, bold line per slide — no eyebrow, no bullet duplication. */
 type TourStep = {

@@ -35,8 +35,8 @@ const BROKER_VISITOR_DESCRIPTIONS: Record<string, string> = {
   '/faq': 'תשובות על סביבת העבודה למתווכים, התחברות בקוד, מרחב הדגמה, ניהול נכסים ולידים וקרדיטים.',
   '/terms': 'תנאי השימוש בכלי TORAFF למתווכים: הרשאות משרד, נכסים, ריטה, קמפיינים, חתימות וקרדיטים.',
   '/privacy-policy': 'כיצד TORAFF מעבדת ומגינה על נתוני המשרד, הלקוחות, הלידים והשיחות בסביבת העבודה למתווכים.',
-  '/commission-mechanism': 'תמחור וקרדיטים ב-TORAFF למתווכים: חיוב לפי שימוש, השלמה חודשית, טעינת ארנק ושקיפות לפני ביצוע פעולה.',
-  '/pricing': 'מידע על תמחור וקרדיטים לכלי העבודה למתווכים ב-TORAFF.',
+  '/commission-mechanism': 'מחירים וקרדיטים ב-TORAFF למתווכים: חיוב לפי שימוש, השלמה חודשית, טעינת ארנק ושקיפות לפני ביצוע פעולה.',
+  '/pricing': 'מידע על מחירים וקרדיטים לכלי העבודה למתווכים ב-TORAFF.',
   '/contact': 'צרו קשר עם TORAFF לעזרה בהתחברות, בריטה ובכלי ניהול המשרד למתווכים.',
 };
 
@@ -44,7 +44,7 @@ export function platformPageMetadata(mode: PlatformMode | undefined, pathname: s
   const presentation = platformPresentation(mode);
   const path = pathname === '/' ? '/' : pathname.replace(/\/$/, '');
   const brokersOnly = mode !== 'full_marketplace';
-  const label = ROUTE_TITLES[path] ?? (brokersOnly ? ({ '/commission-mechanism': 'תמחור וקרדיטים', '/pricing': 'תמחור שירותים וקרדיטים', '/contact': 'צרו קשר' } as Record<string, string>)[path] : undefined);
+  const label = ROUTE_TITLES[path] ?? (brokersOnly ? ({ '/commission-mechanism': 'מחירים וקרדיטים', '/pricing': 'מחירים שירותים וקרדיטים', '/contact': 'צרו קשר' } as Record<string, string>)[path] : undefined);
   return {
     ...presentation,
     description: brokersOnly ? BROKER_VISITOR_DESCRIPTIONS[path] ?? presentation.description : presentation.description,

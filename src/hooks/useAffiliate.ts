@@ -68,6 +68,7 @@ export type MarketplaceListing = {
   neighborhood: string | null;
   property_type: string | null;
   deal_type: string | null;
+  contact_options?: import('@/lib/leadTiers').LeadContactOptions | null;
   rooms: number | null;
   sqm: number | null;
   asking_price: number | null;

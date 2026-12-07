@@ -12,10 +12,12 @@ import { SearchCheck } from 'lucide-react';
 import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { AiResponseToggle } from '@/components/AiResponseToggle';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
-function BrokerBuyerDetails({ lead }: { lead:{ id:string;full_name:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> } }) {
+function BrokerBuyerDetails({ lead, lockedKind }: { lead:{ id:string;full_name:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> }; lockedKind?: ClientPageKind }) {
   const brokersOnly = useBrokersOnly();
-  if (!brokersOnly || !lead.preferences || !['buyer','renter','seller','landlord','trader'].includes(String(lead.preferences['lead_kind']))) return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={String(lead.preferences['lead_kind'])} preferences={lead.preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(lead.preferences['lead_kind'] === 'buyer' || lead.preferences['lead_kind'] === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={lead.preferences} />}</>;
+  const preferences = lead.preferences ?? {};
+  const kind = String(lockedKind ?? preferences['lead_kind'] ?? '');
+  if (!brokersOnly || !['buyer','renter','seller','landlord','trader'].includes(kind)) return null;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -98,6 +100,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useAffiliateLicense } from '@/hooks/useAffiliateLicense';
 import { activeLeadSide, leadCategoryOrFilter, leadKindsForSide, parseLeadSide, resolveLeadKind, visibleLeadKinds, type LeadKind, type LeadSide } from '@/lib/leadCategoryFilters';
 import { leadCategoryRoute } from '@/lib/leadCategoryRoutes';
+import { clientTypePresentation, isClientPageKind, type ClientPageKind } from '@/lib/clientTypePresentation';
 
 /**
  * isOwnerLead — Sellers and Landlords are property OWNERS, not seekers.
@@ -581,6 +584,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const [leadKindsState, setLeadKinds] = useState<LeadKind[]>(lockedKind ? [lockedKind] : []);
   // Dedicated client-type pages (sellers/buyers/landlords/renters) pin one category.
   const leadKinds = lockedKind ? [lockedKind] : leadKindsState;
+  const typeCopy = clientTypePresentation(lockedKind);
   const leadKindFilter = leadKinds.length ? [...leadKinds].sort().join(',') : 'all';
   const brokersOnlyMode = useBrokersOnly();
   const roleInfo = useUserRole();
@@ -699,7 +703,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   // Lead kind selected by the agent BEFORE confirming an import. Drives deal_type
   // and preferences.lead_kind on every inserted row so buyers/sellers/renters/landlords
   // stay in the right pipeline from day one.
-  const [importLeadKind, setImportLeadKind] = useState<'buyer' | 'seller' | 'renter' | 'landlord' | 'broker' | 'affiliate'>('buyer');
+  const [importLeadKind, setImportLeadKind] = useState<'buyer' | 'seller' | 'renter' | 'landlord' | 'broker' | 'affiliate'>(lockedKind ?? 'buyer');
+  useEffect(() => { if (lockedKind) setImportLeadKind(lockedKind); }, [lockedKind]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [addVoterOpen, setAddVoterOpen] = useState(false);
   const nestedMenuAtRef = useRef(0);
@@ -1226,9 +1231,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     const XLSX = await import('xlsx');
     const ws = XLSX.utils.json_to_sheet(safeRows(rows));
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'לידים');
-    XLSX.writeFile(wb, `לידים_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
-    toast.success(`${rows.length} לידים יוצאו בהצלחה`);
+    XLSX.utils.book_append_sheet(wb, ws, typeCopy.plural);
+    XLSX.writeFile(wb, `${typeCopy.plural}_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    toast.success(`${rows.length} ${typeCopy.plural} יוצאו בהצלחה`);
     } catch { toast.error('לא ניתן לייצא את הקובץ כרגע'); }
     finally { toast.dismiss(progress); }
   };
@@ -1856,7 +1861,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         <div className="hidden sm:flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground w-fit ms-auto">
           <span>נותרו <span className="font-semibold text-foreground tabular-nums">{freemium.daysLeft}</span> ימי התנסות</span>
           <span className="text-border">·</span>
-          <span><span className="font-semibold text-foreground tabular-nums">{freemium.contactsUsed}</span> / {freemium.contactsCap} לידים</span>
+          <span><span className="font-semibold text-foreground tabular-nums">{freemium.contactsUsed}</span> / {freemium.contactsCap} {typeCopy.plural}</span>
           <span className="text-border">·</span>
           <span>יתרה <PriceTag value={freemium.walletILS} fractionDigits={2} /></span>
         </div>
@@ -1867,7 +1872,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
             {/* Category filters stay here; search opens from the blue hero. */}
-            <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label="סינון לידים">
+            <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label={`סינון ${typeCopy.plural}`}>
               <div className="scrollbar-none flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto">
                 {(lockedKind ? [] : leadKindOptions).map((t) => {
                   const on = leadKinds.includes(t.v);
@@ -1893,7 +1898,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               </div>
             </div>
             {selectMode && (
-              <div className="flex shrink-0 animate-fade-in items-center gap-1 overflow-x-auto whitespace-nowrap" role="toolbar" aria-label="פעולות על לידים נבחרים">
+              <div className="flex shrink-0 animate-fade-in items-center gap-1 overflow-x-auto whitespace-nowrap" role="toolbar" aria-label={`פעולות על ${typeCopy.plural} נבחרים`}>
                 <span className="px-1 text-sm tabular-nums">{selectedIds.size} נבחרו</span>
                 <PersonalWhatsAppGate source="לידים" compact />
                 {recruitmentMode && <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" onClick={handleBrokerFirstOutreach} disabled={sendingFirstOutreach || selectedIds.size === 0} aria-label="הודעת פתיחה למתווכים" title="הודעת פתיחה למתווכים"><Send className="h-4 w-4" /></Button>}
@@ -1904,7 +1909,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             {searchOpen && (
               <div id="lead-search-drawer" className="relative min-w-0 flex-1 origin-top animate-fade-in rounded-lg border border-border/60 bg-background p-2 shadow-sm">
                 <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input autoFocus placeholder="חיפוש לידים ואנשי קשר" className="h-9 w-full pl-9 pr-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <Input autoFocus placeholder={typeCopy.searchPlaceholder} className="h-9 w-full pl-9 pr-9" value={search} onChange={(e) => setSearch(e.target.value)} />
                 <button
                   type="button"
                   onClick={() => setFiltersOpen((open) => !open)}
@@ -2035,7 +2040,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     <TableRow><TableCell colSpan={totalColCount} className="py-12">
                       <div className="flex flex-col items-center gap-3">
                         <ToraffLoader />
-                        <p className="text-sm text-muted-foreground">טוען לידים...</p>
+                        <p className="text-sm text-muted-foreground">{typeCopy.loadingLabel}</p>
                       </div>
                     </TableCell></TableRow>
                   )}
@@ -2050,19 +2055,19 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           </div>
                           {accountIsEmpty ? (
                             <>
-                              <p className="text-base font-semibold text-foreground mb-1">לא קיבלת לידים עדיין</p>
+                              <p className="text-base font-semibold text-foreground mb-1">{typeCopy.emptyLabel}</p>
                               <p className="text-sm text-muted-foreground mb-3 max-w-xs">מפרסמים מודעה, מגדירים מחיר ללידים, ושותפים ומחפשי נכסים
  שולחים אליך פניות ישירות לכאן.</p>
                               <div className="flex flex-wrap justify-center gap-2">
                                 <Button size="sm" onClick={() => navigate('/my-ads')}>פרסום מודעה וקבלת לידים</Button>
                                 <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="gap-2">
-                                  <Upload className="h-4 w-4" /> ייבוא לידים
+                                  <Upload className="h-4 w-4" /> {typeCopy.importLabel}
                                 </Button>
                               </div>
                             </>
                           ) : (
                             <>
-                              <p className="text-base font-semibold text-foreground mb-1">לא נמצאו לידים</p>
+                              <p className="text-base font-semibold text-foreground mb-1">{typeCopy.noResultsLabel}</p>
                               <p className="text-sm text-muted-foreground mb-3">נסה לשנות את הפילטרים או את מילות החיפוש</p>
                               {hasFilter && (
                                 <Button variant="outline" size="sm" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>
@@ -2488,7 +2493,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 <div className="mt-3 space-y-6">
 
                   {/* Contact details (phone, email, city, address, age, gender, socials) — top of the card */}
-                  <LeadEnrichmentPanel lead={selectedVoter} hideEnrichmentButton />
+                  <LeadEnrichmentPanel lead={selectedVoter} hideEnrichmentButton {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />
                   <CallHistoryList key={selectedVoter.id} leadId={selectedVoter.id} latest={parseRitaCallSummary(selectedVoter.preferences?.rita_last_call)} />
 
 
@@ -2675,7 +2680,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     );
                   })()}
 
-                  <BrokerBuyerDetails lead={selectedVoter as any} />
+                  <BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />
                   {/* Broker details — agency / operating area / notes */}
                   {(() => {
                     const lead: any = selectedVoter;
@@ -2769,7 +2774,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         <DialogContent className="sm:max-w-xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <FileSpreadsheet className="h-5 w-5 text-primary" /> ייבוא לידים
+              <FileSpreadsheet className="h-5 w-5 text-primary" /> {typeCopy.importLabel}
             </DialogTitle>
             <DialogDescription>סקירת בריאות הנתונים לפני ייבוא</DialogDescription>
           </DialogHeader>
@@ -2777,8 +2782,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           {/* Lead-kind selector — agent tags the entire batch before import.
               Buyer/Seller stay on the sale pipeline; Renter/Landlord move to rent. */}
           <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
-            <div className="text-xs font-semibold">סוג הרשימה</div>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5" dir="rtl">
+            <div className="text-xs font-semibold">{lockedKind ? `הרשימה מיועדת ל${typeCopy.plural} בלבד` : 'סוג הרשימה'}</div>
+            {!lockedKind && <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5" dir="rtl">
               {([
                 { v: 'buyer', label: 'קונים' },
                 { v: 'seller', label: 'מוכרים' },
@@ -2800,8 +2805,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   {opt.label}
                 </button>
               ))}
-            </div>
-            <p className="text-[11px] text-muted-foreground">כל הרשומות שייובאו יסומנו בסוג זה ויופנו לצינור המתאים (מכירה / השכרה). מתווכים מנוהלים בנפרד ומקבלים תבניות גיוס ל-TORAFF.</p>
+            </div>}
+            <p className="text-[11px] text-muted-foreground">{lockedKind ? `כל הרשומות שייובאו יסומנו כ${typeCopy.plural} ויופנו לצינור המתאים בלבד.` : 'כל הרשומות שייובאו יסומנו בסוג זה ויופנו לצינור המתאים (מכירה / השכרה). מתווכים מנוהלים בנפרד ומקבלים תבניות גיוס ל-TORAFF.'}</p>
           </div>
 
           {importStats && (
@@ -2908,7 +2913,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               )}
               <span className="relative flex items-center gap-2">
                 <Upload className="h-4 w-4" />
-                {importing ? `${importProgress}%` : `ייבא ${importStats?.valid ?? 0} לידים`}
+                {importing ? `${importProgress}%` : `ייבא ${importStats?.valid ?? 0} ${typeCopy.plural}`}
               </span>
             </Button>
           </DialogFooter>
@@ -2916,7 +2921,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       </Dialog>
 
       {/* Add Lead: a real row is inserted only after the broker fills the form. */}
-      <NewLeadDialog open={addVoterOpen} onOpenChange={setAddVoterOpen} />
+      <NewLeadDialog open={addVoterOpen} onOpenChange={setAddVoterOpen} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />
 
       <AlertDialog open={!!singleDeleteId} onOpenChange={(o) => { if (!deletingSingle && !o) setSingleDeleteId(null); }}>
         <AlertDialogContent dir="rtl">

@@ -1,5 +1,5 @@
 import { tagShareText, withShareUtm } from '@/lib/shareTracking';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
 import { publicUrl } from '@/lib/publicUrl';
 import type { MarketplaceListing } from '@/hooks/useAffiliate';
-import PropertyContactActions from '@/components/public/PropertyContactActions';
+import PropertyContactActions, { type ContactOptions } from '@/components/public/PropertyContactActions';
+import { ritaPropertyPremsg } from '@/lib/ritaPremsg';
 
 export function CopyListingLinkButton({ listingId }: { listingId: string }) {
   return (
@@ -24,6 +25,8 @@ export function CopyListingLinkButton({ listingId }: { listingId: string }) {
 
 /** Full property details for the partner board, with a sticky action bar. */
 export function PartnerPropertyModal({ listing, onClose, actions }: { listing: MarketplaceListing | null; onClose: () => void; actions?: ReactNode }) {
+  const [contactContext, setContactContext] = useState<{ options: ContactOptions | null; premsg: string } | null>(null);
+  useEffect(() => setContactContext(null), [listing?.listing_id]);
   return (
     <Dialog open={!!listing} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent dir="rtl" className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
@@ -33,8 +36,8 @@ export function PartnerPropertyModal({ listing, onClose, actions }: { listing: M
               <DialogDescription className="sr-only">כל פרטי הנכס, המפרסם והעמלות</DialogDescription>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3 pt-10 lg:p-5 lg:pt-10">
-            <ExpandedPropertyDetails key={listing.listing_id} idOrSlug={listing.listing_id} actions={actions} />
-            <PropertyContactActions listingId={listing.listing_id} title={listing.property_title || 'פרטי נכס'} compact formAsButton showShare={false} className="sticky bottom-0 z-20 bg-card pb-2 pt-1" />
+            <ExpandedPropertyDetails key={listing.listing_id} idOrSlug={listing.listing_id} actions={actions} onContactContext={setContactContext} />
+            <PropertyContactActions listingId={listing.listing_id} title={listing.property_title || 'פרטי נכס'} dealType={listing.deal_type} premsg={contactContext?.premsg ?? ritaPropertyPremsg(listing)} options={contactContext ? contactContext.options : listing.contact_options ?? null} defaultAllActions compact formAsButton showShare={false} className="sticky bottom-0 z-20 bg-card pb-2 pt-1" />
           </div>
         </>}
       </DialogContent>

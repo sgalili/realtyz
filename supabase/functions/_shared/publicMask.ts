@@ -92,6 +92,12 @@ function photosOf(row: Record<string, unknown>): string[] {
   return out.slice(0, 12);
 }
 
+/** Preserve an explicit publisher override; missing flags remain tri-state for card defaults. */
+function publicContactOption(configured: unknown, priced: boolean): boolean | undefined {
+  if (configured === false) return false;
+  return configured === true || priced ? true : undefined;
+}
+
 /** Builds the ONLY shape an anonymous visitor may ever receive. */
 export function toPublicCard(row: Record<string, any>): PublicCard {
   const rawDescription = row.short_description || row.description || row.long_description || "";
@@ -123,9 +129,9 @@ export function toPublicCard(row: Record<string, any>): PublicCard {
     },
     contact_options: {
       ...(row.contact_options && typeof row.contact_options === 'object' ? row.contact_options : {}),
-      digital: Number(row.affiliate_tier1_amount) > 0,
-      whatsapp: Number(row.affiliate_tier2_amount) > 0,
-      phone: Number(row.affiliate_tier3_amount) > 0,
+      digital: publicContactOption(row.contact_options?.digital, Number(row.affiliate_tier1_amount) > 0),
+      whatsapp: publicContactOption(row.contact_options?.whatsapp, Number(row.affiliate_tier2_amount) > 0),
+      phone: publicContactOption(row.contact_options?.phone, Number(row.affiliate_tier3_amount) > 0),
     },
     masked: true,
   };

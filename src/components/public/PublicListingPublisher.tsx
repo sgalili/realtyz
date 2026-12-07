@@ -1242,7 +1242,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                       <p>שותפים ומשווקים ברשת מפיצים את המודעה שלך. כשליד חדש פונה אליך דרכם, נרשמת פנייה ואתה משלם את העמלה שהגדרת לאותו סוג פנייה.</p>
                       <ul className="list-disc space-y-1 ps-5">
                         <li><b>השארת פרטים בעמוד נחיתה:</b> הפונה השאיר פרטים בטופס המודעה.</li>
-                        <li><b>שיחה עם ריטה בווטסאפ:</b> הפונה פתח שיחה בווטסאפ וקיבל מענה ממערכת ריטה.</li>
+                        <li><b>שיחה בוואטסאפ:</b> הפונה פתח שיחה בוואטסאפ וקיבל מענה ממערכת ריטה.</li>
                         <li><b>שיחת טלפון:</b> הפונה התקשר ישירות למספר שבמודעה.</li>
                       </ul>
                       <p><b>מגבלה יומית:</b> מספר הפניות המרבי שתחויב עליהן ביום מכל סוג. לאחר שהגעת למגבלה, המודעה ממשיכה להופיע אך לא תחויב על פניות נוספות מאותו סוג עד היום הבא.</p>
@@ -1300,7 +1300,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Dialog open={confirming} onOpenChange={setConfirming}><DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><PublicationLeadHelp /><DialogHeader className="px-6"><DialogTitle className="text-right">תמחור ותגמולים לפני פרסום</DialogTitle></DialogHeader>
+      <Dialog open={confirming} onOpenChange={setConfirming}><DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><PublicationLeadHelp /><DialogHeader className="px-6"><DialogTitle className="text-right">מחירים ותגמולים לפני פרסום</DialogTitle></DialogHeader>
         <div className="space-y-3">
           {primaryPhoto && <img src={primaryPhoto} alt="תמונת הנכס הראשית" className="aspect-video w-full rounded-md object-cover" />}
           <p className="text-xs font-semibold text-muted-foreground">{fields.dealType === 'rent' ? 'להשכרה' : 'למכירה'} · {fields.propertyType}</p>
@@ -1317,7 +1317,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
         {allLeadPricesZero(fields) && <ZeroLeadPriceWarning />}
         {renderStep(8)}
         {user && <AccountLeadBudget key={activeWorkspaceId} ownerId={activeWorkspaceId} />}
-        <div className="flex justify-between gap-2"><Button variant="outline" disabled={publishing} onClick={() => setConfirming(false)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={publishing || !canPublish} title={canPublish ? undefined : `עדיין חסרים: ${missingPublish.join(' · ')}`} onClick={() => void submit()}>{publishing ? 'מפרסם…' : 'שמירת תמחור ופרסום'}</Button></div>
+        <div className="flex justify-between gap-2"><Button variant="outline" disabled={publishing} onClick={() => setConfirming(false)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={publishing || !canPublish} title={canPublish ? undefined : `עדיין חסרים: ${missingPublish.join(' · ')}`} onClick={() => void submit()}>{publishing ? 'מפרסם…' : 'שמירת מחירים ופרסום'}</Button></div>
       </DialogContent></Dialog>
     </Dialog>
     </>

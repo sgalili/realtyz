@@ -22,6 +22,19 @@ describe('lead form save', () => {
     mocks.insert.mockReturnValue({ select: () => ({ maybeSingle: async () => ({ data: { id: 'lead-a' }, error: null }) }) });
     mocks.invoke.mockResolvedValue({ data: { updated: 1 }, error: null });
   });
+  it.each([
+    ['seller', 'מוכר חדש', 'הוספת מוכר', 'מחיר מבוקש ₪'],
+    ['buyer', 'קונה חדש', 'הוספת קונה', 'תקציב מבוקש ₪'],
+    ['landlord', 'משכיר חדש', 'הוספת משכיר', 'שכר דירה מבוקש ₪'],
+    ['renter', 'שוכר חדש', 'הוספת שוכר', 'שכר דירה מקסימלי ₪'],
+  ] as const)('locks the %s form to its own title, action and financial field', (lockedKind, title, action, moneyLabel) => {
+    render(<QueryClientProvider client={new QueryClient()}><NewLeadDialog open onOpenChange={() => {}} lockedKind={lockedKind} /></QueryClientProvider>);
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getByRole('button', { name: action })).toBeTruthy();
+    expect(screen.getByLabelText(moneyLabel)).toBeTruthy();
+    expect(screen.queryByRole('radiogroup', { name: 'סוג ליד' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'קונה' })).toBeNull();
+  });
   it('saves the chosen role and normalized phone in the owning workspace, then hydrates the avatar and returns the lead', async () => {
     render(<QueryClientProvider client={new QueryClient()}><NewLeadDialog open onOpenChange={() => {}} onCreated={mocks.saved} /></QueryClientProvider>);
     fireEvent.click(screen.getByRole('radio', { name: 'שוכר' }));

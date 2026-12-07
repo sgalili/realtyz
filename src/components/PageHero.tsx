@@ -54,6 +54,7 @@ import { cn } from "@/lib/utils";
 import { newCampaignSearch } from '@/lib/campaignEntry';
 import { readReturn, type ReturnState } from "@/lib/returnNav";
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
+import { clientPageKindFromPath, clientTypePresentation } from '@/lib/clientTypePresentation';
 import VoterAvatar from '@/components/VoterAvatar';
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -165,6 +166,9 @@ function PropertiesHeroAddButton() {
 
 function LeadsHeroAddButton() {
   const { connected } = useHomelyConnection();
+  const location = useLocation();
+  const lockedKind = clientPageKindFromPath(location.pathname);
+  const copy = clientTypePresentation(lockedKind);
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => {
     const on = () => setBusy(true);
@@ -189,7 +193,7 @@ function LeadsHeroAddButton() {
           variant="ghost"
           disabled={busy}
           className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white disabled:opacity-100"
-          aria-label="הוספת ליד"
+          aria-label={copy.addLabel}
         >
           {busy ? (
             <Loader2 className="!h-5 !w-5 animate-spin" strokeWidth={2.5} />
@@ -200,12 +204,12 @@ function LeadsHeroAddButton() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => dispatch("manual")} className="gap-2" disabled={busy}>
-          <User className="h-4 w-4" /> הוספת ליד
+          <User className="h-4 w-4" /> {copy.addLabel}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => dispatch("import")} className="gap-2" disabled={busy}>
-          <FileSpreadsheet className="h-4 w-4" /> ייבוא לידים
+          <FileSpreadsheet className="h-4 w-4" /> {copy.importLabel}
         </DropdownMenuItem>
-        {connected && <DropdownMenuItem onClick={() => dispatch("homely")} className="gap-2" disabled={busy}>
+        {connected && !lockedKind && <DropdownMenuItem onClick={() => dispatch("homely")} className="gap-2" disabled={busy}>
           <DownloadCloud className="h-4 w-4" /> משיכת לידים מ-Homely
         </DropdownMenuItem>}
 
@@ -381,7 +385,7 @@ export function PageHero() {
   // suffix (Homely/Webtiv/Yad2/etc.) is appended.
   void propertySuffix;
   void isPropertyDetail;
-  const displayTitle = isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "תמחור וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
+  const displayTitle = isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
   const { data: sidebarCounts } = useSidebarCounts();
   const categoryCountKey = location.pathname.startsWith('/clients/sellers') ? 'sellers'
     : location.pathname.startsWith('/clients/buyers') ? 'buyers'

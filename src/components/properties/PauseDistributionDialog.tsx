@@ -9,7 +9,7 @@ export function PauseDistributionDialog({ open, busy, onOpenChange, onConfirm }:
         <AlertDialogTitle className="text-xl">להפסיק את הפצת הנכס?</AlertDialogTitle>
         <AlertDialogDescription className="text-start text-base leading-relaxed">
           השהיית ההפצה מסירה את הנכס מהלוח הציבורי ומלוחות השותפים. הנכס לא ישווק, יפורסם או ישותף מעתה באף ערוץ או לוח שותפים בתוך פלטפורמת TORAFF.
-          <span className="mt-3 block">הנכס והגדרות התמחור יישארו בנכסים שלי. פרסומים והודעות שכבר נשלחו אינם נמחקים.</span>
+          <span className="mt-3 block">הנכס והגדרות המחירים יישארו בנכסים שלי. פרסומים והודעות שכבר נשלחו אינם נמחקים.</span>
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>

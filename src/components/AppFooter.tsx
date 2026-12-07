@@ -16,7 +16,7 @@ export function AppFooter() {
           <span className="auth-footer-separator" aria-hidden="true" />
           <Link to="/terms">תנאים</Link>
           <Link to="/privacy-policy">פרטיות</Link>
-          <Link to="/commission-mechanism">{brokersOnly ? 'תמחור' : 'עמלות'}</Link>
+          <Link to="/commission-mechanism">{brokersOnly ? 'מחירים' : 'עמלות'}</Link>
         </div>
       </div>
     </footer>

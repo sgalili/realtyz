@@ -453,7 +453,7 @@ export default function PublicListingsBoard({ embedded = false, marketingOnly = 
                             </div>
                           </div>
                           </AnimatedExpansion>
-                          {open && <PropertyContactActions listingId={card.id} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} formAsButton compact showShare={false} className="sticky bottom-0 z-20 mx-3 mb-1 bg-card pb-2 pt-1 lg:mx-5" style={wrapWidth ? { width: `calc(${wrapWidth}px - 24px)` } : undefined} />}
+                          {open && <PropertyContactActions listingId={card.id} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions formAsButton compact showShare={false} className="sticky bottom-0 z-20 mx-3 mb-1 bg-card pb-2 pt-1 lg:mx-5" style={wrapWidth ? { width: `calc(${wrapWidth}px - 24px)` } : undefined} />}
                           </FixedTablePanel>
                         </td>
                       </tr>,

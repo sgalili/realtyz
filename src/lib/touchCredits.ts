@@ -41,7 +41,7 @@ export function includedTc(contacts: number): number {
   return Math.max(0, Math.round(contacts)) * FREE_TC_PER_CONTACT;
 }
 
-/** תמחור מגעים בחריגה — כל מגע מעבר ל-15 הכלולים. */
+/** מחירים מגעים בחריגה — כל מגע מעבר ל-15 הכלולים. */
 export function extraTcCost(extraTouches: number): number {
   return Math.max(0, extraTouches) * EXTRA_TC_PRICE_PER_CONTACT;
 }

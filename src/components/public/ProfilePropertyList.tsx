@@ -9,6 +9,7 @@ import PublicCardSummary from './PublicCardSummary';
 import PropertyCommissionIcons from './PropertyCommissionIcons';
 import ExpandedPropertyDetails from './ExpandedPropertyDetails';
 import PropertyContactActions from './PropertyContactActions';
+import { ritaPropertyPremsg } from '@/lib/ritaPremsg';
 
 /** Compact board summary cells; all media and publisher details live below expansion. */
 export function ProfilePropertyList({ cards, expandedId, onExpand, favoriteIds, onFavorite, isOwner }: {
@@ -37,7 +38,7 @@ export function ProfilePropertyList({ cards, expandedId, onExpand, favoriteIds, 
           </tr>,
           <tr key={`${card.id}-details`} className="bg-muted/10"><td colSpan={7} className="p-0"><FixedTablePanel>
             <AnimatedExpansion open={open}><div data-profile-property-details={card.id} className="min-w-0 p-3 lg:p-5"><ExpandedPropertyDetails idOrSlug={card.id} isFav={fav} onFavorite={() => onFavorite(card.id)} onClose={() => onExpand(null)} /></div></AnimatedExpansion>
-            {open && <PropertyContactActions listingId={card.id} title={title} dealType={card.deal_type} options={card.contact_options} compact showShare={false} className="sticky bottom-0 z-20 mx-3 bg-card pb-2 pt-1 lg:mx-5" />}
+            {open && <PropertyContactActions listingId={card.id} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} className="sticky bottom-0 z-20 mx-3 bg-card pb-2 pt-1 lg:mx-5" />}
           </FixedTablePanel></td></tr>,
         ];
       })}</tbody>

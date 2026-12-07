@@ -29,7 +29,7 @@ describe('broker approval publication access', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'שאלות סינון בוואטסאפ (3)' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'שאלה 1' }), { target: { value: 'יש נכס למכור?' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'אישור התקנון והעמלות' }));
-    fireEvent.click(screen.getByRole('button', { name: 'שמירת תמחור ופרסום' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שמירת מחירים ופרסום' }));
     fireEvent.click(await screen.findByRole('button', { name: 'אישור פרסום למתווכים בלבד' }));
     await waitFor(() => expect(query.update).toHaveBeenCalledWith(expect.objectContaining({ contact_options: expect.objectContaining({ questions: ['יש נכס למכור?', 'משכנתה?', 'מועד מעבר?'], questions_phone: ['מתי להתקשר?'] }) })));
     expect(query.eq).toHaveBeenCalledWith('workspace_owner_id', 'workspace-1');
@@ -62,7 +62,7 @@ describe('broker approval publication access', () => {
     fireEvent.click(screen.getByRole('button', { name: 'פרסום בלוח הציבורי' }));
     fireEvent.click(await screen.findByRole('checkbox'));
     expect(mocks.publish).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'שמירת תמחור ופרסום' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שמירת מחירים ופרסום' }));
     expect(query.update).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'אישור פרסום למתווכים בלבד' }));
     await waitFor(() => expect(mocks.publish).toHaveBeenCalledWith(expect.anything(), 'workspace-1', ['property-1']));
@@ -77,7 +77,7 @@ describe('broker approval publication access', () => {
     render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><QuickPublicPromotion ids={['property-1']} onPublished={vi.fn()} /></TooltipProvider></QueryClientProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'פרסום בלוח הציבורי' }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'אישור התקנון והעמלות' }));
-    fireEvent.click(screen.getByRole('button', { name: 'שמירת תמחור ופרסום' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שמירת מחירים ופרסום' }));
     fireEvent.click(await screen.findByRole('button', { name: 'אישור פרסום למתווכים בלבד' }));
     await waitFor(() => expect(query.maybeSingle).toHaveBeenCalled());
     expect(mocks.publish).not.toHaveBeenCalled();
@@ -107,7 +107,7 @@ describe('broker approval publication access', () => {
     fireEvent.click(screen.getByRole('button', { name: `שמירת עמלה עבור ${formLabel}` }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'עמלת סגירה משותפת למכירה' }), { target: { value: '1.5' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'אישור התקנון והעמלות' }));
-    fireEvent.click(screen.getByRole('button', { name: 'שמירת תמחור ופרסום' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שמירת מחירים ופרסום' }));
     await waitFor(() => expect(mocks.publish).toHaveBeenCalled());
     expect(query.update).toHaveBeenCalledTimes(2);
     for (const [payload] of query.update.mock.calls) expect(payload).toEqual(expect.objectContaining({ affiliate_tier1_amount: 60, affiliate_tier4_amount: 1.5, affiliate_tier4_type: 'percent' }));
@@ -119,8 +119,8 @@ describe('broker approval publication access', () => {
     render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><QuickPublicPromotion ids={properties.map(row => row.id)} onPublished={vi.fn()} /></TooltipProvider></QueryClientProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'פרסום נכסים נבחרים' }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'אישור התקנון והעמלות' }));
-    fireEvent.click(screen.getByRole('button', { name: 'שמירת תמחור ופרסום' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'חזרה לתמחור' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שמירת מחירים ופרסום' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'חזרה למחירים' }));
     expect(query.update).not.toHaveBeenCalled();
     expect(mocks.publish).not.toHaveBeenCalled();
   });

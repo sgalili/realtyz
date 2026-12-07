@@ -8,8 +8,8 @@ import { toast } from 'sonner';
 import type { ContactOptions } from '@/components/public/PropertyContactActions';
 
 const rows = [
-  { key: 'phone', label: 'שיחה עם ריטה', icon: Phone },
-  { key: 'whatsapp', label: "צ'אט עם ריטה", icon: MessageCircle },
+  { key: 'phone', label: 'שיחת טלפון', icon: Phone },
+  { key: 'whatsapp', label: 'שיחה בוואטסאפ', icon: MessageCircle },
   { key: 'digital', label: 'השארת פרטים', icon: ClipboardList },
 ] as const;
 

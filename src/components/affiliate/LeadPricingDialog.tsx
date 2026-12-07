@@ -92,7 +92,7 @@ export function LeadPricingInfo({ listing, details, gross = false, closingOnly =
     {user && level4Unlocked && <section aria-label="עמלות סגירה">
       {Number(listing.tier4_amount) > 0 ? <Card className="relative space-y-2 rounded-2xl p-4 pt-12"><PricingCardHelp tier="closing" title="סגירת עסקה" advertiser={gross} className="absolute left-2 top-2 h-8 w-8 text-muted-foreground" /><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-lg font-bold"><Trophy className={`h-8 w-8 shrink-0 ${closingColorClass ?? 'text-lead-closing'}`} />סגירת עסקה · נטו לשותף</h3><bdi dir="ltr" className={`ms-auto shrink-0 text-2xl font-bold ${closingColorClass ?? 'text-lead-closing'}`}>{closingNetShekels == null ? 'מחיר לא זמין' : fmtILS(closingNetShekels)}</bdi></div></Card> : (showAll || rewardTypes?.closing || closingOnly) && <Card className="relative space-y-2 rounded-2xl p-4 pt-12"><PricingCardHelp tier="closing" title="סגירת עסקה" advertiser={gross} className="absolute left-2 top-2 h-8 w-8 text-muted-foreground" /><h3 className="flex items-center gap-3 text-lg font-bold"><Trophy className={`h-8 w-8 shrink-0 ${closingZero ? 'lead-no-fee' : 'text-lead-closing'}`} />סגירת עסקה{closingZero && <bdi dir="ltr" className="lead-no-fee text-base">{fmtILS(0)}</bdi>}</h3></Card>}
     </section>}
-    {!rows.length && !closingOnly && !rewardTypes?.closing && <p className="text-muted-foreground">לא הוגדר תמחור לידים</p>}
+    {!rows.length && !closingOnly && !rewardTypes?.closing && <p className="text-muted-foreground">לא הוגדר מחירים לידים</p>}
     <LeadPricingHeatmap />
   </div>;
 }
@@ -126,13 +126,13 @@ function LeadPricingDialogInner({ listing, referralId, children, readOnly = fals
     },
   });
   return <>
-    <Button variant="ghost" className="h-auto justify-start border-0 bg-transparent px-0 py-1 shadow-none hover:bg-transparent" aria-label="תמחור לידים" title="תגמולים" onClick={(event) => { event.stopPropagation(); setOpen(true); }}>
+    <Button variant="ghost" className="h-auto justify-start border-0 bg-transparent px-0 py-1 shadow-none hover:bg-transparent" aria-label="מחירים לידים" title="תגמולים" onClick={(event) => { event.stopPropagation(); setOpen(true); }}>
       {children ?? <CommissionTierBadges tiers={{ tier1: listing.tier1_amount, tier2: listing.tier2_amount, tier3: listing.tier3_amount, tier4: Number(listing.tier4_amount ?? 0), tier4Type: listing.tier4_type ?? 'fixed' }} compact={compact} closingOnly={closingOnly} />}
     </Button>
     {query.data?.editable && open ? <RewardDialog listing={query.data.editable} open={open} onOpenChange={setOpen} /> : <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent dir="rtl" onClick={event => event.stopPropagation()} className="mx-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-2xl overflow-y-auto overscroll-contain rounded-2xl bg-muted p-4 sm:p-6">
         <div className="flex min-w-0 flex-col gap-4"><DialogHeader className="px-5"><DialogTitle className="text-xl font-extrabold leading-snug">{level4Unlocked ? 'מחירי לידים ועמלות — התחייבות המפרסם' : 'מחירי לידים — התחייבות המפרסם'}</DialogTitle><DialogDescription className="text-base">{pricingSubtitle(listing.property_title, query.data?.details)}</DialogDescription></DialogHeader>
-        {query.isLoading ? <p role="status">טוען פרטי תמחור…</p> : query.isError ? <div role="alert" className="space-y-2"><p>לא ניתן לטעון את פרטי התמחור כרגע.</p><Button variant="outline" onClick={() => void query.refetch()}>ניסיון נוסף</Button></div> : query.data ? <>
+        {query.isLoading ? <p role="status">טוען פרטי מחירים…</p> : query.isError ? <div role="alert" className="space-y-2"><p>לא ניתן לטעון את פרטי המחירים כרגע.</p><Button variant="outline" onClick={() => void query.refetch()}>ניסיון נוסף</Button></div> : query.data ? <>
           <LeadPricingInfo listing={listing} details={query.data.details} gross={gross} closingOnly={closingOnly} rewardTypes={rewardTypes} closingLevel={closingLevel} />
           {user && referralId && <section className="border-t pt-4"><LeftoverDiscountButton referralId={referralId} inline /></section>}
         </> : null}

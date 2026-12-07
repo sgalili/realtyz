@@ -20,6 +20,8 @@ import { isUnavailableListingError } from '@/lib/publicListingLookup';
 import PropertyGallerySlider from './PropertyGallerySlider';
 import PropertyContactActions from './PropertyContactActions';
 import { ProfileAssetMenu } from '@/components/community/ProfileAssetActions';
+import { ritaPropertyPremsg } from '@/lib/ritaPremsg';
+import type { LeadContactOptions } from '@/lib/leadTiers';
 
 type Raw = Record<string, unknown>;
 type Spec = { icon: LucideIcon; label: string; value: string };
@@ -71,7 +73,7 @@ function perkGroup(text: string): 'edu' | 'transport' | 'other' {
   return 'other';
 }
 
-export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFavorite, onClose, actions, gallery, hideRewards = false, rewardFacts }: { idOrSlug: string; hideRewards?: boolean; isFav?: boolean; onFavorite?: () => void; onClose?: () => void; actions?: ReactNode; gallery?: ReactNode; rewardFacts?: RewardFacts }) {
+export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFavorite, onClose, onContactContext, actions, gallery, hideRewards = false, rewardFacts }: { idOrSlug: string; hideRewards?: boolean; isFav?: boolean; onFavorite?: () => void; onClose?: () => void; onContactContext?: (context: { options: LeadContactOptions | null; premsg: string }) => void; actions?: ReactNode; gallery?: ReactNode; rewardFacts?: RewardFacts }) {
   const { user } = useAuth();
   const { activeWorkspaceId, loading: workspaceLoading } = useWorkspace();
   const navigate = useNavigate();
@@ -89,6 +91,15 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
       return { listing: normalizeListing(payload.property, payload.attribution), raw: payload.property as Raw };
     },
   });
+
+  useEffect(() => {
+    if (!data || !onContactContext) return;
+    const rawOptions = data.raw['contact_options'];
+    onContactContext({
+      options: rawOptions && typeof rawOptions === 'object' && !Array.isArray(rawOptions) ? rawOptions as LeadContactOptions : null,
+      premsg: ritaPropertyPremsg(data.raw),
+    });
+  }, [data, onContactContext]);
 
   const listingId = (data?.raw?.id as string | undefined) ?? null;
   const favorite = onFavorite ? isFav : !!listingId && favorites.isFavorite(listingId);

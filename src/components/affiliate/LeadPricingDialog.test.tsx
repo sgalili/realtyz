@@ -84,14 +84,14 @@ describe('partner lead pricing information', () => {
   it('opens editable settings when the workspace-scoped authored row is authorized', () => {
     state.editable = { id: 'listing' };
     render(<LeadPricingDialog listing={listing} />);
-    fireEvent.click(screen.getByRole('button', { name: 'תמחור לידים' }));
+    fireEvent.click(screen.getByRole('button', { name: 'מחירים לידים' }));
     expect(screen.getByRole('textbox', { name: 'מחיר ליד' })).toBeTruthy();
     state.editable = null;
   });
   it('opens read-only lead details for a partner without pricing inputs', () => {
     state.editable = null;
     render(<LeadPricingDialog listing={listing} />);
-    fireEvent.click(screen.getByRole('button', { name: 'תמחור לידים' }));
+    fireEvent.click(screen.getByRole('button', { name: 'מחירים לידים' }));
     expect(screen.queryByText('מקס׳ ב־24 שעות')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
   });

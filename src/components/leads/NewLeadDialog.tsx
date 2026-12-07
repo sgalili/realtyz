@@ -16,7 +16,7 @@ import { useBrokersOnly } from '@/hooks/usePlatformMode';
  * mirrored into `preferences.listing_type` for backward compat with older
  * code paths (importer, demo data, persona prompt fallback).
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import LinkedPropertiesField, { saveLeadPropertyLinks } from '@/components/leads/LinkedPropertiesField';
 
 import { supabase } from '@/integrations/supabase/client';
@@ -44,6 +44,7 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useAuth } from '@/hooks/useAuth';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { clientTypePresentation, type ClientPageKind } from '@/lib/clientTypePresentation';
 
 type DealType = 'sale' | 'rent';
 /** Contact kind — mirrors preferences.lead_kind used across the CRM. */
@@ -93,6 +94,8 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   /** Optional: pre-select the pipeline (used when launched from a Sale/Rent context). */
   defaultDealType?: 'sale' | 'rent';
+  /** Isolated category pages lock creation to their own client type. */
+  lockedKind?: ClientPageKind;
   /**
    * Fired right after the contact is saved (created OR merged into an existing
    * phone match). Lets a host flow — e.g. the New Tour dialog — pick up the
@@ -101,15 +104,15 @@ interface Props {
   onCreated?: (lead: { id: string; full_name: string; phone_number: string; email: string | null }) => void;
 }
 
-export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 'sale', onCreated }: Props) {
+export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 'sale', lockedKind, onCreated }: Props) {
   const brokersOnly = useBrokersOnly();
   const { connected: homelyConnected } = useHomelyConnection();
   const queryClient = useQueryClient();
   const { checkInArea, isConfigured } = useServiceAreas();
   const activeWorkspaceId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
-  const [leadKind, setLeadKind] = useState<LeadKind | null>(null);
-  const [dealType, setDealType] = useState<DealType>(defaultDealType);
+  const [leadKind, setLeadKind] = useState<LeadKind | null>(lockedKind ?? null);
+  const [dealType, setDealType] = useState<DealType>(lockedKind ? KIND_MAP[lockedKind].deal : defaultDealType);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [whatsapp,setWhatsapp] = useState('');
@@ -141,6 +144,13 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
   const [linkedListings, setLinkedListings] = useState<string[]>([]);
   /** When user attempts to save an out-of-area lead, we hold the action and ask to confirm. */
   const [pendingOutOfArea, setPendingOutOfArea] = useState(false);
+  const typeCopy = clientTypePresentation(lockedKind);
+
+  useEffect(() => {
+    if (!open || !lockedKind) return;
+    setLeadKind(lockedKind);
+    setDealType(KIND_MAP[lockedKind].deal);
+  }, [open, lockedKind]);
 
   /** Rental side of the business (renter looking, or landlord offering). */
   const isRental = dealType === 'rent';
@@ -154,8 +164,8 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
   }
 
   function reset() {
-    setLeadKind(null);
-    setDealType(defaultDealType);
+    setLeadKind(lockedKind ?? null);
+    setDealType(lockedKind ? KIND_MAP[lockedKind].deal : defaultDealType);
     setFullName('');
     setPhone('');
     setWhatsapp('');
@@ -310,7 +320,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
           // No such contact in this workspace — try the insert once more before failing.
           const retry = await supabase.from('leads').insert(payload).select('id').maybeSingle();
           if (retry.error) {
-            toast.error('לא ניתן לשמור את הליד', {
+            toast.error(`לא ניתן לשמור את ה${typeCopy.singular}`, {
               description: retry.error.message || 'נסו שוב בעוד רגע.',
             });
             return;
@@ -363,7 +373,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
           .catch(() => {});
       }
 
-      toast.success(merged ? 'הליד עודכן' : 'הליד נוצר בהצלחה', {
+      toast.success(merged ? `${typeCopy.singular} עודכן` : `${typeCopy.singular} נוצר בהצלחה`, {
         description: merged
           ? `${fullName.trim()} · הפרטים עודכנו`
           : `${fullName.trim()} · ${KIND_OPTIONS.find((k) => k.v === leadKind)?.l}`,
@@ -383,7 +393,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
       queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
       queryClient.invalidateQueries({ queryKey: ['deal-room-leads'] });
     } catch (err: any) {
-      toast.error('יצירת הליד נכשלה', { description: err?.message });
+      toast.error(`יצירת ${typeCopy.singular} נכשלה`, { description: err?.message });
     } finally {
       setSaving(false);
     }
@@ -408,12 +418,12 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
         <DialogHeader className="sticky top-0 z-40 -mx-6 px-6 pt-4 pb-3 bg-background border-b border-border">
           <DialogTitle className="flex min-h-11 items-center gap-2 pe-10">
             <UserPlus className="h-5 w-5 text-primary shrink-0" />
-            <span className="truncate">ליד חדש{kindLabel ? ` · ${kindLabel}` : ''}</span>
+            <span className="truncate">{lockedKind ? typeCopy.dialogTitle : `ליד חדש${kindLabel ? ` · ${kindLabel}` : ''}`}</span>
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-5 py-4">
-          <section className="space-y-2" aria-label="סוג ליד">
+          {!lockedKind && <section className="space-y-2" aria-label="סוג ליד">
             <p className="text-sm font-semibold">סוג ליד</p>
             <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="סוג ליד">
               {KIND_OPTIONS.filter(k => !brokersOnly || k.v !== 'affiliate').map((k) => (
@@ -429,7 +439,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                 </button>
               ))}
             </div>
-          </section>
+          </section>}
 
           <section className="space-y-2" aria-label="פרטי קשר">
             <p className="text-sm font-semibold">פרטי קשר</p>

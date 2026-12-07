@@ -1,3 +1,9 @@
+## Property contact actions and four-type terminology December 8
+- [x] Three default contact actions use the exact new labels and card-local sticky bottom; explicit false overrides persist end-to-end, including public masking and callback gating. WhatsApp remains immediate and Rita phone keeps verified property/WhatsApp context.
+- [x] Each locked sellers/buyers/landlords/renters page has exact add/import labels, locked creation/import, contextual search/empty/export/card terminology and correct financial fields. Mixed-type Homely entry is hidden on locked pages; existing-card type switching is locked.
+- [x] Replaced 53 occurrences of „תמחור” with „מחירים” across 25 UI/test files; updated property inquiry explanation too, without changing prices or approved Meta templates.
+- [x] 45 focused tests, typecheck and diff checks passed; deployed the three existing public inquiry readers. Browser verified all four add forms/imports, real seller/buyer cards, real public all-actions and phone:false, demo expanded-card sticky scrolling, footer wording, no browser/network errors and no accidental test row. Existing landlord/renter cards were not browser-verified because no real rows were available; demo card did not expose the same locked interface. No messages or property publication.
+
 ## Explicit client-history enrichment December 8
 - [x] Analyze authorized messages, chats, activities and notes with explicit-only extraction; distinguish residence facts from search preferences. Removed the older heuristic auto-fill without provenance.
 - [x] Fill only empty native fields/preference keys atomically, with per-field source evidence and pending-verification records; conflicts stay blank.

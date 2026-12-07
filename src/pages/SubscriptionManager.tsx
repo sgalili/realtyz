@@ -862,7 +862,7 @@ function CalculatorBody() {
                       icon={<AudioLines className="h-4 w-4 text-primary" />}
                       title="שיחות סינון לידים (AI)"
                       rateNote={`₪${VOICE_RATE.toFixed(2)} / דקה`}
-                      info={<>סוכן AI קולי שמסנן לידים נכנסים, מאמת תקציב, צרכי דיור ולוחות זמנים — ומעביר אליך רק לידים חמים ומוכנים לפגישה. תמחור: דקות בפועל × ₪{VOICE_RATE.toFixed(2)}.</>}
+                      info={<>סוכן AI קולי שמסנן לידים נכנסים, מאמת תקציב, צרכי דיור ולוחות זמנים — ומעביר אליך רק לידים חמים ומוכנים לפגישה. מחירים: דקות בפועל × ₪{VOICE_RATE.toFixed(2)}.</>}
                       min={0} max={Math.max(suggestedVoiceMinutes * 3, 50_000)} step={500}
                       value={effectiveVoiceMinutes}
                       onChange={(v) => { setVoiceVolume(v); setVoiceTouched(true); }}

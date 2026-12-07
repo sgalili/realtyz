@@ -124,7 +124,7 @@ export function QuickPublicPromotion({ ids, onPublished, compact = false, bare =
     setBusy(true);
     try {
       for (const row of eligible) {
-        const d = drafts[row.id]; if (!d) throw new Error('יש לטעון ולאשר את התמחור לפני הפרסום.');
+        const d = drafts[row.id]; if (!d) throw new Error('יש לטעון ולאשר את המחירים לפני הפרסום.');
         const nums = [d.t1, d.t2, d.t3, d.t4].map(Number);
         if (!validPublicationFees(row.deal_type, Number(row.asking_price), nums.slice(0, 3), nums[3], d.unit)) throw new Error('יש לבחור עמלות בטווחים המותרים ולהגדיר עמלת סגירה.');
         const lead_daily_limits = { form: parseDailyLimit(d.form, 50), whatsapp: parseDailyLimit(d.whatsapp, 50), phone: parseDailyLimit(d.phone, 50) };
@@ -188,11 +188,11 @@ export function QuickPublicPromotion({ ids, onPublished, compact = false, bare =
     <Dialog open={open} onOpenChange={(value) => { if (!busy) setOpen(value); }}>
       <DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" onClick={event => event.stopPropagation()}>
         <PublicationLeadHelp />
-        <DialogHeader className="px-6"><DialogTitle className="text-right">{bulk ? 'תמחור משותף לנכסים נבחרים' : 'תמחור ותגמולים לפני פרסום'}</DialogTitle><DialogDescription className="text-right">{eligible.length} נכסים במשרד {activeWorkspace?.workspace_name}</DialogDescription></DialogHeader>
+        <DialogHeader className="px-6"><DialogTitle className="text-right">{bulk ? 'מחירים משותף לנכסים נבחרים' : 'מחירים ותגמולים לפני פרסום'}</DialogTitle><DialogDescription className="text-right">{eligible.length} נכסים במשרד {activeWorkspace?.workspace_name}</DialogDescription></DialogHeader>
         {zeroRows.length > 0 && <ZeroLeadPriceWarning />}
         {bulk && eligible.length > 0 && <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2"><Button variant={individualId ? 'outline' : 'default'} disabled={busy} onClick={() => setIndividualId(null)}>תמחור משותף</Button>
-            <Select value={individualId ?? ''} onValueChange={id => { setIndividualId(id); setOverrides(previous => new Set([...previous, id])); }} disabled={busy}><SelectTrigger className="min-w-0 flex-1" aria-label="התאמת תמחור לנכס"><SelectValue placeholder="התאמה לנכס מסוים" /></SelectTrigger><SelectContent>{eligible.map(row => <SelectItem key={row.id} value={row.id}>{row.property_title || row.address}{overrides.has(row.id) ? ' · תמחור אישי' : ''}</SelectItem>)}</SelectContent></Select>
+          <div className="flex items-center justify-between gap-2"><Button variant={individualId ? 'outline' : 'default'} disabled={busy} onClick={() => setIndividualId(null)}>מחירים משותף</Button>
+            <Select value={individualId ?? ''} onValueChange={id => { setIndividualId(id); setOverrides(previous => new Set([...previous, id])); }} disabled={busy}><SelectTrigger className="min-w-0 flex-1" aria-label="התאמת מחירים לנכס"><SelectValue placeholder="התאמה לנכס מסוים" /></SelectTrigger><SelectContent>{eligible.map(row => <SelectItem key={row.id} value={row.id}>{row.property_title || row.address}{overrides.has(row.id) ? ' · מחירים אישי' : ''}</SelectItem>)}</SelectContent></Select>
           </div>
           {!individualId && <fieldset disabled={busy} className="space-y-4">
             {(['sale', 'rent'] as const).filter(deal => eligible.some(row => (row.deal_type === 'rent' ? 'rent' : 'sale') === deal)).map(deal => {
@@ -227,10 +227,10 @@ export function QuickPublicPromotion({ ids, onPublished, compact = false, bare =
         </div>}
         {eligible.length > 0 && <label className="flex items-start gap-2 text-sm"><Checkbox aria-label="אישור התקנון והעמלות" checked={accepted} onCheckedChange={value => setAccepted(value === true)} /><span>אני מורשה לפרסם את הנכסים. קראתי ואישרתי את פרטי <a className="text-primary" href="/terms" target="_blank" rel="noopener noreferrer">התקנון</a>, מנגנון העמלות ואת תנאי התיווך.</span></label>}
         {published.length > 0 && <Button variant="outline" className="justify-self-start gap-2 text-destructive" disabled={busy} onClick={() => setPauseOpen(true)}><Pause className="h-4 w-4" />השעיית פרסום</Button>}
-        <div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>ביטול</Button><Button disabled={busy || !accepted || !eligible.length} onClick={() => void publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'שמירת תמחור ופרסום'}</Button></div>
+        <div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>ביטול</Button><Button disabled={busy || !accepted || !eligible.length} onClick={() => void publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'שמירת מחירים ופרסום'}</Button></div>
       </DialogContent>
     </Dialog>
     <PauseDistributionDialog open={pauseOpen} busy={busy} onOpenChange={setPauseOpen} onConfirm={() => void pause()} />
-    <AlertDialog open={zeroConfirm} onOpenChange={value => { if (!busy) setZeroConfirm(value); }}><AlertDialogContent dir="rtl" className="w-[calc(100%-2rem)] max-h-[90dvh] overflow-y-auto rounded-lg"><AlertDialogHeader><AlertDialogTitle>פרסום ברשת המתווכים בלבד</AlertDialogTitle><AlertDialogDescription className="text-start text-base leading-relaxed">{ZERO_LEAD_PRICE_WARNING}<span className="mt-2 block">{zeroRows.length === 1 ? 'נכס אחד יפורסם במתכונת זו.' : `${zeroRows.length} נכסים יפורסמו במתכונת זו.`}</span></AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><Button variant="outline" className="h-auto min-h-11 whitespace-normal" disabled={busy} onClick={() => setZeroConfirm(false)}>חזרה לתמחור</Button><Button className="h-auto min-h-11 whitespace-normal" disabled={busy} onClick={() => void publish(true)}>אישור פרסום למתווכים בלבד</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={zeroConfirm} onOpenChange={value => { if (!busy) setZeroConfirm(value); }}><AlertDialogContent dir="rtl" className="w-[calc(100%-2rem)] max-h-[90dvh] overflow-y-auto rounded-lg"><AlertDialogHeader><AlertDialogTitle>פרסום ברשת המתווכים בלבד</AlertDialogTitle><AlertDialogDescription className="text-start text-base leading-relaxed">{ZERO_LEAD_PRICE_WARNING}<span className="mt-2 block">{zeroRows.length === 1 ? 'נכס אחד יפורסם במתכונת זו.' : `${zeroRows.length} נכסים יפורסמו במתכונת זו.`}</span></AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><Button variant="outline" className="h-auto min-h-11 whitespace-normal" disabled={busy} onClick={() => setZeroConfirm(false)}>חזרה למחירים</Button><Button className="h-auto min-h-11 whitespace-normal" disabled={busy} onClick={() => void publish(true)}>אישור פרסום למתווכים בלבד</Button></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </>;
 }

@@ -84,7 +84,7 @@ const deepConversations: Record<number, Array<{ role: 'ai' | 'lead'; content: st
   0: [ // דני כהן, תל אביב, Sale · 3-room apartment (canonical Dan/Udi flow)
     { role: 'ai', content: 'היי דני, אני אודי. ראיתי את הפנייה שלך לגבי דירת 3 חדרים בתל אביב. בחירה מצוינת, ביקוש גבוה מאוד באזור. מחפש לקנות או לשכור?', month: 0 },
     { role: 'lead', content: 'מחפש לקנות. המחיר גמיש?', month: 0 },
-    { role: 'ai', content: 'המחיר הוא 4,500,000 ₪. תמחור תחרותי לאזור. רוצה לבוא לראות את הדירה ביום שלישי בשעה 17:00?', month: 1 },
+    { role: 'ai', content: 'המחיר הוא 4,500,000 ₪. מחירים תחרותי לאזור. רוצה לבוא לראות את הדירה ביום שלישי בשעה 17:00?', month: 1 },
     { role: 'lead', content: 'כן, מתאים לי.', month: 1 },
     { role: 'ai', content: 'מצוין, קבעתי את הסיור ליום שלישי 17:00. שולח לך תיכף את ה-Pin של המיקום. נתראה!', month: 1 },
   ],
@@ -1027,7 +1027,7 @@ export const getDemoMetaAdCampaigns = (candidateId?: DemoCandidateId | null) => 
       creative_variants: [
         { headline: 'מזהים. מנתחים. סוגרים.', primary_text: 'בשן, הרצליה: 4 חדרים במחיר של 2. מציאת שוק אמיתית.' },
         { headline: 'הנכס שלך הופך לעסקה.', primary_text: 'אנשי קשר מסוננים, פגישות מתואמות, סגירה מהירה.' },
-        { headline: 'תוכנית עבודה למכירה בשיא.', primary_text: 'תמחור מבוסס נתוני שוק חיים, חשיפה לקהל הנכון.' },
+        { headline: 'תוכנית עבודה למכירה בשיא.', primary_text: 'מחירים מבוסס נתוני שוק חיים, חשיפה לקהל הנכון.' },
       ],
     },
     {

@@ -24,12 +24,14 @@ import LeadEnrichmentDialog from '@/components/leads/LeadEnrichmentDialog';
 import LeadHistoryEnrichment from '@/components/leads/LeadHistoryEnrichment';
 import { BrandIcon } from '@/components/BrandIcon';
 import { formatPhoneAsTyped, normalizePhoneForStorage } from '@/lib/formatPhone';
+import { clientTypePresentation, type ClientPageKind } from '@/lib/clientTypePresentation';
 
 
 
 interface Props {
   lead: any;
   hideEnrichmentButton?: boolean;
+  lockedKind?: ClientPageKind;
 }
 
 type SocialPlatform = 'facebook' | 'instagram' | 'tiktok' | 'linkedin' | 'x' | 'youtube' | 'other';
@@ -74,8 +76,9 @@ function buildInitialSocials(lead: any, prefs: Record<string, any>): SocialEntry
   return seeded;
 }
 
-export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Props) {
+export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, lockedKind }: Props) {
   const qc = useQueryClient();
+  const typeCopy = clientTypePresentation(lockedKind);
   const brokersOnly = useBrokersOnly();
   const female = resolveLeadGender(lead) === 'female';
   const prefs = (lead.preferences ?? {}) as Record<string, any>;
@@ -100,13 +103,13 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
 
   useEffect(() => {
     setGender(lead.gender ?? prefs.gender ?? '');
-    setLeadKind(String(prefs.lead_kind ?? ''));
+    setLeadKind(String(lockedKind ?? prefs.lead_kind ?? ''));
     setEmail(lead.email ?? '');
     setPhone(formatPhoneAsTyped(lead.phone_number));
     setWhatsapp(formatPhoneAsTyped(effectiveWhatsApp(lead)));
     setCity(lead.city ?? '');
     setAddress(lead.address ?? '');
-  }, [lead.id, lead.gender, prefs.gender, prefs.lead_kind, lead.email, lead.phone_number, prefs.whatsapp_number, lead.city, lead.address]);
+  }, [lead.id, lead.gender, prefs.gender, prefs.lead_kind, lead.email, lead.phone_number, prefs.whatsapp_number, lead.city, lead.address, lockedKind]);
 
   // Re-sync socials whenever the parent lead's preferences change (e.g. after
   // the enrichment dialog writes new social profiles to the DB), so the panel
@@ -274,8 +277,8 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
               </SelectContent>
             </Select>
           </InlineLabeledField>
-          <InlineLabeledField icon={savingField === 'lead_kind' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GenderIcon className="h-3.5 w-3.5 text-slate-700" />} label="סוג ליד">
-            <Select
+          <InlineLabeledField icon={savingField === 'lead_kind' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GenderIcon className="h-3.5 w-3.5 text-slate-700" />} label={lockedKind ? 'סוג לקוח' : 'סוג ליד'}>
+            {lockedKind ? <Input aria-label="סוג לקוח" value={typeCopy.singular} readOnly disabled className="h-8 text-sm font-semibold" /> : <Select
               value={leadKind || undefined}
               onValueChange={(v) => { setLeadKind(v); persist({ pref: { lead_kind: v } }, 'lead_kind'); }}
             >
@@ -289,7 +292,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
                 <SelectItem value="broker">מתווך/ת</SelectItem>
                 {!brokersOnly && <SelectItem value="affiliate">{female ? 'שותפה' : 'שותף'}</SelectItem>}
               </SelectContent>
-            </Select>
+            </Select>}
           </InlineLabeledField>
         </div>
       </div>
