@@ -746,6 +746,23 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     });
     return { rows, totalCredits: Number(rows.reduce((sum, row) => sum + row.subtotal, 0).toFixed(6)), hasPending: rows.some((row) => row.pending) };
   }, [selectedChannels, servicePrices, totalRecipients, voicePayload?.durationSec]);
+  const costSummary = (
+    <div className={dedicatedChannel === 'whatsapp' ? 'space-y-1.5 py-2.5 text-sm' : 'space-y-1.5 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5 text-sm'}>
+                    {broadcastCost.rows.map((r) => {
+                      const unitPrice = campaignServicePrice(r.channel, servicePrices);
+                      return (
+                        <div key={r.channel} className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><CampaignServiceIcon channel={r.channel} />{r.units.toLocaleString('he-IL')} הודעות</span>
+                          <span className="tabular-nums text-muted-foreground">{unitPrice ? `${formatCampaignCredits(unitPrice.credits)} להודעה` : 'בחישוב עלויות'}</span>
+                        </div>
+                      );
+                    })}
+                    <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
+                      <span className="font-medium text-foreground">עלות משוערת</span>
+                      <span className="font-bold tabular-nums text-foreground">{formatCampaignCredits(broadcastCost.totalCredits)}</span>
+                    </div>
+                  </div>
+  );
   const estimatedCredits = broadcastCost.totalCredits;
 
   const fireConfetti = useCallback(() => {
@@ -1518,7 +1535,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         if (mode === 'file') listFileInputRef.current?.click();
                       }}
                     >
-                      <SelectTrigger className="mb-3 text-[17px] font-bold" dir="rtl"><SelectValue placeholder={dedicatedChannel === 'sms' ? 'למי שולחים SMS?' : dedicatedChannel === 'email' ? 'למי שולחים מייל?' : 'למי שולחים וואטסאפ?'} />{dedicatedChannel === 'whatsapp' && totalRecipients > 0 && <span className="ms-1 tabular-nums">({totalRecipients})</span>}</SelectTrigger>
+                      <SelectTrigger className="mb-3 h-11 text-[17px] font-bold" dir="rtl"><SelectValue placeholder={dedicatedChannel === 'sms' ? 'למי שולחים SMS?' : dedicatedChannel === 'email' ? 'למי שולחים מייל?' : 'למי שולחים וואטסאפ?'} />{dedicatedChannel === 'whatsapp' && totalRecipients > 0 && <span className="ms-1 tabular-nums">({totalRecipients})</span>}</SelectTrigger>
                       <SelectContent dir="rtl" className="text-[17px] [&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold">
                         <SelectItem value="contacts"><span className="inline-flex items-center gap-2"><Users className="h-3.5 w-3.5" />בחירה מהמערכת</span></SelectItem>
                         <SelectItem value="file"><span className="inline-flex items-center gap-2"><FileSpreadsheet className="h-3.5 w-3.5" />העלאת רשימה</span></SelectItem>
@@ -1803,24 +1820,10 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   </Card>
                 )}
 
-                <DeliverySettings unframed={dedicatedChannel === 'whatsapp'} defaultCollapsed={dedicatedChannel === 'whatsapp'} enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />
+                {dedicatedChannel !== 'whatsapp' && <DeliverySettings enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />}
 
                 {((bar: React.ReactNode) => bar)(<div className={dedicatedChannel === 'whatsapp' ? 'wa-campaign-cost flex flex-col gap-3' : 'flex flex-col gap-3 rounded-md border border-primary/15 bg-card p-3'} dir="rtl">
-                  <div className={dedicatedChannel === 'whatsapp' ? 'space-y-1.5 py-2.5 text-sm' : 'space-y-1.5 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5 text-sm'}>
-                    {broadcastCost.rows.map((r) => {
-                      const unitPrice = campaignServicePrice(r.channel, servicePrices);
-                      return (
-                        <div key={r.channel} className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-muted-foreground"><CampaignServiceIcon channel={r.channel} />{r.units.toLocaleString('he-IL')} הודעות</span>
-                          <span className="tabular-nums text-muted-foreground">{unitPrice ? `${formatCampaignCredits(unitPrice.credits)} להודעה` : 'בחישוב עלויות'}</span>
-                        </div>
-                      );
-                    })}
-                    <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
-                      <span className="font-medium text-foreground">עלות משוערת</span>
-                      <span className="font-bold tabular-nums text-foreground">{formatCampaignCredits(broadcastCost.totalCredits)}</span>
-                    </div>
-                  </div>
+                  {dedicatedChannel !== 'whatsapp' && costSummary}
                   <div className="mb-[6px] w-full">
                     {(() => {
                       const hasConnectedSelected = selectedChannels.some((c) => connectedChannels[c]);
@@ -1828,7 +1831,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       const disabled = !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate && !waActiveConversation) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} settings={<DeliverySettings unframed defaultCollapsed enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} cost={costSummary} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
                           </Button>}

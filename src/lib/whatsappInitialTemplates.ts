@@ -18,3 +18,10 @@ export function initialTemplateBody(key: string, sender: PersonalGender, recipie
   const recipientEnding = recipient === 'female' ? 'אם תרצי, נוכל להמשיך כאן.' : 'אם תרצה, נוכל להמשיך כאן.';
   return `${item.body}\n${senderEnding} ${recipientEnding}`;
 }
+/** Built-in starters the picker may show: only those Meta has actually approved (any gender variant). */
+export function approvedInitialTemplates<T extends { name: string }>(approved: readonly T[]) {
+  return WHATSAPP_INITIAL_TEMPLATES.flatMap(item => {
+    const match = approved.find(row => row.name === item.key || row.name === `${item.key}_male` || row.name === `${item.key}_female`);
+    return match ? [{ item, approved: match }] : [];
+  });
+}

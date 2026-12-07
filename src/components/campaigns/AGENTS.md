@@ -24,5 +24,6 @@
 
 - Official WhatsApp session drafts are keyed by signed-in user and workspace and restored only through the approved template picker; history reads workspace-scoped campaign logs. Why: no stale approvals, tenant leakage or re-send from history.
 
+- WhatsAppRitaActions owns the order expanded Rita panel → settings slot → cost slot → dock, and remembers action consent per mounted campaign. Why: one layout for official and personal tabs.
 - WhatsApp campaigns align a portal send dock to measured composer bounds; account tabs scroll, and Rita preparation reuses existing IVR/call tools without arming campaign follow-ups. Why: no sidebar overlap, dead send states or implied recipient consent.
 - Custom Meta approval transitions create owner-only server-written Rita notices; exact-owner/WABA callbacks and the existing dispatcher reuse ordered-send claims within the exact official service window, deferring cold alerts and uncertain delivery. Why: no forged approvals, Green API fallback, duplicate sends or extra scheduler.

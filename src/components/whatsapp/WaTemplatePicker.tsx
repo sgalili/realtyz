@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2 } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loader2, Paperclip, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ActiveConversationRecipients } from './ActiveConversationRecipients';
 import { dedupeTemplates, rebrandTemplateText, templatesForAudience, waTemplateLabel, type WaTemplateAudience } from '@/lib/waTemplateCatalog';
 import { useMetaWaTemplates, renderTemplateBody, templateVariableKeys, type MetaWaTemplate } from '@/hooks/useMetaWaTemplates';
 import { templateParamDefault, propertyTemplateParam } from '@/lib/waTemplatePersonalization';
@@ -12,7 +14,7 @@ import type { CampaignMessageProperty } from '@/lib/campaignMessageProperty';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { BrokerTemplateCreator } from './BrokerTemplateCreator';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { WHATSAPP_INITIAL_TEMPLATES } from '@/lib/whatsappInitialTemplates';
+import { approvedInitialTemplates } from '@/lib/whatsappInitialTemplates';
 import { CampaignMessagePropertyPicker } from '@/components/campaigns/CampaignMessagePropertyPicker';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -23,6 +25,7 @@ import { toast } from 'sonner';
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
 type OfficialDraft = { id: string; name: string; body: string; template: WaTemplateSelection | null };
 type HistoryRow = { id: string; name: string; body: string; status: string };
+type RootMode = '' | 'property' | 'templates' | 'active' | 'drafts' | 'sent';
 
 type Props = {
   value: WaTemplateSelection | null;
@@ -50,6 +53,10 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const [creatorOpen, setCreatorOpen] = useState(false);
   const [contentMode, setContentMode] = useState<'template' | 'property' | 'active'>('template');
   const [opened, setOpened] = useState<HistoryRow | null>(null);
+  const [rootMode, setRootMode] = useState<RootMode>('');
+  const [activeRecipients, setActiveRecipients] = useState<string[]>([]);
+  const [activeFiles, setActiveFiles] = useState<File[]>([]);
+  const activeFilesRef = useRef<HTMLInputElement>(null);
   const [officialDrafts, setOfficialDrafts] = useState<OfficialDraft[]>([]);
   const readPersonal = useServerFn(readPersonalWaDrafts);
   const savePersonal = useServerFn(savePersonalWaDraft);
@@ -82,10 +89,10 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   });
   const storage = `toraff-official-wa-drafts:${user?.id}:${ownerId}`;
 
-  useEffect(() => { if (activeConversation) setContentMode('active'); }, [activeConversation]);
+  useEffect(() => { if (activeConversation) { setContentMode('active'); setRootMode(mode => mode || 'active'); } }, [activeConversation]);
   useEffect(() => { if (selected) onBodyChange?.(preview); }, [selected, preview, onBodyChange]);
   useEffect(() => {
-    onChange(null); onBodyChange?.(''); setContentMode('template'); setOfficialDrafts([]); setOpened(null); onActiveConversationChange?.(false);
+    onChange(null); onBodyChange?.(''); setContentMode('template'); setRootMode(''); setActiveRecipients([]); setActiveFiles([]); setOfficialDrafts([]); setOpened(null); onActiveConversationChange?.(false);
     if (account === 'official') {
       try {
         const rows: unknown = JSON.parse(sessionStorage.getItem(storage) ?? '[]');
@@ -129,56 +136,96 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const drafts = account === 'personal' ? personalHistory.data?.drafts ?? [] : officialDrafts;
   const sent = account === 'personal' ? personalHistory.data?.sent ?? [] : officialHistory.data ?? [];
   const customTemplates = (templates ?? []).filter(t => t.name.startsWith('toraff_campaign_') && !/_female$/.test(t.name)).filter(t => !/_male$/.test(t.name) || (templates ?? []).some(other => other.name === `${t.name.slice(0, -5)}_female` && other.language === t.language));
-  const selectValue = contentMode === 'property' ? '__property' : contentMode === 'active' ? '__active' : value ? `${value.name}|${value.language}` : '__templates';
+
+  const pickDraft = (id: string) => {
+    if (account === 'personal') {
+      const draft = (personalHistory.data?.drafts ?? []).find(row => row.id === id);
+      if (draft) { chooseMode('active'); setRootMode('drafts'); onActiveBodyChange?.(draft.body); onBodyChange?.(draft.body); }
+    } else {
+      const draft = officialDrafts.find(row => row.id === id);
+      if (draft?.template) { chooseMode('template'); setRootMode('drafts'); onChange(draft.template); }
+      else if (draft) { chooseMode('active'); setRootMode('drafts'); onActiveBodyChange?.(draft.body); onBodyChange?.(draft.body); }
+    }
+  };
+  const approvedBuiltIns = approvedInitialTemplates(templates ?? []);
+  const fieldClass = 'h-11 w-full bg-background text-[17px] font-bold';
+  const menuClass = '[&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold';
+
+  if (!campaignOnly) return <div className="space-y-3">
+    <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => { const [name, language] = v.split('|'); if (!name || !language) return; const t = templates?.find(x => x.name === name && x.language === language); onChange({ name, language, body_params: templateVariableKeys(t?.body_text ?? '').map(templateParamDefault) }); }}>
+      <SelectTrigger aria-label="מה שולחים?" className="border-border bg-background font-bold"><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
+      <SelectContent dir="rtl">{(templates ?? []).map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{waTemplateLabel(t.name)}</SelectItem>)}</SelectContent>
+    </Select>
+    {selected && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 text-sm text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
+    {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
+  </div>;
 
   return <div className="space-y-3">
-    <Select dir="rtl" value={selectValue} onValueChange={v => {
-      if (v === '__create') { setCreatorOpen(true); return; }
-      if (v === '__property' || v === '__templates' || v === '__active') { chooseMode(v === '__property' ? 'property' : v === '__active' ? 'active' : 'template'); return; }
-      if (v === '__save_draft') { void saveDraft(); return; }
-      if (v.startsWith('draft:')) {
-        const id = v.slice(6);
-        if (account === 'personal') {
-          const draft = (personalHistory.data?.drafts ?? []).find(row => row.id === id);
-          if (draft) { chooseMode('active'); onActiveBodyChange?.(draft.body); onBodyChange?.(draft.body); }
-        } else {
-          const draft = officialDrafts.find(row => row.id === id);
-          if (draft?.template) { chooseMode('template'); onChange(draft.template); }
-          else if (draft) { chooseMode('active'); onActiveBodyChange?.(draft.body); onBodyChange?.(draft.body); }
-        }
-        return;
-      }
-      if (v.startsWith('sent:')) { const row = sent.find(item => item.id === v.slice(5)); if (row) setOpened(row); return; }
-      const [name, language] = v.split('|');
-      if (!name || !language) return;
-      const t = templates?.find(x => x.name === name && x.language === language);
-      const keys = templateVariableKeys(t?.body_text ?? '');
-      chooseMode('template');
-      onChange({ name, language, body_params: keys.map(templateParamDefault) });
+    <Select dir="rtl" value={rootMode || undefined} onValueChange={v => {
+      if (v === 'create') { setCreatorOpen(true); return; }
+      const mode = v as RootMode;
+      setRootMode(mode);
+      if (mode === 'property') chooseMode('property');
+      else if (mode === 'active') chooseMode('active');
+      else chooseMode('template');
     }}>
-      <SelectTrigger aria-label="מה שולחים?" className={`bg-background font-bold${campaignOnly ? ' border-0 px-0 text-[17px] shadow-none' : ' border-border'}`}><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
-      <SelectContent dir="rtl" className={campaignOnly ? '[&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold' : '[&_[role=option][data-state=checked]]:font-bold'}>
-        {campaignOnly && <>
-          <SelectItem value="__property">קידום נכס מהמאגר שלי</SelectItem>
-          <SelectItem value="__templates">תבנית להודעה ראשונית</SelectItem>
-          <SelectGroup><SelectLabel>תבניות מובנות לקריאה בלבד</SelectLabel>{WHATSAPP_INITIAL_TEMPLATES.map(item => {
-            const approved = templates?.find(row => row.name === item.key || row.name === `${item.key}_male` || row.name === `${item.key}_female`);
-            return <SelectItem key={item.key} disabled={!approved} value={approved ? `${approved.name}|${approved.language}` : `__builtin_unavailable:${item.key}`}>{item.title}{!approved && ' · ממתין לאישור Meta'}</SelectItem>;
-          })}</SelectGroup>
-          {customTemplates.length > 0 && <SelectGroup><SelectLabel>תבניות אישיות מאושרות</SelectLabel>{customTemplates.map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{waTemplateLabel(t.name)}</SelectItem>)}</SelectGroup>}
-          <SelectSeparator />
-          <SelectGroup><SelectLabel>טיוטות</SelectLabel>{drafts.map(row => <SelectItem key={row.id} value={`draft:${row.id}`}>{row.name}</SelectItem>)}{(activeBody.trim() || preview.trim()) && <SelectItem value="__save_draft">שמירת הטיוטה הנוכחית</SelectItem>}</SelectGroup>
-          <SelectGroup><SelectLabel>הודעות שנשלחו</SelectLabel>{sent.map(row => <SelectItem key={row.id} value={`sent:${row.id}`}>{row.name}</SelectItem>)}</SelectGroup>
-          <SelectSeparator />
-          <SelectItem value="__active">שליחה לנמענים בשיחה פעילה</SelectItem>
-          <SelectItem value="__create" className="font-bold">+ יצירת תבנית חדשה</SelectItem>
-        </>}
-        {!campaignOnly && (templates ?? []).map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{waTemplateLabel(t.name)}</SelectItem>)}
+      <SelectTrigger aria-label="מה שולחים?" className={`${fieldClass} border-border`}><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
+      <SelectContent dir="rtl" className={menuClass}>
+        <SelectItem value="property">קידום נכס מהמאגר שלי</SelectItem>
+        <SelectItem value="templates">תבנית להודעה ראשונית</SelectItem>
+        <SelectItem value="active">שליחה לנמענים בשיחה פעילה</SelectItem>
+        <SelectItem value="create" className="font-bold">+ יצירת תבנית חדשה</SelectItem>
+        <SelectItem value="drafts">טיוטות</SelectItem>
+        <SelectItem value="sent">הודעות שנשלחו</SelectItem>
       </SelectContent>
     </Select>
 
+    {rootMode === 'templates' && <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {
+      if (v === '__create') { setCreatorOpen(true); return; }
+      const [name, language] = v.split('|');
+      if (!name || !language) return;
+      const t = templates?.find(x => x.name === name && x.language === language);
+      chooseMode('template');
+      onChange({ name, language, body_params: templateVariableKeys(t?.body_text ?? '').map(templateParamDefault) });
+    }}>
+      <SelectTrigger aria-label="בחירת תבנית" className={`${fieldClass} border-border`}><SelectValue placeholder="בחירת תבנית" /></SelectTrigger>
+      <SelectContent dir="rtl" className={menuClass}>
+        {approvedBuiltIns.map(({ item, approved }) => <SelectItem key={item.key} value={`${approved.name}|${approved.language}`}>{item.title}</SelectItem>)}
+        {customTemplates.map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{waTemplateLabel(t.name)}</SelectItem>)}
+        {approvedBuiltIns.length + customTemplates.length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין עדיין תבניות מאושרות</div>}
+        <SelectItem value="__create" className="font-bold">+ יצירת תבנית חדשה</SelectItem>
+      </SelectContent>
+    </Select>}
+
+    {rootMode === 'drafts' && <Select dir="rtl" onValueChange={v => { if (v === '__save_draft') { void saveDraft(); return; } pickDraft(v); }}>
+      <SelectTrigger aria-label="בחירת טיוטה" className={`${fieldClass} border-border`}><SelectValue placeholder="בחירת טיוטה" /></SelectTrigger>
+      <SelectContent dir="rtl" className={menuClass}>
+        {drafts.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}
+        {drafts.length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין טיוטות שמורות</div>}
+        {(activeBody.trim() || preview.trim()) && <SelectItem value="__save_draft">שמירת הטיוטה הנוכחית</SelectItem>}
+      </SelectContent>
+    </Select>}
+
+    {rootMode === 'sent' && <Select dir="rtl" onValueChange={v => { const row = sent.find(item => item.id === v); if (row) setOpened(row); }}>
+      <SelectTrigger aria-label="בחירת הודעה שנשלחה" className={`${fieldClass} border-border`}><SelectValue placeholder="בחירת הודעה שנשלחה" /></SelectTrigger>
+      <SelectContent dir="rtl" className={menuClass}>
+        {sent.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}
+        {sent.length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין עדיין הודעות שנשלחו</div>}
+      </SelectContent>
+    </Select>}
+
     {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker value={property ?? null} onChange={onPropertyChange} />}
-    {contentMode === 'active' && <div className="space-y-1"><Textarea dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתבו הודעה חופשית" maxLength={account === 'personal' ? 4000 : 1000} /><p className="text-xs text-muted-foreground">{account === 'official' ? 'בחשבון הרשמי ההודעה תישלח רק לנמען עם חלון שיחה פעיל של 24 שעות; ללא חלון פעיל נדרשת תבנית מאושרת.' : 'ההודעה תישלח מהחיבור האישי שאומת, במסגרת המכסות והמרווחים השמורים.'}</p></div>}
+    {contentMode === 'active' && <div className="space-y-2">
+      <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} />
+      <Textarea dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתבו הודעה חופשית" maxLength={account === 'personal' ? 4000 : 1000} />
+      <div className="flex items-center gap-2">
+        <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
+        <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="צירוף קבצים מכל סוג" title="צירוף קבצים מכל סוג" onClick={() => activeFilesRef.current?.click()}><Paperclip className="h-5 w-5" /></Button>
+        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.length ? activeFiles.map(file => file.name).join(', ') : 'קבצים מכל סוג'}</span>
+        {activeFiles.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="הסרת הקבצים" onClick={() => setActiveFiles([])}><X className="h-4 w-4" /></Button>}
+      </div>
+      <p className="text-xs text-muted-foreground">{account === 'official' ? 'בחשבון הרשמי ההודעה תישלח רק לנמען עם חלון שיחה פעיל של 24 שעות; ללא חלון פעיל נדרשת תבנית מאושרת.' : 'ההודעה תישלח מהחיבור האישי שאומת, במסגרת המכסות והמרווחים השמורים.'}</p>
+    </div>}
 
     {selected && selectedKeys.length > 0 && <div className="space-y-2">{selectedKeys.map((key, i) => templateParamDefault(key) ? null : <div key={key} className="space-y-1"><Input className="bg-background border-border" value={value?.body_params[i] ?? ''} onChange={e => { const params = [...(value?.body_params ?? [])]; params[i] = e.target.value; onChange({ name: selected.name, language: selected.language, body_params: params }); }} aria-label={`פרט להשלמה: ${key}`} placeholder={`פרט להשלמה: ${key}`} /></div>)}</div>}
     {selected && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 text-sm text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}

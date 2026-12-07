@@ -1,24 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Mic, Plus, Square, Upload } from 'lucide-react';
+import { Loader2, Mic, Pause, Play, Plus, Square, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AddVoiceDialog } from '@/components/voice/AddVoiceDialog';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { IVR_DEFAULT_VOICES, RITA_DEFAULT_VOICE_ID } from '../../../supabase/functions/_shared/ivrVoices';
+import { IVR_DEFAULT_VOICES } from '../../../supabase/functions/_shared/ivrVoices';
 import { listElevenLabsAccountVoices } from '@/lib/elevenLabsVoices.functions';
 
 type VoiceRow = { id: string; name: string; voice_id: string; source: string | null };
-const voicePriority = (name: string) => /^קרינית$|^karinit$/i.test(name.trim()) ? 0 : /^קרין$|^karin$/i.test(name.trim()) ? 1 : 2;
+const voicePriority = (name: string) => /^קרין$|^karin$/i.test(name.trim()) ? 0 : /^קרינית$|^karinit$/i.test(name.trim()) ? 1 : 2;
+const SAMPLE_TEXT = 'שלום, כאן ריטה מ-TORAFF. אשמח לספר לכם בקצרה על נכס שמתאים לכם.';
 
 /** Compact preparation only: no agent, webhook or campaign dispatch configuration. */
 export function CompactIvrStrip() {
   const workspace = useActiveWorkspaceOwnerId();
   const readAccountVoices = useServerFn(listElevenLabsAccountVoices);
-  const [voice, setVoice] = useState<string>(RITA_DEFAULT_VOICE_ID);
+  const [voice, setVoice] = useState<string>('');
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const previewCache = useRef(new Map<string, string>());
+  const previewRequest = useRef(0);
   const [uploadName, setUploadName] = useState('');
   const [recording, setRecording] = useState(false);
   const [recordedReady, setRecordedReady] = useState(false);
@@ -43,12 +49,48 @@ export function CompactIvrStrip() {
   const customClone = savedVoices.data?.find(row => row.source === 'upload') ?? null;
   const dynamicVoices = [...(accountVoices.data ?? [])].sort((a, b) => voicePriority(a.name) - voicePriority(b.name) || a.name.localeCompare(b.name, 'he'));
   const shownDynamic = dynamicVoices.filter(row => !IVR_DEFAULT_VOICES.some(defaultVoice => defaultVoice.voice_id === row.id));
+  const featured = shownDynamic.filter(row => voicePriority(row.name) < 2);
+  const otherDynamic = shownDynamic.filter(row => voicePriority(row.name) >= 2);
+  const cloneId = customClone?.voice_id ?? null;
   const shownSaved = (savedVoices.data ?? []).filter(row => row.voice_id && !IVR_DEFAULT_VOICES.some(defaultVoice => defaultVoice.voice_id === row.voice_id) && !dynamicVoices.some(dynamic => dynamic.id === row.voice_id));
 
   useEffect(() => () => {
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
     if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
+    audioRef.current?.pause();
+    for (const url of previewCache.current.values()) URL.revokeObjectURL(url);
   }, []);
+
+  async function preview(voiceId: string) {
+    const request = ++previewRequest.current;
+    audioRef.current?.pause();
+    if (previewing === voiceId) { setPreviewing(null); return; }
+    setPreviewing(null); setLoadingPreview(voiceId);
+    try {
+      let url = previewCache.current.get(voiceId);
+      if (!url) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('נדרשת התחברות');
+        const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ivr-broadcast`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'tts', text: SAMPLE_TEXT, voice_id: voiceId, generate_only: true, preview_only: true }) });
+        if (!response.ok) throw new Error('preview_failed');
+        url = URL.createObjectURL(await response.blob());
+        previewCache.current.set(voiceId, url);
+      }
+      if (request !== previewRequest.current) return;
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => { if (audioRef.current === audio) setPreviewing(null); };
+      await audio.play();
+      setPreviewing(voiceId);
+    } catch { if (request === previewRequest.current) toast.error('השמעת הדוגמה נכשלה'); }
+    finally { if (request === previewRequest.current) setLoadingPreview(null); }
+  }
+  const option = (id: string, voiceId: string, label: string) => <SelectItem key={id} value={voiceId} className="pe-10">
+    <span className="min-w-0 truncate">{label}</span>
+    <button type="button" aria-label={`השמעת דוגמה: ${label}`} className="absolute left-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { event.preventDefault(); event.stopPropagation(); void preview(voiceId); }} onClick={event => { event.preventDefault(); event.stopPropagation(); }}>
+      {loadingPreview === voiceId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : previewing === voiceId ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+    </button>
+  </SelectItem>;
 
   async function toggleRecording() {
     if (recording) { recorderRef.current?.stop(); setRecording(false); return; }
@@ -77,13 +119,15 @@ export function CompactIvrStrip() {
   }, [recording]);
 
   return <>
-    <div className="flex min-w-0 flex-wrap items-center gap-2" dir="rtl" aria-label="אפשרויות IVR">
+    <div className="flex min-w-0 flex-nowrap items-center gap-2" dir="rtl" aria-label="אפשרויות IVR">
       <Select value={voice} onValueChange={value => { if (value === '__add_voice') { setAddVoiceOpen(true); return; } setVoice(value); }}>
-        <SelectTrigger className="h-10 min-w-36 flex-1 font-bold" aria-label="בחירת קול ל-IVR"><SelectValue placeholder="בחירת קול" /></SelectTrigger>
+        <SelectTrigger className="h-10 min-w-0 flex-1 text-[17px] font-bold" aria-label="בחירת קול להקלטה"><SelectValue placeholder="בחירת קול להקלטה" /></SelectTrigger>
         <SelectContent dir="rtl">
-          {IVR_DEFAULT_VOICES.map(row => <SelectItem key={row.voice_id} value={row.voice_id}>{row.label}</SelectItem>)}
-          {shownDynamic.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}
-          {shownSaved.map(row => <SelectItem key={row.id} value={row.voice_id}>{row.name}</SelectItem>)}
+          {featured.map(row => option(row.id, row.id, row.name))}
+          {customClone && cloneId && !featured.some(row => row.id === cloneId) && option(customClone.id, cloneId, `${customClone.name} · הקול שלי`)}
+          {IVR_DEFAULT_VOICES.map(row => option(row.voice_id, row.voice_id, row.label))}
+          {otherDynamic.filter(row => row.id !== cloneId).map(row => option(row.id, row.id, row.name))}
+          {shownSaved.filter(row => row.voice_id !== cloneId).map(row => option(row.id, row.voice_id, row.name))}
           {!customClone && <SelectItem value="__add_voice"><span className="inline-flex items-center gap-1"><Plus className="h-4 w-4" />שיבוט קול אישי</span></SelectItem>}
         </SelectContent>
       </Select>
