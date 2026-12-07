@@ -68,6 +68,8 @@ import {
 } from '@/lib/crmImport';
 
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { compareConversationActivity } from '@/lib/inboxActivity';
+import type { WaAvatarDiagnostic } from '@/lib/waAvatarDiagnostics';
 import { groupByIdentity, normalizePhoneKey } from '@/lib/threadIdentity';
 import { learnFromEdit } from '@/lib/learnFromEdit';
 import VoterAvatar from '@/components/VoterAvatar';
@@ -118,10 +120,6 @@ const statusLed: Record<string, { dot: string; ring: string; note: string }> = {
   lead: { dot: 'bg-warning', ring: 'ring-warning/20', note: 'מתעניין חדש שדורש טיפוח' },
   inactive: { dot: 'bg-muted-foreground', ring: 'ring-muted', note: 'פעילות נמוכה או ללא תגובה לאחרונה' },
 };
-
-// Session flag: set once the avatar service reports it isn't configured, so
-// we stop re-requesting WhatsApp profile photos on every render pass.
-const WA_AVATAR_DISABLED_KEY = 'wa-avatar-disabled';
 
 const channelConfig: Record<string, { brand?: string; icon?: ReactElement; label: string; bgClass: string; textClass: string }> = {
   whatsapp: { brand: 'whatsapp', label: 'WhatsApp', bgClass: 'bg-social-whatsapp', textClass: 'text-social-whatsapp' },
@@ -226,6 +224,11 @@ const OmnichannelInbox = () => {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [avatarReport, setAvatarReport] = useState<WaAvatarDiagnostic[]>([]);
+  const [avatarReportOpen, setAvatarReportOpen] = useState(false);
+  const [avatarSyncing, setAvatarSyncing] = useState(false);
+  const [avatarRetry, setAvatarRetry] = useState(0);
+  const avatarRequestRef = useRef('');
   const [contactDetailsId, setContactDetailsId] = useState<string | null>((routeLocation.state as { profileReturnLeadId?: string } | null)?.profileReturnLeadId ?? null);
   const [disabledChannels, setDisabledChannels] = useState<Record<string, Set<string>>>({});
   const toggleCardChannel = (id: string, channel: string) => setDisabledChannels(previous => { const next = new Set(previous[id] ?? []); if (next.has(channel)) next.delete(channel); else next.add(channel); return { ...previous, [id]: next }; });
@@ -446,18 +449,6 @@ const OmnichannelInbox = () => {
     }
     return map;
   }, [crmImportRows]);
-  const importedLeadIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const lead of dbVoters ?? []) {
-      const preferences = (lead as any).preferences;
-      if (preferences && typeof preferences === 'object' && 'crm_import' in preferences) ids.add(lead.id);
-    }
-    for (const row of crmImportRows ?? []) {
-      const leadId = crmLeadId(row);
-      if (leadId) ids.add(leadId);
-    }
-    return ids;
-  }, [dbVoters, crmImportRows]);
   const combinedLeadChannels = useMemo(() => {
     const map = new Map<string, Set<string>>();
     leadChannels?.forEach((channels, id) => map.set(id, new Set(channels)));
@@ -570,13 +561,13 @@ const OmnichannelInbox = () => {
           return [...liveDemoVoters, ...real.filter(v => !demoIds.has(v.id))];
         })()
       : (dbVoters ?? []);
-    // Imported CRM contacts remain visible even when their history contains
-    // activities rather than provider messages. Other contact-only rows stay
-    // available through search without changing the ordinary inbox behavior.
+    // A task or an empty CRM card is not a conversation. Only real provider
+    // messages and imported activity history qualify a row for this screen.
     const msgIds = new Set<string>((dbLastMessages ? Array.from((dbLastMessages as Map<string, any>).keys()) : []));
     const conversational = (base as any[]).filter((v: any) => {
-      if (isDemoMode && String(v?.id ?? '').startsWith('demo-lead-')) return true;
-      return v?.id && (msgIds.has(v.id) || importedLeadIds.has(v.id));
+      if (!v?.id) return false;
+      if (isDemoMode && String(v.id).startsWith('demo-lead-')) return demoMessages.some(message => message.lead_id === v.id);
+      return msgIds.has(v.id) || (crmActivitiesByLead.get(v.id)?.length ?? 0) > 0;
     });
     // Append phone-anchored synthetic voters for orphan inbound messages so
     // the broker can still open the thread when the lead row is missing/hidden.
@@ -607,7 +598,7 @@ const OmnichannelInbox = () => {
         return (orphanThreads ?? []).find((t: any) => t.phone === phone)?.last ?? null;
       }
       const real = (dbLastMessages as Map<string, any> | undefined)?.get(v.id) ?? null;
-      const imported = [...(crmActivitiesByLead.get(v.id) ?? []), ...(crmTasksByLead.get(v.id) ?? [])]
+      const imported = [...(crmActivitiesByLead.get(v.id) ?? [])]
         .sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1);
       if (!imported) return real;
       const activity = crmTimelineMessage(imported);
@@ -615,7 +606,14 @@ const OmnichannelInbox = () => {
     };
     const tsOf = (v: any) => {
       const msg = lastMsgFor(v);
-      return new Date(msg?.created_at ?? v.last_interaction_at ?? 0).getTime();
+      return new Date(msg?.created_at ?? 0).getTime();
+    };
+    const activityCountFor = (v: any) => {
+      if (String(v.id).startsWith('phone:')) return 1;
+      const messageCount = Array.from(leadChannelCounts.get(v.id)?.values() ?? []).reduce((sum, count) => sum + count, 0);
+      const importedCount = crmActivitiesByLead.get(v.id)?.length ?? 0;
+      const demoCount = isDemoMode ? demoMessages.filter(message => message.lead_id === v.id).length : 0;
+      return messageCount + importedCount + demoCount;
     };
 
     const merged: any[] = [];
@@ -643,6 +641,7 @@ const OmnichannelInbox = () => {
         .map((r: any) => (String(r.id).startsWith('phone:') ? String(r.id).slice('phone:'.length) : null))
         .filter(Boolean) as string[];
       if (sorted.length > 1) (primary as any)._mergedCount = sorted.length;
+      (primary as any)._activityCount = sorted.reduce((sum, row) => sum + activityCountFor(row), 0);
       groups.set(primary.id, { ids, phones });
 
       const latest = sorted
@@ -656,9 +655,12 @@ const OmnichannelInbox = () => {
       merged.push(primary);
     });
 
-    merged.sort((a, b) => tsOf(b) - tsOf(a));
+    merged.sort((a, b) => compareConversationActivity(
+      { count: a._activityCount ?? 0, latestAt: a.last_interaction_at, name: a.full_name },
+      { count: b._activityCount ?? 0, latestAt: b.last_interaction_at, name: b.full_name },
+    ));
     return { voters: merged, threadGroups: groups, groupLastMessages: groupLast };
-  }, [isDemoMode, dbVoters, demoVoters, liveDemoVoters, orphanThreads, dbLastMessages, importedLeadIds, crmActivitiesByLead, crmTasksByLead]);
+  }, [isDemoMode, dbVoters, demoVoters, liveDemoVoters, demoMessages, orphanThreads, dbLastMessages, crmActivitiesByLead, leadChannelCounts]);
 
   // Every row (lead id / phone thread) that belongs to the open conversation.
   const selectedThread = useMemo(() => {
@@ -842,53 +844,61 @@ const OmnichannelInbox = () => {
   })();
 
 
-  // Fire-and-forget: fetch WhatsApp profile picture for the selected lead
-  // if it's missing. Avatar retrieval runs through Green API — the official
-  // Meta Cloud API exposes no endpoint for a customer's profile photo — so
-  // when Green API isn't configured we stop asking for the rest of the
-  // session instead of firing a request on every chat switch.
+  // Refresh every displayed contact once per visible list/workspace. This is a
+  // read-only Green API photo lookup; no WhatsApp message is sent. Unlike the
+  // old silent session flag, every outcome remains visible in the report.
+  const avatarLeadIds = voters
+    .filter((voter: any) => voter?.id && !String(voter.id).startsWith('phone:') && voter.phone_number)
+    .map((voter: any) => String(voter.id));
+  const avatarListKey = `${workspaceScope ?? ''}:${avatarLeadIds.join(',')}:${avatarRetry}`;
   useEffect(() => {
-    const v = selectedVoter as any;
-    if (!v?.id) return;
-    if (v?.profile_picture_url) return;
-    if (!v?.phone_number) return;
-    if (sessionStorage.getItem(WA_AVATAR_DISABLED_KEY)) return;
-    supabase.functions
-      .invoke('fetch-wa-avatars', { body: { lead_ids: [v.id] } })
-      .then(({ data }) => {
-        if ((data as any)?.supported === false || (data as any)?.error) {
-          sessionStorage.setItem(WA_AVATAR_DISABLED_KEY, '1');
-          return;
-        }
-        queryClient.invalidateQueries({ queryKey: ['inbox-leads'] });
-      })
-      .catch(() => {});
-  }, [selectedVoter?.id, queryClient]);
-
-  // Batch-hydrate avatars for every visible lead in the sidebar list that's
-  // still missing one. Runs once per list change; the edge function itself
-  // skips rows that already have a URL so this is safe & idempotent.
-  useEffect(() => {
-    if (!voters?.length) return;
-    if (sessionStorage.getItem(WA_AVATAR_DISABLED_KEY)) return;
-    const missing = voters
-      .filter((v: any) => !v.profile_picture_url && v.phone_number)
-      .map((v: any) => v.id);
-    if (!missing.length) return;
-    const flagKey = `wa-avatar-batch:${missing.slice(0, 20).join(',')}`;
-    if (sessionStorage.getItem(flagKey)) return;
-    sessionStorage.setItem(flagKey, '1');
-    supabase.functions
-      .invoke('fetch-wa-avatars', { body: { lead_ids: missing.slice(0, 50) } })
-      .then(({ data }) => {
-        if ((data as any)?.supported === false || (data as any)?.error) {
-          sessionStorage.setItem(WA_AVATAR_DISABLED_KEY, '1');
-          return;
-        }
-        queryClient.invalidateQueries({ queryKey: ['inbox-leads'] });
-      })
-      .catch(() => {});
-  }, [voters, queryClient]);
+    if (isDemoMode || !workspaceScope || !avatarLeadIds.length) {
+      setAvatarReport([]);
+      return;
+    }
+    if (avatarRequestRef.current === avatarListKey) return;
+    avatarRequestRef.current = avatarListKey;
+    const visibleLeads = voters.filter((voter: any) => avatarLeadIds.includes(String(voter.id)));
+    setAvatarSyncing(true);
+    supabase.functions.invoke('fetch-wa-avatars', {
+      body: { lead_ids: avatarLeadIds.slice(0, 200), owner_id: workspaceScope, force: true },
+    }).then(({ data, error }) => {
+      const response = (data ?? {}) as any;
+      if (error || response.success === false || response.error) {
+        setAvatarReport(visibleLeads.map((voter: any) => ({
+          lead_id: voter.id,
+          full_name: voter.full_name ?? null,
+          phone: voter.phone_number ?? null,
+          normalized_phone: null,
+          status: 'network_error',
+          reason: response.reason || 'בקשת סנכרון התמונות נכשלה לפני קבלת תשובה מהשרת.',
+          checked_at: new Date().toISOString(),
+        })));
+        return;
+      }
+      const results = Array.isArray(response.results) ? response.results as WaAvatarDiagnostic[] : [];
+      setAvatarReport(results.length ? results : visibleLeads.map((voter: any) => ({
+        lead_id: voter.id,
+        full_name: voter.full_name ?? null,
+        phone: voter.phone_number ?? null,
+        normalized_phone: null,
+        status: response.supported === false ? 'connection_unauthorized' : 'provider_error',
+        reason: response.reason || 'לא התקבלה תוצאת תמונה עבור איש קשר זה.',
+        checked_at: new Date().toISOString(),
+      })));
+      void queryClient.invalidateQueries({ queryKey: ['inbox-leads'] });
+    }).catch(() => {
+      setAvatarReport(visibleLeads.map((voter: any) => ({
+        lead_id: voter.id,
+        full_name: voter.full_name ?? null,
+        phone: voter.phone_number ?? null,
+        normalized_phone: null,
+        status: 'network_error',
+        reason: 'שגיאת רשת בעת בקשת תמונות הפרופיל.',
+        checked_at: new Date().toISOString(),
+      })));
+    }).finally(() => setAvatarSyncing(false));
+  }, [avatarListKey, isDemoMode, workspaceScope, queryClient]);
 
 
 
@@ -1107,16 +1117,6 @@ const OmnichannelInbox = () => {
       if (bookmarkedOnly) return (v as any).is_bookmarked === true;
       return true;
     });
-    // When the user is searching, also surface CRM leads that don't have an
-    // active conversation yet, so the broker can initiate a chat via any
-    // available channel (WhatsApp / invite link / etc.).
-    if (search.trim() && activeTab === 'all' && !bookmarkedOnly && !dateFrom && !dateTo && !categoryFilter.size && !unreadOnly && !channelFilter.size) {
-      const known = new Set(base.map((v: any) => v.id));
-      const extras = (dbVoters ?? [])
-        .filter((v: any) => v?.id && !known.has(v.id) && matchesLeadSearch(v, search))
-        .map((v: any) => ({ ...v, _noConversation: true }));
-      return [...base, ...extras];
-    }
     return base;
   })();
 
@@ -1225,6 +1225,8 @@ const OmnichannelInbox = () => {
   const selectedRelatedProperty = (selectedLatestCrmActivity ? crmText(crmImportData(selectedLatestCrmActivity)['נכס קשור']) : null)
     ?? (selectedNextTask ? importedTaskProperty(selectedNextTask) : null);
   const selectedNeedsReview = [...selectedCrmActivities, ...selectedCrmTasks].some(row => crmImportMetadata(row).verified === false);
+  const avatarIssues = avatarReport.filter(result => result.status !== 'updated');
+  const avatarUpdatedCount = avatarReport.length - avatarIssues.length;
 
   return (
     <>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
@@ -1297,6 +1299,15 @@ const OmnichannelInbox = () => {
             </div>
           </motion.div>}</AnimatePresence>
 
+          {(avatarSyncing || avatarReport.length > 0) && <div className={`shrink-0 border-b px-3 py-2 text-xs ${avatarIssues.length ? 'bg-warning/10 text-warning' : 'bg-muted/40 text-muted-foreground'}`} role={avatarIssues.length ? 'alert' : 'status'}>
+            <div className="flex items-center gap-2">
+              {avatarSyncing ? <Clock className="h-4 w-4 shrink-0" /> : avatarIssues.length ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <BrandIcon name="whatsapp" className="h-4 w-4 shrink-0" />}
+              <span className="min-w-0 flex-1">{avatarSyncing ? 'מושך תמונות פרופיל מ־WhatsApp…' : `${avatarUpdatedCount} תמונות נשמרו · ${avatarIssues.length} לא נטענו`}</span>
+              {!avatarSyncing && <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setAvatarReportOpen(true)}>דוח אבחון</Button>}
+              <Button type="button" variant="ghost" size="icon" className="h-7 w-7" disabled={avatarSyncing} aria-label="רענון תמונות פרופיל" title="ניסיון נוסף" onClick={() => setAvatarRetry(value => value + 1)}><RefreshCw className="h-3.5 w-3.5" /></Button>
+            </div>
+          </div>}
+
           <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
             {searchedPhone && !phoneAlreadyKnown && (
               <button
@@ -1352,9 +1363,7 @@ const OmnichannelInbox = () => {
                       <div className="flex items-start gap-1 mt-0.5">
                         {lastMsg?.direction === 'outbound' && !lastMsg?._crmImport && <WhatsAppTicks status={providerDeliveryStatus(lastMsg.metadata)} />}
                         <p data-chat-preview-text className={`text-sm flex-1 min-w-0 max-w-full overflow-hidden break-all whitespace-pre-wrap leading-snug line-clamp-2 ${unreadIncoming(lastMsg?.direction === 'inbound', previewReceipts.isRead(lastMsg?.id)) ? 'font-bold text-foreground' : 'font-normal text-muted-foreground'}`}>
-                          {(voter as any)._noConversation
-                            ? 'ללא שיחה פעילה — לחץ להתחלת צ׳אט'
-                            : (sanitizeChatText(lastMsg?.content).replace(/\n+/g, ' · ') || 'אין הודעות')}
+                          {sanitizeChatText(lastMsg?.content).replace(/\n+/g, ' · ') || 'אין הודעות'}
                         </p>
                       </div>
                       {(() => {
@@ -1370,7 +1379,7 @@ const OmnichannelInbox = () => {
             </>
             {filteredVoters?.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-8">
-                {search.trim() ? 'לא נמצאו תוצאות ב-CRM' : (channelFilter.size === 0 ? 'אין שיחות' : 'אין הודעות בערוצים אלה')}
+                {search.trim() ? 'לא נמצאו צ׳אטים עם הודעות או פעילות' : (channelFilter.size === 0 ? 'אין צ׳אטים עם הודעות או פעילות' : 'אין הודעות בערוצים אלה')}
               </p>
             )}
           </ScrollArea>
@@ -1678,6 +1687,38 @@ const OmnichannelInbox = () => {
         </div>
 
       </div>
+      <Dialog open={avatarReportOpen} onOpenChange={setAvatarReportOpen}>
+        <DialogContent dir="rtl" className="max-w-lg text-right">
+          <DialogHeader>
+            <DialogTitle>אבחון תמונות פרופיל מ־WhatsApp</DialogTitle>
+            <DialogDescription>
+              {avatarReport.length} אנשי קשר נבדקו. כל תמונה שנמצאה נשמרה בכרטיס איש הקשר; הסיבה המדויקת מוצגת גם כשלא נמצאה תמונה.
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-[55dvh] pe-1">
+            <div className="space-y-2">
+              {avatarReport.map(result => <article key={result.lead_id} className="rounded-lg border border-border p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">{result.full_name || 'ללא שם'}</p>
+                    <p className="text-sm text-muted-foreground" dir="ltr">{formatPhoneDisplay(result.normalized_phone || result.phone || '') || 'ללא מספר'}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${result.status === 'updated' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>
+                    {result.status === 'updated' ? 'נשמרה' : result.status === 'no_photo' ? 'ללא תמונה' : result.status === 'invalid_phone' ? 'מספר לא תקין' : 'לא נטענה'}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-foreground">{result.reason}</p>
+                <time className="mt-1 block text-xs text-muted-foreground" dir="ltr">{format(new Date(result.checked_at), 'dd/MM/yyyy HH:mm:ss')}</time>
+              </article>)}
+            </div>
+          </ScrollArea>
+          <DialogFooter className="flex-row items-center justify-between gap-3 sm:justify-between">
+            <Button type="button" variant="outline" onClick={() => setAvatarReportOpen(false)}>סגירה</Button>
+            <Button type="button" disabled={avatarSyncing} onClick={() => { setAvatarRetry(value => value + 1); setAvatarReportOpen(false); }}>בדיקה מחדש</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog open={!!deleteTargetId} onOpenChange={(open) => { if (!open) setDeleteTargetId(null); }}>
         <AlertDialogContent className="text-right" dir="rtl">
           <AlertDialogHeader>

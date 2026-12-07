@@ -1,3 +1,9 @@
+## Chat activity and WhatsApp profile photos December 7
+- [x] Hide contacts without real messages or imported activity; sort by descending actual activity and show its real timestamp, never a future task date.
+- [x] Refresh WhatsApp profile photos for displayed contacts, persist saved photo URLs and per-contact diagnostics, and expose every failure in the chat screen.
+- [x] Verify filtering, sorting, photo results and failure reporting without sending messages or publishing.
+- Verified in the real mobile workspace: 51 chats with actual imported activity, task-only יוני וייס hidden, highest-activity contact first, 50 per-phone diagnostic rows and a working report. No active Green API connection was available: 22 valid numbers reported connection_missing and 28 source placeholders reported invalid_phone; no photos were imported. Browser console and latest build are clean.
+
 ## Udi imported CRM synchronization December 7
 - [x] Connect imported contacts and activity history to broker chats with clear follow-up, awaiting-reply and handoff states.
 - [x] Show all imported tasks in the existing task tabs with accurate dates, priorities, links and no completed-task duplicates.

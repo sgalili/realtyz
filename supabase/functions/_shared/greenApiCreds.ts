@@ -130,14 +130,26 @@ export function toIntlDigits(raw: unknown): string | null {
   return digits;
 }
 
-/** Silent Green API avatar lookup — never throws. */
-export async function fetchGreenAvatar(
+import {
+  avatarProviderDiagnostic,
+  NO_WHATSAPP_PHOTO_REASON,
+  type WaAvatarStatus,
+} from './waAvatarDiagnostics.ts';
+
+export interface GreenAvatarLookup {
+  url: string | null;
+  status: WaAvatarStatus;
+  reason: string;
+}
+
+/** Detailed read-only avatar lookup. Credentials stay inside the provider URL and are never returned. */
+export async function fetchGreenAvatarDetailed(
   creds: { instance_id: string; token: string },
   chatId: string,
-): Promise<string | null> {
-  const call = async (method: string): Promise<any> => {
+): Promise<GreenAvatarLookup> {
+  const call = async (method: string): Promise<{ httpStatus: number; body: any; networkError: boolean }> => {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 12_000);
+    const timer = setTimeout(() => ctl.abort(), 8_000);
     try {
       const res = await fetch(
         `https://api.green-api.com/waInstance${creds.instance_id}/${method}/${creds.token}`,
@@ -148,29 +160,45 @@ export async function fetchGreenAvatar(
           signal: ctl.signal,
         },
       );
-      if (!res.ok) return null;
-      return await res.json().catch(() => null);
+      return { httpStatus: res.status, body: await res.json().catch(() => null), networkError: false };
     } catch {
-      return null;
+      return { httpStatus: 0, body: null, networkError: true };
     } finally {
       clearTimeout(timer);
     }
   };
 
-  try {
-    // Primary: getAvatar (fast, dedicated endpoint).
-    const avatar: any = await call("getAvatar");
-    const direct = clean(avatar?.urlAvatar);
-    if (direct && avatar?.available !== false) return direct;
+  const failure = (response: { httpStatus: number; networkError: boolean }): GreenAvatarLookup => ({
+    url: null,
+    ...avatarProviderDiagnostic(response.httpStatus, response.networkError),
+  });
+  const validUrl = (value: unknown) => {
+    const url = clean(value);
+    return url.startsWith('https://') ? url : null;
+  };
 
-    // Fallback: getContactInfo also carries the photo for many contacts,
-    // notably ones that were never in an active chat.
-    const info: any = await call("getContactInfo");
-    const fromInfo = clean(info?.avatar ?? info?.urlAvatar);
-    return fromInfo || null;
-  } catch {
-    return null;
-  }
+  // Primary: getAvatar (fast, dedicated endpoint).
+  const avatarResponse = await call("getAvatar");
+  if (avatarResponse.networkError) return failure(avatarResponse);
+  if (avatarResponse.httpStatus < 200 || avatarResponse.httpStatus >= 300) return failure(avatarResponse);
+  const direct = validUrl(avatarResponse.body?.urlAvatar);
+  if (direct && avatarResponse.body?.available !== false) return { url: direct, status: 'updated', reason: 'תמונת הפרופיל נשמרה מ־WhatsApp.' };
+
+  // Fallback: getContactInfo also carries photos for contacts without an active chat.
+  const infoResponse = await call("getContactInfo");
+  if (infoResponse.networkError) return failure(infoResponse);
+  if (infoResponse.httpStatus < 200 || infoResponse.httpStatus >= 300) return failure(infoResponse);
+  const fromInfo = validUrl(infoResponse.body?.avatar ?? infoResponse.body?.urlAvatar);
+  if (fromInfo) return { url: fromInfo, status: 'updated', reason: 'תמונת הפרופיל נשמרה מ־WhatsApp.' };
+  return { url: null, status: 'no_photo', reason: NO_WHATSAPP_PHOTO_REASON };
+}
+
+/** Backwards-compatible silent lookup for webhook and owner-avatar callers. */
+export async function fetchGreenAvatar(
+  creds: { instance_id: string; token: string },
+  chatId: string,
+): Promise<string | null> {
+  return (await fetchGreenAvatarDetailed(creds, chatId)).url;
 }
 
 /**

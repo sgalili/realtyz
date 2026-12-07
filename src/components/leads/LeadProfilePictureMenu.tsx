@@ -136,9 +136,9 @@ export default function LeadProfilePictureMenu({ leadId, fullName, profilePictur
       }
       const reason = error
         ? extractReason(error, await readFunctionError(error))
-        : d.supported === false
+        : d.results?.[0]?.reason || (d.supported === false
           ? d.reason || 'שירות תמונות הפרופיל אינו זמין כרגע'
-          : 'להליד אין תמונת פרופיל ציבורית בוואטסאפ';
+          : 'להליד אין תמונת פרופיל ציבורית בוואטסאפ');
       toast.dismiss(toastId);
       toast.error('שליפה מוואטסאפ לא הצליחה', { description: reason, duration: 8000 });
     } catch (e: any) {

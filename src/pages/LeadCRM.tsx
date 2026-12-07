@@ -728,11 +728,16 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     // Spins the hero icon and locks the button until the sweep finishes.
     window.dispatchEvent(new Event('leads:busy:on'));
     try {
-      const { error } = await supabase.functions.invoke('fetch-wa-avatars', {
+      const { data, error } = await supabase.functions.invoke('fetch-wa-avatars', {
         body: { limit: 2000, owner_id: activeWorkspaceId, force: true },
       });
       if (error) throw error;
-      toast.success('סנכרון תמונות הפרופיל הושלם');
+      if ((data as any)?.supported === false || (data as any)?.error) throw new Error((data as any)?.reason || 'סנכרון התמונות לא הופעל');
+      const failed = Number((data as any)?.failed ?? 0);
+      const skipped = Number((data as any)?.skipped ?? 0);
+      toast.success(`סנכרון תמונות הפרופיל הושלם: ${Number((data as any)?.updated ?? 0)} נשמרו`, {
+        description: failed + skipped > 0 ? `${failed} לא נטענו ו־${skipped} מספרים לא תקינים. דוח האבחון המלא זמין במסך הצ׳אטים.` : undefined,
+      });
       queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['incoming-leads-count'] });
     } catch (err: any) {
       toast.error('סנכרון תמונות הפרופיל נכשל: ' + (err?.message || 'שגיאה לא ידועה'));

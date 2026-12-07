@@ -1,34 +1,23 @@
 import { leadWhatsAppNumber } from '../_shared/leadWhatsApp.ts';
-// fetch-wa-avatars
-// ────────────────
-// Hybrid WhatsApp architecture:
-//   • Messaging + webhooks  → Meta Cloud API / Green API (per workspace mode).
-//   • Contact avatars ONLY  → Green API (Meta exposes no contact-photo endpoint).
-//
-// Modes
-//   { lead_ids: [...], force? }  → synchronous, small batch (profile cards).
-//   { limit?, force? }           → synchronous sweep of missing avatars.
-//   { all: true, force? }        → queues a background job that walks EVERY
-//                                  lead with a phone number and keeps running
-//                                  server-side after the browser navigates
-//                                  away. Progress lives in
-//                                  `wa_avatar_sync_jobs`.
-//   { action: "status" }         → latest job for the caller's workspace.
-//
-// Every Green API call is wrapped so a missing/expired instance resolves with
-// `supported: false` and the UI silently falls back to initials avatars.
+// Read-only WhatsApp profile-photo synchronization. Messaging remains on the
+// existing official/personal channels; this function never sends a message.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
 import { z } from 'npm:zod@3';
 import {
-  fetchGreenAvatar,
+  fetchGreenAvatarDetailed,
   resolveGreenCreds,
-  toIntlDigits,
   type GreenCreds,
 } from "../_shared/greenApiCreds.ts";
-
+import {
+  avatarConnectionDiagnostic,
+  AVATAR_SAVE_FAILED_REASON,
+  INVALID_WHATSAPP_PHONE_REASON,
+  normalizeWhatsAppDigits,
+  type WaAvatarDiagnostic,
+} from '../_shared/waAvatarDiagnostics.ts';
 
 const json = (payload: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(payload), {
@@ -36,128 +25,157 @@ const json = (payload: Record<string, unknown>, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-const unsupported = (reason: string) =>
+type LeadRow = {
+  id: string;
+  full_name: string | null;
+  phone_number: string | null;
+  preferences: Record<string, unknown> | null;
+  profile_picture_url?: string | null;
+};
+
+const summary = (results: WaAvatarDiagnostic[]) => ({
+  scanned: results.length,
+  updated: results.filter(result => result.status === 'updated').length,
+  skipped: results.filter(result => result.status === 'invalid_phone').length,
+  failed: results.filter(result => !['updated', 'invalid_phone'].includes(result.status)).length,
+  errors: results.filter(result => !['updated', 'invalid_phone'].includes(result.status)),
+  reasons: [...new Set(results.map(result => result.reason))],
+  results,
+});
+
+const unsupported = (reason: string, results: WaAvatarDiagnostic[] = []) =>
   json({
     success: true,
     supported: false,
     provider: "green-api",
-    scanned: 0,
-    updated: 0,
-    skipped: 0,
-    failed: 0,
-    errors: [],
-    reasons: [],
-    results: [],
+    ...summary(results),
     reason,
   });
 
-const chatId = (phone: unknown): string | null => {
-  const intl = toIntlDigits(phone);
-  return intl ? `${intl}@c.us` : null;
-};
-
-/** Silent authorization probe — an unusable instance short-circuits the sweep. */
-async function instanceAuthorized(creds: GreenCreds): Promise<boolean> {
-  try {
-    const res = await fetch(
-      `https://api.green-api.com/waInstance${creds.instance_id}/getStateInstance/${creds.token}`,
-    );
-    const data: any = await res.json().catch(() => ({}));
-    return res.ok && data?.stateInstance === "authorized";
-  } catch {
-    return false;
+/** Return a precise connection state without exposing instance IDs or tokens. */
+async function authorizedCreds(admin: any, ownerId: string): Promise<{ creds: GreenCreds | null; reason: 'credentials_missing' | 'unauthorized' }> {
+  let found = false;
+  const candidates = [await resolveGreenCreds(admin, ownerId), await resolveGreenCreds(admin, null)];
+  for (const creds of candidates) {
+    if (!creds) continue;
+    found = true;
+    try {
+      const res = await fetch(`https://api.green-api.com/waInstance${creds.instance_id}/getStateInstance/${creds.token}`, { signal: AbortSignal.timeout(8000) });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.stateInstance === 'authorized') return { creds, reason: 'unauthorized' };
+    } catch { /* try the platform fallback */ }
   }
+  return { creds: null, reason: found ? 'unauthorized' : 'credentials_missing' };
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function baseResult(row: LeadRow): Omit<WaAvatarDiagnostic, 'status' | 'reason'> {
+  const rawPhone = leadWhatsAppNumber(row) || null;
+  return {
+    lead_id: row.id,
+    full_name: row.full_name,
+    phone: rawPhone,
+    normalized_phone: normalizeWhatsAppDigits(rawPhone),
+    checked_at: new Date().toISOString(),
+  };
+}
 
-/**
- * Background walker: pages through every lead with a phone number, pulling the
- * WhatsApp avatar one contact at a time and streaming progress into the job row
- * so the UI can reattach at any point (including after a full page reload).
- */
-async function runJob(
-  admin: any,
-  creds: GreenCreds,
-  jobId: string,
-  force: boolean,
-  ownerId: string,
-) {
+/** The workspace fence is applied by the caller query and repeated explicitly here. */
+async function persistForOwner(admin: any, ownerId: string, row: LeadRow, result: WaAvatarDiagnostic, photoUrl?: string) {
+  const preferences = {
+    ...(row.preferences ?? {}),
+    whatsapp_avatar: {
+      status: result.status,
+      reason: result.reason,
+      normalized_phone: result.normalized_phone,
+      checked_at: result.checked_at,
+    },
+  };
+  const update: Record<string, unknown> = { preferences };
+  if (photoUrl) update.profile_picture_url = photoUrl;
+  return (await admin
+    .from('leads')
+    .update(update)
+    .eq('id', row.id)
+    .eq('workspace_owner_id', ownerId)
+    .eq('phone_number', row.phone_number)).error;
+}
+
+async function syncLead(admin: any, ownerId: string, creds: GreenCreds, row: LeadRow): Promise<WaAvatarDiagnostic> {
+  const base = baseResult(row);
+  if (!base.normalized_phone) {
+    const result: WaAvatarDiagnostic = { ...base, status: 'invalid_phone', reason: INVALID_WHATSAPP_PHONE_REASON };
+    await persistForOwner(admin, ownerId, row, result);
+    return result;
+  }
+  const lookup = await fetchGreenAvatarDetailed(creds, `${base.normalized_phone}@c.us`);
+  let result: WaAvatarDiagnostic = { ...base, status: lookup.status, reason: lookup.reason };
+  const saveError = await persistForOwner(admin, ownerId, row, result, lookup.url ?? undefined);
+  if (saveError) {
+    result = { ...base, status: 'save_failed', reason: AVATAR_SAVE_FAILED_REASON };
+    await persistForOwner(admin, ownerId, row, result);
+  }
+  return result;
+}
+
+async function syncWithoutConnection(admin: any, ownerId: string, rows: LeadRow[], connectionReason: 'credentials_missing' | 'unauthorized') {
+  const connection = avatarConnectionDiagnostic(connectionReason);
+  const results: WaAvatarDiagnostic[] = [];
+  for (const row of rows) {
+    const base = baseResult(row);
+    const result: WaAvatarDiagnostic = base.normalized_phone
+      ? { ...base, ...connection }
+      : { ...base, status: 'invalid_phone', reason: INVALID_WHATSAPP_PHONE_REASON };
+    await persistForOwner(admin, ownerId, row, result);
+    results.push(result);
+  }
+  return results;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Durable background sweep retained for the existing CRM avatar action. */
+async function runJob(admin: any, creds: GreenCreds, jobId: string, force: boolean, ownerId: string) {
   const PAGE = 500;
   const MAX_CONTACTS = 10_000;
   let scanned = 0;
   let updated = 0;
   let skipped = 0;
   let failed = 0;
-
   const patch = (extra: Record<string, unknown> = {}) =>
-    admin
-      .from("wa_avatar_sync_jobs")
-      .update({ scanned, updated, skipped, failed, ...extra })
-      .eq("id", jobId)
-      .then(() => {}, () => {});
+    admin.from('wa_avatar_sync_jobs').update({ scanned, updated, skipped, failed, ...extra }).eq('id', jobId).then(() => {}, () => {});
 
   try {
-    await admin
-      .from("wa_avatar_sync_jobs")
-      .update({ status: "running", started_at: new Date().toISOString() })
-      .eq("id", jobId);
-
-    // Snapshot the candidate list up front: rows leave the "missing avatar"
-    // filter as we update them, so a live-paged query would skip contacts.
-    const candidates: Array<{ id: string; phone_number: string | null; preferences: Record<string,unknown> | null }> = [];
+    await admin.from('wa_avatar_sync_jobs').update({ status: 'running', started_at: new Date().toISOString() }).eq('id', jobId);
+    const candidates: LeadRow[] = [];
     for (let offset = 0; offset < MAX_CONTACTS; offset += PAGE) {
-      let query = admin
-        .from("leads")
-        .select("id, phone_number, preferences")
-        .eq('workspace_owner_id', ownerId)
-        .not("phone_number", "is", null)
-        .order("created_at", { ascending: false })
-        .range(offset, offset + PAGE - 1);
-      if (!force) query = query.is("profile_picture_url", null);
+      let query = admin.from('leads').select('id, full_name, phone_number, preferences, profile_picture_url')
+        .eq('workspace_owner_id', ownerId).not('phone_number', 'is', null)
+        .order('created_at', { ascending: false }).range(offset, offset + PAGE - 1);
+      if (!force) query = query.is('profile_picture_url', null);
       const { data: rows, error } = await query;
       if (error) throw new Error(error.message);
-      const batch = (rows ?? []) as Array<{ id: string; phone_number: string | null; preferences: Record<string,unknown> | null }>;
+      const batch = (rows ?? []) as LeadRow[];
       candidates.push(...batch);
       if (batch.length < PAGE) break;
     }
-
     await patch({ total: candidates.length });
-
-    for (let i = 0; i < candidates.length; i++) {
-      const row = candidates[i];
+    for (const row of candidates) {
+      const result = await syncLead(admin, ownerId, creds, row);
       scanned++;
-      const cid = chatId(leadWhatsAppNumber(row));
-      if (!cid) { skipped++; continue; }
-      const url = await fetchGreenAvatar(creds, cid);
-      if (!url) { failed++; continue; }
-      const { error: upErr } = await admin
-        .from("leads")
-        .update({ profile_picture_url: url })
-        .eq("id", row.id)
-        .eq('workspace_owner_id', ownerId)
-        .eq('phone_number', row.phone_number)
-        .eq('preferences', row.preferences ?? {});
-      if (upErr) failed++;
-      else updated++;
-      // Gentle pacing so Green API never rate-limits the sweep,
-      // plus a progress heartbeat every 10 contacts.
+      if (result.status === 'updated') updated++;
+      else if (result.status === 'invalid_phone') skipped++;
+      else failed++;
       await sleep(250);
       if (scanned % 10 === 0) await patch();
     }
-
-    await patch({ status: "done", finished_at: new Date().toISOString() });
-  } catch (e) {
-    await patch({
-      status: "failed",
-      last_error: e instanceof Error ? e.message : String(e),
-      finished_at: new Date().toISOString(),
-    });
+    await patch({ status: 'done', finished_at: new Date().toISOString() });
+  } catch (error) {
+    await patch({ status: 'failed', last_error: error instanceof Error ? error.message : String(error), finished_at: new Date().toISOString() });
   }
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   const caller = await requireCaller(req, ['user', 'service', 'cron']);
   if (caller instanceof Response) return caller;
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -168,165 +186,78 @@ Deno.serve(async (req) => {
     const body = parsed.data;
     const url = Deno.env.get('SUPABASE_URL');
     const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    if (!url || !key) return json({ error: 'backend_unavailable' }, 503);
-    const admin = createClient(
-      url,
-      key,
-    );
+    if (!url || !key) return json({ error: 'backend_unavailable', reason: 'שירות שמירת התמונות אינו זמין.' }, 503);
+    const admin = createClient(url, key);
 
-    // Caller identity (optional — service-role calls have none).
     let userId: string | null = null;
-    const authHeader = req.headers.get("authorization") ?? "";
+    const authHeader = req.headers.get('authorization') ?? '';
     const token = authHeader.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
     if (token) {
       const { data } = await admin.auth.getUser(token).catch(() => ({ data: { user: null } } as any));
       userId = (data as any)?.user?.id ?? null;
     }
-    // The avatar service belongs to the ACTIVE workspace, not to the member row:
-    // resolve the workspace owner so a manager acting inside another workspace
-    // still reaches the right Green API instance.
-    let ownerId: string | null = body?.owner_id ?? null;
+    let ownerId: string | null = body.owner_id ?? null;
     if (!ownerId && userId) {
-      const { data: prof } = await admin
-        .from("profiles")
-        .select("active_workspace_owner_id, workspace_owner_id")
-        .eq("id", userId)
-        .maybeSingle();
-      ownerId = (prof as any)?.active_workspace_owner_id ??
-        (prof as any)?.workspace_owner_id ?? userId;
+      const { data: prof } = await admin.from('profiles').select('active_workspace_owner_id, workspace_owner_id').eq('id', userId).maybeSingle();
+      ownerId = (prof as any)?.active_workspace_owner_id ?? (prof as any)?.workspace_owner_id ?? userId;
     }
     if (!ownerId) return json({ error: 'workspace_required' }, 403);
     if (caller.kind === 'user' && !await canAccessWorkspace(caller.userId, ownerId, admin)) return json({ error: 'forbidden' }, 403);
 
-    // ── Job status probe ────────────────────────────────────────────────────
-    if (body?.action === "status") {
-      const { data } = await admin
-        .from("wa_avatar_sync_jobs")
-        .select("*")
-        .eq('workspace_owner_id', ownerId)
-        .order("created_at", { ascending: false })
-        .limit(1);
+    if (body.action === 'status') {
+      const { data } = await admin.from('wa_avatar_sync_jobs').select('*').eq('workspace_owner_id', ownerId).order('created_at', { ascending: false }).limit(1);
       return json({ success: true, job: (data ?? [])[0] ?? null });
     }
 
-    // Prefer the active workspace's own instance; when it has none (or it is
-    // offline) fall back to the platform's authorized avatar instance so photo
-    // lookups keep working everywhere.
-    let creds = await resolveGreenCreds(admin, ownerId);
-    if (creds && !(await instanceAuthorized(creds))) creds = null;
-    if (!creds) {
-      const fallback = await resolveGreenCreds(admin, null);
-      if (fallback && await instanceAuthorized(fallback)) creds = fallback;
-    }
-    if (!creds) {
-      return unsupported("שירות תמונות הפרופיל אינו זמין כרגע — מוצגות ראשי תיבות במקום");
-    }
-
-    const force = body?.force === true;
-
-    // ── Background full sweep ───────────────────────────────────────────────
-    if (body?.all === true) {
-      // Reuse a job that is already working so double clicks never duplicate.
-      const { data: live } = await admin
-        .from("wa_avatar_sync_jobs")
-        .select("*")
-        .eq('workspace_owner_id', ownerId)
-        .in("status", ["queued", "running"])
-        .order("created_at", { ascending: false })
-        .limit(1);
+    const force = body.force === true;
+    if (body.all === true) {
+      const { creds, reason } = await authorizedCreds(admin, ownerId);
+      if (!creds) return unsupported(avatarConnectionDiagnostic(reason).reason);
+      const { data: live } = await admin.from('wa_avatar_sync_jobs').select('*').eq('workspace_owner_id', ownerId).in('status', ['queued', 'running']).order('created_at', { ascending: false }).limit(1);
       const running = (live ?? [])[0] as any;
-      if (running) {
-        return json({ success: true, supported: true, job: running, reused: true });
-      }
-
-      let totalQuery = admin
-        .from("leads")
-        .select("id", { count: "exact", head: true })
-        .eq('workspace_owner_id', ownerId)
-        .not("phone_number", "is", null);
-      if (!force) totalQuery = totalQuery.is("profile_picture_url", null);
+      if (running) return json({ success: true, supported: true, job: running, reused: true });
+      let totalQuery = admin.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ownerId).not('phone_number', 'is', null);
+      if (!force) totalQuery = totalQuery.is('profile_picture_url', null);
       const { count } = await totalQuery;
-
-      const { data: job, error: jobErr } = await admin
-        .from("wa_avatar_sync_jobs")
-        .insert({
-          workspace_owner_id: ownerId,
-          started_by: userId,
-          status: "queued",
-          force_refresh: force,
-          total: count ?? 0,
-        })
-        .select("*")
-        .maybeSingle();
-      if (jobErr || !job) {
-        return unsupported("לא ניתן להתחיל סנכרון תמונות כעת");
-      }
-
+      const { data: job, error: jobErr } = await admin.from('wa_avatar_sync_jobs').insert({ workspace_owner_id: ownerId, started_by: userId, status: 'queued', force_refresh: force, total: count ?? 0 }).select('*').maybeSingle();
+      if (jobErr || !job) return json({ success: false, error: 'avatar_job_create_failed', reason: 'לא ניתן להתחיל סנכרון תמונות כעת.' }, 500);
       const task = runJob(admin, creds, (job as any).id, force, ownerId);
-      // Keep the sweep alive after the HTTP response returns.
-      // @ts-ignore Deno Deploy runtime API
-      if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) {
-        // @ts-ignore
-        EdgeRuntime.waitUntil(task);
-      } else {
-        task.catch(() => {});
-      }
-
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (runtime?.waitUntil) runtime.waitUntil(task);
+      else task.catch(() => {});
       return json({ success: true, supported: true, job, queued: true });
     }
 
-    // ── Synchronous small batch ─────────────────────────────────────────────
-    const leadIds: string[] | undefined = Array.isArray(body?.lead_ids) ? body.lead_ids : undefined;
-    const limit = Math.min(Number(body?.limit) || 50, 200);
+    const leadIds = Array.isArray(body.lead_ids) ? body.lead_ids : undefined;
+    if (leadIds && !leadIds.length) return json({ success: true, supported: true, ...summary([]) });
+    const limit = Math.min(Number(body.limit) || 50, 200);
+    let query = admin.from('leads').select('id, full_name, phone_number, preferences, profile_picture_url')
+      .eq('workspace_owner_id', ownerId).not('phone_number', 'is', null).limit(limit);
+    if (leadIds) query = query.in('id', leadIds);
+    if (!force) query = query.is('profile_picture_url', null);
+    const { data, error } = await query;
+    if (error) return json({ success: false, error: 'contacts_load_failed', reason: 'לא ניתן לטעון את רשימת אנשי הקשר לצורך סנכרון התמונות.' }, 500);
+    const rows = (data ?? []) as LeadRow[];
 
-    let query = admin
-      .from("leads")
-      .select("id, phone_number, preferences, profile_picture_url")
-      .eq('workspace_owner_id', ownerId)
-      .not("phone_number", "is", null)
-      .limit(limit);
-    if (leadIds) {
-      if (!leadIds.length) return json({ success: true, updated: 0 });
-      query = query.in("id", leadIds);
-    }
-    if (!force) query = query.is("profile_picture_url", null);
-
-    const { data: rows, error } = await query;
-    if (error) return unsupported("לא ניתן לטעון את רשימת אנשי הקשר כעת");
-
-    let updated = 0;
-    let skipped = 0;
-    let failed = 0;
-    for (const row of (rows ?? []) as Array<{ id: string; phone_number: string | null; preferences: Record<string,unknown> | null }>) {
-      const cid = chatId(leadWhatsAppNumber(row));
-      if (!cid) { skipped++; continue; }
-      const url = await fetchGreenAvatar(creds, cid);
-      if (!url) { failed++; continue; }
-      const { error: upErr } = await admin
-        .from("leads")
-        .update({ profile_picture_url: url })
-        .eq("id", row.id)
-        .eq('workspace_owner_id', ownerId)
-        .eq('phone_number', row.phone_number)
-        .eq('preferences', row.preferences ?? {});
-      if (upErr) failed++;
-      else updated++;
+    const { creds, reason: connectionReason } = await authorizedCreds(admin, ownerId);
+    if (!creds) {
+      const results = await syncWithoutConnection(admin, ownerId, rows, connectionReason);
+      return unsupported(avatarConnectionDiagnostic(connectionReason).reason, results);
     }
 
-    return json({
-      success: true,
-      supported: true,
-      provider: "green-api",
-      credential_source: creds.source,
-      scanned: rows?.length ?? 0,
-      updated,
-      skipped,
-      failed,
-      errors: [],
-      reasons: [],
-      results: [],
+    const results: WaAvatarDiagnostic[] = new Array(rows.length);
+    let nextIndex = 0;
+    const workers = Array.from({ length: Math.min(4, rows.length) }, async () => {
+      while (nextIndex < rows.length) {
+        const index = nextIndex++;
+        const row = rows[index];
+        if (row) results[index] = await syncLead(admin, ownerId, creds, row);
+      }
     });
-  } catch {
-    return unsupported("שירות תמונות הפרופיל אינו זמין כרגע — מוצגות ראשי תיבות במקום");
+    await Promise.all(workers);
+    return json({ success: true, supported: true, provider: 'green-api', credential_source: creds.source, ...summary(results.filter(Boolean)) });
+  } catch (error) {
+    console.error('fetch-wa-avatars failed', error);
+    return json({ success: false, error: 'avatar_sync_failed', reason: 'סנכרון התמונות נכשל לפני קבלת תוצאות מלאות. ניתן לנסות שוב.' }, 500);
   }
 });
