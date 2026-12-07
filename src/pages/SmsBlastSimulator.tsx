@@ -15,7 +15,7 @@ import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import * as XLSX from 'xlsx';
 import { z } from 'zod';
 import confetti from 'canvas-confetti';
-import { Mail, MessageCircle, Radio, Send, Smartphone, Sparkles, WalletCards, Zap, CheckCircle2, Users, MessageSquare, Coins, Shield, ShieldCheck, AlertTriangle, Clock, List, Filter, FileSpreadsheet, X, Mic, AudioWaveform, AudioLines, Paperclip, Image as ImageIcon, FileText, Film, Square, StopCircle, Linkedin, Instagram, Send as TelegramIcon, Plug, ChevronDown, Settings2, PhoneCall, Check, Twitter, Youtube, Facebook } from 'lucide-react';
+import { Tags, Mail, MessageCircle, Radio, Send, Smartphone, Sparkles, WalletCards, Zap, CheckCircle2, Users, MessageSquare, Coins, Shield, ShieldCheck, AlertTriangle, Clock, List, Filter, FileSpreadsheet, X, Mic, AudioWaveform, AudioLines, Paperclip, Image as ImageIcon, FileText, Film, Square, StopCircle, Linkedin, Instagram, Send as TelegramIcon, Plug, ChevronDown, Settings2, PhoneCall, Check, Twitter, Youtube, Facebook } from 'lucide-react';
 import { TikTokOfficial } from '@/components/social/brand-icons/TikTokOfficial';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from '@/lib/router-compat';
@@ -762,12 +762,6 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       <span className="font-bold tabular-nums text-foreground">{formatCampaignCredits(broadcastCost.totalCredits)}</span>
                     </div>
                   </div>
-  );
-  const waCostLine = (
-    <div className="flex items-center justify-between gap-2 text-sm" aria-label="סיכום עלות">
-      <span className="text-muted-foreground">{totalRecipients.toLocaleString('he-IL')} הודעות</span>
-      <span className="whitespace-nowrap font-semibold tabular-nums">עלות משוערת: {broadcastCost.hasPending && broadcastCost.totalCredits === 0 ? 'בחישוב' : formatCampaignCredits(broadcastCost.totalCredits)}</span>
-    </div>
   );
   const estimatedCredits = broadcastCost.totalCredits;
 
@@ -1619,10 +1613,17 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   <div className="relative">
                     <Textarea className="pb-12 text-[16px]" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} rows={6} maxLength={1000} placeholder="כתוב כאן את ההודעה שלך" />
                     <span className="pointer-events-none absolute bottom-2 left-3 text-xs text-muted-foreground" dir="ltr">{messageBody.length}/1000</span>
-                    {!dedicatedChannel && <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                    <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                      <Select value="" onValueChange={(tag) => insertTag(tag)}>
+                        <SelectTrigger className="h-8 w-8 justify-center border-0 bg-transparent p-0 shadow-none [&>svg:last-child]:hidden" dir="rtl" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></SelectTrigger>
+                        <SelectContent dir="rtl" className="text-[15px] [&_[role=option]]:text-[15px]">
+                          {personalizationTags.map((tag) => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      {!dedicatedChannel && <>
                       <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => attachInputRef.current?.click()}><Paperclip className="h-5 w-5" /></Button>
                       <Button type="button" variant={recording ? 'destructive' : 'ghost'} size="icon" className="h-8 w-8" aria-label={recording ? 'עצירת הקלטה' : 'הקלטת הודעה קולית'} title={recording ? 'עצירת הקלטה' : 'הקלטת הודעה קולית'} onClick={recording ? stopRecording : startRecording}>{recording ? <StopCircle className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</Button>
-                    </div>}
+                    </>}</div>
                   </div>
 
                   {/* Attachments toolbar */}
@@ -1637,14 +1638,6 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       event.target.value = '';
                     }}
                   />
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <Select value="" onValueChange={(tag) => insertTag(tag)}>
-                      <SelectTrigger className="h-8 w-auto gap-2 text-[15px]" dir="rtl"><SelectValue placeholder="תגיות התאמה אישית" /></SelectTrigger>
-                      <SelectContent dir="rtl" className="text-[15px] [&_[role=option]]:text-[15px] [&_[role=option][data-state=checked]]:font-bold">
-                        {personalizationTags.map((tag) => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
 
                   {/* Attachment previews */}
                   {attachments.length > 0 && (
@@ -1808,7 +1801,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       const disabled = !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate && !waActiveConversation) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} settingsEnabled={dripEnabled} settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} cost={waCostLine} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} settingsEnabled={dripEnabled} settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה{totalRecipients > 0 && <span className="tabular-nums">({totalRecipients.toLocaleString('he-IL')})</span>}</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
                           </Button>}

@@ -7,20 +7,35 @@ type CatalogEntry = { label: string; audiences: WaTemplateAudience[] };
 
 /** Hebrew display names for approved Meta templates (technical name → UI label). */
 export const WA_TEMPLATE_CATALOG: Record<string, CatalogEntry> = {
-  invitation_to_realestate_brokers: { label: 'הזמנת מתווכים להצטרף ל-TORAFF', audiences: ['admin'] },
-  new_exclusive_listing_alert: { label: 'עדכון על נכס בלעדי חדש', audiences: ['broker', 'owner', 'developer', 'admin'] },
-  new_lead_immediate_response: { label: 'מענה מיידי לליד חדש', audiences: ['broker', 'developer', 'admin'] },
-  postviewing_feedback_request: { label: 'בקשת משוב לאחר סיור בנכס', audiences: ['broker', 'admin'] },
+  invitation_to_realestate_brokers: { label: 'הזמנת מתווכים ל-TORAFF', audiences: ['admin'] },
+  new_exclusive_listing_alert: { label: 'נכס בלעדי חדש', audiences: ['broker', 'owner', 'developer', 'admin'] },
+  new_lead_immediate_response: { label: 'מענה מהיר לליד חדש', audiences: ['broker', 'developer', 'admin'] },
+  new_lead_property_match: { label: 'נכס שמתאים לליד', audiences: ['broker', 'developer', 'admin'] },
+  postviewing_feedback_request: { label: 'משוב אחרי סיור', audiences: ['broker', 'admin'] },
   reengagement: { label: 'חידוש קשר עם ליד', audiences: ['broker', 'owner', 'developer', 'partner', 'admin'] },
   property_open_house: { label: 'הזמנה ליום פתוח', audiences: ['broker', 'admin'] },
   property_price_update: { label: 'עדכון מחיר נכס', audiences: ['broker', 'admin'] },
-  buyer_search_update: { label: 'עדכון בחיפוש נכס', audiences: ['broker', 'admin'] },
-  property_viewing_followup: { label: 'המשך לאחר ביקור בנכס', audiences: ['broker', 'admin'] },
+  buyer_search_update: { label: 'עדכון חיפוש נכס', audiences: ['broker', 'admin'] },
+  property_viewing_followup: { label: 'המשך אחרי ביקור', audiences: ['broker', 'admin'] },
+  confirmation_to_visit_property: { label: 'אישור הגעה לסיור', audiences: ['broker', 'admin'] },
+  city_alert_confirmation: { label: 'אישור התראות לעיר', audiences: ['broker', 'admin'] },
+  rita_property_links: { label: 'קישורים לנכסים מריטה', audiences: ['broker', 'admin'] },
+  toraff_broker_onboarding: { label: 'קבלת פנים למתווך', audiences: ['admin'] },
+  license_activated_published: { label: 'הרישיון אושר', audiences: ['admin'] },
+  license_review_approved: { label: 'בדיקת רישיון אושרה', audiences: ['admin'] },
+  license_review_pending: { label: 'רישיון בבדיקה', audiences: ['admin'] },
+  license_review_rejected: { label: 'רישיון לא אושר', audiences: ['admin'] },
+  hello_world: { label: 'הודעת בדיקה', audiences: ['admin'] },
 };
 
+/** Strips version/brand suffixes (e.g. "_2", "_v1", "_toraff", hex ids) to find the base template. */
+function baseTemplateName(name: string): string {
+  return name.replace(/_[0-9a-f]{12,}$/i, '').replace(/_toraff$/i, '').replace(/_v\d+$/i, '').replace(/\d+$/, '');
+}
+
 export function waTemplateLabel(name: string): string {
-  if (name.startsWith('toraff_campaign_')) return `תבנית אישית · ${name.slice(-6)}`;
-  return WA_TEMPLATE_CATALOG[name]?.label ?? name.replace(/_/g, ' ');
+  if (name.startsWith('toraff_campaign_')) return /_female$/.test(name) ? 'התבנית שלי (פנייה לאישה)' : 'התבנית שלי';
+  return WA_TEMPLATE_CATALOG[name]?.label ?? WA_TEMPLATE_CATALOG[baseTemplateName(name)]?.label ?? 'תבנית מאושרת';
 }
 
 /** Legacy brand names inside template bodies render as TORAFF in the UI. */

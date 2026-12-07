@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import * as SelectPrimitive from '@radix-ui/react-select';
-import { Check, Loader2, Mic, Pause, Play, Plus, Square, Trash2, Upload, Wand2 } from 'lucide-react';
+import { ArrowRight, Check, Loader2, Mic, Pause, Play, Plus, Square, Tags, Trash2, Upload, Wand2 } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { audibleAudio, unmuteAudioElement } from '@/lib/audiblePlayback';
+import { personalizationTagsFor } from '@/lib/waTemplateCatalog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -48,7 +51,8 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
   const previewCache = useRef(new Map<string, string>());
   const previewRequest = useRef(0);
   const [recording, setRecording] = useState(false);
-  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
+  const [latest, setLatest] = useState<string | null>(null);
+  const scriptRef = useRef<HTMLTextAreaElement>(null);
   const [seconds, setSeconds] = useState(0);
   const [addVoiceOpen, setAddVoiceOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -108,7 +112,7 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
       let url = directUrl || previewCache.current.get(voiceId) || null;
       if (!url) { url = URL.createObjectURL(await synthesize(SAMPLE_TEXT, voiceId)); previewCache.current.set(voiceId, url); }
       if (request !== previewRequest.current) return;
-      const audio = new Audio(url);
+      const audio = audibleAudio(url);
       audioRef.current = audio;
       audio.onended = () => { if (audioRef.current === audio) setPreviewing(null); };
       await audio.play();
@@ -117,10 +121,10 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     finally { if (request === previewRequest.current) setLoadingPreview(null); }
   }
 
-  const item = (key: string, voiceId: string, label: string, directUrl?: string | null, avatar?: string) => <SelectPrimitive.Item key={key} value={voiceId} className="relative flex w-full cursor-default select-none items-center gap-2 rounded-sm py-1.5 pe-8 ps-10 text-[17px] outline-hidden focus:bg-accent focus:text-accent-foreground">
+  const item = (key: string, voiceId: string, label: string, directUrl?: string | null, avatar?: string) => <SelectPrimitive.Item key={key} value={voiceId} className="relative flex w-full cursor-default select-none items-center gap-2 rounded-sm py-1.5 pe-16 ps-2 text-[17px] outline-hidden focus:bg-accent focus:text-accent-foreground">
     <span className="absolute end-2 flex h-3.5 w-3.5 items-center justify-center"><SelectPrimitive.ItemIndicator><Check className="h-4 w-4" /></SelectPrimitive.ItemIndicator></span>
-    <SelectPrimitive.ItemText><span className="inline-flex min-w-0 items-center gap-2">{avatar && <img src={avatar} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" />}<span className="truncate">{label}</span></span></SelectPrimitive.ItemText>
-    <button type="button" aria-label={`השמעת דוגמה: ${label}`} className="absolute left-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { event.preventDefault(); event.stopPropagation(); }} onClick={event => { event.preventDefault(); event.stopPropagation(); void preview(voiceId, directUrl); }}>
+    <SelectPrimitive.ItemText><span className="inline-flex min-w-0 items-center gap-2">{avatar ? <img src={avatar} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : <span className="h-6 w-6 shrink-0" aria-hidden />}<span className="truncate">{label}</span></span></SelectPrimitive.ItemText>
+    <button type="button" aria-label={`השמעת דוגמה: ${label}`} className="absolute left-6 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { event.preventDefault(); event.stopPropagation(); }} onClick={event => { event.preventDefault(); event.stopPropagation(); void preview(voiceId, directUrl); }}>
       {loadingPreview === voiceId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : previewing === voiceId ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
     </button>
   </SelectPrimitive.Item>;
@@ -137,8 +141,15 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     const row = { id: crypto.randomUUID(), label, url: track(URL.createObjectURL(file)), file };
     setGenerated(rows => [row, ...rows].slice(0, 20));
     if (storeKey) void saveRecording(storeKey, { id: row.id, label, file }).catch(() => toast.error('שמירת ההקלטה ברשימה נכשלה'));
-    setChosen(row.id);
+    setChosen(row.id); setLatest(row.id);
     onAudio?.(file);
+  }
+
+  function insertTag(tag: string) {
+    const el = scriptRef.current;
+    const start = el?.selectionStart ?? script.length; const end = el?.selectionEnd ?? script.length;
+    setScript(value => `${value.slice(0, start)}${tag}${value.slice(end)}`.slice(0, 1000));
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(start + tag.length, start + tag.length); });
   }
 
   async function generate() {
@@ -163,17 +174,16 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         stream.getTracks().forEach(t => t.stop());
         const file = new File([blob], `recording-${Date.now()}.webm`, { type: blob.type });
-        setRecordedUrl(track(URL.createObjectURL(blob)));
         addRecording(file, `הקלטה שלי (${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })})`);
       };
       recorderRef.current = recorder;
-      recorder.start(); setSeconds(0); setRecordedUrl(null); setRecording(true);
+      recorder.start(); setSeconds(0); setRecording(true);
     } catch { toast.error('לא ניתן לגשת למיקרופון'); }
   }
 
   function exitRecordMode() {
     if (recording) { recorderRef.current?.stop(); setRecording(false); }
-    setMode('voice'); setRecordedUrl(null);
+    setMode('voice');
   }
 
   async function removeClone() {
@@ -190,14 +200,12 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
   }
 
   const ritaPreview = library.find(row => row.id === RITA_DEFAULT_VOICE_ID)?.previewUrl;
-  const chosenRow = generated.find(row => row.id === chosen);
 
   return <div className="space-y-2" dir="rtl">
     <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { addRecording(file, file.name); toast.success('קובץ האודיו נוסף'); } event.target.value = ''; }} />
-    {mode === 'record' ? <div className="flex min-w-0 items-center gap-2" aria-label="הקלטה שלי">
-      <Button type="button" size="icon" className="h-10 w-10 shrink-0 bg-success text-success-foreground hover:bg-success/90" aria-label="סגירת מצב הקלטה" title="סגירת מצב הקלטה" onClick={exitRecordMode}><Mic className="h-5 w-5" /></Button>
-      <Button type="button" variant="outline" className="h-10 shrink-0 gap-2" aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? <><Square className="h-4 w-4 text-destructive" />עצירה · {seconds} שנ׳</> : <><span className="h-3 w-3 rounded-full bg-destructive" aria-hidden />התחלת הקלטה</>}</Button>
-      {recordedUrl && !recording && <audio controls src={recordedUrl} className="h-10 min-w-0 flex-1" aria-label="האזנה להקלטה" />}
+    {mode === 'record' ? <div className="flex flex-col items-center gap-2 pt-4" aria-label="הקלטה שלי">
+      <Button type="button" variant="outline" className="h-11 gap-2 px-6" aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? <><Square className="h-4 w-4 text-destructive" />עצירה · {seconds} שנ׳</> : <><span className="h-3 w-3 rounded-full bg-destructive" aria-hidden />התחלת הקלטה</>}</Button>
+      <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 text-xs text-muted-foreground" onClick={exitRecordMode}><ArrowRight className="h-3.5 w-3.5" />חזרה לבחירת קול</Button>
     </div> : <Select value={voice} onValueChange={value => {
       if (value === '__add_voice') { setAddVoiceOpen(true); return; }
       if (value === '__record') { setMode('record'); return; }
@@ -208,9 +216,9 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
       <SelectContent dir="rtl" align="start" collisionPadding={8} className="w-[min(24rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] [&_[data-radix-select-viewport]]:h-auto [&_[data-radix-select-viewport]]:max-h-80 [&_[data-radix-select-viewport]]:overflow-y-auto">
         {item('rita', RITA_DEFAULT_VOICE_ID, 'ריטה', ritaPreview, ritaAvatar)}
         {customClone ? item(customClone.id, customClone.voice_id, `${customClone.name} · הקול שלי`, library.find(row => row.id === customClone.voice_id)?.previewUrl)
-          : canCreatePersonalVoiceClone(customClone) && <SelectItem value="__add_voice" className="text-[17px]"><span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" />שיבוט קול אישי</span></SelectItem>}
-        <SelectItem value="__record" className="text-[17px]"><span className="inline-flex items-center gap-2"><Mic className="h-4 w-4" />הקלטה שלי</span></SelectItem>
-        <SelectItem value="__upload" className="text-[17px]"><span className="inline-flex items-center gap-2"><Upload className="h-4 w-4" />העלאת הקלטה מקובץ</span></SelectItem>
+          : canCreatePersonalVoiceClone(customClone) && <SelectItem value="__add_voice" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Plus className="h-4 w-4" /></span>שיבוט קול אישי</span></SelectItem>}
+        <SelectItem value="__record" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Mic className="h-4 w-4" /></span>הקלטה שלי</span></SelectItem>
+        <SelectItem value="__upload" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Upload className="h-4 w-4" /></span>העלאת הקלטה מקובץ</span></SelectItem>
         {(curated.length > 0 || workspaceVoices.length > 0) && <SelectSeparator />}
         {curated.map(row => item(row.id, row.id, row.label, row.previewUrl))}
         {workspaceVoices.map(row => item(row.id, row.voice_id, row.name, library.find(lib => lib.id === row.voice_id)?.previewUrl))}
@@ -218,21 +226,22 @@ export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } 
     </Select>}
 
     {mode === 'voice' && voice && <div className="relative">
-      <Textarea dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder="כתוב כאן את הטקסט להקלטה" maxLength={1000} className="pb-12 text-[16px]" aria-label="טקסט להקלטה" />
-      <Button type="button" size="sm" className="absolute bottom-2 right-2 h-8 gap-1" disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}יצירת הקלטה</Button>
+      <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder="כתבו כאן את הטקסט שהקול שבחרתם יקריא לנמען. למשל: שלום {שם}, כאן ריטה מ-TORAFF, יש לי נכס שמתאים לך." maxLength={1000} className="pb-12 text-[16px]" aria-label="טקסט להקלטה" />
+      <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="absolute bottom-2 right-2 h-8 w-8" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></Button></PopoverTrigger>
+        <PopoverContent dir="rtl" align="start" className="w-48 p-1">{personalizationTagsFor('broker').map(tag => <button key={tag} type="button" className="block w-full rounded-sm px-2 py-1.5 text-right text-sm hover:bg-muted" onClick={() => insertTag(tag)}>{tag}</button>)}</PopoverContent></Popover>
+      <Button type="button" size="sm" className="absolute bottom-2 left-2 h-8 gap-1" disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}יצירת הקלטה</Button>
     </div>}
 
     {generated.length > 0 && <ul className="space-y-1" aria-label="הקלטות שנוצרו">
-      {generated.map(row => <li key={row.id} className={`flex min-w-0 items-center gap-2 rounded-md px-2 py-1 ${chosen === row.id ? 'bg-success/10' : ''}`}>
+      {generated.map((row, index) => <li key={row.id} className={`rounded-md border px-2 py-1 ${index === 0 && row.id === latest ? 'border-primary bg-primary/5' : chosen === row.id ? 'border-success/40 bg-success/10' : 'border-transparent'}`}><div className="flex min-w-0 items-center gap-2">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { setChosen(row.id); onAudio?.(row.file); }}>
           <span className={`h-3 w-3 shrink-0 rounded-full border ${chosen === row.id ? 'border-success bg-success' : 'border-muted-foreground/50'}`} aria-hidden />
           <span className="truncate">{row.label}</span>
         </button>
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`השמעה: ${row.label}`} onClick={() => { audioRef.current?.pause(); const audio = new Audio(row.url); audioRef.current = audio; void audio.play(); }}><Play className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`השמעה: ${row.label}`} onClick={() => { audioRef.current?.pause(); const audio = audibleAudio(row.url); audioRef.current = audio; void audio.play().catch(() => toast.error('ההשמעה נכשלה')); }}><Play className="h-4 w-4" /></Button>
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground" aria-label={`מחיקה: ${row.label}`} onClick={() => { setGenerated(rows => rows.filter(item => item.id !== row.id)); if (storeKey) void deleteSavedRecording(storeKey, row.id); if (chosen === row.id) setChosen(null); }}><Trash2 className="h-4 w-4" /></Button>
-      </li>)}
+      </div>{chosen === row.id && <audio ref={unmuteAudioElement} data-allow-sound="true" controls src={row.url} className="mt-1 h-10 w-full" aria-label="האזנה להקלטה שנבחרה" />}</li>)}
     </ul>}
-    {chosenRow && <audio controls src={chosenRow.url} className="h-10 w-full" aria-label="האזנה להקלטה שנבחרה לפני שליחה" />}
 
     {customClone && mode === 'voice' && <div className="flex justify-start"><Button type="button" variant="ghost" size="sm" className="h-8 gap-2 text-xs text-muted-foreground" onClick={() => setDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" />מחיקת השיבוט הקיים לפני יצירת חדש</Button></div>}
     {accountVoices.isError && <p className="text-xs text-muted-foreground">ספריית הקולות אינה זמינה כרגע; ריטה והקולות השמורים עדיין ניתנים לבחירה.</p>}

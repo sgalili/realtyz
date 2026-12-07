@@ -200,7 +200,6 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem>
         <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />שיחת טלפון עם ריטה (בקשת הסכמה בוואטסאפ)</span></SelectItem>
         <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
-        <SelectItem value="rita_chat"><span className="inline-flex items-center gap-2"><WhatsAppIcon className={iconClass} />שיחת וואטסאפ עם ריטה</span></SelectItem>
         <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><FilePenLine className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
         <SelectItem value="sent"><span className="inline-flex items-center gap-2"><Send className={iconClass} />הודעות שנשלחו{withCount(sent.length)}</span></SelectItem>
       </SelectContent>

@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Textarea } from '@/components/ui/textarea';
 import { RITA_ACTION_EVENT, type RitaActionKey } from '@/lib/whatsappRitaActionEvents';
 import { PhoneCall, MessageCircle, AudioLines, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,7 +30,6 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
   const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
   const { text } = usePersonalLanguage();
   const { data: prices = [], isError } = useCampaignPricing();
-  const [ivrText, setIvrText] = useState('');
   const open = (key: RitaActionKey) => {
     // Preparation never arms recipient follow-ups or locks the ordinary one-way send.
     onChange({ ...value, call: false, chat: false, ivr: false });
@@ -47,11 +45,11 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
   });
   const rate = pending ? whatsappActionPrice(pending.key, prices) : null;
   return <>
-    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip /><Textarea dir="rtl" rows={2} className="text-[16px]" value={ivrText} onChange={event => setIvrText(event.target.value)} placeholder="הודעת טקסט קצרה שתצורף להקלטה (לא חובה)" maxLength={500} /></div> : expanded === 'call' && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
+    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip /></div> : expanded === 'call' && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
       <div className="flex items-center justify-between gap-2">{(() => { const feature = features.find(item => item.key === expanded); if (!feature) return null; const Icon = feature.icon; return <h3 className="inline-flex min-w-0 items-center gap-2 font-semibold"><Icon className="h-5 w-5 shrink-0 text-success" aria-hidden="true" /><span className="truncate">{feature.label}</span></h3>; })()}</div>
       {expanded === 'call' && <><p className="text-sm text-muted-foreground">שיחות לנמעני הקמפיין ממתינות להסכמה נפרדת לאחר ההקלטה. ההגדרות ושיחת הבדיקה למספר המאומת שלך זמינות כאן; שליחת WhatsApp אינה מפעילה חיוג.</p><VoiceAgentPanel /></>}
     </div>}
-    <WhatsAppSendDock settings={settings} settingsEnabled={settingsEnabled} summary={cost}>{sendAction}</WhatsAppSendDock>
+    <WhatsAppSendDock settings={settings} settingsEnabled={settingsEnabled} summary={undefined}>{sendAction}</WhatsAppSendDock>
     <Dialog open={!!pending} onOpenChange={open => { if (!open) { setPending(null); setLegal(null); } }}><DialogContent dir="rtl" className={legal ? 'max-h-[85dvh] max-w-2xl overflow-y-auto' : 'max-w-md'}>
       {legal ? <>
         <div className="sticky top-0 z-10 -mx-6 -mt-6 flex items-center bg-background px-3 py-2"><Button type="button" variant="ghost" className="gap-1 text-[17px]" onClick={() => setLegal(null)}><ArrowRight className="h-4 w-4" />חזרה</Button></div>
