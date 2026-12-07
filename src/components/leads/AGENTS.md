@@ -1,1 +1,3 @@
 - Buyer matching is manual-only (no insert-trigger job); "חדש" compares the latest job with earlier saved jobs for the lead. Why: zero background scans.
+- Client-type pages /clients/{sellers,buyers,landlords,renters} pass lockedKind to LeadCRM, pinning list/count/filter queries to one lead_category. Why: isolated pages.
+- Exact matching (strictPropertyMatch) rejects missing core facts; buyer/renter jobs merge chat-stated requirements (preferences.chat_requirements) only into empty card fields and search Yad2 before internal inventory. Why: no guessed matches.
