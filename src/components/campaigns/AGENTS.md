@@ -28,3 +28,4 @@
 - WhatsApp campaigns align a portal send dock to measured composer bounds; account tabs scroll, and Rita preparation reuses existing IVR/call tools without arming campaign follow-ups. Why: no sidebar overlap, dead send states or implied recipient consent.
 - Custom Meta approval transitions create owner-only server-written Rita notices; exact-owner/WABA callbacks and the existing dispatcher reuse ordered-send claims within the exact official service window, deferring cold alerts and uncertain delivery. Why: no forged approvals, Green API fallback, duplicate sends or extra scheduler.
 - Campaign audio plays through src/lib/audiblePlayback.ts (data-allow-sound, unmuted, full volume) because global silent mode mutes every other media element. Why: previews were stuck muted.
+- WhatsApp campaigns show 'מה שולחים?' first; recipient selectors render only after content is defined (template or message text). Why: step-by-step flow.

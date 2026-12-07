@@ -133,6 +133,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
     } catch (error) { toast.error(error instanceof Error ? error.message : 'השליחה נעצרה. בדקו את החיבור ואת תור הוואטסאפ'); }
     finally { setBusy(false); }
   }
+  // Content first: recipients appear only after a template or message text is defined.
+  const contentReady = !!template || !!message.trim();
   return <section dir="rtl" className="whatsapp-campaign-glass wa-campaign-controls mx-auto w-full max-w-3xl space-y-5 pb-28">
     <Tabs value={channel} onValueChange={value => { setChannel(value); if (value === 'personal' && !connected && !personalSetup.data?.connectionPending) setPersonalOpenRequest(request => request + 1); }}>
       <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 border-0 bg-transparent p-0">
@@ -144,12 +146,16 @@ export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: str
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard showIdentity={false} openRequest={personalOpenRequest} />
       {connected && <>
+      <WaTemplatePicker value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly account="personal" audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} />
+      {contentReady && <>
       <Select value={source || undefined} onValueChange={value => { setSource(value); setSelected([]); setMedia(undefined); setBatch(null); setContactSource(value === 'excel' || value === 'paste' ? 'excel' : 'whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setRecipientsOpen(value === 'group' || value === 'whatsapp' || value === 'system'); }}><SelectTrigger className="h-11 text-[17px] font-bold" aria-label="למי שולחים וואטסאפ?"><SelectValue placeholder="למי שולחים וואטסאפ?" />{selected.length > 0 && <span className="ms-1 tabular-nums">({selected.length})</span>}</SelectTrigger><SelectContent dir="rtl"><SelectItem value="whatsapp">אנשי קשר</SelectItem><SelectItem value="group">קבוצות</SelectItem><SelectItem value="status">סטורי</SelectItem><SelectItem value="system">בחירה מהמערכת</SelectItem><SelectItem value="excel">העלאת רשימה</SelectItem><SelectItem value="paste">הדבקת מספרים</SelectItem></SelectContent></Select>
       {source === 'paste' && <div className="space-y-2"><Textarea aria-label="הדבקת מספרים" value={paste} onChange={event => setPaste(event.target.value)} placeholder="הדביקו מספרי וואטסאפ" /><Button variant="outline" onClick={() => { const list = extractWhatsAppNumbers(paste).map(phone => ({ id: `${phone}@c.us`, name: phone })); setExcelContacts(list); setSelected(list.slice(0, PERSONAL_WA_LIMITS.batch).map(row => row.id)); setBatch(null); }}>חילוץ מספרים</Button></div>}
-      <WaTemplatePicker value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly account="personal" audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} />
+      </>}
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
+      {contentReady && <>
       {source === 'excel' && <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border p-3 text-sm"><FileSpreadsheet className="h-5 w-5" />העלאת Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void loadExcel(file).then(() => setRecipientsOpen(true)); event.target.value = ''; }} /></label>}
       {source && kind !== 'status' && <Button variant="outline" onClick={() => setRecipientsOpen(true)}>{selected.length ? `${selected.length} נבחרו` : kind === 'group' ? 'בחירת קבוצות' : 'בחירת נמענים'}</Button>}
+      </>}
       <Dialog open={recipientsOpen} onOpenChange={setRecipientsOpen}><DialogContent dir="rtl" className="max-w-lg"><DialogHeader><DialogTitle>{kind === 'group' ? 'קבוצות WhatsApp' : 'אנשי קשר'}</DialogTitle><DialogDescription>עד {PERSONAL_WA_LIMITS.batch} נמענים בכל שליחה</DialogDescription></DialogHeader>
         <Input value={filter} onChange={event => setFilter(event.target.value)} placeholder="חיפוש לפי שם או מספר" />
         {((kind === 'group' ? groups : source === 'system' ? system : waContacts).isPending && source !== 'excel' && source !== 'paste') && <p role="status">טוען…</p>}

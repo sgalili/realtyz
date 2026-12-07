@@ -499,6 +499,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [loyaltyOptions, setLoyaltyOptions] = useState<string[]>([]);
   const [recipientSource, setRecipientSource] = useState<string | null>(null);
   const [selectedChannels, setSelectedChannels] = useState<ChannelId[]>(dedicatedChannel ? [dedicatedChannel] : []);
+  // WhatsApp flow: recipients appear only once the content (approved template or written message) is defined.
+  const waContentReady = !!waTemplate || (!!waActiveConversation && !!messageBody.trim());
   const templateOnly = selectedChannels.length === 1 && selectedChannels[0] === 'whatsapp' && !waActiveConversation;
   const sendMessageBody = templateOnly ? waTemplateBody : messageBody;
   useEffect(() => {
@@ -1519,6 +1521,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
               <CardContent className={dedicatedChannel === 'whatsapp' ? 'px-0 py-0' : 'pt-6'}>
                 <div className="space-y-2">
                   <div>
+                    {dedicatedChannel === 'whatsapp' && <div className="mb-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly account="official" audience={templateAudience} property={messageProperty} onPropertyChange={selectMessageProperty} activeConversation={waActiveConversation} onActiveConversationChange={setWaActiveConversation} activeBody={messageBody} onActiveBodyChange={setMessageBody} /></div>}
+                    {(dedicatedChannel !== 'whatsapp' || waContentReady) && <>
                     <input
                       ref={listFileInputRef}
                       type="file"
@@ -1571,8 +1575,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         </Button>
                       </div>
                     )}
+                    </>}
                     {dedicatedChannel !== 'whatsapp' && <CampaignMessagePropertyPicker value={messageProperty} onChange={selectMessageProperty} />}
-                    {dedicatedChannel === 'whatsapp' && <div className="mt-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly account="official" audience={templateAudience} property={messageProperty} onPropertyChange={selectMessageProperty} activeConversation={waActiveConversation} onActiveConversationChange={setWaActiveConversation} activeBody={messageBody} onActiveBodyChange={setMessageBody} /></div>}
                     {messageProperty && dedicatedChannel !== 'whatsapp' && <Button type="button" variant="outline" className="mt-3 w-full gap-2" disabled={generatingMessage} onClick={() => void generatePropertyMessage()}><Sparkles className="h-4 w-4" />{generatingMessage ? 'יוצר הודעה…' : 'צור הודעה לנכס שנבחר'}</Button>}
                     {dedicatedChannel !== 'whatsapp' && totalRecipients > 0 && (listFileName || recipientSource) && (
                       <div className="mt-2 rounded-md border border-border/60 bg-muted/30 px-3 py-3 text-center" dir="rtl">
