@@ -41,3 +41,4 @@
 - Invite/reset shows on every Users row; restart RPC creates a missing onboarding row. WhatsApp opening phrases call service-only restart_broker_invitation_on_opening (deduped per message, skips opt-out/in-flight sends). Why: on-demand fresh onboarding keeping records.
 
 - Broker WhatsApp read-only polls never run job recovery and failed per-card polls back off (src/lib/brokerStatusPolling.ts); the import worker backs off Cloud outages up to 5 minutes. Why: per-card polling and flat retries exhausted database connections.
+- Green API platform settings live in Super Admin Connections (GreenApiAdminCard; api_configs 'Green API'/'Green API URL', host checked by safeGreenBase). Why: one privileged place, no credential redirection.
