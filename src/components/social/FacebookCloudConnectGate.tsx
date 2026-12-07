@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Facebook, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ExternalLink, Facebook, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getCloudSessionState } from '@/lib/cloudSession';
 import { fetchGroupsViaCloud } from '@/lib/cloudGroupDiscovery';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { GroupDiscoveryDialog } from './GroupDiscoveryDialog';
 import { BrandIcon } from '@/components/BrandIcon';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
@@ -39,6 +40,7 @@ export function FacebookCloudConnectGate(props: FacebookCloudConnectProps) {
 function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly = false, showConnectButton = true, onSynced, onDiscover, onStatusChange }: FacebookCloudConnectProps) {
   const { text: personal } = usePersonalLanguage();
   const owner = useActiveWorkspaceOwnerId();
+  const { enabled: isSuperAdmin } = useSuperAdminGate();
   const [open, setOpen] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'waiting' | 'syncing'>('idle');
@@ -79,7 +81,13 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     const run = ++generation.current;
     stop(); checking.current = false; setCheckingStatus(false); setGuidanceOpen(false); setOpen(false); setSkipped(false); setPhase('idle'); setConnected(false); setErrorMessage(''); setManualUrl('');
     if (owner) void getCloudSessionState().then(s => {
-      if (generation.current === run) { setConnected(s.active); setOpen(!s.active); onStatusChange?.(s.active); }
+      if (generation.current !== run) return;
+      if (s.active) { setConnected(true); setOpen(false); onStatusChange?.(true); return; }
+      // Quiet background refresh first; only show the connect step if it fails.
+      void supabase.functions.invoke('fb-session-vault', { body: { action: 'remote_check' } }).catch(() => null).then(() => getCloudSessionState()).then(again => {
+        if (generation.current !== run) return;
+        setConnected(again.active); setOpen(!again.active); onStatusChange?.(again.active);
+      });
     });
     return () => { generation.current++; stop(); };
   }, [owner]);
@@ -200,13 +208,14 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     {showConnectButton && <Button type="button" disabled={phase === 'syncing' || !owner} onClick={() => { if (connected) void finish(generation.current); else setGuidanceOpen(true); }}
       className="h-12 w-full gap-2 bg-social-facebook text-base font-semibold text-social-foreground hover:bg-social-facebook/90">
       {phase !== 'idle' ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : <Facebook className="h-[30px] w-[30px]" />}
-      {phase === 'waiting' ? 'ממתינים להשלמת החיבור…' : phase === 'syncing' ? 'משלימים את החיבור…' : connected ? connectionOnly ? 'בדיקת החיבור השמור' : 'ייבוא הקבוצות שלי' : 'חיבור באמצעות פייסבוק'}
+      {phase === 'waiting' ? 'ממתינים להשלמת החיבור…' : phase === 'syncing' ? 'משלימים את החיבור…' : connected ? connectionOnly ? 'פייסבוק מחובר' : 'פייסבוק מחובר · ייבוא הקבוצות' : 'חיבור באמצעות פייסבוק'}
     </Button>}
-    <Button type="button" variant="outline" className="h-auto min-h-11 w-full gap-2 whitespace-normal" disabled={!owner || checkingStatus || phase === 'syncing'} onClick={() => void checkConnection(generation.current, true)}>
-      {checkingStatus ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}אימות וסנכרון סשן מ-GoLogin
-    </Button>
+    {isSuperAdmin && <div className="rounded-md border-2 border-destructive p-2" aria-label="כלי מנהל־על">
+      <Button type="button" variant="outline" className="h-auto min-h-11 w-full gap-2 whitespace-normal" disabled={!owner || checkingStatus || phase === 'syncing'} onClick={() => void checkConnection(generation.current, true)}>
+        {checkingStatus ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}אימות וסנכרון סשן מ-GoLogin
+      </Button>
+    </div>}
     {phase === 'waiting' && <p role="status" className="text-sm leading-relaxed text-muted-foreground">השלימו את הכניסה לפייסבוק בחלון שנפתח.</p>}
-    {connected && <p className="flex items-center gap-1 text-sm text-success"><ShieldCheck className="h-4 w-4" />החיבור שמור ומוצפן</p>}
     {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
     <Button type="button" variant="link" className="h-auto min-h-11 w-full text-base font-medium" disabled={phase === 'syncing'} onClick={() => { generation.current++; stop(); setGuidanceOpen(false); setManualUrl(''); setSkipped(true); onStatusChange?.(true); }}>אתחבר יותר מאוחר</Button>
     <Dialog open={guidanceOpen} onOpenChange={setGuidanceOpen}>

@@ -527,7 +527,7 @@ const ChannelGrid = ({
                     חינם
                   </span>
                 ) : (
-                  <span className={cn('text-[12px] font-bold', lit ? 'text-foreground' : 'text-muted-foreground/60')} dir="ltr">
+                  <span className={cn('whitespace-nowrap text-[12px] font-bold', lit ? 'text-foreground' : 'text-muted-foreground/60')} dir="ltr">
                     {(() => { const price = campaignServicePrice(c.id, servicePrices); return price ? `${formatCampaignCredits(price.credits)} ל${price.unit}` : 'המחירון אינו זמין'; })()}
                   </span>
                 )}

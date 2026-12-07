@@ -32,7 +32,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
           <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-bold text-foreground">
             {channel && <CampaignServiceIcon channel={channel.id} className="h-6 w-6 shrink-0" />}
             <span className="min-w-0">{channel ? `קמפיין · ${channel.label}` : 'בחירת ערוץ להפצה'}</span>
-            {channel && channel.id !== 'whatsapp' && <span className="ms-auto shrink-0 text-center text-sm font-normal text-muted-foreground">{price ? <><span className="block text-base font-bold text-foreground">{formatCampaignCredits(price.credits)}</span><span className="block">ל{price.unit}</span></> : 'המחירון אינו זמין'}</span>}
+            {channel && channel.id !== 'whatsapp' && <span className="ms-auto shrink-0 whitespace-nowrap text-sm font-normal text-muted-foreground">{price ? <><span className="text-base font-bold text-foreground">{formatCampaignCredits(price.credits)}</span> ל{price.unit}</> : 'המחירון אינו זמין'}</span>}
           </h2>
         </div>
         {channel?.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
@@ -44,7 +44,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
             className="group relative h-auto min-h-36 flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent focus-visible:ring-primary [&_svg]:size-7">
             <CampaignServiceIcon channel={item.id} className="h-7 w-7" />
             <span className="flex flex-col items-center justify-center gap-1"><span className="text-base font-semibold">{item.label}</span>
-            <span className="text-xs font-normal text-muted-foreground">{inventoryToolLocked(item.id) ? 'ייפתח בקרוב' : configured ? `${formatCampaignCredits(configured.credits)} ל${configured.unit}` : isLoading ? 'טוען מחיר…' : 'המחירון אינו זמין'}</span></span>
+            <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">{inventoryToolLocked(item.id) ? 'ייפתח בקרוב' : configured ? `${formatCampaignCredits(configured.credits)} ל${configured.unit}` : isLoading ? 'טוען מחיר…' : 'המחירון אינו זמין'}</span></span>
             <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
           </Button>;
         })}
