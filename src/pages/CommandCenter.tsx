@@ -9,7 +9,7 @@ import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { BrandIcon } from '@/components/BrandIcon';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -18,6 +18,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useAppMode } from '@/hooks/useAppMode';
 import { activityAudience } from '@/lib/activityAudience';
 import PersonalTasks from '@/components/tasks/PersonalTasks';
+import { isClosedTaskStatus, taskFilterMatches, type TaskFilter } from '@/lib/crmImport';
 
 import CallSummaryDialog from '@/components/tasks/CallSummaryDialog';
 import { invalidateLiveData } from '@/lib/liveSync';
@@ -106,6 +107,8 @@ function isCallSummary(task: CommandTask): boolean {
 }
 
 function sectionOf(task: CommandTask): SectionTab {
+  if (task.source === 'imported_task') return 'tasks';
+  if (task.source === 'imported_activity') return 'calls';
   if (task.source === 'note') return task.actionType === 'interaction' ? 'calls' : 'notes';
   if (task.source === 'meeting') return task.actionType === 'call' ? 'calls' : 'tasks';
   if (task.actionType === 'call') return 'calls';
@@ -180,6 +183,7 @@ function ProfessionalCommandCenter() {
   const access = usePropertyPageAccess();
   const visibleTabs = isRitaWorkspace ? RITA_TABS : DEFAULT_TABS;
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const qc = useQueryClient();
   const ownerId = useActiveWorkspaceOwnerId();
   const [newCallOpen, setNewCallOpen] = useState(false);
@@ -190,14 +194,45 @@ function ProfessionalCommandCenter() {
   const demosCount = useScheduledDemosCount();
   const toursCount = useScheduledToursCount();
   
-  const [tab, setTab] = useState<SectionTab>(visibleTabs[0]);
+  const [tab, setTab] = useState<SectionTab>(() => {
+    const requested = searchParams.get('tab') as SectionTab | null;
+    return requested && visibleTabs.includes(requested) ? requested : visibleTabs[0];
+  });
+  const [taskFilter, setTaskFilter] = useState<TaskFilter>(() => {
+    const requested = searchParams.get('filter');
+    return ['open', 'today', 'upcoming', 'overdue', 'completed', 'missing_date'].includes(requested ?? '') ? requested as TaskFilter : 'open';
+  });
+  const changeTab = (next: SectionTab) => {
+    setTab(next);
+    setSearchParams(current => {
+      const params = new URLSearchParams(current);
+      params.set('tab', next);
+      if (next !== 'tasks') params.delete('filter');
+      return params;
+    }, { replace: true });
+  };
+  const changeTaskFilter = (next: TaskFilter) => {
+    setTaskFilter(next);
+    setSearchParams(current => {
+      const params = new URLSearchParams(current);
+      params.set('tab', 'tasks');
+      params.set('filter', next);
+      return params;
+    }, { replace: true });
+  };
   // Every card starts COLLAPSED when entering the page.
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
 
   // Switching workspaces can change the tab set — snap back to the first tab.
   useEffect(() => {
-    if (!visibleTabs.includes(tab)) setTab(visibleTabs[0]);
+    if (!visibleTabs.includes(tab)) changeTab(visibleTabs[0]);
   }, [visibleTabs, tab]);
+  useEffect(() => {
+    const requestedTab = searchParams.get('tab') as SectionTab | null;
+    if (requestedTab && visibleTabs.includes(requestedTab) && requestedTab !== tab) setTab(requestedTab);
+    const requestedFilter = searchParams.get('filter') as TaskFilter | null;
+    if (requestedFilter && ['open', 'today', 'upcoming', 'overdue', 'completed', 'missing_date'].includes(requestedFilter) && requestedFilter !== taskFilter) setTaskFilter(requestedFilter);
+  }, [searchParams, visibleTabs, tab, taskFilter]);
 
   const [editing, setEditing] = useState<CommandTask | null>(null);
   const [newTourOpen, setNewTourOpen] = useState(false);
@@ -241,9 +276,20 @@ function ProfessionalCommandCenter() {
   };
 
 
+  const taskFilterCounts = useMemo(() => {
+    const source = tasks.filter(task => sectionOf(task) === 'tasks');
+    return {
+      open: source.filter(task => taskFilterMatches(task, 'open')).length,
+      today: source.filter(task => taskFilterMatches(task, 'today')).length,
+      upcoming: source.filter(task => taskFilterMatches(task, 'upcoming')).length,
+      overdue: source.filter(task => taskFilterMatches(task, 'overdue')).length,
+      completed: source.filter(task => taskFilterMatches(task, 'completed')).length,
+      missing_date: source.filter(task => taskFilterMatches(task, 'missing_date')).length,
+    } satisfies Record<TaskFilter, number>;
+  }, [tasks]);
   const visible = useMemo(
-    () => tasks.filter((t) => sectionOf(t) === tab),
-    [tasks, tab],
+    () => tasks.filter((t) => sectionOf(t) === tab && (tab !== 'tasks' || taskFilterMatches(t, taskFilter))),
+    [tasks, tab, taskFilter],
   );
   useEffect(() => {
     const open = (event: Event) => { const section = (event as CustomEvent<{section: SectionTab | 'summary'}>).detail?.section; if (section === 'summary') { setTab('calls'); window.dispatchEvent(new CustomEvent('open-quick-actions', { detail: { tab: 'interaction' } })); return; } if (section && ['tasks','tours','notes','calls'].includes(section)) { setTab(section); addNew(section); } };
@@ -252,6 +298,17 @@ function ProfessionalCommandCenter() {
   }, []);
 
   const completeTask = async (task: CommandTask) => {
+    if (task.source === 'imported_task') {
+      const { data: current, error: readError } = await supabase.from('interaction_activity_log').select('metadata').eq('id', task.id).maybeSingle();
+      if (readError) { toast.error('לא הצלחנו לקרוא את משימת הייבוא'); return; }
+      const metadata = { ...((current?.metadata ?? {}) as Record<string, unknown>) };
+      const data = { ...((metadata.data ?? {}) as Record<string, unknown>), 'סטטוס': 'בוצע' };
+      const { error } = await supabase.from('interaction_activity_log').update({ metadata: { ...metadata, data, completed_at: new Date().toISOString() } }).eq('id', task.id).eq('workspace_owner_id', ownerId ?? '').eq('action_type', 'crm_import_task');
+      if (error) { toast.error('לא הצלחנו לעדכן את משימת הייבוא'); return; }
+      toast.success('משימת הייבוא סומנה כבוצעה');
+      await qc.invalidateQueries({ queryKey: ['command-center-tasks'] });
+      return;
+    }
     if (task.source === 'meeting' && task.actionType === 'call') {
       const { error } = await supabase.from('meetings').update({ status: 'completed' }).eq('id', task.id).eq('workspace_owner_id', ownerId ?? '');
       if (error) { toast.error('לא הצלחנו לעדכן את השיחה'); return; }
@@ -286,7 +343,8 @@ function ProfessionalCommandCenter() {
 
   /** One task card — shared by the list view and the calendar day view. */
   const renderTaskCard = (task: CommandTask) => {
-    const due = task.source === 'note'
+    const closed = isClosedTaskStatus(task.status);
+    const due = task.source === 'note' || task.source === 'imported_activity' || closed
       ? { ...dueLabel(task.dueAt), overdue: false }
       : dueLabel(task.dueAt);
     const cardKey = `${task.source}-${task.id}`;
@@ -342,6 +400,9 @@ function ProfessionalCommandCenter() {
                     <span dir="rtl" className={`mt-0.5 block whitespace-nowrap text-[13px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
                       {due.overdue ? `באיחור · ${due.text}` : due.text}
                     </span>
+                    {task.relatedProperty && !task.listingId && (
+                      <span className="mt-1 block break-words text-[13px] text-muted-foreground">נכס קשור במקור: {task.relatedProperty}</span>
+                    )}
                     {task.listingId && listingsEnabled && access.properties && (
                       <Button
                         type="button"
@@ -369,11 +430,11 @@ function ProfessionalCommandCenter() {
             <div className="flex items-center gap-2">
               {task.leadId && <IconAction label="WhatsApp" onClick={() => navigate(`/inbox?lead=${task.leadId}&channel=whatsapp`)}><BrandIcon name="whatsapp" className="h-4 w-4 text-[hsl(var(--social-whatsapp))]" /></IconAction>}
               {task.leadPhone && <Button asChild type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-foreground"><a href={`tel:${task.leadPhone}`} aria-label="שיחת טלפון" title="שיחת טלפון"><Phone className="h-4 w-4" /></a></Button>}
-              <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>
-              {task.source !== 'note' && (
+              {task.source !== 'imported_activity' && <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>}
+              {(task.source === 'task' || task.source === 'imported_task' || task.source === 'meeting') && !closed && (
                 <IconAction label="בוצע" onClick={() => completeTask(task)}><Check className="h-4 w-4 text-success" /></IconAction>
               )}
-              <IconAction label="מחיקה" destructive onClick={() => removeTask(task)}><Trash2 className="h-4 w-4" /></IconAction>
+              {task.source !== 'imported_task' && task.source !== 'imported_activity' && <IconAction label="מחיקה" destructive onClick={() => removeTask(task)}><Trash2 className="h-4 w-4" /></IconAction>}
               <IconAction label={isOpen ? 'סגירה' : 'פתיחה'} onClick={() => toggleCard(cardKey)}>
                 <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? '' : 'rotate-90'}`} />
               </IconAction>
@@ -435,7 +496,7 @@ function ProfessionalCommandCenter() {
             exact 50px gap under the tabs; mobile stays as it was. */}
         <div className="mb-4 flex flex-col items-center justify-center gap-[25px] md:gap-0">
           <div dir="rtl" className="-mx-[6px] flex w-[calc(100%+12px)] max-w-none items-center gap-2 self-stretch md:mx-auto md:w-full md:max-w-2xl md:self-auto">
-          <ScrollableTabsRow tab={tab} setTab={setTab} visibleTabs={visibleTabs} counts={counts} />
+          <ScrollableTabsRow tab={tab} setTab={changeTab} visibleTabs={visibleTabs} counts={counts} />
           {tab !== 'leads' && tab !== 'demos' && tasksHeroHost && createPortal(
             <ScheduleViewToggle view={tab === 'calls' ? callView : taskView} onViewChange={tab === 'calls' ? setCallView : setTaskView} monthCursor={taskMonth} onMonthChange={setTaskMonth} />,
             tasksHeroHost,
@@ -447,6 +508,22 @@ function ProfessionalCommandCenter() {
           </Button>
         </div>
 
+        {tab === 'tasks' && (
+          <div className="mb-4 flex flex-wrap justify-center gap-2" aria-label="סינון משימות">
+            {([
+              ['open', 'פתוחות'],
+              ['today', 'היום'],
+              ['upcoming', '7 הימים הקרובים'],
+              ['overdue', 'באיחור'],
+              ['missing_date', 'ללא תאריך'],
+              ['completed', 'הושלמו וסגורו'],
+            ] as const).map(([value, label]) => (
+              <Button key={value} type="button" size="sm" variant={taskFilter === value ? 'default' : 'outline'} onClick={() => changeTaskFilter(value)} aria-pressed={taskFilter === value}>
+                {label} ({taskFilterCounts[value]})
+              </Button>
+            ))}
+          </div>
+        )}
 
         {tab === 'tours' ? (
           <ScheduledToursCard view={taskView} onViewChange={setTaskView} month={taskMonth} onMonthChange={setTaskMonth} />

@@ -1,3 +1,10 @@
+## Udi imported CRM synchronization December 7
+- [x] Connect imported contacts and activity history to broker chats with clear follow-up, awaiting-reply and handoff states.
+- [x] Show all imported tasks in the existing task tabs with accurate dates, priorities, links and no completed-task duplicates.
+- [x] Align dashboard metrics and links with the same authorized workspace data.
+- [x] Verify the real workspace flows and report counts plus records needing dates or manual review. No messages, publishing, scans or automated matching.
+- Verified in the real mobile workspace: 65 leads, 64 imported chats, 73 tasks (55 open, 18 closed), nine imported call summaries, filtered dashboard navigation and client-card opening. Eighteen open tasks need source dates; 15 tasks and five activities remain unlinked. Twenty focused tests passed and the preview build is clean.
+
 ## WhatsApp recording, dock and Rita call cleanup December 7
 - [x] Simplify self-recording, anchor opaque dock at viewport bottom, and gate recipients on completed Rita call context; technical tools stay Super Admin-only.
 - [x] 20 tests passed; signed-in mobile and desktop checks verified clean recording controls, bottom-zero opaque dock and upward settings. Broker visibility was checked with a read-only role response override; real Super Admin frame was verified. No sending or calling.

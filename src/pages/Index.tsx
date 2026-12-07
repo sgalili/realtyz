@@ -37,6 +37,8 @@ import { useAppMode } from '@/hooks/useAppMode';
 import { activityAudience } from '@/lib/activityAudience';
 import MyAds from '@/pages/MyAds';
 import PartnerActivityProperties from '@/components/public/PartnerActivityProperties';
+import { CRM_IMPORT_TASK, CRM_PLATFORM_LABEL, type CrmImportRow } from '@/lib/crmImport';
+import { summarizeWorkspaceTasks } from '@/lib/workspaceTaskSummary';
 
 
 /* ────────────────────────────────────────────────────────────────────
@@ -199,7 +201,7 @@ const RealEstateDashboard = () => {
     queryFn: async () => {
       const items: ActivityFeedItem[] = [];
 
-      const [inquiries, showings, contracts, replies] = await Promise.all([
+      const [inquiries, showings, contracts, replies, importedActivities] = await Promise.all([
         (supabase as any)
           .from('contact_submissions')
           .select('id, full_name, phone_number, message, created_at, lead_id')
@@ -228,6 +230,13 @@ const RealEstateDashboard = () => {
           .eq('sender_type', 'lead')
           .order('created_at', { ascending: false })
           .limit(8),
+        (supabase as any)
+          .from('interaction_activity_log')
+          .select('id, action_type, platform, content, metadata, created_at')
+          .eq('workspace_owner_id', ownerId)
+          .eq('action_type', 'crm_import_activity')
+          .order('created_at', { ascending: false })
+          .limit(12),
       ]);
 
       (inquiries.data ?? []).forEach((r: any) => {
@@ -266,6 +275,17 @@ const RealEstateDashboard = () => {
           detail: (r.content ?? '').slice(0, 60) || 'הודעה חדשה',
           at: r.created_at,
           leadId: r.lead_id,
+        });
+      });
+      ((importedActivities.data ?? []) as CrmImportRow[]).forEach((row) => {
+        const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata as Record<string, unknown> : {};
+        items.push({
+          id: `crm-${row.id}`,
+          type: 'reply',
+          title: `${CRM_PLATFORM_LABEL[row.platform ?? 'crm'] ?? 'CRM'} · פעילות מיובאת`,
+          detail: (row.content ?? '').split('\n')[0]?.slice(0, 100) || 'פעילות מיובאת',
+          at: row.created_at,
+          leadId: typeof metadata.lead_id === 'string' ? metadata.lead_id : null,
         });
       });
 
@@ -313,23 +333,46 @@ const RealEstateDashboard = () => {
     enabled: !!user?.id && !!ownerId,
     queryFn: async () => {
       const db = supabase as any;
-      const [leads, campaigns, tasks, wallet] = await Promise.all([
-        db.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ownerId),
+      const [leads, campaigns, wallet, imported, messages] = await Promise.all([
+        db.from('leads').select('id, preferences').eq('workspace_owner_id', ownerId),
         db.from('campaigns').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ownerId),
-        db.from('scheduled_items').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ownerId).eq('user_id', user!.id).eq('status', 'pending'),
         db.from('credit_wallets').select('balance_ils').eq('user_id', user!.id).maybeSingle(),
+        db.from('interaction_activity_log').select('metadata').eq('workspace_owner_id', ownerId).in('action_type', ['crm_import_activity', CRM_IMPORT_TASK]).limit(1000),
+        db.from('messages').select('lead_id, leads!inner(workspace_owner_id)').eq('leads.workspace_owner_id', ownerId).not('lead_id', 'is', null).limit(5000),
       ]);
+      const chatIds = new Set<string>();
+      for (const lead of leads.data ?? []) {
+        if (lead.preferences && typeof lead.preferences === 'object' && 'crm_import' in lead.preferences) chatIds.add(lead.id);
+      }
+      for (const row of imported.data ?? []) {
+        const leadId = row.metadata?.lead_id;
+        if (typeof leadId === 'string') chatIds.add(leadId);
+      }
+      for (const row of messages.data ?? []) if (row.lead_id) chatIds.add(row.lead_id);
       return {
-        leads: leads.count ?? 0,
+        leads: (leads.data ?? []).length,
+        chats: chatIds.size,
         campaigns: campaigns.count ?? 0,
-        tasks: tasks.count ?? 0,
         credits: Math.floor(ilsToCredits(Number(wallet.data?.balance_ils ?? 0))),
       };
     },
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
-  const recentReplies = (activityFeed ?? []).filter((item) => item.type === 'reply').length;
+  const { data: taskSummary } = useQuery({
+    queryKey: ['workspace-task-summary', ownerId],
+    enabled: !!ownerId,
+    queryFn: async () => {
+      const db = supabase as any;
+      const [scheduled, imported] = await Promise.all([
+        db.from('scheduled_items').select('status, scheduled_for, item_type').eq('workspace_owner_id', ownerId).limit(1000),
+        db.from('interaction_activity_log').select('id, action_type, platform, content, metadata, created_at').eq('workspace_owner_id', ownerId).eq('action_type', CRM_IMPORT_TASK).limit(1000),
+      ]);
+      return summarizeWorkspaceTasks(scheduled.data ?? [], (imported.data ?? []) as CrmImportRow[]);
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
 
   const dealProgressPct = Math.min(
     100,
@@ -347,9 +390,9 @@ const RealEstateDashboard = () => {
           {[
             { icon: Building2, label: 'הנכסים שלי', to: '/properties', tone: 'nav-properties', count: activeListings },
             { icon: Users, label: 'לידים', to: '/lead-crm', tone: 'nav-tasks', count: cockpit?.leads },
-            { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: recentReplies },
+            { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: cockpit?.chats },
             { icon: Megaphone, label: 'קמפיינים', to: '/campaigns', tone: 'nav-posts', count: cockpit?.campaigns },
-            { icon: ClipboardList, label: 'מטלות', to: '/command-center', tone: 'nav-deals', count: cockpit?.tasks },
+            { icon: ClipboardList, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'nav-deals', count: taskSummary?.open },
             { icon: Wallet, label: 'קרדיטים', to: '/wallet', tone: 'success', count: cockpit?.credits },
           ].map(({ icon: Icon, label, to, tone, count }) => (
             <button key={to} type="button" onClick={() => navigate(to)} className="relative flex flex-col items-center gap-1.5 overflow-hidden rounded-2xl bg-background px-2 pb-3 pt-4 text-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ borderTop: `4px solid hsl(var(--${tone}))` }}>
@@ -364,6 +407,36 @@ const RealEstateDashboard = () => {
 
       {/* Scheduled tours now live in the Tasks page (משימות → סיורים). */}
 
+      <CollapsibleSection
+        id="workspace-task-summary"
+        title="מטלות ומעקבים"
+        description="סיכום חי של המשימות הרגילות ומשימות הייבוא באותו מרחב עבודה"
+        icon={<ClipboardList />}
+        tone="nav-tasks"
+        badge={taskSummary?.open}
+      >
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {([
+            ['today', 'משימות להיום', 'המשימות שמועד היעד שלהן הוא היום.'],
+            ['upcoming', '7 הימים הקרובים', 'משימות פתוחות מהיום ועד שבוע קדימה.'],
+            ['overdue', 'משימות באיחור', 'משימות פתוחות שתאריך היעד שלהן עבר.'],
+            ['missing_date', 'ללא תאריך', 'משימות פתוחות שבהן תאריך היעד במקור חסר ודורש השלמה.'],
+            ['completed', 'הושלמו וסגורו', 'משימות שסומנו כבוצעו, הושלמו, סגורו או בוטלו.'],
+          ] as const).map(([filter, label, tooltip]) => (
+            <KpiCard
+              key={filter}
+              icon={filter === 'overdue' || filter === 'missing_date' ? AlertCircle : filter === 'completed' ? Trophy : ClipboardList}
+              label={label}
+              value={taskSummary?.[filter] ?? 0}
+              loading={!taskSummary}
+              tooltip={tooltip}
+              accent={filter === 'overdue' ? 'danger' : filter === 'missing_date' ? 'warning' : filter === 'completed' ? 'success' : 'primary'}
+              to={`/command-center?tab=tasks&filter=${filter}`}
+            />
+          ))}
+        </div>
+        {!!taskSummary?.missingDate && <p className="mt-3 text-center text-sm text-warning">{taskSummary.missingDate} משימות ללא תאריך יעד דורשות השלמה.</p>}
+      </CollapsibleSection>
 
       {/* 4 KPI widgets */}
       <CollapsibleSection

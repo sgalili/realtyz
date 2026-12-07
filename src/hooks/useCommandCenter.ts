@@ -3,10 +3,25 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { listingThumbOf } from '@/hooks/usePropertyNotes';
+import {
+  CRM_IMPORT_ACTIVITY,
+  CRM_IMPORT_TASK,
+  importedTaskAction,
+  importedTaskDueAt,
+  importedTaskPriority,
+  importedTaskProperty,
+  importedTaskStatus,
+  importedTaskTitle,
+  isClosedTaskStatus,
+  crmImportData,
+  crmLeadId,
+  crmText,
+  type CrmImportRow,
+} from '@/lib/crmImport';
 
 export type CommandTask = {
   id: string;
-  source: 'task' | 'meeting' | 'note';
+  source: 'task' | 'imported_task' | 'imported_activity' | 'meeting' | 'note';
   title: string;
   description: string | null;
   priority: 'high' | 'medium' | 'low';
@@ -23,13 +38,13 @@ export type CommandTask = {
   actionType: string | null;
   /** Contact profile picture, shown in every list view. */
   leadAvatar: string | null;
+  /** A source-only property reference; it is not presented as active inventory. */
+  relatedProperty: string | null;
 };
 
 
 
 const PRIORITY_WEIGHT: Record<string, number> = { high: 0, medium: 1, low: 2 };
-
-const CLOSED_TASK_STATUSES = new Set(['completed', 'done', 'cancelled', 'sent', 'archived']);
 
 // `property_type` is not a listings column. Keep the task card's property-type
 // label by reading the existing JSON fields used by the property detail page.
@@ -57,6 +72,12 @@ export const TASK_STATUS_LABEL: Record<string, string> = {
   waiting_for_response: 'ממתין לתשובת לקוח',
   pending: 'ממתין',
   scheduled: 'מתוזמן',
+  'פתוח': 'פתוח',
+  'בוצע': 'בוצע',
+  'הושלם': 'הושלם',
+  'סגור': 'סגור',
+  'בוטל': 'בוטל',
+  'מוקפא': 'מוקפא',
 };
 
 export const NOTE_ACTION_LABEL: Record<string, string> = {
@@ -77,7 +98,7 @@ export function useCommandCenterTasks() {
     refetchOnMount: 'always',
     refetchInterval: 15_000,
     queryFn: async (): Promise<CommandTask[]> => {
-      const [itemsRes, meetingsRes, notesRes] = await Promise.all([
+      const [itemsRes, meetingsRes, notesRes, importedTasksRes, importedActivitiesRes] = await Promise.all([
         (supabase as any)
           .from('scheduled_items')
           .select('id, title, content, item_type, status, scheduled_for, metadata')
@@ -97,15 +118,30 @@ export function useCommandCenterTasks() {
           .in('action_type', ['note', 'interaction'])
           .order('created_at', { ascending: false })
           .limit(60),
+        (supabase as any)
+          .from('interaction_activity_log')
+          .select('id, action_type, platform, content, metadata, created_at')
+          .eq('workspace_owner_id', ownerId)
+          .eq('action_type', CRM_IMPORT_TASK)
+          .order('created_at', { ascending: true })
+          .limit(500),
+        (supabase as any)
+          .from('interaction_activity_log')
+          .select('id, action_type, platform, content, metadata, created_at')
+          .eq('workspace_owner_id', ownerId)
+          .eq('action_type', CRM_IMPORT_ACTIVITY)
+          .eq('platform', 'phone')
+          .order('created_at', { ascending: false })
+          .limit(200),
       ]);
 
       const rawItems: any[] = Array.isArray(itemsRes?.data) ? itemsRes.data : [];
       const POST_TYPES = new Set(['social_post', 'sms_campaign', 'whatsapp_blast', 'push']);
       const items = rawItems.filter(
-        (r) => !CLOSED_TASK_STATUSES.has(String(r.status ?? '').toLowerCase())
-          && !POST_TYPES.has(String(r.item_type ?? '').toLowerCase()),
-
+        (r) => !POST_TYPES.has(String(r.item_type ?? '').toLowerCase()),
       );
+      const importedTasks = (Array.isArray(importedTasksRes?.data) ? importedTasksRes.data : []) as CrmImportRow[];
+      const importedCalls = (Array.isArray(importedActivitiesRes?.data) ? importedActivitiesRes.data : []) as CrmImportRow[];
 
       const leadIds = new Set<string>();
       const listingIds = new Set<string>();
@@ -113,6 +149,10 @@ export function useCommandCenterTasks() {
         const m = (r.metadata ?? {}) as any;
         if (m.lead_id) leadIds.add(m.lead_id);
         if (m.listing_id) listingIds.add(m.listing_id);
+      }
+      for (const row of [...importedTasks, ...importedCalls]) {
+        const leadId = crmLeadId(row);
+        if (leadId) leadIds.add(leadId);
       }
       const meetings: any[] = Array.isArray(meetingsRes?.data)
         ? meetingsRes.data.filter((m: any) => String(m.status ?? '').toLowerCase() !== 'cancelled')
@@ -189,8 +229,65 @@ export function useCommandCenterTasks() {
           listingThumb: listingThumbOf(listing),
           actionType: followup.action_type ?? m.action_type ?? null,
           leadAvatar: lead?.profile_picture_url ?? null,
+          relatedProperty: null,
         };
       });
+
+      for (const row of importedTasks) {
+        const leadId = crmLeadId(row);
+        const lead = leadId ? leadMap.get(leadId) : null;
+        const data = crmImportData(row);
+        const action = importedTaskAction(row);
+        const sourceName = crmText(data['שם איש קשר']);
+        tasks.push({
+          id: row.id,
+          source: 'imported_task',
+          title: lead?.full_name || sourceName
+            ? `${action ?? 'משימה'} · ${lead?.full_name ?? sourceName}`
+            : importedTaskTitle(row),
+          description: row.content ?? importedTaskTitle(row),
+          priority: importedTaskPriority(row),
+          status: importedTaskStatus(row),
+          dueAt: importedTaskDueAt(row),
+          leadId,
+          leadName: lead?.full_name ?? sourceName,
+          leadPhone: lead?.phone_number ?? null,
+          listingId: null,
+          listingLabel: null,
+          listingMeta: null,
+          listingDealType: null,
+          listingThumb: null,
+          actionType: action,
+          leadAvatar: lead?.profile_picture_url ?? null,
+          relatedProperty: importedTaskProperty(row),
+        });
+      }
+
+      for (const row of importedCalls) {
+        const leadId = crmLeadId(row);
+        const lead = leadId ? leadMap.get(leadId) : null;
+        const data = crmImportData(row);
+        tasks.push({
+          id: row.id,
+          source: 'imported_activity',
+          title: lead?.full_name ?? crmText(data['שם איש קשר']) ?? row.content?.split('\n')[0] ?? 'שיחה מיובאת',
+          description: row.content,
+          priority: 'low',
+          status: 'note',
+          dueAt: row.created_at,
+          leadId,
+          leadName: lead?.full_name ?? crmText(data['שם איש קשר']),
+          leadPhone: lead?.phone_number ?? null,
+          listingId: null,
+          listingLabel: null,
+          listingMeta: null,
+          listingDealType: null,
+          listingThumb: null,
+          actionType: 'imported_call',
+          leadAvatar: lead?.profile_picture_url ?? null,
+          relatedProperty: crmText(data['נכס קשור']),
+        });
+      }
 
       for (const mt of meetings) {
         const lead = mt.lead_id ? leadMap.get(mt.lead_id) : null;
@@ -212,6 +309,7 @@ export function useCommandCenterTasks() {
           listingThumb: null,
           actionType: mt.metadata?.action_type === 'call' ? 'call' : 'meeting',
           leadAvatar: lead?.profile_picture_url ?? null,
+          relatedProperty: null,
         });
       }
 
@@ -240,11 +338,15 @@ export function useCommandCenterTasks() {
           listingThumb: listingThumbOf(listing),
           actionType: kind,
           leadAvatar: lead?.profile_picture_url ?? null,
+          relatedProperty: null,
         });
       }
 
 
       tasks.sort((a, b) => {
+        const aClosed = isClosedTaskStatus(a.status);
+        const bClosed = isClosedTaskStatus(b.status);
+        if (aClosed !== bClosed) return aClosed ? 1 : -1;
         const now = Date.now();
         const aOver = a.source !== 'note' && (a.dueAt ? new Date(a.dueAt).getTime() < now : false);
         const bOver = b.source !== 'note' && (b.dueAt ? new Date(b.dueAt).getTime() < now : false);
@@ -435,6 +537,7 @@ export function useCommandCenterPosts() {
 
 /** Permanently remove a task card (reminder, note, call summary or meeting). */
 export async function deleteCommandTask(task: CommandTask) {
+  if (task.source === 'imported_task' || task.source === 'imported_activity') throw new Error('רשומת ייבוא נשמרת לתיעוד ולא נמחקת ממסך המטלות');
   if (task.source === 'task') {
     const { error } = await (supabase as any).from('scheduled_items').delete().eq('id', task.id);
     if (error) throw error;
@@ -479,6 +582,35 @@ export async function updateCommandTask(task: CommandTask, edit: CommandTaskEdit
       .from('interaction_activity_log')
       .update({ content: (edit.description ?? '') || null })
       .eq('id', task.id);
+    if (error) throw error;
+    return;
+  }
+
+  if (task.source === 'imported_task') {
+    const { data: current, error: readError } = await (supabase as any)
+      .from('interaction_activity_log')
+      .select('metadata')
+      .eq('id', task.id)
+      .maybeSingle();
+    if (readError) throw readError;
+    const metadata = { ...((current?.metadata ?? {}) as Record<string, unknown>) };
+    const data = { ...((metadata.data ?? {}) as Record<string, unknown>) };
+    if (edit.description !== undefined) data['תיאור'] = edit.description;
+    if (edit.dueAt !== undefined) {
+      metadata.due_at = edit.dueAt;
+      data['תאריך יעד'] = edit.dueAt ? edit.dueAt.slice(0, 10) : null;
+    }
+    if (edit.priority !== undefined) data['עדיפות'] = edit.priority === 'high' ? 'גבוהה' : edit.priority === 'low' ? 'נמוכה' : 'רגילה';
+    if (edit.leadId !== undefined) {
+      metadata.lead_id = edit.leadId;
+      data['שם איש קשר'] = edit.leadName;
+    }
+    metadata.data = data;
+    const { error } = await (supabase as any)
+      .from('interaction_activity_log')
+      .update({ content: edit.description ?? task.description, metadata })
+      .eq('id', task.id)
+      .eq('action_type', CRM_IMPORT_TASK);
     if (error) throw error;
     return;
   }

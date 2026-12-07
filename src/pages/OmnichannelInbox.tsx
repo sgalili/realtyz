@@ -49,6 +49,23 @@ import { ChatFavoriteButton } from '@/components/inbox/ChatFavoriteButton';
 import { channelVisible } from '@/lib/chatChannelVisibility';
 import { UserRound, UserRoundCheck, Flag, Power } from 'lucide-react';
 import { ChatHeaderActions } from '@/components/inbox/ChatHeaderActions';
+import {
+  CRM_IMPORT_ACTIVITY,
+  CRM_IMPORT_TASK,
+  CRM_PLATFORM_LABEL,
+  conversationFlag,
+  crmImportData,
+  crmImportMetadata,
+  crmLeadId,
+  crmText,
+  importedActivityNextAction,
+  importedTaskDueAt,
+  importedTaskProperty,
+  importedTaskStatus,
+  importedTaskTitle,
+  isClosedTaskStatus,
+  type CrmImportRow,
+} from '@/lib/crmImport';
 
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { groupByIdentity, normalizePhoneKey } from '@/lib/threadIdentity';
@@ -85,6 +102,9 @@ const attachmentAccept = ACCEPTED_ATTACHMENT_TYPES.join(',');
 
 const statusHebrew: Record<string, string> = {
   lead: 'מתעניין חדש',
+  new: 'חדש',
+  closed: 'סגור',
+  frozen: 'מוקפא',
   supporter: 'תומך',
   active: 'פעיל',
   inactive: 'לא פעיל',
@@ -119,6 +139,20 @@ const channelConfig: Record<string, { brand?: string; icon?: ReactElement; label
 
 const getThreadChannels = (messages: Array<{ channel?: string | null }>) =>
   [...new Set(messages.map((msg) => msg.channel).filter(Boolean) as string[])];
+
+const crmTimelineMessage = (row: CrmImportRow) => ({
+  id: `crm-activity-${row.id}`,
+  lead_id: crmLeadId(row),
+  content: row.content ?? '',
+  created_at: row.created_at,
+  channel: row.platform ?? 'crm',
+  platform: row.platform ?? 'crm',
+  direction: 'activity',
+  sender_type: 'crm_import',
+  metadata: {},
+  _crmImport: true,
+  _crmRow: row,
+});
 
 function getInboxSocialHandle(lead: any, platform: string): string | null {
   const prefs = (lead?.preferences ?? {}) as Record<string, any>;
@@ -371,6 +405,70 @@ const OmnichannelInbox = () => {
     },
   });
 
+  const { data: crmImportRows } = useQuery({
+    queryKey: ['crm-import-timeline', workspaceScope],
+    enabled: !isDemoMode && !!workspaceScope,
+    staleTime: 15000,
+    refetchInterval: 30000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('interaction_activity_log')
+        .select('id, action_type, platform, content, metadata, created_at')
+        .eq('workspace_owner_id', workspaceScope!)
+        .in('action_type', [CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK])
+        .order('created_at', { ascending: true })
+        .limit(1000);
+      if (error) throw error;
+      return (data ?? []) as CrmImportRow[];
+    },
+  });
+  const crmActivitiesByLead = useMemo(() => {
+    const map = new Map<string, CrmImportRow[]>();
+    for (const row of crmImportRows ?? []) {
+      if (row.action_type !== CRM_IMPORT_ACTIVITY) continue;
+      const leadId = crmLeadId(row);
+      if (!leadId) continue;
+      const rows = map.get(leadId) ?? [];
+      rows.push(row);
+      map.set(leadId, rows);
+    }
+    return map;
+  }, [crmImportRows]);
+  const crmTasksByLead = useMemo(() => {
+    const map = new Map<string, CrmImportRow[]>();
+    for (const row of crmImportRows ?? []) {
+      if (row.action_type !== CRM_IMPORT_TASK) continue;
+      const leadId = crmLeadId(row);
+      if (!leadId) continue;
+      const rows = map.get(leadId) ?? [];
+      rows.push(row);
+      map.set(leadId, rows);
+    }
+    return map;
+  }, [crmImportRows]);
+  const importedLeadIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const lead of dbVoters ?? []) {
+      const preferences = (lead as any).preferences;
+      if (preferences && typeof preferences === 'object' && 'crm_import' in preferences) ids.add(lead.id);
+    }
+    for (const row of crmImportRows ?? []) {
+      const leadId = crmLeadId(row);
+      if (leadId) ids.add(leadId);
+    }
+    return ids;
+  }, [dbVoters, crmImportRows]);
+  const combinedLeadChannels = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    leadChannels?.forEach((channels, id) => map.set(id, new Set(channels)));
+    crmActivitiesByLead.forEach((rows, id) => {
+      const channels = map.get(id) ?? new Set<string>();
+      rows.forEach(row => { if (row.platform) channels.add(row.platform); });
+      map.set(id, channels);
+    });
+    return map;
+  }, [leadChannels, crmActivitiesByLead]);
+
   // === PHONE-ANCHORED FALLBACK ===
   // Messages whose lead_id is null (or whose lead row is hidden by RLS) would
   // otherwise vanish from the inbox. Surface them grouped by sender_phone so
@@ -472,13 +570,13 @@ const OmnichannelInbox = () => {
           return [...liveDemoVoters, ...real.filter(v => !demoIds.has(v.id))];
         })()
       : (dbVoters ?? []);
-    // INBOX MUST SHOW CONVERSATIONS ONLY: hide every contact that has zero
-    // exchanged messages. We keep a row only when there is a corresponding
-    // last-message entry (i.e. `messages` contains a row for this lead).
+    // Imported CRM contacts remain visible even when their history contains
+    // activities rather than provider messages. Other contact-only rows stay
+    // available through search without changing the ordinary inbox behavior.
     const msgIds = new Set<string>((dbLastMessages ? Array.from((dbLastMessages as Map<string, any>).keys()) : []));
     const conversational = (base as any[]).filter((v: any) => {
       if (isDemoMode && String(v?.id ?? '').startsWith('demo-lead-')) return true;
-      return v?.id && msgIds.has(v.id);
+      return v?.id && (msgIds.has(v.id) || importedLeadIds.has(v.id));
     });
     // Append phone-anchored synthetic voters for orphan inbound messages so
     // the broker can still open the thread when the lead row is missing/hidden.
@@ -508,7 +606,12 @@ const OmnichannelInbox = () => {
         const phone = String(v.id).slice('phone:'.length);
         return (orphanThreads ?? []).find((t: any) => t.phone === phone)?.last ?? null;
       }
-      return (dbLastMessages as Map<string, any> | undefined)?.get(v.id) ?? null;
+      const real = (dbLastMessages as Map<string, any> | undefined)?.get(v.id) ?? null;
+      const imported = [...(crmActivitiesByLead.get(v.id) ?? []), ...(crmTasksByLead.get(v.id) ?? [])]
+        .sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1);
+      if (!imported) return real;
+      const activity = crmTimelineMessage(imported);
+      return !real || new Date(activity.created_at).getTime() > new Date(real.created_at).getTime() ? activity : real;
     };
     const tsOf = (v: any) => {
       const msg = lastMsgFor(v);
@@ -555,7 +658,7 @@ const OmnichannelInbox = () => {
 
     merged.sort((a, b) => tsOf(b) - tsOf(a));
     return { voters: merged, threadGroups: groups, groupLastMessages: groupLast };
-  }, [isDemoMode, dbVoters, demoVoters, liveDemoVoters, orphanThreads, dbLastMessages]);
+  }, [isDemoMode, dbVoters, demoVoters, liveDemoVoters, orphanThreads, dbLastMessages, importedLeadIds, crmActivitiesByLead, crmTasksByLead]);
 
   // Every row (lead id / phone thread) that belongs to the open conversation.
   const selectedThread = useMemo(() => {
@@ -654,17 +757,19 @@ const OmnichannelInbox = () => {
   }, [isDemoMode, dbLastMessages, voters, demoMessages, orphanThreads, groupLastMessages]);
 
   const chatMessages = useMemo(() => {
-    const base = (isDemoMode && selectedVoterId?.startsWith('demo-lead-'))
-      ? demoMessages.filter(m => m.lead_id === selectedVoterId).sort(
-          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-        )
+    const real = (isDemoMode && selectedVoterId?.startsWith('demo-lead-'))
+      ? demoMessages.filter(m => m.lead_id === selectedVoterId)
       : (dbChatMessages ?? []);
+    const imported = isDemoMode ? [] : selectedThread.ids.flatMap(id => [...(crmActivitiesByLead.get(id) ?? []), ...(crmTasksByLead.get(id) ?? [])].map(crmTimelineMessage));
+    const base = [...real, ...imported].sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
     const visible = base.filter((m: any) => channelVisible(m?.channel || m?.platform, disabledChannels[selectedVoterId ?? ""] ?? new Set()));
     if (channelFilter.size === 0) return visible;
     // SMS (and email) rows may carry only `platform`; fall back so those
     // conversations never disappear behind an active channel chip.
     return visible.filter((m: any) => channelFilter.has(String(m?.channel || m?.platform || '').toLowerCase()));
-  }, [isDemoMode, selectedVoterId, dbChatMessages, demoMessages, channelFilter, disabledChannels]);
+  }, [isDemoMode, selectedVoterId, selectedThread.ids, dbChatMessages, demoMessages, channelFilter, disabledChannels, crmActivitiesByLead, crmTasksByLead]);
 
 
   // `voters` only contains threads that already have messages. When the broker
@@ -839,6 +944,7 @@ const OmnichannelInbox = () => {
     const FIVE_MIN = 5 * 60 * 1000;
     for (let i = chatMessages.length - 1; i >= 0; i--) {
       const m: any = chatMessages[i];
+      if (m._crmImport) continue;
       const isOutbound = m.direction === 'outbound';
       const isAi = m.sender_type === 'ai' || m.sender_type === 'ai_agent' || m.ai_assisted === true;
       const fresh = m.created_at && Date.now() - new Date(m.created_at).getTime() < FIVE_MIN;
@@ -988,7 +1094,7 @@ const OmnichannelInbox = () => {
         if (dateTo && at > new Date(`${dateTo}T23:59:59`).getTime()) return false;
       }
       if (channelFilter.size > 0) {
-        const known = leadChannels?.get(v.id);
+        const known = combinedLeadChannels.get(v.id);
         const lastCh = String(m?.channel || m?.platform || '').toLowerCase();
         const hit = Array.from(channelFilter).some((c) => (known?.has(c) ?? false) || lastCh === c);
         if (!hit) return false;
@@ -1014,7 +1120,7 @@ const OmnichannelInbox = () => {
     return base;
   })();
 
-  const previewReceipts = useChatReceipts('inbox', [...lastMessages.values()].map(m => ({ id: m.id, incoming: m.direction === 'inbound' })), false);
+  const previewReceipts = useChatReceipts('inbox', [...lastMessages.values()].filter(m => !m._crmImport).map(m => ({ id: m.id, incoming: m.direction === 'inbound' })), false);
   useChatReceipts('inbox', (dbChatMessages ?? []).map(m => ({ id: m.id, incoming: m.direction === 'inbound' })), inboxSection === 'leads' && !!selectedVoterId);
 
   // ── Direct-dial search: typing a raw Israeli mobile number lets the broker
@@ -1107,6 +1213,19 @@ const OmnichannelInbox = () => {
     };
   }, [selectedVoterId, inboxSection]);
 
+  const selectedCrmActivities = selectedThread.ids.flatMap(id => crmActivitiesByLead.get(id) ?? []);
+  const selectedCrmTasks = selectedThread.ids.flatMap(id => crmTasksByLead.get(id) ?? []);
+  const selectedConversationFlag = conversationFlag(selectedVoter, selectedCrmActivities, selectedCrmTasks);
+  const selectedLatestCrmActivity = [...selectedCrmActivities].sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1);
+  const selectedNextTask = [...selectedCrmTasks]
+    .filter(task => !isClosedTaskStatus(importedTaskStatus(task)))
+    .sort((a, b) => String(importedTaskDueAt(a) ?? '').localeCompare(String(importedTaskDueAt(b) ?? '')))[0];
+  const selectedNextAction = (selectedLatestCrmActivity ? importedActivityNextAction(selectedLatestCrmActivity) : null)
+    ?? (selectedNextTask ? `${importedTaskTitle(selectedNextTask)} · ${importedTaskDueAt(selectedNextTask) ? new Date(importedTaskDueAt(selectedNextTask)!).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ללא תאריך יעד במקור'}` : null);
+  const selectedRelatedProperty = (selectedLatestCrmActivity ? crmText(crmImportData(selectedLatestCrmActivity)['נכס קשור']) : null)
+    ?? (selectedNextTask ? importedTaskProperty(selectedNextTask) : null);
+  const selectedNeedsReview = [...selectedCrmActivities, ...selectedCrmTasks].some(row => crmImportMetadata(row).verified === false);
+
   return (
     <>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
     <ChatTypography><Tabs dir="rtl" value={inboxSection} onValueChange={value => { setInboxSection(value); setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); return next; }, { replace: true }); }} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
@@ -1165,7 +1284,7 @@ const OmnichannelInbox = () => {
                   ))}</div>
                 </div>
                 <div className="space-y-1.5"><span className="text-sm font-semibold">ערוצים</span>
-                  <div className="flex flex-wrap gap-1.5">{Array.from(new Set(Array.from(leadChannels instanceof Map ? leadChannels.values() : []).flatMap((set: Set<string>) => Array.from(set)))).map((key) => (
+                  <div className="flex flex-wrap gap-1.5">{Array.from(new Set(Array.from(combinedLeadChannels.values()).flatMap((set: Set<string>) => Array.from(set)))).map((key) => (
                     <Button key={key} type="button" size="sm" className="h-8 gap-1 rounded-full" variant={channelFilter.has(key) ? 'default' : 'outline'}
                       onClick={() => setChannelFilter((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; })}><ChannelIcon channel={key} size="sm" />{key}</Button>
                   ))}</div>
@@ -1231,13 +1350,19 @@ const OmnichannelInbox = () => {
                         </span>
                       </div>
                       <div className="flex items-start gap-1 mt-0.5">
-                        {lastMsg?.direction === 'outbound' && <WhatsAppTicks status={providerDeliveryStatus(lastMsg.metadata)} />}
+                        {lastMsg?.direction === 'outbound' && !lastMsg?._crmImport && <WhatsAppTicks status={providerDeliveryStatus(lastMsg.metadata)} />}
                         <p data-chat-preview-text className={`text-sm flex-1 min-w-0 max-w-full overflow-hidden break-all whitespace-pre-wrap leading-snug line-clamp-2 ${unreadIncoming(lastMsg?.direction === 'inbound', previewReceipts.isRead(lastMsg?.id)) ? 'font-bold text-foreground' : 'font-normal text-muted-foreground'}`}>
                           {(voter as any)._noConversation
                             ? 'ללא שיחה פעילה — לחץ להתחלת צ׳אט'
                             : (sanitizeChatText(lastMsg?.content).replace(/\n+/g, ' · ') || 'אין הודעות')}
                         </p>
                       </div>
+                      {(() => {
+                        const flag = conversationFlag(voter, crmActivitiesByLead.get(voter.id) ?? [], crmTasksByLead.get(voter.id) ?? []);
+                        if (!flag) return null;
+                        const tone = flag.tone === 'warning' ? 'bg-warning/10 text-warning' : flag.tone === 'info' ? 'bg-primary/10 text-primary' : flag.tone === 'handoff' ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground';
+                        return <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`}>{flag.label}</span>;
+                      })()}
                     </div>
                   </motion.div></SwipeChatCard>
                 );
@@ -1300,6 +1425,18 @@ const OmnichannelInbox = () => {
                 </div>
               )}
 
+              {(selectedConversationFlag || selectedNextAction || selectedRelatedProperty || selectedNeedsReview) && (
+                <div className="shrink-0 space-y-1 border-b border-border bg-muted/30 px-3 py-2 text-right text-xs sm:px-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedConversationFlag && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{selectedConversationFlag.label}</span>}
+                    {(selectedVoter as any)?.lead_stage && <span className="text-muted-foreground">שלב: {statusHebrew[String((selectedVoter as any).lead_stage)] ?? String((selectedVoter as any).lead_stage)}</span>}
+                    {selectedNeedsReview && <span className="rounded-full bg-warning/10 px-2 py-0.5 text-warning">רשומת מקור טעונה אימות</span>}
+                  </div>
+                  {selectedRelatedProperty && <p className="text-muted-foreground">נכס קשור במקור: {selectedRelatedProperty}</p>}
+                  {selectedNextAction && <p className="text-foreground"><span className="font-semibold">פעולה הבאה:</span> {selectedNextAction}</p>}
+                </div>
+              )}
+
               {/* Messages */}
               <ScrollArea className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-2 sm:p-4">
                 <div className="mx-auto w-full min-w-0 max-w-3xl space-y-2 overflow-x-hidden px-1 pb-3 sm:px-2">
@@ -1314,6 +1451,27 @@ const OmnichannelInbox = () => {
                     const failureOpen = expandedFailureId === String(msg.id) && deliveryStatus === 'failed';
                     const failureId = `delivery-failure-${msg.id}`;
                     const prevMsg = idx > 0 ? chatMessages[idx - 1] : null;
+                    if (msg._crmImport) {
+                      const row = msg._crmRow as CrmImportRow;
+                      const data = crmImportData(row);
+                      const property = crmText(data['נכס קשור']);
+                      const nextAction = importedActivityNextAction(row);
+                      return (
+                        <div key={msg.id} data-message-id={msg.id}>
+                          {shouldShowChatDateDivider(msg.created_at, prevMsg?.created_at) && <ChatDateDivider date={msg.created_at} />}
+                          <article className="mx-auto my-3 max-w-xl rounded-lg border border-primary/20 bg-card px-3 py-2.5 text-right shadow-xs">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-semibold text-primary">{row.action_type === CRM_IMPORT_TASK ? 'משימה מיובאת' : `${CRM_PLATFORM_LABEL[row.platform ?? 'crm'] ?? row.platform ?? 'CRM'} · היסטוריה מיובאת`}</span>
+                              <time className="text-muted-foreground" dir="ltr">{format(new Date(row.created_at), 'dd/MM/yyyy HH:mm')}</time>
+                            </div>
+                            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{row.content}</p>
+                            {property && <p className="mt-2 text-xs text-muted-foreground">נכס קשור במקור: {property}</p>}
+                            {nextAction && !row.content?.includes('פעולה הבאה:') && <p className="mt-2 text-xs font-medium text-foreground">פעולה הבאה: {nextAction}</p>}
+                            {crmImportMetadata(row).verified === false && <p className="mt-2 text-[11px] text-warning">רשומת מקור שטרם אומתה</p>}
+                          </article>
+                        </div>
+                      );
+                    }
                     const channelChanged = prevMsg && prevMsg.channel !== msg.channel && msg.channel;
                     const channelLabel = channelConfig[msg.channel || '']?.label || msg.channel;
                     const avatarNode = isAiMessage ? (
