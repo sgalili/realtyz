@@ -269,5 +269,21 @@ export async function processVerifiedRitaPostCall(admin: RitaAdmin, payload: Rec
       return {...record(result),received:true,followup_pending:true};
     }
   }
+  if (callRole !== 'broker_invite' && context.workspace_owner_id && context.lead_phone && conversationId && (duration > 0 || (Array.isArray(transcript) && transcript.length > 0))) {
+    try {
+      const { orderedRitaSend } = await import('../../supabase/functions/_shared/ritaOpeningFlow');
+      const { officialOutreachSend } = await import('./brokerOutreach.server');
+      const { ritaPostCallMessage } = await import('./brokerOutreachPolicy');
+      const phone = context.lead_phone.replace(/\D/g, '');
+      const variants = [phone, `0${phone.slice(3)}`];
+      const { data: person } = await admin.from('profiles').select('gender').in('phone', variants).limit(1).maybeSingle();
+      const lead = !person?.gender && context.lead_id ? (await admin.from('leads').select('gender').eq('id', context.lead_id).maybeSingle()).data : null;
+      const owner = context.workspace_owner_id;
+      const message = ritaPostCallMessage(person?.gender ?? lead?.gender, bullets.join('\n'));
+      await orderedRitaSend(admin, { flow: `rita-post-call:${conversationId}`, step: 'text', phone, owner, payload: { phone_number: phone, message } }, payload => officialOutreachSend(admin, owner, payload));
+    } catch (error) {
+      console.error('[rita-post-call] summary WhatsApp failed', { conversation_id: conversationId, reason: String((error as { message?: unknown })?.message ?? error) });
+    }
+  }
   return result;
 }

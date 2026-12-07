@@ -100,3 +100,14 @@ describe('signed-in broker fallback reply',()=>{
     expect(brokerSignedInAck(null)).toContain('אתה צריך');
   });
 });
+
+import { ritaPostCallMessage } from './brokerOutreachPolicy';
+describe('ritaPostCallMessage', () => {
+  it('includes summary, warm word and sidebar reminder by gender', () => {
+    const f = ritaPostCallMessage('female', 'דיברנו על דירה ברמת גן');
+    expect(f).toContain('• דיברנו על דירה ברמת גן');
+    expect(f).toContain('את עושה עבודה נהדרת');
+    expect(f).toContain('זכרי');
+    expect(ritaPostCallMessage(null, '')).toContain('זכור, אני תמיד כאן בשבילך בתפריט הצד');
+  });
+});

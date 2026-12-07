@@ -16,7 +16,8 @@ const voicePriority = (name: string) => /^קרין$|^karin$/i.test(name.trim()) 
 const SAMPLE_TEXT = 'שלום, כאן ריטה מ-TORAFF. אשמח לספר לכם בקצרה על נכס שמתאים לכם.';
 
 /** Compact preparation only: no agent, webhook or campaign dispatch configuration. */
-export function CompactIvrStrip() {
+export function CompactIvrStrip({ onAudio }: { onAudio?: (file: File) => void } = {}) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const workspace = useActiveWorkspaceOwnerId();
   const readAccountVoices = useServerFn(listElevenLabsAccountVoices);
   const [voice, setVoice] = useState<string>('');
@@ -105,6 +106,8 @@ export function CompactIvrStrip() {
         recordedUrlRef.current = URL.createObjectURL(blob);
         stream.getTracks().forEach(track => track.stop());
         setRecordedReady(true);
+        setPreviewUrl(recordedUrlRef.current);
+        onAudio?.(new File([blob], `recording-${Date.now()}.webm`, { type: blob.type }));
         toast.success('ההקלטה מוכנה');
       };
       recorderRef.current = recorder;
@@ -131,10 +134,11 @@ export function CompactIvrStrip() {
           {!customClone && <SelectItem value="__add_voice"><span className="inline-flex items-center gap-1"><Plus className="h-4 w-4" />שיבוט קול אישי</span></SelectItem>}
         </SelectContent>
       </Select>
-      <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { setUploadName(file.name); toast.success('קובץ האודיו מוכן'); } event.target.value = ''; }} />
+      <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { setUploadName(file.name); setPreviewUrl(URL.createObjectURL(file)); onAudio?.(file); toast.success('קובץ האודיו מוכן'); } event.target.value = ''; }} />
       <Button type="button" variant="outline" size="icon" className="wa-rita-action h-10 w-10 shrink-0" data-active={!!uploadName} aria-pressed={!!uploadName} aria-label="העלאת קובץ אודיו" title={uploadName || 'העלאת קובץ אודיו'} onClick={() => fileRef.current?.click()}><Upload className="h-5 w-5" /></Button>
       <Button type="button" variant="outline" size="icon" className="wa-rita-action h-10 w-10 shrink-0" data-active={recording || recordedReady} aria-pressed={recording} aria-label={recording ? 'עצירת הקלטה' : 'הקלטת אודיו'} title={recording ? `מקליט ${seconds} שניות` : 'הקלטת אודיו'} onClick={() => void toggleRecording()}>{recording ? <Square className="h-4 w-4" /> : <Mic className="h-5 w-5" />}</Button>
     </div>
+    {previewUrl && <audio controls src={previewUrl} className="h-10 w-full" aria-label="האזנה להקלטה לפני שליחה" />}
     {accountVoices.isError && <p className="text-xs text-muted-foreground">ספריית החשבון אינה זמינה כרגע; הקולות השמורים עדיין ניתנים לבחירה.</p>}
     <AddVoiceDialog open={addVoiceOpen} onClose={() => setAddVoiceOpen(false)} onAdded={row => { setVoice(row.voice_id); setAddVoiceOpen(false); void savedVoices.refetch(); }} />
   </>;

@@ -109,6 +109,13 @@ export function brokerPostCallSummary(gender: unknown, summary: string, loginLin
   return stripHebrewNiqqud(`שמחתי לשוחח איתך!\n\nסיכום שיחת ההדגמה:\n${points.length ? points.join('\n') : 'שיחת ההדגמה שלך עם ריטה הסתיימה.'}\n\nהצעד הבא:\n${next}\n${loginLink}`);
 }
 
+/** Mandatory WhatsApp after every completed Rita phone call: brief summary, warm word and sidebar reminder. */
+export function ritaPostCallMessage(gender: unknown, summary: string): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  const points = summary.split(/\n+/).map(line => line.trim()).filter(Boolean).slice(0, 3).map(line => `• ${line.slice(0, 260)}`);
+  return stripHebrewNiqqud(`תודה על השיחה!\n\nסיכום קצר:\n${points.length ? points.join('\n') : 'השיחה שלנו הסתיימה.'}\n\n${female ? 'היה לי כיף לדבר איתך, את עושה עבודה נהדרת.' : 'היה לי כיף לדבר איתך, אתה עושה עבודה נהדרת.'}\n${female ? 'זכרי' : 'זכור'}, אני תמיד כאן בשבילך בתפריט הצד של האפליקציה.`);
+}
+
 /** Signed-in broker sent something Rita could not classify: always answer with next steps. */
 export function brokerSignedInAck(gender: unknown): string {
   const female = normalizeRitaGender(gender) === 'female';

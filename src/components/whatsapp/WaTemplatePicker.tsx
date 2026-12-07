@@ -4,7 +4,9 @@ import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Paperclip, X } from 'lucide-react';
+import { Loader2, Mic, Paperclip, X } from 'lucide-react';
+import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
+import { openRitaAction } from '@/lib/whatsappRitaActionEvents';
 import { Button } from '@/components/ui/button';
 import { ActiveConversationRecipients } from './ActiveConversationRecipients';
 import { dedupeTemplates, rebrandTemplateText, templatesForAudience, waTemplateLabel, type WaTemplateAudience } from '@/lib/waTemplateCatalog';
@@ -25,7 +27,7 @@ import { toast } from 'sonner';
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
 type OfficialDraft = { id: string; name: string; body: string; template: WaTemplateSelection | null };
 type HistoryRow = { id: string; name: string; body: string; status: string };
-type RootMode = '' | 'property' | 'templates' | 'active' | 'drafts' | 'sent';
+type RootMode = '' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat';
 
 type Props = {
   value: WaTemplateSelection | null;
@@ -108,6 +110,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     if (params.some((param, index) => param !== value.body_params[index])) onChange({ ...value, body_params: params });
   }, [property, selected, selectedKeys, value, onChange]);
 
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const propertyCount = useQuery({
     queryKey: ['wa-campaign-property-count', ownerId],
     enabled: campaignOnly && !!ownerId,
@@ -175,6 +178,9 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     <Select dir="rtl" value={rootMode || undefined} onValueChange={v => {
       const mode = v as RootMode;
       setRootMode(mode);
+      if (mode === 'precall') { chooseMode('active'); const body = 'שלום, כאן ריטה מ-TORAFF. אפשר להתקשר אליך לשיחה קצרה בטלפון? אפשר להשיב "כן" או "לא".'; onActiveBodyChange?.(body); onBodyChange?.(body); openRitaAction('call'); return; }
+      if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
+      if (mode === 'rita_chat') { chooseMode('template'); openRitaAction('chat'); return; }
       if (mode === 'property') chooseMode('property');
       else if (mode === 'active') chooseMode('active');
       else chooseMode('template');
@@ -184,6 +190,9 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         <SelectItem value="property">קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</SelectItem>
         <SelectItem value="templates">תבנית להודעה ראשונית</SelectItem>
         <SelectItem value="active">הודעה לנמענים בשיחה פעילה</SelectItem>
+        <SelectItem value="precall">שיחת טלפון עם ריטה (בקשת הסכמה בוואטסאפ)</SelectItem>
+        <SelectItem value="recorded">הודעה מוקלטת</SelectItem>
+        <SelectItem value="rita_chat">שיחת וואטסאפ עם ריטה</SelectItem>
         <SelectItem value="drafts">טיוטות{withCount(drafts.length)}</SelectItem>
         <SelectItem value="sent">הודעות שנשלחו{withCount(sent.length)}</SelectItem>
       </SelectContent>
@@ -231,9 +240,11 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       <div className="flex items-center gap-2">
         <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
         <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="צירוף קבצים מכל סוג" title="צירוף קבצים מכל סוג" onClick={() => activeFilesRef.current?.click()}><Paperclip className="h-5 w-5" /></Button>
+        <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="צירוף הודעה קולית" title="צירוף הודעה קולית" aria-pressed={voiceOpen} onClick={() => setVoiceOpen(open => !open)}><Mic className="h-5 w-5" /></Button>
         <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.length ? activeFiles.map(file => file.name).join(', ') : 'קבצים מכל סוג'}</span>
         {activeFiles.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="הסרת הקבצים" onClick={() => setActiveFiles([])}><X className="h-4 w-4" /></Button>}
       </div>
+      {voiceOpen && <CompactIvrStrip onAudio={file => { setActiveFiles(rows => [...rows, file].slice(0, 10)); }} />}
       <p className="text-xs text-muted-foreground">{account === 'official' ? 'בחשבון הרשמי ההודעה תישלח רק לנמען עם חלון שיחה פעיל של 24 שעות; ללא חלון פעיל נדרשת תבנית מאושרת.' : 'ההודעה תישלח מהחיבור האישי שאומת, במסגרת המכסות והמרווחים השמורים.'}</p>
     </div>}
 
