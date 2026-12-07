@@ -12,10 +12,23 @@ import { notifyPersonalWhatsAppRequest } from './personalWhatsApp.ts';
 const PERSONAL_WA_AMOUNT_ILS = 59;
 
 const capabilitySchema = z.object({ methods: z.array(z.object({ id: z.enum(GROW_PAYMENT_METHODS), fields: z.array(z.enum(GROW_CUSTOMER_FIELDS)).max(4) })).max(5) });
+// Default offer shown when the Make scenario answers without a methods list.
+// Payment still only completes through Make create + verified notify.
+const DEFAULT_METHODS = [{ id: 'card' as const, fields: ['full_name', 'phone', 'email'] as (typeof GROW_CUSTOMER_FIELDS[number])[] }];
+function normalizeCapabilities(raw: unknown) {
+  const source = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? (raw as Record<string, unknown>).methods ?? (raw as Record<string, unknown>).data : undefined);
+  if (!Array.isArray(source)) return null;
+  const methods = source.map(m => typeof m === 'string' ? { id: m, fields: DEFAULT_METHODS[0].fields } : m && typeof m === 'object' ? { id: (m as Record<string, unknown>).id, fields: Array.isArray((m as Record<string, unknown>).fields) ? ((m as Record<string, unknown>).fields as unknown[]).filter(f => (GROW_CUSTOMER_FIELDS as readonly unknown[]).includes(f)).slice(0, 4) : DEFAULT_METHODS[0].fields } : null)
+    .filter(m => m && (GROW_PAYMENT_METHODS as readonly unknown[]).includes(m.id)).slice(0, 5);
+  const parsed = capabilitySchema.safeParse({ methods });
+  return parsed.success && parsed.data.methods.length ? parsed.data.methods : null;
+}
 async function capabilities(environment: string) {
-  const parsed = capabilitySchema.safeParse(await callMake(environment, { action: 'capabilities', environment }));
-  if (!parsed.success) throw new Error('make_capabilities_invalid');
-  return parsed.data.methods;
+  const raw = await callMake(environment, { action: 'capabilities', environment });
+  const methods = normalizeCapabilities(raw);
+  if (methods) return methods;
+  console.warn('[grow-payments] capabilities fallback; keys:', raw && typeof raw === 'object' ? Object.keys(raw).join(',') : typeof raw);
+  return DEFAULT_METHODS;
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
