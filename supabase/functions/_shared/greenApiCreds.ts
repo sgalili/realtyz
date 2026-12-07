@@ -58,14 +58,15 @@ export async function resolveGreenCreds(
   try {
     const { data } = await admin
       .from("api_configs")
-      .select("api_key, user_id, is_active")
+      .select("api_key, is_active")
       .eq("service_name", "Green API")
+      .eq("is_active", true)
       .order("updated_at", { ascending: false })
       .limit(1);
     const row = (data ?? [])[0] as any;
     const pair = splitPair(row?.api_key);
     if (pair) {
-      return { ...pair, owner_id: row?.user_id ?? null, source: "api_configs" };
+      return { ...pair, owner_id: null, source: "api_configs" };
     }
   } catch { /* silent */ }
 
@@ -73,7 +74,7 @@ export async function resolveGreenCreds(
   try {
     const { data } = await admin
       .from("social_connections")
-      .select("credentials, user_id")
+      .select("credentials, workspace_owner_id")
       .eq("platform", "whatsapp_green")
       .order("updated_at", { ascending: false })
       .limit(1);
@@ -83,7 +84,7 @@ export async function resolveGreenCreds(
     const instance_id = clean(manual.instance_id ?? creds.instance_id ?? creds.instanceId);
     const token = clean(manual.api_token ?? manual.token ?? creds.api_token ?? creds.token);
     if (instance_id && token) {
-      return { instance_id, token, owner_id: row?.user_id ?? null, source: "social_connections" };
+      return { instance_id, token, owner_id: row?.workspace_owner_id ?? null, source: "social_connections" };
     }
   } catch { /* silent */ }
 
@@ -112,11 +113,10 @@ export async function ownerForInstance(admin: any, instanceId: string): Promise<
   try {
     const { data } = await admin
       .from("api_configs")
-      .select("user_id, api_key")
+      .select("api_key")
       .eq("service_name", "Green API")
       .limit(20);
-    const match = ((data ?? []) as any[]).find((r) => clean(r.api_key).startsWith(`${id}:`));
-    if (match?.user_id) return String(match.user_id);
+    void data; // api_configs has no owner column; it cannot map an instance to a workspace.
   } catch { /* silent */ }
   return null;
 }

@@ -5,7 +5,6 @@ import { leadWhatsAppNumber } from '../_shared/leadWhatsApp.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
-import { scannerCredentials } from '../_shared/brokerScannerRuntime.ts';
 import { z } from 'npm:zod@3';
 import {
   fetchGreenAvatarDetailed,
@@ -56,15 +55,15 @@ const unsupported = (reason: string, results: WaAvatarDiagnostic[] = []) =>
 /** Return a precise connection state without exposing instance IDs or tokens. */
 async function authorizedCreds(admin: any, ownerId: string): Promise<{ creds: GreenCreds | null; reason: 'credentials_missing' | 'unauthorized' }> {
   let found = false;
-  // The platform scanner line is a read-only fallback here: avatars are only looked up, never sent from it.
-  const scanner = scannerCredentials();
-  const candidates = [await resolveGreenCreds(admin, ownerId), await resolveGreenCreds(admin, null), scanner ? { instance_id: scanner.instance, token: scanner.token, owner_id: null, source: 'env' } as GreenCreds : null];
+  // Scanner credentials stay separate and are never used for avatar lookups.
+  const candidates = [await resolveGreenCreds(admin, ownerId), await resolveGreenCreds(admin, null)];
   for (const creds of candidates) {
     if (!creds) continue;
     found = true;
     try {
       const res = await fetch(`https://api.green-api.com/waInstance${creds.instance_id}/getStateInstance/${creds.token}`, { signal: AbortSignal.timeout(8000) });
       const data: any = await res.json().catch(() => ({}));
+      if (!res.ok || data?.stateInstance !== 'authorized') console.warn('[fetch-wa-avatars] getStateInstance', { source: creds.source, http: res.status, state: data?.stateInstance ?? null });
       if (res.ok && data?.stateInstance === 'authorized') return { creds, reason: 'unauthorized' };
     } catch { /* try the platform fallback */ }
   }
