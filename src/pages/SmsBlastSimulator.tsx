@@ -1,3 +1,4 @@
+import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
 import { campaignNameFromContent, emptyWhatsAppActions } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppRitaActions } from '@/components/campaigns/WhatsAppRitaActions';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
@@ -498,6 +499,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [tagOptions, setTagOptions] = useState<string[]>([]);
   const [loyaltyOptions, setLoyaltyOptions] = useState<string[]>([]);
   const [recipientSource, setRecipientSource] = useState<string | null>(null);
+  const [waAudienceTargets, setWaAudienceTargets] = useState<Array<{ id: string | null; full_name: string | null; phone_number: string | null; city: string | null; email: string | null }>>([]);
   const [selectedChannels, setSelectedChannels] = useState<ChannelId[]>(dedicatedChannel ? [dedicatedChannel] : []);
   // WhatsApp flow: recipients appear only once the content (approved template or written message) is defined.
   const waContentReady = !!waTemplate || (!!waActiveConversation && !!messageBody.trim());
@@ -698,7 +700,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   }, [isDemoMode]);
 
   useEffect(() => {
-    if (!voterPickerOpen) return;
+    if (!voterPickerOpen || dedicatedChannel === 'whatsapp') return;
     let cancelled = false;
     setFilterLoading(true);
     (async () => {
@@ -726,7 +728,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       }
     })();
     return () => { cancelled = true; };
-  }, [voterPickerOpen, filterCity, filterTag, filterStatus, filterLoyalty, isDemoMode]);
+  }, [voterPickerOpen, filterCity, filterTag, filterStatus, filterLoyalty, isDemoMode, dedicatedChannel]);
 
   const applyVoterFilters = useCallback(() => {
     const clamped = Math.min(filterCount, 10_000_000);
@@ -965,7 +967,9 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
 
       // 3) Pull real recipients from leads table
       let voters: Array<{ id: string | null; full_name: string | null; phone_number: string | null; city: string | null; email: string | null }>;
-      if (recipientSource === 'paste') {
+      if (dedicatedChannel === 'whatsapp' && recipientSource === 'picker') {
+        voters = waAudienceTargets;
+      } else if (recipientSource === 'paste') {
         voters = pastedNumbers.map((phone) => ({ id: null, full_name: null, phone_number: phone, city: null, email: null }));
       } else {
         const { data: voterRows, error: voterErr } = await supabase
@@ -1142,7 +1146,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       toast.error('שגיאה בשיגור: ' + (err?.message ?? 'שגיאה לא ידועה'));
       setPhase('compose');
     }
-  }, [blastName, messageBody, waTemplateBody, sendMessageBody, totalRecipients, selectedChannels, blockDemoAction, dripEnabled, dailyLimit, fireConfetti, estimatedCredits, user, isDemoMode, emailSendRate, preferResend, resendReady, trial.isTrialExpired, waTemplate, connectedChannels.whatsapp, recipientSource, pastedNumbers, dedicatedChannel, emailSenderChosen, connectionsLoaded, aliasLoaded, emailAlias, emailAccountInfo.count, waActions, waActiveConversation]);
+  }, [blastName, messageBody, waTemplateBody, sendMessageBody, totalRecipients, selectedChannels, blockDemoAction, dripEnabled, dailyLimit, fireConfetti, estimatedCredits, user, isDemoMode, emailSendRate, preferResend, resendReady, trial.isTrialExpired, waTemplate, connectedChannels.whatsapp, recipientSource, pastedNumbers, dedicatedChannel, emailSenderChosen, connectionsLoaded, aliasLoaded, emailAlias, emailAccountInfo.count, waActions, waActiveConversation, waAudienceTargets]);
 
 
   useEffect(() => () => cancelAnimationFrame(animRef.current), []);
@@ -1925,6 +1929,10 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
             <DialogTitle>בחירת לידים מהמערכת</DialogTitle>
             <DialogDescription>סננו לפי עיר, תגית עניין, סטטוס ונאמנות. ברירת המחדל היא כלל הלידים.</DialogDescription>
           </DialogHeader>
+          {dedicatedChannel === 'whatsapp' ? <WaAudiencePanel key={workspaceId} onApply={targets => {
+            setWaAudienceTargets(targets.map(target => ({ id: target.leadId, full_name: target.name, phone_number: target.id.replace('@c.us', ''), city: target.city, email: null })));
+            setTotalRecipients(targets.length); setRecipientSource('picker'); setListFileName(null); setVoterPickerOpen(false);
+          }} /> : <>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">עיר</Label>
@@ -1978,6 +1986,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
             
             <Button onClick={applyVoterFilters} disabled={filterCount < 1 || filterLoading}>מכירה ({filterCount.toLocaleString('he-IL')})</Button>
           </DialogFooter>
+          </>}
         </DialogContent>
       </Dialog>
 

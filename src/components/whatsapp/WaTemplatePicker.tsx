@@ -13,7 +13,7 @@ import { ActiveConversationRecipients } from './ActiveConversationRecipients';
 import { personalizationTagsFor, dedupeTemplates, rebrandTemplateText, templatesForAudience, waTemplateLabel, type WaTemplateAudience } from '@/lib/waTemplateCatalog';
 import { useMetaWaTemplates, renderTemplateBody, templateVariableKeys, type MetaWaTemplate } from '@/hooks/useMetaWaTemplates';
 import { templateParamDefault, propertyTemplateParam } from '@/lib/waTemplatePersonalization';
-import type { CampaignMessageProperty } from '@/lib/campaignMessageProperty';
+import { campaignPropertyPromo, type CampaignMessageProperty } from '@/lib/campaignMessageProperty';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { BrokerTemplateCreator } from './BrokerTemplateCreator';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -137,8 +137,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
 
   const pickInventoryProperty = useCallback((picked: CampaignMessageProperty | null) => {
     onPropertyChange?.(picked);
-    const details = picked ? [picked.property_title, picked.address, picked.city].filter(Boolean).join(', ') : '';
-    const body = picked ? `שלום {שם}, רציתי לספר לך על נכס מהמאגר שלי: ${details}. אשמח לתת פרטים נוספים ולתאם ביקור בנכס. מתי נוח לך?` : '';
+    const body = picked ? campaignPropertyPromo(picked) : '';
     onActiveBodyChange?.(body); onBodyChange?.(body);
     onActiveConversationChange?.(!!picked);
   }, [onPropertyChange, onActiveBodyChange, onBodyChange, onActiveConversationChange]);
@@ -189,14 +188,14 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       <SelectTrigger aria-label="מה שולחים?" className="border-border bg-background font-bold"><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
       <SelectContent dir="rtl">{(templates ?? []).map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{waTemplateLabel(t.name)}</SelectItem>)}</SelectContent>
     </Select>
-    {selected && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 text-sm text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
+    {selected && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
   </div>;
 
   return <div className="space-y-3">
     <Select dir="rtl" value={rootMode || undefined} onValueChange={v => {
       const mode = v as RootMode;
-      setRootMode(mode); setShowValidation(false);
+      setRootMode(mode); setShowValidation(false); setCreatorOpen(false);
       setDraftComposer(false);
       setVoiceOpen(false); setActiveAvailable(false); openRitaAction('close');
       if (mode === 'precall') { chooseMode('active'); const body = 'שלום, כאן ריטה מ-TORAFF. אפשר להתקשר אליך לשיחה קצרה בטלפון? אפשר להשיב "כן" או "לא".'; onActiveBodyChange?.(body); onBodyChange?.(body); openRitaAction('call'); return; }
@@ -219,7 +218,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     </Select>
 
     {rootMode === 'templates' && <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {
-      if (v === '__create') { setCreatorOpen(true); return; }
+      if (v === '__create') { chooseMode('template'); setCreatorOpen(true); return; }
+      setCreatorOpen(false);
       const [name, language] = v.split('|');
       if (!name || !language) return;
       const t = templates?.find(x => x.name === name && x.language === language);
@@ -259,10 +259,10 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       {canShowWaContentEditor(rootMode, activeAvailable, !!property) && <>
       <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
       <div className="relative">
-        <Textarea ref={messageRef} dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתוב כאן את ההודעה שלך" aria-label="תוכן ההודעה" className="pb-12 text-[16px]" maxLength={account === 'personal' ? 4000 : 1000} />
+        <Textarea ref={messageRef} dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתוב כאן את ההודעה שלך" aria-label="תוכן ההודעה" className="pb-12 wa-message-content" maxLength={account === 'personal' ? 4000 : 1000} />
         <div className="absolute bottom-2 right-2 flex items-center gap-1">
           <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => { activeFilesRef.current?.removeAttribute('accept'); activeFilesRef.current?.click(); }}><Paperclip className="h-5 w-5" /></Button>
-          <Select value="" onValueChange={tag => { const start = messageRef.current?.selectionStart ?? activeBody.length; const end = messageRef.current?.selectionEnd ?? start; const body = activeBody.slice(0, start) + tag + activeBody.slice(end); onActiveBodyChange?.(body); onBodyChange?.(body); }}><SelectTrigger className="h-8 w-8 border-0 bg-transparent p-0 shadow-none [&>svg:last-child]:hidden" aria-label="תגיות חכמות"><Tags className="h-5 w-5" /></SelectTrigger><SelectContent dir="rtl">{personalizationTagsFor('broker').map(tag => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}</SelectContent></Select>
+          <Select value="" onValueChange={tag => { const start = messageRef.current?.selectionStart ?? activeBody.length; const end = messageRef.current?.selectionEnd ?? start; const body = activeBody.slice(0, start) + tag + activeBody.slice(end); onActiveBodyChange?.(body); onBodyChange?.(body); }}><SelectTrigger className="wa-tags-trigger h-8 w-8 border-0 bg-transparent p-0 shadow-none [&>svg:last-child]:hidden" aria-label="תגיות חכמות"><Tags className="h-5 w-5" /></SelectTrigger><SelectContent dir="rtl">{personalizationTagsFor('broker').map(tag => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}</SelectContent></Select>
           <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף הודעה קולית" title="צירוף הודעה קולית" aria-pressed={voiceOpen} onClick={() => { if (contentMode === 'property') { activeFilesRef.current?.setAttribute('accept', 'audio/*'); activeFilesRef.current?.click(); } else setVoiceOpen(open => !open); }}><Mic className="h-5 w-5" /></Button>
         </div>
       </div>
@@ -291,12 +291,12 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       <p className="text-xs text-muted-foreground">{account === 'official' ? 'הודעה חופשית בחשבון הרשמי מוגבלת לחלון שיחה פעיל של 24 שעות.' : 'ההודעה תישלח מהחיבור האישי שאומת, במסגרת המכסות והמרווחים השמורים.'}</p>
     </div>}
 
-    {selected && contentMode !== 'active' && selectedKeys.length > 0 && <div className="space-y-2">{selectedKeys.map((key, i) => templateParamDefault(key) ? null : <div key={key} className="space-y-1"><Input className="bg-background border-border" value={value?.body_params[i] ?? ''} onChange={e => { const params = [...(value?.body_params ?? [])]; params[i] = e.target.value; onChange({ name: selected.name, language: selected.language, body_params: params }); }} aria-label={`פרט להשלמה: ${key}`} placeholder={`פרט להשלמה: ${key}`} /></div>)}</div>}
-    {selected && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 text-sm text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
+    {selected && contentMode !== 'active' && selectedKeys.length > 0 && <div className="space-y-2">{selectedKeys.map((key, i) => templateParamDefault(key) ? null : <div key={key} className="space-y-1"><Input className="wa-message-content bg-background border-border" value={value?.body_params[i] ?? ''} onChange={e => { const params = [...(value?.body_params ?? [])]; params[i] = e.target.value; onChange({ name: selected.name, language: selected.language, body_params: params }); }} aria-label={`פרט להשלמה: ${key}`} placeholder={`פרט להשלמה: ${key}`} /></div>)}</div>}
+    {selected && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
     {(officialHistory.isError || personalHistory.isError) && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון את כל ההיסטוריה כרגע</p>}
-    {campaignOnly && <Dialog open={creatorOpen} onOpenChange={setCreatorOpen}><DialogContent dir="rtl" className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>תבנית חדשה לאישור Meta</DialogTitle></DialogHeader><BrokerTemplateCreator initiallyOpen /></DialogContent></Dialog>}
-    <Dialog open={!!opened} onOpenChange={open => { if (!open) setOpened(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה אצל הספק; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap text-sm">{opened?.body}</p></DialogContent></Dialog>
+    {campaignOnly && creatorOpen && <section aria-label="תבנית חדשה לאישור Meta" className="space-y-3"><BrokerTemplateCreator initiallyOpen /></section>}
+    <Dialog open={!!opened} onOpenChange={open => { if (!open) setOpened(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה אצל הספק; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p></DialogContent></Dialog>
   </div>;
 };
 

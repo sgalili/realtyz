@@ -511,6 +511,12 @@ button.publication-limit-link:focus-visible {
   }
 }
 
+/* One message size: the original 14px template preview plus 3px. */
+.wa-message-content { font-size: 17px !important; line-height: 1.6; }
+.wa-tags-trigger { color: hsl(var(--foreground)) !important; }
+.wa-connection-hourglass { animation: wa-hourglass-turn 20s ease-in-out infinite; }
+@keyframes wa-hourglass-turn { 0%, 47% { transform: rotate(0deg); } 50%, 97% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wa-connection-hourglass { animation: none; } }
 .whatsapp-campaign-glass { --primary: var(--inquiry-silver-bottom); --primary-foreground: var(--foreground); --ring: var(--border); }
 .whatsapp-campaign-glass button:not([role="switch"]), .whatsapp-campaign-glass [role="tab"] { background: var(--inquiry-silver-gradient); color: hsl(var(--foreground)); border-color: hsl(var(--border)); }
 .whatsapp-campaign-glass [role="tab"][data-state="active"], .whatsapp-campaign-glass button[data-active="true"] { background: var(--inquiry-silver-active-gradient); font-weight: 700; }

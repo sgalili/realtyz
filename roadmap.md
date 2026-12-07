@@ -1,3 +1,7 @@
+## WhatsApp campaign flow December 7
+- [x] Animate pending hourglass, reveal tailored inventory content, show full counted audiences, unify message size, embed Meta creation, and neutralize tags.
+- [x] Focused audience/property/editor tests and signed-in desktop/mobile checks verified immediate editable property content, 17px message size, full audience counts and inline Meta creation; no sending or template submission.
+
 # Facebook group title and batch-save repair
 - [x] Extract real group headings without English/Hebrew activity labels; dedupe physical groups per workspace and preserve successful per-group saves for retry. Backend deployed; 49 focused tests passed.
 - [ ] Redeploy external cloud-runner with groupScan.js/index.js (`group_scan_version: 4`, `clean_group_titles: true`), then manually refresh groups to verify live Facebook titles and recover the remaining 18 groups; no automatic rescan.

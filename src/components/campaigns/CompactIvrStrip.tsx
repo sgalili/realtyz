@@ -250,8 +250,8 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
     </Select>
 
     {!hideScript && mode === 'voice' && voice && <div className="relative">
-      <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הקלד כאן טקסט לדיבור בקול של ${voiceName}… למשל: שלום, מצאתי נכס שיכול להתאים לך. מתי נוח לך להגיע לביקור?`} maxLength={1000} className="pb-12 text-[16px]" aria-label="טקסט להקלטה" />
-      <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="absolute bottom-2 right-2 h-8 w-8" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></Button></PopoverTrigger>
+      <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הקלד כאן טקסט לדיבור בקול של ${voiceName}… למשל: שלום, מצאתי נכס שיכול להתאים לך. מתי נוח לך להגיע לביקור?`} maxLength={1000} className="pb-12 wa-message-content" aria-label="טקסט להקלטה" />
+      <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="wa-tags-trigger absolute bottom-2 right-2 h-8 w-8" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></Button></PopoverTrigger>
         <PopoverContent dir="rtl" align="start" className="w-48 p-1">{personalizationTagsFor('broker').map(tag => <button key={tag} type="button" className="block w-full rounded-sm px-2 py-1.5 text-right text-sm hover:bg-muted" onClick={() => insertTag(tag)}>{tag}</button>)}</PopoverContent></Popover>
       <Button type="button" size="sm" className="absolute bottom-2 left-2 h-8 gap-1" disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}יצירת הקלטה</Button>
     </div>}
