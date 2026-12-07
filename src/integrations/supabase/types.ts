@@ -6422,6 +6422,8 @@ export type Database = {
           enabled: boolean
           environment: string
           id: boolean
+          make_webhook_url_live: string | null
+          make_webhook_url_sandbox: string | null
           sending_mode: string
           subscription_title: string
           updated_at: string
@@ -6436,6 +6438,8 @@ export type Database = {
           enabled?: boolean
           environment?: string
           id?: boolean
+          make_webhook_url_live?: string | null
+          make_webhook_url_sandbox?: string | null
           sending_mode?: string
           subscription_title?: string
           updated_at?: string
@@ -6449,6 +6453,8 @@ export type Database = {
           enabled?: boolean
           environment?: string
           id?: boolean
+          make_webhook_url_live?: string | null
+          make_webhook_url_sandbox?: string | null
           sending_mode?: string
           subscription_title?: string
           updated_at?: string

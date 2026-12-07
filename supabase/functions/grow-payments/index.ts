@@ -4,9 +4,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { adminClient, isSuperAdmin, requireCaller, safeEqual } from '../_shared/authz.ts';
 import { GROW_CUSTOMER_FIELDS, GROW_PAYMENT_METHODS, GROW_SUBSCRIPTION_AMOUNT_ILS, growConfigurationReady, isMakeWebhookUrl, validGrowPaymentUrl } from '../_shared/growPayment.ts';
 import { deliverPaymentSms } from './paymentSms.ts';
-import { callGrowMake } from '../_shared/growMake.ts';
+import { callGrowMake, growMakeReady, growMakeTarget } from '../_shared/growMake.ts';
 import { canSaveGrowCard } from '../_shared/growLeadBilling.ts';
-import { validWalletPackage } from '../_shared/walletPackage.ts';
+import { validWalletPackage, walletPackage } from '../_shared/walletPackage.ts';
 import { developerPlanQuote } from '../_shared/developerSubscription.ts';
 import { notifyPersonalWhatsAppRequest } from './personalWhatsApp.ts';
 const PERSONAL_WA_AMOUNT_ILS = 59;
@@ -35,6 +35,11 @@ const schema = z.discriminatedUnion('action', [
 // This is a Make scenario contract, not a raw Grow API payload. The scenario
 // handles Grow connection/OTP, creation, status retrieval and acknowledgment.
 const callMake = callGrowMake;
+async function creditRate(admin: ReturnType<typeof adminClient>) {
+  const { data } = await admin.from('credit_conversion_settings').select('*').limit(1).maybeSingle();
+  const r = Number((data as Record<string, unknown> | null)?.credits_per_ils ?? 4);
+  return Number.isFinite(r) && r > 0 ? r : 4;
+}
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -86,26 +91,26 @@ Deno.serve(async req => {
     const { data: settings, error: settingsError } = await admin.from('grow_payment_settings').select('*').eq('id', true).maybeSingle();
     if (settingsError) return json({ error: 'settings_unavailable' }, 503);
     const environment = settings?.environment ?? 'sandbox';
-    const prefix = environment === 'live' ? 'GROW_MAKE_LIVE' : 'GROW_MAKE_SANDBOX';
+    const makeReady = await growMakeReady(environment);
     if (body.action === 'topup_offer') {
-      const ready = settings?.enabled === true && environment === 'live' && Deno.env.get(`${prefix}_URL`) && Deno.env.get(`${prefix}_API_KEY`) && Deno.env.get('GROW_MAKE_NOTIFY_SECRET');
-      return json({ available: Boolean(ready), methods: ready ? await capabilities(environment) : [] });
+      const ready = settings?.enabled === true && makeReady;
+      return json({ available: Boolean(ready), environment, methods: ready ? await capabilities(environment) : [] });
     }
     if (body.action === 'offer') {
-      const ready = settings && growConfigurationReady(settings) && Deno.env.get(`${prefix}_URL`) && Deno.env.get(`${prefix}_API_KEY`) && Deno.env.get('GROW_MAKE_NOTIFY_SECRET');
+      const ready = settings && growConfigurationReady(settings) && makeReady;
       return json({ offer: ready ? { title: settings.subscription_title, benefits: settings.benefits, duration_days: settings.duration_days, amount_ils: GROW_SUBSCRIPTION_AMOUNT_ILS, environment, methods: await capabilities(environment) } : null });
     }
     if (body.action === 'developer_offer') {
-      const ready = settings?.enabled === true && Deno.env.get(`${prefix}_URL`) && Deno.env.get(`${prefix}_API_KEY`) && Deno.env.get('GROW_MAKE_NOTIFY_SECRET');
+      const ready = settings?.enabled === true && makeReady;
       const plan = developerPlanQuote();
       return json({ offer: { plan_code: plan.planCode, title: plan.title, benefits: plan.benefits, duration_days: plan.durationDays, base_amount_ils: plan.baseAmountIls, regular_amount_ils: plan.regularAmountIls, vat_rate: plan.vatRate, vat_amount_ils: plan.vatAmountIls, amount_ils: plan.totalAmountIls, environment, methods: ready ? await capabilities(environment) : [] } });
     }
     if (body.action === 'personal_wa_offer') {
-      const ready = settings?.enabled === true && environment === 'live' && Deno.env.get(`${prefix}_URL`) && Deno.env.get(`${prefix}_API_KEY`) && Deno.env.get('GROW_MAKE_NOTIFY_SECRET');
+      const ready = settings?.enabled === true && environment === 'live' && makeReady;
       return json({ available: Boolean(ready), amount_ils: PERSONAL_WA_AMOUNT_ILS, methods: ready ? (await capabilities(environment)).filter(m => m.id === 'card') : [] });
     }
     if (body.action === 'personal_wa_create') {
-      const ready = settings?.enabled === true && environment === 'live' && Deno.env.get(`${prefix}_URL`) && Deno.env.get(`${prefix}_API_KEY`) && Deno.env.get('GROW_MAKE_NOTIFY_SECRET');
+      const ready = settings?.enabled === true && environment === 'live' && makeReady;
       if (!ready) return json({ error: 'personal_whatsapp_payment_not_configured' }, 409);
       const method = (await capabilities(environment)).find(m => m.id === 'card');
       if (!method) return json({ error: 'payment_method_unavailable' }, 409);
@@ -132,12 +137,19 @@ Deno.serve(async req => {
       await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: result.payment_url }).eq('id', order.id).eq('status', 'pending');
       return json({ order_id: order.id, payment_url: result.payment_url });
     }
-    if (body.action === 'status') return json({ configured: Boolean(Deno.env.get(`${prefix}_URL`) && Deno.env.get(`${prefix}_API_KEY`) && Deno.env.get('GROW_MAKE_NOTIFY_SECRET')), environment, terms_ready: growConfigurationReady(settings ?? {}) });
+    if (body.action === 'status') return json({ configured: Boolean((await growMakeTarget(environment)).url), notify_ready: Boolean(Deno.env.get('GROW_MAKE_NOTIFY_SECRET')), environment, terms_ready: growConfigurationReady(settings ?? {}) });
     if (body.action === 'test') {
       stage = 'test_connection';
-      const result = await callMake(environment, { action: 'test', environment });
-      if (result?.connected !== true || result?.environment !== environment) return json({ error: 'connection_not_verified' }, 502);
-      return json({ connected: true, environment });
+      const { url } = await growMakeTarget(environment);
+      if (!url) return json({ connected: false, environment, reason: 'make_not_configured' });
+      const started = Date.now();
+      try {
+        const result = await callMake(environment, { action: 'test', environment, sent_at: new Date().toISOString() }, 15000);
+        const ok = result?.connected === true && (result?.environment === undefined || result?.environment === environment);
+        return json({ connected: ok, environment, reason: ok ? null : result?.environment && result.environment !== environment ? 'make_environment_mismatch' : 'make_not_connected', ms: Date.now() - started, response_status: typeof result?.status === 'string' ? String(result.status).slice(0, 80) : null });
+      } catch (e) {
+        return json({ connected: false, environment, reason: e instanceof Error && /^make_/.test(e.message) ? e.message : 'make_network', ms: Date.now() - started });
+      }
     }
     if (body.action === 'quick_charge') {
       // Super Admin one-off charge. Card details are entered only on Grow's hosted checkout.
@@ -148,7 +160,7 @@ Deno.serve(async req => {
       if (!/^05\d{8}$/.test(phone)) return json({ error: 'invalid_customer_field', field: 'phone' }, 400);
       const fullName = String(body.full_name ?? '').trim().slice(0, 120);
       const title = String(body.title ?? '').trim().slice(0, 150) || 'חיוב TORAFF';
-      if (!Deno.env.get(`${prefix}_URL`) || !Deno.env.get(`${prefix}_API_KEY`) || !Deno.env.get('GROW_MAKE_NOTIFY_SECRET')) return json({ error: 'payment_not_configured' }, 409);
+      if (!makeReady) return json({ error: 'payment_not_configured' }, 409);
       stage = 'create_order';
       const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: caller.userId, workspace_owner_id: null, purpose: 'quick_charge', environment, amount_ils: amount, duration_days: 1, title, benefits: '', customer_phone: phone, payment_method: 'card' }).select('id').single();
       if (error || !order) return json({ error: 'order_creation_failed' }, 503);
@@ -162,8 +174,8 @@ Deno.serve(async req => {
     const isTopup = body.action === 'topup_create';
     const isDeveloper = body.action === 'developer_create';
     const plan = developerPlanQuote();
-    const invalidSettings = isTopup ? settings?.enabled !== true || environment !== 'live' : isDeveloper ? settings?.enabled !== true : !growConfigurationReady(settings ?? {});
-    if (!settings || invalidSettings || !Deno.env.get('GROW_MAKE_NOTIFY_SECRET') || (isDeveloper && (!Deno.env.get(`${prefix}_URL`) || !Deno.env.get(`${prefix}_API_KEY`)))) return json({ error: isTopup ? 'wallet_payment_not_configured' : isDeveloper ? 'developer_subscription_not_configured' : 'subscription_not_configured' }, 409);
+    const invalidSettings = isTopup ? settings?.enabled !== true : isDeveloper ? settings?.enabled !== true : !growConfigurationReady(settings ?? {});
+    if (!settings || invalidSettings || !Deno.env.get('GROW_MAKE_NOTIFY_SECRET') || !makeReady) return json({ error: isTopup ? 'wallet_payment_not_configured' : isDeveloper ? 'developer_subscription_not_configured' : 'subscription_not_configured' }, 409);
     const method = (await capabilities(environment)).find(m => m.id === body.payment_method);
     if (!method) return json({ error: 'payment_method_unavailable' }, 409);
     for (const field of method.fields) {
@@ -193,9 +205,12 @@ Deno.serve(async req => {
     try {
       stage = 'create_link';
       const customer = Object.fromEntries(method.fields.map(field => [field, body[field]]));
-      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose, environment, amount_ils: amount, currency: 'ILS', title, ...customer, phone: body.phone, payment_method: body.payment_method, save_card_token: cardMandate, sending_mode: settings.sending_mode, payment_type: 'payments', charge_type: 'regular charge', ...(isDeveloper ? { plan_code: plan.planCode, base_amount_ils: plan.baseAmountIls, vat_amount_ils: plan.vatAmountIls, vat_rate: plan.vatRate, first_month: true } : {}), success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}${isDeveloper ? '/developer-dashboard?checkout=1' : '/wallet'}` });
-      if (typeof result?.payment_url !== 'string' || !validGrowPaymentUrl(result.payment_url)) throw new Error('invalid_payment_url');
-      const { error: saveError } = await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: result.payment_url }).eq('id', order.id).eq('status', 'pending');
+      const pkg = isTopup ? walletPackage(amount, await creditRate(admin)) : null;
+      const result = await callMake(environment, { action: 'create', order_id: order.id, user_id: caller.userId, purpose, environment, amount_ils: amount, amount, currency: 'ILS', title, package_name: isTopup ? `חבילת ${pkg!.credits} קרדיטים` : title, ...(isTopup ? { credits: pkg!.credits, bonus_percent: pkg!.percent } : {}), fullName: body.full_name, email: body.email ?? '', ...customer, phone: body.phone, payment_method: body.payment_method, save_card_token: cardMandate, sending_mode: settings.sending_mode, payment_type: 'payments', charge_type: 'regular charge', ...(isDeveloper ? { plan_code: plan.planCode, base_amount_ils: plan.baseAmountIls, vat_amount_ils: plan.vatAmountIls, vat_rate: plan.vatRate, first_month: true } : {}), success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}${isDeveloper ? '/developer-dashboard?checkout=1' : '/wallet'}` });
+      const paymentUrl = typeof result?.payment_url === 'string' ? result.payment_url : typeof result?.url === 'string' ? result.url : '';
+      if (!validGrowPaymentUrl(paymentUrl)) throw new Error('invalid_payment_url');
+      result.payment_url = paymentUrl;
+      const { error: saveError } = await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: paymentUrl }).eq('id', order.id).eq('status', 'pending');
       if (saveError) throw new Error('payment_link_save_failed');
       return json({ order_id: order.id, payment_url: result.payment_url, environment });
     } catch (e) {

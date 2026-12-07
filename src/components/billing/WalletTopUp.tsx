@@ -38,13 +38,14 @@ export function WalletTopUp() {
     if (!valid || busy) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke('grow-payments', { body: { action: 'topup_create', amount_ils: Number(amount), payment_method: method, ...Object.fromEntries(fields.map(field => [field, values[field]])) } });
+      const { data, error } = await supabase.functions.invoke('grow-payments', { body: { action: 'topup_create', amount_ils: Number(amount), payment_method: method, full_name: values.full_name, email: values.email || undefined, ...Object.fromEntries(fields.map(field => [field, values[field]])) } });
       if (error || !data?.payment_url) throw new Error();
       window.location.assign(data.payment_url);
     } catch { toast.error('לא ניתן לפתוח תשלום מאובטח; הארנק לא זוכה'); setBusy(false); }
   }
   return <div className="space-y-4">
     <WalletPackageSelector value={amount} onChange={setAmount} />
+    {(offer.data as { environment?: string } | undefined)?.environment === 'sandbox' && <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">מצב בדיקות: תשלום זה אינו אמיתי והארנק לא יזוכה.</p>}
     {offer.isLoading && <Loader2 role="status" aria-label="טעינת אמצעי תשלום" className="mx-auto h-5 w-5 animate-spin" />}
     {offer.isError && <div role="alert" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">לא ניתן לטעון אמצעי תשלום<Button variant="ghost" onClick={() => void offer.refetch()}>ניסיון נוסף</Button></div>}
     {!method ? <div className="grid gap-2">{methods.map(({ id, label }) => <Button key={id} variant="outline" className="min-h-16 w-full justify-start gap-3" disabled={offer.isLoading} onClick={() => setMethod(id)}><PaymentMethodLogo key="logo" method={id} /><span key="label" className="payment-option-label">{label}</span></Button>)}</div> : <form className="space-y-4" onSubmit={event => { event.preventDefault(); void pay(); }}>
