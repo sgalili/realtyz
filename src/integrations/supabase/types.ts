@@ -9537,6 +9537,25 @@ export type Database = {
           },
         ]
       }
+      personal_wa_phone_verifications: {
+        Row: {
+          phone: string
+          user_id: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          phone: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          phone?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
       personal_whatsapp_campaign_drafts: {
         Row: {
           body: string

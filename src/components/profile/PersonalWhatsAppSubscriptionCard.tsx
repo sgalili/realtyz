@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Loader2, LockKeyhole, KeyRound, MessageCircle } from 'lucide-react';
-import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink } from '@/lib/personalWhatsAppSetup.functions';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,8 +23,8 @@ const digits = (v: string) => v.replace(/\D/g, '').slice(0, 10);
 export const personalWaSetupKey = (workspace: string | null | undefined) => ['personal-whatsapp-setup', workspace] as const;
 
 export function usePersonalWhatsAppSetup() {
-  const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
+  const workspace = user?.id ?? null;
   const read = useServerFn(getPersonalWaSetup);
   return useQuery({ queryKey: [...personalWaSetupKey(workspace), user?.id], enabled: !!workspace && !!user, staleTime: 15_000, refetchInterval: 30_000, queryFn: () => {
     if (!workspace) throw new Error('יש לבחור את החשבון שלך');
@@ -121,13 +120,35 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh }: { pen
 }
 
 function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onConnected, showIdentity, onRequirePayment }: { provisioningReady: boolean; paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; showIdentity: boolean; onRequirePayment: () => void }) {
-  const workspace = useActiveWorkspaceOwnerId();
+  const { user } = useAuth();
+  const workspace = user?.id ?? null;
   const queryClient = useQueryClient();
   const begin = useServerFn(beginPersonalWaLink);
   const poll = useServerFn(pollPersonalWaLink);
-  const phone = initialPhone?.startsWith('972') ? `0${initialPhone.slice(3)}` : initialPhone ?? '';
+  const [phone, setPhone] = useState(digits(initialPhone?.startsWith('972') ? `0${initialPhone.slice(3)}` : initialPhone ?? ''));
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ kind: 'code' | 'unavailable' | 'linked' | 'expired'; value: string } | null>(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [result, setResult] = useState<{ kind: 'code' | 'unavailable' | 'linked' | 'expired' | 'verify'; value: string } | null>(null);
+  const validPhone = /^05\d{8}$/.test(phone);
+
+  async function sendOtp() {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('whatsapp-auth', { body: { action: 'send', phone } });
+      if (error || data?.error) throw new Error(data?.error ?? 'שליחת הקוד נכשלה');
+      setOtpSent(true); setOtp(''); toast.success('שלחנו לך קוד אימות');
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'שליחת הקוד נכשלה'); } finally { setBusy(false); }
+  }
+  async function verifyOtp() {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('whatsapp-auth', { body: { action: 'personal_wa_verify', phone, code: otp } });
+      if (error || !data?.verified) throw new Error(data?.error ?? 'הקוד שגוי');
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'האימות נכשל'); setBusy(false); return; }
+    setBusy(false);
+    await start('code');
+  }
   const starting = useRef(false);
   const connectedCallback = useRef(onConnected);
   useEffect(() => { connectedCallback.current = onConnected; }, [onConnected]);
@@ -196,24 +217,27 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
       {showIdentity && <PersonalWhatsAppIdentityCard phone={/^05\d{8}$/.test(phone) ? phone : null} />}
       {!provisioningReady || result?.kind === 'unavailable' ? (
         <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
-          <p role="status" className="font-semibold text-foreground">החיבור בהכנה</p>
-          <p className="text-sm leading-relaxed text-muted-foreground">הכנת החיבור ממתינה להגדרת השירות. הניסיון לא התחיל. אפשר לפנות לריטה לעזרה; קוד הקישור יתקבל כאן באפליקציה לאחר שהשירות יהיה מוכן.</p>
+          <p role="status" className="font-semibold text-foreground">הבקשה התקבלה</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">החיבור צפוי להיות מאושר תוך יום עסקים אחד. נעדכן אותך בוואטסאפ ברגע שהוא מוכן, ואז יתחילו 72 שעות הניסיון.</p>
           <div className="flex flex-wrap items-center justify-between gap-2"><Button type="button" className="min-h-11 bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><MessageCircle className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
           {provisioningReady && /^05\d{8}$/.test(phone) && <Button variant="outline" size="sm" disabled={busy} onClick={() => void start('code')}>קבלת קוד</Button>}</div>
         </div>
       ) : result?.kind === 'expired' ? (
         <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3 text-sm">פג תוקף קוד החיבור. אפשר לקבל קוד חדש.</p><div className="grid gap-2"><Button disabled={busy} onClick={() => void start('code')}><KeyRound className="h-4 w-4" />קוד חדש</Button></div></div>
-      ) : !result ? (
-        <>
-          {!/^05\d{8}$/.test(phone) && <p role="alert" className="text-sm text-destructive">יש לשמור מספר נייד בפרופיל שלך לפני החיבור.</p>}
-          <div className="flex gap-2">
-            <Button className="min-h-11" disabled={busy || !/^05\d{8}$/.test(phone)} onClick={() => void start('code')}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}קבלת קוד</Button>
-            
-          </div>
-        </>
+      ) : !result || result.kind === 'verify' ? (
+        <div className="space-y-3">
+          <div className="space-y-1.5"><Label htmlFor="pwa-phone">מספר הוואטסאפ האישי שלך</Label>
+          <Input id="pwa-phone" dir="ltr" inputMode="tel" value={phone} disabled={otpSent} onChange={e => setPhone(digits(e.target.value))} /></div>
+          {!otpSent ? <Button className="min-h-11 w-full bg-social-whatsapp text-social-foreground hover:bg-social-whatsapp/90" disabled={busy || !validPhone} onClick={() => void sendOtp()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />}חיבור וואטסאפ אישי</Button> : <>
+            <div className="space-y-1.5"><Label htmlFor="pwa-otp">קוד האימות שקיבלת</Label>
+            <Input id="pwa-otp" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))} /></div>
+            <Button className="min-h-11 w-full" disabled={busy || otp.length !== 4} onClick={() => void verifyOtp()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}אימות והמשך</Button>
+            <div className="flex justify-between text-sm"><button type="button" className="underline" onClick={() => { setOtpSent(false); setResult(null); }}>שינוי מספר</button><button type="button" className="underline" disabled={busy} onClick={() => void sendOtp()}>שליחת קוד חדש</button></div>
+          </>}
+        </div>
       ) : (
         <div className="space-y-3 text-center">
-          {result.kind === 'code' && <><p className="text-sm">בוואטסאפ בטלפון: הגדרות ← מכשירים מקושרים ← קישור מכשיר ← קישור באמצעות מספר טלפון, והזינו את הקוד:</p><p dir="ltr" className="text-2xl font-bold tracking-normal">{result.value}</p></>}
+          {result.kind === 'code' && <><p role="status" className="rounded-lg bg-social-whatsapp/10 p-2 text-sm">הבקשה התקבלה. החיבור צפוי להיות מאושר תוך 2–3 דקות מהזנת הקוד בטלפון, ותקבל/י הודעת וואטסאפ עם תחילת 72 שעות הניסיון.</p><p className="text-sm">בוואטסאפ בטלפון: הגדרות ← מכשירים מקושרים ← קישור מכשיר ← קישור באמצעות מספר טלפון, והזינו את הקוד:</p><p dir="ltr" className="text-2xl font-bold tracking-normal">{result.value}</p></>}
 
           <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />מתחברים ברקע…</p>
 

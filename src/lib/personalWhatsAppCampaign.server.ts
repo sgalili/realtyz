@@ -12,6 +12,10 @@ export async function authorizePersonalWa(client: Client, userId: string, worksp
   const { data: allowed, error: accessError } = await client.rpc('ws_current_access', { _ws: workspace });
   if (error || accessError || !allowed || active !== workspace || workspace !== userId) throw new Error('קמפיין אישי זמין רק בחשבון שלך ובחיבור הוואטסאפ שלך');
 }
+/** Setup is always the user's own account, whichever workspace is currently open. */
+export function authorizeOwnPersonalWa(userId: string, workspace: string) {
+  if (workspace !== userId) throw new Error('החיבור האישי שייך לחשבון שלך בלבד');
+}
 export async function loadPersonalConnection(admin: Client, owner: string): Promise<PersonalGreenConnection> {
   if (!(await personalWaAccess(admin,owner))) throw new Error('הניסיון הסתיים. יש להפעיל מנוי של 59 ש״ח לחודש');
   const { data, error } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token,qr_phone,qr_status,connection_type').eq('workspace_owner_id', owner).maybeSingle();

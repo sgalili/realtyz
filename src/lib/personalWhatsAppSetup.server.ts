@@ -86,6 +86,8 @@ async function ensureInstance(admin: Client, workspace: string, claim: string) {
 }
 
 export async function startPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string, method: 'code') {
+  const { data: proof } = await admin.from('personal_wa_phone_verifications').select('phone,verified_at').eq('user_id', userId).maybeSingle();
+  if (!proof || proof.phone !== intl(phone) || Date.now() - Date.parse(proof.verified_at) > 30 * 60_000) throw new Error('יש לאמת את המספר בקוד שנשלח אליך');
   const { data: accepted, error: trialError } = await admin.rpc('begin_personal_wa_trial', { _owner: userId, _phone: intl(phone) });
   if (trialError) throw new Error('לא ניתן להתחיל ניסיון כרגע');
   if (!accepted) throw new Error('trial_already_used');
@@ -139,9 +141,14 @@ export async function checkPersonalWaLink(admin: Client, userId: string, workspa
     await green(`${base}/logout/${data.green_api_token}`).catch(() => null);
     throw new Error('המספר שחובר שונה מהמספר שהזנת. החיבור בוטל, אפשר לנסות שוב');
   }
+  const { data: before } = await admin.from('workspace_whatsapp_settings').select('qr_status').eq('workspace_owner_id', workspace).maybeSingle();
   const now = new Date().toISOString();
   const { error } = await admin.from('workspace_whatsapp_settings').update({ connection_type: 'qr_session', qr_status: 'connected', qr_phone: linked, last_checked_at: now }).eq('workspace_owner_id', workspace);
   if (error) throw new Error('שמירת החיבור נכשלה');
   await admin.from('personal_whatsapp_requests').update({ status: 'linked', phone: linked, updated_at: now }).eq('user_id', userId).eq('workspace_owner_id', workspace).in('status', ['paid', 'admin_notified']);
+  if (before?.qr_status !== 'connected') {
+    // Best-effort official confirmation to the user's own number.
+    await fetch(`${process.env['SUPABASE_URL']}/functions/v1/send-whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? ''}` }, body: JSON.stringify({ phone_number: linked, tenant_id: userId, force_official: true, message: 'הוואטסאפ האישי שלך חובר ל-TORAFF ✅ תקופת הניסיון של 72 שעות התחילה עכשיו.' }), signal: AbortSignal.timeout(10000) }).catch(() => null);
+  }
   return { connected: true };
 }

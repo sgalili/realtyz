@@ -604,6 +604,27 @@ Deno.serve(async (req) => {
       return json({ ...provisioned }, provisioned.ok ? 200 : 200);
     }
 
+    // Personal WhatsApp: confirms the signed-in user owns the number, never signs anyone in.
+    if (action === "personal_wa_verify") {
+      const code = String(body.code ?? "").replace(/\D/g, "");
+      if (!/^\d{4}$/.test(code)) return json({ error: "יש להזין קוד בן 4 ספרות" }, 400);
+      const { data: auth, error: authError } = await admin.auth.getUser((req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''));
+      if (authError || !auth.user) return json({ error: 'יש להתחבר לחשבון האישי' }, 401);
+      const { data: row, error: rowError } = await admin.from("whatsapp_login_otps").select("id, code_hash, attempts").eq("phone_number", phone).is("consumed_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (rowError) throw rowError;
+      if (!row) return json({ error: "תוקף הקוד פג. יש לבקש קוד חדש" }, 400);
+      if (row.attempts >= MAX_ATTEMPTS) return json({ error: "נוצלו כל הניסיונות. יש לבקש קוד חדש" }, 400);
+      if (await hashCode(phone, code) !== row.code_hash) {
+        await admin.from("whatsapp_login_otps").update({ attempts: row.attempts + 1 }).eq("id", row.id);
+        return json({ error: "הקוד שהוזן שגוי" }, 400);
+      }
+      const { data: used } = await admin.from("whatsapp_login_otps").update({ consumed_at: new Date().toISOString() }).eq("id", row.id).is("consumed_at", null).select("id");
+      if (!used?.length) return json({ error: "הקוד כבר נוצל" }, 400);
+      const { error: saveError } = await admin.from("personal_wa_phone_verifications").upsert({ user_id: auth.user.id, phone, verified_at: new Date().toISOString() });
+      if (saveError) throw saveError;
+      return json({ success: true, verified: true });
+    }
+
     if (action === "verify" || action === "broker_verify") {
       const code = String(body.code ?? "").replace(/\D/g, "");
       if (!/^\d{4}$/.test(code)) return json({ error: "יש להזין קוד בן 4 ספרות" }, 400);
