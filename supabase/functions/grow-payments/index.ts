@@ -2,7 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { adminClient, isSuperAdmin, requireCaller, safeEqual } from '../_shared/authz.ts';
-import { GROW_CUSTOMER_FIELDS, GROW_PAYMENT_METHODS, GROW_SUBSCRIPTION_AMOUNT_ILS, growConfigurationReady, isMakeWebhookUrl, validGrowPaymentUrl } from '../_shared/growPayment.ts';
+import { GROW_CUSTOMER_FIELDS, GROW_PAYMENT_METHODS, GROW_SUBSCRIPTION_AMOUNT_ILS, growConfigurationReady, isMakeWebhookUrl, validGrowPaymentUrl, extractGrowPaymentUrl, describeMakeResponse } from '../_shared/growPayment.ts';
 import { deliverPaymentSms } from './paymentSms.ts';
 import { callGrowMake, growMakeReady, growMakeTarget } from '../_shared/growMake.ts';
 import { canSaveGrowCard } from '../_shared/growLeadBilling.ts';
@@ -52,6 +52,20 @@ async function creditRate(admin: ReturnType<typeof adminClient>) {
   const { data } = await admin.from('credit_conversion_settings').select('*').limit(1).maybeSingle();
   const r = Number((data as Record<string, unknown> | null)?.credits_per_ils ?? 4);
   return Number.isFinite(r) && r > 0 ? r : 4;
+}
+
+/** Saves a phone/email the buyer added or changed during checkout to their own profile. */
+async function syncCustomerContact(admin: ReturnType<typeof adminClient>, userId: string, phone: string, email?: string) {
+  try {
+    const { data } = await admin.from('profiles').select('phone,email').eq('id', userId).maybeSingle();
+    if (!data) return;
+    const normalized = `972${phone.slice(1)}`;
+    const patch: Record<string, string> = {};
+    if (data.phone !== normalized) patch.phone = normalized;
+    const mail = email?.trim().toLowerCase();
+    if (mail && z.string().email().safeParse(mail).success && (data.email ?? '').toLowerCase() !== mail) patch.email = mail;
+    if (Object.keys(patch).length) await admin.from('profiles').update(patch).eq('id', userId);
+  } catch (e) { console.error('[grow-payments] contact sync failed', e instanceof Error ? e.message : 'unknown'); }
 }
 
 Deno.serve(async req => {
@@ -146,7 +160,8 @@ Deno.serve(async req => {
       stage = 'create_link';
       const customer = Object.fromEntries(method.fields.map(field => [field, (body as Record<string, string | undefined>)[field]]));
       const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'personal_whatsapp', environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, vat_included: true, currency: 'ILS', title, ...customer, phone: body.phone, payment_method: 'card', save_card_token: true, recurring: { interval: 'month', interval_count: 1, amount_ils: PERSONAL_WA_AMOUNT_ILS }, sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'recurring', plan_code: 'personal_whatsapp_monthly', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/profile?tab=connections&personal_wa=1` });
-      if (typeof result?.payment_url !== 'string' || !validGrowPaymentUrl(result.payment_url)) throw new Error('invalid_payment_url');
+      result.payment_url = extractGrowPaymentUrl(result);
+      if (!result.payment_url) { console.error('[grow-payments] no payment url', describeMakeResponse(result)); throw new Error('invalid_payment_url'); }
       await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: result.payment_url }).eq('id', order.id).eq('status', 'pending');
       return json({ order_id: order.id, payment_url: result.payment_url });
     }
@@ -179,7 +194,8 @@ Deno.serve(async req => {
       if (error || !order) return json({ error: 'order_creation_failed' }, 503);
       stage = 'create_link';
       const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'quick_charge', environment, amount_ils: amount, vat_included: true, currency: 'ILS', title, full_name: fullName, phone, payment_method: 'card', sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'regular charge', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/super-admin?section=finance` });
-      if (typeof result?.payment_url !== 'string' || !validGrowPaymentUrl(result.payment_url)) throw new Error('invalid_payment_url');
+      result.payment_url = extractGrowPaymentUrl(result);
+      if (!result.payment_url) { console.error('[grow-payments] no payment url', describeMakeResponse(result)); throw new Error('invalid_payment_url'); }
       await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: result.payment_url }).eq('id', order.id).eq('status', 'pending');
       return json({ order_id: order.id, payment_url: result.payment_url, environment });
     }
@@ -220,12 +236,12 @@ Deno.serve(async req => {
       const customer = Object.fromEntries(method.fields.map(field => [field, body[field]]));
       const pkg = isTopup ? walletPackage(amount, await creditRate(admin)) : null;
       const result = await callMake(environment, { action: 'create', order_id: order.id, user_id: caller.userId, purpose, environment, amount_ils: amount, amount, currency: 'ILS', title, package_name: isTopup ? `חבילת ${pkg!.credits} קרדיטים` : title, ...(isTopup ? { credits: pkg!.credits, bonus_percent: pkg!.percent } : {}), fullName: body.full_name, email: body.email ?? '', ...customer, phone: body.phone, payment_method: body.payment_method, save_card_token: cardMandate, sending_mode: settings.sending_mode, payment_type: 'payments', charge_type: 'regular charge', ...(isDeveloper ? { plan_code: plan.planCode, base_amount_ils: plan.baseAmountIls, vat_amount_ils: plan.vatAmountIls, vat_rate: plan.vatRate, first_month: true } : {}), success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}${isDeveloper ? '/developer-dashboard?checkout=1' : '/wallet'}` });
-      const paymentUrl = typeof result?.payment_url === 'string' ? result.payment_url : typeof result?.url === 'string' ? result.url : '';
-      if (!validGrowPaymentUrl(paymentUrl)) throw new Error('invalid_payment_url');
-      result.payment_url = paymentUrl;
+      const paymentUrl = extractGrowPaymentUrl(result);
+      if (!paymentUrl) { console.error('[grow-payments] no payment url', describeMakeResponse(result)); throw new Error('invalid_payment_url'); }
+      if (isTopup) await syncCustomerContact(admin, caller.userId, body.phone, body.email);
       const { error: saveError } = await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: paymentUrl }).eq('id', order.id).eq('status', 'pending');
       if (saveError) throw new Error('payment_link_save_failed');
-      return json({ order_id: order.id, payment_url: result.payment_url, environment });
+      return json({ order_id: order.id, payment_url: paymentUrl, environment });
     } catch (e) {
       // A timed-out Make call may still create the link. Keep the order payable
       // so a later independently verified provider notification can complete it.

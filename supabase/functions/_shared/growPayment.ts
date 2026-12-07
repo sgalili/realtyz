@@ -19,3 +19,26 @@ export function isMakeWebhookUrl(value: string) {
 export function validGrowPaymentUrl(value: string) {
   try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password && /(^|\.)(grow\.business|meshulam\.co\.il)$/.test(u.hostname); } catch { return false; }
 }
+const PAYMENT_URL_KEYS = ['payment_url', 'paymentUrl', 'url', 'checkout_url', 'checkoutUrl', 'payment_link', 'paymentLink', 'link', 'redirect_url', 'redirectUrl'];
+const NESTED_KEYS = ['data', 'result', 'response', 'body', 'payment', 'process'];
+/** Finds the first valid Grow payment URL in a Make response (top level, nested objects, arrays or JSON strings). */
+export function extractGrowPaymentUrl(value: unknown, depth = 0): string {
+  if (depth > 4 || value == null) return '';
+  if (typeof value === 'string') {
+    const t = value.trim();
+    if (validGrowPaymentUrl(t)) return t;
+    if (t.startsWith('{') || t.startsWith('[')) { try { return extractGrowPaymentUrl(JSON.parse(t), depth + 1); } catch { return ''; } }
+    return '';
+  }
+  if (Array.isArray(value)) { for (const item of value) { const f = extractGrowPaymentUrl(item, depth + 1); if (f) return f; } return ''; }
+  if (typeof value !== 'object') return '';
+  const obj = value as Record<string, unknown>;
+  for (const k of PAYMENT_URL_KEYS) { const v = obj[k]; if (typeof v === 'string' && validGrowPaymentUrl(v.trim())) return v.trim(); }
+  for (const k of NESTED_KEYS) { const f = extractGrowPaymentUrl(obj[k], depth + 1); if (f) return f; }
+  return '';
+}
+/** Safe diagnostic: which keys/hosts Make returned, never full URLs. */
+export function describeMakeResponse(value: unknown) {
+  if (!value || typeof value !== 'object') return typeof value;
+  return Object.entries(value as Record<string, unknown>).slice(0, 15).map(([k, v]) => { if (typeof v === 'string') { try { return `${k}=host:${new URL(v).hostname}`; } catch { return `${k}=string`; } } return `${k}=${Array.isArray(v) ? 'array' : typeof v}`; }).join(',');
+}
