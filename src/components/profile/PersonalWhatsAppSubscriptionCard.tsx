@@ -129,6 +129,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const [busy, setBusy] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
+  const [verified, setVerified] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [result, setResult] = useState<{ kind: 'code' | 'unavailable' | 'linked' | 'expired' | 'verify'; value: string } | null>(null);
   const validPhone = /^05\d{8}$/.test(phone);
 
@@ -147,7 +149,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
       if (error || !data?.verified) throw new Error(data?.error ?? 'הקוד שגוי');
     } catch (e) { toast.error(e instanceof Error ? e.message : 'האימות נכשל'); setBusy(false); return; }
     setBusy(false);
-    await start('code');
+    setVerified(true);
+    if (provisioningReady) await start('code');
   }
   const starting = useRef(false);
   const connectedCallback = useRef(onConnected);
@@ -215,7 +218,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   return (
     <div className="space-y-3">
       {showIdentity && <PersonalWhatsAppIdentityCard phone={/^05\d{8}$/.test(phone) ? phone : null} />}
-      {!provisioningReady || result?.kind === 'unavailable' ? (
+      {!verified && !formOpen && !result ? (
+        <Button className="min-h-11 w-full bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90" onClick={() => setFormOpen(true)}><MessageCircle className="h-5 w-5" />התחבר לוואטסאפ</Button>
+      ) : verified && (!provisioningReady || result?.kind === 'unavailable') ? (
         <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
           <p role="status" className="font-semibold text-foreground">הבקשה התקבלה</p>
           <p className="text-sm leading-relaxed text-muted-foreground">החיבור צפוי להיות מאושר תוך יום עסקים אחד. נעדכן אותך בוואטסאפ ברגע שהוא מוכן, ואז יתחילו 72 שעות הניסיון.</p>
