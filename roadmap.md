@@ -1,3 +1,8 @@
+## WhatsApp recording, dock and Rita call cleanup December 7
+- [x] Simplify self-recording, anchor opaque dock at viewport bottom, and gate recipients on completed Rita call context; technical tools stay Super Admin-only.
+- [x] 20 tests passed; signed-in mobile and desktop checks verified clean recording controls, bottom-zero opaque dock and upward settings. Broker visibility was checked with a read-only role response override; real Super Admin frame was verified. No sending or calling.
+- [ ] Complete live Rita campaign call execution: existing campaign dispatcher is not implemented, and no matching approved Meta call-consent template is available. This request changes presentation only and leaves both blockers intact.
+
 ## WhatsApp campaign flow December 7
 - [x] Animate pending hourglass, reveal tailored inventory content, show full counted audiences, unify message size, embed Meta creation, and neutralize tags.
 - [x] Focused audience/property/editor tests and signed-in desktop/mobile checks verified immediate editable property content, 17px message size, full audience counts and inline Meta creation; no sending or template submission.

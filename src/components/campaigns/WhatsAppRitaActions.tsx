@@ -13,9 +13,13 @@ import { CompactIvrStrip } from './CompactIvrStrip';
 import { VoiceAgentPanel } from '@/components/calendar/VoiceAgentPanel';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { WhatsAppSendDock } from './WhatsAppSendDock';
+import { useAuth } from '@/hooks/useAuth';
+import { useUserRole } from '@/hooks/useUserRole';
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { canShowCampaignCallTechnicalDetails } from '@/lib/waCallPreparation';
 
 const features = [
-  { key: 'call', label: 'שיחה עם ריטה', shortLabel: 'שיחה', icon: PhoneCall, description: 'ריטה משוחחת בטלפון. שיחה לנמען דורשת הסכמה מפורשת ונפרדת לאחר ההקלטה; בחירה כאן אינה אישור לחייג. אפשר להכין את הקול, השפה וברכת הפתיחה ולבדוק שיחה למספר המאומת שלך.' },
+  { key: 'call', label: 'שיחת טלפון עם ריטה', shortLabel: 'שיחה', icon: PhoneCall, description: 'מכינים בקשת הסכמה בוואטסאפ ואת נושא השיחה לריטה. חיוג דורש הסכמה מפורשת ונפרדת של הנמען; בחירה כאן אינה אישור לחייג.' },
   { key: 'ivr', label: 'הודעה מוקלטת של ריטה', shortLabel: 'IVR', icon: AudioLines, description: 'בחירת קול של ריטה, העלאת קובץ אודיו או הקלטה מהמיקרופון. אפשר לשלב כמה אפשרויות.' },
   { key: 'chat', label: 'שיחת וואטסאפ עם ריטה', shortLabel: 'וואטסאפ', icon: MessageCircle, description: 'ריטה משיבה לנמען שמתחיל שיחה בערוץ המקורי. מחוץ לחלון השירות של Meta נדרשת תבנית מאושרת. לא נשלחים קישור או הקלטה ללא הסכמה נפרדת.' },
 ] as const;
@@ -31,6 +35,10 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
   const [validationMessage, setValidationMessage] = useState('');
   const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
   const { text } = usePersonalLanguage();
+  const { user } = useAuth();
+  const { isSuperAdmin, fetched } = useUserRole();
+  const simulation = usePublicWorkspace();
+  const showTechnical = canShowCampaignCallTechnicalDetails(!!user, !!simulation, fetched, isSuperAdmin);
   const { data: prices = [], isError } = useCampaignPricing();
   const open = (key: RitaActionKey) => {
     if (key === 'close') { setExpanded(null); setPending(null); setValidationMessage(''); setValidationAttempt(0); return; }
@@ -67,10 +75,10 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
   }) : sendAction;
   const rate = pending ? whatsappActionPrice(pending.key, prices) : null;
   return <>
-    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip validationAttempt={validationAttempt} /></div> : expanded === 'call' && <div className="space-y-3 py-3" aria-label={features.find(feature => feature.key === expanded)?.label}>
-      <div className="flex items-center justify-between gap-2">{(() => { const feature = features.find(item => item.key === expanded); if (!feature) return null; const Icon = feature.icon; return <h3 className="inline-flex min-w-0 items-center gap-2 font-semibold"><Icon className="h-5 w-5 shrink-0 text-success" aria-hidden="true" /><span className="truncate">{feature.label}</span></h3>; })()}</div>
-      {expanded === 'call' && <><p className="text-sm text-muted-foreground">שיחות לנמעני הקמפיין ממתינות להסכמה נפרדת לאחר ההקלטה. ההגדרות ושיחת הבדיקה למספר המאומת שלך זמינות כאן; שליחת WhatsApp אינה מפעילה חיוג.</p><div className="[&_.space-y-2:has(#voice-agent-greeting)]:hidden"><VoiceAgentPanel /></div></>}
-    </div>}
+    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip validationAttempt={validationAttempt} /></div> : expanded === 'call' && showTechnical && <section className="space-y-3 rounded-md border-2 border-destructive p-3" aria-label="הגדרות שיחה טכניות למנהל על">
+      <p className="font-semibold text-destructive">הגדרות שיחה טכניות · מנהל על בלבד</p>
+      <VoiceAgentPanel />
+    </section>}
     <WhatsAppSendDock settings={settings} settingsEnabled={settingsEnabled} summary={validationMessage ? <p role="alert" className="text-sm text-destructive">{validationMessage}</p> : undefined}>{guardedSend}</WhatsAppSendDock>
     <Dialog open={!!pending} onOpenChange={open => { if (!open) { setPending(null); setLegal(null); } }}><DialogContent dir="rtl" className={legal ? 'max-h-[85dvh] max-w-2xl overflow-y-auto' : 'max-w-md'}>
       {legal ? <>

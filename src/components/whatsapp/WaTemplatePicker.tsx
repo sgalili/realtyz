@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AudioLines, Building2, FilePenLine, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, X } from 'lucide-react';
 import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
+import { waCallPreparationReady } from '@/lib/waCallPreparation';
 import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
 import { openRitaAction } from '@/lib/whatsappRitaActionEvents';
 import { Button } from '@/components/ui/button';
@@ -45,12 +46,13 @@ type Props = {
   onActiveConversationChange?: (active: boolean) => void;
   activeBody?: string;
   onActiveBodyChange?: (body: string) => void;
+  onCallReadinessChange?: (ready: boolean | null) => void;
 };
 
 const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /** One campaign content menu: property, immutable built-ins, drafts, history and active-session text. */
-export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange }: Props) => {
+export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, onCallReadinessChange }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -60,6 +62,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const [rootMode, setRootMode] = useState<RootMode>('');
   const [draftComposer, setDraftComposer] = useState(false);
   const [activeAvailable, setActiveAvailable] = useState(false);
+  const [callTopic, setCallTopic] = useState('');
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const [activeRecipients, setActiveRecipients] = useState<string[]>([]);
   const [activeFiles, setActiveFiles] = useState<File[]>([]);
@@ -76,6 +79,12 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const selected: MetaWaTemplate | undefined = useMemo(() => templates?.find(t => t.name === value?.name && t.language === value?.language), [templates, value]);
   const selectedKeys = useMemo(() => templateVariableKeys(selected?.body_text ?? ''), [selected]);
   const preview = selected ? rebrandTemplateText(renderTemplateBody(selected.body_text, value?.body_params ?? [])) : '';
+  // Only provider-confirmed templates may be used outside Meta's service window.
+  const consentTemplates = (allTemplates ?? []).filter(t => /call|phone|precall/i.test(t.name) && /הסכמ|להתקשר|שיחה.*טלפון|לחייג/.test(t.body_text));
+  const consentTemplate = consentTemplates.find(t => t.name === value?.name && t.language === value?.language);
+  const consentBody = consentTemplate ? renderTemplateBody(consentTemplate.body_text, value?.body_params ?? []) : '';
+  const callReady = waCallPreparationReady(callTopic, !!consentTemplate && templateVariableKeys(consentTemplate.body_text).every((_, index) => !!value?.body_params[index]?.trim()));
+  useEffect(() => { onCallReadinessChange?.(rootMode === 'precall' ? callReady : null); }, [rootMode, callReady, onCallReadinessChange]);
   const officialHistory = useQuery({
     queryKey: ['official-wa-message-history', ownerId, user?.id],
     enabled: campaignOnly && account === 'official' && !!ownerId && !!user,
@@ -108,7 +117,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     }
   }, [ownerId]);
   useEffect(() => { if (!campaignOnly && !value && templates?.[0]) { const row = templates[0]; onChange({ name: row.name, language: row.language, body_params: templateVariableKeys(row.body_text).map(templateParamDefault) }); } }, [campaignOnly, templates, value, onChange]);
-  useEffect(() => { if (templates && value && !selected) onChange(null); }, [templates, value, selected, onChange]);
+  useEffect(() => { if (templates && value && !selected && !(rootMode === 'precall' && consentTemplate)) onChange(null); }, [templates, value, selected, onChange, rootMode, consentTemplate]);
   useEffect(() => {
     if (!value || !selected || property === undefined) return;
     const params = selectedKeys.map((key, index) => propertyTemplateParam(key, property) ?? value.body_params[index] ?? '');
@@ -198,7 +207,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       setRootMode(mode); setShowValidation(false); setCreatorOpen(false);
       setDraftComposer(false);
       setVoiceOpen(false); setActiveAvailable(false); openRitaAction('close');
-      if (mode === 'precall') { chooseMode('active'); const body = 'שלום, כאן ריטה מ-TORAFF. אפשר להתקשר אליך לשיחה קצרה בטלפון? אפשר להשיב "כן" או "לא".'; onActiveBodyChange?.(body); onBodyChange?.(body); openRitaAction('call'); return; }
+      if (mode === 'precall') { chooseMode('template'); setCallTopic(''); onCallReadinessChange?.(false); openRitaAction('call'); return; }
       if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
       if (mode === 'rita_chat') { chooseMode('active'); openRitaAction('chat'); return; }
       if (mode === 'property') chooseMode('property');
@@ -210,12 +219,39 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         <SelectItem value="property"><span className="inline-flex items-center gap-2"><Building2 className={iconClass} />קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</span></SelectItem>
         <SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
         <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem>
-        <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />שיחת טלפון עם ריטה (בקשת הסכמה בוואטסאפ)</span></SelectItem>
+        <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />שיחת טלפון עם ריטה</span></SelectItem>
         <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
         <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><FilePenLine className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
         <SelectItem value="sent"><span className="inline-flex items-center gap-2"><Send className={iconClass} />הודעות שנשלחו{withCount(sent.length)}</span></SelectItem>
       </SelectContent>
     </Select>
+
+    {rootMode === 'precall' && <div className="space-y-3" aria-label="הכנת שיחת טלפון עם ריטה">
+      <div className="space-y-2 rounded-md border border-border p-3">
+        <p className="font-semibold">בקשת הסכמה לשיחה בוואטסאפ הרשמי</p>
+        <Select dir="rtl" value={consentTemplate ? `${consentTemplate.name}|${consentTemplate.language}` : undefined} onValueChange={key => {
+          const row = consentTemplates.find(t => `${t.name}|${t.language}` === key);
+          if (!row) return;
+          const params = templateVariableKeys(row.body_text).map(templateParamDefault);
+          onChange({ name: row.name, language: row.language, body_params: params });
+          onBodyChange?.(renderTemplateBody(row.body_text, params));
+        }}>
+          <SelectTrigger aria-label="בקשת הסכמה מאושרת" className="h-11 font-bold"><SelectValue placeholder="בחירת בקשת הסכמה מאושרת" /></SelectTrigger>
+          <SelectContent dir="rtl">{consentTemplates.map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>בקשת הסכמה לשיחת טלפון</SelectItem>)}</SelectContent>
+        </Select>
+        {consentTemplate && templateVariableKeys(consentTemplate.body_text).map((key, index) => templateParamDefault(key) ? null : <Input key={key} className="wa-message-content" aria-label={`פרט בבקשת ההסכמה: ${key}`} placeholder={`פרט להשלמה: ${key}`} value={value?.body_params[index] ?? ''} onChange={event => {
+          const params = [...(value?.body_params ?? [])]; params[index] = event.target.value;
+          onChange({ name: consentTemplate.name, language: consentTemplate.language, body_params: params });
+          onBodyChange?.(renderTemplateBody(consentTemplate.body_text, params));
+        }} />)}
+        {consentBody ? <p className="whitespace-pre-wrap wa-message-content" aria-label="בקשת ההסכמה שתישלח">{consentBody}</p> : <p className="text-sm text-muted-foreground">{consentTemplates.length ? 'יש לבחור את הודעת בקשת ההסכמה שתישלח לנמענים ללא שיחה פעילה של 24 שעות.' : 'אין כרגע בקשת הסכמה מאושרת של Meta. שליחה לנמענים ללא שיחה פעילה אינה זמינה.'}</p>}
+      </div>
+      <div className="space-y-2 rounded-md border border-border p-3">
+        <label htmlFor={`rita-call-topic-${account}`} className="font-semibold">נושא השיחה והתוכן לריטה</label>
+        <Textarea id={`rita-call-topic-${account}`} value={callTopic} onChange={event => setCallTopic(event.target.value)} rows={5} maxLength={1000} className={`wa-message-content ${showValidation && !callTopic.trim() ? 'border-destructive/50' : ''}`} placeholder="למשל: לתאם ביקור בדירה, לברר את התקציב והאזור הרצוי ולענות על שאלות הלקוח." />
+        <p className="text-sm text-muted-foreground">זהו ההקשר לשיחה לאחר הסכמה נפרדת של הנמען. שיחה פעילה בוואטסאפ אינה אישור לחייג, ושליחת בקשת ההסכמה אינה מתחילה שיחה.</p>
+      </div>
+    </div>}
 
     {rootMode === 'templates' && <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {
       if (v === '__create') { chooseMode('template'); setCreatorOpen(true); return; }
@@ -292,7 +328,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     </div>}
 
     {selected && contentMode !== 'active' && selectedKeys.length > 0 && <div className="space-y-2">{selectedKeys.map((key, i) => templateParamDefault(key) ? null : <div key={key} className="space-y-1"><Input className="wa-message-content bg-background border-border" value={value?.body_params[i] ?? ''} onChange={e => { const params = [...(value?.body_params ?? [])]; params[i] = e.target.value; onChange({ name: selected.name, language: selected.language, body_params: params }); }} aria-label={`פרט להשלמה: ${key}`} placeholder={`פרט להשלמה: ${key}`} /></div>)}</div>}
-    {selected && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
+    {selected && rootMode !== 'precall' && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
     {(officialHistory.isError || personalHistory.isError) && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון את כל ההיסטוריה כרגע</p>}
     {campaignOnly && creatorOpen && <section aria-label="תבנית חדשה לאישור Meta" className="space-y-3"><BrokerTemplateCreator initiallyOpen /></section>}

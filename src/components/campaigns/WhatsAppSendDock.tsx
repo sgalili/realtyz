@@ -6,6 +6,8 @@ import { Settings } from 'lucide-react';
 /** Fixed composer footer: optional settings panel, one summary line, then Send opposite the settings gear. */
 export function WhatsAppSendDock({ children, summary, settings, settingsEnabled }: { children: ReactNode; summary?: ReactNode; settings?: ReactNode; settingsEnabled?: boolean }) {
   const anchor = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const [dockHeight, setDockHeight] = useState(80);
   const [bounds, setBounds] = useState<{ left: number; width: number } | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -22,7 +24,16 @@ export function WhatsAppSendDock({ children, summary, settings, settingsEnabled 
     document.addEventListener('scroll', measure, true);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); document.removeEventListener('scroll', measure, true); };
   }, []);
-  return <div ref={anchor} aria-hidden="true" className={summary ? 'h-8' : undefined}>{bounds && createPortal(<div dir="rtl" className="whatsapp-campaign-glass wa-campaign-send-dock" style={bounds}>
+  useEffect(() => {
+    const element = dock.current;
+    if (!element) return;
+    const measure = () => setDockHeight(element.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [bounds !== null]);
+  return <div ref={anchor} style={{ minHeight: dockHeight }} aria-hidden="true">{bounds && createPortal(<div ref={dock} dir="rtl" className="whatsapp-campaign-glass wa-campaign-send-dock" style={bounds}>
     {settings && <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} aria-hidden={!open}><div className="min-h-0 overflow-hidden"><div className="max-h-[50dvh] overflow-y-auto pb-2">{settings}</div></div></div>}
     {summary}
     <div className="flex items-center justify-between gap-2">

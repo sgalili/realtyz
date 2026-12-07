@@ -227,10 +227,10 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
   return <div className="space-y-2" dir="rtl">
     <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { addRecording(file, file.name); toast.success('קובץ האודיו נוסף'); } event.target.value = ''; }} />
     {mode === 'record' && <div className="flex flex-col items-center gap-2 pt-4" aria-label="הקלטה שלי">
-      <Button type="button" variant="outline" className="h-11 gap-2 px-6" aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? <><Square className="h-4 w-4 text-destructive" />עצירה · {seconds} שנ׳</> : <><span className="h-3 w-3 rounded-full bg-destructive" aria-hidden />התחלת הקלטה</>}</Button>
-      <Button type="button" variant="ghost" size="icon" aria-label="בחירת קול אחר" onClick={exitRecordMode}><Mic className="h-5 w-5 text-success" /></Button>
+      <p className="text-[17px] font-bold">הקלטה שלי</p>
+      <Button type="button" variant="outline" className="h-11 gap-2 px-6" aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? <><Square className="h-4 w-4 text-destructive" />סיום הקלטה · {seconds} שנ׳</> : <><span className="h-3 w-3 rounded-full bg-destructive" aria-hidden />התחלת הקלטה</>}</Button>
     </div>}
-    <Select value={voice} onValueChange={value => {
+    {mode !== 'record' && <Select value={voice} onValueChange={value => {
       if (value === '__add_voice') { setAddVoiceOpen(true); return; }
       if (value === '__record') { setMode('record'); return; }
       if (value === '__upload') { fileRef.current?.click(); return; }
@@ -247,7 +247,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
         {curated.map(row => item(row.id, row.id, row.label, row.previewUrl))}
         {workspaceVoices.map(row => item(row.id, row.voice_id, row.name, library.find(lib => lib.id === row.voice_id)?.previewUrl))}
       </SelectContent>
-    </Select>
+    </Select>}
 
     {!hideScript && mode === 'voice' && voice && <div className="relative">
       <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הקלד כאן טקסט לדיבור בקול של ${voiceName}… למשל: שלום, מצאתי נכס שיכול להתאים לך. מתי נוח לך להגיע לביקור?`} maxLength={1000} className="pb-12 wa-message-content" aria-label="טקסט להקלטה" />

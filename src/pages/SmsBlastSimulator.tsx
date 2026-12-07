@@ -384,6 +384,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [messageBody, setMessageBody] = useState('');
   const [waTemplateBody, setWaTemplateBody] = useState('');
   const [waActiveConversation, setWaActiveConversation] = useState(false);
+  const [waCallReady, setWaCallReady] = useState<boolean | null>(null);
   const [waActions, setWaActions] = useState({ ...emptyWhatsAppActions });
   const [waSummary, setWaSummary] = useState<{ accepted: number; failed: number; pending: number } | null>(null);
   useEffect(() => { if (dedicatedChannel === 'whatsapp') setBlastName(campaignNameFromContent(waTemplateBody)); }, [dedicatedChannel, waTemplateBody]);
@@ -502,7 +503,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [waAudienceTargets, setWaAudienceTargets] = useState<Array<{ id: string | null; full_name: string | null; phone_number: string | null; city: string | null; email: string | null }>>([]);
   const [selectedChannels, setSelectedChannels] = useState<ChannelId[]>(dedicatedChannel ? [dedicatedChannel] : []);
   // WhatsApp flow: recipients appear only once the content (approved template or written message) is defined.
-  const waContentReady = !!waTemplate || (!!waActiveConversation && !!messageBody.trim());
+  const waContentReady = waCallReady !== false && (!!waTemplate || (!!waActiveConversation && !!messageBody.trim()));
   const templateOnly = selectedChannels.length === 1 && selectedChannels[0] === 'whatsapp' && !waActiveConversation;
   const sendMessageBody = templateOnly ? waTemplateBody : messageBody;
   useEffect(() => {
@@ -1525,7 +1526,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
               <CardContent className={dedicatedChannel === 'whatsapp' ? 'px-0 py-0' : 'pt-6'}>
                 <div className="space-y-2">
                   <div>
-                    {dedicatedChannel === 'whatsapp' && <div className="mb-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly account="official" audience={templateAudience} property={messageProperty} onPropertyChange={selectMessageProperty} activeConversation={waActiveConversation} onActiveConversationChange={setWaActiveConversation} activeBody={messageBody} onActiveBodyChange={setMessageBody} /></div>}
+                    {dedicatedChannel === 'whatsapp' && <div className="mb-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly onCallReadinessChange={setWaCallReady} account="official" audience={templateAudience} property={messageProperty} onPropertyChange={selectMessageProperty} activeConversation={waActiveConversation} onActiveConversationChange={setWaActiveConversation} activeBody={messageBody} onActiveBodyChange={setMessageBody} /></div>}
                     {(dedicatedChannel !== 'whatsapp' || waContentReady) && <>
                     <input
                       ref={listFileInputRef}
@@ -1806,10 +1807,10 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                     {(() => {
                       const hasConnectedSelected = selectedChannels.some((c) => connectedChannels[c]);
                       const trialBlocked = false;
-                      const disabled = !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate && !waActiveConversation) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
+                      const disabled = waCallReady === false || !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate && !waActiveConversation) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} settingsEnabled={dripEnabled} settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} validationErrors={[...(!sendMessageBody.trim() ? ['יש להשלים את תוכן ההודעה.'] : []), ...(totalRecipients === 0 ? ['יש לבחור נמענים לשליחה.'] : []), ...(!hasConnectedSelected || !senderReady ? ['יש לחבר את חשבון הוואטסאפ ולהמתין לאימות החיבור.'] : []), ...(broadcastCost.hasPending ? ['יש להמתין לטעינת המחיר.'] : []), ...(!waTemplate && !waActiveConversation ? ['יש לבחור תבנית מאושרת או נמענים עם שיחה פעילה.'] : [])]} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה{totalRecipients > 0 && <span className="tabular-nums">({totalRecipients.toLocaleString('he-IL')})</span>}</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} settingsEnabled={dripEnabled} settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} validationErrors={[...(waCallReady === false ? ['יש לבחור בקשת הסכמה מאושרת ולהשלים את נושא השיחה לריטה.'] : []), ...(!sendMessageBody.trim() ? ['יש להשלים את תוכן ההודעה.'] : []), ...(totalRecipients === 0 ? ['יש לבחור נמענים לשליחה.'] : []), ...(!hasConnectedSelected || !senderReady ? ['יש לחבר את חשבון הוואטסאפ ולהמתין לאימות החיבור.'] : []), ...(broadcastCost.hasPending ? ['יש להמתין לטעינת המחיר.'] : []), ...(!waTemplate && !waActiveConversation ? ['יש לבחור תבנית מאושרת או נמענים עם שיחה פעילה.'] : [])]} sendAction={<Button className="personal-wa-source-button gap-2 px-3" onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />שליחת הודעה{totalRecipients > 0 && <span className="tabular-nums">({totalRecipients.toLocaleString('he-IL')})</span>}</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
                           </Button>}
