@@ -1,3 +1,8 @@
+## Udi account data visibility December 7
+- [ ] Compare Udi/Yehuda Whitman account identity and active workspace with imported leads, tasks, activities, chats and source properties.
+- [ ] Audit RLS and dashboard/tasks/chats queries for owner-only or default filters that hide his records.
+- [ ] Fix the verified cause, sign in as Udi, verify the real screens and report the exact diagnosis. No messages or publishing.
+
 ## Chat activity and WhatsApp profile photos December 7
 - [x] Hide contacts without real messages or imported activity; sort by descending actual activity and show its real timestamp, never a future task date.
 - [x] Refresh WhatsApp profile photos for displayed contacts, persist saved photo URLs and per-contact diagnostics, and expose every failure in the chat screen.
