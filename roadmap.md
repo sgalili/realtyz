@@ -2,7 +2,7 @@
 - [x] Compare Udi/Yehuda Whitman account identity and active workspace with imported leads, tasks, activities, chats and source properties.
 - [x] Audit RLS and dashboard/tasks/chats queries for owner-only or default filters that hide his records.
 - [x] Signed in as Udi on preview and the live domain: 65 leads, 64 chats, 55 open of 73 tasks, 9 call summaries, 51 visible chats. No RLS or filter defect found; remaining zeros are active properties (100 imported properties kept as source records), campaigns, tours and notes. First login lands on the empty My Properties page.
-- [ ] Converting the 100 imported source properties into Udi's active inventory waits on the owner's explicit decision.
+- [x] Added the 100 imported properties to Udi's My Properties as private drafts (hold, unpublished, no partner sharing); matching, discovery and messaging triggers were skipped for this load.
 
 ## Chat activity and WhatsApp profile photos December 7
 - [x] Hide contacts without real messages or imported activity; sort by descending actual activity and show its real timestamp, never a future task date.
