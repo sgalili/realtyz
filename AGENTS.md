@@ -63,3 +63,5 @@
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app holds guards/providers, pages render client-side, /demo is a router rewrite, links use router-compat. Why: same guards, demo isolation.
 
+- Client-type pages /clients/{sellers,buyers,landlords,renters} render LeadCRM with lockedKind, which pins every list/count/filter query to that lead_category. Why: isolated per-type pages without a mixed filter.
+- Exact matching (strictPropertyMatch) rejects missing core facts; buyer/renter jobs merge chat-stated requirements (preferences.chat_requirements) only into empty card fields and search Yad2 before internal inventory. Why: no guessed or approximate matches.

@@ -1810,3 +1810,5 @@ Recent AI routing:
 - [x] Deleted the 100 incomplete draft properties from Udi's workspace (476f8cdf…); his My Properties is empty.
 - [x] Added "חיפוש חופשי ביד2" tab in the Yad2 import card, using yad2-unlocker native AI search (preview only); "הוסף לנכסים שלי" reuses the full single-ad import.
 - [ ] Live search against Yad2 not yet run (costs Bright Data credits).
+
+- [x] Udi workspace: 4 client pages, exact matching icons, WhatsApp photo refresh (Dec 8 2026)

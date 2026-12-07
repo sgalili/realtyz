@@ -6,6 +6,7 @@ export type BuyerProperty = {
   neighborhood: string; price: number | null; rooms: number | null; sqm: number | null;
   property_type: string; deal_type: string; photos: string[]; url: string | null;
   attributes: Record<string, unknown>; description: string; last_seen_at: string | null;
+  match_reasons?: string[];
 };
 const number = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null;
@@ -111,4 +112,49 @@ export function normalizeBuyerProperty(row: Record<string, unknown>, source: str
     url: typeof row['source_url'] === 'string' && /^https:\/\//.test(row['source_url']) ? row['source_url'] : null,
     attributes:normalized,description:String(row['description'] ?? ''),last_seen_at:typeof row['last_seen_at'] === 'string' ? row['last_seen_at'] : null,
   };
+}
+
+export type StrictMatch = { matches: boolean; reasons: string[] };
+const fmt = (n: number) => `₪${n.toLocaleString('he-IL')}`;
+/**
+ * Exact-only matching for client/property buttons: core facts must be present on both sides.
+ * A requested type or area that the property does not state is a non-match, never a guess.
+ */
+export function strictPropertyMatch(criteria: BuyerCriteria, property: BuyerProperty): StrictMatch {
+  const base = buyerPropertyScore(criteria, property);
+  if (!base.matches) return { matches:false, reasons:[] };
+  const reasons: string[] = [];
+  const cities = list(criteria['cities']).length ? list(criteria['cities']) : list(criteria['city']);
+  if (cities.length) reasons.push(`עיר: ${property.city}`);
+  if (criteria['deal_type']) reasons.push(property.deal_type === 'rent' ? 'עסקה: שכירות' : 'עסקה: מכירה');
+  const type = text(criteria['property_type']);
+  if (type) {
+    if (!text(property.property_type)) return { matches:false, reasons:[] };
+    reasons.push(`סוג נכס: ${property.property_type}`);
+  }
+  const rawHoods = criteria['neighborhoods'] ?? criteria['neighborhood'];
+  const hoods = splitAreas(Array.isArray(rawHoods) ? rawHoods : rawHoods ? [rawHoods] : []);
+  if (hoods.length) {
+    const place = text([property.neighborhood, property.address].join(' '));
+    if (!hoods.some(h => place.includes(h))) return { matches:false, reasons:[] };
+    reasons.push(`שכונה: ${property.neighborhood || property.address}`);
+  }
+  const range = parseBuyerBudget(criteria['budget_range']);
+  const min = number(criteria['budget_min']) ?? range?.budget_min ?? null;
+  const max = number(criteria['budget_max']) ?? range?.budget_max ?? null;
+  if ((min !== null || max !== null) && property.price !== null) reasons.push(`מחיר ${fmt(property.price)} בתוך התקציב${max !== null ? ` (עד ${fmt(max)})` : ''}`);
+  const roomsMin = number(criteria['rooms_min']) ?? number(criteria['rooms']);
+  if (roomsMin !== null && property.rooms !== null) reasons.push(`${property.rooms} חדרים`);
+  return { matches:true, reasons };
+}
+
+/** Critical facts a client card must state before any exact search runs. */
+export function missingCriticalCriteria(criteria: BuyerCriteria): string[] {
+  const missing: string[] = [];
+  const hasArea = list(criteria['cities']).length > 0 || list(criteria['city']).length > 0;
+  if (!hasArea) missing.push('עיר או אזור');
+  const range = parseBuyerBudget(criteria['budget_range']);
+  if (number(criteria['budget_max']) === null && number(criteria['budget_min']) === null && range?.budget_min == null && range?.budget_max == null) missing.push('תקציב');
+  if (!criteria['deal_type']) missing.push('סוג עסקה');
+  return missing;
 }

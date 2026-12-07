@@ -2,7 +2,7 @@ import type { PlatformMode } from '@/hooks/usePlatformMode';
 import type { DemoType } from '@/pages/demo/demoData';
 
 // These are the existing broker pages, not a second demo interface.
-const brokerPages = ['/properties', '/properties-hub', '/dashboard', '/command-center', '/tasks', '/signatures', '/campaigns', '/ads', '/campaign-strategy', '/approval-queue', '/inbox', '/communication', '/crm', '/leads', '/lead-crm', '/lead-profile', '/crm/profile', '/profile', '/api-settings', '/settings/connections', '/social-connect', '/knowledge', '/strategy-bank', '/wallet', '/billing', '/business-performance', '/insights', '/activity-log', '/live-activity', '/automations', '/ai-content', '/terms', '/privacy-policy', '/faq', '/about-toraff'];
+const brokerPages = ['/properties', '/properties-hub', '/dashboard', '/command-center', '/tasks', '/signatures', '/campaigns', '/ads', '/campaign-strategy', '/approval-queue', '/inbox', '/communication', '/crm', '/leads', '/lead-crm', '/clients', '/lead-profile', '/crm/profile', '/profile', '/api-settings', '/settings/connections', '/social-connect', '/knowledge', '/strategy-bank', '/wallet', '/billing', '/business-performance', '/insights', '/activity-log', '/live-activity', '/automations', '/ai-content', '/terms', '/privacy-policy', '/faq', '/about-toraff'];
 export function brokerDemoRedirect(path: string, mode: PlatformMode): string | null {
   if (mode !== 'brokers_only') return null;
   if (path === '/commission-mechanism' || path === '/pricing') return null;

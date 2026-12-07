@@ -1,4 +1,5 @@
 import { PriceInput } from "@/components/ui/price-input";
+import { ClientMatchButton } from '@/components/leads/ClientMatchButton';
 import { FullPageLoading } from '@/components/ui/full-page-loading';
 import { preserveListingFeatures } from '@/lib/adRecovery';
 import { useState, useEffect, useRef } from 'react';
@@ -1420,6 +1421,7 @@ export default function PropertyDetail() {
             )}
             <Button size="icon" variant="ghost" onClick={() => navigate(`/campaigns?tab=create&channel=facebook&properties=${property.id}&listing=${property.id}`, { state: returnState() })} aria-label="צור קמפיין לנכס" title="צור קמפיין לנכס" className="h-8 w-8 text-muted-foreground"><Megaphone className="h-5 w-5" /></Button>
             <PropertyShareMenu results={[{ key: property.id, localId: property.id, source: 'mine', title: property.title ?? null, address: property.address ?? null, city: property.city ?? null, price: typeof property.price === 'number' ? property.price : null, rooms: property.rooms ?? null, size_sqm: property.size_sqm ?? null, property_type: property.property_type ?? null, listing_type: Number(property.price) < 50_000 ? 'rent' : 'sale', photos } as any]} iconOnly variant="ghost" />
+            {property.id && <ClientMatchButton listingId={property.id} />}
             <Button size="icon" variant="ghost" onClick={openCommunicationCards} aria-label="פתיחת הערות ותקשורת" title="פתיחת הערות ותקשורת" className="h-8 w-8 text-muted-foreground"><NotebookPen className="h-5 w-5" /></Button>
             <Button size="icon" variant="ghost" onClick={() => setEditMode(true)} aria-label="עריכת נכס" title="עריכת נכס" className="h-8 w-8 text-muted-foreground"><Pencil className="h-5 w-5" /></Button>
             <Button

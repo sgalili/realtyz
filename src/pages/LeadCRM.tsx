@@ -7,13 +7,15 @@ import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings'
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
 import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
+import { ClientMatchButton } from '@/components/leads/ClientMatchButton';
+import { SearchCheck } from 'lucide-react';
 import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { AiResponseToggle } from '@/components/AiResponseToggle';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 function BrokerBuyerDetails({ lead }: { lead:{ id:string;full_name:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> } }) {
   const brokersOnly = useBrokersOnly();
   if (!brokersOnly || !lead.preferences || !['buyer','renter','seller','landlord','trader'].includes(String(lead.preferences['lead_kind']))) return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={String(lead.preferences['lead_kind'])} preferences={lead.preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{lead.preferences['lead_kind'] === 'buyer' && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={lead.preferences} />}</>;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={String(lead.preferences['lead_kind'])} preferences={lead.preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(lead.preferences['lead_kind'] === 'buyer' || lead.preferences['lead_kind'] === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={lead.preferences} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -528,7 +530,7 @@ function EditableInlineText({
 }
 
 
-const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { activityOnly?: boolean; embeddedLeadId?: string; onEmbeddedClose?: () => void } = {}) => {
+const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, lockedKind }: { activityOnly?: boolean; embeddedLeadId?: string; onEmbeddedClose?: () => void; lockedKind?: LeadKind } = {}) => {
   const { connected: homelyConnected } = useHomelyConnection();
   const { user } = useAuth();
   const { recruitmentMode, listingsEnabled } = useWorkspaceFeatures();
@@ -575,7 +577,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [profileFilter, setProfileFilter] = useState<string>('all');
   const [dealTypeFilter, setDealTypeFilter] = useState<string>('all');
-  const [leadKinds, setLeadKinds] = useState<LeadKind[]>([]);
+  const [leadKindsState, setLeadKinds] = useState<LeadKind[]>(lockedKind ? [lockedKind] : []);
+  // Dedicated client-type pages (sellers/buyers/landlords/renters) pin one category.
+  const leadKinds = lockedKind ? [lockedKind] : leadKindsState;
   const leadKindFilter = leadKinds.length ? [...leadKinds].sort().join(',') : 'all';
   const brokersOnlyMode = useBrokersOnly();
   const roleInfo = useUserRole();
@@ -597,7 +601,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     });
     return all.filter((o) => allowed.includes(o.v) && (!brokersOnlyMode || o.v !== 'affiliate'));
   }, [isOwnerOnlyView, isDeveloperView, isBrokerView, roleInfo.isAffiliate, termsAcceptedAt, user, brokersOnlyMode]);
-  const categoryOrFilter = leadCategoryOrFilter(leadKinds, leadKindOptions.map((option) => option.v));
+  const categoryOrFilter = lockedKind ? leadCategoryOrFilter([lockedKind], [lockedKind]) : leadCategoryOrFilter(leadKinds, leadKindOptions.map((option) => option.v));
   useEffect(() => {
     setLeadKinds((cur) => cur.filter((k) => leadKindOptions.some((o) => o.v === k)));
   }, [leadKindOptions]);
@@ -964,10 +968,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
 
   // Lightweight query for filter options (distinct values)
   const { data: filterOptions } = useQuery({
-    queryKey: ['lead-filter-options', user?.id, activeWorkspaceId],
+    queryKey: ['lead-filter-options', user?.id, activeWorkspaceId, lockedKind ?? 'all'],
     enabled: !isDemoMode && !!user && !!activeWorkspaceId,
     queryFn: async () => {
-      const { data } = await supabase.from('leads').select('city, interest_tag, status, sentiment, preferences');
+      let optionsQuery = supabase.from('leads').select('city, interest_tag, status, sentiment, preferences');
+      if (lockedKind) optionsQuery = (optionsQuery as any).eq('lead_category', lockedKind);
+      const { data } = await optionsQuery;
       const cities = [...new Set((data ?? []).map(v => v.city).filter(Boolean))];
       const interests = [...new Set((data ?? []).map(v => v.interest_tag).filter(Boolean))];
       const statuses = [...new Set((data ?? []).map(v => v.status).filter(Boolean))];
@@ -998,12 +1004,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
     refetchInterval: 60_000,
   });
   const { data: realTotalCount = 0 } = useQuery({
-    queryKey: ['leads-total', user?.id, activeWorkspaceId],
+    queryKey: ['leads-total', user?.id, activeWorkspaceId, lockedKind ?? 'all'],
     enabled: !isDemoMode && !!user && !!activeWorkspaceId,
     queryFn: async () => {
-      const { count } = await supabase
+      let totalQuery = supabase
         .from('leads')
         .select('id', { count: 'exact', head: true });
+      if (lockedKind) totalQuery = (totalQuery as any).eq('lead_category', lockedKind);
+      const { count } = await totalQuery;
       return count ?? 0;
     },
     staleTime: 60 * 1000,
@@ -1928,7 +1936,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                 onToggle={() => { setSelectMode((v) => !v); setSelectedIds(new Set()); }}
               />
               <div className="scrollbar-none flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto">
-                {leadKindOptions.map((t) => {
+                {(lockedKind ? [] : leadKindOptions).map((t) => {
                   const on = leadKinds.includes(t.v);
                   return (
                     <button
@@ -2512,6 +2520,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose }: { ac
                         {listingsEnabled && (
                           <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-orange-500 shadow-none hover:bg-transparent focus-visible:bg-transparent active:bg-transparent data-[state=open]:bg-transparent [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
                         )}
+                        {['buyer','renter'].includes(String(selectedVoter.preferences?.lead_kind)) && <button type="button" aria-label="התאמת נכסים מדויקת" title="התאמת נכסים מדויקת: יד2 ואז המאגר הפנימי" onClick={() => window.dispatchEvent(new CustomEvent('client-match:run', { detail: selectedVoter.id }))} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
+                          <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                        </button>}
+                        {['seller','landlord'].includes(String(selectedVoter.preferences?.lead_kind)) && <ClientMatchButton leadId={selectedVoter.id} />}
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
@@ -3029,6 +3041,8 @@ export function InboxLeadDetails({ leadId, onClose }: { leadId: string; onClose:
   return <LeadCRM key={leadId} embeddedLeadId={leadId} onEmbeddedClose={onClose} />;
 }
 
-export default function LeadCRMPage({ activityOnly = false }: { activityOnly?: boolean } = {}) {
+export default function LeadCRMPage({ activityOnly = false, lockedKind }: { activityOnly?: boolean; lockedKind?: LeadKind } = {}) {
+  // Client-type pages render only their own category, without the mixed direction tabs.
+  if (lockedKind) return <LeadCRM lockedKind={lockedKind} />;
   return activityOnly ? <LeadCRM activityOnly /> : <><LeadScreeningSettings /><LeadDirectionTabs><LeadCRM /></LeadDirectionTabs></>;
 }

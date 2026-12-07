@@ -244,6 +244,10 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/signatures(?:\/|$)/, title: "חתימות דיגיטליות" },
   { match: /^\/dashboard$/, title: "לוח בקרה" },
   { match: /^\/referral/, title: "מזמינים ומרוויחים" },
+  { match: /^\/clients\/sellers/, title: "מוכרים" },
+  { match: /^\/clients\/buyers/, title: "קונים" },
+  { match: /^\/clients\/landlords/, title: "משכירים" },
+  { match: /^\/clients\/renters/, title: "שוכרים" },
   { match: /^\/lead-crm/, title: "קונים / שוכרים" },
   { match: /^\/inbox/, title: "צ׳אטים" },
   { match: /^\/communication/, title: "צ׳אטים" },
@@ -550,7 +554,7 @@ export function PageHero() {
           {!dashboardDestination && origin && location.pathname === '/developer-dashboard' && (
             <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>
           )}
-          {location.pathname.startsWith("/lead-crm") && <LeadsHeroAddButton />}
+          {(location.pathname.startsWith("/lead-crm") || location.pathname.startsWith("/clients/")) && <LeadsHeroAddButton />}
           {isPostsPage && <CampaignsHeroAddButton />}
           {!dashboardDestination && origin && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button

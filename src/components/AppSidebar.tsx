@@ -100,6 +100,14 @@ const MY_CLIENTS_ITEM: NavItem = {
   badgeClass: 'bg-sky-50 text-sky-700 ring-sky-200',
 };
 
+/** Four isolated client-type pages, in the fixed broker order. */
+const CLIENT_TYPE_ITEMS: NavItem[] = [
+  { title: 'מוכרים', url: '/clients/sellers', icon: Home, iconColor: '!text-[hsl(var(--success))]', badgeClass: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  { title: 'קונים', url: '/clients/buyers', icon: ClientsIcon, iconColor: '!text-[hsl(var(--sale))]', badgeClass: 'bg-sky-50 text-sky-700 ring-sky-200' },
+  { title: 'משכירים', url: '/clients/landlords', icon: Home, iconColor: '!text-[hsl(var(--nav-partners))]', badgeClass: 'bg-violet-50 text-violet-700 ring-violet-200' },
+  { title: 'שוכרים', url: '/clients/renters', icon: ClientsIcon, iconColor: '!text-[hsl(var(--nav-chats))]', badgeClass: 'bg-cyan-50 text-cyan-700 ring-cyan-200' },
+];
+
 /**
  * Each destination owns a unique semantic icon token independent of text inheritance.
  */
@@ -269,7 +277,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
       const projects = NAV_ITEMS.find((i) => i.url === '/developers');
       return projects ? [{ ...projects, title: 'הפרויקטים שלנו', url: '/developer-dashboard' }, ...base] : base;
     }
-    const availableItems = [...NAV_ITEMS, MY_ADS_ITEM, ...(brokersOnly ? [MY_CLIENTS_ITEM] : [])];
+    const availableItems = [...NAV_ITEMS, MY_ADS_ITEM, ...(brokersOnly ? [MY_CLIENTS_ITEM, ...CLIENT_TYPE_ITEMS] : [])];
     return BROKER_NAV_PATHS
       .map((path) => availableItems.find((item) => item.url === path))
       .filter((item): item is NavItem => {
@@ -305,6 +313,10 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     switch (url) {
       case '/command-center': return counts.tasks;
       case '/lead-crm': return counts.leads;
+      case '/clients/sellers': return counts.sellers;
+      case '/clients/buyers': return counts.buyers;
+      case '/clients/landlords': return counts.landlords;
+      case '/clients/renters': return counts.renters;
       case '/properties': return counts.listings;
       case '/developer-dashboard': return counts.projects;
       case '/inbox': return counts.chats;

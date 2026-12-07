@@ -45,3 +45,22 @@ describe('ranked automatic buyer matching',() => {
     expect(rankBuyerProperties({city:'הרצליה',parking:true,storage:true},[sparse,property]).map(row => row.id)).toEqual(['one','sparse']);
   });
 });
+
+import { strictPropertyMatch, missingCriticalCriteria } from './buyerMatching';
+describe('exact client matching', () => {
+  const base = { id:'1',source:'yad2',title:'',address:'הנעורים 3',city:'הרצליה',neighborhood:'',price:3_000_000,rooms:4,sqm:100,property_type:'דירה',deal_type:'sale',photos:[],url:null,attributes:{},description:'',last_seen_at:null };
+  it('rejects a property over budget', () => {
+    expect(strictPropertyMatch({ city:'הרצליה',deal_type:'sale',budget_max:2_500_000 }, base).matches).toBe(false);
+  });
+  it('rejects a requested neighborhood the property does not state', () => {
+    expect(strictPropertyMatch({ city:'הרצליה',deal_type:'sale',budget_max:3_500_000,neighborhood:'נוף ים' }, base).matches).toBe(false);
+  });
+  it('accepts an exact match and explains why', () => {
+    const r = strictPropertyMatch({ city:'הרצליה',deal_type:'sale',budget_max:3_500_000 }, base);
+    expect(r.matches).toBe(true);
+    expect(r.reasons.some(x => x.includes('הרצליה'))).toBe(true);
+  });
+  it('names missing critical client data', () => {
+    expect(missingCriticalCriteria({ deal_type:'sale' })).toEqual(['עיר או אזור','תקציב']);
+  });
+});

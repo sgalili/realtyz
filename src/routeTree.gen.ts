@@ -83,6 +83,10 @@ import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WhatIsToraffRouteImport } from './routes/what-is-toraff'
 import { Route as AgencyUserIdRouteImport } from './routes/agency/$userId'
 import { Route as BrokerUserIdRouteImport } from './routes/broker/$userId'
+import { Route as ClientsBuyersRouteImport } from './routes/clients/buyers'
+import { Route as ClientsLandlordsRouteImport } from './routes/clients/landlords'
+import { Route as ClientsRentersRouteImport } from './routes/clients/renters'
+import { Route as ClientsSellersRouteImport } from './routes/clients/sellers'
 import { Route as CrmIndexRouteImport } from './routes/crm/index'
 import { Route as DemoIndexRouteImport } from './routes/demo/index'
 import { Route as DemoTypeRouteImport } from './routes/demo/$type'
@@ -512,6 +516,26 @@ const BrokerUserIdRoute = BrokerUserIdRouteImport.update({
   path: '/broker/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClientsBuyersRoute = ClientsBuyersRouteImport.update({
+  id: '/clients/buyers',
+  path: '/clients/buyers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientsLandlordsRoute = ClientsLandlordsRouteImport.update({
+  id: '/clients/landlords',
+  path: '/clients/landlords',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientsRentersRoute = ClientsRentersRouteImport.update({
+  id: '/clients/renters',
+  path: '/clients/renters',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientsSellersRoute = ClientsSellersRouteImport.update({
+  id: '/clients/sellers',
+  path: '/clients/sellers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CrmIndexRoute = CrmIndexRouteImport.update({
   id: '/crm/',
   path: '/crm/',
@@ -891,6 +915,10 @@ export interface FileRoutesByFullPath {
   '/what-is-toraff': typeof WhatIsToraffRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/clients/buyers': typeof ClientsBuyersRoute
+  '/clients/landlords': typeof ClientsLandlordsRoute
+  '/clients/renters': typeof ClientsRentersRoute
+  '/clients/sellers': typeof ClientsSellersRoute
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
@@ -1025,6 +1053,10 @@ export interface FileRoutesByTo {
   '/what-is-toraff': typeof WhatIsToraffRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/clients/buyers': typeof ClientsBuyersRoute
+  '/clients/landlords': typeof ClientsLandlordsRoute
+  '/clients/renters': typeof ClientsRentersRoute
+  '/clients/sellers': typeof ClientsSellersRoute
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
@@ -1160,6 +1192,10 @@ export interface FileRoutesById {
   '/what-is-toraff': typeof WhatIsToraffRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/clients/buyers': typeof ClientsBuyersRoute
+  '/clients/landlords': typeof ClientsLandlordsRoute
+  '/clients/renters': typeof ClientsRentersRoute
+  '/clients/sellers': typeof ClientsSellersRoute
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
@@ -1296,6 +1332,10 @@ export interface FileRouteTypes {
     | '/what-is-toraff'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/clients/buyers'
+    | '/clients/landlords'
+    | '/clients/renters'
+    | '/clients/sellers'
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
@@ -1430,6 +1470,10 @@ export interface FileRouteTypes {
     | '/what-is-toraff'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/clients/buyers'
+    | '/clients/landlords'
+    | '/clients/renters'
+    | '/clients/sellers'
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
@@ -1564,6 +1608,10 @@ export interface FileRouteTypes {
     | '/what-is-toraff'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/clients/buyers'
+    | '/clients/landlords'
+    | '/clients/renters'
+    | '/clients/sellers'
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
@@ -1699,6 +1747,10 @@ export interface RootRouteChildren {
   WhatIsToraffRoute: typeof WhatIsToraffRoute
   AgencyUserIdRoute: typeof AgencyUserIdRoute
   BrokerUserIdRoute: typeof BrokerUserIdRoute
+  ClientsBuyersRoute: typeof ClientsBuyersRoute
+  ClientsLandlordsRoute: typeof ClientsLandlordsRoute
+  ClientsRentersRoute: typeof ClientsRentersRoute
+  ClientsSellersRoute: typeof ClientsSellersRoute
   DemoTypeRoute: typeof DemoTypeRoute
   DeveloperUserIdRoute: typeof DeveloperUserIdRoute
   GoCodeIdRoute: typeof GoCodeIdRoute
@@ -2279,6 +2331,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrokerUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clients/buyers': {
+      id: '/clients/buyers'
+      path: '/clients/buyers'
+      fullPath: '/clients/buyers'
+      preLoaderRoute: typeof ClientsBuyersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clients/landlords': {
+      id: '/clients/landlords'
+      path: '/clients/landlords'
+      fullPath: '/clients/landlords'
+      preLoaderRoute: typeof ClientsLandlordsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clients/renters': {
+      id: '/clients/renters'
+      path: '/clients/renters'
+      fullPath: '/clients/renters'
+      preLoaderRoute: typeof ClientsRentersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clients/sellers': {
+      id: '/clients/sellers'
+      path: '/clients/sellers'
+      fullPath: '/clients/sellers'
+      preLoaderRoute: typeof ClientsSellersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/crm/': {
       id: '/crm/'
       path: '/crm'
@@ -2763,6 +2843,10 @@ const rootRouteChildren: RootRouteChildren = {
   WhatIsToraffRoute: WhatIsToraffRoute,
   AgencyUserIdRoute: AgencyUserIdRoute,
   BrokerUserIdRoute: BrokerUserIdRoute,
+  ClientsBuyersRoute: ClientsBuyersRoute,
+  ClientsLandlordsRoute: ClientsLandlordsRoute,
+  ClientsRentersRoute: ClientsRentersRoute,
+  ClientsSellersRoute: ClientsSellersRoute,
   DemoTypeRoute: DemoTypeRoute,
   DeveloperUserIdRoute: DeveloperUserIdRoute,
   GoCodeIdRoute: GoCodeIdRoute,

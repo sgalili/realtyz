@@ -20,10 +20,18 @@ export function useSidebarCounts() {
     refetchInterval: 120000,
     queryFn: async () => {
       // One workspace-authorized server aggregation instead of nine client reads.
-      const empty = { leads: 0, listings: 0, chats: 0, deals: 0, campaigns: 0, tasks: 0, sharedListings: 0, invitations: 0, projects: 0 };
+      const empty = { sellers: 0, buyers: 0, landlords: 0, renters: 0, leads: 0, listings: 0, chats: 0, deals: 0, campaigns: 0, tasks: 0, sharedListings: 0, invitations: 0, projects: 0 };
       const { data, error } = await (supabase as any).rpc('get_sidebar_counts', { _ws: workspaceOwnerId });
       if (error || !data) throw error ?? new Error('inventory_counts_unavailable');
-      return { ...empty, ...(data as Record<string, number>) };
+      // Per client-type totals for the four isolated client pages.
+      const kinds = ['seller', 'buyer', 'landlord', 'renter'] as const;
+      const kindCounts = await Promise.all(kinds.map(async (kind) => {
+        const { count } = await (supabase.from('leads') as any).select('id', { count: 'exact', head: true })
+          .eq('workspace_owner_id', workspaceOwnerId).eq('is_demo', false).eq('lead_category', kind);
+        return count ?? 0;
+      }));
+      const [sellers = 0, buyers = 0, landlords = 0, renters = 0] = kindCounts;
+      return { ...empty, ...(data as Record<string, number>), sellers, buyers, landlords, renters };
     },
   });
 }

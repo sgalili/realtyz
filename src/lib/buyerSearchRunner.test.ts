@@ -54,7 +54,7 @@ describe('live buyer search', () => {
   it('stops after cancellation without overwriting the job with failure or results', async () => {
     const patches: Record<string, unknown>[] = [];
     let saves = 0;
-    const job = { id: 'job', lead_id: 'lead', workspace_owner_id: 'owner', criteria: { city: 'הרצליה' } };
+    const job = { id: 'job', lead_id: 'lead', workspace_owner_id: 'owner', criteria: { city: 'הרצליה', budget_max: 4000000 } };
     const db = {
       rpc: async (name: string) => ({ error: null, data: name === 'claim_buyer_search' ? [job] : [{ platform_mode: 'brokers_only' }] }),
       from: () => {

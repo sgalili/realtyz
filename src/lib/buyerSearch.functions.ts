@@ -49,7 +49,7 @@ export async function handleBuyerSearchRequest(request:Request) {
     if (lead.error || !lead.data) throw new Error('הלקוח אינו זמין במרחב העבודה');
     const row = lead.data as Record<string,unknown>;
     const prefs = row['preferences'] && typeof row['preferences'] === 'object' && !Array.isArray(row['preferences']) ? row['preferences'] as Record<string,unknown> : {};
-    if (row['is_demo'] === true || prefs['lead_kind'] !== 'buyer') throw new Error('איתור נכסים זמין לקונים בלבד');
+    if (row['is_demo'] === true || (prefs['lead_kind'] !== 'buyer' && prefs['lead_kind'] !== 'renter')) throw new Error('איתור נכסים זמין לקונים ולשוכרים בלבד');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     // Rapid repeat requests (double taps, save + button) reuse the fresh job
     // instead of cancelling it mid-search.
