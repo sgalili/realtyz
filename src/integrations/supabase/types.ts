@@ -7810,6 +7810,69 @@ export type Database = {
         }
         Relationships: []
       }
+      lead_field_enrichments: {
+        Row: {
+          created_at: string
+          evidence: string
+          field_key: string
+          field_value: NonNullable<Json>
+          id: string
+          lead_id: string
+          source_at: string | null
+          source_channel: string | null
+          source_id: string | null
+          source_label: string
+          source_type: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          evidence: string
+          field_key: string
+          field_value: NonNullable<Json>
+          id?: string
+          lead_id: string
+          source_at?: string | null
+          source_channel?: string | null
+          source_id?: string | null
+          source_label: string
+          source_type: string
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          evidence?: string
+          field_key?: string
+          field_value?: NonNullable<Json>
+          id?: string
+          lead_id?: string
+          source_at?: string | null
+          source_channel?: string | null
+          source_id?: string | null
+          source_label?: string
+          source_type?: string
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_field_enrichments_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lead_first_whatsapp_claims: {
         Row: {
           created_at: string
@@ -13233,6 +13296,10 @@ export type Database = {
         }
         Returns: number
       }
+      apply_lead_history_enrichment: {
+        Args: { _candidates: Json; _lead_id: string }
+        Returns: Json
+      }
       approve_invite_verified_deal: {
         Args: { _source_id: string; _source_type: string; _user_id: string }
         Returns: string
@@ -15963,6 +16030,10 @@ export type Database = {
       }
       valid_signup_full_name: { Args: { _full_name: string }; Returns: boolean }
       verify_internal_secret: { Args: { _secret: string }; Returns: boolean }
+      verify_lead_field_enrichment: {
+        Args: { _enrichment_id: string }
+        Returns: boolean
+      }
       wipe_demo_data: { Args: Record<PropertyKey, never>; Returns: Json }
       ws_current_access: { Args: { _ws: string }; Returns: boolean }
       ws_fb_comment_access: { Args: { _comment_id: string }; Returns: boolean }

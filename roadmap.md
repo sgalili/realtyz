@@ -1,3 +1,9 @@
+## Explicit client-history enrichment December 8
+- [x] Analyze authorized messages, chats, activities and notes with explicit-only extraction; distinguish residence facts from search preferences. Removed the older heuristic auto-fill without provenance.
+- [x] Fill only empty native fields/preference keys atomically, with per-field source evidence and pending-verification records; conflicts stay blank.
+- [x] Add client-card controls, provenance/verification UI and an orderly post-run summary of fills, sources and items to verify.
+- [x] 13 focused extraction/database tests and typecheck passed. Real mobile Udi workflow on אתי ויניב: 29 sources, budget ₪2,000,000 and search areas filled from CRM evidence, both pending verification; conflicting requirements left blank; rerun filled zero and created no duplicates; no browser/network errors. Commit pending.
+
 ## Four lead pages, campaigns, tasks, dates and timeline December 8
 - [x] Remove old combined lead pages/routes/menu; keep four isolated category pages with hero counts and context-only back arrows. Property inventory and lead-profile deep links remain intact.
 - [x] Move category search/filter into hero drawer; align name header and place multiselect checkbox plus table-settings gear in the header row.
@@ -12,7 +18,7 @@
 - [x] CRM hero back arrow after the plus, returning to the exact previous screen/scroll.
 - [x] Matches show top 10, keyword refinement and "טען 10 נוספות" (client cards and property cards).
 - [x] Super Admin Connections: Green API instance/token/apiUrl/mediaUrl, live status, per-number photo test with exact reason; "not on WhatsApp" separated from "no photo / privacy".
-- [ ] Auto-complete missing client-card details from all chats/messages/activities with source marking, never overwriting verified manual data.
+- [x] Auto-complete missing client-card details from all chats/messages/activities with source marking, never overwriting verified manual data.
 - [ ] Keyword monitoring in the user's personal WhatsApp groups: free-text search stack, run all/some, edit/delete, manual / Rita autopilot / approval-only copilot per finding.
 
 ## Facebook search stack and Rita modes December 7

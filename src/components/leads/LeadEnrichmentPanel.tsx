@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { IsraeliCityPicker } from '@/components/IsraeliCityPicker';
 import LeadEnrichmentDialog from '@/components/leads/LeadEnrichmentDialog';
+import LeadHistoryEnrichment from '@/components/leads/LeadHistoryEnrichment';
 import { BrandIcon } from '@/components/BrandIcon';
 import { formatPhoneAsTyped, normalizePhoneForStorage } from '@/lib/formatPhone';
 
@@ -175,6 +176,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton }: Prop
 
   return (
     <div className="space-y-3">
+      <LeadHistoryEnrichment key={`history-enrichment:${lead.id}`} lead={lead} />
 
       {/* Contact & Location — phone sits in the same row, right before email */}
       <div>

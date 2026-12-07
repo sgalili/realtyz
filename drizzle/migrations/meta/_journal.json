@@ -2976,6 +2976,13 @@
       "when": 1796685352215,
       "tag": "0424_preserve_lead_receipt_on_import",
       "breakpoints": true
+    },
+    {
+      "idx": 425,
+      "version": "7",
+      "when": 1796686308468,
+      "tag": "0425_lead_history_field_enrichment",
+      "breakpoints": true
     }
   ]
 }
