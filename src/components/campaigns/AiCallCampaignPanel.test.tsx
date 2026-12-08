@@ -10,7 +10,10 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-a' } }) 
 vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => 'workspace-a' }));
 vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: [{ action_key: 'ai_call_minute', label_he: 'שיחת AI', unit_he: 'דקה', price_agorot: 80 }] }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
-vi.mock('@/components/whatsapp/WaAudiencePanel', () => ({ WaAudiencePanel: ({ onApply }: { onApply: (rows: unknown[]) => void }) => <button onClick={() => onApply([{ id: 'phone-a', name: 'ליד בדיקה', leadId: 'lead-a', city: null }])}>בחר ליד בדיקה</button> }));
+vi.mock('@/components/whatsapp/WaAudiencePanel', () => ({ WaAudiencePanel: ({ onApply }: { onApply: (rows: unknown[]) => void }) => <>
+  <button onClick={() => onApply([{ id: 'phone-a', name: 'ליד בדיקה', leadId: 'lead-a', city: null }])}>בחר ליד בדיקה</button>
+  <button onClick={() => onApply([])}>נקה נמענים</button>
+</> }));
 vi.mock('@/components/ui/select', async () => {
   const React = await import('react');
   const Context = React.createContext({ value: '', onValueChange: (_value: string) => {} });
@@ -24,17 +27,48 @@ vi.mock('@/components/ui/select', async () => {
 afterEach(cleanup);
 beforeEach(() => { mocks.call.mockReset(); mocks.call.mockResolvedValue({ success: true }); });
 
+async function pickRecipient() {
+  fireEvent.click(screen.getByRole('button', { name: 'למי שולחים?' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'בחר ליד בדיקה' }));
+}
+
 async function configure() {
   render(<AiCallCampaignPanel />);
   fireEvent.change(screen.getByLabelText('בחירת קול לשיחה'), { target: { value: 'voice-a' } });
+  await pickRecipient();
   fireEvent.change(screen.getByLabelText('נושא השיחה'), { target: { value: 'תיאום ביקור' } });
   fireEvent.change(screen.getByLabelText('הנקודות המרכזיות'), { target: { value: 'זמינות והעדפות' } });
   fireEvent.change(screen.getByLabelText('מטרת השיחה'), { target: { value: 'קביעת מועד' } });
-  fireEvent.click(screen.getByRole('button', { name: 'למי שולחים?' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'בחר ליד בדיקה' }));
   fireEvent.change(screen.getByLabelText('משך מרבי לכל שיחה בדקות'), { target: { value: '3' } });
   fireEvent.click(screen.getByRole('button', { name: 'שיגור שיחות' }));
 }
+
+it('keeps every later field hidden until at least one recipient is chosen', async () => {
+  render(<AiCallCampaignPanel />);
+  fireEvent.change(screen.getByLabelText('בחירת קול לשיחה'), { target: { value: 'voice-a' } });
+  expect(screen.queryByLabelText('נושא השיחה')).toBeNull();
+  expect(screen.queryByLabelText('הנקודות המרכזיות')).toBeNull();
+  expect(screen.queryByLabelText('מטרת השיחה')).toBeNull();
+  expect(screen.queryByLabelText('משך מרבי לכל שיחה בדקות')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'שיגור שיחות' })).toBeNull();
+  await pickRecipient();
+  expect(screen.getByLabelText('נושא השיחה')).toBeInTheDocument();
+  expect(screen.getByLabelText('משך מרבי לכל שיחה בדקות')).toBeInTheDocument();
+});
+
+it('hides the later fields again after every recipient is removed', async () => {
+  render(<AiCallCampaignPanel />);
+  fireEvent.change(screen.getByLabelText('בחירת קול לשיחה'), { target: { value: 'voice-a' } });
+  await pickRecipient();
+  expect(screen.getByLabelText('נושא השיחה')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'למי שולחים? (1)' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'נקה נמענים' }));
+  expect(screen.queryByLabelText('נושא השיחה')).toBeNull();
+  expect(screen.queryByLabelText('הנקודות המרכזיות')).toBeNull();
+  expect(screen.queryByLabelText('מטרת השיחה')).toBeNull();
+  expect(screen.queryByLabelText('משך מרבי לכל שיחה בדקות')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'שיגור שיחות' })).toBeNull();
+});
 
 it('does not dial while preparing a campaign or before launch consent', async () => {
   await configure();

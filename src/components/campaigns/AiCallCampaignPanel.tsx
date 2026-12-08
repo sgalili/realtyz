@@ -50,7 +50,7 @@ export function AiCallCampaignPanel() {
       return data;
     },
   });
-  const topicReady = !!voice && !!topic.trim() && !!points.trim() && !!goal.trim();
+  const recipientsChosen = targets.length > 0;
   const remaining = targets.filter(target => !submitted.current.has(target.leadId));
   const estimate = aiCallCampaignEstimate(prices, remaining.length, minutes);
   const ready = !!workspace && !!estimate.price && aiCallCampaignReady(voice, topic, points, goal, remaining.length, minutes);
@@ -96,21 +96,21 @@ export function AiCallCampaignPanel() {
         </Select>
         {voices.isError && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון קולות משובטים. <Button variant="link" onClick={() => void voices.refetch()}>נסו שוב</Button></p>}
       </div>
-      {voice && <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in">
+      <div className="space-y-2">
+        <Popover open={audienceOpen} onOpenChange={setAudienceOpen}><PopoverTrigger asChild><Button variant="outline" className="h-12 w-full justify-start gap-2 text-base font-bold"><Users className="h-5 w-5" />{targets.length ? `למי שולחים? (${targets.length})` : 'למי שולחים?'}</Button></PopoverTrigger><PopoverContent align="start" dir="rtl" className="max-h-[70dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto"><WaAudiencePanel onApply={rows => { setTargets(rows); setAudienceOpen(false); setConsent(false); }} /></PopoverContent></Popover>
+        {targets.length > 0 && <p className="text-sm text-muted-foreground break-words">{targets.map(target => target.name).join(', ')}</p>}
+      </div>
+      {recipientsChosen && <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in">
         <div className="space-y-2"><label htmlFor="ai-call-topic" className="text-base font-bold">נושא השיחה</label><Input id="ai-call-topic" maxLength={200} value={topic} onChange={event => setTopic(event.target.value)} placeholder="למשל: תיאום ביקור בנכס מתאים" className="h-12 text-base" /></div>
         <div className="space-y-2"><label htmlFor="ai-call-points" className="text-base font-bold">הנקודות המרכזיות</label><Textarea id="ai-call-points" maxLength={800} value={points} onChange={event => setPoints(event.target.value)} placeholder="מה חשוב לברר ולהציג בשיחה?" className="min-h-32 text-base" /></div>
         <div className="space-y-2"><label htmlFor="ai-call-goal" className="text-base font-bold">מטרת השיחה</label><Input id="ai-call-goal" maxLength={300} value={goal} onChange={event => setGoal(event.target.value)} placeholder="למשל: לקבוע מועד לביקור" className="h-12 text-base" /></div>
       </div>}
-      {topicReady && <div className="space-y-2">
-        <Popover open={audienceOpen} onOpenChange={setAudienceOpen}><PopoverTrigger asChild><Button variant="outline" className="h-12 w-full justify-start gap-2 text-base font-bold"><Users className="h-5 w-5" />{targets.length ? `למי שולחים? (${targets.length})` : 'למי שולחים?'}</Button></PopoverTrigger><PopoverContent align="start" dir="rtl" className="max-h-[70dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto"><WaAudiencePanel onApply={rows => { setTargets(rows); setAudienceOpen(false); setConsent(false); }} /></PopoverContent></Popover>
-        {targets.length > 0 && <p className="text-sm text-muted-foreground break-words">{targets.map(target => target.name).join(', ')}</p>}
-      </div>}
-      {topicReady && targets.length > 0 && <div className="space-y-2">
+      {recipientsChosen && <div className="space-y-2">
         <label htmlFor="ai-call-minutes" className="text-base font-bold">משך מרבי לכל שיחה בדקות</label>
         <Input id="ai-call-minutes" type="number" min={1} max={30} step={1} value={Number.isNaN(minutes) ? '' : minutes} onChange={event => setMinutes(event.target.valueAsNumber)} className="h-12 text-base" />
       </div>}
     </fieldset>
-    {topicReady && targets.length > 0 && <div className="space-y-3 border-t border-border pt-4">
+    {recipientsChosen && <div className="space-y-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-base"><span>{remaining.length} שיחות נבחרו</span><span className="font-bold">הערכה מרבית: {estimate.total !== null && Number.isFinite(estimate.total) ? formatCampaignCredits(estimate.total) : 'לא זמינה'}</span></div>
       <p className="text-sm text-muted-foreground">האומדן לפי הזמן המרבי שנבחר. לא נשלחת הודעה לפני השיחה.</p>
       <div className="flex justify-center"><Button disabled={!ready || busy} onClick={() => { setConsent(false); setConfirm(true); }} className="h-12 gap-2 text-base">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Phone className="h-5 w-5" />}{busy ? 'משגר שיחות…' : 'שיגור שיחות'}</Button></div>
