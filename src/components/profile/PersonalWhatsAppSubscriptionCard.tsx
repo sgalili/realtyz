@@ -50,8 +50,8 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   const disconnect = useServerFn(disconnectPersonalWa);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   if (!setup.isEnabled) return <p role="status" className="text-sm text-muted-foreground">החשבון עדיין נטען. אפשר לרענן את הדף בעוד רגע.</p>;
-  if (setup.isPending) return <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
-  if (setup.isError) return <p role="alert" className="text-sm text-destructive">{setup.error instanceof Error ? setup.error.message : 'לא ניתן לבדוק את מצב החיבור כרגע.'}</p>;
+  if (setup.isPending && !setup.data) return <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+  if (setup.isError && !setup.data) return <p role="alert" className="text-sm text-destructive">{setup.error instanceof Error ? setup.error.message : 'לא ניתן לבדוק את מצב החיבור כרגע.'}</p>;
   const { stage, trial, paid } = setup.data;
   const seconds = personalWaTrialSecondsLeft(trial?.activatedAt, now);
   const countdown = [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
@@ -217,7 +217,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
     void label;
   }
 
-  const sendOtp = () => run('send', 'שליחת הקוד נכשלה', async () => {
+  async function sendOtpTask() {
     const { data, error: err } = await withTimeout(supabase.functions.invoke('whatsapp-auth', { body: { action: 'send', phone } }));
     let reason = typeof data?.error === 'string' ? data.error : '';
     if (err && !reason) { const ctx = (err as { context?: Response }).context; const body = ctx ? await ctx.clone().json().catch(() => null) as { error?: string } | null : null; reason = body?.error ?? ''; }
@@ -225,9 +225,10 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
     if (data?.test) throw new Error('זהו מספר בדיקה, ולכן לא נשלח אליו קוד אמיתי');
     const channel = data?.channel === 'sms' ? 'sms' as const : 'whatsapp' as const;
     setOtpChannel(channel === 'sms' ? 'SMS' : 'וואטסאפ');
-    setOtpSent(true); setOtp(''); setSentAt(Date.now());
+    setOtpSent(true); setOtp(''); triedOtp.current = ''; setSentAt(Date.now());
     if (workspace) await withTimeout(recordOtp({ data: { workspace, phone, channel } }), 15000).catch(() => null);
-  }, () => void sendOtp());
+  }
+  const sendOtp = () => run('send', 'שליחת הקוד נכשלה', sendOtpTask, () => void sendOtp());
 
   const verifyOtp = () => run('verify', 'האימות נכשל', async () => {
     const { data, error: err } = await withTimeout(supabase.functions.invoke('whatsapp-auth', { body: { action: 'personal_wa_verify', phone, code: otp } }));
@@ -235,6 +236,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
     if (err && !reason) { const ctx = (err as { context?: Response }).context; const body = ctx ? await ctx.clone().json().catch(() => null) as { error?: string } | null : null; reason = body?.error ?? ''; }
     if (err || !data?.verified) throw new Error(reason || 'הקוד שגוי');
     setVerified(true);
+    // A verified number continues straight to instance preparation; no extra click and no step bouncing.
+    if (provisioningReady) window.setTimeout(() => startRef.current(), 0);
   }, () => void verifyOtp());
 
   const triedOtp = useRef('');
@@ -308,10 +311,15 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
 
   const start = () => run('start', 'לא ניתן להתחיל את החיבור כרגע', async () => {
     if (!workspace) return;
-    setResult({ kind: 'unavailable', value: '' });
     const next = await withTimeout(begin({ data: { workspace, phone } }), 45000);
     if (next.kind === 'payment_required') { setResult({ kind: 'unavailable', value: '' }); onRequirePayment(); return; }
-    if (next.kind === 'verify') { setVerified(false); setOtpSent(false); setResult(null); throw new Error('אימות המספר פג תוקף. שלחו קוד חדש'); }
+    if (next.kind === 'verify') {
+      // Expired verification: send a fresh 4-digit code and open the code boxes, without an error on step 3.
+      setVerified(false); setResult(null); setOtp(''); setOtpSent(false); setFailCount(0);
+      await sendOtpTask();
+      toast.info('אימות המספר פג תוקף. שלחנו קוד חדש');
+      return;
+    }
     if (next.kind === 'unavailable') { setResult({ kind: 'unavailable', value: '' }); throw new Error('פתיחת המופע ב-Green API נכשלה. נסו שוב בעוד רגע'); }
     setResult(next);
     await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) });
