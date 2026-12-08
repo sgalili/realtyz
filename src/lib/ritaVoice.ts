@@ -17,6 +17,7 @@ export const ritaOutboundInputSchema = z.object({
   source: z.string().trim().min(1).max(80).default('lead_card'),
   instructions: z.string().trim().max(1500).optional(),
   voice_id: z.string().trim().max(100).optional(),
+  max_duration_seconds: z.number().int().min(60).max(1800).optional(),
   call_role: ritaCallRoleSchema.optional(),
   hat: ritaCallRoleSchema.optional(),
   invite_context: z.string().trim().max(1500).optional(),

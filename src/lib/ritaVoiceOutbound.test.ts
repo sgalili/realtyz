@@ -86,6 +86,16 @@ describe('Rita outbound context', () => {
     await expect(startRitaOutboundCall({ admin, userClient, userId: BROKER_ID, rawInput: { lead_id: LEAD_ID, call_role: 'broker_invite' } })).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it('passes the chosen AI campaign three-minute cap to the provider', async () => {
+    vi.stubEnv('ELEVENLABS_API_KEY', 'test-key');
+    const request = vi.fn(async (url: string, _init?: RequestInit) => Response.json(url.endsWith('/user/subscription') ? { character_count: 0, character_limit: 1000, can_extend_character_limit: false } : { success: true, conversation_id: 'campaign-call' }));
+    vi.stubGlobal('fetch', request);
+    const { admin, userClient } = mockClients();
+    await startRitaOutboundCall({ admin, userClient, userId: BROKER_ID, rawInput: { lead_id: LEAD_ID, max_duration_seconds: 180, source: 'ai_call_campaign' } });
+    const body = JSON.parse(String(request.mock.calls.find(args => args[0].endsWith('/outbound-call'))?.[1]?.body));
+    expect(body.conversation_initiation_client_data.conversation_config_override.conversation.max_duration_seconds).toBe(180);
+    expect(body.to_number).toBe('+972501234567');
+  });
   it('rejects mismatched explicit hats before contacting the provider', async () => {
     const { admin, userClient } = mockClients();
     const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);

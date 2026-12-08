@@ -234,7 +234,7 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
         ...(resolved.leadId ? { user_id: resolved.leadId } : {}),
         source_info: { source: 'twilio', version: 'toraff-rita-v1' },
         conversation_config_override: {
-          ...(testRole ? { conversation: { max_duration_seconds: RITA_TEST_MAX_SECONDS } } : callRole === 'broker_invite' ? { conversation: { max_duration_seconds: 90 } } : {}),
+          ...(testRole ? { conversation: { max_duration_seconds: RITA_TEST_MAX_SECONDS } } : callRole === 'broker_invite' ? { conversation: { max_duration_seconds: 90 } } : input.max_duration_seconds ? { conversation: { max_duration_seconds: input.max_duration_seconds } } : {}),
           agent: {
             first_message: callRole === 'broker_invite' ? stripHebrewNiqqud(ritaOpeningGreeting(dynamicVariables)) : ritaOpeningGreeting(dynamicVariables),
           },

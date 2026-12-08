@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campaignLandingTab, newCampaignSearch } from './campaignEntry';
+import { campaignLandingTab, newCampaignSearch, campaignHeroCanCreate } from './campaignEntry';
 
 describe('new campaign entry', () => {
   it('always starts channel selection without stale channel, recipients, scheduling or property context', () => {
@@ -9,12 +9,22 @@ describe('new campaign entry', () => {
 });
 
 describe('campaign landing policy', () => {
+  it('hides the plus in channel selection and configuration, even with history', () => {
+    expect(campaignHeroCanCreate(new URLSearchParams('tab=create'), true)).toBe(false);
+    expect(campaignHeroCanCreate(new URLSearchParams('tab=broadcast'), true)).toBe(false);
+    expect(campaignHeroCanCreate(new URLSearchParams(), false)).toBe(false);
+    expect(campaignHeroCanCreate(new URLSearchParams(), undefined)).toBe(false);
+  });
+  it('offers creation from history and the actionable calendar', () => {
+    expect(campaignHeroCanCreate(new URLSearchParams('tab=published'), true)).toBe(true);
+    expect(campaignHeroCanCreate(new URLSearchParams('tab=calendar'), true)).toBe(true);
+  });
   it.each(['create', 'published', 'broadcast', 'calendar'] as const)('honors explicit %s before activity resolves', (tab) => {
     expect(campaignLandingTab(new URLSearchParams({ tab }), undefined)).toBe(tab);
     expect(campaignLandingTab(new URLSearchParams({ tab }), false)).toBe(tab);
     expect(campaignLandingTab(new URLSearchParams({ tab }), true)).toBe(tab);
   });
-  it.each(['whatsapp', 'sms', 'email', 'ivr'])('honors %s deep links', (channel) => {
+  it.each(['whatsapp', 'sms', 'email', 'ivr', 'ai-call'])('honors %s deep links', (channel) => {
     expect(campaignLandingTab(new URLSearchParams({ channel }), undefined)).toBe('broadcast');
   });
   it.each(['facebook', 'instagram'])('honors %s deep links', (channel) => {

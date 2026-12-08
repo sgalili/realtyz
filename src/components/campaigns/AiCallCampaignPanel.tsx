@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { Phone, Loader2, Users } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { useCampaignPricing } from '@/hooks/useCampaignPricing';
+import { supabase } from '@/integrations/supabase/client';
+import { startRitaCall } from '@/lib/ritaVoice.functions';
+import { aiCallCampaignEstimate, aiCallCampaignReady } from '@/lib/aiCallCampaign';
+import { formatCampaignCredits } from '@/lib/campaignServicePricing';
+import { IVR_DEFAULT_VOICES } from '../../../supabase/functions/_shared/ivrVoices';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
+import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
+
+type Target = { id: string; name: string; leadId: string; city: string | null };
+
+export function AiCallCampaignPanel() {
+  const { user } = useAuth();
+  const workspace = useActiveWorkspaceOwnerId();
+  const call = useServerFn(startRitaCall);
+  const { data: prices = [] } = useCampaignPricing();
+  const [voice, setVoice] = useState('');
+  const [topic, setTopic] = useState('');
+  const [points, setPoints] = useState('');
+  const [goal, setGoal] = useState('');
+  const [targets, setTargets] = useState<Target[]>([]);
+  const [audienceOpen, setAudienceOpen] = useState(false);
+  const [minutes, setMinutes] = useState(3);
+  const [confirm, setConfirm] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
+  const [failure, setFailure] = useState('');
+  const submitted = useRef(new Set<string>());
+  const dispatching = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const voices = useQuery({
+    queryKey: ['ai-call-campaign-voices', user?.id, workspace], enabled: !!user && !!workspace,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('cloned_voices').select('id,name,voice_id').eq('workspace_owner_id', workspace ?? '').order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const topicReady = !!voice && !!topic.trim() && !!points.trim() && !!goal.trim();
+  const remaining = targets.filter(target => !submitted.current.has(target.leadId));
+  const estimate = aiCallCampaignEstimate(prices, remaining.length, minutes);
+  const ready = !!workspace && !!estimate.price && aiCallCampaignReady(voice, topic, points, goal, remaining.length, minutes);
+
+  async function dispatch() {
+    if (!ready || !consent || dispatching.current || !workspace) return;
+    dispatching.current = true;
+    setBusy(true); setConfirm(false); setFailure(''); setResult('');
+    let accepted = 0;
+    try {
+      for (const target of remaining) {
+        if (!mounted.current) break;
+        // An uncertain request is never retried automatically or reselected in this launch.
+        submitted.current.add(target.leadId);
+        const response = await call({ data: {
+          lead_id: target.leadId, workspace_owner_id: workspace,
+          voice_id: voice, call_role: 'property_lead', source: 'ai_call_campaign',
+          max_duration_seconds: minutes * 60,
+          instructions: `נושא השיחה: ${topic.trim()}\nנקודות מרכזיות: ${points.trim()}\nמטרת השיחה: ${goal.trim()}`,
+        } });
+        if (!response.success) throw new Error('השיחה לא אושרה');
+        accepted++;
+        setResult(`אושרו לשיגור ${accepted} מתוך ${remaining.length} שיחות`);
+      }
+    } catch {
+      setFailure('השיגור נעצר. בדקו את היסטוריית השיחות לפני ניסיון נוסף.');
+    } finally {
+      setResult(`אושרו לשיגור ${accepted} מתוך ${remaining.length} שיחות`);
+      setBusy(false); dispatching.current = false; setConsent(false);
+    }
+  }
+
+  return <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-6 pb-8">
+    <fieldset disabled={busy} className="min-w-0 space-y-6 disabled:opacity-70">
+      <div className="space-y-2">
+        <label htmlFor="ai-call-voice" className="text-base font-bold">בחירת קול לשיחה</label>
+        <Select dir="rtl" value={voice} onValueChange={setVoice}>
+          <SelectTrigger id="ai-call-voice" className="h-12 w-full text-base font-bold"><SelectValue placeholder="בחירת קול AI או קול משובט" /></SelectTrigger>
+          <SelectContent dir="rtl">
+            {IVR_DEFAULT_VOICES.map(item => <SelectItem key={item.voice_id} value={item.voice_id}>{item.label}</SelectItem>)}
+            {(voices.data ?? []).filter(item => !IVR_DEFAULT_VOICES.some(preset => preset.voice_id === item.voice_id)).map(item => <SelectItem key={item.id} value={item.voice_id}>{item.name} · קול משובט</SelectItem>)}
+          </SelectContent>
+        </Select>
+        {voices.isError && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון קולות משובטים. <Button variant="link" onClick={() => void voices.refetch()}>נסו שוב</Button></p>}
+      </div>
+      {voice && <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in">
+        <div className="space-y-2"><label htmlFor="ai-call-topic" className="text-base font-bold">נושא השיחה</label><Input id="ai-call-topic" maxLength={200} value={topic} onChange={event => setTopic(event.target.value)} placeholder="למשל: תיאום ביקור בנכס מתאים" className="h-12 text-base" /></div>
+        <div className="space-y-2"><label htmlFor="ai-call-points" className="text-base font-bold">הנקודות המרכזיות</label><Textarea id="ai-call-points" maxLength={800} value={points} onChange={event => setPoints(event.target.value)} placeholder="מה חשוב לברר ולהציג בשיחה?" className="min-h-32 text-base" /></div>
+        <div className="space-y-2"><label htmlFor="ai-call-goal" className="text-base font-bold">מטרת השיחה</label><Input id="ai-call-goal" maxLength={300} value={goal} onChange={event => setGoal(event.target.value)} placeholder="למשל: לקבוע מועד לביקור" className="h-12 text-base" /></div>
+      </div>}
+      {topicReady && <div className="space-y-2">
+        <Popover open={audienceOpen} onOpenChange={setAudienceOpen}><PopoverTrigger asChild><Button variant="outline" className="h-12 w-full justify-start gap-2 text-base font-bold"><Users className="h-5 w-5" />{targets.length ? `למי שולחים? (${targets.length})` : 'למי שולחים?'}</Button></PopoverTrigger><PopoverContent align="start" dir="rtl" className="max-h-[70dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto"><WaAudiencePanel onApply={rows => { setTargets(rows); setAudienceOpen(false); setConsent(false); }} /></PopoverContent></Popover>
+        {targets.length > 0 && <p className="text-sm text-muted-foreground break-words">{targets.map(target => target.name).join(', ')}</p>}
+      </div>}
+      {topicReady && targets.length > 0 && <div className="space-y-2">
+        <label htmlFor="ai-call-minutes" className="text-base font-bold">משך מרבי לכל שיחה בדקות</label>
+        <Input id="ai-call-minutes" type="number" min={1} max={30} step={1} value={Number.isNaN(minutes) ? '' : minutes} onChange={event => setMinutes(event.target.valueAsNumber)} className="h-12 text-base" />
+      </div>}
+    </fieldset>
+    {topicReady && targets.length > 0 && <div className="space-y-3 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-base"><span>{remaining.length} שיחות נבחרו</span><span className="font-bold">הערכה מרבית: {estimate.total !== null && Number.isFinite(estimate.total) ? formatCampaignCredits(estimate.total) : 'לא זמינה'}</span></div>
+      <p className="text-sm text-muted-foreground">האומדן לפי הזמן המרבי שנבחר. לא נשלחת הודעה לפני השיחה.</p>
+      <div className="flex justify-center"><Button disabled={!ready || busy} onClick={() => { setConsent(false); setConfirm(true); }} className="h-12 gap-2 text-base">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Phone className="h-5 w-5" />}{busy ? 'משגר שיחות…' : 'שיגור שיחות'}</Button></div>
+    </div>}
+    {result && <p role="status" className="text-center text-base">{result}</p>}
+    {failure && <p role="alert" className="text-center text-destructive">{failure}</p>}
+    <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>אישור שיגור שיחות AI</AlertDialogTitle><AlertDialogDescription>{remaining.length} שיחות, עד {minutes} דקות לשיחה. הערכה מרבית: {estimate.total !== null ? formatCampaignCredits(estimate.total) : 'לא זמינה'}.</AlertDialogDescription></AlertDialogHeader>
+      <label className="flex items-start gap-3 text-base"><Checkbox checked={consent} onCheckedChange={checked => setConsent(checked === true)} />קיבלתי את הסכמת הנמענים לשיחת AI ואני מאשר את החיוג כעת.</label>
+      <AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel>ביטול</AlertDialogCancel><Button disabled={!consent || !ready || busy} onClick={() => void dispatch()}>אישור וחיוג</Button></AlertDialogFooter>
+    </AlertDialogContent></AlertDialog>
+  </section>;
+}

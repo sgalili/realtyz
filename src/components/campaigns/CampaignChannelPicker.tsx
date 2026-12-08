@@ -5,6 +5,7 @@ import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
 import { FacebookPageSelector } from './FacebookPageSelector';
 import { inventoryToolLocked, showInventoryComingSoon } from '@/lib/inventoryCollection';
+import { BrandLogo } from '@/components/social/BrandLogo';
 
 export const DISTRIBUTION_CHANNELS = [
   { id: 'facebook', label: 'Facebook' },
@@ -13,6 +14,7 @@ export const DISTRIBUTION_CHANNELS = [
   { id: 'sms', label: 'SMS' },
   { id: 'ivr', label: 'הודעה טלפונית מוקלטת' },
   { id: 'email', label: 'אימייל' },
+  { id: 'ai-call', label: 'שיחת טלפון AI' },
 ] as const;
 export type DistributionChannel = typeof DISTRIBUTION_CHANNELS[number]['id'];
 
@@ -28,7 +30,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
     <section className="mx-auto w-full max-w-3xl space-y-6" dir="rtl">
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-3">
-          {false && channel && <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="חזרה לבחירת ערוץ" className="shrink-0"><ArrowRight /></Button>}
+          {channel && <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="חזרה לבחירת ערוץ" className="shrink-0"><ArrowRight /></Button>}
           <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-bold text-foreground">
             {channel && <CampaignServiceIcon channel={channel.id} className="h-6 w-6 shrink-0" />}
             <span className="min-w-0">{channel ? `קמפיין · ${channel.label}` : 'בחירת ערוץ להפצה'}</span>
@@ -37,7 +39,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
         </div>
         {channel?.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
       </div>
-      {!channel && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {!channel && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {DISTRIBUTION_CHANNELS.map((item) => {
           const configured = campaignServicePrice(item.id, prices);
           return <Button key={item.id} type="button" variant="outline" onClick={() => { if (!showInventoryComingSoon(item.id)) onSelect(item.id); }} aria-label={`בחירת ${item.label}`}
@@ -48,6 +50,10 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
             <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
           </Button>;
         })}
+        <div aria-label="טיקטוק, X וטלגרם בקרוב" className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-muted p-4 text-center text-muted-foreground">
+          <div className="flex items-center gap-3 grayscale"><BrandLogo platform="tiktok" className="h-7 w-7" /><BrandLogo platform="x" className="h-7 w-7" /><BrandLogo platform="telegram" className="h-7 w-7" /></div>
+          <span className="text-base font-semibold">בקרוב</span>
+        </div>
       </div>}
       {isError && <Button variant="link" onClick={() => void refetch()}>טעינת המחירון מחדש</Button>}
     </section>

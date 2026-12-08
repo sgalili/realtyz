@@ -1,3 +1,8 @@
+## AI call campaign channel December 8
+- [x] Separate eight-tile channel picker and hide redundant campaign plus.
+- [x] Add progressive AI voice/topic/audience/duration flow and credit estimate with explicit dispatch confirmation.
+- [x] Validate duration on the server and pass it to the existing provider; focused tests and signed-in mobile/desktop configuration checks without dialing. Real provider dialing and per-minute settlement remain unverified; no calls or advance messages were sent.
+
 ## Personal WhatsApp group keyword monitoring December 8
 - [x] Connection status, search-card stack (create/edit/delete/pause, run one/selected/all), deduped findings with group/sender/text and card/chat links.
 - [x] Rita modes per finding: manual, autopilot with separate consent, copilot drafts sent only after approval.

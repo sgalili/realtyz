@@ -42,19 +42,25 @@ it.each(DISTRIBUTION_CHANNELS)('selects only the requested $id channel', ({ id, 
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: `בחירת ${label}` }));
-  if (id === 'facebook' || id === 'instagram') expect(onSelect).not.toHaveBeenCalled();
-  else expect(onSelect).toHaveBeenCalledExactlyOnceWith(id);
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(id);
 });
 
-it.each(['Facebook', 'Instagram'])('announces preparation for %s without changing the selected channel', label => {
+it.each(['Facebook', 'Instagram'])('opens the available %s channel without a preparation warning', label => {
   const listener = vi.fn();
   window.addEventListener(INVENTORY_TOOL_EVENT, listener);
   const onSelect = vi.fn();
   render(<CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: `בחירת ${label}` }));
-  expect(listener).toHaveBeenCalledOnce();
-  expect(onSelect).not.toHaveBeenCalled();
+  expect(listener).not.toHaveBeenCalled();
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(label.toLowerCase());
   window.removeEventListener(INVENTORY_TOOL_EVENT, listener);
+});
+
+it('does not choose a channel when the upcoming platforms are clicked', () => {
+  const onSelect = vi.fn();
+  render(<CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} />);
+  fireEvent.click(screen.getByLabelText('טיקטוק, X וטלגרם בקרוב'));
+  expect(onSelect).not.toHaveBeenCalled();
 });
 
 it('returns to channel selection without selecting a different channel', () => {

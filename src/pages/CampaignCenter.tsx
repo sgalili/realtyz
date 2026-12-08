@@ -16,6 +16,7 @@ import { getCloudSessionState, type CloudSessionState } from '@/lib/cloudSession
 import SmsBlastSimulator from '@/pages/SmsBlastSimulator';
 import { CampaignChannelPicker, DISTRIBUTION_CHANNELS, type DistributionChannel } from '@/components/campaigns/CampaignChannelPicker';
 import { PersonalWhatsAppCampaign } from '@/components/campaigns/PersonalWhatsAppCampaign';
+import { AiCallCampaignPanel } from '@/components/campaigns/AiCallCampaignPanel';
 import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
@@ -8792,7 +8793,7 @@ const CampaignCenter = () => {
 
       {(active === 'create' || active === 'broadcast') && <CampaignChannelPicker
         selected={wizardChannel} onSelect={selectWizardChannel}
-        onBack={() => setWizardChannel(null)}
+        onBack={() => { const next = new URLSearchParams(searchParams); next.delete('channel'); next.set('tab', 'create'); setSearchParams(next, { replace: true }); setWizardChannel(null); }}
       />}
       <Tabs value={active} onValueChange={handleChange} className="w-full">
         {/* Sub-tabs intentionally hidden — primary view is the published feed,
@@ -8805,7 +8806,7 @@ const CampaignCenter = () => {
 
 
         <TabsContent value="broadcast" className="mt-6">
-          {wizardChannel && wizardChannel !== 'facebook' && wizardChannel !== 'instagram' && <div className="motion-safe:animate-in motion-safe:fade-in duration-200">{wizardChannel === 'ivr' ? <IvrBroadcastPanel /> : wizardChannel === 'whatsapp' && workspaceOwnerId ? <PersonalWhatsAppCampaign key={`${user?.id}:${workspaceOwnerId}`} workspace={workspaceOwnerId} direct={<SmsBlastSimulator dedicatedChannel="whatsapp" />} /> : <SmsBlastSimulator dedicatedChannel={wizardChannel} />}</div>}
+          {wizardChannel && wizardChannel !== 'facebook' && wizardChannel !== 'instagram' && <div className="motion-safe:animate-in motion-safe:fade-in duration-200">{wizardChannel === 'ai-call' ? <AiCallCampaignPanel key={`${user?.id}:${workspaceOwnerId}`} /> : wizardChannel === 'ivr' ? <IvrBroadcastPanel /> : wizardChannel === 'whatsapp' && workspaceOwnerId ? <PersonalWhatsAppCampaign key={`${user?.id}:${workspaceOwnerId}`} workspace={workspaceOwnerId} direct={<SmsBlastSimulator dedicatedChannel="whatsapp" />} /> : <SmsBlastSimulator dedicatedChannel={wizardChannel} />}</div>}
         </TabsContent>
         <TabsContent value="create" className="mt-6 space-y-4">
           <InventoryToolSoftLock tool={wizardChannel ?? ''}>
