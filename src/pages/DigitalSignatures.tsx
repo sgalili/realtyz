@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronDown, Clock, FileSignature, FileText, Link2, Plus, Search, ShieldCheck, Upload, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Clock, FileSignature, FileText, Link2, Plus, Search, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { normalizePhoneForStorage } from '@/lib/formatPhone';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,6 +18,10 @@ import { ClosingRoomDialog } from '@/components/dealroom/ClosingRoomDialog';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { notifyDemoReadOnly } from '@/lib/demoReadOnly';
 import { isPendingSignatureStatus, signatureStatusHebrew } from '@/lib/signatureStatus';
+import { useServerFn } from '@tanstack/react-start';
+import { deleteSentClosingDocuments } from '@/lib/sentItems.functions';
+import { canDeleteSentDocument } from '@/lib/sentItemsPolicy';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 type Lead = { id: string; full_name: string | null; phone_number: string };
 type Doc = {
@@ -57,6 +61,9 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
   const [review, setReview] = useState<Doc | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [deleteDoc, setDeleteDoc] = useState<Doc | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const removeDocuments = useServerFn(deleteSentClosingDocuments);
   useEffect(() => { const open = () => setComposerOpen(true); window.addEventListener('signatures:new', open); return () => window.removeEventListener('signatures:new', open); }, []);
   const [openStep, setOpenStep] = useState<number | null>(null);
   const [guideHidden, setGuideHidden] = useState(() => { try { return localStorage.getItem('toraff-signatures-guide-hidden') === '1'; } catch { return false; } });
@@ -110,6 +117,20 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
   const visible = all.filter(d => filter === 'all' ? true : filter === 'pending' ? isPendingSignatureStatus(d.status)
     : filter === 'signed' ? d.status === 'signed' && !d.approved_at : !!d.approved_at);
   const refresh = () => qc.invalidateQueries({ queryKey: docsKey });
+
+  async function confirmDelete() {
+    if (!deleteDoc || !owner || deleting) return;
+    if (demo) { notifyDemoReadOnly(); return; }
+    setDeleting(true);
+    try {
+      const result = await removeDocuments({ data: { workspace: owner, ids: [deleteDoc.id] } });
+      await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ['sidebar-counts'] })]);
+      toast.success('המסמך והקבצים המצורפים נמחקו לצמיתות');
+      if (result.filesWarning) toast.warning('הרשומה הוסרה, אך נדרש ניקוי נוסף של הקובץ באחסון');
+      setDeleteDoc(null);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'מחיקת המסמך נכשלה'); }
+    finally { setDeleting(false); }
+  }
 
   async function openFile(path: string | null) {
     if (demo) { notifyDemoReadOnly(); return; }
@@ -256,12 +277,14 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
                 <Button size="sm" variant="ghost" onClick={() => void openFile(d.signed_pdf_path || d.pdf_path)}>צפייה בקובץ</Button>
                 {d.sign_token && d.status !== 'signed' && <Button size="sm" variant="ghost" onClick={() => { void navigator.clipboard.writeText(publicUrl(`/sign/${d.sign_token}`)); toast.success('קישור החתימה הועתק'); }}>העתקת קישור חתימה</Button>}
                 {d.status === 'signed' && <Button size="sm" variant="ghost" className={d.approved_at ? '' : 'text-primary'} onClick={() => setReview(d)}>{d.approved_at ? 'פרטי אימות' : 'אימות ואישור'}</Button>}
+                {canDeleteSentDocument(d) && <Button size="sm" variant="ghost" className="gap-1 text-destructive hover:text-destructive" aria-label={`מחיקת ${d.title} לצמיתות`} onClick={() => setDeleteDoc(d)}><Trash2 className="h-4 w-4" />מחיקה לצמיתות</Button>}
               </div>
             </li>;
           })}</ul>
         )}
       </div>
 
+      <AlertDialog open={!!deleteDoc} onOpenChange={open => { if (!open && !deleting) setDeleteDoc(null); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>מחיקת המסמך לצמיתות</AlertDialogTitle><AlertDialogDescription>„{deleteDoc?.title}” יימחק לצמיתות יחד עם קובץ המקור והקובץ החתום, אם קיימים. גם אם המסמך נחתם או אושר, לא ניתן יהיה לשחזר אותו.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={deleting}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleting} onClick={event => { event.preventDefault(); void confirmDelete(); }}>{deleting ? 'מוחק…' : 'מחיקה לצמיתות'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
       <ClosingRoomDialog lead={lead} open={templateOpen} onOpenChange={o => { setTemplateOpen(o); if (!o) void refresh(); }} defaultTemplate="tour_agreement" />
       {review && <ReviewDialog doc={review} onClose={() => setReview(null)} onOpen={openFile} onApproved={() => { setReview(null); void refresh(); }} />}
     </section>

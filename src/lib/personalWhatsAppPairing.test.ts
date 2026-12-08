@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startPersonalWaLink, checkPersonalWaLink } from './personalWhatsAppSetup.server';
+import { startPersonalWaLink, checkPersonalWaLink, disconnectPersonalWa } from './personalWhatsAppSetup.server';
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-function fixture(authorized = false) {
+function fixture(authorized = false, hasInstance = true) {
+  let provisioned = hasInstance;
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-only-signing-key');
   vi.stubEnv('SUPABASE_URL', 'https://example.test');
   const updates: Record<string, unknown>[] = [];
   const rpc = vi.fn(async (name: string) => ({ data: name === 'claim_personal_wa_provision' ? 'test-claim' : true, error: null }));
   const admin = { rpc, from: (table: string) => {
     let updated = false;
-    const result = () => ({ data: table === 'grow_subscription_entitlements' ? [] : table === 'workspace_whatsapp_settings' ? { green_api_instance_id: '123456', green_api_token: 'test-token' } : table === 'personal_whatsapp_trials' ? updated ? [{ user_id: 'owner' }] : { phone: '972546811841' } : null, count: 0, error: null });
+    const result = () => ({ data: table === 'grow_subscription_entitlements' ? [] : table === 'personal_wa_phone_verifications' ? { phone: '972546811841', verified_at: new Date().toISOString() } : table === 'platform_private_settings' ? { green_partner_token: 'partner-test-token' } : table === 'workspace_whatsapp_settings' ? provisioned ? { green_api_instance_id: '123456', green_api_token: 'test-token', qr_status: 'pending', last_checked_at: new Date().toISOString() } : {} : table === 'personal_whatsapp_trials' ? updated ? [{ user_id: 'owner' }] : { phone: '972546811841' } : null, count: 0, error: null });
     const chain = { select: () => chain, eq: () => chain, neq: () => chain, gt: () => chain, in: () => chain, or: () => chain, limit: () => chain, update: (value: Record<string, unknown>) => { updated = true; updates.push({ table, ...value }); return chain; }, maybeSingle: async () => result(), then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve) };
     return chain;
   } } as unknown as Parameters<typeof startPersonalWaLink>[0];
@@ -17,6 +18,9 @@ function fixture(authorized = false) {
     if (method === 'getStateInstance') return Response.json({ stateInstance: authorized ? 'authorized' : 'notAuthorized' });
     if (method === 'getWaSettings') return Response.json({ phone: '', wid: '972546811841:12@c.us' });
     if (method === 'getAuthorizationCode') return Response.json({ status: true, code: '12345678' });
+    if (method === 'qr') return Response.json({ type: 'qrCode', message: 'test-qr-image' });
+    if (method === 'createInstance') { provisioned = true; return Response.json({ idInstance: 123456, apiTokenInstance: 'test-token' }); }
+    if (method === 'deleteInstanceAccount') return Response.json({ deleteInstanceAccount: true });
     return Response.json({});
   });
   vi.stubGlobal('fetch', request);
@@ -32,6 +36,32 @@ describe('single personal phone-code flow', () => {
     f.authorize();
     expect(await checkPersonalWaLink(f.admin, 'owner', 'owner', '0546811841')).toEqual({ connected: true });
     expect(f.updates.some(row => row['qr_status'] === 'connected' && row['qr_phone'] === '972546811841')).toBe(true);
+    expect(f.request.mock.calls.some(([url]) => String(url).includes('send-whatsapp'))).toBe(false);
+  });
+  it('returns a live QR without exposing instance credentials', async () => {
+    const f = fixture();
+    expect(await startPersonalWaLink(f.admin, 'owner', 'owner', '0546811841', 'qr')).toEqual({ kind: 'qr', value: 'test-qr-image' });
+    expect(f.request.mock.calls.some(([url]) => String(url).includes('/qr/'))).toBe(true);
+    expect(f.request.mock.calls.some(([url]) => String(url).includes('/getAuthorizationCode/'))).toBe(false);
+  });
+  it('creates a partner instance with the inbound webhook and returns no credentials', async () => {
+    const f = fixture(false, false);
+    const result = await startPersonalWaLink(f.admin, 'owner', 'owner', '0546811841', 'code');
+    expect(result).toEqual({ kind: 'code', value: '12345678' });
+    expect(result).not.toHaveProperty('token');
+    const create = f.request.mock.calls.find(([url]) => String(url).includes('/partner/createInstance/'));
+    expect(create).toBeDefined();
+    const body = JSON.parse(String(create?.[1]?.body));
+    expect(body.webhookUrl).toBe('https://example.test/functions/v1/greenapi-webhook');
+    expect(body.incomingWebhook).toBe('yes');
+    expect(body.stateWebhook).toBe('yes');
+  });
+  it('deletes only the owned partner instance and cancels pending work without sending', async () => {
+    const f = fixture();
+    expect(await disconnectPersonalWa(f.admin, 'owner', 'owner')).toEqual({ disconnected: true });
+    const deletion = f.request.mock.calls.find(([url]) => String(url).includes('/partner/deleteInstanceAccount/'));
+    expect(JSON.parse(String(deletion?.[1]?.body))).toEqual({ idInstance: 123456 });
+    expect(f.updates.some(row => row['status'] === 'cancelled' && row['last_error'] === 'personal_instance_deleted')).toBe(true);
     expect(f.request.mock.calls.some(([url]) => String(url).includes('send-whatsapp'))).toBe(false);
   });
   it('recognizes an already-authorized instance instead of requesting another code', async () => {

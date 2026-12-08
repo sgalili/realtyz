@@ -17,7 +17,7 @@ export async function readGreenAdmin(): Promise<Cfg> {
 
 export async function greenState(cfg: Cfg) {
   try {
-    const res = await fetch(`${cfg.apiUrl}/waInstance${cfg.instanceId}/getStateInstance/${cfg.token}`, { signal: AbortSignal.timeout(8000), redirect: 'error' });
+    const res = await fetch(`${cfg.apiUrl}/waInstance${cfg.instanceId}/getStateInstance/${cfg.token}`, { signal: AbortSignal.timeout(8000), redirect: 'manual' });
     const body = await res.json().catch(() => null) as { stateInstance?: string } | null;
     return { http: res.status, state: body?.stateInstance ?? null, checkedAt: new Date().toISOString() };
   } catch {
@@ -53,13 +53,66 @@ export async function testAvatar(phone: string) {
   return { status: r.status, reason: r.reason, url: r.url };
 }
 
+type PartnerInstance = { idInstance: number; apiTokenInstance?: string; deleted?: boolean; name?: string; timeCreated?: string };
+
+async function partnerToken() {
+  const { data } = await (supabaseAdmin.from('platform_private_settings') as any).select('green_partner_token').eq('id', true).maybeSingle();
+  return String(data?.green_partner_token ?? process.env['GREENAPI_PARTNER_TOKEN'] ?? '').trim();
+}
+
+export async function hasGreenPartnerToken() {
+  return { hasToken: !!(await partnerToken()) };
+}
+
+export async function saveGreenPartnerToken(token: string, userId: string) {
+  const { error } = await (supabaseAdmin.from('platform_private_settings') as any).upsert({ id: true, green_partner_token: token, updated_at: new Date().toISOString(), updated_by: userId });
+  if (error) throw new Error('שמירת מפתח השותפים נכשלה');
+  return { saved: true };
+}
+
+async function partnerInstances(token: string): Promise<PartnerInstance[]> {
+  const res = await fetch(`https://api.green-api.com/partner/getInstances/${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(10_000), redirect: 'manual' });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !Array.isArray(body)) throw new Error(`green_partner_http_${res.status}`);
+  return body as PartnerInstance[];
+}
+
+/** Synchronizes only instances already assigned to a workspace; never adopts an unknown instance. */
+export async function syncGreenPartnerInstances() {
+  const token = await partnerToken();
+  if (!token) return { hasToken: false, synchronized: 0, cleared: 0, unassigned: 0, active: 0 };
+  const instances = await partnerInstances(token);
+  const { data: settings, error } = await supabaseAdmin.from('workspace_whatsapp_settings').select('workspace_owner_id,green_api_instance_id,green_api_token').not('green_api_instance_id', 'is', null);
+  if (error) throw new Error('טעינת החיבורים השמורים נכשלה');
+  const byId = new Map(instances.map(row => [String(row.idInstance), row]));
+  const assigned = new Map<string, number>();
+  for (const row of settings ?? []) assigned.set(String(row.green_api_instance_id), (assigned.get(String(row.green_api_instance_id)) ?? 0) + 1);
+  let synchronized = 0; let cleared = 0;
+  for (const row of settings ?? []) {
+    const id = String(row.green_api_instance_id ?? '');
+    const provider = byId.get(id);
+    if (!provider || assigned.get(id) !== 1) continue;
+    if (provider.deleted) {
+      const { error: clearError } = await supabaseAdmin.from('workspace_whatsapp_settings').update({ green_api_instance_id: null, green_api_token: null, qr_status: 'disconnected', qr_phone: null }).eq('workspace_owner_id', row.workspace_owner_id).eq('green_api_instance_id', id);
+      if (clearError) throw new Error('ניקוי מופע שנמחק נכשל');
+      cleared++;
+    } else if (provider.apiTokenInstance && provider.apiTokenInstance !== row.green_api_token) {
+      const { error: updateError } = await supabaseAdmin.from('workspace_whatsapp_settings').update({ green_api_token: provider.apiTokenInstance }).eq('workspace_owner_id', row.workspace_owner_id).eq('green_api_instance_id', id);
+      if (updateError) throw new Error('סנכרון טוקן המופע נכשל');
+      synchronized++;
+    }
+  }
+  const assignedIds = new Set((settings ?? []).map(row => String(row.green_api_instance_id)));
+  return { hasToken: true, synchronized, cleared, unassigned: instances.filter(row => !row.deleted && !assignedIds.has(String(row.idInstance))).length, active: instances.filter(row => !row.deleted).length };
+}
+
 /** Checks the Green API Partner token (saved setting, else env) with a read-only instance list call. Never returns the token. */
 export async function checkGreenPartner() {
   const { data } = await (supabaseAdmin.from('platform_private_settings') as any).select('green_partner_token').eq('id', true).maybeSingle();
   const token = String(data?.green_partner_token ?? process.env['GREENAPI_PARTNER_TOKEN'] ?? '').trim();
   if (!token) return { hasToken: false, ok: false, http: 0, instances: null as number | null, reason: 'לא הוזן מפתח Partner' };
   try {
-    const res = await fetch(`https://api.green-api.com/partner/getInstances/${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(`https://api.green-api.com/partner/getInstances/${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(10_000), redirect: 'manual' });
     const body = await res.json().catch(() => null);
     const instances = Array.isArray(body) ? body.length : null;
     return { hasToken: true, ok: res.ok && instances !== null, http: res.status, instances, reason: res.ok ? 'מחובר' : res.status === 401 || res.status === 403 ? 'המפתח נדחה' : `שגיאה (HTTP ${res.status})` };

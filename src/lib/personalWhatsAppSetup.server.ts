@@ -1,7 +1,8 @@
-import { personalWaAccess, personalWaPartner, notifyPersonalWaTrial } from '../../supabase/functions/_shared/personalWaTrialRuntime';
+import { personalWaAccess, personalWaPartner, notifyPersonalWaTrial, deletionConfirmed } from '../../supabase/functions/_shared/personalWaTrialRuntime';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { personalGreenLinkedPhone } from './personalWhatsAppProvider.server';
+import { personalWaProvisioningExpired, type PersonalWaLinkMethod, type PersonalWaLinkResult } from './personalWhatsAppLinkPolicy';
 
 type Client = SupabaseClient<Database>;
 export type PersonalWaStage = 'trial_offer' | 'unpaid' | 'payment_pending' | 'link' | 'connected';
@@ -14,9 +15,11 @@ async function green(path: string, init?: { method?: string; body?: unknown }) {
     headers: { 'Content-Type': 'application/json' },
     ...(init?.body ? { body: JSON.stringify(init.body) } : {}),
     signal: AbortSignal.timeout(20000),
+    redirect: 'manual',
   });
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-  if (!response.ok) throw new Error(`green_http_${response.status}`);
+  const providerCode = typeof data?.['code'] === 'number' ? data['code'] : 0;
+  if (!response.ok || providerCode >= 400) throw new Error(`green_http_${providerCode >= 400 ? providerCode : response.status}`);
   return data;
 }
 
@@ -27,8 +30,15 @@ async function webhookToken(instance: string) {
   return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 48);
 }
 
+function webhookFlags() {
+  return {
+    webhookUrl: `${process.env['SUPABASE_URL']}/functions/v1/greenapi-webhook`,
+    incomingWebhook: 'yes', outgoingWebhook: 'yes', outgoingMessageWebhook: 'yes', outgoingAPIMessageWebhook: 'yes', stateWebhook: 'yes',
+  };
+}
+
 function webhookSettings(instance: string, token: string) {
-  return { webhookUrl: `${process.env['SUPABASE_URL']}/functions/v1/greenapi-webhook`, webhookUrlToken: token, incomingWebhook: 'yes', outgoingWebhook: 'yes', outgoingMessageWebhook: 'yes', outgoingAPIMessageWebhook: 'yes', stateWebhook: 'yes', instance };
+  return { ...webhookFlags(), webhookUrlToken: token, instance };
 }
 
 /** Paid = an active personal WhatsApp subscription for this user in this workspace. */
@@ -58,10 +68,10 @@ export async function readPersonalWaSetup(admin: Client, userId: string, workspa
   const connected = !!row?.green_api_instance_id && row.qr_status === 'connected' && row.connection_type === 'qr_session' && row.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID'] && (paid || (trialActive && !!trial?.activated_at && trial?.instance_id === row.green_api_instance_id && trial.phone === row.qr_phone));
   const pendingPayment = request.data?.status === 'awaiting_payment' && Date.now() - Date.parse(request.data.created_at) < 3 * 3600_000;
   const provisioningReady = !!row?.green_api_instance_id || !!(await personalWaPartner(admin, name => process.env[name]));
-  return { provisioningReady, stage: resolvePersonalWaStage({ paid, pendingPayment, connected, trialActive, trialAvailable: !trial }), connectionPending: !connected && (row?.qr_status === 'pending' || !!(trial && !trial.activated_at)), phone: row?.qr_phone ?? trial?.phone ?? profileRead.data?.phone ?? null, instanceId: connected ? row?.green_api_instance_id ?? null : null, paid, trial: trial ? { activatedAt: trial.activated_at, expiresAt: trial.expires_at, active: trialActive && !paid, used: trial.messages_used, phone: trial.phone } : null };
+  return { provisioningReady, stage: resolvePersonalWaStage({ paid, pendingPayment, connected, trialActive, trialAvailable: !trial }), connectionPending: !connected && (row?.qr_status === 'pending' || row?.qr_status === 'code_pending' || row?.qr_status === 'qr_pending' || !!(trial && !trial.activated_at)), phone: row?.qr_phone ?? trial?.phone ?? profileRead.data?.phone ?? null, instanceId: connected ? row?.green_api_instance_id ?? null : null, paid, trial: trial ? { activatedAt: trial.activated_at, expiresAt: trial.expires_at, active: trialActive && !paid, used: trial.messages_used, phone: trial.phone } : null };
 }
 
-/** Reuses the workspace's own instance, or quietly creates one through the Green API partner account. */
+/** Reuses the workspace's own instance, or creates one with the required inbound webhook settings. */
 async function ensureInstance(admin: Client, workspace: string, claim: string) {
   const { data } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token').eq('workspace_owner_id', workspace).maybeSingle();
   const existing = data?.green_api_instance_id && data.green_api_token && data.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID'] ? { instance: data.green_api_instance_id, token: data.green_api_token } : null;
@@ -70,22 +80,47 @@ async function ensureInstance(admin: Client, workspace: string, claim: string) {
     if (error || count) throw new Error('החיבור אינו ייחודי לחשבון שלך');
     return existing;
   }
-  // Partner key is entered later by a Super Admin; until then setup waits quietly.
   const partner = await personalWaPartner(admin, name => process.env[name]);
   if (!partner) throw new Error('provisioning_unavailable');
-  const created = await green(`partner/createInstance/${encodeURIComponent(partner)}`, { body: { name: `TORAFF ${workspace.slice(0, 8)}` } });
+  const created = await green(`partner/createInstance/${encodeURIComponent(partner)}`, { body: { name: `TORAFF ${workspace.slice(0, 8)}`, ...webhookFlags() } });
   const instance = String(created['idInstance'] ?? ''); const token = String(created['apiTokenInstance'] ?? '');
-  if (!/^\d+$/.test(instance) || !token) throw new Error('provisioning_failed');
+  if (!/^\d{1,12}$/.test(instance) || !token) throw new Error('provisioning_failed');
   const { data: saved, error } = await admin.rpc('save_personal_wa_provision', { _owner: workspace, _claim: claim, _instance: instance, _token: token });
   if (error || !saved) {
-    // The newly created instance belongs only to this failed setup, never a shared connection.
     await green(`partner/deleteInstanceAccount/${encodeURIComponent(partner)}`, { body: { idInstance: Number(instance) } }).catch(() => null);
     throw new Error('provisioning_failed');
   }
   return { instance, token };
 }
 
-export async function startPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string, method: 'code') {
+async function pairingSettings(admin: Client, workspace: string) {
+  const { data, error } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token,qr_status,last_checked_at').eq('workspace_owner_id', workspace).maybeSingle();
+  if (error) throw new Error('בדיקת החיבור נכשלה');
+  if (!data?.green_api_instance_id || !data.green_api_token || data.green_api_instance_id === process.env['GREEN_SCANNER_INSTANCE_ID']) throw new Error('מספר הסריקה אינו חיבור אישי');
+  return { instance: data.green_api_instance_id, token: data.green_api_token, status: data.qr_status, checkedAt: data.last_checked_at };
+}
+
+async function requestPairing(admin: Client, userId: string, workspace: string, phone: string, method: PersonalWaLinkMethod, configure: boolean): Promise<PersonalWaLinkResult> {
+  const { instance, token } = await pairingSettings(admin, workspace);
+  if (!(await personalWaAccess(admin, userId, instance))) throw new Error('יש להפעיל מנוי כדי לחבר וואטסאפ אישי');
+  if (configure) {
+    const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
+    await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);
+  }
+  if (method === 'qr') {
+    const result = await green(`waInstance${instance}/qr/${token}`);
+    if (result['type'] === 'alreadyLogged') return { kind: 'linked', value: '' };
+    if (result['type'] !== 'qrCode' || typeof result['message'] !== 'string' || !result['message']) throw new Error('לא התקבל קוד QR. ניסיון נוסף יתבצע אוטומטית');
+    await admin.from('workspace_whatsapp_settings').update({ qr_status: 'qr_pending', qr_phone: intl(phone), connection_type: 'qr_session' }).eq('workspace_owner_id', workspace);
+    return { kind: 'qr', value: result['message'] };
+  }
+  const result = await green(`waInstance${instance}/getAuthorizationCode/${token}`, { body: { phoneNumber: Number(intl(phone)) } });
+  if (result['status'] !== true || typeof result['code'] !== 'string' || !result['code'].trim()) throw new Error('לא התקבל קוד חיבור. אפשר לבקש קוד חדש');
+  await admin.from('workspace_whatsapp_settings').update({ qr_status: 'code_pending', qr_phone: intl(phone), connection_type: 'qr_session' }).eq('workspace_owner_id', workspace);
+  return { kind: 'code', value: result['code'] };
+}
+
+export async function startPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string, method: PersonalWaLinkMethod): Promise<PersonalWaLinkResult> {
   const { data: proof } = await admin.from('personal_wa_phone_verifications').select('phone,verified_at').eq('user_id', userId).maybeSingle();
   if (!proof || proof.phone !== intl(phone) || Date.now() - Date.parse(proof.verified_at) > 30 * 60_000) throw new Error('יש לאמת את המספר בקוד שנשלח אליך');
   const { data: accepted, error: trialError } = await admin.rpc('begin_personal_wa_trial', { _owner: userId, _phone: intl(phone) });
@@ -94,61 +129,107 @@ export async function startPersonalWaLink(admin: Client, userId: string, workspa
   const paid = await personalWaPaid(admin, userId, workspace);
   const { data: claim, error: claimError } = await admin.rpc('claim_personal_wa_provision', { _owner: userId });
   if (claimError || typeof claim !== 'string') throw new Error('provisioning_unavailable');
-  let connection: {instance:string;token:string};
+  let connection: { instance: string; token: string };
   try {
-    connection = await ensureInstance(admin,workspace,claim);
+    connection = await ensureInstance(admin, workspace, claim);
     if (!paid) {
-      const saved=await admin.from('personal_whatsapp_trials').update({instance_id:connection.instance}).eq('user_id',userId).eq('status','active').or(`activated_at.is.null,expires_at.gt.${new Date().toISOString()}`).select('user_id');
-      if(saved.error || !saved.data?.length) throw new Error('הניסיון הסתיים, יש להפעיל מנוי');
+      const saved = await admin.from('personal_whatsapp_trials').update({ instance_id: connection.instance }).eq('user_id', userId).eq('status', 'active').or(`activated_at.is.null,expires_at.gt.${new Date().toISOString()}`).select('user_id');
+      if (saved.error || !saved.data?.length) throw new Error('הניסיון הסתיים, יש להפעיל מנוי');
     }
-  } catch(error) {
-    if (!(await personalWaPartner(admin,name=>process.env[name]))) await notifyPersonalWaTrial(admin,userId,name=>process.env[name]);
+  } catch (error) {
+    if (!(await personalWaPartner(admin, name => process.env[name]))) await notifyPersonalWaTrial(admin, userId, name => process.env[name]);
     throw error;
   } finally {
     await admin.rpc('release_personal_wa_provision', { _owner: userId, _claim: claim });
   }
-  const { instance, token } = connection;
-  if ((await checkPersonalWaLink(admin, userId, workspace, phone)).connected) return { kind: 'linked' as const, value: '' };
-  if (!(await personalWaAccess(admin,userId,instance))) throw new Error('יש להפעיל מנוי כדי לחבר וואטסאפ אישי');
-  const { webhookUrl, webhookUrlToken, ...flags } = webhookSettings(instance, await webhookToken(instance));
-  delete (flags as Record<string, unknown>)['instance'];
-  await green(`waInstance${instance}/setSettings/${token}`, { body: { webhookUrl, webhookUrlToken, ...flags } }).catch(() => null);
-  await admin.from('personal_whatsapp_requests').update({ phone: intl(phone), updated_at: new Date().toISOString() }).eq('user_id', userId).eq('workspace_owner_id', workspace).in('status', ['paid', 'admin_notified']);
-  const pendingSave = await admin.from('workspace_whatsapp_settings').update({ qr_status: 'pending', qr_phone: intl(phone), last_checked_at: new Date().toISOString() }).eq('workspace_owner_id', workspace);
+  if (!(await personalWaAccess(admin, userId, connection.instance))) throw new Error('יש להפעיל מנוי כדי לחבר וואטסאפ אישי');
+  const now = new Date().toISOString();
+  await admin.from('personal_whatsapp_requests').update({ phone: intl(phone), updated_at: now }).eq('user_id', userId).eq('workspace_owner_id', workspace).in('status', ['paid', 'admin_notified']);
+  const pendingSave = await admin.from('workspace_whatsapp_settings').update({ qr_status: 'pending', qr_phone: intl(phone), last_checked_at: now }).eq('workspace_owner_id', workspace);
   if (pendingSave.error) throw new Error('שמירת בקשת החיבור נכשלה');
-  const result = await green(`waInstance${instance}/getAuthorizationCode/${token}`, { body: { phoneNumber: Number(intl(phone)) } });
-  if (result['status'] !== true || typeof result['code'] !== 'string' || !result['code'].trim()) throw new Error('לא התקבל קוד חיבור. אפשר לבקש קוד חדש');
-  return { kind: 'code' as const, value: result['code'] };
+  const current = await checkPersonalWaLink(admin, userId, workspace, phone);
+  if (current.connected) return { kind: 'linked', value: '' };
+  if (current.state === 'notAuthorized') return requestPairing(admin, userId, workspace, phone, method, true);
+  if (current.state === 'blocked' || current.state === 'suspended' || current.state === 'yellowCard') throw new Error('המופע אינו זמין לחיבור כרגע');
+  return { kind: 'provisioning', value: '' };
 }
 
-export async function checkPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string) {
+export type PersonalWaPollResult = { connected: true } | { connected: false; kind: 'code' | 'qr' | 'provisioning'; value: string };
+
+export async function pollPersonalWaPairing(admin: Client, userId: string, workspace: string, phone: string, method: PersonalWaLinkMethod): Promise<PersonalWaPollResult> {
+  const settings = await pairingSettings(admin, workspace);
+  if (settings.status === 'qr_pending' && method === 'qr') {
+    const qr = await green(`waInstance${settings.instance}/qr/${settings.token}`);
+    if (qr['type'] === 'qrCode' && typeof qr['message'] === 'string' && qr['message']) return { connected: false, kind: 'qr' as const, value: qr['message'] };
+  }
+  const current = await checkPersonalWaLink(admin, userId, workspace, phone);
+  if (current.connected) return { connected: true };
+  if (personalWaProvisioningExpired(settings.checkedAt)) {
+    await admin.from('workspace_whatsapp_settings').update({ qr_status: 'error' }).eq('workspace_owner_id', workspace);
+    throw new Error('יצירת המופע לא הסתיימה בתוך 5 דקות. אפשר לנסות שוב או לפנות לתמיכת Green API');
+  }
+  if (current.state === 'notAuthorized') {
+    if (method === 'code' && settings.status === 'code_pending') return { connected: false, kind: 'code' as const, value: '' };
+    const next = await requestPairing(admin, userId, workspace, phone, method, settings.status !== 'qr_pending');
+    if (next.kind === 'linked') {
+      const linked = await checkPersonalWaLink(admin, userId, workspace, phone);
+      if (linked.connected) return { connected: true };
+      return { connected: false, kind: 'provisioning', value: '' };
+    }
+    if (next.kind === 'code' || next.kind === 'qr') return { connected: false, kind: next.kind, value: next.value };
+    return { connected: false, kind: 'provisioning', value: '' };
+  }
+  if (current.state === 'blocked' || current.state === 'suspended' || current.state === 'yellowCard') throw new Error('המופע אינו זמין לחיבור כרגע');
+  return { connected: false, kind: 'provisioning' as const, value: '' };
+}
+
+export async function checkPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string): Promise<{ connected: boolean; state?: string }> {
   if (!(await personalWaAccess(admin, userId))) throw new Error('הניסיון הסתיים או שנדרש מנוי מאושר');
-  const {data:trial, error: trialError}=await admin.from('personal_whatsapp_trials').select('phone').eq('user_id',userId).eq('status','active').maybeSingle();
+  const { data: trial, error: trialError } = await admin.from('personal_whatsapp_trials').select('phone').eq('user_id', userId).eq('status', 'active').maybeSingle();
   if (trialError) throw new Error('בדיקת המספר לניסיון נכשלה');
-  if (trial && !(await personalWaPaid(admin,userId,workspace)) && trial.phone!==intl(phone)) throw new Error('יש לחבר רק את המספר שנרשם לניסיון');
+  if (trial && !(await personalWaPaid(admin, userId, workspace)) && trial.phone !== intl(phone)) throw new Error('יש לחבר רק את המספר שנרשם לניסיון');
   const { data, error: settingsError } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token').eq('workspace_owner_id', workspace).maybeSingle();
   if (settingsError) throw new Error('בדיקת החיבור נכשלה');
   if (!data?.green_api_instance_id || !data.green_api_token) return { connected: false };
   if (data.green_api_instance_id === process.env['GREEN_SCANNER_INSTANCE_ID']) throw new Error('מספר הסריקה אינו חיבור אישי');
   const { count, error: duplicateError } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id).neq('workspace_owner_id', workspace);
-  if (duplicateError || count || !(await personalWaAccess(admin,userId,data.green_api_instance_id))) throw new Error('החיבור אינו ייחודי לחשבון שלך');
+  if (duplicateError || count || !(await personalWaAccess(admin, userId, data.green_api_instance_id))) throw new Error('החיבור אינו ייחודי לחשבון שלך');
   const base = `waInstance${data.green_api_instance_id}`;
   const state = await green(`${base}/getStateInstance/${data.green_api_token}`);
-  if (state['stateInstance'] !== 'authorized') return { connected: false };
+  const stateInstance = typeof state['stateInstance'] === 'string' ? state['stateInstance'] : 'starting';
+  if (stateInstance !== 'authorized') return { connected: false, state: stateInstance };
   const settings = await green(`${base}/getWaSettings/${data.green_api_token}`);
   const linked = personalGreenLinkedPhone(settings);
   if (linked !== intl(phone)) {
     await green(`${base}/logout/${data.green_api_token}`).catch(() => null);
     throw new Error('המספר שחובר שונה מהמספר שהזנת. החיבור בוטל, אפשר לנסות שוב');
   }
-  const { data: before } = await admin.from('workspace_whatsapp_settings').select('qr_status').eq('workspace_owner_id', workspace).maybeSingle();
   const now = new Date().toISOString();
   const { error } = await admin.from('workspace_whatsapp_settings').update({ connection_type: 'qr_session', qr_status: 'connected', qr_phone: linked, last_checked_at: now }).eq('workspace_owner_id', workspace);
   if (error) throw new Error('שמירת החיבור נכשלה');
   await admin.from('personal_whatsapp_requests').update({ status: 'linked', phone: linked, updated_at: now }).eq('user_id', userId).eq('workspace_owner_id', workspace).in('status', ['paid', 'admin_notified']);
-  if (before?.qr_status !== 'connected') {
-    // Best-effort official confirmation to the user's own number.
-    await fetch(`${process.env['SUPABASE_URL']}/functions/v1/send-whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? ''}` }, body: JSON.stringify({ phone_number: linked, tenant_id: userId, force_official: true, message: 'הוואטסאפ האישי שלך חובר ל-TORAFF ✅ תקופת הניסיון של 72 שעות התחילה עכשיו.' }), signal: AbortSignal.timeout(10000) }).catch(() => null);
-  }
   return { connected: true };
+}
+
+/** Explicit user disconnect: remove only this account's own partner instance and cancel its unsent jobs. */
+export async function disconnectPersonalWa(admin: Client, userId: string, workspace: string) {
+  const settings = await pairingSettings(admin, workspace);
+  const { count, error: duplicateError } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', settings.instance).neq('workspace_owner_id', workspace);
+  if (duplicateError || count) throw new Error('החיבור אינו ייחודי לחשבון שלך');
+  const partner = await personalWaPartner(admin, name => process.env[name]);
+  if (!partner) throw new Error('provisioning_unavailable');
+  await green(`waInstance${settings.instance}/logout/${settings.token}`).catch(() => null);
+  let deleted = false;
+  try {
+    const response = await green(`partner/deleteInstanceAccount/${encodeURIComponent(partner)}`, { body: { idInstance: Number(settings.instance) } });
+    deleted = deletionConfirmed(response);
+  } catch (error) { deleted = error instanceof Error && error.message === 'green_http_404'; }
+  if (!deleted) throw new Error('מחיקת המופע ב-Green API לא אושרה. החיבור לא הוסר');
+  const now = new Date().toISOString();
+  const cleared = await admin.from('workspace_whatsapp_settings').update({ green_api_instance_id: null, green_api_token: null, qr_status: 'disconnected', qr_phone: null, last_checked_at: now }).eq('workspace_owner_id', workspace).eq('green_api_instance_id', settings.instance);
+  if (cleared.error) throw new Error('המופע נמחק אצל הספק, אך ניקוי החיבור במערכת נכשל');
+  await admin.from('campaign_activity_queue').update({ status: 'cancelled', last_error: 'personal_instance_deleted' }).eq('workspace_owner_id', workspace).eq('wa_instance_id', settings.instance).eq('status', 'pending');
+  await admin.from('personal_whatsapp_trials').update({ status: 'deleted', provider_deleted_at: now, cleanup_error: null }).eq('user_id', userId).in('status', ['active', 'deleting']);
+  await admin.from('personal_whatsapp_requests').update({ status: 'cancelled', updated_at: now }).eq('user_id', userId).eq('workspace_owner_id', workspace).neq('status', 'linked');
+  return { disconnected: true };
 }

@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AudioLines, Building2, FilePenLine, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, X } from 'lucide-react';
+import { AudioLines, Building2, FilePenLine, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
 import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
 import { waCallPreparationReady } from '@/lib/waCallPreparation';
 import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
@@ -28,6 +28,8 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { toast } from 'sonner';
 import { startRitaCall } from '@/lib/ritaVoice.functions';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { deleteOfficialSentItems, deletePersonalSentItems } from '@/lib/sentItems.functions';
+import { canDeleteOfficialSentStatus, canDeletePersonalSentStatus } from '@/lib/sentItemsPolicy';
 
 // Ready consent wording for new Meta submissions; never treated as approved until Meta confirms.
 const CONSENT_STARTERS = [
@@ -37,7 +39,7 @@ const CONSENT_STARTERS = [
 
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
 type OfficialDraft = { id: string; name: string; body: string; template: WaTemplateSelection | null };
-type HistoryRow = { id: string; name: string; body: string; status: string };
+type HistoryRow = { id: string; ids: string[]; name: string; body: string; status: string };
 type RootMode = '' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat';
 
 type Props = {
@@ -67,6 +69,10 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const [creatorOpen, setCreatorOpen] = useState(false);
   const [contentMode, setContentMode] = useState<'template' | 'property' | 'active'>('template');
   const [opened, setOpened] = useState<HistoryRow | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const removeOfficial = useServerFn(deleteOfficialSentItems);
+  const removePersonal = useServerFn(deletePersonalSentItems);
   const [rootMode, setRootMode] = useState<RootMode>('');
   const [draftComposer, setDraftComposer] = useState(false);
   const [activeAvailable, setActiveAvailable] = useState(false);
@@ -112,8 +118,14 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     queryFn: async (): Promise<HistoryRow[]> => {
       const { data, error } = await supabase.from('campaign_logs').select('id,campaign_name,message_body,status').eq('workspace_owner_id', ownerId ?? '').eq('channel', 'whatsapp').order('created_at', { ascending: false }).limit(100);
       if (error) throw error;
-      const seen = new Set<string>();
-      return (data ?? []).filter(row => { const key = `${row.campaign_name}|${row.message_body}`; if (seen.has(key)) return false; seen.add(key); return true; }).map(row => ({ id: row.id, name: row.campaign_name, body: row.message_body ?? '', status: row.status }));
+      const grouped = new Map<string, HistoryRow>();
+      for (const row of data ?? []) {
+        const key = `${row.campaign_name}|${row.message_body}`;
+        const existing = grouped.get(key);
+        if (existing) existing.ids.push(row.id);
+        else grouped.set(key, { id: row.id, ids: [row.id], name: row.campaign_name, body: row.message_body ?? '', status: row.status });
+      }
+      return [...grouped.values()];
     },
   });
   const personalHistory = useQuery({
@@ -193,6 +205,20 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const drafts = account === 'personal' ? personalHistory.data?.drafts ?? [] : officialDrafts;
   const sent = account === 'personal' ? personalHistory.data?.sent ?? [] : officialHistory.data ?? [];
   const customTemplates = (templates ?? []).filter(t => t.name.startsWith('toraff_campaign_') && !/_female$/.test(t.name)).filter(t => !/_male$/.test(t.name) || (templates ?? []).some(other => other.name === `${t.name.slice(0, -5)}_female` && other.language === t.language));
+
+  async function deleteOpened() {
+    if (!opened || deleteBusy || !ownerId) return;
+    setDeleteBusy(true);
+    try {
+      const remove = account === 'personal' ? removePersonal : removeOfficial;
+      await remove({ data: { workspace: ownerId, ids: opened.ids } });
+      await queryClient.invalidateQueries({ queryKey: account === 'personal' ? ['personal-wa-drafts', ownerId, user?.id] : ['official-wa-message-history', ownerId, user?.id] });
+      setOpened(null); setDeleteConfirm(false);
+      toast.success(opened.ids.length > 1 ? `${opened.ids.length} רשומות נמחקו לצמיתות` : 'ההודעה נמחקה לצמיתות');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'המחיקה נכשלה');
+    } finally { setDeleteBusy(false); }
+  }
 
   const pickDraft = (id: string) => {
     setDraftComposer(false);
@@ -360,7 +386,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
     {(officialHistory.isError || personalHistory.isError) && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון את כל ההיסטוריה כרגע</p>}
     {campaignOnly && creatorOpen && <section aria-label="תבנית חדשה לאישור Meta" className="space-y-3"><BrokerTemplateCreator initiallyOpen /></section>}
-    <Dialog open={!!opened} onOpenChange={open => { if (!open) setOpened(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה אצל הספק; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p></DialogContent></Dialog>
+    {!deleteConfirm && <Dialog open={!!opened} onOpenChange={open => { if (!open && !deleteBusy) { setOpened(null); setDeleteConfirm(false); } }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה אצל הספק; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p>{opened && (account === 'personal' ? canDeletePersonalSentStatus(opened.status) : canDeleteOfficialSentStatus(opened.status)) && <div className="flex justify-start border-t border-border pt-3"><Button type="button" variant="destructive" className="gap-2" onClick={() => setDeleteConfirm(true)}><Trash2 className="h-4 w-4" />מחיקה לצמיתות</Button></div>}</DialogContent></Dialog>}
+    <AlertDialog open={deleteConfirm} onOpenChange={open => { if (!deleteBusy) setDeleteConfirm(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>מחיקה לצמיתות מההיסטוריה</AlertDialogTitle><AlertDialogDescription>{opened?.ids.length === 1 ? 'הרשומה תוסר לצמיתות מהרשימה ומהמונה. אי אפשר לשחזר אותה.' : `${opened?.ids.length ?? 0} רשומות זהות שמיוצגות בפריט הזה יימחקו לצמיתות. אי אפשר לשחזר אותן.`}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={deleteBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleteBusy} onClick={event => { event.preventDefault(); void deleteOpened(); }}>{deleteBusy ? 'מוחק…' : 'מחיקה לצמיתות'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 };
 

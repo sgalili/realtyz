@@ -1870,3 +1870,9 @@ Recent AI routing:
 - [x] Fix buyer/renter icon detection and automatic scroll/start, and leave empty unified requirements blank.
 - [x] Add 15px profile spacing; refine timeline bare filters, opposite counter, 360px default, subtle resizing, persistence and two-direction swipe.
 - [x] 43 focused tests and typecheck passed. Browser verified 10→20 pagination, inline expansion, automatic icon scroll/start, timeline styling, swipe and saved height; no live Yad2 scan, message or publication ran.
+
+## בקשה נוכחית — 8 בדצמבר 2026
+- [x] מחיקה לצמיתות מהיסטוריית „נשלחו” בקמפיינים, עם אישור, הרשאות ורענון מונים.
+- [x] מחיקה לצמיתות של כל מסמך שנשלח לחתימה, כולל חתום ומאושר וקבצים מצורפים.
+- [x] השלמת Green API Partners: יצירה עם Webhook, המתנה 5 שניות, QR כל 2 שניות, קוד טלפון, ניתוק וסנכרון מופעים.
+- [x] 17 בדיקות, typecheck ובדיקות דפדפן על נתוני בדיקה עברו; greenapi-session נפרסה. לא נשלחו הודעות, לא פורסם דבר ולא הופעל מופע ללא מפתח. החיבור החי ממתין למפתח ולבדיקת חיבור.

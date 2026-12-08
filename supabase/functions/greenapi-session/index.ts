@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
         qr_status: "pending",
         qr_phone: null,
       });
-      return json({ success: true, instance_id: newId, token: newToken, status: "pending" });
+      return json({ success: true, instance_id: newId, status: "pending" });
     }
 
     const creds: GreenApiCreds = {

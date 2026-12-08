@@ -1,34 +1,33 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useServerFn } from '@tanstack/react-start';
-import { checkGreenPartnerStatus } from '@/lib/greenAdmin.functions';
+import { checkGreenPartnerStatus, getGreenPartnerTokenStatus, saveGreenPartnerToken, syncGreenPartnerInstances } from '@/lib/greenAdmin.functions';
 
 /** Super Admin only: Green API partner key for automatic personal WhatsApp setup. */
 export function GreenPartnerTokenCard() {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
+  const readSaved = useServerFn(getGreenPartnerTokenStatus);
+  const saveToken = useServerFn(saveGreenPartnerToken);
   const saved = useQuery({
     queryKey: ['green-partner-token-set'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('platform_private_settings').select('green_partner_token').eq('id', true).maybeSingle();
-      if (error) throw error;
-      return !!data?.green_partner_token;
-    },
+    queryFn: async () => (await readSaved()).hasToken,
   });
   const check = useServerFn(checkGreenPartnerStatus);
+  const synchronize = useServerFn(syncGreenPartnerInstances);
   const probe = useQuery({ queryKey: ['green-partner-check'], queryFn: () => check(), enabled: false });
+  const sync = useQuery({ queryKey: ['green-partner-sync'], queryFn: () => synchronize(), enabled: false });
   async function save() {
     setBusy(true);
-    const { data: auth } = await supabase.auth.getUser();
-    const { error } = await supabase.from('platform_private_settings').upsert({ id: true, green_partner_token: value.trim(), updated_at: new Date().toISOString(), updated_by: auth.user?.id ?? null });
-    setBusy(false);
-    if (error) { toast.error('השמירה נכשלה'); return; }
-    setValue(''); toast.success('מפתח ה-Partner נשמר'); void saved.refetch(); void probe.refetch();
+    try {
+      await saveToken({ data: { token: value.trim() } });
+      setValue(''); toast.success('מפתח ה-Partner נשמר'); void saved.refetch(); void probe.refetch();
+    } catch { toast.error('השמירה נכשלה'); }
+    finally { setBusy(false); }
   }
   return (
     <div className="space-y-2 rounded-lg border p-3">
@@ -41,8 +40,11 @@ export function GreenPartnerTokenCard() {
       <p className="text-xs text-muted-foreground">כתובת שרת: <span dir="ltr">https://api.green-api.com/partner</span> · המפתח לעולם לא מוצג</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" disabled={probe.isFetching} onClick={() => void probe.refetch()}>{probe.isFetching ? 'בודק…' : 'בדיקת חיבור'}</Button>
+        <Button variant="outline" size="sm" disabled={sync.isFetching || !saved.data} onClick={() => void sync.refetch()}>{sync.isFetching ? 'מסנכרן…' : 'סנכרון מופעים'}</Button>
         {probe.data && <span className={`text-sm ${probe.data.ok ? 'text-success' : 'text-destructive'}`}>{probe.data.reason}{probe.data.instances != null ? ` · ${probe.data.instances} מופעים` : ''}</span>}
         {probe.isError && <span className="text-sm text-destructive">הבדיקה נכשלה</span>}
+        {sync.data && <span className="w-full text-sm text-muted-foreground">{sync.data.active} פעילים · {sync.data.synchronized} טוקנים עודכנו · {sync.data.cleared} מחוקים נוקו · {sync.data.unassigned} לא משויכים</span>}
+        {sync.isError && <span className="text-sm text-destructive">סנכרון המופעים נכשל</span>}
       </div>
     </div>
   );

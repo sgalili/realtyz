@@ -37,3 +37,25 @@ export const checkGreenPartnerStatus = createServerFn({ method: 'POST' }).middle
   const { checkGreenPartner } = await import('./greenAdmin.server');
   return checkGreenPartner();
 });
+
+export const getGreenPartnerTokenStatus = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await assertSuperAdmin(context);
+  const { hasGreenPartnerToken } = await import('./greenAdmin.server');
+  return hasGreenPartnerToken();
+});
+
+export const saveGreenPartnerToken = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ token: z.string().trim().min(8).max(512) }).parse(input)).handler(async ({ data, context }) => {
+  await assertSuperAdmin(context);
+  const { saveGreenPartnerToken: save } = await import('./greenAdmin.server');
+  return save(data.token, context.userId);
+});
+
+export const syncGreenPartnerInstances = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await assertSuperAdmin(context);
+  const { syncGreenPartnerInstances: sync } = await import('./greenAdmin.server');
+  try { return await sync(); }
+  catch (error) {
+    console.error('[green-partner] instance sync failed', error instanceof Error ? error.message : 'unknown');
+    throw new Error('סנכרון המופעים נכשל. פרטי החיבור לא הוצגו');
+  }
+});
