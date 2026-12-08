@@ -54,6 +54,7 @@ it('keeps completed steps, the code and benefits stable through 502 retries and 
 
   const alert = screen.getByRole('alert');
   expect(alert).toHaveTextContent('ההתקדמות והקוד נשמרו');
+  expect(document.body.textContent).not.toMatch(/Green/i);
   expect(within(alert).getAllByRole('button')).toHaveLength(1);
   expect(screen.getByText('ABCD1234')).toBeInTheDocument();
   const steps = within(screen.getByRole('list', { name: 'שלבי החיבור' })).getAllByRole('listitem');

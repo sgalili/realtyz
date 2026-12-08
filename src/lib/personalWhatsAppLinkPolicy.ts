@@ -14,7 +14,7 @@ export function personalWaPollDelay(_kind: PersonalWaLinkResult['kind']) {
 export function isPersonalWaTemporaryStateError(error: unknown) {
   if (!(error instanceof Error)) return true;
   return error.name === 'TimeoutError' || error.name === 'AbortError'
-    || /green_http_(500|502|503|504)|timeout|timed out|fetch|network|abort|השהיה|לא הגיב|שרת Green API לא זמין|תקלה בשרת Green API/i.test(error.message);
+    || /green_http_(500|502|503|504)|timeout|timed out|fetch|network|abort|השהיה|לא הגיב|שרת Green API לא זמין|תקלה בשרת Green API|השרת חווה|תקלה זמנית בשרת|שגיאת תקשורת זמנית/i.test(error.message);
 }
 
 export function personalWaProvisioningExpired(startedAt: string | null | undefined, now = Date.now()) {

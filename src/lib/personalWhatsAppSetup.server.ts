@@ -31,12 +31,12 @@ async function green(path: string, init?: { method?: string; body?: unknown; tim
 /** Short Hebrew text with the real provider reason, for errors shown to the user. Never includes tokens. */
 export function greenErrorText(error: unknown, action: string) {
   if (!(error instanceof Error)) return `${action} נכשל`;
-  if (error.name === 'TimeoutError' || /timeout|aborted/i.test(error.message)) return `${action}: שרת Green API חווה כרגע השהיה בתגובה. אפשר לבדוק שוב בעוד רגע`;
+  if (error.name === 'TimeoutError' || /timeout|aborted/i.test(error.message)) return `${action}: השרת חווה כרגע השהיה זמנית בתגובה. ההתקדמות נשמרה, אפשר לבדוק שוב בעוד רגע`;
   const code = /^green_http_(\d+)$/.exec(error.message)?.[1];
   if (!code) return /[\u0590-\u05FF]/.test(error.message) ? error.message : `${action} נכשל`;
-  const known: Record<string, string> = { '400': 'הבקשה נדחתה', '401': 'המופע לא מורשה', '403': 'אין הרשאה למופע', '404': 'המופע לא נמצא', '429': 'יותר מדי בקשות, נסו שוב בעוד דקה', '466': 'חריגה ממכסת המופע', '500': 'תקלה בשרת Green API', '502': 'שרת Green API לא זמין', '503': 'שרת Green API לא זמין' };
+  const known: Record<string, string> = { '400': 'הבקשה נדחתה', '401': 'המופע לא מורשה', '403': 'אין הרשאה למופע', '404': 'המופע לא נמצא', '429': 'יותר מדי בקשות, נסו שוב בעוד דקה', '466': 'חריגה ממכסת המופע', '500': 'תקלה זמנית בשרת', '502': 'השרת חווה השהיה זמנית', '503': 'השרת חווה השהיה זמנית' };
   const detail = (error as Error & { detail?: string }).detail;
-  return `${action} נכשל: ${known[code] ?? 'שגיאה מ-Green API'} (קוד ${code})${detail ? `. ${detail}` : ''}`;
+  return `${action} נכשל: ${known[code] ?? 'שגיאת תקשורת זמנית'} (קוד ${code})${detail ? `. ${detail}` : ''}`;
 }
 
 /** Frees a stuck pairing session on the same instance (logout, then reboot); never creates a new instance. */
@@ -432,7 +432,7 @@ export async function disconnectPersonalWa(admin: Client, userId: string, worksp
     const response = await green(`partner/deleteInstanceAccount/${encodeURIComponent(partner)}`, { body: { idInstance: Number(settings.instance) } });
     deleted = deletionConfirmed(response);
   } catch (error) { deleted = error instanceof Error && error.message === 'green_http_404'; }
-  if (!deleted) throw new Error('מחיקת המופע ב-Green API לא אושרה. החיבור לא הוסר');
+  if (!deleted) throw new Error('מחיקת החיבור לא אושרה. החיבור לא הוסר');
   const now = new Date().toISOString();
   const cleared = await admin.from('workspace_whatsapp_settings').update({ green_api_instance_id: null, green_api_token: null, qr_status: 'disconnected', qr_phone: null, last_checked_at: now }).eq('workspace_owner_id', workspace).eq('green_api_instance_id', settings.instance);
   if (cleared.error) throw new Error('המופע נמחק אצל הספק, אך ניקוי החיבור במערכת נכשל');

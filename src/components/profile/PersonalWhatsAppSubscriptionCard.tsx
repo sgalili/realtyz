@@ -85,7 +85,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
       <span>הוואטסאפ האישי מחובר{setup.data.phone ? <> · <span dir="ltr">{`0${setup.data.phone.slice(3, 5)}-${setup.data.phone.slice(5)}`}</span></> : null}</span>
     </div><Button type="button" variant="ghost" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-4 w-4" />ניתוק ומחיקת המופע</Button>{setup.data.phone && <div className="w-full"><SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /></div>}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
     <Dialog open={subscribe && !paid} onOpenChange={setSubscribe}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>מנוי וואטסאפ אישי</DialogTitle></DialogHeader>{payment}</DialogContent></Dialog>
-    <AlertDialog open={disconnectOpen} onOpenChange={open => { if (!disconnectBusy) setDisconnectOpen(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>ניתוק הוואטסאפ האישי</AlertDialogTitle><AlertDialogDescription>המופע האישי יימחק לצמיתות ב-Green API, משימות שטרם נשלחו יבוטלו והחיבור יוסר. לא תישלח שום הודעה. ניסיון שכבר נוצל לא יתחדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={disconnectBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={disconnectBusy} onClick={event => { event.preventDefault(); void confirmDisconnect(); }}>{disconnectBusy ? 'מנתק…' : 'ניתוק ומחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={disconnectOpen} onOpenChange={open => { if (!disconnectBusy) setDisconnectOpen(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>ניתוק הוואטסאפ האישי</AlertDialogTitle><AlertDialogDescription>החיבור האישי יימחק לצמיתות, משימות שטרם נשלחו יבוטלו והחיבור יוסר. לא תישלח שום הודעה. ניסיון שכבר נוצל לא יתחדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={disconnectBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={disconnectBusy} onClick={event => { event.preventDefault(); void confirmDisconnect(); }}>{disconnectBusy ? 'מנתק…' : 'ניתוק ומחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 
@@ -299,7 +299,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
           if (failures >= 3) {
             window.clearInterval(pollTimer); setChecking(false); setCheckingSlow(false); setCheckStartedAt(null);
             setError({
-              text: 'שרת Green API אינו זמין כרגע או חווה השהיה זמנית. ההתקדמות והקוד נשמרו. אפשר לבדוק שוב עכשיו',
+              text: 'השרת חווה כרגע השהיה זמנית בתגובה. ההתקדמות והקוד נשמרו. אפשר לבדוק שוב עכשיו',
               temporary: true,
               retry: () => { setError(null); setPollRound(n => n + 1); },
             });
@@ -337,7 +337,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
       toast.info('אימות המספר פג תוקף. שלחנו קוד חדש');
       return;
     }
-    if (next.kind === 'unavailable') { setResult({ kind: 'unavailable', value: '' }); throw new Error('פתיחת המופע ב-Green API נכשלה. נסו שוב בעוד רגע'); }
+    if (next.kind === 'unavailable') { setResult({ kind: 'unavailable', value: '' }); throw new Error('הכנת החיבור לא הושלמה. ההתקדמות נשמרה, נסו שוב בעוד רגע'); }
     setResult(next);
     await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) });
   }, () => void resetFlow());
@@ -422,15 +422,16 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
               <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
               <WhatsAppLinkSlider />
             </>}
-            {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות</p>}
-            {checking && !error && <div role="status" className="flex items-start justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+            {result.kind === 'provisioning' && !waitStart && secs(phaseStart) > 60 && !error && <div role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm"><p>הקישור טרם הושלם במכשיר והשרת עדיין לא החזיר קוד. ההתקדמות נשמרה.</p><Button type="button" size="sm" onClick={() => { setPhaseStart(Date.now()); setPollRound(n => n + 1); }}>בדיקה חוזרת</Button></div>}
+            {result.kind === 'provisioning' && !waitStart && secs(phaseStart) <= 60 && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות</p>}
+            {checking && !error && result?.kind !== 'provisioning' && <div role="status" className="flex items-start justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
               <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
-              <p>{checkingSlow ? 'שרת Green API מגיב כרגע באיטיות או חווה עומס זמני. ממשיכים לבדוק, הקוד וההתקדמות נשמרים.' : 'בודק מצב מופע...'} <span dir="ltr" className="tabular-nums">{secs(checkStartedAt)} שניות</span></p>
+              <p>{checkingSlow ? 'השרת מגיב כרגע באיטיות. ממשיכים לבדוק, ההתקדמות נשמרה.' : 'בודקים את מצב הקישור...'} <span dir="ltr" className="tabular-nums">{secs(checkStartedAt)} שניות</span></p>
             </div>}
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}
-        {!done && !busy && !error && (result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 300)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
+        {!done && !busy && !error && (result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 600)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}
       {/* Trial transparency at the bottom of the connection area: the price after the free trial and the benefits. */}
       {!done && (verified || formOpen || result) && <PersonalWaTrialNotice />}
