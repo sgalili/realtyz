@@ -260,15 +260,24 @@ export async function checkPersonalWaLink(admin: Client, userId: string, workspa
 }
 
 /**
- * Start over for this account: drops saved step progress and the phone proof, and marks a stuck,
- * never-connected instance as idle so the next start reuses it. Never deletes a connected instance.
+ * Full start over for this account, as if it never tried to link: drops saved step progress and the phone proof,
+ * idles a stuck never-connected instance (kept for reuse, number cleared) and removes a trial that never activated,
+ * so any number can be entered again. A connected instance is never touched.
  */
 export async function resetPersonalWaLink(admin: Client, userId: string, workspace: string) {
+  const { data: row, error: readError } = await admin.from('workspace_whatsapp_settings').select('qr_status').eq('workspace_owner_id', workspace).maybeSingle();
+  if (readError) throw new Error('איפוס התהליך נכשל');
+  if (row?.qr_status === 'connected') return { reset: false };
   await clearPersonalWaProgress(admin, userId, workspace);
   const proof = await admin.from('personal_wa_phone_verifications').delete().eq('user_id', userId);
   if (proof.error) throw new Error('איפוס התהליך נכשל');
-  const idle = await admin.from('workspace_whatsapp_settings').update({ qr_status: 'disconnected', last_checked_at: new Date().toISOString() }).eq('workspace_owner_id', workspace).neq('qr_status', 'connected');
-  if (idle.error) throw new Error('איפוס התהליך נכשל');
+  if (row) {
+    const idle = await admin.from('workspace_whatsapp_settings').update({ qr_status: 'disconnected', qr_phone: null, last_checked_at: new Date().toISOString() }).eq('workspace_owner_id', workspace).neq('qr_status', 'connected');
+    if (idle.error) throw new Error('איפוס התהליך נכשל');
+  }
+  // A trial that never activated has used nothing; dropping it frees the number lock for a clean restart.
+  const trial = await admin.from('personal_whatsapp_trials').delete().eq('user_id', userId).eq('status', 'active').is('activated_at', null);
+  if (trial.error) throw new Error('איפוס התהליך נכשל');
   return { reset: true };
 }
 

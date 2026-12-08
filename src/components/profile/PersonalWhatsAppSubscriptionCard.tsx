@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Copy, RotateCcw, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
+import { CheckCircle2, Copy, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn } from '@/lib/personalWhatsAppSetup.functions';
 import { personalWaPollDelay, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
@@ -188,6 +188,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
   const recordOtp = useServerFn(recordPersonalWaOtpSent);
   const resetLink = useServerFn(resetPersonalWaLinkFn);
   const startRef = useRef<() => void>(() => {});
+  const resetRef = useRef<() => void>(() => {});
   const ts = (v: string | null | undefined) => (v ? Date.parse(v) : NaN);
   const [phone, setPhone] = useState(progress?.phone ?? digits(initialPhone?.startsWith('972') ? `0${initialPhone.slice(3)}` : initialPhone ?? ''));
   const [busy, setBusy] = useState(false);
@@ -207,7 +208,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   const secs = (from: number | null) => from ? Math.max(0, Math.floor((now - from) / 1000)) : 0;
-  useEffect(() => { if (openRequest > 0 && !verified && !initiallyPending) setFormOpen(true); }, [openRequest, verified, initiallyPending]);
+  // Opens the form only when a new open request arrives, so a full reset lands on the green connect button.
+  const lastOpen = useRef(0);
+  useEffect(() => { if (openRequest > lastOpen.current) { lastOpen.current = openRequest; if (!verified && !initiallyPending) setFormOpen(true); } }, [openRequest, verified, initiallyPending]);
 
   async function run(label: string, fallback: string, task: () => Promise<void>, retry: () => void) {
     setBusy(true); setError(null); setWaitStart(Date.now());
@@ -294,7 +297,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
           window.clearInterval(pollTimer);
           setResult({ kind: 'unavailable', value: '' });
           setFailCount(n => n + 1);
-          setError({ text: friendlyError(e, 'החיבור לא הושלם. נסו שוב'), retry: () => startRef.current() });
+          setError({ text: friendlyError(e, 'החיבור לא הושלם. נסו שוב'), retry: () => resetRef.current() });
         }
       } finally { polling = false; }
     }, personalWaPollDelay(resultKind ?? 'provisioning'));
@@ -323,15 +326,22 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
     if (next.kind === 'unavailable') { setResult({ kind: 'unavailable', value: '' }); throw new Error('פתיחת המופע ב-Green API נכשלה. נסו שוב בעוד רגע'); }
     setResult(next);
     await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) });
-  }, () => void start());
+  }, () => void resetFlow());
   startRef.current = () => void start();
 
   const resetFlow = () => run('reset', 'איפוס התהליך נכשל', async () => {
     if (!workspace) return;
     await withTimeout(resetLink({ data: { workspace } }), 20000);
-    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setSentAt(null); setFormOpen(true);
-    await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) });
+    // Full start over: nothing from the stuck attempt stays on screen; the green connect button opens step 1.
+    triedOtp.current = '';
+    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setSentAt(null); setFormOpen(false); setFailCount(0);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) }),
+      queryClient.invalidateQueries({ queryKey: ['personal-wa-campaign', workspace] }),
+    ]);
+    toast.success('החיבור אופס. אפשר להתחיל מחדש');
   }, () => void resetFlow());
+  resetRef.current = () => void resetFlow();
 
   const done = result?.kind === 'linked' && result.value === 'done';
   const step = done ? 4 : result && result.kind !== 'verify' && result.kind !== 'unavailable' && result.kind !== 'duplicate' ? 3 : verified ? 3 : otpSent ? 2 : 1;
@@ -355,8 +365,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
         {error && !busy && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
           <p className="text-base text-destructive">{error.text}</p>
           {/* One action: retry first; after a repeated failure the same spot offers a clean restart for the number. */}
-          {failCount >= 2 && (verified || otpSent || !!result) ? <Button type="button" className={greenBtn} onClick={() => void resetFlow()}><RotateCcw className="h-5 w-5" />התחלה מחדש למספר הזה</Button>
-            : <Button type="button" className={greenBtn} onClick={error.retry}><RefreshCw className="h-5 w-5" />נסו שוב</Button>}
+          {/* Linking failures retry as a full reset; code-entry failures after repeated tries also restart cleanly. */}
+          <Button type="button" className={greenBtn} onClick={failCount >= 2 && (verified || otpSent) ? () => void resetFlow() : error.retry}><RefreshCw className="h-5 w-5" />נסו שוב</Button>
         </div>}
         {result?.kind === 'duplicate' ? (
           <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center">
