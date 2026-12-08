@@ -38,10 +38,10 @@ export function WhatsAppSendDock({ children, summary, settings, settingsEnabled,
     {summary}
     <div className="flex items-center justify-between gap-2">
       <div className="shrink-0">{children}</div>
-      <div className="flex items-center gap-1">{beforeSettings}{settings && <Button type="button" variant="ghost" size="icon" className="wa-settings-trigger relative h-10 w-10 shrink-0 p-0 text-foreground" aria-label={`הגדרות שליחה (${settingsEnabled ? 'פעיל' : 'כבוי'})`} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <div className="flex items-center gap-1">{settings && <Button type="button" variant="ghost" size="icon" className="wa-settings-trigger relative h-10 w-10 shrink-0 p-0 text-foreground" aria-label={`הגדרות שליחה (${settingsEnabled ? 'פעיל' : 'כבוי'})`} aria-expanded={open} onClick={() => setOpen(value => !value)}>
         <Settings className="h-6 w-6" />
         <span aria-hidden className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-background ${settingsEnabled ? 'bg-success' : 'bg-muted-foreground/50'}`} />
-      </Button>}</div>
+      </Button>}{beforeSettings}</div>
     </div>
   </div>, document.body)}</div>;
 }

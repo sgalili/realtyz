@@ -8,6 +8,7 @@ import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServi
 import { FacebookPageSelector } from './FacebookPageSelector';
 import { inventoryToolLocked, showInventoryComingSoon } from '@/lib/inventoryCollection';
 import { BrandLogo } from '@/components/social/BrandLogo';
+import { Link } from '@tanstack/react-router';
 
 export const DISTRIBUTION_CHANNELS = [
   { id: 'facebook', label: 'Facebook' },
@@ -62,10 +63,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, whatsappSour
             <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
           </Button>;
         })}
-        <div aria-label="טיקטוק, X וטלגרם בקרוב" className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-slate-300">
-          <div className="flex items-center gap-3 opacity-35 grayscale"><BrandLogo platform="tiktok" className="h-7 w-7" /><BrandLogo platform="x" className="h-7 w-7" /><BrandLogo platform="telegram" className="h-7 w-7" /></div>
-          <span className="text-base font-medium text-slate-300">בקרוב</span>
-        </div>
+        <Button asChild variant="outline" className="group relative h-auto min-h-36 flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות</span><ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground" /></Link></Button>
       </div>}
       {isError && <Button variant="link" onClick={() => void refetch()}>טעינת המחירון מחדש</Button>}
     </section>

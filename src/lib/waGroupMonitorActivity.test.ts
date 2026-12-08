@@ -6,7 +6,8 @@ function client(paused: boolean, error: object | null = null) {
   const eq = vi.fn().mockResolvedValue({ data: [{ paused }], error });
   const select = vi.fn(() => ({ eq }));
   const from = vi.fn(() => ({ select }));
-  return { db: { from } as unknown as SupabaseClient<Database>, from, eq };
+  const rpc = vi.fn().mockResolvedValue({ data: false, error: null });
+  return { db: { from, rpc } as unknown as SupabaseClient<Database>, from, eq };
 }
 describe('persisted personal WhatsApp activity pause', () => {
   it('blocks a scan before reading the connection or incoming messages', async () => {

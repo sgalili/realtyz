@@ -34,6 +34,8 @@ export async function readPersonalQueue(client: Client, workspace: string) {
   return { limits: (limits ?? []).map(limit => ({ ...limit, attempts: limit.day === today ? limit.attempts : 0, status_attempts: limit.day === today ? limit.status_attempts : 0 })), jobs: (jobs ?? []).map(job => ({ id: job.id, target: job.target_label ?? 'סטורי', status: job.status, scheduled: personalWaNextTime(job.scheduled_for, limits?.find(limit => limit.instance_id === job.wa_instance_id)?.next_send_at ?? null), error: job.last_error })) };
 }
 export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCampaignInput) {
+  const { requireMonitoringRunning } = await import('./monitoringActivity.server');
+  await requireMonitoringRunning(admin, input.workspace);
   const connection = await loadPersonalConnection(admin, input.workspace);
   await checkPersonalGreen(connection);
   if (input.kind === 'group') {
@@ -77,6 +79,8 @@ export async function dispatchPersonalCampaigns(admin: Client) {
       if ((kind !== 'group' && kind !== 'status' && kind !== 'contact') || typeof message !== 'string' || typeof job['target_ref'] !== 'string') throw new Error('invalid_campaign');
       const media = payload['media'] ? waMediaSchema.parse(payload['media']) : undefined;
       const signed = media ? await signedPersonalMedia(admin, job['workspace_owner_id'], media) : undefined;
+      const { requireMonitoringRunning } = await import('./monitoringActivity.server');
+      await requireMonitoringRunning(admin, job['workspace_owner_id']);
       providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], message, fetch, signed);
     } catch (error) { failure = error instanceof Error ? error.message : 'uncertain_delivery_review'; }
     const { error: finishError } = await admin.rpc('finish_personal_wa_job', { _job: job['id'], _claim: job['claimed_by'], _provider_id: providerId, _error: failure });

@@ -28,6 +28,8 @@ export const changeMonitorRule=createServerFn({method:'POST'}).middleware([requi
   if(result.error) throw new Error('עדכון החיפוש נכשל'); return {ok:true};
 });
 export const runMonitorRule=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>identity.extend({origin:z.string().url()}).parse(input)).handler(async({data,context})=>{
+  const { requireMonitoringRunning } = await import('./monitoringActivity.server');
+  await requireMonitoringRunning(context.supabase, data.workspace);
   const rule=await context.supabase.from('fb_monitor_rules').select('*').eq('id',data.id).eq('workspace_owner_id',data.workspace).single(); if(rule.error || !rule.data) throw new Error('החיפוש אינו זמין');
   const [groups,pages]=await Promise.all([context.supabase.from('fb_user_groups').select('group_id,group_name,is_selected').eq('workspace_owner_id',data.workspace).eq('is_blocked',false).limit(1000),context.supabase.from('messenger_page_bindings').select('page_id,page_name').eq('owner_id',data.workspace)]);
   if(groups.error || pages.error) throw new Error('לא ניתן לבדוק את מקורות הסריקה');
@@ -54,6 +56,8 @@ export const actOnMonitorMatch=createServerFn({method:'POST'}).middleware([requi
   const match=await context.supabase.from('fb_monitor_matches').select('*').eq('id',data.id).eq('workspace_owner_id',data.workspace).single();if(match.error || !match.data) throw new Error('הממצא אינו זמין');
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const {draftMonitorReply,sendMonitorReply}=await import('./fbMonitor.server');
   if(data.action==='dismiss') {const saved=await supabaseAdmin.from('fb_monitor_matches').update({status:'dismissed',mode:'manual'}).eq('id',data.id);if(saved.error)throw new Error('העדכון נכשל');return {ok:true};}
+  const { requireMonitoringRunning } = await import('./monitoringActivity.server');
+  if (!(data.action === 'mode' && data.mode === 'manual')) await requireMonitoringRunning(context.supabase, data.workspace);
   if(data.action==='mode'){
     if(!data.mode || (data.mode==='autopilot' && !data.confirmed)) throw new Error('יש לאשר בנפרד שליחה אוטומטית עבור השיחה');
     if(data.mode==='autopilot' && (!match.data.thread_id || match.data.recommended_action==='skip')) throw new Error('לא ניתן להפעיל שליחה אוטומטית לממצא הזה');

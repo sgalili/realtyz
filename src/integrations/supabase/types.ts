@@ -9283,6 +9283,28 @@ export type Database = {
         }
         Relationships: []
       }
+      monitoring_activity_controls: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          paused: boolean
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          paused?: boolean
+          workspace_owner_id: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          paused?: boolean
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       monthly_free_credit_grants: {
         Row: {
           amount_ils: number
@@ -12883,6 +12905,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           enabled: boolean
+          event_activation_at: string | null
           group_ids: string[]
           id: string
           keywords: string[]
@@ -12898,6 +12921,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           enabled?: boolean
+          event_activation_at?: string | null
           group_ids?: string[]
           id?: string
           keywords?: string[]
@@ -12912,6 +12936,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           enabled?: boolean
+          event_activation_at?: string | null
           group_ids?: string[]
           id?: string
           keywords?: string[]
@@ -12966,6 +12991,105 @@ export type Database = {
           variable_count?: number
         }
         Relationships: []
+      }
+      wa_monitor_conversation_turns: {
+        Row: {
+          content: string
+          conversation_id: string
+          created_at: string
+          external_id: string
+          id: string
+          provider_id: string | null
+          reply: string | null
+          status: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          conversation_id: string
+          created_at?: string
+          external_id: string
+          id?: string
+          provider_id?: string | null
+          reply?: string | null
+          status?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          external_id?: string
+          id?: string
+          provider_id?: string | null
+          reply?: string | null
+          status?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wa_monitor_conversation_turns_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "wa_monitor_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wa_monitor_conversations: {
+        Row: {
+          closed_at: string | null
+          consent_at: string
+          consent_by: string
+          created_at: string
+          finding_id: string
+          id: string
+          instance_id: string
+          last_error: string | null
+          mode: string
+          sender_chat_id: string
+          status: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          consent_at?: string
+          consent_by: string
+          created_at?: string
+          finding_id: string
+          id?: string
+          instance_id: string
+          last_error?: string | null
+          mode?: string
+          sender_chat_id: string
+          status?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          closed_at?: string | null
+          consent_at?: string
+          consent_by?: string
+          created_at?: string
+          finding_id?: string
+          id?: string
+          instance_id?: string
+          last_error?: string | null
+          mode?: string
+          sender_chat_id?: string
+          status?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wa_monitor_conversations_finding_id_fkey"
+            columns: ["finding_id"]
+            isOneToOne: false
+            referencedRelation: "wa_group_monitor_findings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wa_providers: {
         Row: {
@@ -14345,6 +14469,10 @@ export type Database = {
         Args: { _action: string; _id: string }
         Returns: undefined
       }
+      control_monitoring_activity: {
+        Args: { _confirmed?: boolean; _paused: boolean; _ws: string }
+        Returns: boolean
+      }
       create_community_channel: {
         Args: {
           _description: string
@@ -15587,6 +15715,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      monitoring_activity_paused: { Args: { _ws: string }; Returns: boolean }
       move_to_dlq: {
         Args: {
           dlq_name: string

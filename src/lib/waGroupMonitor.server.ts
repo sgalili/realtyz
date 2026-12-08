@@ -8,6 +8,8 @@ type Client = SupabaseClient<Database>;
 type Finding = Database['public']['Tables']['wa_group_monitor_findings']['Row'];
 
 export async function requireWaActivityRunning(admin: Client, workspace: string) {
+  const { requireMonitoringRunning } = await import('./monitoringActivity.server');
+  await requireMonitoringRunning(admin, workspace);
   const result = await admin.from('personal_whatsapp_campaign_limits').select('paused').eq('workspace_owner_id', workspace);
   if (result.error) throw new Error('לא ניתן לבדוק את מצב הפעילות כרגע');
   assertWaActivityRunning((result.data ?? []).some(row => row.paused));

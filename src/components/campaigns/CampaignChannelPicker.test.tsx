@@ -6,6 +6,8 @@ import { INVENTORY_TOOL_EVENT } from '@/lib/inventoryCollection';
 
 const mocks = vi.hoisted(() => ({ state: vi.fn(), pricing: [] as { action_key: string; label_he: string; unit_he: string; price_agorot: number }[] }));
 
+vi.mock('@tanstack/react-router', () => ({ Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) => <a href={to} {...props}>{children}</a> }));
+
 vi.mock('@/lib/router-compat', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: mocks.pricing, isLoading: false, isError: false }) }));
 vi.mock('./CampaignServiceIcon', () => ({ CampaignServiceIcon: () => null }));
@@ -70,10 +72,12 @@ it.each(['Facebook', 'Instagram'])('opens the available %s channel without a pre
   window.removeEventListener(INVENTORY_TOOL_EVENT, listener);
 });
 
-it('does not choose a channel when the upcoming platforms are clicked', () => {
+it('does not select a sending channel when opening monitoring', () => {
   const onSelect = vi.fn();
   render(<CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} />);
-  fireEvent.click(screen.getByLabelText('טיקטוק, X וטלגרם בקרוב'));
+  const link = screen.getByRole('link', { name: 'ניטור והתערבות' });
+  link.addEventListener('click', event => event.preventDefault());
+  fireEvent.click(link);
   expect(onSelect).not.toHaveBeenCalled();
 });
 

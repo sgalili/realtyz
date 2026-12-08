@@ -274,6 +274,7 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/properties/, title: "ניהול נכסים" },
   { match: /^\/automations/, title: "Automation Studio" },
   { match: /^\/campaigns/, title: "קמפיינים" },
+  { match: /^\/monitoring/, title: "ניטור והתערבות" },
   { match: /^\/posts/, title: "קמפיינים" },
   { match: /^\/campaign-strategy/, title: "אסטרטגיית קמפיין" },
   { match: /^\/approval(-queue)?/, title: "אישור פרסומים" },

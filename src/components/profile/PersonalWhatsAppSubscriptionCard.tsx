@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
@@ -54,6 +55,9 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   const [disconnectBusy, setDisconnectBusy] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [quotaOpen, setQuotaOpen] = useState(false);
+  const [trialExpanded, setTrialExpanded] = useState(false);
+  const [trialHost, setTrialHost] = useState<HTMLElement | null>(null);
+  useEffect(() => { setTrialHost(document.getElementById('personal-wa-trial-bar')); }, []);
   useEffect(() => { const open = () => setRulesOpen(true); window.addEventListener(PERSONAL_WA_RULES_EVENT, open); return () => window.removeEventListener(PERSONAL_WA_RULES_EVENT, open); }, []);
   // Linked in this session: keep the link step mounted so step 4 (finish) shows instead of jumping to the summary.
   const [linkedHere, setLinkedHere] = useState(false);
@@ -92,16 +96,17 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   }
   return <div className="space-y-3">
     {showIdentity && !showLink && !startTrial && <PersonalWhatsAppIdentityCard phone={setup.data.phone ?? trial?.phone} />}
-    {trial?.activatedAt && trial.active && stage === 'connected' && <div role="status" className="space-y-2 rounded-md border border-social-whatsapp/25 bg-social-whatsapp/5 px-3 py-2 text-sm">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-2">
-        <p className="min-w-0 text-sm font-semibold">הזמן שנותר לניסיון</p>
-        <p dir="ltr" className="shrink-0 text-center text-lg font-bold tabular-nums">{countdown}</p>
-        <button type="button" className="wa-bare-icon min-w-0 text-center text-xs text-muted-foreground underline decoration-dotted underline-offset-4" onClick={() => setQuotaOpen(true)}>{Math.max(0, PERSONAL_WA_TRIAL_MESSAGES - trial.used)} מתוך {PERSONAL_WA_TRIAL_MESSAGES} הודעות</button>
-        <Button type="button" variant="ghost" size="icon" aria-label="ניתוק הוואטסאפ האישי" className="wa-bare-icon h-9 w-9 shrink-0 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-5 w-5" /></Button>
-      </div>
-      {showPersonalWaSubscriptionOffer(paid, trial.active, stage === 'connected') && <Button variant="outline" className="personal-wa-source-button min-h-9 w-full text-sm text-foreground" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />המשך למנוי · 59 ש"ח לחודש</Button>}
-    </div>}
-    {showLink ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="space-y-3">{!(trial?.activatedAt && trial.active) && <div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="icon" aria-label="ניתוק הוואטסאפ האישי" className="wa-bare-icon h-9 w-9 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-5 w-5" /></Button></div>}{connectedSlot}{!hideCapabilities && <PersonalWaConnectedActions />}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
+    {trial?.activatedAt && trial.active && stage === 'connected' && (() => {
+      const bar = <div dir="rtl" className="w-full border-b border-border bg-muted/40" aria-label="ניסיון וואטסאפ אישי">
+        <Button type="button" variant="ghost" aria-expanded={trialExpanded} aria-label="הזמן שנותר לניסיון" onClick={() => setTrialExpanded(value => !value)} className="flex h-8 w-full justify-center gap-3 rounded-none px-3 text-sm"><span>הזמן שנותר לניסיון</span><span dir="ltr" className="font-bold tabular-nums">{countdown}</span></Button>
+        {trialExpanded && <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 pb-3 pt-2">
+          {showPersonalWaSubscriptionOffer(paid, trial.active, true) && <Button variant="success" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />המשך למנוי · 59 ש״ח לחודש</Button>}
+          <Button type="button" variant="ghost" className="text-sm text-muted-foreground" onClick={() => setQuotaOpen(true)}>{Math.max(0, PERSONAL_WA_TRIAL_MESSAGES - trial.used)} הודעות נותרו</Button>
+        </div>}
+      </div>;
+      return trialHost ? createPortal(bar, trialHost) : bar;
+    })()}
+    {showLink ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="space-y-3"><div className="flex justify-end gap-1"><Button type="button" variant="ghost" size="icon" aria-label="ניתוק הוואטסאפ האישי" className="wa-bare-icon h-9 w-9 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-5 w-5" /></Button></div>{connectedSlot}{!hideCapabilities && <PersonalWaConnectedActions />}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
     <Dialog open={subscribe && !paid} onOpenChange={setSubscribe}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>מנוי וואטסאפ אישי</DialogTitle></DialogHeader>{payment}</DialogContent></Dialog>
     {trial && <Dialog open={quotaOpen} onOpenChange={setQuotaOpen}><DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>מכסת הודעות הניסיון</DialogTitle></DialogHeader><div className="space-y-3 text-[17px] leading-relaxed"><p>בתקופת הניסיון החינמית אפשר לשלוח עד {PERSONAL_WA_TRIAL_MESSAGES} הודעות מהמספר האישי שלך. כל הודעה שנשלחת לאיש קשר, לקבוצה או לסטורי נספרת במכסה.</p><p>נוצלו <b className="tabular-nums">{Math.min(PERSONAL_WA_TRIAL_MESSAGES, trial.used)}</b> הודעות ונותרו <b className="tabular-nums">{Math.max(0, PERSONAL_WA_TRIAL_MESSAGES - trial.used)}</b>.</p><p className="text-muted-foreground">כשהמכסה או זמן הניסיון מסתיימים, אפשר להמשיך במנוי של 59 ש"ח לחודש.</p></div></DialogContent></Dialog>}
     <Dialog open={rulesOpen} onOpenChange={setRulesOpen}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>כללי שימוש בטוח</DialogTitle></DialogHeader>{setup.data.phone ? <SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /> : null}</DialogContent></Dialog>
@@ -155,7 +160,7 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh }: { pen
         <>
           {fields.map(f => <div key={f} className="space-y-1.5"><Label htmlFor={`pwa-${f}`}>{fieldLabels[f]}</Label><Input id={`pwa-${f}`} dir={f === 'full_name' ? 'rtl' : 'ltr'} type={f === 'email' ? 'email' : 'text'} inputMode={f === 'phone' ? 'tel' : f === 'national_id' ? 'numeric' : undefined} value={values[f]} onChange={e => setValues(v => ({ ...v, [f]: f === 'phone' ? digits(e.target.value) : e.target.value }))} /></div>)}
           <Label className="flex items-start gap-2 text-sm"><Checkbox checked={consent} onCheckedChange={v => setConsent(v === true)} />אני מאשר/ת חיוב חודשי מתחדש של 59 ₪ בכרטיס האשראי, עד לביטול.</Label>
-          <Button className="min-h-11 w-full" disabled={busy || !consent || !valid} onClick={pay}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}תשלום מאובטח</Button>
+          <Button variant="success" className="min-h-11 w-full" disabled={busy || !consent || !valid} onClick={pay}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}תשלום מאובטח</Button>
         </>
       )}
     </div>

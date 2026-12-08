@@ -3039,6 +3039,41 @@
       "when": 1796766299584,
       "tag": "0433_personal_wa_monitor_groups_and_repeat",
       "breakpoints": true
+    },
+    {
+      "idx": 434,
+      "version": "7",
+      "when": 1796768853966,
+      "tag": "0434_monitoring_activity_control",
+      "breakpoints": true
+    },
+    {
+      "idx": 435,
+      "version": "7",
+      "when": 1796769449490,
+      "tag": "0435_monitoring_pause_preserve_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 436,
+      "version": "7",
+      "when": 1796769840274,
+      "tag": "0436_wa_monitor_conversation_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 437,
+      "version": "7",
+      "when": 1796770060332,
+      "tag": "0437_wa_monitor_serialized_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 438,
+      "version": "7",
+      "when": 1796770219740,
+      "tag": "0438_wa_monitor_explicit_activation",
+      "breakpoints": true
     }
   ]
 }

@@ -1,20 +1,9 @@
 /**
- * greenapi-webhook — DEPRECATED for messaging.
- * ────────────────────────────────────────────
- * WhatsApp chat and the /inbox experience run EXCLUSIVELY on the Official
- * WhatsApp Business API (Meta Cloud API). Inbound conversations arrive only via
- * `whatsapp-webhook` / `meta-wa-webhook` using Meta's official payload shape
- * (`object=whatsapp_business_account`, `entry[].changes[].value.messages[]`),
- * and every outbound message leaves through `send-whatsapp` → graph.facebook.com.
- *
- * This endpoint is intentionally inert for message traffic: it NEVER creates
- * leads, NEVER writes into `messages` / `chat_history`, and NEVER triggers the
- * AI autopilot. Message notifications are acknowledged (200, so the legacy
- * provider stops retrying) and dropped.
- *
- * The only thing still honoured is `stateInstanceChanged`, which keeps the
- * auxiliary (non-messaging) session-status field in sync for the avatar
- * enrichment tooling. That path is fully decoupled from chat.
+ * Official inbox traffic remains exclusively on the official Meta lane.
+ * This webhook keeps session status and, only after exact-instance HMAC
+ * verification, forwards selected group monitoring and explicitly approved
+ * private monitor conversations. It never falls through to general Rita,
+ * creates CRM leads, or routes the scanner line into personal messaging.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { greenWebhookToken } from "../_shared/greenApi.ts";
@@ -60,10 +49,8 @@ Deno.serve(async (req) => {
     return json({
       ok: true,
       function: "greenapi-webhook",
-      status: "deprecated_for_messaging",
-      messaging_provider: "meta_cloud_api_only",
-      official_inbound_webhook: `${SUPABASE_URL}/functions/v1/whatsapp-webhook`,
-      handles: ["stateInstanceChanged"],
+      status: "session_and_approved_monitoring",
+      handles: ["stateInstanceChanged", "incomingMessageReceived"],
     });
   }
 
@@ -95,6 +82,37 @@ Deno.serve(async (req) => {
 
     // Never forward unauthenticated Green payloads into Rita or the scanner lane.
     if (type === 'incomingMessageReceived') {
+      const instance = String(payload?.instanceData?.idInstance ?? '');
+      const received = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+      // Only a cryptographically authenticated exact-instance private message
+      // may reach an explicitly approved monitor conversation. All other
+      // message traffic remains inert and never enters the general Rita lane.
+      if (!instance || !received || !safeEqual(received, await greenWebhookToken(instance))) return json({ ok: false }, 401);
+      const sender = String(payload?.senderData?.sender ?? '');
+      const chat = String(payload?.senderData?.chatId ?? '');
+      const text = String(payload?.messageData?.textMessageData?.textMessage ?? payload?.messageData?.extendedTextMessageData?.text ?? '').trim();
+      const externalId = String(payload?.idMessage ?? '');
+      const timestamp = Number(payload?.timestamp);
+      if (!Number.isInteger(timestamp) || timestamp <= 0) return json({ ok: true, ignored: 'missing_timestamp' });
+      if (/^[\d-]+@g\.us$/.test(chat) && /^9725\d{8}@c\.us$/.test(sender) && text && externalId) {
+        const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+        await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-monitor/callback`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+          body: JSON.stringify({ instance, sender, externalId, text, timestamp, group: chat, groupName: String(payload?.senderData?.chatName ?? '').slice(0,200) }),
+        }).catch(() => null);
+        return json({ ok: true, monitoring: true });
+      }
+      if (sender === chat && /^9725\d{8}@c\.us$/.test(sender) && text && externalId) {
+        const { data: conversation } = await admin.from('wa_monitor_conversations').select('id').eq('instance_id', instance).eq('sender_chat_id', sender).eq('status', 'active').maybeSingle();
+        if (conversation) {
+          const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+          await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-monitor/callback`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+            body: JSON.stringify({ instance, sender, externalId, text, timestamp }),
+          }).catch(() => null);
+          return json({ ok: true, managed: true });
+        }
+      }
       console.error('[greenapi-webhook] incoming_routing_disabled', { webhook_type: type, has_instance: Boolean(payload?.instanceData?.idInstance), has_sender: Boolean(payload?.senderData?.sender) });
     }
     // Any message-shaped notification is rejected by design.

@@ -54,6 +54,7 @@ import { Route as LiveConversationsRouteImport } from './routes/live-conversatio
 import { Route as LogsRouteImport } from './routes/logs'
 import { Route as MailboxRouteImport } from './routes/mailbox'
 import { Route as MassiveImportRouteImport } from './routes/massive-import'
+import { Route as MonitoringRouteImport } from './routes/monitoring'
 import { Route as OurClientsRouteImport } from './routes/our-clients'
 import { Route as PostsRouteImport } from './routes/posts'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -143,6 +144,7 @@ import { Route as ApiPublicRitaOutboundRouteImport } from './routes/api/public/r
 import { Route as ApiPublicRitaPostCallRouteImport } from './routes/api/public/rita/post-call'
 import { Route as ApiPublicRitaSearchPropertiesRouteImport } from './routes/api/public/rita/search-properties'
 import { Route as ApiPublicRitaSendWhatsappLinksRouteImport } from './routes/api/public/rita/send-whatsapp-links'
+import { Route as ApiPublicWhatsappMonitorCallbackRouteImport } from './routes/api/public/whatsapp-monitor/callback'
 
 const Char91indexChar93Route = Char91indexChar93RouteImport.update({
   id: '/index',
@@ -367,6 +369,11 @@ const MailboxRoute = MailboxRouteImport.update({
 const MassiveImportRoute = MassiveImportRouteImport.update({
   id: '/massive-import',
   path: '/massive-import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MonitoringRoute = MonitoringRouteImport.update({
+  id: '/monitoring',
+  path: '/monitoring',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OurClientsRoute = OurClientsRouteImport.update({
@@ -827,6 +834,12 @@ const ApiPublicRitaSendWhatsappLinksRoute =
     path: '/api/public/rita/send-whatsapp-links',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWhatsappMonitorCallbackRoute =
+  ApiPublicWhatsappMonitorCallbackRouteImport.update({
+    id: '/api/public/whatsapp-monitor/callback',
+    path: '/api/public/whatsapp-monitor/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -874,6 +887,7 @@ export interface FileRoutesByFullPath {
   '/logs': typeof LogsRoute
   '/mailbox': typeof MailboxRoute
   '/massive-import': typeof MassiveImportRoute
+  '/monitoring': typeof MonitoringRoute
   '/our-clients': typeof OurClientsRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
@@ -963,6 +977,7 @@ export interface FileRoutesByFullPath {
   '/api/public/rita/post-call': typeof ApiPublicRitaPostCallRoute
   '/api/public/rita/search-properties': typeof ApiPublicRitaSearchPropertiesRoute
   '/api/public/rita/send-whatsapp-links': typeof ApiPublicRitaSendWhatsappLinksRoute
+  '/api/public/whatsapp-monitor/callback': typeof ApiPublicWhatsappMonitorCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1010,6 +1025,7 @@ export interface FileRoutesByTo {
   '/logs': typeof LogsRoute
   '/mailbox': typeof MailboxRoute
   '/massive-import': typeof MassiveImportRoute
+  '/monitoring': typeof MonitoringRoute
   '/our-clients': typeof OurClientsRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
@@ -1099,6 +1115,7 @@ export interface FileRoutesByTo {
   '/api/public/rita/post-call': typeof ApiPublicRitaPostCallRoute
   '/api/public/rita/search-properties': typeof ApiPublicRitaSearchPropertiesRoute
   '/api/public/rita/send-whatsapp-links': typeof ApiPublicRitaSendWhatsappLinksRoute
+  '/api/public/whatsapp-monitor/callback': typeof ApiPublicWhatsappMonitorCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1147,6 +1164,7 @@ export interface FileRoutesById {
   '/logs': typeof LogsRoute
   '/mailbox': typeof MailboxRoute
   '/massive-import': typeof MassiveImportRoute
+  '/monitoring': typeof MonitoringRoute
   '/our-clients': typeof OurClientsRoute
   '/posts': typeof PostsRoute
   '/pricing': typeof PricingRoute
@@ -1236,6 +1254,7 @@ export interface FileRoutesById {
   '/api/public/rita/post-call': typeof ApiPublicRitaPostCallRoute
   '/api/public/rita/search-properties': typeof ApiPublicRitaSearchPropertiesRoute
   '/api/public/rita/send-whatsapp-links': typeof ApiPublicRitaSendWhatsappLinksRoute
+  '/api/public/whatsapp-monitor/callback': typeof ApiPublicWhatsappMonitorCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1285,6 +1304,7 @@ export interface FileRouteTypes {
     | '/logs'
     | '/mailbox'
     | '/massive-import'
+    | '/monitoring'
     | '/our-clients'
     | '/posts'
     | '/pricing'
@@ -1374,6 +1394,7 @@ export interface FileRouteTypes {
     | '/api/public/rita/post-call'
     | '/api/public/rita/search-properties'
     | '/api/public/rita/send-whatsapp-links'
+    | '/api/public/whatsapp-monitor/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1421,6 +1442,7 @@ export interface FileRouteTypes {
     | '/logs'
     | '/mailbox'
     | '/massive-import'
+    | '/monitoring'
     | '/our-clients'
     | '/posts'
     | '/pricing'
@@ -1510,6 +1532,7 @@ export interface FileRouteTypes {
     | '/api/public/rita/post-call'
     | '/api/public/rita/search-properties'
     | '/api/public/rita/send-whatsapp-links'
+    | '/api/public/whatsapp-monitor/callback'
   id:
     | '__root__'
     | '/'
@@ -1557,6 +1580,7 @@ export interface FileRouteTypes {
     | '/logs'
     | '/mailbox'
     | '/massive-import'
+    | '/monitoring'
     | '/our-clients'
     | '/posts'
     | '/pricing'
@@ -1646,6 +1670,7 @@ export interface FileRouteTypes {
     | '/api/public/rita/post-call'
     | '/api/public/rita/search-properties'
     | '/api/public/rita/send-whatsapp-links'
+    | '/api/public/whatsapp-monitor/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1694,6 +1719,7 @@ export interface RootRouteChildren {
   LogsRoute: typeof LogsRoute
   MailboxRoute: typeof MailboxRoute
   MassiveImportRoute: typeof MassiveImportRoute
+  MonitoringRoute: typeof MonitoringRoute
   OurClientsRoute: typeof OurClientsRoute
   PostsRoute: typeof PostsRoute
   PricingRoute: typeof PricingRoute
@@ -1783,6 +1809,7 @@ export interface RootRouteChildren {
   ApiPublicRitaPostCallRoute: typeof ApiPublicRitaPostCallRoute
   ApiPublicRitaSearchPropertiesRoute: typeof ApiPublicRitaSearchPropertiesRoute
   ApiPublicRitaSendWhatsappLinksRoute: typeof ApiPublicRitaSendWhatsappLinksRoute
+  ApiPublicWhatsappMonitorCallbackRoute: typeof ApiPublicWhatsappMonitorCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2100,6 +2127,13 @@ declare module '@tanstack/react-router' {
       path: '/massive-import'
       fullPath: '/massive-import'
       preLoaderRoute: typeof MassiveImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/monitoring': {
+      id: '/monitoring'
+      path: '/monitoring'
+      fullPath: '/monitoring'
+      preLoaderRoute: typeof MonitoringRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/our-clients': {
@@ -2725,6 +2759,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRitaSendWhatsappLinksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/whatsapp-monitor/callback': {
+      id: '/api/public/whatsapp-monitor/callback'
+      path: '/api/public/whatsapp-monitor/callback'
+      fullPath: '/api/public/whatsapp-monitor/callback'
+      preLoaderRoute: typeof ApiPublicWhatsappMonitorCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -2774,6 +2815,7 @@ const rootRouteChildren: RootRouteChildren = {
   LogsRoute: LogsRoute,
   MailboxRoute: MailboxRoute,
   MassiveImportRoute: MassiveImportRoute,
+  MonitoringRoute: MonitoringRoute,
   OurClientsRoute: OurClientsRoute,
   PostsRoute: PostsRoute,
   PricingRoute: PricingRoute,
@@ -2867,6 +2909,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRitaPostCallRoute: ApiPublicRitaPostCallRoute,
   ApiPublicRitaSearchPropertiesRoute: ApiPublicRitaSearchPropertiesRoute,
   ApiPublicRitaSendWhatsappLinksRoute: ApiPublicRitaSendWhatsappLinksRoute,
+  ApiPublicWhatsappMonitorCallbackRoute: ApiPublicWhatsappMonitorCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

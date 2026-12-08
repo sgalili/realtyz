@@ -38,6 +38,8 @@ async function sessionFor(admin: any, ws: string) {
 }
 
 async function dispatch(admin: any, ws: string, job: Record<string, unknown>) {
+  const activity = await admin.rpc('monitoring_activity_paused', { _ws: ws });
+  if (activity.error || activity.data !== false) return { ok: false, error: 'activity_paused' };
   if (!WORKER_URL || !WORKER_SECRET) return { ok: false, error: "cloud_worker_not_configured" };
   const session = await sessionFor(admin, ws);
   if (!session) return { ok: false, error: "missing_cloud_session" };
@@ -52,6 +54,8 @@ async function dispatch(admin: any, ws: string, job: Record<string, unknown>) {
 
 /** Queue Messenger + comment scans for one workspace. */
 async function syncWorkspace(admin: any, ws: string) {
+  const activity = await admin.rpc('monitoring_activity_paused', { _ws: ws });
+  if (activity.error || activity.data !== false) return { inbox: { ok: true, skipped: true }, comments: { ok: true, skipped: true } };
   const { data: managed } = await admin.from('fb_monitor_matches').select('thread_id').eq('workspace_owner_id', ws).neq('status', 'dismissed').not('thread_id', 'is', null).limit(200);
   const inbox = await dispatch(admin, ws, { job_type: "inbox_sync", max_threads: 8, monitor_thread_ids: [...new Set((managed ?? []).map((m: any) => m.thread_id))] });
   const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
@@ -132,6 +136,9 @@ Deno.serve(async (req) => {
       return json({ ok: true, stored });
     }
 
+    // Keep confirmed delivery and inbound history, but stop new monitoring/actions.
+    const activity = await admin.rpc('monitoring_activity_paused', { _ws: ws });
+    if (activity.error || activity.data !== false) return json({ ok: true, paused: true });
     // comments_result
     const cfg = await privateReplyConfig(admin, ws);
     const { data: monitorRules } = await admin.from("fb_monitor_rules").select("*").eq("workspace_owner_id", ws).eq("enabled", true).limit(50);

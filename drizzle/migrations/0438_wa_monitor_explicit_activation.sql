@@ -1,0 +1,1 @@
+ALTER TABLE public.wa_group_monitor_rules ADD COLUMN event_activation_at timestamptz;

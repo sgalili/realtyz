@@ -3,6 +3,7 @@ import type { Database, Json } from '@/integrations/supabase/types';
 import { z } from 'zod';
 import { facebookSourceUrl, hasVerifiedRecipient } from './fbMonitorPolicy';
 import { evaluateMonitorRule } from '../../supabase/functions/_shared/fbMonitor';
+import { requireMonitoringRunning } from './monitoringActivity.server';
 type Client = SupabaseClient<Database>;
 type Match = Database['public']['Tables']['fb_monitor_matches']['Row'];
 export const monitorCallbackPath = '/api/public/facebook-monitor/callback';
@@ -10,6 +11,7 @@ const source = z.object({ external_id:z.string().min(1).max(200), source_kind:z.
 const callback = z.object({ action:z.enum(['monitor_result','send_result','inbound']), workspace_owner_id:z.string().uuid(), job_id:z.string().uuid().optional(), dispatch_token:z.string().uuid().optional(), status:z.string().optional(), error:z.string().max(1000).optional(), items:z.array(source).max(500).optional(), thread_id:z.string().regex(/^\d+$/).optional(), lead_id:z.string().uuid().optional(), external_id:z.string().optional(), text:z.string().max(4000).optional() });
 
 export async function dispatchMonitor(client:Client, workspace:string, job:Record<string,unknown>, origin:string) {
+  await requireMonitoringRunning(client, workspace);
   const url=process.env['CLOUD_BROWSER_WORKER_URL']; const secret=process.env['CLOUD_WORKER_SHARED_SECRET']; const encryption=process.env['FB_SESSION_ENC_KEY'];
   if (!url || !secret || !encryption) throw new Error('סריקת פייסבוק אינה מוגדרת כרגע');
   const capabilityUrl=new URL('/capabilities',url);
@@ -27,6 +29,7 @@ export async function dispatchMonitor(client:Client, workspace:string, job:Recor
 }
 
 export async function draftMonitorReply(client:Client, match:Match) {
+  await requireMonitoringRunning(client, match.workspace_owner_id);
   const turns=await client.from('fb_monitor_turns').select('direction,content').eq('match_id',match.id).eq('workspace_owner_id',match.workspace_owner_id).order('created_at',{ascending:false}).limit(20);
   let gender='male';
   if (match.lead_id) { const lead=await client.from('leads').select('preferences').eq('id',match.lead_id).eq('workspace_owner_id',match.workspace_owner_id).maybeSingle(); const prefs=lead.data?.preferences; if (prefs && typeof prefs==='object' && !Array.isArray(prefs) && prefs['gender']==='female') gender='female'; }
@@ -41,6 +44,7 @@ export async function draftMonitorReply(client:Client, match:Match) {
 }
 
 export async function sendMonitorReply(client:Client, match:Match, text:string, version:number, key:string, actor:string|null, origin:string, channel:'messenger'|'comment'='messenger', requireAutopilot=match.mode==='autopilot') {
+  await requireMonitoringRunning(client, match.workspace_owner_id);
   if (channel==='messenger' && !hasVerifiedRecipient(match.thread_id)) throw new Error('לא זוהה יעד מסנג׳ר ודאי; אפשר לפתוח את המקור בפייסבוק');
   if(channel==='comment' && (match.source_kind!=='comment' || !facebookSourceUrl(match.post_url) || !/^\d+$/.test(match.external_id))) throw new Error('לא זוהתה תגובת מקור ודאית');
   if (match.mode==='autopilot' && match.recommended_action==='skip') throw new Error('הנחיות המערכת מונעות פנייה אוטומטית לממצא הזה');
@@ -68,7 +72,8 @@ export async function handleMonitorCallback(request:Request) {
     const stored=await client.from('fb_monitor_turns').insert({workspace_owner_id:body.workspace_owner_id,match_id:match.id,external_id:body.external_id,direction:'inbound',content:body.text});
     if (stored.error?.code==='23505') return Response.json({ok:true,managed:true});
     if (stored.error) return Response.json({error:'persist_failed'},{status:500});
-    if (match.mode!=='manual') {
+    const activity = await client.rpc('monitoring_activity_paused', { _ws: body.workspace_owner_id });
+    if (!activity.error && activity.data === false && match.mode!=='manual') {
       try { const draft=await draftMonitorReply(client,match); if (match.mode==='autopilot') { const fresh=await client.from('fb_monitor_matches').select('*').eq('id',match.id).single(); if (fresh.data?.mode==='autopilot') await sendMonitorReply(client,fresh.data,draft.reply,fresh.data.draft_version,`inbound:${body.external_id}`,null,new URL(request.url).origin); } }
       catch(e) { await client.from('fb_monitor_matches').update({last_error:e instanceof Error?e.message:'הכנת תגובה נכשלה'}).eq('id',match.id); }
     }
