@@ -1858,3 +1858,8 @@ Recent AI routing:
 - [x] Give the expanded panel a stable height with internal vertical scrolling and preserve horizontal swipe navigation.
 - [x] Add two bottom resize handles, full collapse to a title/count/expand row, and account/workspace-scoped local height persistence.
 - [x] Test resize, collapse, leave/return persistence and mobile/desktop browsing without sending or publishing; 22 focused tests and typecheck passed, with no browser errors.
+
+## Unified buyer requirements December 8
+- [x] Merge buyer/renter requirements and matching keywords into one 18px-text panel with pencil editing and workspace-scoped saving.
+- [x] Remove the separate post-result keyword input and feed each saved requirement line to Yad2 AI queries and internal match scoring.
+- [x] Test editing/saving and both search-query paths without starting a live scan, sending or publishing; 34 focused tests and typecheck passed. Browser verified renter save/readback and cleanup of all temporary test rows.

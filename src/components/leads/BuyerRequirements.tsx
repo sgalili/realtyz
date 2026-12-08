@@ -7,14 +7,26 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { PropertyAttributeControls } from '@/components/properties/PropertyAttributeControls';
 import { propertyTypeOptions as types, formattedNumber } from '@/lib/propertyAttributes';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Loader2, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { parseUnifiedRequirements, requirementsToText } from '@/lib/unifiedRequirements';
+
 const valueLabels: Record<string,string> = {unknown:'לא צוין',cash:'מזומן',mortgage:'משכנתא'};
 const internalKeys = new Set(['lead_kind','deal_side','listing_type','source','lead_source','budget_range','property_type','extra_fields','homely_raw','rita_last_call','financing']);
 const labels: Record<string,string> = {budget_min:'תקציב מינימלי',budget_max:'תקציב',rooms:'חדרים',rooms_min:'מינימום חדרים',rooms_max:'מקסימום חדרים',sqm:'שטח במ״ר',sqm_min:'מינימום שטח',sqm_max:'מקסימום שטח',parking:'חניה',elevator:'מעלית',balcony:'מרפסת',mamad:'ממ״ד',storage:'מחסן',accessibility:'נגישות',requirements:'דרישות',financing:'מימון',move_in_date:'כניסה',preferred_area:'אזור מבוקש',cities:'ערים',neighborhoods:'שכונות',floor:'קומה',floor_min:'קומה מינימלית',floor_max:'קומה מקסימלית',pets:'בעלי חיים',furnished:'ריהוט',raw_details:'פרטים שנמסרו'};
+
 export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullName,kind = 'buyer' }: {leadId:string;workspaceId:string;preferences:Record<string,unknown>;address?:string | null;fullName:string;kind?:string}) {
   const queryClient = useQueryClient();
-  const save = async (key:string,value:unknown) => {
+  const [editingRequirements,setEditingRequirements] = useState(false);
+  const [requirementsDraft,setRequirementsDraft] = useState('');
+  const [savingRequirements,setSavingRequirements] = useState(false);
+  const requirementsText = requirementsToText(preferences['requirements']);
+
+  const save = async (key:string,value:unknown): Promise<boolean> => {
     const patch = key === 'budget' ? parseBuyerBudget(value) : key === 'attributes' && value && typeof value === 'object' ? value : { [key]:value };
-    if (!patch) { toast.error('תקציב לא תקין'); return; }
+    if (!patch) { toast.error('תקציב לא תקין'); return false; }
     try {
       const current = await supabase.from('leads').select('preferences').eq('id',leadId).eq('workspace_owner_id',workspaceId).single();
       if (current.error) throw current.error;
@@ -22,8 +34,17 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
       const result = await supabase.from('leads').update({ preferences:JSON.parse(JSON.stringify({ ...prefs,...patch })) }).eq('id',leadId).eq('workspace_owner_id',workspaceId);
       if (result.error) throw result.error;
       for (const key of ['leads-infinite','lead-single','buyer-search']) void queryClient.invalidateQueries({ queryKey:[key] });
-    } catch { toast.error('שמירת הפרט נכשלה'); }
+      return true;
+    } catch { toast.error('שמירת הפרט נכשלה'); return false; }
   };
+  const saveRequirements = async () => {
+    if (savingRequirements) return;
+    setSavingRequirements(true);
+    const saved = await save('requirements',parseUnifiedRequirements(requirementsDraft));
+    setSavingRequirements(false);
+    if (saved) setEditingRequirements(false);
+  };
+
   const type = String(preferences['property_type'] ?? '');
   const options = type && !types.some(t => t.value === type) ? [...types,{value:type,label:type}] : types;
   const numericKeys = ['budget_min','budget_max','rooms','rooms_min','rooms_max','sqm','sqm_min','sqm_max'];
@@ -38,6 +59,21 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
       {numericKeys.filter(key => !key.startsWith('budget') && (['rooms','sqm'].includes(key) || preferences[key] !== undefined)).map(key => <div key={key} className="space-y-1"><Label htmlFor={`buyer-${leadId}-${key}`}>{labels[key]}</Label><Input id={`buyer-${leadId}-${key}`} key={`${leadId}:${key}:${preferences[key]}`} type="text" dir="ltr" inputMode="decimal" defaultValue={formattedNumber(preferences[key])} onChange={e => { e.target.value = formattedNumber(e.target.value.replace(/,/g,'')); }} onBlur={e => { const value = e.target.value === '' ? null : Number(e.target.value.replace(/,/g,'')); if (value !== (preferences[key] ?? null)) void save(key,value); }} /></div>)}
     </div>
     <PropertyAttributeControls value={preferences} onChange={patch => void save('attributes',patch)} />
-    <dl className="space-y-1 text-sm">{Object.entries(preferences).filter(([key,value]) => (labels[key] || key === 'notes') && !internalKeys.has(key) && !numericKeys.includes(key) && value !== null && value !== '').map(([key,value]) => <div key={key} className="flex gap-3 items-start"><dt className="text-muted-foreground shrink-0">{labels[key] ?? 'הערות'}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{display(value)}</dd></div>)}</dl>
+    {!owner && <div className="rounded-xl border border-border bg-muted/20 p-4" aria-label="דרישות ומילות מפתח לדיוק ההתאמות">
+      <div className="mb-3 flex items-center gap-2">
+        <h4 className="min-w-0 flex-1 text-base font-semibold">דרישות ומילות מפתח לדיוק ההתאמות</h4>
+        {!editingRequirements && <Button type="button" variant="ghost" size="icon" aria-label="עריכת דרישות ומילות מפתח" title="עריכת דרישות ומילות מפתח" onClick={() => { setRequirementsDraft(requirementsText); setEditingRequirements(true); }}><Pencil className="h-5 w-5" /></Button>}
+      </div>
+      {editingRequirements ? <div className="space-y-3">
+        <Label htmlFor={`buyer-${leadId}-requirements`}>דרישות, מאפיינים, רחובות, סגנון בניין והחרגות</Label>
+        <Textarea id={`buyer-${leadId}-requirements`} value={requirementsDraft} onChange={event => setRequirementsDraft(event.target.value)} rows={6} className="min-h-40 resize-y text-lg leading-8 placeholder:text-muted-foreground" placeholder="לדוגמה: מרפסת שמש&#10;רחוב ביאליק&#10;בניין לבן&#10;ללא תמ״א" dir="rtl" />
+        <p className="text-sm text-muted-foreground">כל שורה תשמש כדרישה או מילת מפתח נפרדת בחיפוש ביד2 ובמאגר הפנימי.</p>
+        <div className="flex items-center justify-between gap-3">
+          <Button type="button" variant="outline" disabled={savingRequirements} onClick={() => setEditingRequirements(false)}>ביטול</Button>
+          <Button type="button" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
+        </div>
+      </div> : <p className={`whitespace-pre-wrap break-words text-lg font-medium leading-8 ${requirementsText ? 'text-foreground' : 'text-muted-foreground'}`}>{requirementsText || 'לא הוזנו דרישות או מילות מפתח.'}</p>}
+    </div>}
+    <dl className="space-y-1 text-sm">{Object.entries(preferences).filter(([key,value]) => (labels[key] || key === 'notes') && !internalKeys.has(key) && !numericKeys.includes(key) && (owner || key !== 'requirements') && value !== null && value !== '').map(([key,value]) => <div key={key} className="flex gap-3 items-start"><dt className="text-muted-foreground shrink-0">{labels[key] ?? 'הערות'}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{display(value)}</dd></div>)}</dl>
   </section>;
 }
