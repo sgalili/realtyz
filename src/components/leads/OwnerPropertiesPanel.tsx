@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Link } from '@/lib/router-compat';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { fetchAllPages } from '@/lib/fetchAllPages';
+import { PublicListingPublisher } from '@/components/public/PublicListingPublisher';
 
 type Deal = 'sale' | 'rent';
 type Row = { id: string; property_title: string | null; address: string | null; city: string | null; rooms: number | null; asking_price: number | null; source: string | null; status: string | null; image_url: string | null; media_photos: unknown; source_metadata: Record<string, unknown> | null; extracted_from_lead_id: string | null };
@@ -81,7 +82,10 @@ export function OwnerPropertiesPanel({ deal, onOpenOwner, onOpenTimeline }: { de
       </div>
       {isLoading ? <p className="p-4 text-sm text-muted-foreground">טוען נכסים…</p>
         : isError ? <p className="p-4 text-sm text-muted-foreground">לא ניתן לטעון את הנכסים כרגע</p>
-        : !rows.length ? <p className="p-4 text-sm text-muted-foreground">{q ? 'לא נמצאו נכסים תואמים' : `אין עדיין ${label} במשרד`}</p>
+        : !rows.length ? <div className="flex flex-wrap items-center justify-center gap-2 p-4 text-sm text-muted-foreground">
+          <span>{q ? 'לא נמצאו נכסים תואמים' : `אין עדיין ${label} במשרד`}</span>
+          {!q.trim() && deal === 'sale' && <PublicListingPublisher label="הוסף נכס" triggerClassName="!h-9 !px-4 !text-[15px]" />}
+        </div>
         : <ul className="max-h-[60vh] divide-y divide-border/50 overflow-y-auto">
           {rows.map(r => { const photo = firstPhoto(r); return (
             <li key={r.id} className="grid grid-cols-[56px_minmax(0,1fr)] items-start gap-3 p-2">
