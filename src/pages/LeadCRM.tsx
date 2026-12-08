@@ -2386,7 +2386,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
             return (
               <>
-                <SmartTimelineCard leadId={selectedVoter.id} title="ציר זמן מלא" collapsible />
                 <div className="flex flex-col items-center gap-1.5 pb-1">
                   {(() => {
                     // Merge column-level social identifiers with the enrichment
@@ -2491,6 +2490,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     );
                   })()}
                 </div>
+
+                <SmartTimelineCard leadId={selectedVoter.id} title="ציר זמן מלא" collapsible resizable className="mt-4" />
 
                 <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
 

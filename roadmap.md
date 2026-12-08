@@ -1852,3 +1852,9 @@ Recent AI routing:
 - [x] Keep buyer/renter searches manual, return relevant exact and similar Yad2/internal results, and explain every mismatch including price, floor, amenities and TAMA.
 - [x] Remove excess seller/buyer table spacing and the extra settings control; put column visibility in the final header cell and lock the selection column against dragging.
 - [x] 64 focused tests and typecheck passed; signed-in mobile browser verified both table types, simultaneous icon filters, two-direction swipe, exact spacing, Hebrew labels, no duplicate task title and no console/page errors. No live paid Yad2 scan, message or publication was run.
+
+## Resizable client timeline December 8
+- [x] Move the full client timeline directly below the activity-icon row.
+- [x] Give the expanded panel a stable height with internal vertical scrolling and preserve horizontal swipe navigation.
+- [x] Add two bottom resize handles, full collapse to a title/count/expand row, and account/workspace-scoped local height persistence.
+- [x] Test resize, collapse, leave/return persistence and mobile/desktop browsing without sending or publishing; 22 focused tests and typecheck passed, with no browser errors.
