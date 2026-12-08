@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn } from '@/lib/personalWhatsAppSetup.functions';
-import { personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
+import { isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -190,7 +190,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const [result, setResult] = useState<PersonalWaLinkResult | null>(personalWaResumeResult(progress));
   const validPhone = /^05\d{8}$/.test(phone);
   const [failCount, setFailCount] = useState(0);
-  const [error, setError] = useState<{ text: string; retry: () => void } | null>(null);
+  const [error, setError] = useState<{ text: string; retry: () => void; temporary?: boolean } | null>(null);
   const [otpChannel, setOtpChannel] = useState(progress?.otpChannel === 'sms' ? 'SMS' : 'וואטסאפ');
   const [sentAt, setSentAt] = useState<number | null>(Number.isFinite(ts(progress?.otpSentAt)) ? ts(progress?.otpSentAt) : null);
   const [waitStart, setWaitStart] = useState<number | null>(null);
@@ -255,8 +255,10 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const waiting = resultKind === 'code' || resultKind === 'linked' || resultKind === 'provisioning';
   const [pollRound, setPollRound] = useState(0);
   const [checking, setChecking] = useState(false);
+  const [checkingSlow, setCheckingSlow] = useState(false);
+  const [checkStartedAt, setCheckStartedAt] = useState<number | null>(null);
 
-  // Poll the real instance; short calls every 5 seconds, tolerating a few slow answers before asking to retry.
+  // Poll every 5 seconds. Temporary slowness and 502 responses keep the exact step and code mounted.
   useEffect(() => {
     if (!waiting || !workspace) return;
     let stopped = false; let polling = false; let failures = 0;
@@ -264,9 +266,11 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
       if (stopped || polling) return;
       polling = true;
       try {
-        if (failures > 0) setChecking(true);
+        setChecking(true);
+        setCheckingSlow(failures > 0);
+        setCheckStartedAt(Date.now());
         const r = await withTimeout(poll({ data: { workspace, phone } }), 45000);
-        failures = 0; setChecking(false);
+        failures = 0; setChecking(false); setCheckingSlow(false); setCheckStartedAt(null);
         if (r.connected && !stopped) {
           window.clearInterval(pollTimer);
           toast.success('הוואטסאפ האישי חובר');
@@ -287,18 +291,24 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         }
       } catch (e) {
         failures += 1;
-        const slow = !(e instanceof Error) || /timeout|fetch|network|abort|השהיה|לא הגיב/i.test(e.message);
-        if (!stopped && slow) {
+        const temporary = isPersonalWaTemporaryStateError(e);
+        if (!stopped && temporary) {
           setChecking(true);
-          // A slow Green API never resets the flow: after three slow checks, pause and offer a one-click recheck.
-          if (failures >= 3 && resultKind !== 'code') {
-            window.clearInterval(pollTimer); setChecking(false);
-            setError({ text: 'שרת Green API חווה כרגע השהיה בתגובה. ההתקדמות שלך נשמרה, אפשר לבדוק שוב', retry: () => { setError(null); setPollRound(n => n + 1); } });
+          setCheckingSlow(true);
+          // Only exhausted retries pause polling. Neither a code nor completed steps are cleared.
+          if (failures >= 3) {
+            window.clearInterval(pollTimer); setChecking(false); setCheckingSlow(false); setCheckStartedAt(null);
+            setError({
+              text: 'שרת Green API אינו זמין כרגע או חווה השהיה זמנית. ההתקדמות והקוד נשמרו. אפשר לבדוק שוב עכשיו',
+              temporary: true,
+              retry: () => { setError(null); setPollRound(n => n + 1); },
+            });
           }
         }
         // While a linking code is on screen, background check failures never replace it; the code stays until it expires.
         else if (!stopped && resultKind !== 'code') {
           window.clearInterval(pollTimer);
+          setChecking(false); setCheckingSlow(false); setCheckStartedAt(null);
           setResult({ kind: 'unavailable', value: '' });
           setFailCount(n => n + 1);
           setError({ text: friendlyError(e, 'הקישור לא הושלם. לחצו על נסו שוב לאיפוס והתחלה מחדש'), retry: () => resetRef.current() });
@@ -366,11 +376,10 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         </ol>
         {waitStart && <p role="status" className="flex items-center justify-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />רגע, עובדים על זה… {secs(waitStart)} שניות</p>}
         {/* One relevant action per state: while an error shows, its retry replaces the step's own button. */}
-        {error && !busy && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
-          <p className="text-base text-destructive">{error.text}</p>
-          {/* One action: retry first; after a repeated failure the same spot offers a clean restart for the number. */}
-          {/* Linking failures retry as a full reset; code-entry failures after repeated tries also restart cleanly. */}
-          <Button type="button" className={greenBtn} onClick={failCount >= 2 && (verified || otpSent) ? () => void resetFlow() : error.retry}><RefreshCw className="h-5 w-5" />נסו שוב</Button>
+        {error && !busy && <div role="alert" className={`space-y-3 rounded-xl border p-3 text-center ${error.temporary ? 'border-border bg-muted/50' : 'border-destructive/30 bg-destructive/5'}`}>
+          <p className={`text-base ${error.temporary ? 'text-foreground' : 'text-destructive'}`}>{error.text}</p>
+          {/* Temporary provider delays recheck in place; only genuine linking failures offer a full reset. */}
+          <Button type="button" className={greenBtn} onClick={!error.temporary && failCount >= 2 && (verified || otpSent) ? () => void resetFlow() : error.retry}><RefreshCw className="h-5 w-5" />{error.temporary ? 'בדיקה חוזרת' : 'נסו שוב'}</Button>
         </div>}
         {result?.kind === 'duplicate' ? (
           <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center">
@@ -414,7 +423,10 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
               <WhatsAppLinkSlider />
             </>}
             {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות</p>}
-            {checking && !error && <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />בודק מצב מופע...</p>}
+            {checking && !error && <div role="status" className="flex items-start justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+              <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
+              <p>{checkingSlow ? 'שרת Green API מגיב כרגע באיטיות או חווה עומס זמני. ממשיכים לבדוק, הקוד וההתקדמות נשמרים.' : 'בודק מצב מופע...'} <span dir="ltr" className="tabular-nums">{secs(checkStartedAt)} שניות</span></p>
+            </div>}
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}

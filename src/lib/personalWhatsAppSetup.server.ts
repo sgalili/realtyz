@@ -2,7 +2,7 @@ import { personalWaAccess, personalWaPartner, notifyPersonalWaTrial, deletionCon
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { personalGreenLinkedPhone } from './personalWhatsAppProvider.server';
-import { personalWaProvisioningExpired, type PersonalWaLinkResult } from './personalWhatsAppLinkPolicy';
+import { isPersonalWaTemporaryStateError, personalWaProvisioningExpired, type PersonalWaLinkResult } from './personalWhatsAppLinkPolicy';
 
 type Client = SupabaseClient<Database>;
 export type PersonalWaStage = 'trial_offer' | 'unpaid' | 'payment_pending' | 'link' | 'connected';
@@ -48,13 +48,11 @@ async function releasePairingSession(instance: string, token: string): Promise<'
   return missing ? 'missing' : 'released';
 }
 
-const isGreenTimeout = (e: unknown) => e instanceof Error && (e.name === 'TimeoutError' || /timeout|aborted/i.test(e.message));
-
-/** State checks wait up to 18 seconds and retry once after a short pause when Green API is slow. */
+/** State checks wait up to 18 seconds and retry once after a short pause on slowness, 502 or temporary overload. */
 async function greenStateWithRetry(path: string) {
   try { return await green(path, { timeoutMs: 18000 }); }
   catch (error) {
-    if (!isGreenTimeout(error)) throw error;
+    if (!isPersonalWaTemporaryStateError(error)) throw error;
     await new Promise(r => setTimeout(r, 1500));
     return green(path, { timeoutMs: 18000 });
   }

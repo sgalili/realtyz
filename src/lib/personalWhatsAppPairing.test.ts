@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startPersonalWaLink, checkPersonalWaLink, disconnectPersonalWa, pollPersonalWaPairing } from './personalWhatsAppSetup.server';
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-function fixture(authorized = false, hasInstance = true, listed: Array<Record<string, unknown>> = [], missingOnce = false) {
+function fixture(authorized = false, hasInstance = true, listed: Array<Record<string, unknown>> = [], missingOnce = false, stateFailures: number[] = []) {
   let missing = missingOnce;
   let provisioned = hasInstance;
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-only-signing-key');
@@ -17,6 +17,7 @@ function fixture(authorized = false, hasInstance = true, listed: Array<Record<st
   const request = vi.fn<typeof fetch>(async url => {
     const method = String(url).split('/')[4];
     if (method === 'getStateInstance' && missing) { missing = false; return Response.json({}, { status: 404 }); }
+    if (method === 'getStateInstance' && stateFailures.length) return Response.json({}, { status: stateFailures.shift() ?? 502 });
     if (method === 'getStateInstance') return Response.json({ stateInstance: authorized ? 'authorized' : 'notAuthorized' });
     if (method === 'getWaSettings') return Response.json({ phone: '', wid: '972546811841:12@c.us' });
     if (method === 'getAuthorizationCode') return Response.json({ status: true, code: '12345678' });
@@ -86,6 +87,12 @@ describe('single personal phone-code flow', () => {
     expect(f.updates.some(row => row['table'] === 'workspace_whatsapp_settings' && row['green_api_instance_id'] === null)).toBe(true);
     expect(f.request.mock.calls.filter(([url]) => String(url).includes('/partner/createInstance/'))).toHaveLength(1);
   });
+  it('retries a temporary 502 on the same instance and continues to the saved pairing code', async () => {
+    const f = fixture(false, true, [], false, [502]);
+    expect(await pollPersonalWaPairing(f.admin, 'owner', 'owner', '0546811841')).toEqual({ connected: false, kind: 'code', value: '12345678' });
+    expect(f.request.mock.calls.filter(([url]) => String(url).includes('/getStateInstance/'))).toHaveLength(2);
+    expect(f.request.mock.calls.some(([url]) => String(url).includes('/createInstance/'))).toBe(false);
+  }, 10000);
 });
 
 import { greenErrorText } from './personalWhatsAppSetup.server';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREEN_PROVISION_TIMEOUT_MS, personalWaNextCode, personalWaPollDelay, personalWaProvisioningExpired, personalWaResumeResult } from './personalWhatsAppLinkPolicy';
+import { GREEN_PROVISION_TIMEOUT_MS, isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaProvisioningExpired, personalWaResumeResult } from './personalWhatsAppLinkPolicy';
 
 describe('Green API partner pairing cadence', () => {
   it('polls provisioning every five seconds and QR every two seconds', () => {
@@ -13,6 +13,19 @@ describe('Green API partner pairing cadence', () => {
     const start = Date.parse(started);
     expect(personalWaProvisioningExpired(started, start + GREEN_PROVISION_TIMEOUT_MS - 1)).toBe(false);
     expect(personalWaProvisioningExpired(started, start + GREEN_PROVISION_TIMEOUT_MS)).toBe(true);
+  });
+});
+
+describe('temporary Green API state failures', () => {
+  it('retries provider delays, 502 and temporary overload without treating them as link failures', () => {
+    expect(isPersonalWaTemporaryStateError(new Error('green_http_502'))).toBe(true);
+    expect(isPersonalWaTemporaryStateError(new Error('בדיקת מצב המופע נכשל: שרת Green API לא זמין (קוד 502)'))).toBe(true);
+    expect(isPersonalWaTemporaryStateError(Object.assign(new Error('request timeout'), { name: 'TimeoutError' }))).toBe(true);
+    expect(isPersonalWaTemporaryStateError(new Error('green_http_503'))).toBe(true);
+  });
+
+  it('does not hide a genuinely missing instance as a temporary delay', () => {
+    expect(isPersonalWaTemporaryStateError(new Error('green_http_404'))).toBe(false);
   });
 });
 

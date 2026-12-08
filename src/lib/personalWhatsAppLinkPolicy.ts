@@ -10,6 +10,13 @@ export function personalWaPollDelay(_kind: PersonalWaLinkResult['kind']) {
   return GREEN_PROVISION_POLL_MS;
 }
 
+/** Temporary provider slowness or overload must keep the saved pairing flow alive and retry quietly. */
+export function isPersonalWaTemporaryStateError(error: unknown) {
+  if (!(error instanceof Error)) return true;
+  return error.name === 'TimeoutError' || error.name === 'AbortError'
+    || /green_http_(500|502|503|504)|timeout|timed out|fetch|network|abort|השהיה|לא הגיב|שרת Green API לא זמין|תקלה בשרת Green API/i.test(error.message);
+}
+
 export function personalWaProvisioningExpired(startedAt: string | null | undefined, now = Date.now()) {
   if (!startedAt) return false;
   const started = Date.parse(startedAt);
