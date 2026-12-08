@@ -40,6 +40,11 @@ export function uniqueTimelineText(...values: unknown[]): string {
     return true;
   }).join(' · ');
 }
+export function timelineTextOutsideLabel(label: unknown, value: unknown): string {
+  const labels = new Set(uniqueTimelineText(label).split(' · '));
+  const withoutRepeatedLines = String(value ?? '').split(/\r?\n/).filter(line => !labels.has(line.trim())).join('\n');
+  return uniqueTimelineText(withoutRepeatedLines).split(' · ').filter(part => part && !labels.has(part)).join(' · ');
+}
 
 /** Never manufactures a timestamp for incomplete source records. */
 export function timelineDate(value: unknown): string | null {

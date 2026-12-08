@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { timelineDate, timelineEvents, timelineMessageTarget, timelineInboxUrl, recentTimelineEvents, shouldRotateTimeline, timelineHebrew, uniqueTimelineText, type TimelineEvent } from './smartTimeline';
+import { timelineDate, timelineEvents, timelineMessageTarget, timelineInboxUrl, recentTimelineEvents, shouldRotateTimeline, timelineHebrew, uniqueTimelineText, timelineTextOutsideLabel, type TimelineEvent } from './smartTimeline';
 const event = (id: string, patch: Partial<TimelineEvent> = {}): TimelineEvent => ({ id, kind: 'message', label: id, detail: '', at: '2025-01-01T10:00:00Z', channel: 'whatsapp', ...patch });
 describe('smart timeline', () => {
   it('puts open imported and scheduled statuses before reverse chronological history without mutating input', () => {
@@ -28,6 +28,8 @@ describe('smart timeline', () => {
     expect(timelineHebrew('pending')).toBe('ממתין');
     expect(timelineHebrew('sms')).toBe('מסרון');
     expect(uniqueTimelineText('משימה · מעקב','משימה','מעקב','לחזור מחר')).toBe('משימה · מעקב · לחזור מחר');
+    expect(timelineTextOutsideLabel('לברר עם הלקוח','לברר עם הלקוח · לחזור מחר')).toBe('לחזור מחר');
+    expect(timelineTextOutsideLabel('לברר עם הלקוח','לברר עם הלקוח\nסטטוס: בוטל')).toBe('סטטוס: בוטל');
   });
   it.each([undefined, null, '', ' ', 'invalid', '2025-99-99'])('rejects missing or invalid dates %s without using now', at => {
     expect(timelineDate(at)).toBeNull();

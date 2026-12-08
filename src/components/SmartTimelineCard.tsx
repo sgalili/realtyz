@@ -4,7 +4,7 @@ import { BrandIcon } from '@/components/BrandIcon';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK, importedTaskTitle, importedTaskStatus, importedTaskDueAt, importedTaskAction, importedActivityNextAction } from '@/lib/crmImport';
-import { timelineDate as asDate, timelineEvents, recentTimelineEvents, timelineMessageTarget, timelineInboxUrl, isOpenTimelineTask, shouldRotateTimeline, TIMELINE_ROTATION_MS, timelineChannelHebrew, timelineStatusHebrew, timelineHebrew, uniqueTimelineText, type TimelineEvent } from '@/lib/smartTimeline';
+import { timelineDate as asDate, timelineEvents, recentTimelineEvents, timelineMessageTarget, timelineInboxUrl, isOpenTimelineTask, shouldRotateTimeline, TIMELINE_ROTATION_MS, timelineChannelHebrew, timelineStatusHebrew, timelineHebrew, uniqueTimelineText, timelineTextOutsideLabel, type TimelineEvent } from '@/lib/smartTimeline';
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
@@ -207,7 +207,7 @@ export default function SmartTimelineCard({
         <Clock className="h-5 w-5" /> {title}<Badge variant="outline" className="text-sm ms-auto">{events.length} אירועים</Badge><ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${timelineOpen ? 'rotate-180' : ''}`} />
       </button>
       {!timelineOpen && <button type="button" className="mt-3 flex w-full items-start gap-3 rounded-lg bg-muted/40 p-4 text-start focus-visible:outline focus-visible:outline-ring" onClick={() => setTimelineOpen(true)} aria-expanded={false} aria-label="הרחבת ציר הזמן">
-        {summary ? <><EventIcon event={summary} /><span className="min-w-0 flex-1"><span className="block text-xl font-bold">{summary.label}</span>{uniqueTimelineText(summary.detail) !== uniqueTimelineText(summary.label) && <span className="mt-1 block line-clamp-2 text-lg text-foreground/80">{summary.detail || '—'}</span>}<span className="mt-2 block text-base font-medium text-muted-foreground">{format(new Date(summary.at),'dd/MM/yyyy HH:mm')} · {recent.length > 1 ? `${rotation % recent.length + 1}/${recent.length}` : 'פעילות אחרונה'}</span></span></> : <span className="text-base text-muted-foreground">{isLoading ? 'טוען פעילות…' : 'אין אירועים מתועדים'}</span>}
+        {summary ? <><EventIcon event={summary} /><span className="min-w-0 flex-1"><span className="block text-xl font-bold">{summary.label}</span>{timelineTextOutsideLabel(summary.label,summary.detail) && <span className="mt-1 block line-clamp-2 text-lg text-foreground/80">{timelineTextOutsideLabel(summary.label,summary.detail)}</span>}<span className="mt-2 block text-base font-medium text-muted-foreground">{format(new Date(summary.at),'dd/MM/yyyy HH:mm')} · {recent.length > 1 ? `${rotation % recent.length + 1}/${recent.length}` : 'פעילות אחרונה'}</span></span></> : <span className="text-base text-muted-foreground">{isLoading ? 'טוען פעילות…' : 'אין אירועים מתועדים'}</span>}
       </button>}
       <AnimatedExpansion open={timelineOpen} autoReveal={false}>
         <div className="scrollbar-none mb-4 flex flex-nowrap items-center gap-1 overflow-x-auto pb-1" role="group" aria-label="סינון אירועי ציר הזמן">
@@ -224,15 +224,15 @@ export default function SmartTimelineCard({
           <Carousel opts={{ direction:'rtl',align:'start',loop:false }} setApi={setCarouselApi} className="w-full" aria-label="גלריית אירועי ציר הזמן">
             <CarouselContent className="ml-0">
               {visible.map(evt => {
-                const detail = uniqueTimelineText(evt.detail);
-                const guidance = uniqueTimelineText(evt.actionGuidance);
+                const detail = timelineTextOutsideLabel(evt.label,evt.detail);
+                const guidance = timelineTextOutsideLabel(evt.label,evt.actionGuidance);
                 return <CarouselItem key={evt.id} className="pl-0" aria-label={evt.label}>
                   <div className="flex min-h-44 items-start gap-3 rounded-lg bg-muted/30 p-4">
                     <EventIcon event={evt} />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 flex flex-wrap items-center gap-2"><span className="text-lg font-bold">{evt.label}</span>{evt.taskStatus && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}<span className="text-base font-medium text-muted-foreground ms-auto">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>
-                      {detail && detail !== uniqueTimelineText(evt.label) && <p className="whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80">{detail}</p>}
-                      {guidance && guidance !== detail && guidance !== uniqueTimelineText(evt.label) && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-lg font-semibold text-primary">הפעולה הבאה: {guidance}</p>}
+                      {detail && <p className="whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80">{detail}</p>}
+                      {guidance && guidance !== detail && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-lg font-semibold text-primary">הפעולה הבאה: {guidance}</p>}
                       {leadId && evt.messageTarget && <Button type="button" variant="link" className="h-auto px-0 py-2 text-base" onClick={() => openMessage(evt)}>פתיחה בשיחה</Button>}
                     </div>
                   </div>
@@ -242,7 +242,7 @@ export default function SmartTimelineCard({
           </Carousel>
           <div className="mt-3 flex items-center justify-center gap-3">
             <Button type="button" variant="outline" size="icon" aria-label="האירוע הקודם" title="האירוע הקודם" disabled={slide <= 0} onClick={() => carouselApi?.scrollPrev()}><ChevronRight className="h-5 w-5" /></Button>
-            <span className="text-sm text-muted-foreground tabular-nums">{Math.min(slide + 1,visible.length)} / {visible.length}</span>
+            <span dir="ltr" className="text-sm text-muted-foreground tabular-nums">{Math.min(slide + 1,visible.length)} / {visible.length}</span>
             <Button type="button" variant="outline" size="icon" aria-label="האירוע הבא" title="האירוע הבא" disabled={slide >= visible.length - 1} onClick={() => carouselApi?.scrollNext()}><ChevronLeft className="h-5 w-5" /></Button>
           </div>
         </>}

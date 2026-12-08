@@ -1866,7 +1866,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const managedLeadOpen = Boolean(selectedVoterId && leadAccess.data?.can_manage === true);
 
   return (
-    <div className={managedLeadOpen ? "relative pb-20 pt-0" : "space-y-4 relative pb-20 pt-0"}>
+    <div className={managedLeadOpen || lockedKind ? "relative pb-20 pt-0" : "space-y-4 relative pb-20 pt-0"}>
       {/* Header + add menu live in the global PageHero (top bar) */}
 
 

@@ -1848,7 +1848,7 @@ Recent AI routing:
 - [x] Udi workspace: 4 client pages, exact matching icons, WhatsApp photo refresh (Dec 8 2026)
 
 ## Timeline, matching and CRM tables December 8
-- [ ] Replace expanded-timeline text filters with one multi-select icon-only row and counts; translate system labels, remove Quick Note, deduplicate item text and add swipeable horizontal browsing.
-- [ ] Keep buyer/renter searches manual, return relevant exact and similar Yad2/internal results, and explain every mismatch including price, floor, amenities and TAMA.
-- [ ] Remove excess seller/buyer table spacing and the extra settings control; put column visibility in the final header cell and lock the selection column against dragging.
-- [ ] Run focused tests, typecheck and real browser verification without sending or publishing.
+- [x] Replace expanded-timeline text filters with one multi-select icon-only row and counts; translate system labels, remove Quick Note, deduplicate item text and add swipeable horizontal browsing.
+- [x] Keep buyer/renter searches manual, return relevant exact and similar Yad2/internal results, and explain every mismatch including price, floor, amenities and TAMA.
+- [x] Remove excess seller/buyer table spacing and the extra settings control; put column visibility in the final header cell and lock the selection column against dragging.
+- [x] 64 focused tests and typecheck passed; signed-in mobile browser verified both table types, simultaneous icon filters, two-direction swipe, exact spacing, Hebrew labels, no duplicate task title and no console/page errors. No live paid Yad2 scan, message or publication was run.
