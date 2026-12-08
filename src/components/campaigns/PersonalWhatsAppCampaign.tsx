@@ -11,7 +11,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaContacts, launchPersonalWaCampaign, controlPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
+import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaGroupDetails, getPersonalWaContacts, launchPersonalWaCampaign, controlPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
 import { PERSONAL_WA_LIMITS, personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
 import { ScheduledCountdown } from './ScheduledCountdown';
 import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup, PERSONAL_WA_RULES_EVENT } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
@@ -65,6 +65,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   const readQueue = useServerFn(getPersonalWaCampaign);
   const readGroups = useServerFn(getPersonalWaGroups);
   const readContacts = useServerFn(getPersonalWaContacts);
+  const readGroupDetails = useServerFn(getPersonalWaGroupDetails);
   const launch = useServerFn(launchPersonalWaCampaign);
   const control = useServerFn(controlPersonalWaCampaign);
   const client = useQueryClient();
@@ -78,6 +79,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   useEffect(() => { setSelected([]); setBatch(null); }, [instanceId]);
   const contactIds = (contactSource === 'excel' ? [] : (waContacts.data ?? [])).map(row => row.id.split('@')[0] ?? '').filter(Boolean).slice(0, 2000);
   const contactInfo = useQuery({ queryKey: ['personal-wa-contact-info', workspace, user?.id, contactIds.length, contactIds[0]], enabled: recipientsOpen && kind === 'contact' && contactIds.length > 0, staleTime: 60000, queryFn: () => loadPersonalContactInfo(workspace, contactIds) });
+  const detailIds = (groups.data ?? []).filter(row => !filter.trim() || row.name.includes(filter.trim())).slice(0, 40).map(row => row.id);
+  const groupDetails = useQuery({ queryKey: ['personal-wa-group-details', workspace, instanceId, detailIds.join(',')], enabled: recipientsOpen && kind === 'group' && detailIds.length > 0, staleTime: 600000, retry: false, queryFn: async () => new Map((await readGroupDetails({ data: { workspace, ids: detailIds } })).map(row => [row.id, row])) });
   const [repeatOn, setRepeatOn] = useState(false);
   const [repeatEvery, setRepeatEvery] = useState(1);
   const [repeatUnit, setRepeatUnit] = useState<'hours' | 'days'>('days');
@@ -196,7 +199,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
         {((kind === 'group' ? groups : waContacts).isError && source !== 'excel' && source !== 'paste') && <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive"><span className="min-w-0 flex-1">לא ניתן לטעון את הרשימה כרגע. ייתכן שהחשבון עדיין מסתנכרן.</span><Button type="button" variant="outline" size="sm" onClick={() => void (kind === 'group' ? groups : waContacts).refetch()}>נסו שוב</Button></div>}
         {kind === 'group' && groups.isSuccess && !groups.isFetching && groups.data.length === 0 && <div role="status" className="flex flex-wrap items-center gap-2 text-muted-foreground"><span className="min-w-0 flex-1">עדיין לא נמצאו קבוצות. הסנכרון של החשבון עשוי להימשך כמה דקות.</span><Button type="button" variant="outline" size="sm" onClick={() => void groups.refetch()}>נסו שוב</Button></div>}
         <label className="flex items-center gap-3"><Checkbox checked={selected.length > 0 && selected.length === (kind === 'group' ? groups.data ?? [] : contactList).length} onCheckedChange={checked => { setSelected(checked === true ? (kind === 'group' ? groups.data ?? [] : contactList).map(row => row.id) : []); setBatch(null); }} />בחירת הכול</label>
-        <div className="max-h-[45dvh] overflow-y-auto">{(kind === 'group' ? groups.data ?? [] : contactList).filter(row => !filter.trim() || row.name.includes(filter.trim()) || row.id.includes(filter.trim())).map(row => <label key={row.id} className="flex min-w-0 items-center gap-3 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { setSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} /> : <span className="min-w-0 flex-1 break-words">{row.name}</span>}</label>)}</div>
+        <div className="max-h-[45dvh] overflow-y-auto">{(kind === 'group' ? groups.data ?? [] : contactList).filter(row => !filter.trim() || row.name.includes(filter.trim()) || row.id.includes(filter.trim())).map(row => <label key={row.id} className="flex min-w-0 items-center gap-3 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { setSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} /> : <PersonalGroupRow name={row.name} detail={groupDetails.data?.get(row.id)} />}</label>)}</div>
         <DialogFooter><Button onClick={() => setRecipientsOpen(false)}>אישור · {selected.length}</Button></DialogFooter>
         </>}
       </DialogContent></Dialog>
@@ -258,5 +261,14 @@ function PersonalContactRow({ name, id, info }: { name: string; id: string; info
   return <span className="flex min-w-0 flex-1 items-center gap-3">
     {info?.photo ? <img src={info.photo} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy" /> : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground">{initials}</span>}
     <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{label}</span><span className="block truncate text-sm text-muted-foreground"><span dir="ltr">{phone}</span>{info?.detail ? ` · ${info.detail}` : ''}</span></span>
+  </span>;
+}
+
+function PersonalGroupRow({ name, detail }: { name: string; detail?: { photo: string | null; members: number | null } }) {
+  const [broken, setBroken] = useState(false);
+  return <span className="flex min-w-0 flex-1 items-center gap-3">
+    {detail?.photo && !broken ? <img src={detail.photo} alt="" loading="lazy" onError={() => setBroken(true)} className="h-10 w-10 shrink-0 rounded-full object-cover" /> : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><Users className="h-5 w-5" /></span>}
+    <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
+    {typeof detail?.members === 'number' && <span className="inline-flex shrink-0 items-center gap-1 text-sm tabular-nums text-muted-foreground" aria-label={`${detail.members} חברים`}><Users className="h-4 w-4" />{detail.members}</span>}
   </span>;
 }

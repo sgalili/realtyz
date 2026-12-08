@@ -40,6 +40,22 @@ export async function personalGreenGroups(connection: PersonalGreenConnection, r
   return contacts.map(record).filter(contact => /^[\d-]+@g\.us$/.test(String(contact['id'] ?? '')))
     .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']) })).slice(0, 500);
 }
+/** Photo and member count for a few groups; each failure simply leaves the field empty. */
+export async function personalGreenGroupDetails(connection: PersonalGreenConnection, ids: string[], request: typeof fetch = fetch) {
+  const out: { id: string; photo: string | null; members: number | null }[] = [];
+  const queue = [...ids];
+  const worker = async () => { for (let id = queue.shift(); id; id = queue.shift()) {
+    const [data, avatar] = await Promise.all([
+      personalGreenRequest(connection, 'getGroupData', { groupId: id }, request).catch(() => null),
+      personalGreenRequest(connection, 'getAvatar', { chatId: id }, request).catch(() => null),
+    ]);
+    const participants = record(data)['participants'];
+    const url = record(avatar)['urlAvatar'];
+    out.push({ id, photo: typeof url === 'string' && /^https:\/\//.test(url) ? url : null, members: Array.isArray(participants) ? participants.length : null });
+  } };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return out;
+}
 export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
   const contacts = await personalGreenRequest(connection, 'getContacts', undefined, request);
   if (!Array.isArray(contacts)) throw new PersonalGreenError('contact_list_unavailable');
