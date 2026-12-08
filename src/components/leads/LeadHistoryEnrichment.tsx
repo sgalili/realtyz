@@ -22,7 +22,7 @@ export default function LeadHistoryEnrichment({ lead }: { lead: { id: string; wo
     let alive = true;
     void runEnrichment({ data: { leadId: lead.id, workspaceId: lead.workspace_owner_id } })
       .then(result => {
-        if (!alive || !result.filled.length) return;
+        if (!alive || (!result.filled.length && !result.requirementsAdded.length)) return;
         void queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
         void queryClient.invalidateQueries({ queryKey: ['lead-single'] });
         void queryClient.invalidateQueries({ queryKey: ['buyer-search'] });

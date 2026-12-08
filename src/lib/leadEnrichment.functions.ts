@@ -12,6 +12,7 @@ import {
   type EnrichmentValue,
   type LeadHistorySource,
 } from './leadHistoryEnrichment';
+import { extractRequirementKeywords, mergeRequirementLines } from './unifiedRequirements';
 
 export interface EnrichedField extends EnrichmentCandidate {
   label: string;
@@ -23,6 +24,8 @@ export interface LeadHistoryEnrichmentSummary {
   conflicts: EnrichmentConflict[];
   sourceCount: number;
   skippedOccupied: EnrichmentFieldKey[];
+  /** Requirement lines newly added from history (existing lines are always kept). */
+  requirementsAdded: string[];
 }
 
 const CHANNEL_LABELS: Record<string, string> = {
@@ -76,6 +79,12 @@ export const enrichLeadFromHistory = createServerFn({ method: 'POST' })
         .or(`thread_key.eq.lead:${data.leadId},metadata->>lead_id.eq.${data.leadId}`)
         .order('created_at', { ascending: true }),
     ]);
+    // Tasks, meetings and web forms are best-effort extra sources; their absence never blocks enrichment.
+    const [tasks, meetings, forms] = await Promise.all([
+      db.from('scheduled_items').select('id,title,content,created_at').eq('workspace_owner_id', data.workspaceId).filter('metadata->>lead_id', 'eq', data.leadId).limit(200),
+      db.from('meetings').select('id,title,description,created_at').eq('workspace_owner_id', data.workspaceId).eq('lead_id', data.leadId).limit(200),
+      db.from('contact_submissions').select('id,message,created_at').eq('workspace_owner_id', data.workspaceId).eq('lead_id', data.leadId).limit(200),
+    ]);
     if (messages.error || chats.error || activities.error) {
       throw new Error('לא ניתן היה לקרוא את כל מקורות ההיסטוריה; לא בוצעה השלמה חלקית');
     }
@@ -117,6 +126,18 @@ export const enrichLeadFromHistory = createServerFn({ method: 'POST' })
         createdAt: row.created_at,
         clientStatement: false,
       });
+    }
+
+    for (const row of (tasks.data ?? []) as Array<{ id: string; title: string | null; content: string | null; created_at: string | null }>) {
+      const content = [row.title, row.content].filter(Boolean).join('\n');
+      if (content) sources.push({ id: row.id, type: 'activity', label: 'משימה', channel: 'task', content, createdAt: row.created_at, clientStatement: false });
+    }
+    for (const row of (meetings.data ?? []) as Array<{ id: string; title: string | null; description: string | null; created_at: string | null }>) {
+      const content = [row.title, row.description].filter(Boolean).join('\n');
+      if (content) sources.push({ id: row.id, type: 'activity', label: 'פגישה', channel: 'meeting', content, createdAt: row.created_at, clientStatement: false });
+    }
+    for (const row of (forms.data ?? []) as Array<{ id: string; message: string | null; created_at: string | null }>) {
+      if (row.message) sources.push({ id: row.id, type: 'message', label: 'טופס פנייה', channel: 'form', content: row.message, createdAt: row.created_at, clientStatement: true });
     }
 
     const noteValues = [
@@ -176,6 +197,20 @@ export const enrichLeadFromHistory = createServerFn({ method: 'POST' })
         .map((item) => asRecord(item)['fieldKey'] as EnrichmentFieldKey);
     }
 
+    // Requirement keywords: client statements, forms and broker notes/tasks all describe the client's wishes.
+    let requirementsAdded: string[] = [];
+    const keywordLines = extractRequirementKeywords(sources.filter(source => source.clientStatement || source.type === 'note' || source.channel === 'task' || source.channel === 'meeting' || source.type === 'import').map(source => source.content));
+    if (keywordLines.length) {
+      const fresh = await db.from('leads').select('preferences').eq('id', data.leadId).eq('workspace_owner_id', data.workspaceId).maybeSingle();
+      const freshPrefs = asRecord(fresh.data?.preferences);
+      const merged = mergeRequirementLines(freshPrefs['requirements'], keywordLines);
+      const before = mergeRequirementLines(freshPrefs['requirements'], []);
+      if (!fresh.error && merged.length > before.length) {
+        const saved = await db.from('leads').update({ preferences: JSON.parse(JSON.stringify({ ...freshPrefs, requirements: merged })) }).eq('id', data.leadId).eq('workspace_owner_id', data.workspaceId);
+        if (!saved.error) requirementsAdded = merged.slice(before.length);
+      }
+    }
+
     const filled = applied.flatMap((item) => {
       const candidate = extraction.candidates.find((entry) => entry.fieldKey === item.fieldKey);
       return candidate ? [{ ...candidate, value: item.value, label: ENRICHMENT_FIELD_LABELS[item.fieldKey] }] : [];
@@ -187,5 +222,6 @@ export const enrichLeadFromHistory = createServerFn({ method: 'POST' })
       conflicts: extraction.conflicts,
       sourceCount: sources.length,
       skippedOccupied,
+      requirementsAdded,
     };
   });

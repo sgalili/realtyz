@@ -9,8 +9,10 @@ import { PropertyAttributeControls } from '@/components/properties/PropertyAttri
 import { propertyTypeOptions as types, formattedNumber } from '@/lib/propertyAttributes';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { Loader2, Pencil, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { enrichLeadFromHistory } from '@/lib/leadEnrichment.functions';
 import { parseUnifiedRequirements, requirementsToText } from '@/lib/unifiedRequirements';
 
 const valueLabels: Record<string,string> = {unknown:'לא צוין',cash:'מזומן',mortgage:'משכנתא'};
@@ -23,6 +25,42 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
   const [requirementsDraft,setRequirementsDraft] = useState('');
   const [savingRequirements,setSavingRequirements] = useState(false);
   const requirementsText = requirementsToText(preferences['requirements']);
+  const [reviewing,setReviewing] = useState(false);
+  const [preparing,setPreparing] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const runEnrichment = useServerFn(enrichLeadFromHistory);
+  // The card's match button opens this panel for review instead of searching straight away.
+  useEffect(() => {
+    const onReview = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== leadId) return;
+      setReviewing(true);
+      setPreparing(true);
+      window.setTimeout(() => panelRef.current?.scrollIntoView({ behavior:'smooth',block:'center' }),50);
+      void runEnrichment({ data:{ leadId,workspaceId } })
+        .then(async result => {
+          const fresh = await supabase.from('leads').select('preferences').eq('id',leadId).eq('workspace_owner_id',workspaceId).maybeSingle();
+          const prefs = fresh.data?.preferences && typeof fresh.data.preferences === 'object' && !Array.isArray(fresh.data.preferences) ? fresh.data.preferences as Record<string,unknown> : preferences;
+          setRequirementsDraft(requirementsToText(prefs['requirements']));
+          if (result.filled.length || result.requirementsAdded.length) for (const key of ['leads-infinite','lead-single','buyer-search']) void queryClient.invalidateQueries({ queryKey:[key] });
+        })
+        .catch(() => setRequirementsDraft(requirementsText))
+        .finally(() => { setPreparing(false); setEditingRequirements(true); });
+    };
+    window.addEventListener('client-requirements:review',onReview);
+    return () => window.removeEventListener('client-requirements:review',onReview);
+  },[leadId,workspaceId,requirementsText]);
+  const startMatching = async () => {
+    if (savingRequirements) return;
+    if (editingRequirements && parseUnifiedRequirements(requirementsDraft).join('\n') !== parseUnifiedRequirements(requirementsText).join('\n')) {
+      setSavingRequirements(true);
+      const saved = await save('requirements',parseUnifiedRequirements(requirementsDraft));
+      setSavingRequirements(false);
+      if (!saved) return;
+    }
+    setEditingRequirements(false);
+    setReviewing(false);
+    window.dispatchEvent(new CustomEvent('client-match:run',{ detail:leadId }));
+  };
 
   const save = async (key:string,value:unknown): Promise<boolean> => {
     const patch = key === 'budget' ? parseBuyerBudget(value) : key === 'attributes' && value && typeof value === 'object' ? value : { [key]:value };
@@ -59,7 +97,8 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
       {numericKeys.filter(key => !key.startsWith('budget') && (['rooms','sqm'].includes(key) || preferences[key] !== undefined)).map(key => <div key={key} className="space-y-1"><Label htmlFor={`buyer-${leadId}-${key}`}>{labels[key]}</Label><Input id={`buyer-${leadId}-${key}`} key={`${leadId}:${key}:${preferences[key]}`} type="text" dir="ltr" inputMode="decimal" defaultValue={formattedNumber(preferences[key])} onChange={e => { e.target.value = formattedNumber(e.target.value.replace(/,/g,'')); }} onBlur={e => { const value = e.target.value === '' ? null : Number(e.target.value.replace(/,/g,'')); if (value !== (preferences[key] ?? null)) void save(key,value); }} /></div>)}
     </div>
     <PropertyAttributeControls value={preferences} onChange={patch => void save('attributes',patch)} />
-    {!owner && <div className="rounded-xl border border-border bg-muted/20 p-4" aria-label="דרישות ומילות מפתח לדיוק ההתאמות">
+    {!owner && <><div ref={panelRef} className={`scroll-mt-24 rounded-xl border bg-muted/20 p-4 transition-colors ${reviewing ? 'border-2 border-success' : 'border-border'}`} aria-label="דרישות ומילות מפתח לדיוק ההתאמות">
+      {reviewing && <p className="mb-2 text-sm font-semibold text-success" role="status">{preparing ? 'אוספת דרישות מכל ההיסטוריה…' : 'מומלץ לעבור על הדרישות לפני החיפוש'}</p>}
       <div className="mb-3 flex items-center gap-2">
         <h4 className="min-w-0 flex-1 text-base font-semibold">דרישות ומילות מפתח לדיוק ההתאמות</h4>
         {!editingRequirements && <Button type="button" variant="ghost" size="icon" aria-label="עריכת דרישות ומילות מפתח" title="עריכת דרישות ומילות מפתח" onClick={() => { setRequirementsDraft(requirementsText); setEditingRequirements(true); }}><Pencil className="h-5 w-5" /></Button>}
@@ -73,7 +112,8 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
           <Button type="button" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
         </div>
       </div> : requirementsText ? <p className="whitespace-pre-wrap break-words text-lg font-medium leading-8 text-foreground">{requirementsText}</p> : null}
-    </div>}
+    </div>
+    {reviewing && <Button type="button" className="w-full bg-success text-success-foreground hover:bg-success/90" disabled={preparing || savingRequirements} onClick={() => void startMatching()}>{savingRequirements || preparing ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search className="h-4 w-4" />}התחל חיפוש התאמות</Button>}</>}
     <dl className="space-y-1 text-sm">{Object.entries(preferences).filter(([key,value]) => (labels[key] || key === 'notes') && !internalKeys.has(key) && !numericKeys.includes(key) && (owner || key !== 'requirements') && value !== null && value !== '').map(([key,value]) => <div key={key} className="flex gap-3 items-start"><dt className="text-muted-foreground shrink-0">{labels[key] ?? 'הערות'}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{display(value)}</dd></div>)}</dl>
   </section>;
 }

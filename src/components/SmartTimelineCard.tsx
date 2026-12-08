@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@/components/ui/carousel';
 import {
   Clock, Phone, MessageSquare, Home, StickyNote, Handshake, CalendarDays, Loader2,
-  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2, Pause, Play, Link2,
+  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2, ListTodo, Settings2, MessageSquareText, Pause, Play, Link2,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { NOTE_CATEGORY_LABEL } from '@/lib/noteActions';
@@ -29,9 +29,9 @@ const KIND_STYLE: Record<string, { icon: typeof Phone; cls: string }> = {
   meeting: { icon: CalendarDays, cls: 'bg-social-messenger/10 text-social-messenger' },
   offer: { icon: Handshake, cls: 'bg-destructive/10 text-destructive' },
   note: { icon: StickyNote, cls: 'bg-muted text-muted-foreground' },
-  task: { icon: CheckCircle2, cls: 'bg-primary/10 text-primary' },
+  task: { icon: ListTodo, cls: 'bg-primary/10 text-primary' },
   signature: { icon: FileSignature, cls: 'bg-signature/10 text-signature' },
-  system: { icon: Clock, cls: 'bg-muted text-muted-foreground' },
+  system: { icon: Settings2, cls: 'bg-muted text-muted-foreground' },
 };
 
 const CHANNEL_STYLE: Record<string, string> = {
@@ -43,6 +43,7 @@ const CHANNEL_STYLE: Record<string, string> = {
   telegram: 'bg-social-telegram/10 text-social-telegram',
   sms: 'bg-social-sms/10 text-social-sms',
 };
+const TIMELINE_FILTER_CHANNELS = ['whatsapp', 'facebook', 'messenger', 'instagram', 'telegram', 'email', 'sms'];
 const KIND_LABEL: Record<string, string> = { ...NOTE_CATEGORY_LABEL, task: 'משימות', system: 'מערכת', signature: 'חתימה' };
 function EventIcon({ event, bare = false }: { event: TimelineEvent; bare?: boolean }) {
   const Icon = KIND_STYLE[event.kind]?.icon ?? Clock;
@@ -50,7 +51,7 @@ function EventIcon({ event, bare = false }: { event: TimelineEvent; bare?: boole
   const style = CHANNEL_STYLE[event.channel ?? ''] ?? (KIND_STYLE[event.kind] ?? KIND_STYLE.system)!.cls;
   const color = style.split(' ').filter(name => name.startsWith('text-')).join(' ');
   return <span aria-hidden="true" className={bare ? `flex h-6 w-6 shrink-0 items-center justify-center ${color}` : `flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${style}`}>
-    {branded ? <BrandIcon name={event.channel!} className="h-5 w-5" /> : event.channel === 'email' ? <Mail className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
+    {branded ? <BrandIcon name={event.channel!} className="h-5 w-5" /> : event.channel === 'email' ? <Mail className="h-5 w-5" /> : event.channel === 'sms' ? <MessageSquareText className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
   </span>;
 }
 
@@ -193,7 +194,9 @@ export default function SmartTimelineCard({
   const channels = [...new Set(events.flatMap(event => event.channel ? [event.channel] : []))];
   const kinds = [...new Set(events.map(event => event.kind))];
   const filterOptions = useMemo(() => [
-    ...channels.map(channel => ({ key:`channel:${channel}`,label:timelineChannelHebrew(channel),count:events.filter(event => event.channel === channel).length,event:events.find(event => event.channel === channel)! })),
+    // Only communication channels with their own logo get a channel filter; phone/CRM/internal
+    // channels are already covered by the call/task/system kind icons, so they would duplicate them.
+    ...channels.filter(channel => TIMELINE_FILTER_CHANNELS.includes(channel)).map(channel => ({ key:`channel:${channel}`,label:timelineChannelHebrew(channel),count:events.filter(event => event.channel === channel).length,event:events.find(event => event.channel === channel)! })),
     ...kinds.map(kind => ({ key:`kind:${kind}`,label:KIND_LABEL[kind] ?? kind,count:events.filter(event => event.kind === kind).length,event:events.find(event => event.kind === kind)! })),
   ],[events,channels.join('|'),kinds.join('|')]);
   useEffect(() => { setRotation(0);setLimit(20);setChannelFilters([]);setKindFilters([]);setSlide(0); },[scopeKey,workspaceScope]);
@@ -274,9 +277,10 @@ export default function SmartTimelineCard({
     event.stopPropagation();
     commitPanelHeight(event.key === 'Home' ? 0 : panelHeight + (event.key === 'ArrowUp' ? -32 : 32));
   };
-  const resizeHandle = <button
+  const resizeHandle = (side: 'left' | 'right') => <button
+    key={side}
     type="button"
-    aria-label="שינוי גובה ציר הזמן מהפינה השמאלית התחתונה"
+    aria-label={`שינוי גובה ציר הזמן מהפינה ה${side === 'left' ? 'שמאלית' : 'ימנית'} התחתונה`}
     title="גרירה לשינוי הגובה; מקש הבית לכיווץ"
     aria-keyshortcuts="ArrowUp ArrowDown Home"
     onPointerDown={beginResize}
@@ -285,8 +289,8 @@ export default function SmartTimelineCard({
     onPointerCancel={event => finishResize(event,true)}
     onKeyDown={resizeWithKeyboard}
     onContextMenu={event => event.preventDefault()}
-    className="absolute bottom-0 left-0 z-10 inline-flex h-8 w-8 cursor-ns-resize touch-none items-center justify-center border-0 bg-transparent p-0 text-transparent shadow-none transition-colors hover:text-muted-foreground focus:text-muted-foreground focus-visible:outline-none active:text-foreground"
-  ><ChevronsUpDown className="h-4 w-4" /></button>;
+    className={`absolute bottom-0 ${side === 'left' ? 'left-0' : 'right-0'} z-10 inline-flex h-5 w-5 cursor-ns-resize touch-none items-end justify-end border-0 bg-transparent p-0.5 text-muted-foreground/60 shadow-none hover:text-foreground focus-visible:outline-none focus-visible:text-foreground`}
+  ><svg viewBox="0 0 10 10" className={`h-2.5 w-2.5 ${side === 'left' ? '-scale-x-100' : ''}`} aria-hidden="true"><path d="M9 3 3 9M9 6 6 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" fill="none" /></svg></button>;
 
   return <div className={`flex flex-col gap-4 ${className ?? ''}`} dir="rtl">
     <div className="rounded-xl border border-border bg-card p-3" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
@@ -331,7 +335,7 @@ export default function SmartTimelineCard({
             </Carousel>
           </>}
           {filtered.length > limit && <Button variant="outline" size="sm" className="mt-3 w-full shrink-0 text-base" onClick={() => setLimit(value => value + 30)}>הצג עוד {filtered.length - limit} אירועים</Button>}
-          {resizable && resizeHandle}
+          {resizable && <>{resizeHandle('right')}{resizeHandle('left')}</>}
         </div>
       </AnimatedExpansion>
     </div>
