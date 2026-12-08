@@ -14,3 +14,7 @@ export function personalWaTrialSecondsLeft(activatedAt: string | null | undefine
   const start = activatedAt ? Date.parse(activatedAt) : NaN;
   return Number.isFinite(start) ? Math.max(0, Math.min(72 * 3600, Math.ceil((start + 72 * 3600_000 - now) / 1000))) : 0;
 }
+
+export function isPersonalWaTrialPeriod(trial: { active: boolean; activatedAt: string | null } | null | undefined, now = Date.now()): boolean {
+  return trial?.active === true && personalWaTrialSecondsLeft(trial.activatedAt, now) > 0;
+}

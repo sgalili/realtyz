@@ -30,6 +30,7 @@ import { WhatsAppAccountIdentity } from './WhatsAppAccountIdentity';
 import { WaTemplatePicker, type WaTemplateSelection } from '@/components/whatsapp/WaTemplatePicker';
 import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
+import { BrandLogo } from '@/components/social/BrandLogo';
 
 export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void }) {
   const [channel, setChannel] = useState('personal');
@@ -174,8 +175,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   return <section dir="rtl" className="whatsapp-campaign-glass wa-campaign-controls mx-auto w-full max-w-3xl space-y-5 pb-28">
     <Tabs value={channel} onValueChange={value => { setChannel(value); if (value === 'personal' && !connected && !personalSetup.data?.connectionPending) setPersonalOpenRequest(request => request + 1); }}>
       <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 border-0 bg-transparent p-0">
-        <TabsTrigger value="personal" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col justify-start gap-2 border-0 px-2 py-3 text-sm font-bold"><span>וואטסאפ אישי</span>{connected ? <WhatsAppAccountIdentity workspace={workspace} phone={personalSetup.data?.phone ?? personalSetup.data?.trial?.phone} /> : personalSetup.data?.connectionPending ? <span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><Hourglass className="h-4 w-4 wa-connection-hourglass" aria-hidden="true" />ממתין לחיבור</span> : <span onClick={() => setPersonalOpenRequest(request => request + 1)} className="inline-flex min-h-9 items-center justify-center gap-2 rounded-md bg-social-whatsapp px-4 py-2 text-sm font-bold text-social-foreground"><WhatsAppIcon className="h-5 w-5" />התחבר לוואטסאפ</span>}</TabsTrigger>
-        <TabsTrigger value="official" className="personal-wa-source-button flex min-h-24 min-w-0 flex-col justify-start gap-2 border-0 px-2 py-3 text-sm font-bold"><span>וואטסאפ רשמי Meta</span><WhatsAppAccountIdentity workspace={workspace} official /></TabsTrigger>
+        <TabsTrigger value="personal" className="personal-wa-source-button relative flex min-h-24 min-w-0 flex-col justify-start gap-2 border-0 px-2 py-3 text-sm font-bold"><BrandLogo platform="whatsapp" title="וואטסאפ" className="pointer-events-none absolute left-1 top-1 !size-3.5" /><span>וואטסאפ אישי</span>{connected ? <WhatsAppAccountIdentity workspace={workspace} phone={personalSetup.data?.phone ?? personalSetup.data?.trial?.phone} /> : personalSetup.data?.connectionPending ? <span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><Hourglass className="h-4 w-4 wa-connection-hourglass" aria-hidden="true" />ממתין לחיבור</span> : <span onClick={() => setPersonalOpenRequest(request => request + 1)} className="inline-flex min-h-9 items-center justify-center gap-2 rounded-md bg-social-whatsapp px-4 py-2 text-sm font-bold text-social-foreground"><WhatsAppIcon className="h-5 w-5" />התחבר לוואטסאפ</span>}</TabsTrigger>
+        <TabsTrigger value="official" className="personal-wa-source-button relative flex min-h-24 min-w-0 flex-col justify-start gap-2 border-0 px-2 py-3 text-sm font-bold"><BrandLogo platform="meta" title="מטא" className="pointer-events-none absolute left-1 top-1 !size-3.5" /><span>וואטסאפ רשמי Meta</span><WhatsAppAccountIdentity workspace={workspace} official /></TabsTrigger>
       </TabsList>
       <TabsContent value="official">{direct}</TabsContent>
       <TabsContent value="personal" className="pt-4">

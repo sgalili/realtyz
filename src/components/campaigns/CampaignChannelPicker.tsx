@@ -9,6 +9,8 @@ import { FacebookPageSelector } from './FacebookPageSelector';
 import { inventoryToolLocked, showInventoryComingSoon } from '@/lib/inventoryCollection';
 import { BrandLogo } from '@/components/social/BrandLogo';
 import { Link } from '@tanstack/react-router';
+import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
+import { isPersonalWaTrialPeriod } from '@/lib/personalWhatsAppTrialPolicy';
 
 export const DISTRIBUTION_CHANNELS = [
   { id: 'facebook', label: 'Facebook' },
@@ -21,6 +23,16 @@ export const DISTRIBUTION_CHANNELS = [
 ] as const;
 export type DistributionChannel = typeof DISTRIBUTION_CHANNELS[number]['id'];
 export type WhatsAppCampaignSource = 'personal' | 'official';
+
+function WhatsAppCampaignHeading({ children }: { children: React.ReactNode }) {
+  const setup = usePersonalWhatsAppSetup();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return isPersonalWaTrialPeriod(setup.data?.trial, now) ? null : children;
+}
 
 export function CampaignChannelPicker({ selected, onSelect, onBack, whatsappSource = 'personal' }: {
   selected: DistributionChannel | null;
@@ -44,11 +56,15 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, whatsappSour
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-3">
           {heroHost ? back && createPortal(back, heroHost) : back}
-          <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-bold text-foreground">
+          {channel?.id === 'whatsapp' ? <WhatsAppCampaignHeading><h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-bold text-foreground">
+            <CampaignServiceIcon channel={channel.id} className="h-6 w-6 shrink-0" />
+            <span className="min-w-0">{`קמפיין · ${channel.label}`}</span>
+            <span className="ms-auto shrink-0 whitespace-nowrap text-sm font-normal text-muted-foreground">{priceLabel}</span>
+          </h2></WhatsAppCampaignHeading> : <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-bold text-foreground">
             {channel && <CampaignServiceIcon channel={channel.id} className="h-6 w-6 shrink-0" />}
             <span className="min-w-0">{channel ? `קמפיין · ${channel.label}` : 'בחירת ערוץ להפצה'}</span>
             {channel && <span className="ms-auto shrink-0 whitespace-nowrap text-sm font-normal text-muted-foreground">{priceLabel}</span>}
-          </h2>
+          </h2>}
         </div>
         {channel?.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
       </div>

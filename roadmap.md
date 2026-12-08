@@ -1,3 +1,7 @@
+## WhatsApp trial heading and tab logos December 8
+- [x] Hide the WhatsApp heading and price row during the activated three-day trial on either tab; add small absolute-positioned official WhatsApp and Meta symbols without resizing tabs.
+- [x] All 22 focused tests passed. Signed-in live trial verified at 411px and 1280px: title and price absent on both tabs, trial timer retained, official logos 4px from upper-left corners and tab height unchanged at 96px. No browser errors, sends or account changes.
+
 ## Rita screening and voice explanation December 8
 - [x] Make the screening return action success green and add voice help with current configured pricing, channel limitations and consent boundaries without changing automation.
 - [x] Five focused tests passed; signed-in mobile 411px and desktop 1280px checks verified both green return actions, voice help with live configured 3.2/0.8 credits per minute, return to settings, no horizontal overflow and no browser errors. No calls initiated or settings changed.
