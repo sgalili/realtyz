@@ -62,5 +62,3 @@
 - Edge fns gate callers via _shared/authz.ts (service/cron secret/user+scope, Meta sigs). Why: apikey isn't trust.
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app guards/providers, client-rendered pages, /demo router rewrite, router-compat links. Why: same guards, demo isolation.
-- Rita avatar rings come from ritaAvatarRings (3px background gaps: green autopilot / orange semi, outer red when calls are on); an explicit per-lead rita_mode='autopilot' bypasses the workspace autopilot gate in whatsapp-webhook. Why: card settings override the global mode for that card only.
-- WhatsApp profile photos sync silently (no reports, toasts or retry buttons), only for contacts without a photo. Table text sizes are +2px via unlayered rules in styles.css. Why: user request.

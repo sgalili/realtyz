@@ -1,0 +1,2 @@
+- Rita avatar rings: ritaAvatarRings in AiResponseToggle (3px gaps, green autopilot / orange semi, outer red with calls); explicit lead rita_mode='autopilot' bypasses the workspace gate in whatsapp-webhook. Why: card overrides global for that card only.
+- WhatsApp profile photos sync silently, only for contacts without a photo; table text +2px via unlayered rules in styles.css. Why: user request.
