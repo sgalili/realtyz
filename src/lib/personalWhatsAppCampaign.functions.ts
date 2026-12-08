@@ -52,9 +52,15 @@ export const controlPersonalWaCampaign = createServerFn({ method: 'POST' }).midd
     // Unknown sends stay failed and are never retried automatically.
     const { error } = await supabaseAdmin.from('campaign_activity_queue').update({ status: 'failed', last_error: 'uncertain_delivery_review' }).eq('workspace_owner_id', data.workspace).not('wa_instance_id', 'is', null).eq('status', 'processing').lt('claim_expires_at', new Date().toISOString());
     if (error) throw new Error('לא ניתן לבדוק את השליחות הקודמות');
-    const { count } = await supabaseAdmin.from('campaign_activity_queue').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', data.workspace).not('wa_instance_id', 'is', null).eq('status', 'processing');
+    const { count, error: processingError } = await supabaseAdmin.from('campaign_activity_queue').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', data.workspace).not('wa_instance_id', 'is', null).eq('status', 'processing');
+    if (processingError) throw new Error('לא ניתן לבדוק את השליחות הקודמות');
     if (count) throw new Error('שליחה עדיין מתבצעת; יש להמתין');
   }
+  // Create the pause row even before the first campaign; never change connection credentials.
+  const setting = await supabaseAdmin.from('workspace_whatsapp_settings').select('green_api_instance_id').eq('workspace_owner_id', data.workspace).maybeSingle();
+  if (setting.error || !setting.data?.green_api_instance_id) throw new Error('לא נמצא חיבור אישי לניהול הפעילות');
+  const ensured = await supabaseAdmin.from('personal_whatsapp_campaign_limits').upsert({ instance_id: setting.data.green_api_instance_id, workspace_owner_id: data.workspace, paused: data.action !== 'resume', pause_reason: data.action === 'resume' ? null : 'user_paused' }, { onConflict: 'instance_id', ignoreDuplicates: true });
+  if (ensured.error) throw new Error('שמירת מצב הפעילות נכשלה');
   const { error } = await supabaseAdmin.from('personal_whatsapp_campaign_limits').update({ paused: data.action !== 'resume', pause_reason: data.action === 'resume' ? null : 'user_paused' }).eq('workspace_owner_id', data.workspace);
   if (error) throw new Error('עדכון ההשהיה נכשל');
   if (data.action === 'cancel') {

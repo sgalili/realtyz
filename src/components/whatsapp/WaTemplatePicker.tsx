@@ -44,6 +44,7 @@ type HistoryRow = { id: string; ids: string[]; name: string; body: string; statu
 type RootMode = '' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat' | 'deal_update' | 'brand';
 
 type Props = {
+  mediaSlot?: React.ReactNode;
   value: WaTemplateSelection | null;
   onChange: (v: WaTemplateSelection | null) => void;
   showTokenHint?: boolean;
@@ -65,7 +66,7 @@ type Props = {
 const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /** One campaign content menu: property, immutable built-ins, drafts, history and active-session text. */
-export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onCallReadinessChange }: Props) => {
+export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, mediaSlot, onCallReadinessChange }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -270,7 +271,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         <SelectItem value="property"><span className="inline-flex items-center gap-2"><Building2 className={iconClass} />קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</span></SelectItem>
         {account !== 'personal' && <><SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
         <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem></>}
-        {account === 'personal' && destination !== 'contact' && <><SelectItem value="deal_update"><span className="inline-flex items-center gap-2"><Sparkles className={iconClass} />עדכון עסקה או נכס חדש</span></SelectItem>
+        {account === 'personal' && <><SelectItem value="deal_update"><span className="inline-flex items-center gap-2"><Sparkles className={iconClass} />עדכון עסקה או נכס חדש</span></SelectItem>
         <SelectItem value="brand"><span className="inline-flex items-center gap-2"><ImageIcon className={iconClass} />מדיה ותוכן תדמיתי</span></SelectItem></>}
         {destination !== 'status' && <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />הזמנה בוואטסאפ לשיחת טלפון עם ריטה</span></SelectItem>}
         <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
@@ -278,6 +279,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         <SelectItem value="sent"><span className="inline-flex items-center gap-2"><Send className={iconClass} />הודעות שנשלחו{withCount(sent.length)}</span></SelectItem>
       </SelectContent>
     </Select>
+
+    {rootMode === 'brand' && mediaSlot}
 
     {rootMode === 'precall' && <div className="space-y-3" aria-label="הכנת שיחת טלפון עם ריטה">
       <div className="space-y-2 rounded-md border border-border p-3">

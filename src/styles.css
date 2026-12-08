@@ -2686,3 +2686,19 @@ button:has(svg[class*="lucide-send"]):not(:disabled):not([class*="bg-"]) svg[cla
 [role="switch"][data-state="checked"] { background-color: var(--color-emerald-600); }
 /* Bare icon buttons (no square, circle or fill), also inside the glass WhatsApp composer. */
 button.wa-bare-icon, .whatsapp-campaign-glass button.wa-bare-icon { background: transparent; border-color: transparent; box-shadow: none; }
+
+/* Action role, not a generic button color, controls send/save appearance. */
+button[data-primary-action="true"]:not(:disabled):not([aria-disabled="true"]) {
+  background: hsl(var(--success)) !important;
+  color: hsl(var(--success-foreground)) !important;
+  border-color: hsl(var(--success)) !important;
+}
+button[data-primary-action="true"]:not(:disabled):not([aria-disabled="true"]):hover { background: hsl(var(--success) / .9) !important; }
+button[data-primary-action="true"]:not(:disabled):not([aria-disabled="true"]) > svg { color: inherit !important; }
+[dir="rtl"] [data-dialog-actions] > [data-primary-action="true"],
+[data-dialog-actions][dir="rtl"] > [data-primary-action="true"] { order: -1; }
+
+:is([role="dialog"], [role="alertdialog"]) [class*="justify-between"] > [data-primary-action="true"] { order: -1; }
+button[data-primary-action="true"]:is(:disabled, [aria-disabled="true"]) { background: hsl(var(--muted)) !important; color: hsl(var(--muted-foreground)) !important; border-color: hsl(var(--border)) !important; }
+
+[dir="rtl"] .flex.justify-between > [data-primary-action="true"] { order: -1; }

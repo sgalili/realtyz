@@ -87,7 +87,7 @@ const AlertDialogAction = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Close>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Close>
 >(({ className, ...props }, ref) => (
-  <AlertDialogPrimitive.Close ref={ref} className={cn(buttonVariants(), className)} {...props} />
+  <AlertDialogPrimitive.Close ref={ref} className={cn(buttonVariants({ variant: className?.includes("destructive") ? "destructive" : "success" }), className)} {...props} data-primary-action={className?.includes("destructive") ? undefined : "true"} />
 ));
 AlertDialogAction.displayName = AlertDialogPrimitive.Close.displayName;
 

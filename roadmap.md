@@ -1,3 +1,12 @@
+## Personal WhatsApp monitor and media December 9
+- [x] Embed monitoring in the campaign page with direct keyword entry and transparent handling choices.
+- [x] Persist safe pause/resume across monitoring and personal sending without disconnecting the account.
+- [x] Add media previews/replacement/removal and align primary save/send controls using semantic green.
+- [x] Run focused tests and verify the signed-in interface without sending messages.
+
+- Verified 35 focused tests and signed-in mobile/desktop keyword entry, inline editor, green right-side save, image preview/replacement/removal and gray blocked send; no browser errors or overflow. Upload responses were simulated, with no real file, message or campaign created. Live pause/resume and recipient delivery were not exercised.
+- [ ] Continuous automatic conversation handling: existing monitoring only supports manual scans and one consented private reply per finding; ongoing automatic inbound processing is not available in the existing receiver and needs a separate implementation before it can be claimed.
+
 ## AI call campaign channel December 8
 - [x] Separate eight-tile channel picker and hide redundant campaign plus.
 - [x] Add progressive AI voice/topic/audience/duration flow and credit estimate with explicit dispatch confirmation.

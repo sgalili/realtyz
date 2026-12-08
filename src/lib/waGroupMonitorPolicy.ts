@@ -43,3 +43,7 @@ export function maySendFinding(mode: WaMonitorMode, explicitApproval: boolean, a
   if (explicitApproval) return true;
   return mode === 'autopilot' && autopilotConsent;
 }
+
+export function assertWaActivityRunning(paused: boolean): void {
+  if (paused) throw new Error('הפעילות מושהית. יש לאשר חידוש פעילות לפני ניטור או שליחה');
+}

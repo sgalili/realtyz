@@ -1,11 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { z } from 'zod';
-import { matchKeywords, parseGroupMessages } from './waGroupMonitorPolicy';
+import { assertWaActivityRunning, matchKeywords, parseGroupMessages } from './waGroupMonitorPolicy';
 import { loadPersonalConnection } from './personalWhatsAppCampaign.server';
 import { personalGreenGroups, PersonalGreenError, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
 type Client = SupabaseClient<Database>;
 type Finding = Database['public']['Tables']['wa_group_monitor_findings']['Row'];
+
+export async function requireWaActivityRunning(admin: Client, workspace: string) {
+  const result = await admin.from('personal_whatsapp_campaign_limits').select('paused').eq('workspace_owner_id', workspace);
+  if (result.error) throw new Error('לא ניתן לבדוק את מצב הפעילות כרגע');
+  assertWaActivityRunning((result.data ?? []).some(row => row.paused));
+}
 
 export async function readWaConnectionStatus(admin: Client, userId: string, workspace: string) {
   const { readPersonalWaSetup } = await import('./personalWhatsAppSetup.server');
@@ -22,6 +28,7 @@ async function recentGroupMessages(connection: PersonalGreenConnection) {
 }
 
 export async function runWaRules(admin: Client, userId: string, workspace: string, ruleIds: string[]) {
+  await requireWaActivityRunning(admin, workspace);
   const status = await readWaConnectionStatus(admin, userId, workspace);
   if (status.status !== 'connected') throw new Error('הוואטסאפ האישי אינו מחובר. יש להשלים את החיבור תחת חיבורים');
   const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).in('id', ruleIds).eq('enabled', true);
@@ -29,6 +36,7 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
   if (!rules.data.length) throw new Error('אין חיפושים פעילים להרצה');
   const connection = await loadPersonalConnection(admin, workspace);
   const [messages, groups] = await Promise.all([recentGroupMessages(connection), personalGreenGroups(connection).catch(() => [])]);
+  await requireWaActivityRunning(admin, workspace);
   const groupName = new Map(groups.map(g => [g.id, g.name]));
   const hits = new Map<string, { message: (typeof messages)[number]; rules: Set<string>; keywords: Set<string> }>();
   const perRule = new Map<string, number>();
@@ -79,16 +87,20 @@ export async function draftWaReply(admin: Client, finding: Finding) {
 
 /** Sends one private message to the group member from the user's own line; claims first so it never sends twice. */
 export async function sendWaReply(admin: Client, finding: Finding, text: string, actor: string) {
+  await requireWaActivityRunning(admin, finding.workspace_owner_id);
   if (!finding.sender_chat_id) throw new Error('לא זוהה מספר השולח, אפשר לפנות רק ידנית מהקבוצה');
   const claim = await admin.from('wa_group_monitor_findings').update({ status: 'sending', last_error: null, updated_at: new Date().toISOString() }).eq('id', finding.id).eq('status', 'new').select('id').maybeSingle();
   if (claim.error || !claim.data) throw new Error('ההודעה כבר נשלחה או בתהליך שליחה');
-  const connection = await loadPersonalConnection(admin, finding.workspace_owner_id);
+  let sendAttempted = false;
   try {
+    const connection = await loadPersonalConnection(admin, finding.workspace_owner_id);
+    await requireWaActivityRunning(admin, finding.workspace_owner_id);
+    sendAttempted = true;
     const providerId = await sendPersonalGreenCampaign(connection, 'contact', finding.sender_chat_id, text);
     await admin.from('wa_group_monitor_findings').update({ status: 'replied', sent_at: new Date().toISOString(), sent_by: actor, sent_message_id: providerId, draft_message: text }).eq('id', finding.id);
     return providerId;
   } catch (error) {
-    const certain = error instanceof PersonalGreenError && error.reason !== 'uncertain_provider_response' && error.reason !== 'uncertain_delivery_review';
+    const certain = !sendAttempted || error instanceof PersonalGreenError && error.reason !== 'uncertain_provider_response' && error.reason !== 'uncertain_delivery_review';
     const message = error instanceof Error ? error.message : 'השליחה נכשלה';
     // Uncertain outcomes stay in "sending" for manual review and are never retried automatically.
     await admin.from('wa_group_monitor_findings').update({ status: certain ? 'new' : 'sending', last_error: certain ? message : `תוצאת השליחה לא ודאית, יש לבדוק בטלפון לפני ניסיון נוסף. ${message}` }).eq('id', finding.id);

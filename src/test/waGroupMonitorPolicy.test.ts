@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { matchKeywords, maySendFinding, parseGroupMessages } from '@/lib/waGroupMonitorPolicy';
+import { assertWaActivityRunning, matchKeywords, maySendFinding, parseGroupMessages } from '@/lib/waGroupMonitorPolicy';
 describe('wa group monitor policy', () => {
+  it('blocks monitoring and sending while paused and allows explicit resumed activity', () => {
+    expect(() => assertWaActivityRunning(true)).toThrow('הפעילות מושהית');
+    expect(() => assertWaActivityRunning(false)).not.toThrow();
+  });
   it('matches only when every word of a keyword appears, including Hebrew prefixes', () => {
     expect(matchKeywords('מחפשים דירה בהרצליה עד 3 מיליון', ['דירה הרצליה', 'תל אביב'])).toEqual(['דירה הרצליה']);
     expect(matchKeywords('דירה בנתניה', ['דירה הרצליה'])).toEqual([]);
