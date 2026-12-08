@@ -31,8 +31,9 @@ import { WaTemplatePicker, type WaTemplateSelection } from '@/components/whatsap
 import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 
-export function PersonalWhatsAppCampaign({ workspace, direct }: { workspace: string; direct: React.ReactNode }) {
+export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void }) {
   const [channel, setChannel] = useState('personal');
+  useEffect(() => { onSourceChange?.(channel === 'official' ? 'official' : 'personal'); }, [channel, onSourceChange]);
   const [personalOpenRequest, setPersonalOpenRequest] = useState(0);
   const [kind, setKind] = useState('contact');
   const [message, setMessage] = useState('');

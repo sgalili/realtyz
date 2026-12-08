@@ -4,10 +4,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { CampaignChannelPicker, DISTRIBUTION_CHANNELS } from './CampaignChannelPicker';
 import { INVENTORY_TOOL_EVENT } from '@/lib/inventoryCollection';
 
-const mocks = vi.hoisted(() => ({ state: vi.fn() }));
+const mocks = vi.hoisted(() => ({ state: vi.fn(), pricing: [] as { action_key: string; label_he: string; unit_he: string; price_agorot: number }[] }));
 
 vi.mock('@/lib/router-compat', () => ({ useNavigate: () => vi.fn() }));
-vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: [], isLoading: false, isError: false }) }));
+vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: mocks.pricing, isLoading: false, isError: false }) }));
 vi.mock('./CampaignServiceIcon', () => ({ CampaignServiceIcon: () => null }));
 vi.mock('@/hooks/useMetaPageBinding', () => ({ useMetaPageBinding: () => ({ data: null }), useRefreshMetaPageBinding: () => () => {} }));
 vi.mock('@/hooks/useFacebookHealth', () => ({ useRefreshFacebookHealth: () => () => {} }));
@@ -30,7 +30,21 @@ function mount(selected: 'facebook' | 'sms' | null) {
   );
 }
 
-afterEach(() => { cleanup(); mocks.state.mockReset(); });
+afterEach(() => { cleanup(); mocks.state.mockReset(); mocks.pricing = []; });
+
+it('shows the monthly personal subscription price while the personal WhatsApp tab is open', () => {
+  mocks.pricing = [{ action_key: 'whatsapp_marketing', label_he: 'הודעת וואטסאפ שיווקית', unit_he: 'הודעה', price_agorot: 25 }];
+  const { container } = render(<CampaignChannelPicker selected="whatsapp" onSelect={() => {}} onBack={() => {}} whatsappSource="personal" />);
+  expect(container.textContent).toContain('59 ש"ח לחודש');
+  expect(container.textContent).not.toContain('קרדיט');
+});
+
+it('shows the price-list message price while the official WhatsApp tab is open', () => {
+  mocks.pricing = [{ action_key: 'whatsapp_marketing', label_he: 'הודעת וואטסאפ שיווקית', unit_he: 'הודעה', price_agorot: 25 }];
+  const { container } = render(<CampaignChannelPicker selected="whatsapp" onSelect={() => {}} onBack={() => {}} whatsappSource="official" />);
+  expect(container.textContent).toContain('1 קרדיט להודעה');
+  expect(container.textContent).not.toContain('59 ש"ח');
+});
 
 it.each(DISTRIBUTION_CHANNELS)('selects only the requested $id channel', ({ id, label }) => {
   mocks.state.mockResolvedValue(ACTIVE);

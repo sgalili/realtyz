@@ -19,15 +19,22 @@ export const DISTRIBUTION_CHANNELS = [
   { id: 'ai-call', label: 'שיחת טלפון AI' },
 ] as const;
 export type DistributionChannel = typeof DISTRIBUTION_CHANNELS[number]['id'];
+export type WhatsAppCampaignSource = 'personal' | 'official';
 
-export function CampaignChannelPicker({ selected, onSelect, onBack }: {
+export function CampaignChannelPicker({ selected, onSelect, onBack, whatsappSource = 'personal' }: {
   selected: DistributionChannel | null;
   onSelect: (channel: DistributionChannel) => void;
   onBack: () => void;
+  whatsappSource?: WhatsAppCampaignSource;
 }) {
   const { data: prices = [], isLoading, isError, refetch } = useCampaignPricing();
   const channel = DISTRIBUTION_CHANNELS.find((item) => item.id === selected);
   const price = channel ? campaignServicePrice(channel.id, prices) : null;
+  // The WhatsApp screen has two sources: the personal subscription is priced per
+  // month, the official Meta account per message from the system price list.
+  const priceLabel = channel?.id === 'whatsapp' && whatsappSource === 'personal'
+    ? <><span className="text-base font-bold text-foreground">59 ש"ח</span> לחודש</>
+    : price ? <><span className="text-base font-bold text-foreground">{formatCampaignCredits(price.credits)}</span> ל{price.unit}</> : 'המחירון אינו זמין';
   const [heroHost, setHeroHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHeroHost(document.getElementById('campaign-hero-back')); }, []);
   const back = channel ? <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="חזרה לבחירת ערוץ" title="חזרה לבחירת ערוץ" className={heroHost ? 'h-10 w-10 shrink-0 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground' : 'shrink-0'}><ArrowLeft className={heroHost ? '!h-6 !w-6' : ''} strokeWidth={2.5} /></Button> : null;
@@ -39,7 +46,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
           <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-bold text-foreground">
             {channel && <CampaignServiceIcon channel={channel.id} className="h-6 w-6 shrink-0" />}
             <span className="min-w-0">{channel ? `קמפיין · ${channel.label}` : 'בחירת ערוץ להפצה'}</span>
-            {channel && channel.id !== 'whatsapp' && <span className="ms-auto shrink-0 whitespace-nowrap text-sm font-normal text-muted-foreground">{price ? <><span className="text-base font-bold text-foreground">{formatCampaignCredits(price.credits)}</span> ל{price.unit}</> : 'המחירון אינו זמין'}</span>}
+            {channel && <span className="ms-auto shrink-0 whitespace-nowrap text-sm font-normal text-muted-foreground">{priceLabel}</span>}
           </h2>
         </div>
         {channel?.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
