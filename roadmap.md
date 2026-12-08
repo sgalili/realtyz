@@ -1846,3 +1846,9 @@ Recent AI routing:
 - [ ] Live search against Yad2 not yet run (costs Bright Data credits).
 
 - [x] Udi workspace: 4 client pages, exact matching icons, WhatsApp photo refresh (Dec 8 2026)
+
+## Timeline, matching and CRM tables December 8
+- [ ] Replace expanded-timeline text filters with one multi-select icon-only row and counts; translate system labels, remove Quick Note, deduplicate item text and add swipeable horizontal browsing.
+- [ ] Keep buyer/renter searches manual, return relevant exact and similar Yad2/internal results, and explain every mismatch including price, floor, amenities and TAMA.
+- [ ] Remove excess seller/buyer table spacing and the extra settings control; put column visibility in the final header cell and lock the selection column against dragging.
+- [ ] Run focused tests, typecheck and real browser verification without sending or publishing.

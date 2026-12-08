@@ -15,7 +15,31 @@ export type TimelineEvent = {
   signatureStatus?: 'pending' | 'signed';
 };
 export type DatedTimelineEvent = TimelineEvent & { at: string };
-export type TimelineFilter = { channel?: string; kind?: string };
+export type TimelineFilter = { channel?: string; kind?: string; channels?: string[]; kinds?: string[] };
+
+const CHANNEL_HE: Record<string, string> = { whatsapp:'וואטסאפ',facebook:'פייסבוק',messenger:'מסנג׳ר',instagram:'אינסטגרם',email:'אימייל',telegram:'טלגרם',sms:'מסרון',phone:'טלפון',internal:'פנימי',crm:'ייבוא',manual:'ידנית',yad2:'יד2',homely:'הומלי',form:'טופס',import:'ייבוא' };
+const STATUS_HE: Record<string, string> = { pending:'ממתין',open:'פתוח',in_progress:'בטיפול',completed:'הושלם',complete:'הושלם',done:'הושלם',cancelled:'בוטל',canceled:'בוטל',sent:'נשלח',scheduled:'מתוזמן',confirmed:'מאושר',signed:'נחתם',viewed:'נצפה',failed:'נכשל',active:'פעיל',archived:'בארכיון',new:'חדש',no_answer:'אין מענה',busy:'תפוס',missed:'לא נענה',planned:'מתוכנן' };
+const ACTIVITY_HE: Record<string, string> = { inbound_call:'שיחה נכנסת',outbound_call:'שיחה יוצאת',inbound:'נכנס',outbound:'יוצא',task:'משימה',note:'הערה',call:'שיחה',message:'הודעה',meeting:'פגישה',interaction:'אינטראקציה',system:'מערכת',signature:'חתימה',signature_request:'בקשת חתימה',signature_signed:'חתימה דיגיטלית',follow_up:'מעקב',tour:'סיור',viewing:'סיור',created:'נוצר',updated:'עודכן',import:'ייבוא' };
+export function timelineHebrew(value: unknown, fallback = 'לא צוין'): string {
+  const raw = String(value ?? '').trim();
+  if (!raw) return fallback;
+  return STATUS_HE[raw.toLowerCase()] ?? CHANNEL_HE[raw.toLowerCase()] ?? ACTIVITY_HE[raw.toLowerCase()] ?? (/[A-Za-z]/.test(raw) ? fallback : raw);
+}
+export function timelineChannelHebrew(value: unknown): string {
+  return timelineHebrew(value, 'ערוץ אחר');
+}
+export function timelineStatusHebrew(value: unknown): string {
+  return timelineHebrew(value, 'סטטוס לא צוין');
+}
+export function uniqueTimelineText(...values: unknown[]): string {
+  const seen = new Set<string>();
+  return values.flatMap(value => String(value ?? '').split(' · ')).map(part => part.trim()).filter(part => {
+    const key = part.replace(/\s+/g, ' ');
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join(' · ');
+}
 
 /** Never manufactures a timestamp for incomplete source records. */
 export function timelineDate(value: unknown): string | null {
@@ -30,9 +54,11 @@ export function isOpenTimelineTask(event: TimelineEvent): boolean {
   return event.kind === 'task' && !isClosedTaskStatus(event.taskStatus);
 }
 export function timelineEvents(events: TimelineEvent[], filter: TimelineFilter = {}): DatedTimelineEvent[] {
+  const channels = filter.channels ?? (filter.channel ? [filter.channel] : []);
+  const kinds = filter.kinds ?? (filter.kind ? [filter.kind] : []);
   return events.flatMap(event => {
     const at = timelineDate(event.at);
-    return at && (!filter.channel || event.channel === filter.channel) && (!filter.kind || event.kind === filter.kind)
+    return at && (!channels.length || (!!event.channel && channels.includes(event.channel))) && (!kinds.length || kinds.includes(event.kind))
       ? [{ ...event, at }] : [];
   }).sort((a, b) => Number(isOpenTimelineTask(b)) - Number(isOpenTimelineTask(a))
     || Date.parse(b.at) - Date.parse(a.at) || a.id.localeCompare(b.id));

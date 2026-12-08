@@ -44,6 +44,21 @@ describe('ranked automatic buyer matching',() => {
     expect(buyerPropertyScore({parking:true,storage:true},sparse).matches).toBe(true);
     expect(rankBuyerProperties({city:'הרצליה',parking:true,storage:true},[sparse,property]).map(row => row.id)).toEqual(['one','sparse']);
   });
+  it('keeps relevant similar results and explains price, parking, balcony and floor gaps', () => {
+    const similar = {...property,id:'similar',price:3_200_000,attributes:{parking:false,balcony:false,floor:7}};
+    const [ranked] = rankBuyerProperties({city:'הרצליה',deal_type:'sale',budget_max:3_000_000,parking:true,balcony:true,floor_max:4},[similar]);
+    expect(ranked?.id).toBe('similar');
+    expect(ranked?.match_exact).toBe(false);
+    expect(ranked?.match_mismatches).toEqual(expect.arrayContaining([expect.stringContaining('חריגת מחיר'),'אין חניה','אין מרפסת','קומה 7 במקום מקסימום 4']));
+  });
+  it('explains an explicit TAMA conflict instead of returning zero relevant results', () => {
+    const tama = {...property,id:'tama',description:'דירה לאחר תמ״א 38'};
+    const [ranked] = rankBuyerProperties({city:'הרצליה',deal_type:'sale',requirements:['לא תמ״א']},[tama]);
+    expect(ranked?.match_mismatches).toContain('הנכס כולל תמ״א בניגוד לדרישה');
+  });
+  it('never presents another city or deal type as a similar result', () => {
+    expect(rankBuyerProperties({city:'הרצליה',deal_type:'sale'},[{...property,city:'רעננה'},{...property,deal_type:'rent'}])).toEqual([]);
+  });
 });
 
 import { strictPropertyMatch, missingCriticalCriteria } from './buyerMatching';

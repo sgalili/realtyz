@@ -54,7 +54,7 @@ import {
   Heart, MessageCircle, UserPlus, Map, Smile, Meh, Frown,
   Wallet, Compass, Radio, Target, Home as HomeIcon, Phone as PhoneIcon, Mail,
   Loader2, Pencil, Check, Send, SlidersHorizontal, Snowflake, Sun, Flame, Handshake, PenLine, Mountain,
-  Square, SquareCheckBig, Settings2,
+  Square, SquareCheckBig,
 } from 'lucide-react';
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -91,7 +91,7 @@ import { ExcelIcon } from '@/components/icons/ExcelIcon';
 import { useFreemiumStatus } from '@/hooks/useFreemiumStatus';
 import { PriceTag } from '@/components/PriceTag';
 import { Rows, Rows3, ArrowRight, Home, Building2, Plus, Upload as UploadIcon, UserRoundPlus, DownloadCloud } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { HomelyBulkSyncDialog } from '@/components/properties/HomelyBulkSyncDialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import OwnerPropertyGrid from '@/components/leads/OwnerPropertyGrid';
@@ -1883,10 +1883,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       {/* Data Table */}
       {!embeddedLeadId && !managedLeadOpen && <Card className="border-border/50 shadow-xs">
-        <CardHeader className="px-[5px] pb-3 pt-3">
+        {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
             {/* Category filters stay here; search opens from the blue hero. */}
-            <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label={`סינון ${typeCopy.plural}`}>
+            {!lockedKind && <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label={`סינון ${typeCopy.plural}`}>
               <div className="scrollbar-none flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto">
                 {(lockedKind ? [] : leadKindOptions).map((t) => {
                   const on = leadKinds.includes(t.v);
@@ -1910,7 +1910,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   );
                 })}
               </div>
-            </div>
+            </div>}
             {selectMode && (
               <div className="flex shrink-0 animate-fade-in items-center gap-1 overflow-x-auto whitespace-nowrap" role="toolbar" aria-label={`פעולות על ${typeCopy.plural} נבחרים`}>
                 <span className="px-1 text-sm tabular-nums">{selectedIds.size} נבחרו</span>
@@ -1993,7 +1993,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               </SelectContent>
             </Select>}
           </div>}
-        </CardHeader>
+        </CardHeader>}
         <CardContent className="p-0">
           <div
             ref={tableContainerRef}
@@ -2008,7 +2008,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             <Table className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
               <TableHeader>
                 <TableRow className="hover:bg-transparent bg-muted/30">
-                  <TableHead className="w-20 min-w-20 text-center">
+                  <TableHead data-locked-column className="w-20 min-w-20 text-center">
                     <div className="flex items-center justify-center gap-1">
                       <Button
                         type="button"
@@ -2036,17 +2036,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   {isOwnerView && HOMELY_OWNER_COLUMNS.map((col) => (
                     <TableHead key={`oh-${col.key}`} className="w-auto font-semibold text-xs text-center bg-blue-50/60">{col.label}</TableHead>
                   ))}
-                  <TableHead className="w-12 min-w-12 text-center">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label="הגדרות טבלה" title="הגדרות טבלה"><Settings2 className="h-4 w-4" /></Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setCompactMode(false)}>{!compactMode && <Check className="h-4 w-4" />}תצוגה רגילה</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setCompactMode(true)}>{compactMode && <Check className="h-4 w-4" />}תצוגה קומפקטית</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableHead>
+                  <TableHead data-column-controls data-locked-column className="w-12 min-w-12 text-center" />
                 </TableRow>
               </TableHeader>
               <TableBody>

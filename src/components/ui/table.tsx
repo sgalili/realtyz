@@ -52,15 +52,20 @@ const elementsOf = (node: React.ReactNode) =>
 const isFragment = (el: React.ReactElement) => el.type === React.Fragment;
 
 const defaults = (n: number): Prefs => ({ order: Array.from({ length: n }, (_, i) => i), hidden: [], sort: null });
-function readPrefs(key: string, n: number): Prefs {
+export function lockedColumnOrder(order: number[], n: number, locked: number[]): number[] {
+  const fixed = new Set(locked);
+  const movable = order.filter(i => !fixed.has(i));
+  return Array.from({ length: n }, (_, i) => fixed.has(i) ? i : movable.shift()!).filter(i => i !== undefined);
+}
+function readPrefs(key: string, n: number, locked: number[]): Prefs {
   try {
     const s = JSON.parse(localStorage.getItem(key) || "null");
     if (!s) return defaults(n);
     const ok = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < n;
     const order = Array.isArray(s.order) ? [...new Set<number>(s.order.filter(ok))] : [];
     for (let i = 0; i < n; i++) if (!order.includes(i)) order.push(i);
-    const hidden = Array.isArray(s.hidden) ? [...new Set<number>(s.hidden.filter(ok))] : [];
-    return { order, hidden: hidden.length < n ? hidden : [], sort: ok(s.sort?.index) ? { index: s.sort.index, descending: s.sort.descending === true } : null };
+    const hidden = Array.isArray(s.hidden) ? [...new Set<number>(s.hidden.filter(ok))].filter(i => !locked.includes(i)) : [];
+    return { order:lockedColumnOrder(order,n,locked), hidden: hidden.length < n ? hidden : [], sort: ok(s.sort?.index) && !locked.includes(s.sort.index) ? { index: s.sort.index, descending: s.sort.descending === true } : null };
   } catch {
     return defaults(n);
   }
@@ -70,20 +75,22 @@ type HeaderCtx = {
   sort: Prefs["sort"];
   toggleSort: (i: number) => void;
   canArrange: boolean;
+  locked: number[];
 };
 
-function ManagedHeaderCell({ cell, index, label, ctx }: { cell: React.ReactElement<any>; index: number; label: string; ctx: HeaderCtx }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: String(index), disabled: !ctx.canArrange || !label });
+function ManagedHeaderCell({ cell, index, label, ctx, controls }: { cell: React.ReactElement<any>; index: number; label: string; ctx: HeaderCtx; controls?: React.ReactNode }) {
+  const locked = ctx.locked.includes(index);
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: String(index), disabled: !ctx.canArrange || !label || locked });
   const p = cell.props;
   const active = ctx.sort?.index === index;
-  const canSort = rewardColumnSortable(label) && p['data-sortable'] !== false;
+  const canSort = !locked && rewardColumnSortable(label) && p['data-sortable'] !== false;
   return React.cloneElement(cell, {
     ref: setNodeRef,
     "data-column-index": index,
     "aria-sort": label && canSort ? (active ? (ctx.sort?.descending ? "descending" : "ascending") : "none") : undefined,
     style: { ...p.style, transform: CSS.Transform.toString(transform), transition },
     className: cn(p.className, "group/column", isDragging && "relative z-10 bg-muted opacity-80"),
-    children: !label ? p.children : (
+    children: controls ? <span className="inline-flex items-center justify-center">{controls}</span> : !label ? p.children : (
       <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
         {canSort ? <Button variant="ghost"
           type="button"
@@ -94,7 +101,7 @@ function ManagedHeaderCell({ cell, index, label, ctx }: { cell: React.ReactEleme
           {p.children}
           {active && (ctx.sort?.descending ? <ArrowDown className="h-3 w-3 shrink-0" /> : <ArrowUp className="h-3 w-3 shrink-0" />)}
         </Button> : <span>{p.children}</span>}
-        {ctx.canArrange && (
+        {ctx.canArrange && !locked && (
           <button
             type="button"
             {...attributes}
@@ -123,6 +130,8 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
     const headCells = headRow ? elementsOf(headRow.props.children) : [];
     const n = headCells.length;
     const labels = headCells.map((c) => nodeText(c.props.children).trim());
+    const locked = headCells.flatMap((c,i) => c.props['data-locked-column'] ? [i] : []);
+    const headerControlsIndex = headCells.findIndex(c => c.props['data-column-controls']);
 
     // Body rows must be plain rows (optionally grouped in fragments) to rearrange safely.
     const bodies = parts.filter((c) => c.type === TableBody || c.type === "tbody");
@@ -138,22 +147,43 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
     const pathname = typeof window !== "undefined" ? window.location.pathname.replace(/\/[0-9a-f-]{16,}/gi, "/:id") : "";
     const key = `table-columns:v1:${user?.id ?? "anon"}:${activeWorkspaceId ?? "none"}:${pathname}:${labels.join("|")}`;
     const [stored, setStored] = React.useState<{ key: string; prefs: Prefs } | null>(null);
-    const prefs = stored?.key === key ? stored.prefs : readPrefs(key, n);
+    const prefs = stored?.key === key ? stored.prefs : readPrefs(key, n, locked);
     const update = (next: Prefs) => {
-      setStored({ key, prefs: next });
-      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* storage disabled */ }
+      const normalized = { ...next, order:lockedColumnOrder(next.order,n,locked), hidden:next.hidden.filter(i => !locked.includes(i)) };
+      setStored({ key, prefs: normalized });
+      try { localStorage.setItem(key, JSON.stringify(normalized)); } catch { /* storage disabled */ }
     };
-    const order = canArrange ? prefs.order : defaults(n).order;
+    const order = canArrange ? lockedColumnOrder(prefs.order,n,locked) : defaults(n).order;
     const hidden = canArrange ? prefs.hidden : [];
     const visible = order.filter((i) => !hidden.includes(i));
-    const canSortColumn = (index: number) => !!labels[index] && rewardColumnSortable(labels[index]) && headCells[index]?.props['data-sortable'] !== false;
+    const canSortColumn = (index: number) => !locked.includes(index) && !!labels[index] && rewardColumnSortable(labels[index]) && headCells[index]?.props['data-sortable'] !== false;
     const sort = prefs.sort && canSortColumn(prefs.sort.index) ? prefs.sort : null;
 
     const ctx: HeaderCtx = {
       sort,
       canArrange,
+      locked,
       toggleSort: (i) => { if (canSortColumn(i)) update({ ...prefs, sort: sort?.index === i ? { index: i, descending: !sort.descending } : { index: i, descending: false } }); },
     };
+    const toggleVisible = (i: number) => {
+      if (locked.includes(i) || (visible.length === 1 && visible.includes(i))) return;
+      update({ ...prefs, hidden: prefs.hidden.includes(i) ? prefs.hidden.filter((c) => c !== i) : [...prefs.hidden, i] });
+    };
+    const columnMenu = <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-background/80 text-muted-foreground hover:text-foreground" aria-label="התאמת עמודות" title="התאמת עמודות">
+          <Columns3 className="h-4 w-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" collisionPadding={8} className="max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto overscroll-contain">
+        {prefs.order.filter((i) => labels[i]).map((i) => (
+          <DropdownMenuCheckboxItem key={i} checked={!hidden.includes(i)} disabled={visible.length === 1 && visible.includes(i)} onSelect={(e) => e.preventDefault()} onCheckedChange={() => toggleVisible(i)}>{labels[i]}</DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => update({ ...prefs, order: defaults(n).order })}>איפוס סדר עמודות</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => update(defaults(n))}>איפוס עמודות</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>;
 
     const arrangeRow = (row: React.ReactElement<any>): React.ReactElement => {
       if (!canArrange) return row;
@@ -178,7 +208,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
           const rows = elementsOf(el.props.children);
           const first = rows[0];
           const managed = visible.map((i) => (
-            <ManagedHeaderCell key={`col-${i}`} cell={headCells[i]} index={i} label={labels[i]} ctx={ctx} />
+            <ManagedHeaderCell key={`col-${i}`} cell={headCells[i]!} index={i} label={labels[i] ?? ''} ctx={ctx} controls={i === headerControlsIndex ? columnMenu : undefined} />
           ));
           return React.cloneElement(el, {}, [React.cloneElement(first, { key: first.key ?? "head" }, managed), ...rows.slice(1).map(arrangeRow)]);
         }
@@ -209,11 +239,8 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
     const onDragEnd = ({ active, over }: DragEndEvent) => {
       if (!over || active.id === over.id) return;
       const a = Number(active.id), b = Number(over.id);
+      if (locked.includes(a) || locked.includes(b)) return;
       update({ ...prefs, order: arrayMove(prefs.order, prefs.order.indexOf(a), prefs.order.indexOf(b)) });
-    };
-    const toggleVisible = (i: number) => {
-      if (visible.length === 1 && visible.includes(i)) return;
-      update({ ...prefs, hidden: prefs.hidden.includes(i) ? prefs.hidden.filter((c) => c !== i) : [...prefs.hidden, i] });
     };
 
     const table = (
@@ -229,32 +256,8 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
     ) : table;
     return (
       <div className="group/table relative min-w-0 w-full max-w-full">
-        {canArrange && (
-          <div className="absolute end-0 top-0 z-20 opacity-0 transition-opacity focus-within:opacity-100 group-hover/table:opacity-100 [@media(hover:none)]:opacity-70">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-background/80 text-muted-foreground hover:text-foreground" aria-label="התאמת עמודות" title="התאמת עמודות">
-                  <Columns3 className="h-4 w-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" collisionPadding={8} className="max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto overscroll-contain">
-                {prefs.order.filter((i) => labels[i]).map((i) => (
-                  <DropdownMenuCheckboxItem
-                    key={i}
-                    checked={!hidden.includes(i)}
-                    disabled={visible.length === 1 && visible.includes(i)}
-                    onSelect={(e) => e.preventDefault()}
-                    onCheckedChange={() => toggleVisible(i)}
-                  >
-                    {labels[i]}
-                  </DropdownMenuCheckboxItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => update({ ...prefs, order: defaults(n).order })}>איפוס סדר עמודות</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => update(defaults(n))}>איפוס עמודות</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+        {canArrange && headerControlsIndex < 0 && (
+          <div className="absolute end-0 top-0 z-20 opacity-0 transition-opacity focus-within:opacity-100 group-hover/table:opacity-100 [@media(hover:none)]:opacity-70">{columnMenu}</div>
         )}
         {scrollMode === 'page' ? <PageTableOverflowFade>{managedTable}</PageTableOverflowFade> : <HorizontalTableScroll>{managedTable}</HorizontalTableScroll>}
       </div>

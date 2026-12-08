@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { timelineDate, timelineEvents, timelineMessageTarget, timelineInboxUrl, recentTimelineEvents, shouldRotateTimeline, type TimelineEvent } from './smartTimeline';
+import { timelineDate, timelineEvents, timelineMessageTarget, timelineInboxUrl, recentTimelineEvents, shouldRotateTimeline, timelineHebrew, uniqueTimelineText, type TimelineEvent } from './smartTimeline';
 const event = (id: string, patch: Partial<TimelineEvent> = {}): TimelineEvent => ({ id, kind: 'message', label: id, detail: '', at: '2025-01-01T10:00:00Z', channel: 'whatsapp', ...patch });
 describe('smart timeline', () => {
   it('puts open imported and scheduled statuses before reverse chronological history without mutating input', () => {
@@ -15,6 +15,19 @@ describe('smart timeline', () => {
     expect(timelineEvents(input, { channel: 'email', kind: 'task' }).map(e => e.id)).toEqual(['task']);
     expect(timelineEvents(input, { kind: 'message' })).toHaveLength(2);
     expect(timelineEvents(input, { channel: 'phone' })).toEqual([]);
+  });
+  it('supports multiple simultaneous channel and activity icon filters', () => {
+    const input = [event('wa'), event('mail', { channel: 'email' }), event('task', { channel: 'email', kind: 'task' }), event('call', { channel: 'phone', kind: 'call' })];
+    expect(timelineEvents(input, { channels:['whatsapp','email'] }).map(e => e.id)).toEqual(['task','mail','wa']);
+    expect(timelineEvents(input, { channels:['whatsapp','email'],kinds:['message'] }).map(e => e.id)).toEqual(['mail','wa']);
+    expect(timelineEvents(input, { kinds:['message','call'] })).toHaveLength(3);
+  });
+  it('translates system labels and removes repeated text within an item', () => {
+    expect(timelineHebrew('inbound_call')).toBe('שיחה נכנסת');
+    expect(timelineHebrew('task')).toBe('משימה');
+    expect(timelineHebrew('pending')).toBe('ממתין');
+    expect(timelineHebrew('sms')).toBe('מסרון');
+    expect(uniqueTimelineText('משימה · מעקב','משימה','מעקב','לחזור מחר')).toBe('משימה · מעקב · לחזור מחר');
   });
   it.each([undefined, null, '', ' ', 'invalid', '2025-99-99'])('rejects missing or invalid dates %s without using now', at => {
     expect(timelineDate(at)).toBeNull();

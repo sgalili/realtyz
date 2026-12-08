@@ -1,7 +1,7 @@
 import { parseBuyerBudget } from './buyerBudget';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
-import { missingCriticalCriteria, normalizeBuyerProperty, rankBuyerProperties, strictPropertyMatch, type BuyerProperty } from './buyerMatching';
+import { buyerPropertyScore, missingCriticalCriteria, normalizeBuyerProperty, rankBuyerProperties, type BuyerProperty } from './buyerMatching';
 import { dealTypeForKind, extractChatRequirements, mergeChatRequirements } from './clientRequirements.server';
 import { buildYad2AiQuery } from './yad2AiQuery';
 
@@ -74,8 +74,8 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
     await save({ criteria:JSON.parse(JSON.stringify(criteria)) });
     const consider = (property: BuyerProperty, key: string) => {
       if (seen.has(key)) return;
-      const exact = strictPropertyMatch(criteria,property);
-      if (exact.matches) { seen.add(key); matches.push({ ...property,match_reasons:exact.reasons }); }
+      const match = buyerPropertyScore(criteria,property);
+      if (match.eligible) { seen.add(key); matches.push(property); }
     };
     // The existing Yad2 synchronizer owns provider requests/pacing. Buyer searches
     // consume its timestamped feed; they never manufacture live-scrape claims.
