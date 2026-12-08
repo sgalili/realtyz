@@ -40,9 +40,44 @@ export function greenErrorText(error: unknown, action: string) {
 }
 
 /** Frees a stuck pairing session on the same instance (logout, then reboot); never creates a new instance. */
-async function releasePairingSession(instance: string, token: string) {
-  await green(`waInstance${instance}/logout/${token}`).catch(() => null);
-  await green(`waInstance${instance}/reboot/${token}`).catch(() => null);
+async function releasePairingSession(instance: string, token: string): Promise<'released' | 'missing'> {
+  let missing = false;
+  await green(`waInstance${instance}/logout/${token}`).catch(error => { if (instanceMissing(error)) missing = true; });
+  if (missing) return 'missing';
+  await green(`waInstance${instance}/reboot/${token}`).catch(error => { if (instanceMissing(error)) missing = true; });
+  return missing ? 'missing' : 'released';
+}
+
+/** Green API answered 404: the saved instance no longer exists at the provider. */
+export function instanceMissing(error: unknown) {
+  return error instanceof Error && error.message === 'green_http_404';
+}
+
+/**
+ * Drops a saved instance id the provider no longer has, so nothing keeps calling it and the next step
+ * reuses a live instance for the number or creates a fresh one. Only clears the row still holding that exact id.
+ */
+async function forgetMissingInstance(admin: Client, userId: string, workspace: string, instance: string) {
+  await admin.from('workspace_whatsapp_settings').update({ green_api_instance_id: null, green_api_token: null, qr_status: 'disconnected', last_checked_at: new Date().toISOString() }).eq('workspace_owner_id', workspace).eq('green_api_instance_id', instance).neq('qr_status', 'connected');
+  await admin.from('personal_whatsapp_trials').update({ instance_id: null }).eq('user_id', userId).eq('instance_id', instance).is('activated_at', null);
+}
+
+/** Provisions again after a missing instance: reuses a live unassigned instance for the number, else creates one. */
+async function reprovisionPersonalWa(admin: Client, userId: string, workspace: string, phone: string): Promise<PersonalWaPollResult> {
+  const conflict = await findPhoneInstanceConflict(admin, workspace, intl(phone));
+  if (conflict) throw new Error('המספר כבר משויך למופע קיים');
+  const { data: claim, error: claimError } = await admin.rpc('claim_personal_wa_provision', { _owner: userId });
+  if (claimError || typeof claim !== 'string') throw new Error('provisioning_unavailable');
+  try {
+    const connection = await ensureInstance(admin, workspace, claim, intl(phone));
+    if (!(await personalWaPaid(admin, userId, workspace))) await admin.from('personal_whatsapp_trials').update({ instance_id: connection.instance }).eq('user_id', userId).eq('status', 'active').is('activated_at', null);
+  } finally {
+    await admin.rpc('release_personal_wa_provision', { _owner: userId, _claim: claim });
+  }
+  const now = new Date().toISOString();
+  await admin.from('workspace_whatsapp_settings').update({ qr_status: 'pending', qr_phone: intl(phone), connection_type: 'qr_session', last_checked_at: now }).eq('workspace_owner_id', workspace);
+  await savePersonalWaProgress(admin, userId, workspace, { phone: intl(phone), pairing_code: null, code_issued_at: null, phase_started_at: now });
+  return { connected: false, kind: 'provisioning', value: '' };
 }
 
 async function webhookToken(instance: string) {
@@ -222,7 +257,10 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
   try { result = await green(`waInstance${instance}/getAuthorizationCode/${token}`, { body: { phoneNumber: Number(intl(phone)) } }); }
   catch (error) {
     // A stuck pairing session is released on the same instance, so the next try reuses it.
-    await releasePairingSession(instance, token);
+    if (instanceMissing(error) || (await releasePairingSession(instance, token)) === 'missing') {
+      await forgetMissingInstance(admin, userId, workspace, instance);
+      throw new Error('instance_missing');
+    }
     throw new Error(greenErrorText(error, 'קבלת קוד הקישור'));
   }
   if (result['status'] !== true || typeof result['code'] !== 'string' || !result['code'].trim()) throw new Error('לא התקבל קוד חיבור. אפשר לבקש קוד חדש');
@@ -269,9 +307,14 @@ export async function startPersonalWaLink(admin: Client, userId: string, workspa
 export type PersonalWaPollResult = { connected: true } | { connected: false; kind: 'code' | 'provisioning'; value: string };
 
 export async function pollPersonalWaPairing(admin: Client, userId: string, workspace: string, phone: string): Promise<PersonalWaPollResult> {
+  const { data: saved, error: savedError } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token').eq('workspace_owner_id', workspace).maybeSingle();
+  if (savedError) throw new Error('בדיקת החיבור נכשלה');
+  // No instance (or one forgotten after a 404): provision a valid one instead of polling a missing id.
+  if (!saved?.green_api_instance_id || !saved.green_api_token) return reprovisionPersonalWa(admin, userId, workspace, phone);
   const settings = await pairingSettings(admin, workspace);
   const current = await checkPersonalWaLink(admin, userId, workspace, phone);
   if (current.connected) return { connected: true };
+  if (current.state === 'missing') return reprovisionPersonalWa(admin, userId, workspace, phone);
   // A linking code on screen is never cut off by the provisioning deadline; only unfinished provisioning expires.
   if (settings.status !== 'code_pending' && personalWaProvisioningExpired(settings.checkedAt)) {
     await admin.from('workspace_whatsapp_settings').update({ qr_status: 'error' }).eq('workspace_owner_id', workspace);
@@ -288,6 +331,7 @@ export async function pollPersonalWaPairing(admin: Client, userId: string, works
     catch (error) {
       // The instance is ready but has not issued a code yet: keep waiting quietly instead of failing the step.
       if (error instanceof Error && error.message.startsWith('לא התקבל קוד חיבור')) return { connected: false, kind: 'provisioning', value: 'awaiting_code' };
+      if (error instanceof Error && error.message === 'instance_missing') return reprovisionPersonalWa(admin, userId, workspace, phone);
       throw error;
     }
     if (next.kind === 'linked') {
@@ -314,7 +358,12 @@ export async function checkPersonalWaLink(admin: Client, userId: string, workspa
   const { count, error: duplicateError } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id).neq('workspace_owner_id', workspace);
   if (duplicateError || count || !(await personalWaAccess(admin, userId, data.green_api_instance_id))) throw new Error('החיבור אינו ייחודי לחשבון שלך');
   const base = `waInstance${data.green_api_instance_id}`;
-  const state = await green(`${base}/getStateInstance/${data.green_api_token}`).catch(error => { throw new Error(greenErrorText(error, 'בדיקת מצב המופע')); });
+  let state: Record<string, unknown>;
+  try { state = await green(`${base}/getStateInstance/${data.green_api_token}`); }
+  catch (error) {
+    if (instanceMissing(error)) { await forgetMissingInstance(admin, userId, workspace, data.green_api_instance_id); return { connected: false, state: 'missing' }; }
+    throw new Error(greenErrorText(error, 'בדיקת מצב המופע'));
+  }
   const stateInstance = typeof state['stateInstance'] === 'string' ? state['stateInstance'] : 'starting';
   if (stateInstance !== 'authorized') return { connected: false, state: stateInstance };
   const settings = await green(`${base}/getWaSettings/${data.green_api_token}`);
@@ -341,7 +390,11 @@ export async function resetPersonalWaLink(admin: Client, userId: string, workspa
   if (readError) throw new Error('איפוס התהליך נכשל');
   if (row?.qr_status === 'connected') return { reset: false };
   const { data: own } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token').eq('workspace_owner_id', workspace).maybeSingle();
-  if (own?.green_api_instance_id && own.green_api_token && own.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID']) await releasePairingSession(own.green_api_instance_id, own.green_api_token);
+  if (own?.green_api_instance_id && own.green_api_token && own.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID']) {
+    // A provider 404 never fails the reset: the broken id is dropped so the restart provisions a valid instance.
+    const released = await releasePairingSession(own.green_api_instance_id, own.green_api_token).catch(() => 'released' as const);
+    if (released === 'missing') await forgetMissingInstance(admin, userId, workspace, own.green_api_instance_id);
+  }
   await clearPersonalWaProgress(admin, userId, workspace);
   const proof = await admin.from('personal_wa_phone_verifications').delete().eq('user_id', userId);
   if (proof.error) throw new Error('איפוס התהליך נכשל');

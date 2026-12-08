@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startPersonalWaLink, checkPersonalWaLink, disconnectPersonalWa, pollPersonalWaPairing } from './personalWhatsAppSetup.server';
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-function fixture(authorized = false, hasInstance = true, listed: Array<Record<string, unknown>> = []) {
+function fixture(authorized = false, hasInstance = true, listed: Array<Record<string, unknown>> = [], missingOnce = false) {
+  let missing = missingOnce;
   let provisioned = hasInstance;
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-only-signing-key');
   vi.stubEnv('SUPABASE_URL', 'https://example.test');
@@ -10,11 +11,12 @@ function fixture(authorized = false, hasInstance = true, listed: Array<Record<st
   const admin = { rpc, from: (table: string) => {
     let updated = false;
     const result = () => ({ data: table === 'grow_subscription_entitlements' ? [] : table === 'personal_wa_phone_verifications' ? { phone: '972546811841', verified_at: new Date().toISOString() } : table === 'platform_private_settings' ? { green_partner_token: 'partner-test-token' } : table === 'workspace_whatsapp_settings' ? provisioned ? { green_api_instance_id: '123456', green_api_token: 'test-token', qr_status: 'pending', last_checked_at: new Date().toISOString() } : {} : table === 'personal_whatsapp_trials' ? updated ? [{ user_id: 'owner' }] : { phone: '972546811841' } : null, count: 0, error: null });
-    const chain = { select: () => chain, eq: () => chain, neq: () => chain, not: () => chain, gt: () => chain, in: () => chain, or: () => chain, limit: () => chain, update: (value: Record<string, unknown>) => { updated = true; updates.push({ table, ...value }); return chain; }, maybeSingle: async () => result(), then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve) };
+    const chain = { select: () => chain, eq: () => chain, neq: () => chain, is: () => chain, not: () => chain, gt: () => chain, in: () => chain, or: () => chain, limit: () => chain, update: (value: Record<string, unknown>) => { updated = true; if (table === 'workspace_whatsapp_settings' && value['green_api_instance_id'] === null) provisioned = false; updates.push({ table, ...value }); return chain; }, maybeSingle: async () => result(), then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve) };
     return chain;
   } } as unknown as Parameters<typeof startPersonalWaLink>[0];
   const request = vi.fn<typeof fetch>(async url => {
     const method = String(url).split('/')[4];
+    if (method === 'getStateInstance' && missing) { missing = false; return Response.json({}, { status: 404 }); }
     if (method === 'getStateInstance') return Response.json({ stateInstance: authorized ? 'authorized' : 'notAuthorized' });
     if (method === 'getWaSettings') return Response.json({ phone: '', wid: '972546811841:12@c.us' });
     if (method === 'getAuthorizationCode') return Response.json({ status: true, code: '12345678' });
@@ -77,6 +79,12 @@ describe('single personal phone-code flow', () => {
     expect(await startPersonalWaLink(f.admin, 'owner', 'owner', '0546811841')).toEqual({ kind: 'provisioning', value: '' });
     expect(await pollPersonalWaPairing(f.admin, 'owner', 'owner', '0546811841')).toEqual({ connected: true });
     expect(f.request.mock.calls.some(([url]) => String(url).includes('/getAuthorizationCode/'))).toBe(false);
+  });
+  it('drops an instance Green API no longer has (404) and provisions a fresh one instead of failing', async () => {
+    const f = fixture(false, true, [], true);
+    expect(await pollPersonalWaPairing(f.admin, 'owner', 'owner', '0546811841')).toEqual({ connected: false, kind: 'provisioning', value: '' });
+    expect(f.updates.some(row => row['table'] === 'workspace_whatsapp_settings' && row['green_api_instance_id'] === null)).toBe(true);
+    expect(f.request.mock.calls.filter(([url]) => String(url).includes('/partner/createInstance/'))).toHaveLength(1);
   });
 });
 
