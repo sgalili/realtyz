@@ -1,0 +1,3 @@
+ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS rita_mode text CHECK (rita_mode IN ('off','autopilot','semi'));
+ALTER TABLE public.platform_settings ADD COLUMN IF NOT EXISTS rita_mode text CHECK (rita_mode IN ('off','autopilot','semi'));
+CREATE INDEX IF NOT EXISTS approval_queue_pending_lead_idx ON public.approval_queue (user_id, target_lead_id) WHERE status = 'pending' AND content_type = 'chat_reply';

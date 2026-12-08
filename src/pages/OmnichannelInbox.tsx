@@ -7,6 +7,10 @@ import { SmsIcon } from '@/components/icons/SmsIcon';
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
 import { SwipeChatCard } from '@/components/inbox/SwipeChatCard';
 import { activeChatAutopilot } from '@/lib/chatAutopilot';
+import { resolveRitaMode, workspaceRitaMode, leadModePatch, type RitaMode } from '@/lib/ritaMode';
+import { RitaModeSelector } from '@/components/RitaModeSelector';
+import { useRitaDrafts, markRitaDraftSent } from '@/hooks/useRitaDrafts';
+import { InboxVoiceRecorder } from '@/components/inbox/InboxVoiceRecorder';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
 import { useChatReceipts } from '@/hooks/useChatReceipts';
 import { providerDeliveryStatus, unreadIncoming } from '@/lib/chatReceipts';
@@ -91,6 +95,7 @@ import { sanitizeChatText } from '@/lib/chatTextSanitizer';
 
 const ACCEPTED_ATTACHMENT_TYPES = [
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'audio/webm', 'audio/ogg', 'audio/mpeg', 'audio/mp4',
   'application/pdf', 'text/plain', 'text/csv',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -835,9 +840,9 @@ const OmnichannelInbox = () => {
     setAutopilotBusy(id);
     try {
       if (value && !aiAutopilot) await _updatePlatformSettings({ enable_ai_autopilot: true });
-      const { data, error } = await supabase.from('leads').update({ ai_autopilot: value }).eq('id', id).select('id,ai_autopilot').single();
+      const { data, error } = await supabase.from('leads').update({ ai_autopilot: value, rita_mode: value ? 'autopilot' : 'off' } as any).eq('id', id).select('id,ai_autopilot').single();
       if (error || data?.ai_autopilot !== value) throw error ?? new Error('העדכון לא נשמר');
-      queryClient.setQueriesData<any[]>({ queryKey: ['inbox-leads'] }, previous => Array.isArray(previous) ? previous.map(lead => lead.id === id ? { ...lead, ai_autopilot: value } : lead) : previous);
+      queryClient.setQueriesData<any[]>({ queryKey: ['inbox-leads'] }, previous => Array.isArray(previous) ? previous.map(lead => lead.id === id ? { ...lead, ai_autopilot: value, rita_mode: value ? 'autopilot' : 'off' } : lead) : previous);
       await queryClient.invalidateQueries({ queryKey: ['inbox-leads'] });
     } catch { toast.error('שמירת מצב ריטה נכשלה'); }
     finally { setAutopilotBusy(null); }
@@ -849,6 +854,24 @@ const OmnichannelInbox = () => {
   // bi-directional with the global switch: turning it ON also turns the global
   // one on, so the broker never flips a dead toggle.
   const chatAutopilotOn = aiAutopilot && leadAutopilot;
+  const chatRitaMode: RitaMode = resolveRitaMode((selectedVoter as any)?.rita_mode, (selectedVoter as any)?.ai_autopilot, workspaceRitaMode(_platformSettings as any));
+  const setChatRitaMode = async (mode: RitaMode) => {
+    const id = selectedVoterId;
+    if (!id || id.startsWith('phone:') || autopilotBusy) return;
+    setAutopilotBusy(id);
+    try {
+      if (mode === 'autopilot' && !aiAutopilot) await _updatePlatformSettings({ enable_ai_autopilot: true });
+      const patch = leadModePatch(mode);
+      const { data, error } = await supabase.from('leads').update(patch as any).eq('id', id).select('id,rita_mode').single();
+      if (error || (data as any)?.rita_mode !== mode) throw error ?? new Error('העדכון לא נשמר');
+      queryClient.setQueriesData<any[]>({ queryKey: ['inbox-leads'] }, previous => Array.isArray(previous) ? previous.map(lead => lead.id === id ? { ...lead, ...patch } : lead) : previous);
+      if (mode !== 'off') setManualTakeoverWarning(false);
+    } catch { toast.error('שמירת מצב ריטה נכשלה'); }
+    finally { setAutopilotBusy(null); }
+  };
+  const { drafts: ritaDrafts } = useRitaDrafts();
+  const chatDraft = selectedVoterId ? ritaDrafts.find(d => d.target_lead_id === selectedVoterId) : undefined;
+  const [usingDraftId, setUsingDraftId] = useState<string | null>(null);
   const setChatAutopilot = async (value: boolean) => {
     if (value && !aiAutopilot) {
       try { await _updatePlatformSettings({ enable_ai_autopilot: true }); } catch { /* surfaced below */ }
@@ -866,6 +889,7 @@ const OmnichannelInbox = () => {
       <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><UserRound className="h-5 w-5" />פרטי ליד ועריכה</Button>
       <Button variant="ghost" disabled={!realId} onClick={() => { setSelectedVoterId(id); setManualTakeoverWarning(true); if (realId) void updateCardAutopilot(realId, false); }}><UserRoundCheck className="h-5 w-5" />העברה לנציג</Button>
       <Button variant="ghost" disabled={!realId || !!autopilotBusy} onClick={() => { if (realId) void updateCardAutopilot(realId, !enabled); }}><Power className="h-5 w-5" />{enabled ? 'כיבוי ריטה לשיחה זו' : 'הפעלת ריטה לשיחה זו'}</Button>
+      {realId && <Button variant="ghost" disabled={!!autopilotBusy} onClick={() => { void (async () => { setAutopilotBusy(realId); try { const { error } = await supabase.from('leads').update(leadModePatch('semi') as any).eq('id', realId); if (error) throw error; await queryClient.invalidateQueries({ queryKey: ['inbox-leads'] }); toast.success('חצי אוטומט הופעל: ריטה תכין תשובות לאישורך'); } catch { toast.error('שמירת מצב ריטה נכשלה'); } finally { setAutopilotBusy(null); } })(); }}><Bot className="h-5 w-5" />חצי אוטומט לשיחה זו</Button>}
       <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><Flag className="h-5 w-5" />מעקב ותזכורות</Button>
       <Button variant="ghost" className="text-destructive" onClick={() => setDeleteTargetId(id)}><Trash2 className="h-4 w-4" />מחיקת שיחה</Button>
     </>;
@@ -1073,6 +1097,7 @@ const OmnichannelInbox = () => {
 
     },
     onSuccess: async (data) => {
+      if (usingDraftId) { void markRitaDraftSent(usingDraftId, 'posted').then(() => queryClient.invalidateQueries({ queryKey: ['rita-drafts'] })); setUsingDraftId(null); }
       setNewMessage('');
       setOriginalAiDraft('');
       setAttachment(null);
@@ -1305,7 +1330,7 @@ const OmnichannelInbox = () => {
           <div className="shrink-0 border-b">
             <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1" data-chat-list-toolbar dir="rtl">
               <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={searchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={searchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => setSearchOpen(v => !v)}>{searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}</Button>
-              <Tabs dir="rtl" value={activeTab} onValueChange={value => { setActiveTab(value === 'handling' ? 'handling' : 'all'); setSelectedVoterId(null); }} className="min-w-0 flex-1"><TabsList className="grid w-full min-w-0 grid-cols-2"><TabsTrigger value="all" className="px-1 text-sm">כל הצ'אטים</TabsTrigger><TabsTrigger value="handling" className="gap-1 px-1 text-sm"><RitaAvatar className="h-5 w-5 shrink-0 border-0 ring-0" />ריטה ({handlingCount})</TabsTrigger></TabsList></Tabs>
+              <Tabs dir="rtl" value={activeTab} onValueChange={value => { setActiveTab(value === 'handling' ? 'handling' : 'all'); setSelectedVoterId(null); }} className="min-w-0 flex-1"><TabsList className="grid w-full min-w-0 grid-cols-2"><TabsTrigger value="all" className="px-1 text-sm">כל הצ'אטים</TabsTrigger><TabsTrigger value="handling" className="gap-1 px-1 text-sm"><RitaAvatar className="h-5 w-5 shrink-0 border-0 ring-0" />ריטה ({handlingCount})</TabsTrigger></TabsList></Tabs>{ritaDrafts.length > 0 && <button type="button" onClick={() => { const first = ritaDrafts[0]?.target_lead_id; if (first) setSelectedVoterId(first); }} className="shrink-0 rounded-full bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground" aria-label={`${ritaDrafts.length} תשובות של ריטה ממתינות לאישור`} title="תשובות של ריטה ממתינות לאישור">{ritaDrafts.length} לאישור</button>}
               <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="מועדפי שיחות" title="מועדפים" onClick={() => setFavoritesOpen(true)}><Star className="h-5 w-5" /></Button>
 
             </div>
@@ -1620,30 +1645,24 @@ const OmnichannelInbox = () => {
                 {/* Autopilot pill — the switch sits on the right (RTL start) and
                     carries the robot icon inside its knob. */}
                 <div className="mb-2 flex items-center gap-2 text-muted-foreground">
-                  <Switch
-                    checked={chatAutopilotOn}
-                    disabled={!selectedVoterId}
-                    title="טייס AI לשיחה זו"
-                    aria-label="טייס AI לשיחה זו"
-                    className="group shrink-0"
-                    onCheckedChange={(v) => {
-                      setChatAutopilot(v);
-                      if (v) setManualTakeoverWarning(false);
-                    }}
-                  >
-                    <RitaAvatar
-                      className="pointer-events-none absolute left-[2px] top-1/2 z-20 h-5 w-5 -translate-y-1/2 border-0 bg-background p-px ring-0 transition-transform group-data-[state=checked]:translate-x-5"
-                      imageClassName="rounded-full"
-                    />
-                  </Switch>
-                  <span className="text-xs font-medium">
-                    {manualTakeoverWarning
-                      ? 'מצב ידני - הטייס האוטומטי מושהה לשיחה זו'
-                      : chatAutopilotOn
+                  <RitaModeSelector size="sm" value={chatRitaMode} disabled={!selectedVoterId || selectedVoterId.startsWith('phone:') || !!autopilotBusy} label="מצב ריטה לשיחה זו" onChange={mode => void setChatRitaMode(mode)} />
+                  <span className="min-w-0 truncate text-xs font-medium">
+                    {manualTakeoverWarning && chatRitaMode === 'off'
+                      ? 'מצב ידני - ריטה מושהית לשיחה זו'
+                      : chatRitaMode === 'autopilot' && chatAutopilotOn
                         ? 'ריטה עונה באופן אוטומטי'
-                        : 'טייס אוטומטי כבוי לשיחה זו - המענה ידני'}
+                        : chatRitaMode === 'semi' ? 'ריטה מכינה תשובה לאישורך' : 'ריטה כבויה - המענה ידני'}
                   </span>
                 </div>
+                {chatDraft && usingDraftId !== chatDraft.id && <div className="mb-2 rounded-lg border border-primary/30 bg-primary/5 p-2 text-sm" role="status">
+                  <div className="mb-1 font-semibold text-primary">ריטה הכינה תשובה שממתינה לאישורך</div>
+                  <p className="line-clamp-3 whitespace-pre-wrap text-foreground/80">{chatDraft.edited_content || chatDraft.proposed_content}</p>
+                  <div className="mt-2 flex justify-between gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => void markRitaDraftSent(chatDraft.id, 'rejected').then(() => queryClient.invalidateQueries({ queryKey: ['rita-drafts'] }))}>דחייה</Button>
+                    <Button size="sm" onClick={() => { const text = chatDraft.edited_content || chatDraft.proposed_content; setNewMessage(text); setOriginalAiDraft(text); setUsingDraftId(chatDraft.id); }}>עריכה ושליחה</Button>
+                  </div>
+                </div>}
+                {chatDraft && usingDraftId === chatDraft.id && <p className="mb-2 text-xs text-primary">התשובה של ריטה בתיבת הכתיבה. אפשר לערוך, לצרף קובץ או הקלטה, ולשלוח ידנית.</p>}
                 <div className="flex items-center gap-2">
 
                     <input
@@ -1662,6 +1681,7 @@ const OmnichannelInbox = () => {
                     >
                       <Paperclip className="h-5 w-5" />
                     </button>}
+                    {(sendChannel === 'whatsapp' || sendChannel === 'telegram') && <InboxVoiceRecorder onRecorded={handleAttachmentSelect} />}
                     <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-whatsapp-bubble-in ps-2 pe-3 shadow-xs">
                       <Select value={sendChannel} onValueChange={setSendChannel}>
                         <SelectTrigger

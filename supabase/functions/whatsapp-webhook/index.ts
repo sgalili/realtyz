@@ -823,7 +823,7 @@ async function handleLeadInboxInbound(
   // workspace scoping, constraint) NEVER halts the AI reply path.
   // The inbox is restored by always inserting the message row with the
   // sender_phone in metadata, even when lead resolution fails.
-  const LEAD_COLS = "id, full_name, ai_autopilot, phone_number, assigned_to, interest_tag, deal_type, preferences, gender, workspace_owner_id";
+  const LEAD_COLS = "id, full_name, ai_autopilot, rita_mode, phone_number, assigned_to, interest_tag, deal_type, preferences, gender, workspace_owner_id";
   let lead: any = null;
   if (opts?.leadId && !explicitProperty) {
     try {
@@ -925,7 +925,7 @@ async function handleLeadInboxInbound(
 
           is_demo: false,
         })
-        .select("id, full_name, ai_autopilot, phone_number, assigned_to, interest_tag, deal_type")
+        .select("id, full_name, ai_autopilot, rita_mode, phone_number, assigned_to, interest_tag, deal_type")
         .maybeSingle();
       if (createErr) console.warn("auto lead create soft-fail:", createErr.message);
       else {
@@ -1148,7 +1148,20 @@ async function handleLeadInboxInbound(
     agent_command: agentCommand,
   }));
 
-  if (!agentCommand && lead.ai_autopilot === false) {
+  // Rita mode: off / autopilot / semi. In semi Rita only drafts a reply into
+  // approval_queue for the broker; it is never sent without explicit approval.
+  const semiOwnerId = explicitProperty?.owner_id ?? (lead.workspace_owner_id ? String(lead.workspace_owner_id) : lead.assigned_to ? String(lead.assigned_to) : "");
+  let semiDraft = false;
+  if (!agentCommand && !recruitmentMode && !staffSender && (lead as any).rita_mode !== "off" && (lead as any).rita_mode !== "autopilot" && semiOwnerId) {
+    if ((lead as any).rita_mode === "semi") semiDraft = true;
+    else if (lead.ai_autopilot !== false) {
+      try {
+        const { data: ps } = await admin.from("platform_settings").select("rita_mode").eq("user_id", semiOwnerId).maybeSingle();
+        semiDraft = (ps as any)?.rita_mode === "semi";
+      } catch (_) { /* fall back to the legacy gates */ }
+    }
+  }
+  if (!agentCommand && !semiDraft && (lead.ai_autopilot === false || (lead as any).rita_mode === "off" || (lead as any).rita_mode === "semi")) {
     console.log("[autopilot] blocked: contact-level ai_autopilot is off", { lead_id: lead.id });
     return { ok: true, lead_id: lead.id, stored: true, auto_reply: "disabled" };
   }
@@ -1164,7 +1177,7 @@ async function handleLeadInboxInbound(
   // A direct reply to the broker outreach we sent ourselves must always be
   // answered by Rita, so it skips the workspace-wide autopilot switch. The
   // per-contact toggle above still applies.
-  if (!agentCommand && !recruitmentMode) {
+  if (!agentCommand && !recruitmentMode && !semiDraft) {
     try {
       const { data: globalAutopilot, error: gErr } = await admin.rpc("is_ai_autopilot_enabled", { _user_id: aiOwnerId });
       if (gErr) {
@@ -1518,6 +1531,20 @@ async function handleLeadInboxInbound(
     void saveRitaState(admin as any, lead.id, lead.preferences, promptInboundText, reply);
   }
 
+
+  if (semiDraft) {
+    // Semi-auto: replace any older pending draft for this chat with the fresh one.
+    await admin.from("approval_queue").update({ status: "rejected", rejected_at: new Date().toISOString(), rejection_reason: "superseded" })
+      .eq("user_id", aiOwnerId).eq("target_lead_id", lead.id).eq("content_type", "chat_reply").eq("status", "pending");
+    const { error: draftErr } = await admin.from("approval_queue").insert({
+      user_id: aiOwnerId, content_type: "chat_reply", platform: "whatsapp", target_lead_id: lead.id,
+      target_label: lead.full_name ?? null, title: `תשובה מוצעת ל${lead.full_name ?? "פנייה"}`,
+      proposed_content: reply, status: "pending", created_by_ai: true, requires_human_review: true, confidence_score: 80,
+      metadata: { inbound_excerpt: inboundText.slice(0, 500), rita_mode: "semi" },
+    });
+    if (draftErr) console.error("[semi] draft insert failed", draftErr.message);
+    return { ok: true, lead_id: lead.id, stored: true, auto_reply: draftErr ? "semi_draft_failed" : "semi_draft_ready" };
+  }
 
   let sendOk = false;
   let sentMessageId: string | null = null;

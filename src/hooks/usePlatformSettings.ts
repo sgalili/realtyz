@@ -10,6 +10,8 @@ export interface PlatformSettings {
   enable_client_portal: boolean;
   enable_broker_referrals: boolean;
   enable_ai_autopilot: boolean;
+  /** Workspace Rita mode; null on legacy rows (then enable_ai_autopilot decides). */
+  rita_mode?: 'off' | 'autopilot' | 'semi' | null;
   enable_voice_calls: boolean;
   enable_featured_listings: boolean;
   enable_pending_extraction: boolean;

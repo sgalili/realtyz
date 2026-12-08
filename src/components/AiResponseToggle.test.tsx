@@ -44,7 +44,7 @@ describe('Rita automation settings', () => {
     expect(guide).toHaveAttribute('data-fullscreen');
     fireEvent.click(screen.getByRole('button', { name: 'הבנתי, חזרה להגדרות' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'איך שאלות סינון עוזרות לריטה?' })).not.toBeInTheDocument());
-    expect(screen.getByRole('switch', { name: 'בטיפול ריטה' })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'מצב ריטה בכל הפניות' })).toBeVisible();
   });
 
   it('keeps handling and automatic-call setting updates independent', async () => {
@@ -52,7 +52,7 @@ describe('Rita automation settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'הגדרות ריטה' }));
     fireEvent.click(await screen.findByRole('switch', { name: 'שיחות אוטומטיות עם ריטה' }));
     expect(mocks.update).toHaveBeenCalledWith({ enable_voice_calls: false });
-    fireEvent.click(screen.getByRole('switch', { name: 'בטיפול ריטה' }));
-    expect(mocks.update).toHaveBeenCalledWith({ enable_ai_autopilot: false });
+    fireEvent.click(screen.getByRole('radio', { name: 'חצי אוטומט' }));
+    expect(mocks.update).toHaveBeenCalledWith({ rita_mode: 'semi', enable_ai_autopilot: false });
   });
 });

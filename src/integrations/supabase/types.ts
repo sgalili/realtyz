@@ -8037,6 +8037,7 @@ export type Database = {
           profile_picture_url: string | null
           received_at: string | null
           received_at_has_time: boolean
+          rita_mode: string | null
           sentiment: string | null
           status: string | null
           telegram_username: string | null
@@ -8101,6 +8102,7 @@ export type Database = {
           profile_picture_url?: string | null
           received_at?: string | null
           received_at_has_time?: boolean
+          rita_mode?: string | null
           sentiment?: string | null
           status?: string | null
           telegram_username?: string | null
@@ -8163,6 +8165,7 @@ export type Database = {
           profile_picture_url?: string | null
           received_at?: string | null
           received_at_has_time?: boolean
+          rita_mode?: string | null
           sentiment?: string | null
           status?: string | null
           telegram_username?: string | null
@@ -10229,6 +10232,7 @@ export type Database = {
           enable_voice_calls: boolean
           extra: NonNullable<Json>
           id: string
+          rita_mode: string | null
           updated_at: string
           user_id: string
         }
@@ -10248,6 +10252,7 @@ export type Database = {
           enable_voice_calls?: boolean
           extra?: NonNullable<Json>
           id?: string
+          rita_mode?: string | null
           updated_at?: string
           user_id: string
         }
@@ -10266,6 +10271,7 @@ export type Database = {
           enable_voice_calls?: boolean
           extra?: NonNullable<Json>
           id?: string
+          rita_mode?: string | null
           updated_at?: string
           user_id?: string
         }

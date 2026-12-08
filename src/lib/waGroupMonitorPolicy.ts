@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export const WA_MONITOR_MODES = { manual: 'מענה ידני', autopilot: 'טייס אוטומטי', copilot: 'טיוטה לאישור' } as const;
+export const WA_MONITOR_MODES = { manual: 'כבוי', autopilot: 'טייס אוטומטי', copilot: 'חצי אוטומט' } as const;
 export type WaMonitorMode = keyof typeof WA_MONITOR_MODES;
 export const waRuleInput = z.object({
   name: z.string().trim().min(1).max(120),

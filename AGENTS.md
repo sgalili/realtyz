@@ -62,3 +62,4 @@
 - Edge fns gate callers via _shared/authz.ts (service/cron secret/user+scope, Meta sigs). Why: apikey isn't trust.
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app guards/providers, client-rendered pages, /demo router rewrite, router-compat links. Why: same guards, demo isolation.
+- Rita modes off/autopilot/semi come from src/lib/ritaMode.ts (leads.rita_mode, platform_settings.rita_mode; null falls back to legacy ai_autopilot flags) and RitaModeSelector. Semi saves pending approval_queue content_type='chat_reply' drafts and never sends; the broker edits/sends manually from the inbox. Why: one model, no unapproved sends.

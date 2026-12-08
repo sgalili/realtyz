@@ -1,3 +1,5 @@
+import { RitaModeSelector } from '@/components/RitaModeSelector';
+import { RITA_MODE_HINT, workspaceRitaMode, workspaceModePatch } from '@/lib/ritaMode';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleHelp, Loader2, MessagesSquare, Phone, Plus, Trash2 } from 'lucide-react';
@@ -171,9 +173,9 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
         </DialogHeader>
         <div className="min-h-0 space-y-4 overflow-y-auto px-4 pb-4 pe-5 pt-14 sm:px-6 sm:pb-6 sm:pe-7">
           <label className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
-            <span className="flex items-center gap-3"><MessagesSquare className="h-5 w-5 shrink-0 text-success" /><span><span className="block font-semibold">בטיפול ריטה</span><span className="block text-sm text-muted-foreground">מענה אוטומטי לכל הפניות הנכנסות</span></span></span>
-            <Switch checked={active} disabled={isUpdating} aria-label="בטיפול ריטה" onCheckedChange={checked => void changeSetting({ enable_ai_autopilot: checked })} />
-          </label>
+            <span className="flex items-center gap-3"><MessagesSquare className="h-5 w-5 shrink-0 text-success" /><span><span className="block font-semibold">בטיפול ריטה</span><span className="block text-sm text-muted-foreground">{RITA_MODE_HINT[workspaceRitaMode(settings)]}</span></span></span>
+            </label>
+          <RitaModeSelector className="-mt-2 w-full [&>button]:flex-1" value={workspaceRitaMode(settings)} disabled={isUpdating} label="מצב ריטה בכל הפניות" onChange={mode => void changeSetting(workspaceModePatch(mode))} />
           <label className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
             <span className="flex items-center gap-3"><Phone className="h-5 w-5 shrink-0 text-primary" /><span><span className="block font-semibold">שיחות אוטומטיות עם ריטה</span><span className="block text-sm text-muted-foreground">מענה קולי אוטומטי כשאינך זמין</span></span></span>
             <Switch checked={callsActive} disabled={isUpdating} aria-label="שיחות אוטומטיות עם ריטה" className="data-[state=checked]:!bg-destructive" onCheckedChange={checked => void changeSetting({ enable_voice_calls: checked })} />

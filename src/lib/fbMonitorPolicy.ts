@@ -1,6 +1,6 @@
 import { z } from 'zod';
 export const MONITOR_INTENTS = { any: 'כל הכוונות', buy: 'מחפש לקנות', rent: 'מחפש לשכור', sell_private: 'מוכר ללא תיווך', recommendation: 'מבקש המלצה' } as const;
-export const MONITOR_MODES = { manual: 'מענה ידני', autopilot: 'טייס אוטומטי', copilot: 'טייס משנה' } as const;
+export const MONITOR_MODES = { manual: 'כבוי', autopilot: 'טייס אוטומטי', copilot: 'חצי אוטומט' } as const;
 export const ruleInput = z.object({
   name: z.string().trim().min(1).max(100), keywords: z.array(z.string().trim().min(1).max(100)).min(1).max(50),
   exclude_keywords: z.array(z.string().trim().min(1).max(100)).max(50), cities: z.array(z.string()).max(50),
