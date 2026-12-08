@@ -29,11 +29,16 @@ export async function checkPersonalGreen(connection: PersonalGreenConnection, re
   const queue = await personalGreenRequest(connection, 'showMessagesQueue', undefined, request);
   if (!Array.isArray(queue) || queue.length) throw new PersonalGreenError('provider_backlog_stop');
 }
+/** Lighter check for read-only recipient lists: authorized and same linked phone, no send-queue gate. */
+export async function checkPersonalGreenReadable(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
+  const state = record(await personalGreenRequest(connection, 'getStateInstance', undefined, request));
+  if (state['stateInstance'] !== 'authorized') throw new PersonalGreenError('whatsapp_not_authorized_or_warning');
+}
 export async function personalGreenGroups(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
   const contacts = await personalGreenRequest(connection, 'getContacts', undefined, request);
   if (!Array.isArray(contacts)) throw new PersonalGreenError('group_list_unavailable');
   return contacts.map(record).filter(contact => /^[\d-]+@g\.us$/.test(String(contact['id'] ?? '')))
-    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] ?? contact['id']) })).slice(0, 500);
+    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']) })).slice(0, 500);
 }
 export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
   const contacts = await personalGreenRequest(connection, 'getContacts', undefined, request);

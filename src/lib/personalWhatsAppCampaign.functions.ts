@@ -14,8 +14,8 @@ export const getPersonalWaGroups = createServerFn({ method: 'POST' }).middleware
   await authorizePersonalWa(context.supabase, context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace);
-  const { checkPersonalGreen, personalGreenGroups } = await import('./personalWhatsAppProvider.server');
-  await checkPersonalGreen(connection);
+  const { checkPersonalGreenReadable, personalGreenGroups } = await import('./personalWhatsAppProvider.server');
+  await checkPersonalGreenReadable(connection);
   return personalGreenGroups(connection);
 });
 export const getPersonalWaContacts = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.parse(input)).handler(async ({ data, context }) => {
@@ -23,8 +23,8 @@ export const getPersonalWaContacts = createServerFn({ method: 'POST' }).middlewa
   await authorizePersonalWa(context.supabase, context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace);
-  const { checkPersonalGreen, personalGreenContacts } = await import('./personalWhatsAppProvider.server');
-  await checkPersonalGreen(connection);
+  const { checkPersonalGreenReadable, personalGreenContacts } = await import('./personalWhatsAppProvider.server');
+  await checkPersonalGreenReadable(connection);
   return personalGreenContacts(connection);
 });
 export const launchPersonalWaCampaign = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => personalWaCampaignInput.parse(input)).handler(async ({ data, context }) => {
