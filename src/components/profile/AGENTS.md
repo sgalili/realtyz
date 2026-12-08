@@ -1,1 +1,2 @@
 - Personal WA link progress lives server-only in personal_wa_link_progress; begin returns provisioning and polls fetch the code. Why: refresh resumes the step, no call times out.
+- Personal WA retry after a failed check re-runs begin (instance creation), never a bare poll; reset clears progress/proof and idles a never-connected instance without deleting it. Partner sync counts unique, non-expired instances apart from expired/scanner. Why: no stuck states or inflated counts.

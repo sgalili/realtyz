@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
-import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent } from '@/lib/personalWhatsAppSetup.functions';
+import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn } from '@/lib/personalWhatsAppSetup.functions';
 import { personalWaPollDelay, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -187,6 +187,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
   const begin = useServerFn(beginPersonalWaLink);
   const poll = useServerFn(pollPersonalWaLink);
   const recordOtp = useServerFn(recordPersonalWaOtpSent);
+  const resetLink = useServerFn(resetPersonalWaLinkFn);
+  const startRef = useRef<() => void>(() => {});
   const ts = (v: string | null | undefined) => (v ? Date.parse(v) : NaN);
   const [phone, setPhone] = useState(progress?.phone ?? digits(initialPhone?.startsWith('972') ? `0${initialPhone.slice(3)}` : initialPhone ?? ''));
   const [busy, setBusy] = useState(false);
@@ -279,7 +281,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
         if (!stopped && (!slow || failures >= 3)) {
           window.clearInterval(pollTimer);
           setResult({ kind: 'unavailable', value: '' });
-          setError({ text: friendlyError(e, 'בדיקת החיבור נכשלה'), retry: () => { setError(null); setResult({ kind: 'provisioning', value: '' }); } });
+          setError({ text: friendlyError(e, 'בדיקת החיבור נכשלה'), retry: () => startRef.current() });
         }
       } finally { polling = false; }
     }, personalWaPollDelay(resultKind ?? 'provisioning'));
@@ -296,13 +298,22 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
 
   const start = () => run('start', 'לא ניתן להתחיל את החיבור כרגע', async () => {
     if (!workspace) return;
+    setResult({ kind: 'unavailable', value: '' });
     const next = await withTimeout(begin({ data: { workspace, phone } }), 45000);
     if (next.kind === 'payment_required') { setResult({ kind: 'unavailable', value: '' }); onRequirePayment(); return; }
     if (next.kind === 'verify') { setVerified(false); setOtpSent(false); setResult(null); throw new Error('אימות המספר פג תוקף. שלחו קוד חדש'); }
-    if (next.kind === 'unavailable') throw new Error('החיבור אינו זמין כרגע. נסו שוב בעוד רגע');
+    if (next.kind === 'unavailable') { setResult({ kind: 'unavailable', value: '' }); throw new Error('פתיחת המופע ב-Green API נכשלה. נסו שוב בעוד רגע'); }
     setResult(next);
     await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) });
   }, () => void start());
+  startRef.current = () => void start();
+
+  const resetFlow = () => run('reset', 'איפוס התהליך נכשל', async () => {
+    if (!workspace) return;
+    await withTimeout(resetLink({ data: { workspace } }), 20000);
+    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setSentAt(null); setFormOpen(true);
+    await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) });
+  }, () => void resetFlow());
 
   const done = result?.kind === 'linked' && result.value === 'done';
   const step = done ? 4 : result && result.kind !== 'verify' && result.kind !== 'unavailable' && result.kind !== 'duplicate' ? 3 : verified ? 3 : otpSent ? 2 : 1;
@@ -335,7 +346,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
           </div>
         ) : done ? (
           <p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>
-        ) : verified && (!result || result.kind === 'unavailable') ? (
+        ) : verified && (!result || result.kind === 'unavailable') && !(error && provisioningReady) ? (
           <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
             {provisioningReady ? <>
               <p role="status" className="text-center font-semibold text-foreground">המספר אומת. עכשיו מקבלים קוד קישור</p>
@@ -372,6 +383,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}
+        {!done && (verified || otpSent || !!result) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}
     </div>
   );

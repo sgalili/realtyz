@@ -53,7 +53,7 @@ export async function testAvatar(phone: string) {
   return { status: r.status, reason: r.reason, url: r.url };
 }
 
-type PartnerInstance = { idInstance: number; apiTokenInstance?: string; deleted?: boolean; name?: string; timeCreated?: string };
+type PartnerInstance = { isExpired?: boolean; idInstance: number; apiTokenInstance?: string; deleted?: boolean; name?: string; timeCreated?: string };
 
 async function partnerToken() {
   const { data } = await (supabaseAdmin.from('platform_private_settings') as any).select('green_partner_token').eq('id', true).maybeSingle();
@@ -80,7 +80,7 @@ async function partnerInstances(token: string): Promise<PartnerInstance[]> {
 /** Synchronizes only instances already assigned to a workspace; never adopts an unknown instance. */
 export async function syncGreenPartnerInstances() {
   const token = await partnerToken();
-  if (!token) return { hasToken: false, synchronized: 0, cleared: 0, unassigned: 0, active: 0 };
+  if (!token) return { hasToken: false, synchronized: 0, cleared: 0, unassigned: 0, active: 0, total: 0, expired: 0, assigned: 0, scanner: 0 };
   const instances = await partnerInstances(token);
   const { data: settings, error } = await supabaseAdmin.from('workspace_whatsapp_settings').select('workspace_owner_id,green_api_instance_id,green_api_token').not('green_api_instance_id', 'is', null);
   if (error) throw new Error('טעינת החיבורים השמורים נכשלה');
@@ -102,8 +102,21 @@ export async function syncGreenPartnerInstances() {
       synchronized++;
     }
   }
+  // Report only what the provider really lists: one row per instance id, expired instances counted apart from live ones.
   const assignedIds = new Set((settings ?? []).map(row => String(row.green_api_instance_id)));
-  return { hasToken: true, synchronized, cleared, unassigned: instances.filter(row => !row.deleted && !assignedIds.has(String(row.idInstance))).length, active: instances.filter(row => !row.deleted).length };
+  const scannerId = String(process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '');
+  const unique = [...new Map(instances.filter(row => !row.deleted).map(row => [String(row.idInstance), row])).values()];
+  const live = unique.filter(row => row.isExpired !== true);
+  const isScanner = (row: PartnerInstance) => !!scannerId && String(row.idInstance) === scannerId;
+  return {
+    hasToken: true, synchronized, cleared,
+    total: unique.length,
+    active: live.length,
+    expired: unique.length - live.length,
+    assigned: unique.filter(row => assignedIds.has(String(row.idInstance))).length,
+    scanner: live.filter(isScanner).length,
+    unassigned: live.filter(row => !assignedIds.has(String(row.idInstance)) && !isScanner(row)).length,
+  };
 }
 
 /** Checks the Green API Partner token (saved setting, else env) with a read-only instance list call. Never returns the token. */

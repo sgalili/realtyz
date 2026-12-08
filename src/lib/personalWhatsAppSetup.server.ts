@@ -258,6 +258,19 @@ export async function checkPersonalWaLink(admin: Client, userId: string, workspa
   return { connected: true };
 }
 
+/**
+ * Start over for this account: drops saved step progress and the phone proof, and marks a stuck,
+ * never-connected instance as idle so the next start reuses it. Never deletes a connected instance.
+ */
+export async function resetPersonalWaLink(admin: Client, userId: string, workspace: string) {
+  await clearPersonalWaProgress(admin, userId, workspace);
+  const proof = await admin.from('personal_wa_phone_verifications').delete().eq('user_id', userId);
+  if (proof.error) throw new Error('איפוס התהליך נכשל');
+  const idle = await admin.from('workspace_whatsapp_settings').update({ qr_status: 'disconnected', last_checked_at: new Date().toISOString() }).eq('workspace_owner_id', workspace).neq('qr_status', 'connected');
+  if (idle.error) throw new Error('איפוס התהליך נכשל');
+  return { reset: true };
+}
+
 /** Explicit user disconnect: remove only this account's own partner instance and cancel its unsent jobs. */
 export async function disconnectPersonalWa(admin: Client, userId: string, workspace: string) {
   await clearPersonalWaProgress(admin, userId, workspace);

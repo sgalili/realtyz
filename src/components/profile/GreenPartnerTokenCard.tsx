@@ -43,7 +43,7 @@ export function GreenPartnerTokenCard() {
         <Button variant="outline" size="sm" disabled={sync.isFetching || !saved.data} onClick={() => void sync.refetch()}>{sync.isFetching ? 'מסנכרן…' : 'סנכרון מופעים'}</Button>
         {probe.data && <span className={`text-sm ${probe.data.ok ? 'text-success' : 'text-destructive'}`}>{probe.data.reason}{probe.data.instances != null ? ` · ${probe.data.instances} מופעים` : ''}</span>}
         {probe.isError && <span className="text-sm text-destructive">הבדיקה נכשלה</span>}
-        {sync.data && <span className="w-full text-sm text-muted-foreground">{sync.data.active} פעילים · {sync.data.synchronized} טוקנים עודכנו · {sync.data.cleared} מחוקים נוקו · {sync.data.unassigned} לא משויכים</span>}
+        {sync.data && <span className="w-full text-sm text-muted-foreground">{sync.data.total} בחשבון · {sync.data.active} בתוקף · {sync.data.expired} פג תוקף · {sync.data.assigned} משויכים · {sync.data.unassigned} בתוקף ולא משויכים{sync.data.scanner ? ' · מופע הסריקה לא נספר' : ''}{sync.data.synchronized ? ` · ${sync.data.synchronized} טוקנים עודכנו` : ''}{sync.data.cleared ? ` · ${sync.data.cleared} מחוקים נוקו` : ''}</span>}
         {sync.isError && <span className="text-sm text-destructive">סנכרון המופעים נכשל</span>}
       </div>
     </div>

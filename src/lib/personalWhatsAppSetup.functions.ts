@@ -49,6 +49,14 @@ export const recordPersonalWaOtpSent = createServerFn({ method: 'POST' }).middle
   return { ok: true };
 });
 
+export const resetPersonalWaLinkFn = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.parse(input)).handler(async ({ data, context }) => {
+  const { authorizeOwnPersonalWa } = await import('./personalWhatsAppCampaign.server');
+  authorizeOwnPersonalWa(context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { resetPersonalWaLink } = await import('./personalWhatsAppSetup.server');
+  return resetPersonalWaLink(supabaseAdmin, context.userId, data.workspace);
+});
+
 export const disconnectPersonalWa = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.parse(input)).handler(async ({ data, context }) => {
   const { authorizeOwnPersonalWa } = await import('./personalWhatsAppCampaign.server');
   authorizeOwnPersonalWa(context.userId, data.workspace);
