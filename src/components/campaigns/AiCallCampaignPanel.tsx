@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Phone, Loader2, Users } from 'lucide-react';
+import { Phone, Loader2, Users, Play, Pause, Check } from 'lucide-react';
+import * as SelectPrimitive from '@radix-ui/react-select';
+import { audibleAudio } from '@/lib/audiblePlayback';
+import { synthesize, SAMPLE_TEXT } from '@/lib/voiceSample';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
@@ -14,7 +17,7 @@ import { startRitaCall } from '@/lib/ritaVoice.functions';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
@@ -69,6 +72,38 @@ export function AiCallCampaignPanel() {
       setTestNote({ ok: false, text: 'שיחת הניסיון לא יצאה. אל תנסו שוב מיד; ייתכן שהשיחה כבר בדרך.' });
     } finally { setTesting(false); }
   }
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const sampleCache = useRef(new Map<string, string>());
+  const sampleRequest = useRef(0);
+  const [playingVoice, setPlayingVoice] = useState<string | null>(null);
+  const [loadingVoice, setLoadingVoice] = useState<string | null>(null);
+  const [sampleError, setSampleError] = useState('');
+  useEffect(() => () => { audioRef.current?.pause(); for (const url of sampleCache.current.values()) URL.revokeObjectURL(url); }, []);
+  async function playSample(voiceId: string) {
+    const request = ++sampleRequest.current;
+    audioRef.current?.pause();
+    setSampleError('');
+    if (playingVoice === voiceId) { setPlayingVoice(null); setLoadingVoice(null); return; }
+    setPlayingVoice(null); setLoadingVoice(voiceId);
+    try {
+      let url = sampleCache.current.get(voiceId);
+      if (!url) { url = URL.createObjectURL(await synthesize(SAMPLE_TEXT, voiceId, true)); sampleCache.current.set(voiceId, url); }
+      if (request !== sampleRequest.current) return;
+      const audio = audibleAudio(url);
+      audioRef.current = audio;
+      audio.onended = () => { if (audioRef.current === audio) setPlayingVoice(null); };
+      await audio.play();
+      if (request === sampleRequest.current) setPlayingVoice(voiceId);
+    } catch { if (request === sampleRequest.current) setSampleError('השמעת דוגמת הקול נכשלה. נסו שוב.'); }
+    finally { if (request === sampleRequest.current) setLoadingVoice(null); }
+  }
+  const voiceItem = (key: string, voiceId: string, label: string) => <SelectPrimitive.Item key={key} value={voiceId} className="relative flex w-full cursor-default select-none items-center rounded-sm py-2 pe-16 ps-8 text-base outline-hidden focus:bg-accent focus:text-accent-foreground">
+    <span className="absolute start-2 flex h-4 w-4 items-center justify-center"><SelectPrimitive.ItemIndicator><Check className="h-4 w-4" /></SelectPrimitive.ItemIndicator></span>
+    <SelectPrimitive.ItemText>{label}</SelectPrimitive.ItemText>
+    <button type="button" aria-label={playingVoice === voiceId ? `עצירת דוגמה: ${label}` : `השמעת דוגמה: ${label}`} className={`absolute end-2 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full ${playingVoice === voiceId ? 'bg-primary text-primary-foreground' : 'text-primary hover:bg-muted'}`} onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { event.preventDefault(); event.stopPropagation(); }} onKeyDown={event => event.stopPropagation()} onClick={event => { event.preventDefault(); event.stopPropagation(); void playSample(voiceId); }}>
+      {loadingVoice === voiceId ? <Loader2 className="h-4 w-4 animate-spin" /> : playingVoice === voiceId ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+    </button>
+  </SelectPrimitive.Item>;
   const recipientsChosen = targets.length > 0;
   const remaining = targets.filter(target => !submitted.current.has(target.leadId));
   const estimate = aiCallCampaignEstimate(prices, remaining.length, minutes);
@@ -109,10 +144,13 @@ export function AiCallCampaignPanel() {
         <Select dir="rtl" value={voice} onValueChange={setVoice}>
           <SelectTrigger id="ai-call-voice" className="h-12 w-full text-base font-bold"><SelectValue placeholder="בחירת קול AI או קול משובט" /></SelectTrigger>
           <SelectContent dir="rtl">
-            {IVR_DEFAULT_VOICES.map(item => <SelectItem key={item.voice_id} value={item.voice_id}>{item.label}</SelectItem>)}
-            {(voices.data ?? []).filter(item => !IVR_DEFAULT_VOICES.some(preset => preset.voice_id === item.voice_id)).map(item => <SelectItem key={item.id} value={item.voice_id}>{item.name} · קול משובט</SelectItem>)}
+            {IVR_DEFAULT_VOICES.map(item => voiceItem(item.voice_id, item.voice_id, item.label))}
+            {(voices.data ?? []).filter(item => !IVR_DEFAULT_VOICES.some(preset => preset.voice_id === item.voice_id)).map(item => voiceItem(item.id, item.voice_id, `${item.name} · קול משובט`))}
           </SelectContent>
         </Select>
+        {loadingVoice && <p role="status" className="text-sm text-muted-foreground">מכין דוגמת קול…</p>}
+        {playingVoice && !loadingVoice && <p role="status" className="text-sm text-primary">מתנגנת דוגמת קול</p>}
+        {sampleError && <p role="alert" className="text-sm text-destructive">{sampleError}</p>}
         {voices.isError && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון קולות משובטים. <Button variant="link" onClick={() => void voices.refetch()}>נסו שוב</Button></p>}
       </div>
       <div className="space-y-2">
