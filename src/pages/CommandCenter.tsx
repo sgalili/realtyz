@@ -19,6 +19,7 @@ import { useAppMode } from '@/hooks/useAppMode';
 import { activityAudience } from '@/lib/activityAudience';
 import PersonalTasks from '@/components/tasks/PersonalTasks';
 import { isClosedTaskStatus, taskFilterMatches, type TaskFilter } from '@/lib/crmImport';
+import { DEFAULT_TABS, RITA_TABS, sectionOf, taskTabCounts, type SectionTab } from '@/lib/commandCenterSections';
 
 import CallSummaryDialog from '@/components/tasks/CallSummaryDialog';
 import { invalidateLiveData } from '@/lib/liveSync';
@@ -75,8 +76,6 @@ const PRIORITY_BORDER: Record<CommandTask['priority'], string> = {
   low: 'border-border',
 };
 
-type SectionTab = 'tours' | 'tasks' | 'leads' | 'demos' | 'notes' | 'calls';
-
 const TAB_LABEL: Record<SectionTab, string> = {
   tours: 'סיורים',
   tasks: 'משימות',
@@ -89,30 +88,9 @@ const TAB_LABEL: Record<SectionTab, string> = {
 /** Tabs that never show a card count next to their label. */
 const TABS_WITHOUT_COUNT = new Set<SectionTab>([]);
 
-/** Standard workspaces: tasks (incl. reminders) first, then tours and calls. */
-const DEFAULT_TABS: SectionTab[] = ['tours', 'tasks', 'calls', 'leads', 'notes'];
-/**
- * Rita's marketing workspace: tasks first, demos next, property tours hidden
- * (her workspace never manages properties).
- */
-const RITA_TABS: SectionTab[] = ['tasks', 'demos', 'calls'];
-
-/**
- * Which section a card belongs to. Reminders (follow-ups) live inside the
- * unified "משימות" tab — there is no separate reminders section any more.
- */
 /** A call summary card lives in the activity log with action type "interaction". */
 function isCallSummary(task: CommandTask): boolean {
   return task.source === 'note' && task.actionType === 'interaction';
-}
-
-function sectionOf(task: CommandTask): SectionTab {
-  if (task.source === 'imported_task') return 'tasks';
-  if (task.source === 'imported_activity') return 'calls';
-  if (task.source === 'note') return task.actionType === 'interaction' ? 'calls' : 'notes';
-  if (task.source === 'meeting') return task.actionType === 'call' ? 'calls' : 'tasks';
-  if (task.actionType === 'call') return 'calls';
-  return 'tasks';
 }
 
 function dueLabel(dueAt: string | null) {
@@ -247,20 +225,10 @@ function ProfessionalCommandCenter() {
       return prev.has(key) ? new Set<string>() : new Set([key]);
     });
 
-  const counts = useMemo(() => {
-    const base: Record<SectionTab, number> = {
-      tours: toursCount, tasks: 0, leads: leadsCount, demos: demosCount, notes: 0, calls: 0,
-    };
-    for (const t of tasks) base[sectionOf(t)] += 1;
-    return base;
-  }, [tasks, leadsCount, demosCount, toursCount]);
-  // The sidebar's Tasks number is the sum of every visible tab on this page.
-  useEffect(() => {
-    if (!ownerId) return;
-    const total = visibleTabs.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
-    try { window.localStorage.setItem(`toraff:tasks-total:${ownerId}`, String(total)); } catch { /* ignore */ }
-    window.dispatchEvent(new CustomEvent('tasks-total:update', { detail: { ownerId, total } }));
-  }, [counts, visibleTabs, ownerId]);
+  const counts = useMemo(
+    () => taskTabCounts(tasks, { tours: toursCount, leads: leadsCount, demos: demosCount }),
+    [tasks, leadsCount, demosCount, toursCount],
+  );
 
   /** Opens the quick-action drawer on the right form for the active tab. */
   const addNew = (section: SectionTab) => {

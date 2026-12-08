@@ -627,6 +627,8 @@ export default function Properties() {
   const pendingHistoryQuery = useRef<string | null>(null);
   // The search row starts collapsed; the tools-row magnify button expands it smoothly.
   const [searchOpen, setSearchOpen] = useState<boolean>(() => !!q.trim());
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchExpanded = searchFocused || q.trim().length > 0;
   const searchInputRef = useRef<HTMLTextAreaElement | null>(null);
   const toggleSearchOpen = (open: boolean) => {
     setSearchOpen(open);
@@ -1015,7 +1017,7 @@ export default function Properties() {
           <div className={`relative z-50 min-w-0 origin-right transition-[opacity,transform] duration-300 ease-in-out motion-reduce:transition-none ${searchOpen ? 'opacity-100 scale-x-100' : 'pointer-events-none invisible opacity-0 scale-x-0'}`} aria-hidden={!searchOpen}>
         <div className="flex min-w-0 items-start gap-2" dir="rtl">
           <div className="relative min-w-0 flex-1 rounded-md border border-input bg-background">
-            <div className="flex min-h-10 w-full items-center gap-2 p-1.5">
+            <div className={`flex min-h-10 w-full items-center gap-2 transition-[padding] duration-200 ${searchExpanded ? 'p-3' : 'p-1.5'}`}>
             {yad2Status?.tone === 'busy' && <Button
               type="button"
               size="sm"
@@ -1053,9 +1055,9 @@ export default function Properties() {
                 ref={searchInputRef}
                 value={yad2Status?.tone === 'busy' ? '' : q}
                 readOnly={yad2Status?.tone === 'busy'}
-                onFocus={() => setSuggestionsOpen(true)}
+                onFocus={() => { setSearchFocused(true); setSuggestionsOpen(true); }}
                 onClick={() => setSuggestionsOpen(true)}
-                 onBlur={() => setSuggestionsOpen(false)}
+                 onBlur={() => { setSearchFocused(false); setSuggestionsOpen(false); }}
                   role="combobox" aria-autocomplete="list" aria-expanded={suggestionsOpen && (q.trim().length >= 2 ? suggestions.length > 0 : searchHistory.length > 0)} aria-controls={q.trim() ? 'inventory-suggestions' : 'search-history'} aria-activedescendant={suggestionIndex >= 0 ? `inventory-option-${suggestionIndex}` : undefined}
                  onChange={(e) => { const value = e.target.value; setSuggestionsOpen(true); setQ(value); if (/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)*yad2\.co\.il\/(?:realestate\/item\/\S+|s\/\S+|share\/\S+)$/i.test(value.trim())) void submitQuery(value); }}
                 onPaste={(e) => {
@@ -1075,7 +1077,7 @@ export default function Properties() {
                 }}
                 placeholder={yad2Status?.tone === 'busy' ? 'סורק פרטים…' : filterChips.length ? 'הוסף מילות חיפוש…' : brokersOnly && activeSources.includes('yad2') ? 'איתור נכסים ביד2' : 'חיפוש נכסים'}
                 aria-label="חיפוש נכסים"
-                className={`min-w-0 flex-1 bg-transparent text-right text-sm outline-hidden placeholder:text-muted-foreground ${brokersOnly && activeSources.includes('yad2') ? 'min-h-14 resize-y py-1' : 'h-7 resize-none'}`}
+                className={`min-w-0 flex-1 bg-transparent text-right text-sm outline-hidden transition-[height,padding] duration-200 placeholder:text-muted-foreground ${searchExpanded ? 'min-h-16 resize-y px-2 py-2' : brokersOnly && activeSources.includes('yad2') ? 'min-h-14 resize-y py-1' : 'h-7 resize-none'}`}
                 dir="rtl"
                />
               <Button

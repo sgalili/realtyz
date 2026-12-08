@@ -37,6 +37,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { BrandIcon } from '@/components/BrandIcon';
@@ -154,18 +155,17 @@ export function ScheduledToursCard({
   const { data: tours = [], isLoading } = useQuery({
     queryKey: ['scheduled-tours', ownerId],
     enabled: !!ownerId,
+    refetchInterval: 20_000,
     queryFn: async () => {
       const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-      const { data, error } = await supabase
+      return fetchAllPages<Tour>((from, to) => (supabase as any)
         .from('property_tours')
         .select('id, client_name, client_phone, client_email, scheduled_at, property_title, property_address, status, notes, whatsapp_sent_at, listing_id, metadata')
         .eq('owner_id', ownerId!)
         .gte('scheduled_at', since)
         .neq('status', 'cancelled')
         .order('scheduled_at', { ascending: true })
-        .limit(100);
-      if (error) throw error;
-      return (data ?? []) as Tour[];
+        .range(from, to));
     },
   });
 
@@ -234,7 +234,10 @@ export function ScheduledToursCard({
       const { error } = await supabase.from('property_tours').update({ status }).eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['scheduled-tours'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['scheduled-tours'] });
+      qc.invalidateQueries({ queryKey: ['scheduled-tours-count'] });
+    },
   });
 
   /** Marks the tour as confirmed ONLY as an explicit client acceptance. */
@@ -251,6 +254,7 @@ export function ScheduledToursCard({
     onSuccess: () => {
       toast.success('הסיור סומן כמאושר על ידי הלקוח');
       qc.invalidateQueries({ queryKey: ['scheduled-tours'] });
+      qc.invalidateQueries({ queryKey: ['scheduled-tours-count'] });
     },
     onError: () => toast.error('עדכון האישור נכשל'),
   });
@@ -285,6 +289,7 @@ export function ScheduledToursCard({
       toast.success(res?.notified ? 'הסיור בוטל והלקוח קיבל הודעה' : 'הסיור בוטל');
       setCancelTarget(null);
       qc.invalidateQueries({ queryKey: ['scheduled-tours'] });
+      qc.invalidateQueries({ queryKey: ['scheduled-tours-count'] });
     },
     onError: () => toast.error('ביטול הסיור נכשל'),
   });
@@ -544,11 +549,12 @@ export default ScheduledToursCard;
  * Live count of upcoming tours in the ACTIVE workspace only.
  * Used by the tabs bar to show "סיורים (n)".
  */
-export function useScheduledToursCount() {
+export function useScheduledToursCountQuery() {
   const ownerId = useActiveWorkspaceOwnerId();
-  const { data } = useQuery({
+  return useQuery({
     queryKey: ['scheduled-tours-count', ownerId],
     enabled: !!ownerId,
+    refetchInterval: 20_000,
     queryFn: async () => {
       const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
       const { count, error } = await supabase
@@ -561,5 +567,8 @@ export function useScheduledToursCount() {
       return count ?? 0;
     },
   });
-  return data ?? 0;
+}
+
+export function useScheduledToursCount() {
+  return useScheduledToursCountQuery().data ?? 0;
 }

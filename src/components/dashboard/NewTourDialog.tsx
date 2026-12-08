@@ -309,6 +309,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
 
       toast.success(tour ? 'הסיור עודכן' : 'הסיור נקבע');
       qc.invalidateQueries({ queryKey: ['scheduled-tours'] });
+      qc.invalidateQueries({ queryKey: ['scheduled-tours-count'] });
       qc.invalidateQueries({ queryKey: ['command-center-tasks'] });
       reset();
       onOpenChange(false);

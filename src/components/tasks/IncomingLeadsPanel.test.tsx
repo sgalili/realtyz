@@ -13,6 +13,7 @@ const db = vi.hoisted(() => {
   const chain: any = {};
   for (const method of ['select', 'eq', 'gte', 'order', 'or']) chain[method] = vi.fn(() => chain);
   chain.limit = vi.fn(async () => ({ data: [], error: null }));
+  chain.range = vi.fn(async () => ({ data: [], error: null }));
   return { from: vi.fn(() => chain), chain };
 });
 vi.mock('@/integrations/supabase/client', () => ({ supabase: db }));

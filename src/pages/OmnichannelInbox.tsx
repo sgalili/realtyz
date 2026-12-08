@@ -75,6 +75,7 @@ import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { compareConversationActivity } from '@/lib/inboxActivity';
 import type { WaAvatarDiagnostic } from '@/lib/waAvatarDiagnostics';
 import { groupByIdentity, normalizePhoneKey } from '@/lib/threadIdentity';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 import { learnFromEdit } from '@/lib/learnFromEdit';
 import VoterAvatar from '@/components/VoterAvatar';
 import { RitaAvatar } from '@/components/RitaAvatar';
@@ -364,23 +365,20 @@ const OmnichannelInbox = () => {
   const { data: dbVoters } = useQuery({
     queryKey: ['inbox-leads', workspaceScope],
     enabled: !isDemoMode && !!workspaceScope,
-    staleTime: 30000,
-    refetchInterval: 60000,
-    queryFn: async () => {
-      const { data } = await supabase.from('leads').select('*').eq('workspace_owner_id', workspaceScope!).order('last_interaction_at', { ascending: false });
-      return data ?? [];
-    },
+    staleTime: 0,
+    refetchInterval: 20000,
+    queryFn: async () => fetchAllPages<any>((from, to) => supabase.from('leads').select('*').eq('workspace_owner_id', workspaceScope!).order('last_interaction_at', { ascending: false }).range(from, to)),
   });
 
   const { data: dbLastMessages } = useQuery({
     queryKey: ['last-messages', workspaceScope],
     enabled: !isDemoMode && !!workspaceScope,
-    staleTime: 15000,
-    refetchInterval: 30000,
+    staleTime: 0,
+    refetchInterval: 20000,
     queryFn: async () => {
-      const { data } = await supabase.from('messages').select('*').order('created_at', { ascending: false });
-      const map = new Map<string, NonNullable<typeof data>[number]>();
-      data?.forEach((msg) => {
+      const data = await fetchAllPages<any>((from, to) => supabase.from('messages').select('*').order('created_at', { ascending: false }).range(from, to));
+      const map = new Map<string, any>();
+      data.forEach((msg) => {
         if (msg.lead_id && !map.has(msg.lead_id)) map.set(msg.lead_id, msg);
       });
       return map;
@@ -393,10 +391,10 @@ const OmnichannelInbox = () => {
   const { data: leadChannels } = useQuery({
     queryKey: ['lead-channels', workspaceScope],
     enabled: !isDemoMode && !!workspaceScope,
-    staleTime: 30000,
-    refetchInterval: 60000,
+    staleTime: 0,
+    refetchInterval: 20000,
     queryFn: async () => {
-      const { data } = await supabase.from('messages').select('lead_id, channel, platform');
+      const data = await fetchAllPages<any>((from, to) => supabase.from('messages').select('lead_id, channel, platform').order('created_at', { ascending: false }).range(from, to));
       const map = new Map<string, Set<string>>();
       const counts = new Map<string, Map<string, number>>();
       (data ?? []).forEach((m: any) => {
@@ -416,19 +414,15 @@ const OmnichannelInbox = () => {
   const { data: workspaceCrmImportRows } = useQuery({
     queryKey: ['crm-import-timeline', workspaceScope],
     enabled: !isDemoMode && !!workspaceScope,
-    staleTime: 15000,
-    refetchInterval: 30000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('interaction_activity_log')
-        .select('id, action_type, platform, content, metadata, created_at')
-        .eq('workspace_owner_id', workspaceScope!)
-        .in('action_type', [CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK])
-        .order('created_at', { ascending: true })
-        .limit(1000);
-      if (error) throw error;
-      return (data ?? []) as CrmImportRow[];
-    },
+    staleTime: 0,
+    refetchInterval: 20000,
+    queryFn: async () => fetchAllPages<CrmImportRow>((from, to) => supabase
+      .from('interaction_activity_log')
+      .select('id, action_type, platform, content, metadata, created_at')
+      .eq('workspace_owner_id', workspaceScope!)
+      .in('action_type', [CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK])
+      .order('created_at', { ascending: true })
+      .range(from, to)),
   });
   // Workspace previews are capped. Load the selected lead independently, and
   // fetch the exact target independently of that history's ordering/cap.
@@ -518,15 +512,15 @@ const OmnichannelInbox = () => {
   const { data: orphanThreads } = useQuery({
     queryKey: ['orphan-phone-threads', workspaceScope],
     enabled: !isDemoMode && !!workspaceScope,
-    staleTime: 15000,
-    refetchInterval: 30000,
+    staleTime: 0,
+    refetchInterval: 20000,
     queryFn: async () => {
-      const { data } = await supabase
+      const data = await fetchAllPages<any>((from, to) => supabase
         .from('messages')
         .select('*')
         .is('lead_id', null)
         .order('created_at', { ascending: false })
-        .limit(200);
+        .range(from, to));
       const map = new Map<string, any>();
       (data ?? []).forEach((m: any) => {
         const phone = (m.metadata as any)?.sender_phone;

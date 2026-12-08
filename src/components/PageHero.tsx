@@ -42,6 +42,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
+import { useTasksTotal } from '@/hooks/useTasksTotal';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { RealtyzWave } from "@/components/RealtyzWave";
 import { PublicListingPublisher } from "@/components/public/PublicListingPublisher";
@@ -55,6 +56,7 @@ import { newCampaignSearch } from '@/lib/campaignEntry';
 import { readReturn, type ReturnState } from "@/lib/returnNav";
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
 import { clientPageKindFromPath, clientTypePresentation } from '@/lib/clientTypePresentation';
+import { activityAudience } from '@/lib/activityAudience';
 import VoterAvatar from '@/components/VoterAvatar';
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -332,7 +334,7 @@ export function PageHero() {
   const isPublicBoard = location.pathname === "/" || location.pathname.startsWith("/public-listings");
   const isMyAdsPage = location.pathname.startsWith("/my-ads");
   const myListingsPath = "/my-ads";
-  const { isAffiliate, isTeamMember, isPropertyOwner } = useUserRole();
+  const { roles, isAffiliate, isTeamMember, isPropertyOwner } = useUserRole();
   const { activeWorkspaceId, setActiveWorkspace } = useWorkspace();
   const { data: ownerAds = [] } = useQuery({
     queryKey: ['my-ads-stats', user?.id, activeWorkspaceId],
@@ -395,11 +397,16 @@ export function PageHero() {
   void isPropertyDetail;
   const displayTitle = isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
   const { data: sidebarCounts } = useSidebarCounts();
+  const tasksTotal = useTasksTotal();
   const categoryCountKey = location.pathname.startsWith('/clients/sellers') ? 'sellers'
     : location.pathname.startsWith('/clients/buyers') ? 'buyers'
       : location.pathname.startsWith('/clients/landlords') ? 'landlords'
         : location.pathname.startsWith('/clients/renters') ? 'renters' : null;
-  const categoryCount = categoryCountKey ? sidebarCounts?.[categoryCountKey] : undefined;
+  const categoryCount = categoryCountKey ? sidebarCounts?.[categoryCountKey]
+    : /^\/(command-center|tasks)/.test(location.pathname) ? (activityAudience(roles, isPartnerMode) === 'professional' ? tasksTotal : undefined)
+      : location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? sidebarCounts?.chats
+        : isPostsPage ? sidebarCounts?.campaigns
+          : location.pathname.startsWith('/signatures') ? sidebarCounts?.signatures : undefined;
   const displayTitleWithCount = typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
   const [inboxSearchOpen, setInboxSearchOpen] = React.useState(false);
   const inboxSection = searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads';
@@ -481,7 +488,7 @@ export function PageHero() {
               <ArrowLeft className="!h-5 !w-5 -scale-x-100" strokeWidth={2.5} />
             </Button>
           )}
-          {location.pathname.startsWith('/clients/') && <LeadsHeroSearchButton />}
+          {location.pathname.startsWith('/clients/') && !/^\/clients\/(sellers|landlords)\/?$/.test(location.pathname) && <LeadsHeroSearchButton />}
           {(location.pathname.startsWith("/lead-crm") || (/^\/clients\/(buyers|sellers|renters|landlords)\/?$/.test(location.pathname) && !searchParams.get("lead") && !clientCardOpen)) && <AiResponseToggle module="leads" />}
           {isPostsPage && <AiResponseToggle module="campaigns" />}
           {location.pathname.startsWith("/inbox") && !clientChatMode && <AiResponseToggle module="chats" />}
@@ -509,7 +516,7 @@ export function PageHero() {
           </div>
         ) : location.pathname.startsWith('/inbox') ? (
           <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
-            {clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : brokersOnly ? <h1 className="whitespace-nowrap text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">צ׳אטים</h1> : <div role="tablist" aria-label="צ׳אטים וקהילה" className="flex items-center gap-1">
+            {clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : brokersOnly ? <h1 className="whitespace-nowrap text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">{displayTitleWithCount}</h1> : <div role="tablist" aria-label="צ׳אטים וקהילה" className="flex items-center gap-1">
             {([['leads', 'צ׳אטים'], ['community', 'קהילה']] as const).map(([value, label]) => {
               const selected = value === (searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
               return <Button key={value} role="tab" aria-selected={selected} variant="ghost" className={cn('h-9 px-2 text-base font-bold text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground', selected && 'bg-primary-foreground/15')} onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); next.delete('lead'); next.delete('chat'); return next; }, { replace: true })}>{label}</Button>;

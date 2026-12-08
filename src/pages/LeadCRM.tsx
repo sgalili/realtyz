@@ -108,6 +108,7 @@ import { useAffiliateLicense } from '@/hooks/useAffiliateLicense';
 import { activeLeadSide, leadCategoryOrFilter, leadKindsForSide, parseLeadSide, resolveLeadKind, visibleLeadKinds, type LeadKind, type LeadSide } from '@/lib/leadCategoryFilters';
 import { leadCategoryRoute } from '@/lib/leadCategoryRoutes';
 import { clientTypePresentation, isClientPageKind, type ClientPageKind } from '@/lib/clientTypePresentation';
+import { applyRealLeadFilters, isBlankPlaceholderLead } from '@/lib/realLeads';
 
 /**
  * isOwnerLead — Sellers and Landlords are property OWNERS, not seekers.
@@ -583,6 +584,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   });
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchExpanded = searchFocused || search.trim().length > 0;
   const [interestFilter, setInterestFilter] = useState<string>('all');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -818,7 +821,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       if (!activeWorkspaceId) return { rows: [], total: 0, page: pageParam };
       // Only the first page needs the exact total; later pages skip the full count.
       let query = pageParam === 0 ? supabase.from('leads').select('*', { count: 'exact' }) : supabase.from('leads').select('*');
-      query = query.eq('workspace_owner_id', activeWorkspaceId);
+      query = applyRealLeadFilters(query.eq('workspace_owner_id', activeWorkspaceId));
 
       // Broad multi-field search: match any partial value across name, phone,
       // email, city, address, neighborhood, identity, social handles, tags.
@@ -898,18 +901,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       const nextPage = lastPage.page + 1;
       return nextPage * PAGE_SIZE < lastPage.total ? nextPage : undefined;
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
     gcTime: 10 * 60 * 1000,
-    refetchInterval: 60_000,    // 60s polling for non-critical updates
+    refetchOnMount: 'always',
+    refetchInterval: 20_000,
   });
 
-  // Blank/placeholder rows from the legacy "create empty lead" flow are never
-  // shown: no real phone number and the stock "לקוח חדש" name.
-  const isBlankPlaceholderLead = (v: any) =>
-    String(v?.phone_number ?? '').startsWith('new-') ||
-    (String(v?.full_name ?? '').trim() === 'לקוח חדש' &&
-      !String(v?.email ?? '').trim() &&
-      !String(v?.city ?? '').trim());
   const dbVoters = useMemo(
     () => (voterPages?.pages.flatMap(p => p.rows) ?? []).filter((v) => !isBlankPlaceholderLead(v)),
     [voterPages],
@@ -1010,7 +1007,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     queryKey: ['lead-filter-options', user?.id, activeWorkspaceId, lockedKind ?? 'all'],
     enabled: !isDemoMode && !!user && !!activeWorkspaceId,
     queryFn: async () => {
-      let optionsQuery = supabase.from('leads').select('city, interest_tag, status, sentiment, preferences');
+      let optionsQuery = applyRealLeadFilters(supabase.from('leads').select('city, interest_tag, status, sentiment, preferences').eq('workspace_owner_id', activeWorkspaceId ?? ''));
       if (lockedKind) optionsQuery = (optionsQuery as any).eq('lead_category', lockedKind);
       const { data } = await optionsQuery;
       const cities = [...new Set((data ?? []).map(v => v.city).filter(Boolean))];
@@ -1030,31 +1027,32 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     enabled: !isDemoMode && !!user && !!activeWorkspaceId && leadKindOptions.length > 0,
     queryFn: async () => {
       const entries = await Promise.all(leadKindOptions.map(async (o) => {
-        const { count } = await (supabase.from('leads') as any).select('id', { count: 'exact', head: true })
-          .eq('is_demo', false).eq('lead_category', o.v)
-          // Match the list, which hides blank "לקוח חדש" placeholder rows.
-          .not('phone_number', 'like', 'new-%')
-          .or('full_name.neq.לקוח חדש,email.neq.,city.neq.');
+        const { count, error } = await applyRealLeadFilters((supabase.from('leads') as any).select('id', { count: 'exact', head: true })
+          .eq('workspace_owner_id', activeWorkspaceId)
+          .eq('lead_category', o.v));
+        if (error) throw error;
         return [o.v, count ?? 0] as const;
       }));
       return Object.fromEntries(entries) as Partial<Record<LeadKind, number>>;
     },
-    staleTime: 60 * 1000,
-    refetchInterval: 60_000,
+    staleTime: 0,
+    refetchInterval: 20_000,
   });
   const { data: realTotalCount = 0 } = useQuery({
     queryKey: ['leads-total', user?.id, activeWorkspaceId, lockedKind ?? 'all'],
     enabled: !isDemoMode && !!user && !!activeWorkspaceId,
     queryFn: async () => {
-      let totalQuery = supabase
+      let totalQuery = applyRealLeadFilters(supabase
         .from('leads')
-        .select('id', { count: 'exact', head: true });
+        .select('id', { count: 'exact', head: true })
+        .eq('workspace_owner_id', activeWorkspaceId ?? ''));
       if (lockedKind) totalQuery = (totalQuery as any).eq('lead_category', lockedKind);
-      const { count } = await totalQuery;
+      const { count, error } = await totalQuery;
+      if (error) throw error;
       return count ?? 0;
     },
-    staleTime: 60 * 1000,
-    refetchInterval: 60_000,
+    staleTime: 0,
+    refetchInterval: 20_000,
   });
   const uniqueCities = isDemoMode
     ? [...new Set([...demoVoters.map((v) => v.city).filter(Boolean), ...(filterOptions?.cities ?? [])])]
@@ -1951,9 +1949,17 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               </div>
             )}
             {searchOpen && (
-              <div id="lead-search-drawer" className="relative min-w-0 flex-1 origin-top animate-fade-in rounded-lg border border-border/60 bg-background p-2 shadow-sm">
-                <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input autoFocus placeholder={typeCopy.searchPlaceholder} className="h-9 w-full pl-9 pr-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <div id="lead-search-drawer" className={`relative min-w-0 flex-1 origin-top animate-fade-in rounded-lg border border-border/60 bg-background shadow-sm transition-[padding] duration-200 ${searchExpanded ? 'p-3' : 'p-2'}`}>
+                <Search className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  autoFocus
+                  placeholder={typeCopy.searchPlaceholder}
+                  className={`w-full pl-10 pr-10 transition-[height,padding] duration-200 ${searchExpanded ? 'h-11 py-3' : 'h-9'}`}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                />
                 <button
                   type="button"
                   onClick={() => setFiltersOpen((open) => !open)}

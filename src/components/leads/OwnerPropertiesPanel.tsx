@@ -6,6 +6,7 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Input } from '@/components/ui/input';
 import { Link } from '@/lib/router-compat';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 
 type Deal = 'sale' | 'rent';
 type Row = { id: string; property_title: string | null; address: string | null; city: string | null; rooms: number | null; asking_price: number | null; source: string | null; status: string | null; image_url: string | null; media_photos: unknown; source_metadata: Record<string, unknown> | null; extracted_from_lead_id: string | null };
@@ -21,13 +22,14 @@ export function useOwnerProperties(deal: Deal) {
   return useQuery({
     queryKey: ['owner-properties', ws ?? 'none', deal],
     enabled: !!ws,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchInterval: 20_000,
     queryFn: async () => {
-      const { data, error } = await (supabase.from('listings') as any)
+      const rows = await fetchAllPages<Row>((from, to) => (supabase.from('listings') as any)
         .select('id,property_title,address,city,rooms,asking_price,source,status,image_url,media_photos,source_metadata,extracted_from_lead_id')
         .eq('workspace_owner_id', ws).eq('deal_type', deal).neq('status', 'discarded')
-        .order('created_at', { ascending: false }).limit(500);
-      if (error) throw error;
-      const rows = (data ?? []) as Row[];
+        .order('created_at', { ascending: false }).range(from, to));
       const ids = rows.map(r => r.id);
       const links: Array<{ listing_id: string; lead_id: string }> = [];
       for (let i = 0; i < ids.length; i += 200) {
@@ -52,6 +54,8 @@ export function OwnerPropertiesPanel({ deal, onOpenOwner, onOpenTimeline }: { de
   const { data = [], isLoading, isError } = useOwnerProperties(deal);
   const { data: counts } = useLeadTimelineCounts(data.flatMap(r => r.owner ? [r.owner.id] : []));
   const [q, setQ] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchExpanded = searchFocused || q.trim().length > 0;
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return data;
@@ -60,11 +64,19 @@ export function OwnerPropertiesPanel({ deal, onOpenOwner, onOpenTimeline }: { de
   const label = deal === 'sale' ? 'נכסים למכירה' : 'נכסים להשכרה';
   return (
     <section dir="rtl" aria-label={label} className="mb-3 rounded-lg border border-border/60 bg-card">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border/50 p-2 sm:flex">
-        <h2 className="truncate text-base font-semibold">{label} ({rows.length})</h2>
-        <div className="relative w-44 shrink-0 sm:ms-auto sm:w-64">
-          <Search className="pointer-events-none absolute end-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={e => setQ(e.target.value)} placeholder="חיפוש נכס או בעלים" aria-label={`חיפוש ${label}`} className="h-8 pe-8 text-sm" />
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/50 p-2">
+        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{label} ({rows.length})</h2>
+        <div className={`relative min-w-0 transition-[width,padding] duration-200 ${searchExpanded ? 'w-full' : 'w-44 shrink-0 sm:ms-auto sm:w-64'}`}>
+          <Search className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            placeholder="חיפוש נכס או בעלים"
+            aria-label={`חיפוש ${label}`}
+            className={`w-full pe-10 text-sm transition-[height,padding] duration-200 ${searchExpanded ? 'h-11 px-4 py-3' : 'h-8 px-3'}`}
+          />
         </div>
       </div>
       {isLoading ? <p className="p-4 text-sm text-muted-foreground">טוען נכסים…</p>

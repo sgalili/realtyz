@@ -20,6 +20,7 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { RITA_WORKSPACE_OWNER_ID } from '@/config/workspaceMode';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 
 type Mode = 'leads' | 'demos';
 
@@ -32,23 +33,27 @@ function slotLabel(iso: string | null) {
   return `${day} ${date} · ${time}`;
 }
 
-export function useIncomingLeadsCount() {
+export function useIncomingLeadsCountQuery() {
   const ownerId = useActiveWorkspaceOwnerId();
-  const { data: leads = 0 } = useQuery({
+  return useQuery({
     queryKey: ['tasks-incoming-leads-count', ownerId],
     enabled: !!ownerId,
-    refetchInterval: 60_000,
+    refetchInterval: 20_000,
     queryFn: async () => {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      const { count } = await supabase
+      const { count, error } = await supabase
         .from('leads')
         .select('id', { count: 'exact', head: true })
         .eq('workspace_owner_id', ownerId!)
         .gte('created_at', since);
+      if (error) throw error;
       return count ?? 0;
     },
   });
-  return leads;
+}
+
+export function useIncomingLeadsCount() {
+  return useIncomingLeadsCountQuery().data ?? 0;
 }
 
 /**
@@ -63,21 +68,25 @@ function demoOwnerFilter(ownerId: string) {
     : `workspace_owner_id.eq.${ownerId}`;
 }
 
-export function useScheduledDemosCount() {
+export function useScheduledDemosCountQuery() {
   const ownerId = useActiveWorkspaceOwnerId();
-  const { data = 0 } = useQuery({
+  return useQuery({
     queryKey: ['tasks-demos-count', ownerId],
     enabled: !!ownerId,
-    refetchInterval: 60_000,
+    refetchInterval: 20_000,
     queryFn: async () => {
-      const { count } = await supabase
+      const { count, error } = await supabase
         .from('demo_requests')
         .select('id', { count: 'exact', head: true })
         .or(demoOwnerFilter(ownerId!));
+      if (error) throw error;
       return count ?? 0;
     },
   });
-  return data;
+}
+
+export function useScheduledDemosCount() {
+  return useScheduledDemosCountQuery().data ?? 0;
 }
 
 export function IncomingLeadsPanel({ mode, view, month, onMonthChange, openDay, onOpenDay }: {
@@ -94,35 +103,30 @@ export function IncomingLeadsPanel({ mode, view, month, onMonthChange, openDay, 
   const { data: leads, isLoading: loadingLeads } = useQuery({
     queryKey: ['tasks-incoming-leads', ownerId],
     enabled: !!ownerId && mode === 'leads',
-    refetchInterval: 30_000,
+    refetchInterval: 20_000,
     queryFn: async () => {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      const { data } = await supabase
+      return fetchAllPages<any>((from, to) => supabase
         .from('leads')
         .select('id, full_name, phone_number, city, interest_tag, lead_stage, status, created_at, received_at, received_at_has_time, profile_picture_url')
         .eq('workspace_owner_id', ownerId!)
         .gte('created_at', since)
         .order('created_at', { ascending: false })
-        .limit(60);
-      return (data ?? []) as any[];
+        .range(from, to));
     },
   });
 
   const { data: demos, isLoading: loadingDemos } = useQuery({
     queryKey: ['tasks-scheduled-demos', ownerId],
     enabled: !!ownerId && mode === 'demos',
-    refetchInterval: 30_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('demo_requests')
-        .select('id, first_name, last_name, phone, notes, status, preferred_at, created_at, lead_id, google_event_id, google_event_link')
-        .or(demoOwnerFilter(ownerId!))
-        .order('preferred_at', { ascending: false, nullsFirst: false })
-        .order('created_at', { ascending: false })
-        .limit(60);
-      if (error) throw error;
-      return (data ?? []) as any[];
-    },
+    refetchInterval: 20_000,
+    queryFn: async () => fetchAllPages<any>((from, to) => supabase
+      .from('demo_requests')
+      .select('id, first_name, last_name, phone, notes, status, preferred_at, created_at, lead_id, google_event_id, google_event_link')
+      .or(demoOwnerFilter(ownerId!))
+      .order('preferred_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
+      .range(from, to)),
   });
 
   const loading = mode === 'leads' ? loadingLeads : loadingDemos;

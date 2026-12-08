@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 import { listingThumbOf } from '@/hooks/usePropertyNotes';
 import {
   CRM_IMPORT_ACTIVITY,
@@ -96,52 +97,50 @@ export function useCommandCenterTasks() {
     enabled: !!user && !!ownerId,
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchInterval: 15_000,
+    refetchInterval: 20_000,
     queryFn: async (): Promise<CommandTask[]> => {
-      const [itemsRes, meetingsRes, notesRes, importedTasksRes, importedActivitiesRes] = await Promise.all([
-        (supabase as any)
+      const [rawItems, meetingsRows, notes, importedTasks, importedCalls] = await Promise.all([
+        fetchAllPages<any>((from, to) => (supabase as any)
           .from('scheduled_items')
           .select('id, title, content, item_type, status, scheduled_for, metadata')
           .eq('workspace_owner_id', ownerId)
           .order('scheduled_for', { ascending: true })
-          .limit(300),
-        (supabase as any)
+          .range(from, to)),
+        fetchAllPages<any>((from, to) => (supabase as any)
           .from('meetings')
           .select('id, title, description, starts_at, status, lead_id, lead_name, lead_phone, metadata')
           .eq('workspace_owner_id', ownerId)
           .order('starts_at', { ascending: true })
-          .limit(100),
-        (supabase as any)
+          .range(from, to)),
+        fetchAllPages<any>((from, to) => (supabase as any)
           .from('interaction_activity_log')
           .select('id, action_type, platform, content, metadata, created_at')
           .eq('workspace_owner_id', ownerId)
           .in('action_type', ['note', 'interaction'])
           .order('created_at', { ascending: false })
-          .limit(60),
-        (supabase as any)
+          .range(from, to)),
+        fetchAllPages<any>((from, to) => (supabase as any)
           .from('interaction_activity_log')
           .select('id, action_type, platform, content, metadata, created_at')
           .eq('workspace_owner_id', ownerId)
           .eq('action_type', CRM_IMPORT_TASK)
           .order('created_at', { ascending: true })
-          .limit(500),
-        (supabase as any)
+          .range(from, to)),
+        fetchAllPages<any>((from, to) => (supabase as any)
           .from('interaction_activity_log')
           .select('id, action_type, platform, content, metadata, created_at')
           .eq('workspace_owner_id', ownerId)
           .eq('action_type', CRM_IMPORT_ACTIVITY)
           .eq('platform', 'phone')
           .order('created_at', { ascending: false })
-          .limit(200),
+          .range(from, to)),
       ]);
-
-      const rawItems: any[] = Array.isArray(itemsRes?.data) ? itemsRes.data : [];
       const POST_TYPES = new Set(['social_post', 'sms_campaign', 'whatsapp_blast', 'push']);
       const items = rawItems.filter(
         (r) => !POST_TYPES.has(String(r.item_type ?? '').toLowerCase()),
       );
-      const importedTasks = (Array.isArray(importedTasksRes?.data) ? importedTasksRes.data : []) as CrmImportRow[];
-      const importedCalls = (Array.isArray(importedActivitiesRes?.data) ? importedActivitiesRes.data : []) as CrmImportRow[];
+      const importedTaskRows = importedTasks as CrmImportRow[];
+      const importedCallRows = importedCalls as CrmImportRow[];
 
       const leadIds = new Set<string>();
       const listingIds = new Set<string>();
@@ -150,16 +149,13 @@ export function useCommandCenterTasks() {
         if (m.lead_id) leadIds.add(m.lead_id);
         if (m.listing_id) listingIds.add(m.listing_id);
       }
-      for (const row of [...importedTasks, ...importedCalls]) {
+      for (const row of [...importedTaskRows, ...importedCallRows]) {
         const leadId = crmLeadId(row);
         if (leadId) leadIds.add(leadId);
       }
-      const meetings: any[] = Array.isArray(meetingsRes?.data)
-        ? meetingsRes.data.filter((m: any) => String(m.status ?? '').toLowerCase() !== 'cancelled')
-        : [];
+      const meetings: any[] = meetingsRows.filter((m: any) => String(m.status ?? '').toLowerCase() !== 'cancelled');
       for (const m of meetings) if (m.lead_id) leadIds.add(m.lead_id);
 
-      const notes: any[] = Array.isArray(notesRes?.data) ? notesRes.data : [];
       for (const n of notes) {
         const nid = (n.metadata ?? {})?.lead_id;
         if (nid) leadIds.add(nid);
@@ -233,7 +229,7 @@ export function useCommandCenterTasks() {
         };
       });
 
-      for (const row of importedTasks) {
+      for (const row of importedTaskRows) {
         const leadId = crmLeadId(row);
         const lead = leadId ? leadMap.get(leadId) : null;
         const data = crmImportData(row);
@@ -263,7 +259,7 @@ export function useCommandCenterTasks() {
         });
       }
 
-      for (const row of importedCalls) {
+      for (const row of importedCallRows) {
         const leadId = crmLeadId(row);
         const lead = leadId ? leadMap.get(leadId) : null;
         const data = crmImportData(row);

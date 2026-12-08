@@ -128,6 +128,7 @@ import { startMetaPageConnect, FACEBOOK_PAGE_PROVIDER } from '@/lib/facebookPage
 import { onOAuthResult } from '@/lib/oauthPopupBridge';
 import { ImageDeleteConfirmation } from '@/components/properties/ImageDeleteConfirmation';
 import { publicUrl } from '@/lib/publicUrl';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 import { PageAvatarIcon } from '@/components/campaigns/PageAvatarIcon';
 import { CameraPlusIcon } from '@/components/campaigns/CameraPlusIcon';
 import { useRefreshFacebookHealth } from '@/hooks/useFacebookHealth';
@@ -5087,15 +5088,13 @@ const PublishedFeed = ({
     // STRICT tenant scope: the active workspace owner only. Scoping by member
     // user ids leaked posts from a broker's own workspace into every workspace
     // they are a member of.
-    const { data, error: feedReadError } = await supabase
+    const data = await fetchAllPages<any>((from, to) => supabase
       .from('campaign_logs')
       .select('id, user_id, campaign_name, channel, message_body, created_at, provider_message_id, provider_response, media_urls, is_archived, like_count, comment_count, share_count, view_count, metrics_updated_at, status, failure_reason, sent_at, group_ids, series_id')
       .eq('workspace_owner_id', ownerScope)
       .eq('is_archived', false)
       .order('created_at', { ascending: false })
-      .limit(1000);
-
-    if (feedReadError) throw new Error(feedReadError.message);
+      .range(from, to));
     const normalizeStoredRow = (r: any): CampaignRow => {
       const pr = r?.provider_response ?? {};
       // Priority: permanently mirrored copies → the durable column → whatever
@@ -5812,7 +5811,7 @@ const PublishedFeed = ({
     window.addEventListener('realtyz:campaign-changed', onCampaignChanged);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
-    const poll = setInterval(() => { if (document.visibilityState === 'visible') scheduleDbReload(); }, 30_000);
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') scheduleDbReload(); }, 20_000);
     return () => {
       removeChannelSafe(channel);
       if (reloadTimer) clearTimeout(reloadTimer);

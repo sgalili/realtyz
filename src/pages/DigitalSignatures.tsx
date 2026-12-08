@@ -21,6 +21,7 @@ import { isPendingSignatureStatus, signatureStatusHebrew } from '@/lib/signature
 import { useServerFn } from '@tanstack/react-start';
 import { deleteSentClosingDocuments } from '@/lib/sentItems.functions';
 import { canDeleteSentDocument } from '@/lib/sentItemsPolicy';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 type Lead = { id: string; full_name: string | null; phone_number: string };
@@ -87,14 +88,10 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
 
   const docsKey = ['signature-docs', user?.id, owner];
   const docs = useQuery({
-    queryKey: docsKey, enabled: !!user && !!owner, refetchInterval: 120_000, staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('closing_documents')
-        .select('id,title,status,template_key,lead_id,signer_name,sign_token,pdf_path,signed_pdf_path,sent_at,viewed_at,signed_at,created_at,approved_at,approval_note,fields')
-        .eq('workspace_owner_id', owner ?? '').order('created_at', { ascending: false }).limit(200);
-      if (error) throw error;
-      return (data ?? []) as Doc[];
-    },
+    queryKey: docsKey, enabled: !!user && !!owner, refetchInterval: 20_000, staleTime: 0, refetchOnMount: 'always',
+    queryFn: async () => fetchAllPages<Doc>((from, to) => (supabase.from('closing_documents') as any)
+      .select('id,title,status,template_key,lead_id,signer_name,sign_token,pdf_path,signed_pdf_path,sent_at,viewed_at,signed_at,created_at,approved_at,approval_note,fields')
+      .eq('workspace_owner_id', owner ?? '').order('created_at', { ascending: false }).range(from, to)),
   });
   const leads = useQuery({
     queryKey: ['signature-lead-search', owner, leadSearch.trim()], enabled: !!owner && leadSearch.trim().length >= 2,
@@ -116,7 +113,10 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
   }), [all]);
   const visible = all.filter(d => filter === 'all' ? true : filter === 'pending' ? isPendingSignatureStatus(d.status)
     : filter === 'signed' ? d.status === 'signed' && !d.approved_at : !!d.approved_at);
-  const refresh = () => qc.invalidateQueries({ queryKey: docsKey });
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: docsKey }),
+    qc.invalidateQueries({ queryKey: ['sidebar-counts'] }),
+  ]);
 
   async function confirmDelete() {
     if (!deleteDoc || !owner || deleting) return;
