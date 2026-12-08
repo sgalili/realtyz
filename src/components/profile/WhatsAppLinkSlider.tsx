@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 import shot1 from '@/assets/wa-link-1.jpg.asset.json';
 import shot2 from '@/assets/wa-link-2.jpg.asset.json';
@@ -10,9 +11,9 @@ import shot5 from '@/assets/wa-link-5.jpg.asset.json';
 type Mark = { left: number; top: number; width: number; height: number };
 function Shot({ src, mark, alt }: { src: string; mark: Mark; alt: string }) {
   return (
-    <div className="relative mx-auto aspect-[480/1120] w-44 overflow-hidden rounded-[1.25rem] border-4 border-foreground/80 bg-black">
+    <div className="relative mx-auto aspect-[480/1120] w-full max-w-[480px] overflow-hidden rounded-lg border-2 border-foreground/80 bg-background">
       <img src={src} alt={alt} width={480} height={1120} draggable={false} className="h-full w-full object-cover" />
-      <span aria-hidden="true" className="pointer-events-none absolute rounded-lg border-[3px] border-red-600 shadow-[0_0_0_2px_rgba(255,255,255,0.7)]" style={{ left: `${mark.left}%`, top: `${mark.top}%`, width: `${mark.width}%`, height: `${mark.height}%` }} />
+      <span aria-hidden="true" className="pointer-events-none absolute rounded-lg border-4 border-destructive" style={{ left: `${mark.left}%`, top: `${mark.top}%`, width: `${mark.width}%`, height: `${mark.height}%` }} />
     </div>
   );
 }
@@ -37,22 +38,23 @@ export function WhatsAppLinkSlider() {
     return () => window.clearTimeout(id);
   }, [playing, held, index]);
   const go = (d: number) => { setPlaying(false); setIndex(i => (i + d + slides.length) % slides.length); };
-  const slide = slides[index] ?? slides[0]!;
+  const slide = slides[index] ?? slides[0];
+  if (!slide) return null;
   const release = () => setHeld(false);
   return (
-    <section aria-roledescription="carousel" aria-label="איך מקשרים בטלפון" className="space-y-3 rounded-xl border bg-muted/40 p-4 text-center">
+    <section aria-roledescription="carousel" aria-label="איך מקשרים בטלפון" className="min-w-0 space-y-3 rounded-lg border bg-muted/40 p-2 text-center sm:p-4">
       <p className="text-lg font-semibold">איך מקשרים בטלפון</p>
       <div className="select-none touch-pan-y" onPointerDown={() => setHeld(true)} onPointerUp={release} onPointerLeave={release} onPointerCancel={release} onContextMenu={e => e.preventDefault()}>
         <div aria-live={playing ? 'off' : 'polite'} className="space-y-3">
+          <p className="flex min-h-24 items-center justify-center text-lg leading-snug sm:min-h-20"><span><b>שלב {index + 1}:</b> {slide.title}</span></p>
           {slide.screen}
-          <p className="min-h-14 text-lg leading-snug"><b>שלב {index + 1}:</b> {slide.title}</p>
         </div>
       </div>
       <div className="flex items-center justify-center gap-3">
-        <button type="button" aria-label="השלב הקודם" className="rounded-full border p-2" onClick={() => go(-1)}><ChevronRight className="h-5 w-5" /></button>
-        <div className="flex gap-1.5">{slides.map((_, i) => <button key={i} type="button" aria-label={`שלב ${i + 1}`} aria-current={i === index ? 'step' : undefined} onClick={() => { setPlaying(false); setIndex(i); }} className={`h-2.5 rounded-full transition-all ${i === index ? 'w-6 bg-social-whatsapp' : 'w-2.5 bg-border'}`} />)}</div>
-        <button type="button" aria-label="השלב הבא" className="rounded-full border p-2" onClick={() => go(1)}><ChevronLeft className="h-5 w-5" /></button>
-        <button type="button" aria-label={playing ? 'עצירת ההסבר' : 'הפעלת ההסבר'} className="rounded-full border p-2" onClick={() => setPlaying(p => !p)}>{playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}</button>
+        <Button type="button" variant="outline" size="icon" aria-label="השלב הקודם" className="rounded-full" onClick={() => go(-1)}><ChevronRight /></Button>
+        <div className="flex gap-1.5">{slides.map((_, i) => <Button key={i} type="button" variant="ghost" aria-label={`שלב ${i + 1}`} aria-current={i === index ? 'step' : undefined} onClick={() => { setPlaying(false); setIndex(i); }} className="h-8 w-5 p-0 hover:bg-transparent"><span className={`h-2.5 w-full rounded-full ${i === index ? 'bg-social-whatsapp' : 'bg-border'}`} /></Button>)}</div>
+        <Button type="button" variant="outline" size="icon" aria-label="השלב הבא" className="rounded-full" onClick={() => go(1)}><ChevronLeft /></Button>
+        <Button type="button" variant="outline" size="icon" aria-label={playing ? 'עצירת ההסבר' : 'הפעלת ההסבר'} className="rounded-full" onClick={() => setPlaying(p => !p)}>{playing ? <Pause /> : <Play />}</Button>
       </div>
     </section>
   );
