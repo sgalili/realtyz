@@ -171,7 +171,14 @@ export async function readPersonalWaSetup(admin: Client, userId: string, workspa
   if (settings.error || request.error || trialRead.error || profileRead.error) throw new Error('בדיקת החיבור נכשלה');
   const trial = trialRead.data;
   const trialActive = trial?.status === 'active' && (!trial.activated_at || Date.parse(trial.expires_at) > Date.now());
-  const row = settings.data;
+  let row = settings.data;
+  // Self-heal: a trial number that was linked on this instance but whose saved status drifted (error/pending) is re-verified live once; only an authorized answer restores it.
+  if (row?.green_api_instance_id && row.qr_phone && row.qr_status !== 'connected' && row.qr_status !== 'disconnected' && row.connection_type === 'qr_session' && trial?.activated_at && trial.instance_id === row.green_api_instance_id && trial.phone === row.qr_phone) {
+    try {
+      const live = await checkPersonalWaLink(admin, userId, workspace, `0${row.qr_phone.slice(3)}`);
+      if (live.connected) row = { ...row, qr_status: 'connected' };
+    } catch (error) { console.error('[personal-wa] setup recheck failed', error instanceof Error ? error.message : 'unknown'); }
+  }
   const connected = !!row?.green_api_instance_id && row.qr_status === 'connected' && row.connection_type === 'qr_session' && row.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID'] && (paid || (trialActive && !!trial?.activated_at && trial?.instance_id === row.green_api_instance_id && trial.phone === row.qr_phone));
   const pendingPayment = request.data?.status === 'awaiting_payment' && Date.now() - Date.parse(request.data.created_at) < 3 * 3600_000;
   const provisioningReady = !!row?.green_api_instance_id || !!(await personalWaPartner(admin, name => process.env[name]));
@@ -344,10 +351,12 @@ export async function pollPersonalWaPairing(admin: Client, userId: string, works
   const settings = await pairingSettings(admin, workspace);
   const current = await checkPersonalWaLink(admin, userId, workspace, phone);
   if (current.connected) return { connected: true };
+  // A saved connection is only dropped by a verified "not authorized" answer; a transient state (starting, sleeping) keeps it.
+  if (settings.status === 'connected' && current.state !== 'notAuthorized' && current.state !== 'missing') return { connected: true };
   if (current.state === 'missing') return reprovisionPersonalWa(admin, userId, workspace, phone);
   // A linking code on screen is never cut off by the provisioning deadline; only unfinished provisioning expires.
   if (settings.status !== 'code_pending' && personalWaProvisioningExpired(settings.checkedAt)) {
-    await admin.from('workspace_whatsapp_settings').update({ qr_status: 'error' }).eq('workspace_owner_id', workspace);
+    await admin.from('workspace_whatsapp_settings').update({ qr_status: 'error' }).eq('workspace_owner_id', workspace).neq('qr_status', 'connected');
     throw new Error('הכנת החיבור לא הסתיימה. לחצו על נסו שוב');
   }
   if (current.state === 'notAuthorized') {
