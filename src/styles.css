@@ -2677,13 +2677,12 @@ button:has(svg[class*="lucide-send"]):not(:disabled):not([class*="bg-"]) svg[cla
   color: var(--color-emerald-600);
 }
 
-/* Active primary/confirm actions are green everywhere: navy primary fills, blue fills, and light-gray filled confirm buttons inside dialogs. */
-button:not(:disabled):is([class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-blue-5"], [class*="bg-blue-6"], [class*="bg-blue-7"], [class*="bg-sky-6"], [class*="bg-indigo-6"]),
-:is([role="dialog"], [role="alertdialog"]) :is(footer, [class*="justify-between"], [class*="justify-end"], [class*="sm:justify-end"]) > button:not(:disabled):is([class*="bg-muted"], [class*="bg-slate-1"], [class*="bg-slate-2"], [class*="bg-gray-1"], [class*="bg-gray-2"], [class*="bg-secondary"]) {
+/* Green is reserved for send actions, switches that are on, and enabled confirm buttons inside dialogs; navigation, menus and avatars keep their own colors. */
+:is([role="dialog"], [role="alertdialog"]) :is(footer, [class*="justify-between"], [class*="justify-end"], [class*="sm:justify-end"]) > button:not(:disabled):is([class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-blue-6"], [class*="bg-muted"], [class*="bg-slate-1"], [class*="bg-slate-2"], [class*="bg-gray-1"], [class*="bg-gray-2"], [class*="bg-secondary"]) {
   background-color: var(--color-emerald-600);
   color: #fff;
   border-color: var(--color-emerald-600);
 }
-button:not(:disabled):is([class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-blue-5"], [class*="bg-blue-6"], [class*="bg-blue-7"], [class*="bg-sky-6"], [class*="bg-indigo-6"]):hover {
-  background-color: var(--color-emerald-700);
-}
+[role="switch"][data-state="checked"] { background-color: var(--color-emerald-600); }
+/* Bare icon buttons (no square, circle or fill), also inside the glass WhatsApp composer. */
+button.wa-bare-icon, .whatsapp-campaign-glass button.wa-bare-icon { background: transparent; border-color: transparent; box-shadow: none; }

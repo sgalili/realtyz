@@ -25,7 +25,7 @@ const features = [
 ] as const;
 type Feature = typeof features[number];
 
-export function WhatsAppRitaActions({ value, onChange, sendAction, settings, settingsEnabled, cost, validationErrors = [], ivrFooter }: { ivrFooter?: ReactNode; value: WhatsAppActions; onChange: (value: WhatsAppActions) => void; sendAction: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; cost?: ReactNode; validationErrors?: string[] }) {
+export function WhatsAppRitaActions({ value, onChange, sendAction, settings, settingsEnabled, cost, validationErrors = [], ivrFooter, beforeSettings }: { beforeSettings?: ReactNode; ivrFooter?: ReactNode; value: WhatsAppActions; onChange: (value: WhatsAppActions) => void; sendAction: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; cost?: ReactNode; validationErrors?: string[] }) {
   const [pending, setPending] = useState<Feature | null>(null);
   const [expanded, setExpanded] = useState<Feature['key'] | null>(null);
   const [consent, setConsent] = useState(false);
@@ -79,7 +79,7 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
       <p className="font-semibold text-destructive">הגדרות שיחה טכניות · מנהל על בלבד</p>
       <VoiceAgentPanel />
     </section>}
-    <WhatsAppSendDock settings={settings} settingsEnabled={settingsEnabled} summary={validationMessage ? <p role="alert" className="text-sm text-destructive">{validationMessage}</p> : undefined}>{guardedSend}</WhatsAppSendDock>
+    <WhatsAppSendDock beforeSettings={beforeSettings} settings={settings} settingsEnabled={settingsEnabled} summary={validationMessage ? <p role="alert" className="text-sm text-destructive">{validationMessage}</p> : undefined}>{guardedSend}</WhatsAppSendDock>
     <Dialog open={!!pending} onOpenChange={open => { if (!open) { setPending(null); setLegal(null); } }}><DialogContent dir="rtl" className={legal ? 'max-h-[85dvh] max-w-2xl overflow-y-auto' : 'max-w-md'}>
       {legal ? <>
         <div className="sticky top-0 z-10 -mx-6 -mt-6 flex items-center bg-background px-3 py-2"><Button type="button" variant="ghost" className="gap-1 text-[17px]" onClick={() => setLegal(null)}><ArrowRight className="h-4 w-4" />חזרה</Button></div>
