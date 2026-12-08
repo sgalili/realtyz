@@ -19,8 +19,30 @@ async function green(path: string, init?: { method?: string; body?: unknown }) {
   });
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   const providerCode = typeof data?.['code'] === 'number' ? data['code'] : 0;
-  if (!response.ok || providerCode >= 400) throw new Error(`green_http_${providerCode >= 400 ? providerCode : response.status}`);
+  if (!response.ok || providerCode >= 400) {
+    const error = new Error(`green_http_${providerCode >= 400 ? providerCode : response.status}`) as Error & { detail?: string };
+    const detail = data?.['message'] ?? data?.['description'] ?? data?.['error'];
+    if (typeof detail === 'string') error.detail = detail.slice(0, 160);
+    throw error;
+  }
   return data;
+}
+
+/** Short Hebrew text with the real provider reason, for errors shown to the user. Never includes tokens. */
+export function greenErrorText(error: unknown, action: string) {
+  if (!(error instanceof Error)) return `${action} נכשל`;
+  if (error.name === 'TimeoutError' || /timeout|aborted/i.test(error.message)) return `${action} נכשל: Green API לא הגיב בזמן`;
+  const code = /^green_http_(\d+)$/.exec(error.message)?.[1];
+  if (!code) return /[\u0590-\u05FF]/.test(error.message) ? error.message : `${action} נכשל`;
+  const known: Record<string, string> = { '400': 'הבקשה נדחתה', '401': 'המופע לא מורשה', '403': 'אין הרשאה למופע', '404': 'המופע לא נמצא', '429': 'יותר מדי בקשות, נסו שוב בעוד דקה', '466': 'חריגה ממכסת המופע', '500': 'תקלה בשרת Green API', '502': 'שרת Green API לא זמין', '503': 'שרת Green API לא זמין' };
+  const detail = (error as Error & { detail?: string }).detail;
+  return `${action} נכשל: ${known[code] ?? 'שגיאה מ-Green API'} (קוד ${code})${detail ? `. ${detail}` : ''}`;
+}
+
+/** Frees a stuck pairing session on the same instance (logout, then reboot); never creates a new instance. */
+async function releasePairingSession(instance: string, token: string) {
+  await green(`waInstance${instance}/logout/${token}`).catch(() => null);
+  await green(`waInstance${instance}/reboot/${token}`).catch(() => null);
 }
 
 async function webhookToken(instance: string) {
@@ -196,7 +218,13 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
     const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
     await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);
   }
-  const result = await green(`waInstance${instance}/getAuthorizationCode/${token}`, { body: { phoneNumber: Number(intl(phone)) } });
+  let result: Record<string, unknown>;
+  try { result = await green(`waInstance${instance}/getAuthorizationCode/${token}`, { body: { phoneNumber: Number(intl(phone)) } }); }
+  catch (error) {
+    // A stuck pairing session is released on the same instance, so the next try reuses it.
+    await releasePairingSession(instance, token);
+    throw new Error(greenErrorText(error, 'קבלת קוד הקישור'));
+  }
   if (result['status'] !== true || typeof result['code'] !== 'string' || !result['code'].trim()) throw new Error('לא התקבל קוד חיבור. אפשר לבקש קוד חדש');
   await admin.from('workspace_whatsapp_settings').update({ qr_status: 'code_pending', qr_phone: intl(phone), connection_type: 'qr_session' }).eq('workspace_owner_id', workspace);
   const issued = new Date().toISOString();
@@ -286,7 +314,7 @@ export async function checkPersonalWaLink(admin: Client, userId: string, workspa
   const { count, error: duplicateError } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id).neq('workspace_owner_id', workspace);
   if (duplicateError || count || !(await personalWaAccess(admin, userId, data.green_api_instance_id))) throw new Error('החיבור אינו ייחודי לחשבון שלך');
   const base = `waInstance${data.green_api_instance_id}`;
-  const state = await green(`${base}/getStateInstance/${data.green_api_token}`);
+  const state = await green(`${base}/getStateInstance/${data.green_api_token}`).catch(error => { throw new Error(greenErrorText(error, 'בדיקת מצב המופע')); });
   const stateInstance = typeof state['stateInstance'] === 'string' ? state['stateInstance'] : 'starting';
   if (stateInstance !== 'authorized') return { connected: false, state: stateInstance };
   const settings = await green(`${base}/getWaSettings/${data.green_api_token}`);
@@ -312,6 +340,8 @@ export async function resetPersonalWaLink(admin: Client, userId: string, workspa
   const { data: row, error: readError } = await admin.from('workspace_whatsapp_settings').select('qr_status').eq('workspace_owner_id', workspace).maybeSingle();
   if (readError) throw new Error('איפוס התהליך נכשל');
   if (row?.qr_status === 'connected') return { reset: false };
+  const { data: own } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token').eq('workspace_owner_id', workspace).maybeSingle();
+  if (own?.green_api_instance_id && own.green_api_token && own.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID']) await releasePairingSession(own.green_api_instance_id, own.green_api_token);
   await clearPersonalWaProgress(admin, userId, workspace);
   const proof = await admin.from('personal_wa_phone_verifications').delete().eq('user_id', userId);
   if (proof.error) throw new Error('איפוס התהליך נכשל');

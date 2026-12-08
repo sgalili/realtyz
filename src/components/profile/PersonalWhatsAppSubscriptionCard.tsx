@@ -143,6 +143,8 @@ const CODE_TTL_S = 150;
 /** Plain Hebrew for any failure: timeouts and English provider errors never reach the screen. */
 function friendlyError(e: unknown, fallback: string) {
   const m = e instanceof Error ? e.message : '';
+  // A Hebrew server reason (including the real Green API cause) is shown as is; raw English stays hidden.
+  if (m && /[\u0590-\u05FF]/.test(m)) return m;
   if (!m || /timeout|timed out|abort|fetch|network|failed to|[a-z]{4,}/i.test(m)) return fallback;
   return m;
 }
@@ -268,7 +270,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
       if (stopped || polling) return;
       polling = true;
       try {
-        const r = await withTimeout(poll({ data: { workspace, phone } }), 25000);
+        const r = await withTimeout(poll({ data: { workspace, phone } }), 20000);
         failures = 0;
         if (r.connected && !stopped) {
           window.clearInterval(pollTimer);
@@ -290,7 +292,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         failures += 1;
         const slow = !(e instanceof Error) || /timeout|fetch|network|abort/i.test(e.message);
         // While a linking code is on screen, background check failures never replace it; the code stays until it expires.
-        if (!stopped && resultKind !== 'code' && (!slow || failures >= 3)) {
+        if (!stopped && resultKind !== 'code' && (!slow || failures >= 2)) {
           window.clearInterval(pollTimer);
           setResult({ kind: 'unavailable', value: '' });
           setFailCount(n => n + 1);

@@ -79,3 +79,15 @@ describe('single personal phone-code flow', () => {
     expect(f.request.mock.calls.some(([url]) => String(url).includes('/getAuthorizationCode/'))).toBe(false);
   });
 });
+
+import { greenErrorText } from './personalWhatsAppSetup.server';
+import { describe as d2, it as i2, expect as e2 } from 'vitest';
+d2('greenErrorText', () => {
+  i2('shows the real provider reason in Hebrew', () => {
+    const err = Object.assign(new Error('green_http_466'), { detail: 'quota exceeded' });
+    e2(greenErrorText(err, 'קבלת קוד הקישור')).toBe('קבלת קוד הקישור נכשל: חריגה ממכסת המופע (קוד 466). quota exceeded');
+  });
+  i2('names a provider timeout', () => {
+    e2(greenErrorText(Object.assign(new Error('x'), { name: 'TimeoutError' }), 'קבלת קוד הקישור')).toBe('קבלת קוד הקישור נכשל: Green API לא הגיב בזמן');
+  });
+});
