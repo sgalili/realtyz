@@ -41,8 +41,20 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
     if (input.targets.some(target => !groups.some(group => group.id === target.id))) throw new Error('בחרו רק קבוצות שמופיעות בחיבור האישי שלך');
   }
   if (input.media) await signedPersonalMedia(admin, input.workspace, input.media);
-  const { data, error } = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: input.batch, _kind: input.kind, _targets: input.targets, _message: input.message, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
+  const enqueueOne = async (batch: string) => {
+    const call = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _kind: input.kind, _targets: input.targets, _message: input.message, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
+    return call;
+  };
+  const { data, error } = await enqueueOne(input.batch);
   if (error) throw new Error('לא ניתן להוסיף לתור: בדקו את החיבור, ההשהיה והמכסה (עד 10 יעדים בקמפיין ועד 20 בתור)');
+  if (input.repeat) {
+    for (const [index, batch] of input.repeat.batches.entries()) {
+      const next = await enqueueOne(batch);
+      if (next.error) throw new Error(`נוספו לתור ${index + 1} פרסומים מתוך ${input.repeat.batches.length + 1}. התור מלא או שהמכסה הושגה`);
+      const shifted = await admin.rpc('shift_personal_wa_batch', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _offset_minutes: input.repeat.everyHours * 60 * (index + 1) });
+      if (shifted.error) throw new Error('תזמון החזרה נכשל');
+    }
+  }
   return data;
 }
 export async function dispatchPersonalCampaigns(admin: Client) {

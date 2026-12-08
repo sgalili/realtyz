@@ -20,3 +20,14 @@ describe('personal WhatsApp launch safeguards', () => {
   it('accepts Israeli contacts only for the contact kind', () => { expect(personalWaCampaignInput.safeParse({ ...base, kind: 'contact', targets: [{ id: '972501111111@c.us', name: 'פרטי' }] }).success).toBe(true); expect(personalWaCampaignInput.safeParse({ ...base, kind: 'contact' }).success).toBe(false); });
   it('normalizes Excel phone formats to personal chat ids', () => { expect(personalWaContactId('050-111-1111')).toBe('972501111111@c.us'); expect(personalWaContactId('+972 50 1111111')).toBe('972501111111@c.us'); expect(personalWaContactId('12')).toBeNull(); });
 });
+describe('personal WhatsApp repeat posting', () => {
+  const b = { workspace: '00000000-0000-4000-8000-000000000001', batch: '00000000-0000-4000-8000-000000000002', kind: 'group' as const, targets: [{ id: '120363001@g.us', name: 'קבוצה' }], message: 'נכס חדש', acknowledged: true };
+  it('allows repeats for groups and story only', () => {
+    const repeat = { everyHours: 24, batches: ['00000000-0000-4000-8000-000000000003'] };
+    expect(personalWaCampaignInput.safeParse({ ...b, repeat }).success).toBe(true);
+    expect(personalWaCampaignInput.safeParse({ ...b, kind: 'contact', targets: [{ id: '972501111111@c.us', name: 'א' }], repeat }).success).toBe(false);
+  });
+  it('caps repeats at ten posts in total', () => {
+    expect(personalWaCampaignInput.safeParse({ ...b, repeat: { everyHours: 1, batches: Array.from({ length: 10 }, (_, i) => `00000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`) } }).success).toBe(false);
+  });
+});

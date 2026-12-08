@@ -5,6 +5,7 @@ export const waRuleInput = z.object({
   name: z.string().trim().min(1).max(120),
   keywords: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
   enabled: z.boolean().default(true),
+  group_ids: z.array(z.string().regex(/^[\d-]+@g\.us$/)).max(200).default([]),
 });
 export function normalizeHebrew(value: string): string {
   return value.normalize('NFKC').replace(/[\u0591-\u05C7]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();

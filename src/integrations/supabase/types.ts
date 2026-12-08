@@ -12883,6 +12883,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           enabled: boolean
+          group_ids: string[]
           id: string
           keywords: string[]
           last_found_count: number
@@ -12897,6 +12898,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           enabled?: boolean
+          group_ids?: string[]
           id?: string
           keywords?: string[]
           last_found_count?: number
@@ -12910,6 +12912,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           enabled?: boolean
+          group_ids?: string[]
           id?: string
           keywords?: string[]
           last_found_count?: number
@@ -16118,6 +16121,15 @@ export type Database = {
       shares_workspace_with: {
         Args: { _row_user: string; _viewer: string }
         Returns: boolean
+      }
+      shift_personal_wa_batch: {
+        Args: {
+          _batch: string
+          _instance: string
+          _offset_minutes: number
+          _owner: string
+        }
+        Returns: number
       }
       social_identity_key: { Args: { _raw: string }; Returns: string }
       spawn_repeated_import: {

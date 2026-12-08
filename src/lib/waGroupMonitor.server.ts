@@ -33,6 +33,7 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
   const hits = new Map<string, { message: (typeof messages)[number]; rules: Set<string>; keywords: Set<string> }>();
   const perRule = new Map<string, number>();
   for (const message of messages) for (const rule of rules.data) {
+    if (rule.group_ids.length && !rule.group_ids.includes(message.groupId)) continue;
     const matched = matchKeywords(message.content, rule.keywords);
     if (!matched.length) continue;
     const hit = hits.get(message.messageId) ?? { message, rules: new Set(), keywords: new Set() };

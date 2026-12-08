@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AudioLines, Building2, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
+import { AudioLines, Building2, Sparkles, Image as ImageIcon, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
 import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
 import { waCallPreparationReady } from '@/lib/waCallPreparation';
 import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
@@ -40,7 +40,7 @@ const CONSENT_STARTERS = [
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
 type OfficialDraft = { id: string; name: string; body: string; template: WaTemplateSelection | null };
 type HistoryRow = { id: string; ids: string[]; name: string; body: string; status: string };
-type RootMode = '' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat';
+type RootMode = '' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat' | 'deal_update' | 'brand';
 
 type Props = {
   value: WaTemplateSelection | null;
@@ -57,12 +57,14 @@ type Props = {
   activeBody?: string;
   onActiveBodyChange?: (body: string) => void;
   onCallReadinessChange?: (ready: boolean | null) => void;
+  /** Personal destination; story hides call invitations and conversation tools. */
+  destination?: 'group' | 'status' | 'contact';
 };
 
 const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /** One campaign content menu: property, immutable built-ins, drafts, history and active-session text. */
-export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, onCallReadinessChange }: Props) => {
+export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onCallReadinessChange }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -75,6 +77,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const removePersonal = useServerFn(deletePersonalSentItems);
   const [rootMode, setRootMode] = useState<RootMode>('');
   const [draftComposer, setDraftComposer] = useState(false);
+  useEffect(() => { if (destination === 'status' && (rootMode === 'precall' || rootMode === 'rita_chat' || rootMode === 'active')) { setRootMode(''); onCallReadinessChange?.(null); } }, [destination]);
   const [activeAvailable, setActiveAvailable] = useState(false);
   const [callTopic, setCallTopic] = useState('');
   const [consentDraft, setConsentDraft] = useState<string | null>(null);
@@ -256,6 +259,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       if (mode === 'precall') { chooseMode('template'); setCallTopic(''); onCallReadinessChange?.(false); openRitaAction('call'); return; }
       if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
       if (mode === 'rita_chat') { chooseMode('active'); openRitaAction('chat'); return; }
+      if (mode === 'deal_update' || mode === 'brand') { chooseMode('active'); setRootMode(mode); setDraftComposer(true); const starter = mode === 'deal_update' ? 'עדכון חם: ' : ''; onActiveBodyChange?.(starter); onBodyChange?.(starter); return; }
       if (mode === 'property') chooseMode('property');
       else if (mode === 'active') chooseMode('active');
       else chooseMode('template');
@@ -265,7 +269,9 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         <SelectItem value="property"><span className="inline-flex items-center gap-2"><Building2 className={iconClass} />קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</span></SelectItem>
         {account !== 'personal' && <><SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
         <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem></>}
-        <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />הזמנה בוואטסאפ לשיחת טלפון עם ריטה</span></SelectItem>
+        {account === 'personal' && destination !== 'contact' && <><SelectItem value="deal_update"><span className="inline-flex items-center gap-2"><Sparkles className={iconClass} />עדכון עסקה או נכס חדש</span></SelectItem>
+        <SelectItem value="brand"><span className="inline-flex items-center gap-2"><ImageIcon className={iconClass} />מדיה ותוכן תדמיתי</span></SelectItem></>}
+        {destination !== 'status' && <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />הזמנה בוואטסאפ לשיחת טלפון עם ריטה</span></SelectItem>}
         <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
         <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><NotebookPen className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
         <SelectItem value="sent"><span className="inline-flex items-center gap-2"><Send className={iconClass} />הודעות שנשלחו{withCount(sent.length)}</span></SelectItem>

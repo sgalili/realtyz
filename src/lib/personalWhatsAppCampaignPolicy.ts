@@ -7,11 +7,14 @@ export const personalWaCampaignInput = z.object({
   targets: z.array(z.object({ id: z.string().max(100), name: z.string().max(200) })).min(1).max(PERSONAL_WA_LIMITS.batch),
   campaignName: z.string().trim().max(100).optional(),
   message: z.string().trim().min(1).max(4000), acknowledged: z.literal(true), media: waMediaSchema.optional(),
+  repeat: z.object({ everyHours: z.number().int().min(1).max(24 * 30), batches: z.array(z.string().uuid()).min(1).max(9) }).optional(),
 }).superRefine((value, context) => {
   if (value.kind === 'status' && (value.targets.length !== 1 || value.targets[0]?.id !== 'status' || value.message.length > 500)) context.addIssue({ code: 'custom', message: 'סטורי מוגבל ל-500 תווים ולפרסום אחד' });
   if (value.kind === 'group' && value.targets.some(target => !/^[\d-]+@g\.us$/.test(target.id))) context.addIssue({ code: 'custom', message: 'יש לבחור קבוצות מחוברות בלבד' });
   if (value.kind === 'contact' && value.targets.some(target => !/^972\d{8,9}@c\.us$/.test(target.id))) context.addIssue({ code: 'custom', message: 'יש לבחור מספרים ישראליים תקינים בלבד' });
   if (new Set(value.targets.map(target => target.id)).size !== value.targets.length) context.addIssue({ code: 'custom', message: 'אין לבחור קבוצה פעמיים' });
+  if (value.repeat && value.kind === 'contact') context.addIssue({ code: 'custom', message: 'חזרתיות זמינה רק לקבוצות ולסטורי' });
+  if (value.repeat && new Set([value.batch, ...value.repeat.batches]).size !== value.repeat.batches.length + 1) context.addIssue({ code: 'custom', message: 'מזהי חזרה כפולים' });
   if (value.media && !value.media.path.startsWith(`${value.workspace}/`)) context.addIssue({ code: 'custom', message: 'הקובץ אינו שייך לחשבון שלך' });
   if (value.kind === 'status' && value.media && !value.media.mime.startsWith('image/') && !value.media.mime.startsWith('video/')) context.addIssue({ code: 'custom', message: 'סטורי תומך בתמונה או בווידאו בלבד' });
 }).transform(value => ({ ...value, campaignName: campaignNameFromContent(value.message) }));

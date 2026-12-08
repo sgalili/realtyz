@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link } from '@tanstack/react-router';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { getPersonalWaGroups } from '@/lib/personalWhatsAppCampaign.functions';
 import { readWaGroupMonitor, saveWaGroupRule, changeWaGroupRule, runWaGroupRules, actOnWaGroupFinding } from '@/lib/waGroupMonitor.functions';
 import { WA_MONITOR_MODES, type WaMonitorMode } from '@/lib/waGroupMonitorPolicy';
 import { Button } from '@/components/ui/button';
@@ -38,7 +39,7 @@ export function WaGroupKeywordMonitor() {
   const status = STATUS[data?.connection.status ?? 'disconnected'];
   return <section dir="rtl" className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-bold">ניטור קבוצות וואטסאפ אישיות</h1>
+      <h1 className="text-xl font-bold">ניטור קבוצות ושיחות</h1>
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" size="icon" aria-label="רענון" onClick={refresh}><RefreshCw className="size-4" /></Button>
         <Button variant="outline" disabled={busy || !connected || !selected.length} onClick={() => void launch(selected)}><Play className="size-4" />הרצת הנבחרים ({selected.length})</Button>
@@ -51,7 +52,6 @@ export function WaGroupKeywordMonitor() {
       <span className="font-semibold">{status.label}</span>
       {data?.connection.phone && <span className="text-muted-foreground" dir="ltr">{data.connection.phone}</span>}
       {!connected && <span className="text-muted-foreground">{data?.connection.status === 'pending' ? 'החיבור בתהליך. השלימו את הקישור בטלפון.' : 'כדי לסרוק קבוצות יש לחבר את הוואטסאפ האישי (נדרש מנוי פעיל או ניסיון).'} <Link to="/profile" className="text-primary underline">מעבר לחיבורים</Link></span>}
-      {connected && <span className="text-muted-foreground">הסריקה קוראת הודעות קבוצה מ־24 השעות האחרונות, ידנית בלבד. אף הודעה לא נשלחת בלי אישור.</span>}
     </div>
     {q.isLoading && <p className="text-sm text-muted-foreground">טוען…</p>}
     {q.isError && <p className="text-sm text-destructive">{q.error.message}</p>}
@@ -74,18 +74,27 @@ export function WaGroupKeywordMonitor() {
       {!findings.length && <p className="text-sm text-muted-foreground">אין ממצאים</p>}
       <div className="grid items-start gap-3 lg:grid-cols-2">{findings.map(f => <FindingCard key={`${f.id}:${f.draft_version}:${f.status}`} finding={f} rules={data?.rules ?? []} workspace={workspace} onDone={refresh} />)}</div>
     </div>
-    {editor !== undefined && <RuleEditor rule={editor} onClose={() => setEditor(undefined)} onSave={async rule => { await save({ data: { workspace, ...(editor ? { id: editor.id } : {}), rule } }); setEditor(undefined); refresh(); }} />}
+    {editor !== undefined && <RuleEditor workspace={workspace} connected={connected} rule={editor} onClose={() => setEditor(undefined)} onSave={async rule => { await save({ data: { workspace, ...(editor ? { id: editor.id } : {}), rule } }); setEditor(undefined); refresh(); }} />}
     <Dialog open={!!remove} onOpenChange={o => { if (!o) setRemove(null); }}><DialogContent dir="rtl" className="max-w-md"><DialogHeader><DialogTitle>מחיקת חיפוש</DialogTitle></DialogHeader><p className="text-sm">למחוק את ״{remove?.name}״? הממצאים יישמרו.</p><div className="flex justify-between gap-2"><Button variant="ghost" onClick={() => setRemove(null)}>ביטול</Button><Button variant="destructive" onClick={() => { if (!remove) return; void change({ data: { workspace, id: remove.id, remove: true } }).then(() => { setRemove(null); setSelected(p => p.filter(x => x !== remove.id)); refresh(); }).catch((e: Error) => toast.error(e.message)); }}>אישור מחיקה</Button></div></DialogContent></Dialog>
   </section>;
 }
 
-function RuleEditor({ rule, onClose, onSave }: { rule: Rule | null; onClose: () => void; onSave: (r: { name: string; keywords: string[]; enabled: boolean }) => Promise<void> }) {
+function RuleEditor({ rule, onClose, onSave, workspace, connected }: { workspace: string; connected: boolean; rule: Rule | null; onClose: () => void; onSave: (r: { name: string; keywords: string[]; enabled: boolean; group_ids: string[] }) => Promise<void> }) {
+  const readGroups = useServerFn(getPersonalWaGroups);
+  const groups = useQuery({ queryKey: ['wa-monitor-groups', workspace], enabled: connected, retry: 1, staleTime: 60000, queryFn: () => readGroups({ data: { workspace } }) });
+  const [groupIds, setGroupIds] = useState<string[]>(rule?.group_ids ?? []); const [groupFilter, setGroupFilter] = useState('');
   const [name, setName] = useState(rule?.name ?? ''); const [keywords, setKeywords] = useState((rule?.keywords ?? []).join('\n')); const [saving, setSaving] = useState(false);
   const list = keywords.split(/[\n,]/).map(k => k.trim()).filter(Boolean);
   return <Dialog open onOpenChange={o => { if (!o) onClose(); }}><DialogContent dir="rtl" className="max-w-lg"><DialogHeader><DialogTitle>{rule ? 'עריכת חיפוש' : 'חיפוש חדש'}</DialogTitle></DialogHeader>
     <div className="space-y-3"><label className="block space-y-1 text-sm"><span>שם הכרטיסייה</span><Input value={name} onChange={e => setName(e.target.value)} placeholder="קונים בהרצליה" /></label>
-      <label className="block space-y-1 text-sm"><span>מילות מפתח או ניסוח חופשי, שורה לכל ביטוי</span><Textarea rows={5} value={keywords} onChange={e => setKeywords(e.target.value)} placeholder={'מחפש דירה הרצליה\nקונה 4 חדרים'} /><span className="text-xs text-muted-foreground">ביטוי נמצא רק כשכל המילים שבו מופיעות בהודעה.</span></label></div>
-    <div className="flex justify-between gap-2"><Button variant="ghost" onClick={onClose}>ביטול</Button><Button disabled={saving || !name.trim() || !list.length} onClick={() => { setSaving(true); void onSave({ name: name.trim(), keywords: list.slice(0, 20), enabled: rule?.enabled ?? true }).catch((e: Error) => toast.error(e.message)).finally(() => setSaving(false)); }}>שמירה</Button></div>
+      <label className="block space-y-1 text-sm"><span>מילות מפתח או ניסוח חופשי, שורה לכל ביטוי</span><Textarea rows={5} value={keywords} onChange={e => setKeywords(e.target.value)} placeholder={'מחפש דירה הרצליה\nקונה 4 חדרים'} /><span className="text-xs text-muted-foreground">ביטוי נמצא רק כשכל המילים שבו מופיעות בהודעה.</span></label>
+      <div className="space-y-2 text-sm"><div className="flex items-center justify-between gap-2"><span>קבוצות לניטור ({groupIds.length ? groupIds.length : 'כולן'})</span>{groupIds.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => setGroupIds([])}>כל הקבוצות</Button>}</div>
+        <Input value={groupFilter} onChange={e => setGroupFilter(e.target.value)} placeholder="חיפוש קבוצה" aria-label="חיפוש קבוצה" />
+        {groups.isLoading && <p role="status" className="text-muted-foreground">טוען קבוצות…</p>}
+        {groups.isError && <div role="alert" className="flex items-center gap-2 text-destructive"><span className="flex-1">לא ניתן לטעון קבוצות כרגע</span><Button type="button" size="sm" variant="outline" onClick={() => void groups.refetch()}>נסו שוב</Button></div>}
+        <div className="max-h-48 overflow-y-auto rounded-md border border-border p-2">{(groups.data ?? []).filter(g => !groupFilter.trim() || g.name.includes(groupFilter.trim())).map(g => <label key={g.id} className="flex min-w-0 items-center gap-2 py-1"><Checkbox checked={groupIds.includes(g.id)} onCheckedChange={v => setGroupIds(p => v === true ? [...new Set([...p, g.id])] : p.filter(x => x !== g.id))} /><span className="min-w-0 flex-1 truncate">{g.name}</span></label>)}{groups.isSuccess && !groups.data.length && <p className="text-muted-foreground">לא נמצאו קבוצות</p>}</div>
+      </div></div>
+    <div className="flex justify-between gap-2"><Button variant="ghost" onClick={onClose}>ביטול</Button><Button disabled={saving || !name.trim() || !list.length} onClick={() => { setSaving(true); void onSave({ name: name.trim(), keywords: list.slice(0, 20), enabled: rule?.enabled ?? true, group_ids: groupIds.slice(0, 200) }).catch((e: Error) => toast.error(e.message)).finally(() => setSaving(false)); }}>שמירה</Button></div>
   </DialogContent></Dialog>;
 }
 
