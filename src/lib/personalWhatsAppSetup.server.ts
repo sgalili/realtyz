@@ -189,6 +189,9 @@ async function pairingSettings(admin: Client, workspace: string) {
 async function requestPairing(admin: Client, userId: string, workspace: string, phone: string, configure: boolean): Promise<PersonalWaLinkResult> {
   const { instance, token } = await pairingSettings(admin, workspace);
   if (!(await personalWaAccess(admin, userId, instance))) throw new Error('יש להפעיל מנוי כדי לחבר וואטסאפ אישי');
+  // A code already shown stays the only valid one for its full 150 seconds; never swap it while the user types it.
+  const { data: shown } = await admin.from('personal_wa_link_progress').select('pairing_code,code_issued_at,phone').eq('user_id', userId).eq('workspace_owner_id', workspace).maybeSingle();
+  if (shown?.pairing_code && shown.phone === intl(phone) && shown.code_issued_at && Date.now() - Date.parse(shown.code_issued_at) < CODE_TTL_MS) return { kind: 'code', value: shown.pairing_code };
   if (configure) {
     const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
     await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);

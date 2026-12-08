@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Copy, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
+import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn } from '@/lib/personalWhatsAppSetup.functions';
 import { personalWaPollDelay, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
@@ -78,7 +78,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
     {stage === 'connected' ? <div className="flex flex-wrap items-center justify-between gap-2"><div role="status" className="flex items-center gap-2 text-sm">
       <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
       <span>הוואטסאפ האישי מחובר{setup.data.phone ? <> · <span dir="ltr">{`0${setup.data.phone.slice(3, 5)}-${setup.data.phone.slice(5)}`}</span></> : null}</span>
-    </div><Button type="button" variant="ghost" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-4 w-4" />ניתוק ומחיקת המופע</Button></div> : stage === 'link' || (stage === 'trial_offer' && (startTrial || openRequest > 0)) ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'trial_offer' ? <>
+    </div><Button type="button" variant="ghost" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-4 w-4" />ניתוק ומחיקת המופע</Button>{setup.data.phone && <div className="w-full"><SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /></div>}</div> : stage === 'link' || (stage === 'trial_offer' && (startTrial || openRequest > 0)) ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'trial_offer' ? <>
       <Button className="min-h-11 h-auto w-full whitespace-normal py-3" onClick={() => setStartTrial(true)}><WhatsAppIcon className="h-4 w-4 shrink-0" />התחל 3 ימי ניסיון חינם בוואטסאפ האישי</Button>
       <p className="text-sm text-muted-foreground">ניסיון חד-פעמי לחשבון ולמספר · עד 25 הודעות</p>
     </> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
@@ -171,10 +171,10 @@ function LinkedDevicesHelp() {
     <p className="mb-2 text-lg font-semibold text-foreground">איך מקשרים בטלפון</p>
     <ol className="list-decimal space-y-1.5 pr-5 text-lg leading-relaxed text-foreground">
       <li>פותחים וואטסאפ בטלפון הנייד.</li>
-      <li>נכנסים ל<b>הגדרות</b> (באנדרואיד: שלוש הנקודות למעלה).</li>
+      <li>נכנסים ל<b>הגדרות</b> (שלוש הנקודות למעלה).</li>
       <li>בוחרים <b>מכשירים מקושרים</b>, ואז <b>קישור מכשיר</b>.</li>
       <li>לוחצים למטה על <b>קישור באמצעות מספר טלפון</b>.</li>
-      <li>מקלידים בטלפון את 8 התווים שמופיעים כאן במסך.</li>
+      <li>מקלידים בטלפון <b>ידנית</b> את 8 התווים שמופיעים כאן במסך. בוואטסאפ אי אפשר להדביק את הקוד.</li>
     </ol>
   </div>;
 }
@@ -403,7 +403,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
           <div className="space-y-3 text-center">
             {result.kind === 'code' && <>
               <p className="font-semibold">קוד הקישור שלך:</p>
-              <button type="button" dir="ltr" aria-label="העתקת הקוד" className="flex w-full items-center justify-center gap-3 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-4xl font-bold tracking-widest" onClick={() => { if (result.value) void navigator.clipboard?.writeText(result.value).then(() => toast.success('הקוד הועתק'), () => toast.error('ההעתקה נכשלה')); }}><Copy className="h-5 w-5 shrink-0 text-muted-foreground" />{result.value || '...'}</button>
+              <p dir="ltr" className="w-full rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-4xl font-bold tracking-widest select-all">{result.value || '...'}</p>
+              {result.value && <p className="text-base font-semibold">הקלידו את הקוד ידנית בוואטסאפ, אי אפשר להדביק אותו שם</p>}
               {!result.value && <p role="status" className="text-sm text-muted-foreground">הקוד עדיין לא התקבל מהמופע. ממתינים, זה מתעדכן לבד</p>}
               <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
               <LinkedDevicesHelp />
