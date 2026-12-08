@@ -12679,6 +12679,128 @@ export type Database = {
         }
         Relationships: []
       }
+      wa_group_monitor_findings: {
+        Row: {
+          autopilot_consent_at: string | null
+          autopilot_consent_by: string | null
+          content: string
+          created_at: string
+          draft_message: string | null
+          draft_version: number
+          group_id: string
+          group_name: string | null
+          id: string
+          last_error: string | null
+          matched_keywords: string[]
+          message_at: string | null
+          message_id: string
+          mode: string
+          rule_ids: string[]
+          sender_chat_id: string | null
+          sender_name: string | null
+          sent_at: string | null
+          sent_by: string | null
+          sent_message_id: string | null
+          status: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          autopilot_consent_at?: string | null
+          autopilot_consent_by?: string | null
+          content: string
+          created_at?: string
+          draft_message?: string | null
+          draft_version?: number
+          group_id: string
+          group_name?: string | null
+          id?: string
+          last_error?: string | null
+          matched_keywords?: string[]
+          message_at?: string | null
+          message_id: string
+          mode?: string
+          rule_ids?: string[]
+          sender_chat_id?: string | null
+          sender_name?: string | null
+          sent_at?: string | null
+          sent_by?: string | null
+          sent_message_id?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          autopilot_consent_at?: string | null
+          autopilot_consent_by?: string | null
+          content?: string
+          created_at?: string
+          draft_message?: string | null
+          draft_version?: number
+          group_id?: string
+          group_name?: string | null
+          id?: string
+          last_error?: string | null
+          matched_keywords?: string[]
+          message_at?: string | null
+          message_id?: string
+          mode?: string
+          rule_ids?: string[]
+          sender_chat_id?: string | null
+          sender_name?: string | null
+          sent_at?: string | null
+          sent_by?: string | null
+          sent_message_id?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
+      wa_group_monitor_rules: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          enabled: boolean
+          id: string
+          keywords: string[]
+          last_found_count: number
+          last_run_at: string | null
+          last_run_error: string | null
+          name: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          id?: string
+          keywords?: string[]
+          last_found_count?: number
+          last_run_at?: string | null
+          last_run_error?: string | null
+          name: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          id?: string
+          keywords?: string[]
+          last_found_count?: number
+          last_run_at?: string | null
+          last_run_error?: string | null
+          name?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       wa_message_templates: {
         Row: {
           body_text: string

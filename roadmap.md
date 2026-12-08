@@ -1,3 +1,8 @@
+## Personal WhatsApp group keyword monitoring December 8
+- [x] Connection status, search-card stack (create/edit/delete/pause, run one/selected/all), deduped findings with group/sender/text and card/chat links.
+- [x] Rita modes per finding: manual, autopilot with separate consent, copilot drafts sent only after approval.
+- [ ] Live check with a connected personal WhatsApp line (waits on the user's connected account).
+
 ## Property contact actions and four-type terminology December 8
 - [x] Three default contact actions use the exact new labels and card-local sticky bottom; explicit false overrides persist end-to-end, including public masking and callback gating. WhatsApp remains immediate and Rita phone keeps verified property/WhatsApp context.
 - [x] Each locked sellers/buyers/landlords/renters page has exact add/import labels, locked creation/import, contextual search/empty/export/card terminology and correct financial fields. Mixed-type Homely entry is hidden on locked pages; existing-card type switching is locked.

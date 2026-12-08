@@ -2983,6 +2983,13 @@
       "when": 1796686308468,
       "tag": "0425_lead_history_field_enrichment",
       "breakpoints": true
+    },
+    {
+      "idx": 426,
+      "version": "7",
+      "when": 1796691038901,
+      "tag": "0426_wa_group_keyword_monitor",
+      "breakpoints": true
     }
   ]
 }
