@@ -234,7 +234,8 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
       if (value === '__add_voice') { setAddVoiceOpen(true); return; }
       if (value === '__record') { setMode('record'); setVoice(''); return; }
       if (value === '__upload') { fileRef.current?.click(); return; }
-      exitRecordMode(); setVoice(value);
+      // Choosing a voice always clears a history recording, so only one audio source is active.
+      exitRecordMode(); setChosen(null); setVoice(value);
     }}>
       <SelectTrigger className={`h-11 w-full min-w-0 text-[17px] font-bold ${validationAttempt && !voice && !generated.length ? 'border-destructive/50' : ''}`} aria-label="בחירת קול להקלטה"><SelectValue placeholder="בחירת קול להקלטה" /></SelectTrigger>
       <SelectContent dir="rtl" align="start" collisionPadding={8} className="w-[min(24rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] [&_[data-radix-select-viewport]]:h-auto [&_[data-radix-select-viewport]]:max-h-80 [&_[data-radix-select-viewport]]:overflow-y-auto">
@@ -262,7 +263,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
     {hideScript && voice && mode === 'voice' && <Button type="button" size="sm" disabled={generating || !spokenScript.trim()} onClick={() => void generate()}><Wand2 className="h-4 w-4" />יצירת הקלטה</Button>}
     {generated.length > 0 && <ul className="space-y-1" aria-label="הקלטות שנוצרו">
       {generated.map((row, index) => <li key={row.id} className={`rounded-md border px-2 py-1 ${chosen === row.id ? 'border-success bg-success/10' : index === 0 && row.id === latest ? 'border-primary bg-primary/5' : 'border-transparent'}`}><div className="flex min-w-0 items-center gap-2">
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { setChosen(row.id); onAudio?.(row.file); }}>
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { if (chosen === row.id) { setChosen(null); return; } setChosen(row.id); onAudio?.(row.file); }}>
           <span className={`h-3 w-3 shrink-0 rounded-full border ${chosen === row.id ? 'border-success bg-success' : 'border-muted-foreground/50'}`} aria-hidden />
           <span className="min-w-0 truncate">{row.label}</span>{row.createdAt && <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={new Date(row.createdAt).toISOString()}>{new Date(row.createdAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>}
         </button>
