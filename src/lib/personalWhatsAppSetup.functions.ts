@@ -39,6 +39,16 @@ export const pollPersonalWaLink = createServerFn({ method: 'POST' }).middleware(
   return pollPersonalWaPairing(supabaseAdmin, context.userId, data.workspace, data.phone);
 });
 
+export const recordPersonalWaOtpSent = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone: phone.nullable(), channel: z.enum(['sms', 'whatsapp']).optional() }).parse(input)).handler(async ({ data, context }) => {
+  const { authorizeOwnPersonalWa } = await import('./personalWhatsAppCampaign.server');
+  authorizeOwnPersonalWa(context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { savePersonalWaProgress, clearPersonalWaProgress } = await import('./personalWhatsAppSetup.server');
+  if (!data.phone) { await clearPersonalWaProgress(supabaseAdmin, context.userId, data.workspace); return { ok: true }; }
+  await savePersonalWaProgress(supabaseAdmin, context.userId, data.workspace, { phone: `972${data.phone.slice(1)}`, otp_sent_at: new Date().toISOString(), otp_channel: data.channel ?? 'whatsapp', pairing_code: null, code_issued_at: null, phase_started_at: null });
+  return { ok: true };
+});
+
 export const disconnectPersonalWa = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.parse(input)).handler(async ({ data, context }) => {
   const { authorizeOwnPersonalWa } = await import('./personalWhatsAppCampaign.server');
   authorizeOwnPersonalWa(context.userId, data.workspace);

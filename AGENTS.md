@@ -62,3 +62,4 @@
 - Edge fns gate callers via _shared/authz.ts (service/cron secret/user+scope, Meta sigs). Why: apikey isn't trust.
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app guards/providers, client-rendered pages, /demo router rewrite, router-compat links. Why: same guards, demo isolation.
+- Personal WA link progress (phone, OTP sent, pairing code, phase times) lives server-only in personal_wa_link_progress; begin returns provisioning and polls fetch the code. Why: refresh resumes the step and no call runs long enough to time out.

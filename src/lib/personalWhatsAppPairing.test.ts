@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startPersonalWaLink, checkPersonalWaLink, disconnectPersonalWa } from './personalWhatsAppSetup.server';
+import { startPersonalWaLink, checkPersonalWaLink, disconnectPersonalWa, pollPersonalWaPairing } from './personalWhatsAppSetup.server';
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 function fixture(authorized = false, hasInstance = true, listed: Array<Record<string, unknown>> = []) {
   let provisioned = hasInstance;
@@ -29,7 +29,9 @@ function fixture(authorized = false, hasInstance = true, listed: Array<Record<st
 describe('single personal phone-code flow', () => {
   it('returns the provider pairing code, then verifies the same number without sending a Rita request', async () => {
     const f = fixture();
-    expect(await startPersonalWaLink(f.admin, 'owner', 'owner', '0546811841')).toEqual({ kind: 'code', value: '12345678' });
+    expect(await startPersonalWaLink(f.admin, 'owner', 'owner', '0546811841')).toEqual({ kind: 'provisioning', value: '' });
+    expect(f.request.mock.calls.some(([url]) => String(url).includes('/getAuthorizationCode/'))).toBe(false);
+    expect(await pollPersonalWaPairing(f.admin, 'owner', 'owner', '0546811841')).toEqual({ connected: false, kind: 'code', value: '12345678' });
     const codeCalls = f.request.mock.calls.filter(([url]) => String(url).includes('/getAuthorizationCode/'));
     expect(codeCalls).toHaveLength(1);
     expect(JSON.parse(String(codeCalls[0]?.[1]?.body))).toEqual({ phoneNumber: 972546811841 });
@@ -53,7 +55,7 @@ describe('single personal phone-code flow', () => {
   it('creates a partner instance with the inbound webhook and returns no credentials', async () => {
     const f = fixture(false, false);
     const result = await startPersonalWaLink(f.admin, 'owner', 'owner', '0546811841');
-    expect(result).toEqual({ kind: 'code', value: '12345678' });
+    expect(result).toEqual({ kind: 'provisioning', value: '' });
     expect(result).not.toHaveProperty('token');
     const create = f.request.mock.calls.find(([url]) => String(url).includes('/partner/createInstance/'));
     expect(create).toBeDefined();
@@ -72,7 +74,8 @@ describe('single personal phone-code flow', () => {
   });
   it('recognizes an already-authorized instance instead of requesting another code', async () => {
     const f = fixture(true);
-    expect(await startPersonalWaLink(f.admin, 'owner', 'owner', '0546811841')).toEqual({ kind: 'linked', value: '' });
+    expect(await startPersonalWaLink(f.admin, 'owner', 'owner', '0546811841')).toEqual({ kind: 'provisioning', value: '' });
+    expect(await pollPersonalWaPairing(f.admin, 'owner', 'owner', '0546811841')).toEqual({ connected: true });
     expect(f.request.mock.calls.some(([url]) => String(url).includes('/getAuthorizationCode/'))).toBe(false);
   });
 });

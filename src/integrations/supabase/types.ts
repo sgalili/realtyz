@@ -9854,6 +9854,43 @@ export type Database = {
           },
         ]
       }
+      personal_wa_link_progress: {
+        Row: {
+          code_issued_at: string | null
+          otp_channel: string | null
+          otp_sent_at: string | null
+          pairing_code: string | null
+          phase_started_at: string | null
+          phone: string
+          updated_at: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_issued_at?: string | null
+          otp_channel?: string | null
+          otp_sent_at?: string | null
+          pairing_code?: string | null
+          phase_started_at?: string | null
+          phone: string
+          updated_at?: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        Update: {
+          code_issued_at?: string | null
+          otp_channel?: string | null
+          otp_sent_at?: string | null
+          pairing_code?: string | null
+          phase_started_at?: string | null
+          phone?: string
+          updated_at?: string
+          user_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_wa_phone_verifications: {
         Row: {
           phone: string
