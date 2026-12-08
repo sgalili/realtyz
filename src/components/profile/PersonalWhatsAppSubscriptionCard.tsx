@@ -15,6 +15,7 @@ import { personalWaTrialSecondsLeft, PERSONAL_WA_TRIAL_MESSAGES, showPersonalWaS
 import { openOfficialWhatsApp } from '@/lib/officialWa';
 import { personalWaSetupRequest } from '../../../supabase/functions/_shared/personalWaOnboarding';
 import { PersonalWhatsAppIdentityCard } from './PersonalWhatsAppIdentityCard';
+import { WhatsAppLinkSlider } from './WhatsAppLinkSlider';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { GrowCustomerField } from '../../../supabase/functions/_shared/growPayment';
@@ -165,19 +166,6 @@ function OtpBoxes({ value, onChange, disabled }: { value: string; onChange: (v: 
       onPaste={e => { const d = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4); if (d) { e.preventDefault(); onChange(d); refs.current[Math.min(d.length, 3)]?.focus(); } }}
       onChange={e => { const d = e.target.value.replace(/\D/g, '').slice(-1); if (!d) return; if (value.length < i) { onChange((value + d).slice(0, 4)); refs.current[Math.min(value.length + 1, 3)]?.focus(); return; } set(i, d); if (i < 3) refs.current[i + 1]?.focus(); }}
       onKeyDown={e => { if (e.key === 'Backspace') { e.preventDefault(); if (value[i]) set(i, ''); else if (i > 0) { set(i - 1, ''); refs.current[i - 1]?.focus(); } } else if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus(); else if (e.key === 'ArrowRight' && i < 3) refs.current[i + 1]?.focus(); }} />)}
-  </div>;
-}
-
-function LinkedDevicesHelp() {
-  return <div className="rounded-xl border border-border bg-muted/40 p-4 text-right">
-    <p className="mb-2 text-lg font-semibold text-foreground">איך מקשרים בטלפון</p>
-    <ol className="list-decimal space-y-1.5 pr-5 text-lg leading-relaxed text-foreground">
-      <li>פותחים וואטסאפ בטלפון הנייד.</li>
-      <li>נכנסים ל<b>הגדרות</b> (שלוש הנקודות למעלה).</li>
-      <li>בוחרים <b>מכשירים מקושרים</b>, ואז <b>קישור מכשיר</b>.</li>
-      <li>לוחצים למטה על <b>קישור באמצעות מספר טלפון</b>.</li>
-      <li>מקלידים בטלפון <b>ידנית</b> את 8 התווים שמופיעים כאן במסך. בוואטסאפ אי אפשר להדביק את הקוד.</li>
-    </ol>
   </div>;
 }
 
@@ -411,7 +399,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
               {result.value && <p className="text-base font-semibold">הקלידו את הקוד ידנית בוואטסאפ, אי אפשר להדביק אותו שם</p>}
               {!result.value && <p role="status" className="text-sm text-muted-foreground">הקוד עדיין לא התקבל מהמופע. ממתינים, זה מתעדכן לבד</p>}
               <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
-              <LinkedDevicesHelp />
+              <WhatsAppLinkSlider />
             </>}
             {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות</p>}
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
