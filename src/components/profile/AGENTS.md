@@ -1,0 +1,1 @@
+- Personal WA link progress lives server-only in personal_wa_link_progress; begin returns provisioning and polls fetch the code. Why: refresh resumes the step, no call times out.
