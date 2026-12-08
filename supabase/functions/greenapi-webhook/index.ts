@@ -43,6 +43,8 @@ async function handleStateChange(admin: any, payload: any) {
   if (!ws?.green_api_token) return { ok: true, ignored: "unknown_instance" };
   const live = await getStateInstance({ instance_id: instanceId, token: String(ws.green_api_token) }).catch(() => null);
   if (!live) return { ok: true, ignored: "state_unavailable" };
+  // Only a definite answer changes the saved status; transient or failed reads never drop a live connection.
+  if (!live.ok || !["authorized", "notAuthorized", "blocked"].includes(String(live.state))) return { ok: true, ignored: "state_transient" };
   await admin
     .from("workspace_whatsapp_settings")
     .update({ qr_status: live.status, last_checked_at: new Date().toISOString() })

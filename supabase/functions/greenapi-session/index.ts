@@ -193,7 +193,8 @@ Deno.serve(async (req) => {
       const state = await getStateInstance(creds);
       const phone = state.status === "connected" ? await getLinkedPhone(creds) : null;
       if (state.status === "connected") await ensureWebhook();
-      await persist({
+      // Transient or failed reads keep the saved status; only definite answers are stored.
+      if (state.ok && ["authorized", "notAuthorized", "blocked"].includes(String(state.state))) await persist({
         qr_status: state.status,
         ...(phone ? { qr_phone: phone } : {}),
       });
