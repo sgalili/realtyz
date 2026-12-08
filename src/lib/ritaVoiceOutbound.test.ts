@@ -122,6 +122,16 @@ describe('Rita outbound context', () => {
     await expect(startRitaOutboundCall({ admin, userClient, userId: BROKER_ID, rawInput: { phone_number: '+972501234567', call_role: 'broker_support' } })).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it('dials a non-broker account at its own saved phone when no role is requested', async () => {
+    vi.stubEnv('ELEVENLABS_API_KEY', 'test-key');
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => Response.json(url.endsWith('/user/subscription') ? { character_count: 0, character_limit: 1000, can_extend_character_limit: false } : { success: true, conversation_id: 'self-call' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { admin, userClient } = mockClients(false);
+    await startRitaOutboundCall({ admin, userClient, userId: BROKER_ID, rawInput: { phone_number: '972501234567', source: 'broker_assistant', record_call: false } });
+    const body = JSON.parse(String(fetchMock.mock.calls.find(call => call[0].endsWith('/outbound-call'))?.[1]?.body));
+    expect(body.to_number).toBe('+972501234567');
+    expect(body.conversation_initiation_client_data.dynamic_variables.call_role).toBe('general_inbound');
+  });
   it('does not save or dial a call with the observed four-credit provider balance', async () => {
     vi.stubEnv('ELEVENLABS_API_KEY', 'test-key');
     const fetchMock = vi.fn(async (_url: string) => Response.json({ character_count: 87872, character_limit: 87876, can_extend_character_limit: false }));

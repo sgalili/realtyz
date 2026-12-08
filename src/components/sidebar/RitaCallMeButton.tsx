@@ -32,15 +32,16 @@ export function RitaCallMeButton() {
   const dial = async () => {
     setBusy(true);
     try {
-      await call({ data: { call_role: 'broker_support', source: 'broker_assistant', record_call: false } });
+      // The server derives the role from the account's verified roles; the saved profile phone is the only target it accepts.
+      await call({ data: { phone_number: data?.phone ?? '', source: 'broker_assistant', record_call: false } });
       toast.success('ריטה מתקשרת אליך עכשיו');
       setOpen(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'לא ניתן להתחיל את השיחה');
+      toast.error(ritaCallErrorMessage(error));
     } finally { setBusy(false); }
   };
   return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label="ריטה תתקשר אליי" title="ריטה תתקשר אליי" className="mb-1.5 shrink-0 bg-transparent p-0 text-destructive">
+    <button type="button" onClick={() => setOpen(true)} aria-label="ריטה תתקשר אליי" title="ריטה תתקשר אליי" className="shrink-0 border-0 bg-transparent p-0 text-destructive">
       <Phone className="h-5 w-5" />
     </button>
     <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
@@ -62,4 +63,15 @@ export function RitaCallMeButton() {
       </AlertDialogContent>
     </AlertDialog>
   </>;
+}
+
+export function ritaCallErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message.includes('מאומת')) return 'השיחה לא הופעלה: מספר הטלפון בפרופיל חסר או אינו תקין. עדכנו אותו בפרופיל ונסו שוב.';
+  if (message.includes('ElevenLabs אינו מחובר')) return 'השיחה לא הופעלה: שירות השיחות של ריטה אינו מחובר כרגע.';
+  if (/קרדיט|balance|יתרה/.test(message)) return 'השיחה לא הופעלה: אין כרגע מספיק יתרה אצל שירות השיחות.';
+  if (message.includes('דחה')) return 'השיחה לא הופעלה: שירות השיחות דחה את הבקשה. נסו שוב בעוד כמה דקות.';
+  if (message.includes('נשלחה אך')) return 'ייתכן שהשיחה כבר יצאה, אבל שמירת הפרטים נכשלה. אל תחייגו שוב לפני שתבדקו את הטלפון.';
+  if (message.includes('התחברות') || message === 'Unauthorized') return 'השיחה לא הופעלה: יש להתחבר מחדש.';
+  return 'השיחה לא הופעלה בגלל תקלה זמנית. נסו שוב בעוד כמה דקות.';
 }

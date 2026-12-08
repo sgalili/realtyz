@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowUp, Maximize2, Trash2 } from 'lucide-react';
+import { SendHorizontal, Maximize2, Trash2 } from 'lucide-react';
 import { RitaCallMeButton } from '@/components/sidebar/RitaCallMeButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -164,6 +164,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           <div className="is-assistant group flex w-full items-start gap-2">
             <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />
             <p className="max-w-[78%] whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2 text-xs text-foreground">{firstName ? `היי ${firstName}, מה עושים היום?` : RITA_CHAT_GREETING}</p>
+            <span className="ms-auto mt-1 shrink-0"><RitaCallMeButton /></span>
           </div>
           {messages.map((message, index) => {
             const mine = message.role === 'user';
@@ -175,9 +176,8 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           {loading && <div className="flex items-center gap-2"><RitaAvatar className="h-7 w-7" /><p className="animate-pulse text-muted-foreground">ריטה חושבת…</p></div>}
         </div>
       </div>
-      <form className="mt-2 flex items-end gap-1.5 rounded-lg border border-border bg-background px-1.5 py-1" onSubmit={(event) => { event.preventDefault(); send(); }}>
-        <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-0.5 shrink-0 rounded-full"><RitaUserAvatar className="h-7 w-7" /></button>
-        <RitaCallMeButton />
+      <form className="mt-2 flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
+        <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>
         <textarea
           ref={textareaRef}
           value={text}
@@ -188,9 +188,9 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           onFocus={(event) => { setInputFocused(true); const textarea = event.currentTarget; window.setTimeout(() => textarea.scrollIntoView({ block: 'nearest' }), 300); }}
           aria-label="הודעה לריטה"
           rows={1}
-          className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 text-xs text-foreground outline-hidden [field-sizing:fixed]"
+          className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto rounded-lg border border-muted-foreground/40 bg-background px-2.5 py-2 text-xs text-foreground shadow-[inset_0_1px_2px_hsl(var(--foreground)/0.08)] outline-hidden [field-sizing:fixed] focus:border-muted-foreground/60"
         />
-        <Button type="submit" size="icon" disabled={!text.trim() || loading || !ready} className="mb-0.5 h-7 w-7 shrink-0 rounded-full" aria-label="שליחה"><ArrowUp className="h-4 w-4" /></Button>
+        <Button type="submit" size="icon" disabled={!text.trim() || loading || !ready} className="mb-1 h-9 w-9 shrink-0 rounded-full" aria-label="שליחה"><SendHorizontal className="h-4 w-4 -scale-x-100" /></Button>
       </form>
     </div>
   );
