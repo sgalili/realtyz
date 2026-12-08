@@ -1,0 +1,2 @@
+UPDATE public.action_pricing SET price_agorot = 80, label_he = 'שיחת טלפון AI', updated_at = now() WHERE action_key = 'ai_call_minute';
+INSERT INTO public.action_pricing (action_key, label_he, unit_he, price_agorot, sort_order) VALUES ('ivr_minute', 'הודעה מוקלטת IVR', 'דקה', 20, 7) ON CONFLICT (action_key) DO UPDATE SET label_he = EXCLUDED.label_he, unit_he = EXCLUDED.unit_he, price_agorot = EXCLUDED.price_agorot;

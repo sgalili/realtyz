@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowUp, Maximize2, Trash2 } from 'lucide-react';
+import { RitaCallMeButton } from '@/components/sidebar/RitaCallMeButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { RitaAvatar } from '@/components/RitaAvatar';
@@ -176,6 +177,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
       </div>
       <form className="mt-2 flex items-end gap-1.5 rounded-lg border border-border bg-background px-1.5 py-1" onSubmit={(event) => { event.preventDefault(); send(); }}>
         <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-0.5 shrink-0 rounded-full"><RitaUserAvatar className="h-7 w-7" /></button>
+        <RitaCallMeButton />
         <textarea
           ref={textareaRef}
           value={text}

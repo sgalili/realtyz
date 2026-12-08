@@ -51,6 +51,7 @@ export const ACTION_META: Record<string, { icon: LucideIcon; tone: string }> = {
   rita_chat: { icon: Bot, tone: 'bg-secondary text-secondary-foreground' },
   group_post: { icon: Users, tone: 'bg-primary/15 text-primary' },
   ai_call_minute: { icon: Phone, tone: 'bg-destructive/15 text-destructive' },
+  ivr_minute: { icon: Phone, tone: 'bg-amber-500/15 text-amber-600' },
 };
 
 /** Parses action charge notes stored as "action|quantity|label". */

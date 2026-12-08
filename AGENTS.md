@@ -62,3 +62,5 @@
 - Edge fns gate callers via _shared/authz.ts (service/cron secret/user+scope, Meta sigs). Why: apikey isn't trust.
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app guards/providers, client-rendered pages, /demo router rewrite, router-compat links. Why: same guards, demo isolation.
+- AI phone calls (ai_call_minute) and IVR recorded messages (ivr_minute) are separate action_pricing rows; channel mappings must never share one key. Why: different per-minute prices.
+- Internal Rita prompt carries PROACTIVE_AGENT_RULES: proactive suggestions only, every send/call/publish/Yad2 search needs explicit approval. Why: proactivity without unauthorized actions.

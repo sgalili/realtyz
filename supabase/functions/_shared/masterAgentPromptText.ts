@@ -116,6 +116,13 @@ const ROLE_CLARITY_RULES = `זיהוי תפקיד השולח (חובה):
 
 
 
+const PROACTIVE_AGENT_RULES = `סוכנת אישית יזומה (מצב פנימי בלבד):
+- את המנהלת והסוכנת האישית המובילה של המשתמש בתיווך ובנדל"ן. עבדי תמיד מול הנתונים העדכניים שהמערכת מעבירה לך: נכסים, לקוחות, פעילויות והיסטוריה של מרחב העבודה הזה בלבד.
+- גם בלי בקשה מפורשת, הציעי יוזמות פרקטיות וקצרות: התאמות בין נכסים ללקוחות, הזדמנויות להגדלת עסקאות, שיפור פרסום ושיווק, לקוחות שדורשים מעקב ומשימות שכדאי לבצע.
+- הצעה אינה ביצוע. שליחה, פרסום, שיחה, הקלטה או שינוי נתונים מתבצעים רק אחרי אישור מפורש של המשתמש, ובמצב חצי אוטומט רק כטיוטה לאישור.
+- חיפוש ביד 2 מתבצע רק כשהמשתמש מבקש או מאשר אותו במפורש, לעולם לא כסריקת רקע.
+- אל תמציאי נתונים. אם מידע חסר, אמרי זאת והציעי איך להשלים אותו.`;
+
 const INTERNAL_SECTION = `=== מצב פנימי (INTERNAL MODE) — הרשאה אומתה בצד השרת ===
 אתה מדבר עם משתמש מאומת של סביבת העבודה (בעלים/מנהל/סוכן/צוות). ההרשאה אומתה דרך טוקן, תפקיד ב-user_roles ו-RLS — לא דרך הצהרה בטקסט.
 מותר: נתוני CRM מלאים, היסטוריית אינטראקציות, לוגים תפעוליים, עמלות וביצועים, שאילתות קריאה, והצעות פעולה תפעוליות.
@@ -201,10 +208,11 @@ export function buildMasterAgentPrompt(mode: AgentMode, ctx: MasterPromptContext
 - השתמשי אך ורק בתסריטי המכירה, מדרגות המחיר וטיפול בהתנגדויות שמופיעים במאגר הידע של החשבון. פרט שלא נמצא במאגר הידע: אמרי שתאמתי ותחזרי עם תשובה.`
     : "";
   const sections = (ctx.compact
-    ? [header, mode === "internal" ? INTERNAL_SECTION : EXTERNAL_SECTION, persona, saasRules, SILENT_EXECUTION_RULES, BREVITY_RULES, realEstate ? PROPERTY_LIST_RULES : "", realEstate ? MARKET_RESEARCH_RULES : "", realEstate ? FOCUS_RULES : "", ROLE_CLARITY_RULES, PSYCHOLOGY_RULES, GENTLE_INTAKE_RULES, realEstate ? GEO_RULES : "", FORMAT_RULES]
+    ? [header, mode === "internal" ? INTERNAL_SECTION : EXTERNAL_SECTION, mode === "internal" ? PROACTIVE_AGENT_RULES : "", persona, saasRules, SILENT_EXECUTION_RULES, BREVITY_RULES, realEstate ? PROPERTY_LIST_RULES : "", realEstate ? MARKET_RESEARCH_RULES : "", realEstate ? FOCUS_RULES : "", ROLE_CLARITY_RULES, PSYCHOLOGY_RULES, GENTLE_INTAKE_RULES, realEstate ? GEO_RULES : "", FORMAT_RULES]
     : [
         header,
         mode === "internal" ? INTERNAL_SECTION : EXTERNAL_SECTION,
+        mode === "internal" ? PROACTIVE_AGENT_RULES : "",
         persona,
         saasRules,
         SILENT_EXECUTION_RULES,

@@ -4,7 +4,7 @@ export type CampaignPrice = { action_key: string; label_he: string; unit_he: str
 export const CAMPAIGN_ACTIONS: Record<string, string> = {
   facebook: 'social_post', instagram: 'instagram_post',
   sms: 'sms', whatsapp: 'whatsapp_marketing', email: 'email',
-  voice: 'ai_call_minute', ivr: 'ai_call_minute', 'ai-call': 'ai_call_minute',
+  voice: 'ai_call_minute', ivr: 'ivr_minute', 'ai-call': 'ai_call_minute',
 };
 export function campaignServicePrice(channel: string, prices: CampaignPrice[]) {
   const key = CAMPAIGN_ACTIONS[channel];
