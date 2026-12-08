@@ -1,4 +1,4 @@
-export const TIMELINE_PANEL_DEFAULT_HEIGHT = 360;
+export const TIMELINE_PANEL_DEFAULT_HEIGHT = 360; // Room for the heading, filters and four to five message lines.
 export const TIMELINE_PANEL_MIN_HEIGHT = 280;
 export const TIMELINE_PANEL_MAX_HEIGHT = 720;
 export const TIMELINE_PANEL_COLLAPSE_BELOW = 120;

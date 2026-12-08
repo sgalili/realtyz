@@ -56,7 +56,7 @@ export function buyerPropertyScore(criteria: BuyerCriteria, property: BuyerPrope
   const maxPrice = number(criteria['budget_max']) ?? budgetRange?.budget_max ?? null;
   if (minPrice !== null || maxPrice !== null) {
     if (property.price === null) reject('מחיר הנכס לא צוין');
-    else if (maxPrice !== null && property.price > maxPrice) reject(`חריגת מחיר: ${fmt(property.price)} מעל התקציב ${fmt(maxPrice)}`);
+    else if (maxPrice !== null && property.price > maxPrice) reject(`חריגת מחיר: ${fmt(property.price)} מעל התקציב ${fmt(maxPrice)}`, true);
     else if (minPrice !== null && property.price < minPrice) reject(`מחיר ${fmt(property.price)} מתחת לטווח המבוקש ${fmt(minPrice)}`);
   }
   const numericRanges: { value:number | null; min:number | null; max:number | null; label:string; unit?:string }[] = [
@@ -156,7 +156,7 @@ export function buyerPropertyScore(criteria: BuyerCriteria, property: BuyerPrope
     preference(satisfied);
     if (!satisfied) mismatches.push(Number.isFinite(availability) ? `תאריך הכניסה ${String(property.attributes['available_from'] ?? property.attributes['move_in_date'])} מאוחר מהמבוקש` : 'תאריך הכניסה לא צוין');
   }
-  return { matches, eligible:true, exact:mismatches.length === 0 && earned === possible, score:earned, mismatches:[...new Set(mismatches)] };
+  return { matches, eligible, exact:eligible && mismatches.length === 0 && earned === possible, score:earned, mismatches:[...new Set(mismatches)] };
 }
 
 export function buyerPropertyMatches(criteria: BuyerCriteria, property: BuyerProperty): boolean {

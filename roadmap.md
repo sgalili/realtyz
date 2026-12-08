@@ -1863,3 +1863,10 @@ Recent AI routing:
 - [x] Merge buyer/renter requirements and matching keywords into one 18px-text panel with pencil editing and workspace-scoped saving.
 - [x] Remove the separate post-result keyword input and feed each saved requirement line to Yad2 AI queries and internal match scoring.
 - [x] Test editing/saving and both search-query paths without starting a live scan, sending or publishing; 34 focused tests and typecheck passed. Browser verified renter save/readback and cleanup of all temporary test rows.
+
+## Matching and client-card refinements December 8
+- [x] Enforce buyer/renter deal type and maximum budget, including re-filtering saved results; load ranked matches in server pages of 10 only.
+- [x] Restyle and progressively disclose match details; align photos, enlarge text and remove unavailable-source warnings.
+- [x] Fix buyer/renter icon detection and automatic scroll/start, and leave empty unified requirements blank.
+- [x] Add 15px profile spacing; refine timeline bare filters, opposite counter, 360px default, subtle resizing, persistence and two-direction swipe.
+- [x] 43 focused tests and typecheck passed. Browser verified 10→20 pagination, inline expansion, automatic icon scroll/start, timeline styling, swipe and saved height; no live Yad2 scan, message or publication ran.

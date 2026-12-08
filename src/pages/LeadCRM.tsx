@@ -7,6 +7,7 @@ import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings'
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
 import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
+import { resolveBuyerLeadKind } from '@/lib/buyerLeadKind';
 import { ClientMatchButton } from '@/components/leads/ClientMatchButton';
 import { SearchCheck } from 'lucide-react';
 import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
@@ -17,7 +18,7 @@ function BrokerBuyerDetails({ lead, lockedKind }: { lead:{ id:string;full_name:s
   const preferences = lead.preferences ?? {};
   const kind = String(lockedKind ?? preferences['lead_kind'] ?? '');
   if (!brokersOnly || !['buyer','renter','seller','landlord','trader'].includes(kind)) return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} />}</>;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -1864,6 +1865,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
   const messageSentiment = getSentimentFromMessages(activeVoterMessages);
   const managedLeadOpen = Boolean(selectedVoterId && leadAccess.data?.can_manage === true);
+  const selectedMatchKind = selectedVoter ? resolveBuyerLeadKind(selectedVoter.preferences?.lead_kind,(selectedVoter as any).lead_category,lockedKind) : null;
 
   return (
     <div className={managedLeadOpen || lockedKind ? "relative pb-20 pt-0" : "space-y-4 relative pb-20 pt-0"}>
@@ -2386,7 +2388,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
             return (
               <>
-                <div className="flex flex-col items-center gap-1.5 pb-1">
+                <div className="flex flex-col items-center gap-1.5 pb-1 pt-[15px]">
                   {(() => {
                     // Merge column-level social identifiers with the enrichment
                     // profile so the pic-fetch menu offers every channel we know
@@ -2478,7 +2480,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         {listingsEnabled && (
                           <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-orange-500 shadow-none hover:bg-transparent focus-visible:bg-transparent active:bg-transparent data-[state=open]:bg-transparent [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
                         )}
-                        {['buyer','renter'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <button type="button" aria-label="התאמת נכסים מדויקת" title="התאמת נכסים מדויקת: יד2 ואז המאגר הפנימי" onClick={() => { window.dispatchEvent(new CustomEvent('client-match:run', { detail: selectedVoter.id })); window.setTimeout(() => document.getElementById(`buyer-matching-${selectedVoter.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
+                        {selectedMatchKind && <button type="button" aria-label="התאמת נכסים מדויקת" title="התאמת נכסים מדויקת: יד2 ואז המאגר הפנימי" onClick={() => { window.dispatchEvent(new CustomEvent('client-match:run', { detail: selectedVoter.id })); window.setTimeout(() => document.getElementById(`buyer-matching-${selectedVoter.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
                           <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>}
                         {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} />}

@@ -58,10 +58,11 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
   try {
     const mode = await db.rpc('get_public_platform_settings');
     if (mode.error || mode.data?.[0]?.platform_mode !== 'brokers_only') { await save({ status:'cancelled',step:'החיפוש הופסק' }); return { claimed:true,cancelled:true }; }
-    const lead = await db.from('leads').select('id,is_demo,preferences').eq('id',job.lead_id).eq('workspace_owner_id',job.workspace_owner_id).maybeSingle();
+    const lead = await db.from('leads').select('id,is_demo,preferences,lead_category').eq('id',job.lead_id).eq('workspace_owner_id',job.workspace_owner_id).maybeSingle();
     if (lead.error || !lead.data || lead.data.is_demo) throw new Error('כרטיס הלקוח אינו זמין');
     const preferences = lead.data.preferences as Record<string,unknown> | null;
-    const kind = preferences?.['lead_kind'];
+    const { resolveBuyerLeadKind } = await import('./buyerLeadKind');
+    const kind = resolveBuyerLeadKind(preferences?.['lead_kind'],lead.data.lead_category,criteria['lead_kind']);
     if (kind !== 'buyer' && kind !== 'renter') { await save({ status:'cancelled',step:'החיפוש הופסק' }); return { claimed:true,cancelled:true }; }
     // Full requirements profile: card fields first, then facts stated explicitly in chats, messages and the activity log.
     await save({ step:'בניית פרופיל דרישות' });
@@ -192,7 +193,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
       }
     }
     const failed = sources.some(s => s.status === 'failed' || s.status === 'partial');
-    await save({ status:failed ? 'partial' : 'complete',step:failed ? 'החיפוש הושלם חלקית' : 'החיפוש הושלם',sources:JSON.parse(JSON.stringify(sources)),lease_until:null,error:failed ? 'חלק מהמקורות אינם זמינים' : null });
+    await save({ status:failed ? 'partial' : 'complete',step:failed ? 'החיפוש הושלם חלקית' : 'החיפוש הושלם',sources:JSON.parse(JSON.stringify(sources)),lease_until:null,error:null });
     return { claimed:true,matched:matches.length,scanned };
   } catch (error) {
     if (error instanceof BuyerSearchStoppedError) return { claimed:true,cancelled:true };

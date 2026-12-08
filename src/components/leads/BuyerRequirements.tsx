@@ -72,7 +72,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
           <Button type="button" variant="outline" disabled={savingRequirements} onClick={() => setEditingRequirements(false)}>ביטול</Button>
           <Button type="button" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
         </div>
-      </div> : <p className={`whitespace-pre-wrap break-words text-lg font-medium leading-8 ${requirementsText ? 'text-foreground' : 'text-muted-foreground'}`}>{requirementsText || 'לא הוזנו דרישות או מילות מפתח.'}</p>}
+      </div> : requirementsText ? <p className="whitespace-pre-wrap break-words text-lg font-medium leading-8 text-foreground">{requirementsText}</p> : null}
     </div>}
     <dl className="space-y-1 text-sm">{Object.entries(preferences).filter(([key,value]) => (labels[key] || key === 'notes') && !internalKeys.has(key) && !numericKeys.includes(key) && (owner || key !== 'requirements') && value !== null && value !== '').map(([key,value]) => <div key={key} className="flex gap-3 items-start"><dt className="text-muted-foreground shrink-0">{labels[key] ?? 'הערות'}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{display(value)}</dd></div>)}</dl>
   </section>;

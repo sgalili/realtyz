@@ -1,6 +1,17 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
+import { buyerMatchPage } from './buyerSearchPagination';
+import { resolveBuyerLeadKind } from './buyerLeadKind';
+import { rankBuyerProperties, type BuyerProperty } from './buyerMatching';
+import type { Json } from '@/integrations/supabase/types';
+
+const rankedMatches = (criteria:Json,matches:Json): Json[] => {
+  const parsedCriteria = criteria && typeof criteria === 'object' && !Array.isArray(criteria) ? criteria as Record<string,unknown> : {};
+  const parsedMatches = (Array.isArray(matches) ? matches : []) as unknown as BuyerProperty[];
+  return JSON.parse(JSON.stringify(rankBuyerProperties(parsedCriteria,parsedMatches))) as Json[];
+};
+
 export const getBuyerSearches = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input:unknown) => z.object({ workspaceId:z.string().uuid(),leadId:z.string().uuid().optional() }).parse(input))
   .handler(async ({ data,context }) => {
@@ -8,7 +19,20 @@ export const getBuyerSearches = createServerFn({ method:'POST' }).middleware([re
     if (data.leadId) query.eq('lead_id',data.leadId);
     const result = await query;
     if (result.error) throw new Error('טעינת החיפוש נכשלה');
-    return result.data ?? [];
+    const rows = result.data ?? [];
+    if (!data.leadId) return rows;
+    return rows.map((row,index) => {
+      if (index !== 0) return row;
+      const ranked = rankedMatches(row.criteria,row.matches);
+      return { ...row,matches:buyerMatchPage(ranked,0).matches,matched_count:ranked.length };
+    });
+  });
+export const getBuyerSearchMatches = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input:unknown) => z.object({ jobId:z.string().uuid(),offset:z.number().int().min(0),limit:z.number().int().min(1).max(10) }).parse(input))
+  .handler(async ({ data,context }) => {
+    const result = await context.supabase.from('buyer_search_jobs').select('id,criteria,matches').eq('id',data.jobId).maybeSingle();
+    if (result.error || !result.data) throw new Error('טעינת ההתאמות נכשלה');
+    return buyerMatchPage(rankedMatches(result.data.criteria,result.data.matches),data.offset,data.limit);
   });
 export const cancelBuyerSearch = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input:unknown) => z.object({ jobId:z.string().uuid() }).parse(input))
@@ -41,15 +65,17 @@ export async function handleBuyerSearchRequest(request:Request) {
     const { runBuyerSearch } = await import('./buyerSearch.server');
     return Response.json(await runBuyerSearch(supabaseAdmin,input.job_id));
   } catch { return Response.json({ error:'החיפוש לא הושלם' },{ status:500 }); }
-}export const requestBuyerSearch = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator((input:unknown) => z.object({ leadId:z.string().uuid(),workspaceId:z.string().uuid() }).parse(input))
+}
+export const requestBuyerSearch = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input:unknown) => z.object({ leadId:z.string().uuid(),workspaceId:z.string().uuid(),kind:z.enum(['buyer','renter']).optional() }).parse(input))
   .handler(async ({ data,context }) => {
     // Caller RLS proves workspace access to this buyer before privileged queueing.
-    const lead = await context.supabase.from('leads').select('id,workspace_owner_id,full_name,preferences,city,neighborhood,address,deal_type,is_demo').eq('id',data.leadId).eq('workspace_owner_id',data.workspaceId).maybeSingle();
+    const lead = await context.supabase.from('leads').select('id,workspace_owner_id,full_name,preferences,city,neighborhood,address,deal_type,is_demo,lead_category').eq('id',data.leadId).eq('workspace_owner_id',data.workspaceId).maybeSingle();
     if (lead.error || !lead.data) throw new Error('הלקוח אינו זמין במרחב העבודה');
     const row = lead.data as Record<string,unknown>;
     const prefs = row['preferences'] && typeof row['preferences'] === 'object' && !Array.isArray(row['preferences']) ? row['preferences'] as Record<string,unknown> : {};
-    if (row['is_demo'] === true || (prefs['lead_kind'] !== 'buyer' && prefs['lead_kind'] !== 'renter')) throw new Error('איתור נכסים זמין לקונים ולשוכרים בלבד');
+    const kind = resolveBuyerLeadKind(prefs['lead_kind'],row['lead_category'],data.kind);
+    if (row['is_demo'] === true || !kind) throw new Error('איתור נכסים זמין לקונים ולשוכרים בלבד');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     // Rapid repeat requests (double taps, save + button) reuse the fresh job
     // instead of cancelling it mid-search.
@@ -57,7 +83,7 @@ export async function handleBuyerSearchRequest(request:Request) {
     if (recent.data) return { jobId:recent.data.id };
     await supabaseAdmin.from('buyer_search_jobs').update({ status:'cancelled',updated_at:new Date().toISOString() }).eq('lead_id',data.leadId).eq('workspace_owner_id',data.workspaceId).in('status',['queued','searching']);
     const extra = Object.fromEntries(['city','neighborhood','address','deal_type'].filter(k => row[k] != null && row[k] !== '').map(k => [k,row[k]]));
-    const inserted = await supabaseAdmin.from('buyer_search_jobs').insert({ workspace_owner_id:data.workspaceId,lead_id:data.leadId,buyer_name:String(row['full_name'] ?? ''),criteria:JSON.parse(JSON.stringify({ ...prefs,...extra })) }).select('id').single();
+    const inserted = await supabaseAdmin.from('buyer_search_jobs').insert({ workspace_owner_id:data.workspaceId,lead_id:data.leadId,buyer_name:String(row['full_name'] ?? ''),criteria:JSON.parse(JSON.stringify({ ...prefs,lead_kind:kind,...extra,deal_type:kind === 'renter' ? 'rent' : 'sale' })) }).select('id').single();
     if (inserted.error) throw new Error('לא ניתן להתחיל חיפוש');
     return { jobId:inserted.data.id };
   });
