@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { SendHorizontal, Maximize2, Trash2 } from 'lucide-react';
+import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { RitaCallMeButton } from '@/components/sidebar/RitaCallMeButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -29,6 +31,18 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   const listRef = useRef<HTMLDivElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const baseTextRef = useRef('');
+  const join = (base: string, add: string) => [base.trim(), add.trim()].filter(Boolean).join(' ');
+  const rec = useVoiceRecorder({
+    language: 'he',
+    livePreview: true,
+    onInterim: (live) => setText(join(baseTextRef.current, live)),
+    onTranscript: (spoken) => { setText(join(baseTextRef.current, spoken)); window.setTimeout(() => textareaRef.current?.focus(), 0); },
+    onError: (message) => { setText(baseTextRef.current); toast.error(message); },
+  });
+  const startRecording = () => { baseTextRef.current = text; void rec.start(); };
+  const discardRecording = () => { rec.cancel(); setText(baseTextRef.current); };
+  const mm = `${Math.floor(rec.seconds / 60)}:${String(rec.seconds % 60).padStart(2, '0')}`;
 
   useEffect(() => {
     const refresh = () => { void cache.invalidateQueries({ queryKey: ['rita-workspace-identity'] }); };
@@ -75,7 +89,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   };
   const send = () => {
     const value = text.trim();
-    if (!value || loading || !ready) return;
+    if (!value || loading || !ready || rec.isBusy) return;
     window.dispatchEvent(new CustomEvent('rita:send', { detail: { text: value, scope } }));
     setText('');
     if (textareaRef.current) textareaRef.current.style.height = '';
@@ -182,6 +196,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           ref={textareaRef}
           value={text}
           onChange={(event) => setText(event.target.value)}
+          readOnly={rec.isBusy}
           onInput={(event) => resizeRitaTextarea(event.currentTarget)}
           onKeyDown={handleKeyDown}
           onBlur={() => setInputFocused(false)}
@@ -190,7 +205,23 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           rows={1}
           className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto rounded-lg border border-muted-foreground/40 bg-background px-2.5 py-2 text-xs text-foreground shadow-[inset_0_1px_2px_hsl(var(--foreground)/0.08)] outline-hidden [field-sizing:fixed] focus:border-muted-foreground/60"
         />
-        <Button type="submit" size="icon" disabled={!text.trim() || loading || !ready} className="mb-1 h-9 w-9 shrink-0 rounded-full" aria-label="שליחה"><SendHorizontal className="h-4 w-4 -scale-x-100" /></Button>
+        {rec.isRecording || rec.isStarting ? (
+          <div className="mb-1 flex shrink-0 items-center gap-1" aria-live="polite">
+            <button type="button" onClick={discardRecording} aria-label="מחיקת ההקלטה" title="מחיקה" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" /></button>
+            <span className="flex min-w-[3.25rem] items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
+              <span className={cn('h-2 w-2 rounded-full', rec.isStarting ? 'bg-muted-foreground/50' : rec.isPaused ? 'bg-amber-500' : 'animate-pulse bg-red-500')} />
+              {rec.isStarting ? 'רגע…' : mm}
+            </span>
+            <button type="button" disabled={rec.isStarting} onClick={() => (rec.isPaused ? rec.resume() : rec.pause())} aria-label={rec.isPaused ? 'המשך הקלטה' : 'השהיית הקלטה'} title={rec.isPaused ? 'המשך' : 'השהיה'} className="flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted disabled:opacity-40">{rec.isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>
+            <Button type="button" size="icon" disabled={rec.isStarting} onClick={() => { void rec.stop(); }} className="h-9 w-9 rounded-full" aria-label="סיום ההקלטה והעברה לתיבה" title="סיום"><Check className="h-4 w-4" /></Button>
+          </div>
+        ) : rec.isTranscribing ? (
+          <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-label="מתמלל"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>
+        ) : text.trim() ? (
+          <Button type="submit" size="icon" disabled={loading || !ready} className="mb-1 h-9 w-9 shrink-0 rounded-full" aria-label="שליחה"><SendHorizontal className="h-4 w-4 -scale-x-100" /></Button>
+        ) : (
+          <Button type="button" size="icon" onClick={startRecording} className="mb-1 h-9 w-9 shrink-0 rounded-full" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
+        )}
       </form>
     </div>
   );
