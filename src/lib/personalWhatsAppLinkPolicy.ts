@@ -15,3 +15,17 @@ export function personalWaProvisioningExpired(startedAt: string | null | undefin
   const started = Date.parse(startedAt);
   return Number.isFinite(started) && now - started >= GREEN_PROVISION_TIMEOUT_MS;
 }
+
+/**
+ * What the link step shows after a page load or refresh: only a still-valid code already issued resumes on screen.
+ * A pending connection or a verified number never starts provisioning or a code request on its own.
+ */
+export function personalWaResumeResult(progress: { pairingCode: string | null } | null): PersonalWaLinkResult | null {
+  return progress?.pairingCode ? { kind: 'code', value: progress.pairingCode } : null;
+}
+
+/** A background check never swaps a code already on screen; an empty answer with no code on screen means it expired. */
+export function personalWaNextCode(current: PersonalWaLinkResult | null, polled: string): PersonalWaLinkResult | null {
+  if (current?.kind === 'code' && current.value) return current;
+  return polled ? { kind: 'code', value: polled } : { kind: 'expired', value: '' };
+}

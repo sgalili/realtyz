@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn } from '@/lib/personalWhatsAppSetup.functions';
-import { personalWaPollDelay, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
+import { personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -47,6 +47,8 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   const [now, setNow] = useState(Date.now());
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const [disconnectBusy, setDisconnectBusy] = useState(false);
+  // Linked in this session: keep the link step mounted so step 4 (finish) shows instead of jumping to the summary.
+  const [linkedHere, setLinkedHere] = useState(false);
   const disconnect = useServerFn(disconnectPersonalWa);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   if (!setup.isEnabled) return <p role="status" className="text-sm text-muted-foreground">החשבון עדיין נטען. אפשר לרענן את הדף בעוד רגע.</p>;
@@ -56,6 +58,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   const seconds = personalWaTrialSecondsLeft(trial?.activatedAt, now);
   const countdown = [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
   const refresh = () => { void setup.refetch(); };
+  const showLink = stage === 'link' || stage === 'trial_offer' || (stage === 'connected' && linkedHere);
   const payment = <PersonalWhatsAppPaymentStep pending={stage === 'payment_pending' || !!link} link={link} onLink={setLink} onRefresh={refresh} />;
   async function confirmDisconnect() {
     if (!workspace || disconnectBusy) return;
@@ -69,16 +72,16 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
     finally { setDisconnectBusy(false); }
   }
   return <div className="space-y-3">
-    {showIdentity && stage !== 'link' && stage !== 'trial_offer' && !startTrial && <PersonalWhatsAppIdentityCard phone={setup.data.phone ?? trial?.phone} />}
+    {showIdentity && !showLink && !startTrial && <PersonalWhatsAppIdentityCard phone={setup.data.phone ?? trial?.phone} />}
     {trial?.activatedAt && trial.active && stage === 'connected' && <div role="status" className="space-y-1 rounded-md border border-social-whatsapp/25 bg-social-whatsapp/5 px-3 py-2 text-sm">
       <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">הזמן שנותר לניסיון</p><p dir="ltr" className="text-lg font-bold tabular-nums">{countdown}</p></div>
       <p className="text-xs text-muted-foreground">{trial.used}/{PERSONAL_WA_TRIAL_MESSAGES} הודעות ניסיון</p>
       {showPersonalWaSubscriptionOffer(paid, trial.active, stage === 'connected') && <Button variant="outline" className="personal-wa-source-button min-h-9 w-full text-sm text-foreground" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />המשך למנוי · 59 ש"ח לחודש</Button>}
     </div>}
-    {stage === 'connected' ? <div className="flex flex-wrap items-center justify-between gap-2"><div role="status" className="flex items-center gap-2 text-sm">
+    {showLink ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="flex flex-wrap items-center justify-between gap-2"><div role="status" className="flex items-center gap-2 text-sm">
       <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
       <span>הוואטסאפ האישי מחובר{setup.data.phone ? <> · <span dir="ltr">{`0${setup.data.phone.slice(3, 5)}-${setup.data.phone.slice(5)}`}</span></> : null}</span>
-    </div><Button type="button" variant="ghost" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-4 w-4" />ניתוק ומחיקת המופע</Button>{setup.data.phone && <div className="w-full"><SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /></div>}</div> : stage === 'link' || stage === 'trial_offer' ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
+    </div><Button type="button" variant="ghost" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-4 w-4" />ניתוק ומחיקת המופע</Button>{setup.data.phone && <div className="w-full"><SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /></div>}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
     <Dialog open={subscribe && !paid} onOpenChange={setSubscribe}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>מנוי וואטסאפ אישי</DialogTitle></DialogHeader>{payment}</DialogContent></Dialog>
     <AlertDialog open={disconnectOpen} onOpenChange={open => { if (!disconnectBusy) setDisconnectOpen(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>ניתוק הוואטסאפ האישי</AlertDialogTitle><AlertDialogDescription>המופע האישי יימחק לצמיתות ב-Green API, משימות שטרם נשלחו יבוטלו והחיבור יוסר. לא תישלח שום הודעה. ניסיון שכבר נוצל לא יתחדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={disconnectBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={disconnectBusy} onClick={event => { event.preventDefault(); void confirmDisconnect(); }}>{disconnectBusy ? 'מנתק…' : 'ניתוק ומחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
@@ -178,7 +181,7 @@ function LinkedDevicesHelp() {
   </div>;
 }
 
-function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onConnected, showIdentity, onRequirePayment, openRequest, initiallyPending, progress }: { provisioningReady: boolean; paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; showIdentity: boolean; onRequirePayment: () => void; openRequest: number; initiallyPending: boolean; progress: PersonalWaProgress }) {
+function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onConnected, onLinked, showIdentity, onRequirePayment, openRequest, initiallyPending, progress }: { provisioningReady: boolean; paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; onLinked: () => void; showIdentity: boolean; onRequirePayment: () => void; openRequest: number; initiallyPending: boolean; progress: PersonalWaProgress }) {
   const { user } = useAuth();
   const workspace = user?.id ?? null;
   const queryClient = useQueryClient();
@@ -193,9 +196,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const [busy, setBusy] = useState(false);
   const [otpSent, setOtpSent] = useState(!!progress?.otpSentAt);
   const [otp, setOtp] = useState('');
-  const [verified, setVerified] = useState(initiallyPending || !!progress?.verified);
+  const [verified, setVerified] = useState(!!progress?.verified);
   const [formOpen, setFormOpen] = useState(true);
-  const [result, setResult] = useState<PersonalWaLinkResult | null>(progress?.pairingCode ? { kind: 'code', value: progress.pairingCode } : initiallyPending ? { kind: 'provisioning', value: '' } : null);
+  const [result, setResult] = useState<PersonalWaLinkResult | null>(personalWaResumeResult(progress));
   const validPhone = /^05\d{8}$/.test(phone);
   const [failCount, setFailCount] = useState(0);
   const [error, setError] = useState<{ text: string; retry: () => void } | null>(null);
@@ -255,8 +258,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
     if (workspace) void recordOtp({ data: { workspace, phone: null } }).catch(() => null);
   }
 
-  const connectedCallback = useRef(onConnected);
-  useEffect(() => { connectedCallback.current = onConnected; }, [onConnected]);
+  const linkedCallback = useRef(onLinked);
+  useEffect(() => { linkedCallback.current = onLinked; }, [onLinked]);
   const resultKind = result?.kind;
   const firstPhase = useRef(true);
   useEffect(() => { if (firstPhase.current) { firstPhase.current = false; return; } setPhaseStart(Date.now()); }, [resultKind, result?.value]);
@@ -275,6 +278,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         if (r.connected && !stopped) {
           window.clearInterval(pollTimer);
           toast.success('הוואטסאפ האישי חובר');
+          // Step 4 opens right away; the page summary refreshes behind it without unmounting this step.
+          linkedCallback.current();
+          setResult({ kind: 'linked', value: 'done' });
           window.dispatchEvent(new CustomEvent('realtyz:wa-mode-changed', { detail: 'qr_session' }));
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) }),
@@ -282,11 +288,10 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
             queryClient.invalidateQueries({ queryKey: ['personal-wa-groups', workspace] }),
             queryClient.invalidateQueries({ queryKey: ['personal-wa-contacts', workspace] }),
           ]);
-          if (!stopped) { setResult({ kind: 'linked', value: 'done' }); connectedCallback.current?.(); }
         } else if (!stopped && 'kind' in r && r.kind === 'provisioning') {
           setResult(cur => cur?.kind === 'provisioning' ? cur : cur?.kind === 'code' ? cur : { kind: 'provisioning', value: '' });
-        } else if (!stopped && 'kind' in r && r.kind === 'code' && r.value) {
-          setResult(cur => cur?.kind === 'code' ? cur : { kind: 'code', value: r.value });
+        } else if (!stopped && 'kind' in r && r.kind === 'code') {
+          setResult(cur => personalWaNextCode(cur, r.value));
         }
       } catch (e) {
         failures += 1;
@@ -374,11 +379,11 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
             <Button type="button" variant="outline" className="mx-auto flex" onClick={changeNumber}>חיבור מספר אחר</Button>
           </div>
         ) : done ? (
-          <><p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>{!paid && <TrialValueCard />}<SafeUsageRules workspace={workspace} phone={phone} /></>
+          <><p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>{!paid && <TrialValueCard />}<SafeUsageRules workspace={workspace} phone={phone} />{onConnected && <Button type="button" className={greenBtn} onClick={onConnected}>סיום</Button>}</>
         ) : verified && (!result || result.kind === 'unavailable') && !(error && provisioningReady) ? (
           <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
             {provisioningReady ? <>
-              <p role="status" className="text-center font-semibold text-foreground">המספר אומת. עכשיו מקבלים קוד קישור</p>
+              <p role="status" className="text-center font-semibold text-foreground">המספר אומת. לחצו לקבלת קוד קישור</p>
               {!error && <Button type="button" className={greenBtn} disabled={busy || !validPhone} onClick={() => void start()}><KeyRound className="h-5 w-5" />קבלת קוד קישור</Button>}
             </> : <>
               <p role="status" className="font-semibold text-foreground">הבקשה התקבלה</p>
@@ -408,7 +413,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
               <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
               <LinkedDevicesHelp />
             </>}
-            {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'המופע מוכן. ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות (עד 5 דקות)</p>}
+            {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות</p>}
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREEN_PROVISION_TIMEOUT_MS, personalWaPollDelay, personalWaProvisioningExpired } from './personalWhatsAppLinkPolicy';
+import { GREEN_PROVISION_TIMEOUT_MS, personalWaNextCode, personalWaPollDelay, personalWaProvisioningExpired, personalWaResumeResult } from './personalWhatsAppLinkPolicy';
 
 describe('Green API partner pairing cadence', () => {
   it('polls provisioning every five seconds and QR every two seconds', () => {
@@ -13,5 +13,21 @@ describe('Green API partner pairing cadence', () => {
     const start = Date.parse(started);
     expect(personalWaProvisioningExpired(started, start + GREEN_PROVISION_TIMEOUT_MS - 1)).toBe(false);
     expect(personalWaProvisioningExpired(started, start + GREEN_PROVISION_TIMEOUT_MS)).toBe(true);
+  });
+});
+
+describe('link step resume and code stability', () => {
+  it('never jumps to linking on load unless a live code was already issued', () => {
+    expect(personalWaResumeResult(null)).toBeNull();
+    expect(personalWaResumeResult({ pairingCode: null })).toBeNull();
+    expect(personalWaResumeResult({ pairingCode: 'ABCD1234' })).toEqual({ kind: 'code', value: 'ABCD1234' });
+  });
+
+  it('keeps the code on screen and never replaces it with a different one', () => {
+    const shown = { kind: 'code' as const, value: 'ABCD1234' };
+    expect(personalWaNextCode(shown, 'ZZZZ9999')).toBe(shown);
+    expect(personalWaNextCode(shown, '')).toBe(shown);
+    expect(personalWaNextCode({ kind: 'provisioning', value: '' }, 'NEW12345')).toEqual({ kind: 'code', value: 'NEW12345' });
+    expect(personalWaNextCode({ kind: 'code', value: '' }, '')).toEqual({ kind: 'expired', value: '' });
   });
 });
