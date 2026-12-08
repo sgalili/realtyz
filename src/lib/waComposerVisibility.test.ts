@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest';
 import { canShowWaContentEditor } from './waComposerVisibility';
+it('allows free-message composition without an active conversation or property', () => {
+  expect(canShowWaContentEditor('free', false, false)).toBe(true);
+  expect(canShowWaContentEditor('', false, false)).toBe(false);
+});
 it('hides content when no active conversation recipients exist', () => {
   expect(canShowWaContentEditor('active', false, false)).toBe(false);
   expect(canShowWaContentEditor('active', true, false)).toBe(true);

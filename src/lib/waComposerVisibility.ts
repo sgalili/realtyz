@@ -2,5 +2,5 @@
 export function canShowWaContentEditor(mode: string, activeRecipientsAvailable: boolean, propertySelected: boolean) {
   if (mode === 'active') return activeRecipientsAvailable;
   if (mode === 'property') return propertySelected;
-  return mode === 'drafts' || mode === 'precall' || mode === 'deal_update' || mode === 'brand';
+  return mode === 'free' || mode === 'drafts' || mode === 'precall' || mode === 'deal_update' || mode === 'brand';
 }

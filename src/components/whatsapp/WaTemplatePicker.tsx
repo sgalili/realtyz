@@ -41,7 +41,7 @@ const CONSENT_STARTERS = [
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
 type OfficialDraft = { id: string; name: string; body: string; template: WaTemplateSelection | null };
 type HistoryRow = { id: string; ids: string[]; name: string; body: string; status: string };
-type RootMode = '' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat' | 'deal_update' | 'brand';
+type RootMode = '' | 'free' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat' | 'deal_update' | 'brand';
 
 type Props = {
   mediaSlot?: React.ReactNode;
@@ -261,13 +261,14 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       if (mode === 'precall') { chooseMode('template'); setCallTopic(''); onCallReadinessChange?.(false); openRitaAction('call'); return; }
       if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
       if (mode === 'rita_chat') { chooseMode('active'); openRitaAction('chat'); return; }
-      if (mode === 'deal_update' || mode === 'brand') { chooseMode('active'); setRootMode(mode); setDraftComposer(true); const starter = mode === 'deal_update' ? 'עדכון חם: ' : ''; onActiveBodyChange?.(starter); onBodyChange?.(starter); return; }
+      if (mode === 'free' || mode === 'deal_update' || mode === 'brand') { chooseMode('active'); setRootMode(mode); setDraftComposer(true); const starter = mode === 'deal_update' ? 'עדכון חם: ' : ''; onActiveBodyChange?.(starter); onBodyChange?.(starter); return; }
       if (mode === 'property') chooseMode('property');
       else if (mode === 'active') chooseMode('active');
       else chooseMode('template');
     }}>
       <SelectTrigger aria-label="מה שולחים?" className={`${fieldClass} ${showValidation && (!rootMode || (rootMode === 'active' && !activeAvailable) || (rootMode === 'property' && !property)) ? 'border-destructive/50' : 'border-border'}`}><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
       <SelectContent dir="rtl" className={menuClass}>
+        {account === 'personal' && <SelectItem value="free"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />כתיבת הודעה חופשית</span></SelectItem>}
         <SelectItem value="property"><span className="inline-flex items-center gap-2"><Building2 className={iconClass} />קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</span></SelectItem>
         {account !== 'personal' && <><SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
         <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem></>}
@@ -367,6 +368,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
           <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף הודעה מוקלטת או קובץ אודיו" title="צירוף הודעה מוקלטת או קובץ אודיו" aria-pressed={voiceOpen} onClick={() => { if (contentMode === 'property') { activeFilesRef.current?.setAttribute('accept', 'audio/*'); activeFilesRef.current?.click(); } else setVoiceOpen(open => !open); }}><AudioLines className="h-5 w-5" /></Button>
         </div>
       </div>
+      {rootMode === 'free' && mediaSlot}
       {(draftComposer || activeFiles.length > 0) && <div className="flex flex-wrap items-center gap-2">
         {draftComposer && <Button type="button" variant="outline" className="h-10 gap-2" disabled={!activeBody.trim()} onClick={() => void saveDraft()}><Save className="h-4 w-4" />שמירת טיוטה</Button>}
         {activeFiles.length > 0 && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.map(file => file.name).join(', ')}</span>}

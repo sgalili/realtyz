@@ -1,3 +1,8 @@
+## Personal WhatsApp free message December 8
+- [x] Add free-message composition first in the personal content menu with the existing contextual upload.
+- [x] Remove the detached attachment control without changing official sending or consent.
+- [x] Verified 19 focused tests and the real signed-in personal WhatsApp composer at 411px and 1280px: free message first, text editing and contextual file chooser, no detached attachment, no overflow or browser errors. No uploads or messages were sent. Basic security checks passed; publication requested next. A broader existing WhatsApp pricing test failed outside this change.
+
 ## Personal WhatsApp monitor and media December 9
 - [x] Embed monitoring in the campaign page with direct keyword entry and transparent handling choices.
 - [x] Persist safe pause/resume across monitoring and personal sending without disconnecting the account.
