@@ -1,6 +1,7 @@
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
 import { campaignNameFromContent, emptyWhatsAppActions } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppRitaActions } from '@/components/campaigns/WhatsAppRitaActions';
+import { RITA_ACTION_EVENT } from '@/lib/whatsappRitaActionEvents';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { CampaignMessagePropertyPicker } from '@/components/campaigns/CampaignMessagePropertyPicker';
 import { campaignMessagePropertyLabel, sameCampaignMessageContext, type CampaignMessageProperty } from '@/lib/campaignMessageProperty';
@@ -502,8 +503,19 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [recipientSource, setRecipientSource] = useState<string | null>(null);
   const [waAudienceTargets, setWaAudienceTargets] = useState<Array<{ id: string | null; full_name: string | null; phone_number: string | null; city: string | null; email: string | null }>>([]);
   const [selectedChannels, setSelectedChannels] = useState<ChannelId[]>(dedicatedChannel ? [dedicatedChannel] : []);
-  // WhatsApp flow: recipients appear only once the content (approved template or written message) is defined.
-  const waContentReady = waCallReady !== false && (!!waTemplate || (!!waActiveConversation && !!messageBody.trim()));
+  // Rita's recorded-message panel reports its own readiness: narration text typed or a recording chosen from history.
+  const [waIvrMode, setWaIvrMode] = useState(false);
+  const [waIvrReady, setWaIvrReady] = useState(false);
+  useEffect(() => {
+    const onAction = (event: Event) => setWaIvrMode((event as CustomEvent<string>).detail === 'ivr');
+    const onReady = (event: Event) => setWaIvrReady((event as CustomEvent<boolean>).detail === true);
+    window.addEventListener(RITA_ACTION_EVENT, onAction); window.addEventListener('toraff:wa-ivr-ready', onReady);
+    return () => { window.removeEventListener(RITA_ACTION_EVENT, onAction); window.removeEventListener('toraff:wa-ivr-ready', onReady); };
+  }, []);
+  // WhatsApp flow: recipients appear once the content (approved template, written message or ready recording) is defined.
+  const waContentReady = waCallReady !== false && (waIvrReady || !!waTemplate || (!!waActiveConversation && !!messageBody.trim()));
+  // While the recorded-message panel is open, the recipient controls sit directly under the narration field.
+  const waRecipientsInFooter = waIvrMode && waIvrReady;
   const templateOnly = selectedChannels.length === 1 && selectedChannels[0] === 'whatsapp' && !waActiveConversation;
   const sendMessageBody = templateOnly ? waTemplateBody : messageBody;
   useEffect(() => {
@@ -1258,6 +1270,64 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     );
   }
 
+  // Recipient controls for the WhatsApp flow: shown in place, or under the narration field while the recorded-message panel is open.
+  const waRecipientControls = (
+    <>
+                    <input
+                      ref={listFileInputRef}
+                      type="file"
+                      accept=".csv,.txt,.xlsx,.xls"
+                      className="hidden"
+                      onChange={handleListFileUpload}
+                    />
+                    <Select
+                      value={recipientMode || undefined}
+                      onValueChange={(v) => {
+                        const mode = v as 'contacts' | 'file' | 'paste';
+                        setRecipientMode(mode);
+                        if (mode === 'contacts') setVoterPickerOpen(true);
+                        if (mode === 'file') listFileInputRef.current?.click();
+                      }}
+                    >
+                      <SelectTrigger className="mb-3 h-11 text-[17px] font-bold" dir="rtl"><SelectValue placeholder={dedicatedChannel === 'sms' ? 'למי שולחים SMS?' : dedicatedChannel === 'email' ? 'למי שולחים מייל?' : 'למי שולחים וואטסאפ?'} />{dedicatedChannel === 'whatsapp' && totalRecipients > 0 && <span className="ms-1 tabular-nums">({totalRecipients})</span>}</SelectTrigger>
+                      <SelectContent dir="rtl" className="text-[17px] [&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold">
+                        <SelectItem value="contacts"><span className="inline-flex items-center gap-2"><Users className="h-3.5 w-3.5" />בחירה מהמערכת</span></SelectItem>
+                        <SelectItem value="file"><span className="inline-flex items-center gap-2"><FileSpreadsheet className="h-3.5 w-3.5" />העלאת רשימה</span></SelectItem>
+                        <SelectItem value="paste"><span className="inline-flex items-center gap-2"><FileText className="h-3.5 w-3.5" />הדבקת מספרים</span></SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {recipientMode === 'paste' && (
+                      <div className="mb-3 space-y-2">
+                        <Textarea
+                          value={pasteText}
+                          onChange={(e) => setPasteText(e.target.value)}
+                          rows={4}
+                          dir="rtl"
+                          placeholder="הדביקו כאן טקסט חופשי עם מספרי וואטסאפ"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => {
+                            const numbers = extractWhatsAppNumbers(pasteText);
+                            if (numbers.length === 0) { toast.error('לא נמצאו מספרי וואטסאפ תקינים'); return; }
+                            setPastedNumbers(numbers);
+                            setPasteText(numbers.map(formatPhoneDisplay).join('\n'));
+                            setTotalRecipients(numbers.length);
+                            setRecipientSource('paste');
+                            setListFileName(null);
+                            toast.success(`נמצאו ${numbers.length.toLocaleString('he-IL')} מספרים תקינים`);
+                          }}
+                        >
+                          ניקוי וחילוץ מספרים
+                        </Button>
+                      </div>
+                    )}
+    </>
+  );
+
   return (
     <div className={`space-y-6 [&_[role=combobox]]:font-bold ${dedicatedChannel === 'whatsapp' ? 'wa-campaign-controls pb-28' : dedicatedChannel ? 'pb-6' : ''}`} dir="rtl">
 
@@ -1527,60 +1597,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                 <div className="space-y-2">
                   <div>
                     {dedicatedChannel === 'whatsapp' && <div className="mb-3"><WaTemplatePicker value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly onCallReadinessChange={setWaCallReady} account="official" audience={templateAudience} property={messageProperty} onPropertyChange={selectMessageProperty} activeConversation={waActiveConversation} onActiveConversationChange={setWaActiveConversation} activeBody={messageBody} onActiveBodyChange={setMessageBody} /></div>}
-                    {(dedicatedChannel !== 'whatsapp' || waContentReady) && <>
-                    <input
-                      ref={listFileInputRef}
-                      type="file"
-                      accept=".csv,.txt,.xlsx,.xls"
-                      className="hidden"
-                      onChange={handleListFileUpload}
-                    />
-                    <Select
-                      value={recipientMode || undefined}
-                      onValueChange={(v) => {
-                        const mode = v as 'contacts' | 'file' | 'paste';
-                        setRecipientMode(mode);
-                        if (mode === 'contacts') setVoterPickerOpen(true);
-                        if (mode === 'file') listFileInputRef.current?.click();
-                      }}
-                    >
-                      <SelectTrigger className="mb-3 h-11 text-[17px] font-bold" dir="rtl"><SelectValue placeholder={dedicatedChannel === 'sms' ? 'למי שולחים SMS?' : dedicatedChannel === 'email' ? 'למי שולחים מייל?' : 'למי שולחים וואטסאפ?'} />{dedicatedChannel === 'whatsapp' && totalRecipients > 0 && <span className="ms-1 tabular-nums">({totalRecipients})</span>}</SelectTrigger>
-                      <SelectContent dir="rtl" className="text-[17px] [&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold">
-                        <SelectItem value="contacts"><span className="inline-flex items-center gap-2"><Users className="h-3.5 w-3.5" />בחירה מהמערכת</span></SelectItem>
-                        <SelectItem value="file"><span className="inline-flex items-center gap-2"><FileSpreadsheet className="h-3.5 w-3.5" />העלאת רשימה</span></SelectItem>
-                        <SelectItem value="paste"><span className="inline-flex items-center gap-2"><FileText className="h-3.5 w-3.5" />הדבקת מספרים</span></SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {recipientMode === 'paste' && (
-                      <div className="mb-3 space-y-2">
-                        <Textarea
-                          value={pasteText}
-                          onChange={(e) => setPasteText(e.target.value)}
-                          rows={4}
-                          dir="rtl"
-                          placeholder="הדביקו כאן טקסט חופשי עם מספרי וואטסאפ"
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="w-full"
-                          onClick={() => {
-                            const numbers = extractWhatsAppNumbers(pasteText);
-                            if (numbers.length === 0) { toast.error('לא נמצאו מספרי וואטסאפ תקינים'); return; }
-                            setPastedNumbers(numbers);
-                            setPasteText(numbers.map(formatPhoneDisplay).join('\n'));
-                            setTotalRecipients(numbers.length);
-                            setRecipientSource('paste');
-                            setListFileName(null);
-                            toast.success(`נמצאו ${numbers.length.toLocaleString('he-IL')} מספרים תקינים`);
-                          }}
-                        >
-                          ניקוי וחילוץ מספרים
-                        </Button>
-                      </div>
-                    )}
-                    </>}
+                    {(dedicatedChannel !== 'whatsapp' || (waContentReady && !waRecipientsInFooter)) && waRecipientControls}
                     {dedicatedChannel !== 'whatsapp' && <CampaignMessagePropertyPicker value={messageProperty} onChange={selectMessageProperty} />}
                     {messageProperty && dedicatedChannel !== 'whatsapp' && <Button type="button" variant="outline" className="mt-3 w-full gap-2" disabled={generatingMessage} onClick={() => void generatePropertyMessage()}><Sparkles className="h-4 w-4" />{generatingMessage ? 'יוצר הודעה…' : 'צור הודעה לנכס שנבחר'}</Button>}
                     {dedicatedChannel !== 'whatsapp' && totalRecipients > 0 && (listFileName || recipientSource) && (
@@ -1810,7 +1827,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       const disabled = waCallReady === false || !senderReady || totalRecipients === 0 || (selectedChannels.includes('whatsapp') && !waTemplate && !waActiveConversation) || broadcastCost.hasPending || !blastName.trim() || !sendMessageBody.trim() || selectedChannels.length === 0 || !hasConnectedSelected || trialBlocked;
                       return (
                         <>
-                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions value={waActions} onChange={setWaActions} settingsEnabled={dripEnabled} settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} validationErrors={[...(waCallReady === false ? ['יש לבחור בקשת הסכמה מאושרת ולהשלים את נושא השיחה לריטה.'] : []), ...(!sendMessageBody.trim() ? ['יש להשלים את תוכן ההודעה.'] : []), ...(totalRecipients === 0 ? ['יש לבחור נמענים לשליחה.'] : []), ...(!hasConnectedSelected || !senderReady ? ['יש לחבר את חשבון הוואטסאפ ולהמתין לאימות החיבור.'] : []), ...(broadcastCost.hasPending ? ['יש להמתין לטעינת המחיר.'] : []), ...(!waTemplate && !waActiveConversation ? ['יש לבחור תבנית מאושרת או נמענים עם שיחה פעילה.'] : [])]} sendAction={<Button className={`gap-2 px-3 ${disabled ? 'personal-wa-source-button' : 'bg-[#25D366] text-white hover:bg-[#1ebe5a]'}`} onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />{totalRecipients > 0 ? `שליחת ${totalRecipients.toLocaleString('he-IL')} ${totalRecipients === 1 ? 'הודעה' : 'הודעות'}` : 'שליחת הודעה'}</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
+                          {dedicatedChannel === 'whatsapp' ? <WhatsAppRitaActions ivrFooter={waRecipientsInFooter ? waRecipientControls : null} value={waActions} onChange={setWaActions} settingsEnabled={dripEnabled} settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />} validationErrors={[...(waCallReady === false ? ['יש לבחור בקשת הסכמה מאושרת ולהשלים את נושא השיחה לריטה.'] : []), ...(!sendMessageBody.trim() ? ['יש להשלים את תוכן ההודעה.'] : []), ...(totalRecipients === 0 ? ['יש לבחור נמענים לשליחה.'] : []), ...(!hasConnectedSelected || !senderReady ? ['יש לחבר את חשבון הוואטסאפ ולהמתין לאימות החיבור.'] : []), ...(broadcastCost.hasPending ? ['יש להמתין לטעינת המחיר.'] : []), ...(!waTemplate && !waActiveConversation ? ['יש לבחור תבנית מאושרת או נמענים עם שיחה פעילה.'] : [])]} sendAction={<Button className={`gap-2 px-3 ${disabled ? 'personal-wa-source-button' : 'bg-[#25D366] text-white hover:bg-[#1ebe5a]'}`} onClick={() => setConfirmOpen(true)} disabled={disabled}><Send className="h-4 w-4" />{totalRecipients > 0 ? `שליחת ${totalRecipients.toLocaleString('he-IL')} ${totalRecipients === 1 ? 'הודעה' : 'הודעות'}` : 'שליחת הודעה'}</Button>} /> : <Button size="lg" className="h-auto whitespace-normal bg-primary px-6 py-2.5 text-center text-base text-primary-foreground hover:bg-primary-glow" onClick={() => setConfirmOpen(true)} disabled={disabled}>
                             <Send className="h-4 w-4 ml-1" />
                             שליחה ל-{totalRecipients.toLocaleString('he-IL')} נמענים
                           </Button>}

@@ -146,7 +146,7 @@ const CODE_TTL_S = 150;
 /** Plain Hebrew for any failure: timeouts and English provider errors never reach the screen. */
 function friendlyError(e: unknown, fallback: string) {
   const m = e instanceof Error ? e.message : '';
-  if (!m || /timeout|timed out|abort|fetch|network|failed to|[a-z]{4,}/i.test(m)) return `${fallback}. ייתכן שהחיבור איטי כרגע, נסו שוב`;
+  if (!m || /timeout|timed out|abort|fetch|network|failed to|[a-z]{4,}/i.test(m)) return fallback;
   return m;
 }
 function withTimeout<T>(p: Promise<T>, ms = 30000): Promise<T> {
@@ -297,7 +297,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
           window.clearInterval(pollTimer);
           setResult({ kind: 'unavailable', value: '' });
           setFailCount(n => n + 1);
-          setError({ text: friendlyError(e, 'החיבור לא הושלם. נסו שוב'), retry: () => resetRef.current() });
+          setError({ text: friendlyError(e, 'הקישור לא הושלם. לחצו על נסו שוב לאיפוס והתחלה מחדש'), retry: () => resetRef.current() });
         }
       } finally { polling = false; }
     }, personalWaPollDelay(resultKind ?? 'provisioning'));

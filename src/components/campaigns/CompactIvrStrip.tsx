@@ -38,6 +38,11 @@ async function synthesize(text: string, voiceId: string, sample = false): Promis
   return audio.blob();
 }
 
+/** Recipients ("למי שולחים?") open only once a voice has text to speak or a saved recording is chosen. */
+export function ivrReadyFor(mode: 'voice' | 'record', voice: string, script: string, chosen: string | null) {
+  return (mode === 'voice' && !!voice && !!script.trim()) || !!chosen;
+}
+
 /** Recorded-message tools: one voice menu (Rita, personal clone, self-recording, upload, curated and workspace voices), text-to-recording and a saved list. */
 export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, validationAttempt = 0 }: { onAudio?: (file: File) => void; hideScript?: boolean; scriptValue?: string; validationAttempt?: number } = {}) {
   const workspace = useActiveWorkspaceOwnerId();
@@ -161,8 +166,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
   }
 
   const spokenScript = scriptValue ?? script;
-  // Recipients ("למי שולחים?") open only once a voice has text to speak or a saved recording is chosen.
-  const ivrReady = (mode === 'voice' && !!voice && !!spokenScript.trim()) || !!chosen;
+  const ivrReady = ivrReadyFor(mode, voice, spokenScript, chosen);
   useEffect(() => { window.dispatchEvent(new CustomEvent<boolean>('toraff:wa-ivr-ready', { detail: ivrReady })); }, [ivrReady]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent<boolean>('toraff:wa-ivr-ready', { detail: false })); }, []);
   async function generate() {
