@@ -17,7 +17,6 @@ import {
   Brain, Send, Loader2, Upload, Search, FileText, Link as LinkIcon, Sparkles, Type, Trash2, Image as ImageIcon, Video as VideoIcon, Pencil, X, Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { VoiceInputButton } from '@/components/voice/VoiceInputButton';
 
 
 type ChatMsg = { role: 'user' | 'assistant'; content: string; sources?: string[]; isError?: boolean };
@@ -534,15 +533,8 @@ export default function KnowledgeBase() {
                   rows={1}
                   dir="rtl"
                   disabled={chatLoading}
-                  className="w-full min-h-[64px] max-h-32 resize-none pt-10"
+                  className="w-full min-h-[64px] max-h-32 resize-none"
                 />
-                <div className="absolute top-1 start-1">
-                  <VoiceInputButton
-                    size="sm"
-                    disabled={chatLoading}
-                    onTranscript={(t) => setChatInput((p) => (p ? `${p} ${t}` : t))}
-                  />
-                </div>
               </div>
               <Button
                 onClick={sendChat}

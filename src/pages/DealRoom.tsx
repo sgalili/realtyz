@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ClearFilterButton } from '@/components/ui/clear-filter-button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -1035,7 +1036,7 @@ export default function DealRoom() {
                     )}
                   </div>
                 ) : (
-                  <textarea
+                  <Textarea
                     value={smartReply}
                     onChange={(e) => setSmartReply(e.target.value)}
                     rows={10}

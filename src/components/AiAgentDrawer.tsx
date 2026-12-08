@@ -9,7 +9,6 @@ import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { invalidateLiveData } from '@/lib/liveSync';
 import { useLocation } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
-import { VoiceInputButton } from '@/components/voice/VoiceInputButton';
 import { useAuth } from '@/hooks/useAuth';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { useAppMode } from '@/hooks/useAppMode';
@@ -1045,7 +1044,6 @@ ${shareUrl}
               className="rounded-lg bg-background"
             >
               <InputGroupAddon align="inline-start" className="self-end gap-0 px-1 pb-1">
-                <VoiceInputButton disabled={isLoading} title="דיבור לטקסט" language="auto" onTranscript={(value) => setInput((current) => current ? `${current} ${value}` : value)} />
                 <PromptInputButton variant={researchMode ? 'default' : 'ghost'} onClick={() => setResearchMode((value) => !value)} disabled={isLoading} tooltip={researchMode ? 'כבה מצב מחקר חי' : 'הפעל מצב מחקר חי'}>
                   <Globe className="h-4 w-4" />
                 </PromptInputButton>

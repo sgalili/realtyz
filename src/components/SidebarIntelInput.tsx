@@ -304,6 +304,7 @@ export function SidebarIntelInput() {
               />
             )}
             <Textarea
+              dictation={false}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onFocus={() => setIsFocused(true)}

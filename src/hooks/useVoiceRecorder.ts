@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { encodeWav } from '@/lib/wavEncoder';
+import { createMicrophoneCaptureContext } from '@/lib/silentMode';
 
 export type VoiceRecorderState = 'idle' | 'starting' | 'recording' | 'paused' | 'transcribing';
 
@@ -18,9 +19,6 @@ interface Options {
   /** Enable the live speech preview through onInterim. */
   livePreview?: boolean;
 }
-
-/** Recordings shorter than this (in captured audio time) are rejected as too short. */
-export const MIN_RECORDING_SECONDS = 0.5;
 
 /** Maps server and client error codes to clear Hebrew messages. */
 export function transcriptionErrorMessage(code: string | null | undefined): string {
@@ -58,12 +56,15 @@ function createSpeechPreview(lang: string): SpeechRec | null {
 }
 
 function micErrorMessage(e: unknown): string {
+  if (e instanceof Error && e.message === 'AudioContext unavailable') {
+    return 'הדפדפן הזה לא תומך במיקרופון. פתחו בדפדפן מעודכן ונסו שוב';
+  }
   const name = (e as { name?: string } | null)?.name ?? '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return 'הגישה למיקרופון נחסמה. אשרו הרשאת מיקרופון בדפדפן ונסו שוב';
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-    return 'לא נמצא מיקרופון פעיל במחשב';
+    return 'לא נמצא מיקרופון פעיל. חברו מיקרופון או נסו מכשיר אחר';
   }
   if (name === 'NotReadableError') {
     return 'המיקרופון תפוס על ידי אפליקציה אחרת. סגרו אותה ונסו שוב';
@@ -217,7 +218,7 @@ export function useVoiceRecorder({ onTranscript, onError, onInterim, language = 
     pcmRef.current = [];
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      onError?.('הדפדפן הזה לא תומך בהקלטה קולית');
+      onError?.('הדפדפן הזה לא תומך במיקרופון. פתחו בדפדפן מעודכן ונסו שוב');
       return;
     }
     setBoth('starting');
@@ -237,10 +238,7 @@ export function useVoiceRecorder({ onTranscript, onError, onInterim, language = 
     streamRef.current = stream;
 
     try {
-      const Ctx: typeof AudioContext = window.AudioContext
-        ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!Ctx) throw new Error('AudioContext unavailable');
-      const ctx = new Ctx();
+      const ctx = createMicrophoneCaptureContext();
       ctxRef.current = ctx;
       if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
       sampleRateRef.current = ctx.sampleRate;
@@ -252,10 +250,7 @@ export function useVoiceRecorder({ onTranscript, onError, onInterim, language = 
         if (cancelledRef.current) return;
         const data = e.inputBuffer.getChannelData(0);
         if (stateRef.current === 'starting') {
-          // Show "recording" only once the microphone delivers real (non-zero) audio.
-          let live = false;
-          for (let i = 0; i < data.length; i += 16) { if (data[i] !== 0) { live = true; break; } }
-          if (!live) return;
+          // A delivered audio frame means capture is active, even before speech begins.
           if (startTimeoutRef.current) { window.clearTimeout(startTimeoutRef.current); startTimeoutRef.current = null; }
           setSeconds(0);
           setBoth('recording');
@@ -266,7 +261,10 @@ export function useVoiceRecorder({ onTranscript, onError, onInterim, language = 
         pcmRef.current.push(new Float32Array(data));
       };
       source.connect(node);
-      node.connect(ctx.destination);
+      const silentOutput = ctx.createGain();
+      silentOutput.gain.value = 0;
+      node.connect(silentOutput);
+      silentOutput.connect(ctx.destination);
       startTimeoutRef.current = window.setTimeout(() => {
         if (stateRef.current !== 'starting') return;
         teardown();
@@ -299,17 +297,18 @@ export function useVoiceRecorder({ onTranscript, onError, onInterim, language = 
     if (stateRef.current !== 'recording' && stateRef.current !== 'paused') return null;
     const chunks = pcmRef.current;
     pcmRef.current = [];
-    const captured = chunks.reduce((n, c) => n + c.length, 0) / (sampleRateRef.current || 44100);
+    const capturedSamples = chunks.reduce((n, c) => n + c.length, 0);
     teardown();
 
     if (cancelledRef.current) { setBoth('idle'); setSeconds(0); return null; }
-    if (captured < MIN_RECORDING_SECONDS) {
+    if (capturedSamples === 0) {
       setBoth('idle');
       setSeconds(0);
-      onError?.(transcriptionErrorMessage('too_short'));
+      onError?.(transcriptionErrorMessage('empty_recording'));
       return null;
     }
-    return transcribe(encodeWav(trimSilence(chunks), sampleRateRef.current));
+    // Keep all captured frames so silence trimming cannot misclassify short speech.
+    return transcribe(encodeWav(chunks, sampleRateRef.current));
   }, [teardown, transcribe, onError, setBoth]);
 
   useEffect(() => { stopRef.current = stop; }, [stop]);
@@ -343,16 +342,4 @@ export function useVoiceRecorder({ onTranscript, onError, onInterim, language = 
     cancel,
     toggle,
   };
-}
-
-/** Drops quiet chunks at the very start and end (keeping a short margin) to shrink uploads. */
-function trimSilence(chunks: Float32Array[]): Float32Array[] {
-  const loud = (c: Float32Array) => { let peak = 0; for (let i = 0; i < c.length; i += 8) { const v = Math.abs(c[i]); if (v > peak) peak = v; } return peak > 0.015; };
-  let first = chunks.findIndex(loud);
-  if (first < 0) return chunks;
-  let last = chunks.length - 1;
-  while (last > first && !loud(chunks[last])) last--;
-  first = Math.max(0, first - 2);
-  last = Math.min(chunks.length - 1, last + 3);
-  return chunks.slice(first, last + 1);
 }

@@ -10,7 +10,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { toast } from 'sonner';
-import { VoiceInputButton } from '@/components/voice/VoiceInputButton';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 
 export type TaskLeadLite = {
@@ -276,7 +275,6 @@ export default function TaskFormDialog({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Label className="text-sm font-semibold">משימה / תזכורת</Label>
-              <VoiceInputButton size="sm" language="auto" onTranscript={(value) => setText((current) => current ? `${current} ${value}` : value)} />
             </div>
             <Textarea aria-label="משימה / תזכורת" value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />
           </div>

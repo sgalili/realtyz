@@ -1,11 +1,21 @@
 let silentModeEnabled = false;
 
 type AudioContextConstructor = typeof AudioContext;
+let microphoneContextConstructor: AudioContextConstructor | undefined;
+
+/** Capture-only context; the recorder connects its output through a zero-gain node. */
+export function createMicrophoneCaptureContext(): AudioContext {
+  const win = window as Window & typeof globalThis & { webkitAudioContext?: AudioContextConstructor };
+  const Ctor = microphoneContextConstructor ?? win.AudioContext ?? win.webkitAudioContext;
+  if (!Ctor) throw new Error('AudioContext unavailable');
+  return new Ctor();
+}
 
 const blockAudioContext = (contextName: 'AudioContext' | 'webkitAudioContext') => {
   const win = window as Window & typeof globalThis & { webkitAudioContext?: AudioContextConstructor };
   const OriginalAudioContext = win[contextName];
   if (!OriginalAudioContext) return;
+  microphoneContextConstructor ??= OriginalAudioContext;
 
   win[contextName] = class SilentAudioContext extends OriginalAudioContext {
     constructor(...args: ConstructorParameters<AudioContextConstructor>) {

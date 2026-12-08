@@ -1,3 +1,9 @@
+## Shared textarea dictation December 8
+- [x] Embed one bare top-left microphone in editable large text fields using the existing Hebrew recorder, preserving text and existing change handlers.
+- [x] Remove duplicate personal WhatsApp dictation and prevent premature duration rejection or silence trimming of captured speech.
+- [x] Verified 37 focused tests and real signed-in campaign, task and global-brain fields at 411px and 1280px with captured fake microphone audio and mocked transcription responses; text/newlines preserved, direct second-click insertion, denied-permission error and no overflow or browser errors. No data saved or messages sent; live speech recognition accuracy remains unverified.
+- [x] Fixed silentMode blocking microphone capture by using its retained native context with zero-gain output, keeping all other site playback silent.
+
 ## Personal WhatsApp free message December 8
 - [x] Add free-message composition first in the personal content menu with the existing contextual upload.
 - [x] Remove the detached attachment control without changing official sending or consent.
