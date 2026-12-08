@@ -13,12 +13,12 @@ export const getPersonalWaSetup = createServerFn({ method: 'POST' }).middleware(
   return readPersonalWaSetup(supabaseAdmin, context.userId, data.workspace);
 });
 
-export const beginPersonalWaLink = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone, method: z.enum(['code', 'qr']) }).parse(input)).handler(async ({ data, context }) => {
+export const beginPersonalWaLink = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone }).parse(input)).handler(async ({ data, context }) => {
   const { authorizeOwnPersonalWa } = await import('./personalWhatsAppCampaign.server');
   authorizeOwnPersonalWa(context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { startPersonalWaLink } = await import('./personalWhatsAppSetup.server');
-  try { return await startPersonalWaLink(supabaseAdmin, context.userId, data.workspace, data.phone, data.method); }
+  try { return await startPersonalWaLink(supabaseAdmin, context.userId, data.workspace, data.phone); }
   catch (error) {
     const reason = error instanceof Error ? error.message : '';
     if (reason === 'יש לאמת את המספר בקוד שנשלח אליך') return { kind: 'verify' as const, value: '' };
@@ -31,12 +31,12 @@ export const beginPersonalWaLink = createServerFn({ method: 'POST' }).middleware
   }
 });
 
-export const pollPersonalWaLink = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone, method: z.enum(['code', 'qr']) }).parse(input)).handler(async ({ data, context }) => {
+export const pollPersonalWaLink = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone }).parse(input)).handler(async ({ data, context }) => {
   const { authorizeOwnPersonalWa } = await import('./personalWhatsAppCampaign.server');
   authorizeOwnPersonalWa(context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { pollPersonalWaPairing } = await import('./personalWhatsAppSetup.server');
-  return pollPersonalWaPairing(supabaseAdmin, context.userId, data.workspace, data.phone, data.method);
+  return pollPersonalWaPairing(supabaseAdmin, context.userId, data.workspace, data.phone);
 });
 
 export const disconnectPersonalWa = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.parse(input)).handler(async ({ data, context }) => {

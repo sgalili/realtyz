@@ -5,7 +5,7 @@ describe('Green API partner pairing cadence', () => {
   it('polls provisioning every five seconds and QR every two seconds', () => {
     expect(personalWaPollDelay('provisioning')).toBe(5000);
     expect(personalWaPollDelay('code')).toBe(5000);
-    expect(personalWaPollDelay('qr')).toBe(2000);
+    
   });
 
   it('stops treating provisioning as current after five minutes', () => {

@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useWorkspace, useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { WhatsAppConnectionModeCard } from '@/components/settings/WhatsAppConnectionModeCard';
-import { WhatsAppGatewayCard } from '@/components/profile/WhatsAppGatewayCard';
 import { ListingPortalsCard } from '@/components/profile/ListingPortalsCard';
 import { CalendarSyncCard } from '@/components/profile/CalendarSyncCard';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
@@ -523,7 +522,7 @@ export function ConnectionsTab() {
                   </span>
                 )}
               </h4>
-              {isSuperAdmin ? <WhatsAppGatewayCard /> : <PersonalWhatsAppSubscriptionCard />}
+              <PersonalWhatsAppSubscriptionCard />
             </section>
           )}
         </div>
