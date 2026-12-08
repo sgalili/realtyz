@@ -6,11 +6,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { supabase } from '@/integrations/supabase/client';
-import { startRitaCall } from '@/lib/ritaVoice.functions';
 import { aiCallCampaignEstimate, aiCallCampaignReady } from '@/lib/aiCallCampaign';
 import { formatCampaignCredits } from '@/lib/campaignServicePricing';
 import { IVR_DEFAULT_VOICES } from '../../../supabase/functions/_shared/ivrVoices';
 import { Button } from '@/components/ui/button';
+import { startRitaCall } from '@/lib/ritaVoice.functions';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -50,6 +50,25 @@ export function AiCallCampaignPanel() {
       return data;
     },
   });
+  const [testing, setTesting] = useState(false);
+  const [testNote, setTestNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const testReady = !!voice && !!topic.trim() && !!points.trim() && !!goal.trim();
+  async function runTestCall() {
+    if (!user || !testReady || testing) return;
+    setTesting(true); setTestNote(null);
+    try {
+      const { data: profile } = await supabase.from('profiles').select('phone').eq('id', user.id).maybeSingle();
+      if (!profile?.phone) { setTestNote({ ok: false, text: 'אין מספר טלפון בפרופיל. הוסיפו מספר בפרופיל כדי לקבל שיחת ניסיון.' }); return; }
+      await call({ data: {
+        phone_number: profile.phone, source: 'ai_call_campaign_test', record_call: false, voice_id: voice,
+        ...(Number.isFinite(minutes) && minutes >= 1 ? { max_duration_seconds: Math.min(30, Math.round(minutes)) * 60 } : {}),
+        instructions: `נושא השיחה: ${topic.trim()}\nנקודות מרכזיות: ${points.trim()}\nמטרת השיחה: ${goal.trim()}`,
+      } });
+      setTestNote({ ok: true, text: 'שיחת הניסיון יצאה לדרך. ריטה מתקשרת למספר שבפרופיל שלך.' });
+    } catch {
+      setTestNote({ ok: false, text: 'שיחת הניסיון לא יצאה. אל תנסו שוב מיד; ייתכן שהשיחה כבר בדרך.' });
+    } finally { setTesting(false); }
+  }
   const recipientsChosen = targets.length > 0;
   const remaining = targets.filter(target => !submitted.current.has(target.leadId));
   const estimate = aiCallCampaignEstimate(prices, remaining.length, minutes);
@@ -113,8 +132,9 @@ export function AiCallCampaignPanel() {
     {recipientsChosen && <div className="space-y-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-base"><span>{remaining.length} שיחות נבחרו</span><span className="font-bold">הערכה מרבית: {estimate.total !== null && Number.isFinite(estimate.total) ? formatCampaignCredits(estimate.total) : 'לא זמינה'}</span></div>
       <p className="text-sm text-muted-foreground">האומדן לפי הזמן המרבי שנבחר. לא נשלחת הודעה לפני השיחה.</p>
-      <div className="flex justify-center"><Button disabled={!ready || busy} onClick={() => { setConsent(false); setConfirm(true); }} className="h-12 gap-2 text-base">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Phone className="h-5 w-5" />}{busy ? 'משגר שיחות…' : 'שיגור שיחות'}</Button></div>
+      <div className="flex flex-wrap justify-center gap-3">{testReady && <Button variant="outline" disabled={testing || busy} onClick={() => void runTestCall()} className="h-12 gap-2 text-base">{testing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Phone className="h-5 w-5 text-red-600" />}שיחת ניסיון</Button>}<Button disabled={!ready || busy} onClick={() => { setConsent(false); setConfirm(true); }} className="h-12 gap-2 text-base">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Phone className="h-5 w-5" />}{busy ? 'משגר שיחות…' : 'שיגור שיחות'}</Button></div>
     </div>}
+    {testNote && <p role={testNote.ok ? 'status' : 'alert'} className={`text-center text-base ${testNote.ok ? 'text-green-700' : 'text-destructive'}`}>{testNote.text}</p>}
     {result && <p role="status" className="text-center text-base">{result}</p>}
     {failure && <p role="alert" className="text-center text-destructive">{failure}</p>}
     <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>אישור שיגור שיחות AI</AlertDialogTitle><AlertDialogDescription>{remaining.length} שיחות, עד {minutes} דקות לשיחה. הערכה מרבית: {estimate.total !== null ? formatCampaignCredits(estimate.total) : 'לא זמינה'}.</AlertDialogDescription></AlertDialogHeader>
