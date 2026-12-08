@@ -1,20 +1,28 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play, CheckCircle2, Laptop } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 
-const ring = 'rounded-lg ring-4 ring-destructive ring-offset-2 ring-offset-background';
+import shot1 from '@/assets/wa-link-1.jpg.asset.json';
+import shot2 from '@/assets/wa-link-2.jpg.asset.json';
+import shot3 from '@/assets/wa-link-3.jpg.asset.json';
+import shot4 from '@/assets/wa-link-4.jpg.asset.json';
+import shot5 from '@/assets/wa-link-5.jpg.asset.json';
 
-function Phone({ children }: { children: ReactNode }) {
-  return <div dir="rtl" className="mx-auto flex h-56 w-40 flex-col gap-2 overflow-hidden rounded-[1.5rem] border-4 border-foreground/80 bg-background p-3 text-[11px]">{children}</div>;
+type Mark = { left: number; top: number; width: number; height: number };
+function Shot({ src, mark, alt }: { src: string; mark: Mark; alt: string }) {
+  return (
+    <div className="relative mx-auto aspect-[480/1120] w-44 overflow-hidden rounded-[1.25rem] border-4 border-foreground/80 bg-black">
+      <img src={src} alt={alt} width={480} height={1120} draggable={false} className="h-full w-full object-cover" />
+      <span aria-hidden="true" className="pointer-events-none absolute rounded-lg border-[3px] border-red-600 shadow-[0_0_0_2px_rgba(255,255,255,0.7)]" style={{ left: `${mark.left}%`, top: `${mark.top}%`, width: `${mark.width}%`, height: `${mark.height}%` }} />
+    </div>
+  );
 }
-const Row = ({ text, mark }: { text: string; mark?: boolean }) => <div className={`px-2 py-1.5 ${mark ? ring : 'text-muted-foreground'}`}>{text}</div>;
-const Hidden = () => <div className="h-3 w-full rounded bg-muted blur-[1px]" aria-label="מידע אישי מוסתר" />;
 
 const slides: { title: string; screen: ReactNode }[] = [
-  { title: 'פותחים את התפריט (שלוש הנקודות למעלה) ובוחרים "מכשירים מקושרים"', screen: <Phone><div className="flex justify-between font-bold"><span>WhatsApp</span><span>⋮</span></div><div className="space-y-1 rounded-md border p-1"><Row text="קבוצה חדשה" /><Row text="מכשירים מקושרים" mark /><Row text="הגדרות" /></div><Hidden /><Hidden /><Hidden /></Phone> },
-  { title: 'לוחצים על הכפתור הירוק "קישור מכשיר"', screen: <Phone><p className="font-bold">מכשירים מקושרים</p><Laptop className="mx-auto h-10 w-10 text-muted-foreground" /><div className={`rounded-full bg-social-whatsapp py-1.5 text-center font-bold text-social-foreground ${ring}`}>קישור מכשיר</div><Hidden /></Phone> },
-  { title: 'בוחרים למטה "קישור באמצעות מספר טלפון"', screen: <Phone><div className="mx-auto h-24 w-24 rounded bg-muted" aria-hidden="true" /><p className="text-center text-muted-foreground">סריקת קוד</p><div className={`mt-auto py-1 text-center font-semibold text-social-whatsapp ${ring}`}>קישור באמצעות מספר טלפון</div></Phone> },
-  { title: 'מקלידים ידנית את 8 התווים שמופיעים כאן (אי אפשר להדביק) וממתינים לאישור', screen: <Phone><p className="text-center font-bold">הזינו קוד</p><div dir="ltr" className={`grid grid-cols-8 gap-0.5 p-1 ${ring}`}>{'ABCD1234'.split('').map((c, i) => <span key={i} className="rounded border text-center font-bold">{c}</span>)}</div><p className="text-center text-muted-foreground">מתחבר…</p></Phone> },
-  { title: 'הקישור הושלם. חוזרים לכאן, והמסך עובר לשלב הסיום', screen: <Phone><CheckCircle2 className="mx-auto mt-6 h-14 w-14 text-social-whatsapp" /><p className="text-center font-bold">המכשיר קושר</p><p className="text-center text-muted-foreground">חוזרים לטוראף</p></Phone> },
+  { title: 'פותחים את התפריט (שלוש הנקודות למעלה) ובוחרים "מכשירים מקושרים"', screen: <Shot src={shot1.url} alt="תפריט WhatsApp עם מכשירים מקושרים" mark={{ left: 15, top: 20.8, width: 42, height: 6 }} /> },
+  { title: 'לוחצים על הכפתור הירוק "קישור מכשיר"', screen: <Shot src={shot2.url} alt="מסך מכשירים מקושרים" mark={{ left: 4, top: 35, width: 92, height: 5.5 }} /> },
+  { title: 'בוחרים למטה "קישור באמצעות מספר הטלפון"', screen: <Shot src={shot3.url} alt="מסך סריקת קוד" mark={{ left: 16, top: 89, width: 68, height: 6.5 }} /> },
+  { title: 'מקלידים ידנית את 8 התווים שמופיעים כאן (אי אפשר להדביק)', screen: <Shot src={shot4.url} alt="מסך הזנת הקוד" mark={{ left: 3.5, top: 25, width: 93, height: 6.5 }} /> },
+  { title: 'ממתינים ל"מתבצעת התחברות", חוזרים לכאן והמסך עובר לשלב הסיום', screen: <Shot src={shot5.url} alt="התחברות מתבצעת" mark={{ left: 7, top: 44, width: 86, height: 11 }} /> },
 ];
 
 /** Linking guide: advances every 4 seconds, holds while pressed, and offers pause and manual paging. */
