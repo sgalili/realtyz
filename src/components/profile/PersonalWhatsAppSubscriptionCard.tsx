@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
+import { CheckCircle2, Copy, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn } from '@/lib/personalWhatsAppSetup.functions';
 import { personalWaPollDelay, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
@@ -168,15 +168,14 @@ function OtpBoxes({ value, onChange, disabled }: { value: string; onChange: (v: 
 
 function LinkedDevicesHelp() {
   return <div className="rounded-xl border border-border bg-muted/40 p-4 text-right">
-    <p className="mb-2 text-base font-semibold text-foreground">איך מקשרים בטלפון</p>
-    <ol className="list-decimal space-y-1.5 pr-5 text-base leading-relaxed text-foreground">
+    <p className="mb-2 text-lg font-semibold text-foreground">איך מקשרים בטלפון</p>
+    <ol className="list-decimal space-y-1.5 pr-5 text-lg leading-relaxed text-foreground">
       <li>פותחים וואטסאפ בטלפון הנייד.</li>
-      <li>נכנסים להגדרות (באנדרואיד: שלוש הנקודות למעלה).</li>
-      <li>בוחרים "מכשירים מקושרים", ואז "קישור מכשיר".</li>
-      <li>לוחצים למטה על "קישור באמצעות מספר טלפון".</li>
+      <li>נכנסים ל<b>הגדרות</b> (באנדרואיד: שלוש הנקודות למעלה).</li>
+      <li>בוחרים <b>מכשירים מקושרים</b>, ואז <b>קישור מכשיר</b>.</li>
+      <li>לוחצים למטה על <b>קישור באמצעות מספר טלפון</b>.</li>
       <li>מקלידים בטלפון את 8 התווים שמופיעים כאן במסך.</li>
     </ol>
-    <p className="mt-2 text-sm text-muted-foreground">אין צורך ללחוץ כאן על כלום. ברגע שהקישור מסתיים, המסך יתעדכן לבד.</p>
   </div>;
 }
 
@@ -237,7 +236,15 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
     setVerified(true);
   }, () => void verifyOtp());
 
+  const triedOtp = useRef('');
+  useEffect(() => {
+    if (!otpSent || verified || busy || otp.length !== 4 || triedOtp.current === otp) return;
+    triedOtp.current = otp; void verifyOtp();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otp, otpSent, verified, busy]);
+
   function changeNumber() {
+    triedOtp.current = '';
     setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setError(null); setSentAt(null);
     if (workspace) void recordOtp({ data: { workspace, phone: null } }).catch(() => null);
   }
@@ -271,14 +278,15 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
           ]);
           if (!stopped) { setResult({ kind: 'linked', value: 'done' }); connectedCallback.current?.(); }
         } else if (!stopped && 'kind' in r && r.kind === 'provisioning') {
-          setResult(cur => cur?.kind === 'provisioning' ? cur : { kind: 'provisioning', value: '' });
+          setResult(cur => cur?.kind === 'provisioning' ? cur : cur?.kind === 'code' ? cur : { kind: 'provisioning', value: '' });
         } else if (!stopped && 'kind' in r && r.kind === 'code' && r.value) {
-          setResult(cur => cur?.kind === 'code' && cur.value === r.value ? cur : { kind: 'code', value: r.value });
+          setResult(cur => cur?.kind === 'code' ? cur : { kind: 'code', value: r.value });
         }
       } catch (e) {
         failures += 1;
         const slow = !(e instanceof Error) || /timeout|fetch|network|abort/i.test(e.message);
-        if (!stopped && (!slow || failures >= 3)) {
+        // While a linking code is on screen, background check failures never replace it; the code stays until it expires.
+        if (!stopped && resultKind !== 'code' && (!slow || failures >= 3)) {
           window.clearInterval(pollTimer);
           setResult({ kind: 'unavailable', value: '' });
           setError({ text: friendlyError(e, 'בדיקת החיבור נכשלה'), retry: () => startRef.current() });
@@ -365,25 +373,23 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
             <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={phone} onChange={e => setPhone(digits(e.target.value))} />
             {!error && <Button className={greenBtn} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
           </div> : <div className="space-y-4">
-            <p className="text-center text-base">שלחנו לך קוד ב{otpChannel} למספר <span dir="ltr" className="font-semibold">{phone}</span>. אנא הזן אותו כאן: <button type="button" className="font-semibold text-primary underline" onClick={changeNumber}>החלף</button></p>
+            <p className="text-center text-base">שלחנו לך קוד ב{otpChannel} למספר <button type="button" dir="ltr" title="עריכת המספר" className="font-semibold text-primary underline" onClick={changeNumber}>{phone}</button>. אנא הזן אותו כאן: </p>
             <OtpBoxes value={otp} onChange={setOtp} disabled={busy} />
-            {!error && <Button className={greenBtn} disabled={busy || otp.length !== 4} onClick={() => void verifyOtp()}><KeyRound className="h-5 w-5" />אימות והמשך</Button>}
             <p className="text-center text-sm text-muted-foreground">{secs(sentAt) < 60 ? `לא הגיע? שליחה חוזרת בעוד ${60 - secs(sentAt)} שניות` : <button type="button" className="underline" disabled={busy} onClick={() => void sendOtp()}>לא הגיע? שלחו קוד חדש</button>}</p>
           </div>
         ) : (
           <div className="space-y-3 text-center">
             {result.kind === 'code' && <>
               <p className="font-semibold">קוד הקישור שלך:</p>
-              <p dir="ltr" className="rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-4xl font-bold tracking-widest">{result.value || '...'}</p>
-              <p className="text-sm text-muted-foreground">{secs(phaseStart) < CODE_TTL_S ? `בתוקף עוד ${CODE_TTL_S - secs(phaseStart)} שניות` : 'אם הקוד לא עבד, לחצו על רענן קוד'}</p>
+              <button type="button" dir="ltr" aria-label="העתקת הקוד" className="flex w-full items-center justify-center gap-3 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-4xl font-bold tracking-widest" onClick={() => { if (result.value) void navigator.clipboard?.writeText(result.value).then(() => toast.success('הקוד הועתק'), () => toast.error('ההעתקה נכשלה')); }}><Copy className="h-5 w-5 shrink-0 text-muted-foreground" />{result.value || '...'}</button>
+              <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
               <LinkedDevicesHelp />
-              {!error && <Button type="button" variant="outline" className="mx-auto flex min-h-11 gap-2" disabled={busy} onClick={() => void start()}><RefreshCw className="h-4 w-4" />רענן קוד</Button>}
             </>}
             {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />מכינים את החיבור… {secs(phaseStart)} שניות (עד 5 דקות)</p>}
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}
-        {!done && (verified || otpSent || !!result) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
+        {!done && !busy && (!!error || result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 300)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}
     </div>
   );
