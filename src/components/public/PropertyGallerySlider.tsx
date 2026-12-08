@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ImageSequenceDialog } from '@/components/properties/ImageSequenceDialog';
 
-export const GALLERY_AUTOPLAY_MS = 5000;
+export const GALLERY_AUTOPLAY_MS = 4000;
 
 /** Horizontal snap slider with arrows, counter and thumbnail strip (RTL safe). */
 export default function PropertyGallerySlider({ photos, alt, onFavorite, overlay, share, isMine = false, compact = false }: { photos: string[]; alt: string; onFavorite?: () => void; overlay?: ReactNode; share?: ReactNode; isMine?: boolean; compact?: boolean }) {
@@ -26,7 +26,7 @@ export default function PropertyGallerySlider({ photos, alt, onFavorite, overlay
     return () => el.removeEventListener('scroll', onScroll);
   }, [photos.length]);
 
-  // Auto-advance every 5s in a loop; pressing and holding pauses, as does the open lightbox.
+  // Auto-advance every 4s in a loop; pressing and holding pauses, as does the open lightbox.
   const [held, setHeld] = useState(false);
   const goToRef = useRef<(i: number) => void>(() => {});
   const indexRef = useRef(0);

@@ -1,4 +1,4 @@
-import { Check, Mail, MessageCircle, Phone, PhoneCall, Send } from 'lucide-react';
+import { Check, Mail, MessageCircle, Phone, Send, AudioLines } from 'lucide-react';
 import { PriceTag } from '@/components/PriceTag';
 import { TouchCreditsExplainerLink } from '@/components/billing/TouchCreditsExplainer';
 import {
@@ -12,7 +12,7 @@ const ICONS: Record<ChannelKey, typeof Send> = {
   sms: Send,
   whatsapp: MessageCircle,
   voice: Phone,
-  ivr: PhoneCall,
+  ivr: AudioLines,
   email: Mail,
 };
 

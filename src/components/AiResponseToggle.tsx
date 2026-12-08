@@ -125,10 +125,10 @@ function RitaModuleQuestions({ module, settings, update }: {
 /** Exactly 3px gaps: mode ring (green autopilot / orange semi) and an outer red ring when calls are answered too. */
 export function ritaAvatarRings(mode: RitaMode, calls: boolean): string {
   const bg = 'hsl(var(--background))';
-  if (mode === 'off') return calls ? `0 0 0 3px ${bg}, 0 0 0 5px hsl(var(--destructive))` : '0 0 0 2px hsl(var(--muted-foreground) / 0.6)';
+  if (mode === 'off') return calls ? `0 0 0 3px ${bg}, 0 0 0 5px hsl(var(--call))` : '0 0 0 2px hsl(var(--muted-foreground) / 0.6)';
   const color = mode === 'autopilot' ? 'hsl(var(--success))' : '#f97316';
   const inner = `0 0 0 3px ${bg}, 0 0 0 5px ${color}`;
-  return calls ? `${inner}, 0 0 0 8px ${bg}, 0 0 0 10px hsl(var(--destructive))` : inner;
+  return calls ? `${inner}, 0 0 0 8px ${bg}, 0 0 0 10px hsl(var(--call))` : inner;
 }
 
 export function AiResponseToggle({ module = 'chats', className, avatarClassName }: { module?: RitaAutomationModule; className?: string; avatarClassName?: string }) {
@@ -162,9 +162,10 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
     >
       <span data-rita-avatar-state={ritaMode === 'off' ? (callsActive ? 'calls' : 'inactive') : callsActive ? `${ritaMode}-and-calls` : ritaMode} className="inline-flex p-[10px] -m-[10px]">
         {/* Rings are bordered wrappers with 1px transparent padding, so the gap shows the hero behind it, not white. */}
-        <span className={cn('inline-flex rounded-[9px]', callsActive ? 'border-2 border-destructive p-px' : '')}>
-          <span className={cn('inline-flex rounded-[7px]', ritaMode === 'off' ? (callsActive ? '' : 'border-2 border-muted-foreground/60') : cn('border-2 p-px', ritaMode === 'autopilot' ? 'border-success' : 'border-[#f97316]'))}>
-            <RitaAvatar className={cn('h-[24px] w-[24px] rounded-md', avatarClassName)} imageClassName={cn(ritaMode === 'off' && 'grayscale')} />
+        {/* Concentric radii: each 2px border + 1px gap adds exactly 3px to the 6px photo corner. */}
+        <span className={cn('inline-flex', callsActive ? (ritaMode === 'off' ? 'rounded-[9px] border-2 border-call p-px' : 'rounded-[12px] border-2 border-call p-px') : '')}>
+          <span className={cn('inline-flex', ritaMode === 'off' ? (callsActive ? 'rounded-[6px]' : 'rounded-[8px] border-2 border-muted-foreground/60') : cn('rounded-[9px] border-2 p-px', ritaMode === 'autopilot' ? 'border-success' : 'border-[#f97316]'))}>
+            <RitaAvatar className={cn('h-[24px] w-[24px] !rounded-[6px] ring-0', avatarClassName)} imageClassName={cn(ritaMode === 'off' && 'grayscale')} />
           </span>
         </span>
       </span>
@@ -182,7 +183,7 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
           <RitaModeSelector className="-mt-2 w-full [&>button]:flex-1" value={workspaceRitaMode(settings)} disabled={isUpdating} label="מצב ריטה בכל הפניות" onChange={mode => void changeSetting(workspaceModePatch(mode))} />
           <label className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
             <span className="flex items-center gap-3"><Phone className="h-5 w-5 shrink-0 text-primary" /><span><span className="block font-semibold">שיחות אוטומטיות עם ריטה</span><span className="block text-sm text-muted-foreground">מענה קולי אוטומטי כשאינך זמין</span></span></span>
-            <Switch checked={callsActive} disabled={isUpdating} aria-label="שיחות אוטומטיות עם ריטה" className="data-[state=checked]:!bg-destructive" onCheckedChange={checked => void changeSetting({ enable_voice_calls: checked })} />
+            <Switch checked={callsActive} disabled={isUpdating} aria-label="שיחות אוטומטיות עם ריטה" className="data-[state=checked]:!bg-call" onCheckedChange={checked => void changeSetting({ enable_voice_calls: checked })} />
           </label>
           <Collapsible open={questionsOpen} onOpenChange={setQuestionsOpen}>
             <div className="flex items-center gap-2">

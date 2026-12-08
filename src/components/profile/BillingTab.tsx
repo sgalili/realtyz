@@ -12,7 +12,7 @@ import {
   Mail,
   MessageCircle,
   Phone,
-  PhoneCall,
+  AudioLines,
   Send,
   Sparkles,
   Wallet,
@@ -49,7 +49,7 @@ const CHANNEL_ICONS: Record<ChannelKey, typeof Send> = {
   sms: Send,
   whatsapp: MessageCircle,
   voice: Phone,
-  ivr: PhoneCall,
+  ivr: AudioLines,
   email: Mail,
 };
 

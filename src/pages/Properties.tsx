@@ -19,6 +19,9 @@ import ManagedBoardTable from '@/components/properties/ManagedBoardTable';
 import type { PublicCard } from '@/pages/PublicListingsBoard';
 import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
+import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
+import PropertyContactActions from '@/components/public/PropertyContactActions';
+import { ritaPropertyPremsg } from '@/lib/ritaPremsg';
 import { useNavigate, Link } from '@/lib/router-compat';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isTransientReadError } from '@/lib/readResilience';
@@ -755,6 +758,7 @@ export default function Properties() {
   // Local rows navigate immediately. Starting a full source scrape here used
   // to compete with the detail query for bandwidth and backend capacity; the
   // detail page now performs enrichment only after its local text has painted.
+  const [expandedCardKey, setExpandedCardKey] = useState<string | null>(null);
   const handleSelect = async (r: UnifiedResult) => {
     if (r.localId) {
       navigate(`/properties/${r.localId}`, { state: { propertySnapshot: r, returnTo: '/properties' } });
@@ -1266,14 +1270,15 @@ export default function Properties() {
             ) : (
               <div className="property-card-grid">
                 {pagedResults.map((r) => (
+                  <Fragment key={r.key}>
                   <StandardPropertyCard
-                    key={r.key}
                     card={managedCard(r)}
                     signedIn
                     isMine={!!r.localId}
                     isFav={!!r.localId && favoriteIds.has(r.localId)}
                     onFavorite={() => { if (r.localId) void toggleFavorite(r.localId); }}
-                    onOpen={() => (multiSelectMode && r.localId ? toggleSelectedListing(r.localId) : handleSelect(r))}
+                    expanded={r.localId ? expandedCardKey === r.key : undefined}
+                    onOpen={() => (multiSelectMode && r.localId ? toggleSelectedListing(r.localId) : r.localId ? setExpandedCardKey(k => k === r.key ? null : r.key) : handleSelect(r))}
                     showContact={!!r.localId}
                     showOwnerMenu={!!r.localId}
                     actions={(multiSelectMode && r.localId) || r.localId ? (
@@ -1283,6 +1288,17 @@ export default function Properties() {
                       </div>
                     ) : null}
                   />
+                  {r.localId && (() => { const card = managedCard(r); const localId = r.localId; const title = card.title || 'נכס'; return (
+                    <div id={`profile-property-${card.id}`} className="col-span-full min-w-0">
+                      <AnimatedExpansion open={expandedCardKey === r.key}>
+                        {expandedCardKey === r.key && <div className="space-y-3 rounded-lg border bg-card p-3 lg:p-5">
+                          <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} />
+                          <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="border-t border-border pt-2" />
+                        </div>}
+                      </AnimatedExpansion>
+                    </div>
+                  ); })()}
+                  </Fragment>
                 ))}
               </div>
             )}

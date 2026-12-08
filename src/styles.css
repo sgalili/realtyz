@@ -43,6 +43,8 @@
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-destructive: hsl(var(--destructive));
+  --color-call: hsl(var(--call));
+  --color-recorded: hsl(var(--recorded));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
@@ -352,6 +354,9 @@ button.publication-limit-link:focus-visible {
     --sale-foreground: 0 0% 100%;
 
     --destructive: 0 72% 48%;
+    /* AI phone calls: one bright red everywhere. Recorded phone messages: one orange. */
+    --call: 0 90% 52%;
+    --recorded: 32 95% 50%;
     --destructive-foreground: 0 0% 100%;
 
     --border: 213 25% 88%;
@@ -2329,11 +2334,17 @@ button.publication-limit-link:focus-visible {
   touch-action: pan-x pan-y pinch-zoom;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  -webkit-mask-image: var(--table-overflow-mask, none);
-  mask-image: var(--table-overflow-mask, none);
 }
-.app-table-scroll[data-overflow-end="true"][data-table-direction="ltr"] { --table-overflow-mask: linear-gradient(to left, transparent 0, rgb(0 0 0 / .35) calc(var(--table-fade-width) * .5), black calc(var(--table-fade-width) * 1.5)); }
-.app-table-scroll[data-overflow-end="true"][data-table-direction="rtl"] { --table-overflow-mask: linear-gradient(to right, transparent 0, rgb(0 0 0 / .35) calc(var(--table-fade-width) * .5), black calc(var(--table-fade-width) * 1.5)); }
+/* Sideways-scroll hint: a white fade plus a gentle arrow over the header row only. */
+.table-edge-hint { position: sticky; top: 0; left: 0; z-index: 30; height: 0; width: 100%; pointer-events: none; }
+.table-edge-hint-fade { position: absolute; top: 0; display: none; height: var(--table-head-h, 0px); width: var(--table-fade-width); align-items: center; color: hsl(var(--primary)); }
+.app-table-scroll[data-overflow-end="true"] > .table-edge-hint .table-edge-hint-fade { display: flex; }
+.app-table-scroll[data-table-direction="rtl"] > .table-edge-hint .table-edge-hint-fade { left: 0; justify-content: flex-start; padding-left: 4px; background: linear-gradient(to right, hsl(var(--background)), hsl(var(--background) / 0)); }
+.app-table-scroll[data-table-direction="ltr"] > .table-edge-hint .table-edge-hint-fade { right: 0; justify-content: flex-end; padding-right: 4px; background: linear-gradient(to left, hsl(var(--background)), hsl(var(--background) / 0)); }
+.app-table-scroll[data-table-direction="ltr"] .table-edge-hint-arrow { transform: scaleX(-1); }
+.table-edge-hint-arrow { animation: table-edge-nudge 1.6s ease-in-out infinite; }
+@keyframes table-edge-nudge { 0%, 100% { translate: 0 0; opacity: .55; } 50% { translate: -3px 0; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .table-edge-hint-arrow { animation: none; } }
 .table-page-fade {
   position: fixed;
   z-index: 25;

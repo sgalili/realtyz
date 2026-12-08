@@ -15,6 +15,7 @@ import PropertyReferralButton from '@/components/public/PropertyReferralButton';
 import { RewardDialog } from '@/components/affiliate/RewardDialog';
 import { PropertyDeleteDialog } from '@/components/properties/PropertyDeleteDialog';
 import { Yad2Icon } from '@/components/properties/Yad2Icon';
+import { ConfirmNavigationDialog, CAMPAIGN_INTENT_COPY, EDIT_INTENT_COPY, OPEN_PAGE_INTENT_COPY, type NavigationIntent } from '@/components/properties/ConfirmNavigationDialog';
 import { useYad2AdStatus } from '@/hooks/useYad2AdStatus';
 import { useDeleteListings } from '@/hooks/useDeleteListings';
 import { useWorkspace } from '@/hooks/useWorkspace';
@@ -102,6 +103,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
   const [shareOpen, setShareOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [navIntent, setNavIntent] = useState<NavigationIntent | null>(null);
 
   const { isSuperAdmin } = useUserRole();
   const { data: raw } = useQuery({
@@ -125,6 +127,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
   const affiliateActive = !!rawAff.affiliate_enabled && Number(rawAff.affiliate_reward_amount ?? 0) > 0;
   return (
     <div className="relative flex items-center justify-start" onClick={(e) => e.stopPropagation()}>
+      <ConfirmNavigationDialog intent={navIntent} onClose={() => setNavIntent(null)} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size="icon" variant="ghost" className="h-8 w-8 bg-transparent hover:bg-transparent" title="ניהול המודעה שלי" aria-label="ניהול המודעה שלי">
@@ -140,14 +143,14 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setShareOpen(true)}>
             <Share2 className="h-4 w-4" /> שתף נכס
           </DropdownMenuItem>
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => navigate(`/campaigns?tab=create&channel=facebook&properties=${row.localId}&listing=${row.localId}&fresh=1`, { state: returnState() })}>
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...CAMPAIGN_INTENT_COPY, go: () => navigate(`/campaigns?tab=create&channel=facebook&properties=${row.localId}&listing=${row.localId}&fresh=1`, { state: returnState() }) })}>
             <Megaphone className="h-4 w-4" /> צור קמפיין לנכס
           </DropdownMenuItem>
           {!brokersOnly && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setRewardOpen(true)}>
             <Handshake className={`h-4 w-4 ${affiliateActive ? 'text-success' : ''}`} /> {affiliateActive ? 'שיווק שותפים פעיל' : 'הגדר שיווק שותפים'}
           </DropdownMenuItem>}
-          {onOpenNewPage ? <DropdownMenuItem className="gap-2 text-sm" onSelect={onOpenNewPage}><ExternalLink className="h-4 w-4" /> פתיחה בעמוד חדש</DropdownMenuItem> : null}
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => navigate(`/properties/${listingId}`, { state: { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true } })}>
+          {onOpenNewPage ? <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...OPEN_PAGE_INTENT_COPY, go: onOpenNewPage })}><ExternalLink className="h-4 w-4" /> פתיחה בעמוד חדש</DropdownMenuItem> : null}
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => { const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; setNavIntent({ ...EDIT_INTENT_COPY, go: () => navigate(`/properties/${listingId}`, { state }) }); }}>
             <Pencil className="h-4 w-4" /> עריכת הנכס
           </DropdownMenuItem>
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setContactOpen(true)}><MousePointerClick className="h-4 w-4" />כפתורי פנייה בנכס</DropdownMenuItem>

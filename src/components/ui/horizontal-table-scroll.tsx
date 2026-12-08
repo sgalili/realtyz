@@ -1,5 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { tableWheelPosition } from '@/lib/tableWheel';
 import { tableOverflowState } from '@/lib/tableOverflow';
@@ -21,6 +22,8 @@ export const HorizontalTableScroll = forwardRef<HTMLDivElement, HTMLAttributes<H
         element.dataset.tableDirection = rtl ? 'rtl' : 'ltr';
         element.dataset.overflowStart = String(overflow.start);
         element.dataset.overflowEnd = String(overflow.end);
+        const head = element.querySelector('thead');
+        element.style.setProperty('--table-head-h', `${head ? head.getBoundingClientRect().height : 0}px`);
       };
       updatePanels();
       const resize = new ResizeObserver(updatePanels);
@@ -100,7 +103,11 @@ export const HorizontalTableScroll = forwardRef<HTMLDivElement, HTMLAttributes<H
     }, [alreadyOwned]);
     if (alreadyOwned) return <>{children}</>;
     return <TableScrollOwner.Provider value={true}>
-      <div ref={node => { owner.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }} data-table-scroll tabIndex={0} className={cn('app-table-scroll relative min-h-0 min-w-0 w-full max-w-full', className)} {...props}>{children}</div>
+      <div ref={node => { owner.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }} data-table-scroll tabIndex={0} className={cn('app-table-scroll relative min-h-0 min-w-0 w-full max-w-full', className)} {...props}>
+        {/* Fade and arrow only over the header row, where sideways scrolling continues. */}
+        <div aria-hidden="true" data-table-edge-hint className="table-edge-hint"><span className="table-edge-hint-fade"><ChevronLeft className="table-edge-hint-arrow h-4 w-4" /></span></div>
+        {children}
+      </div>
     </TableScrollOwner.Provider>;
   },
 );
@@ -117,7 +124,7 @@ export function PageTableOverflowFade({ children }: { children: ReactNode }) {
     const owner = table?.closest('.realtyz-main-surface') as HTMLElement | null ?? document.scrollingElement as HTMLElement | null;
     if (!table || !owner) return;
     const update = () => {
-      const tableRect = table.getBoundingClientRect();
+      const tableRect = (table.tHead ?? table).getBoundingClientRect();
       const pageOwner = owner === document.scrollingElement;
       const ownerRect = pageOwner ? { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight } : owner.getBoundingClientRect();
       const top = Math.max(tableRect.top, ownerRect.top);

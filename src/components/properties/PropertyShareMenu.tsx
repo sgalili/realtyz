@@ -66,7 +66,7 @@ export function PropertyShareMenu({
   label = 'שתף',
   className,
   disabled,
-  hidePublish = false,
+  hidePublish = true,
   open,
   onOpenChange,
   hideTrigger = false,

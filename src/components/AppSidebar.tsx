@@ -303,6 +303,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
   }, [allNavItems, brokersOnly, brokerMenu, demo]);
 
   const countFor = (url: string): number | undefined => {
+    if (url === '/referral') return counts?.invitations ?? 0;
     if (!counts || audience !== 'professional') return undefined;
     switch (url) {
       case '/command-center': return tasksTotal;
@@ -318,7 +319,6 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
       case '/signatures': return counts.signatures;
       // Partner mode: live shared properties, and total invitations sent.
       case '/affiliate-network': return affiliateOnlyNav ? counts.sharedListings : undefined;
-      case '/referral': return affiliateOnlyNav ? counts.invitations : undefined;
       default: return undefined;
     }
   };

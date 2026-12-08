@@ -47,6 +47,7 @@ import PropertyFeatureBadges from '@/components/properties/PropertyFeatureBadges
 import PropertyFeatureMenus from '@/components/properties/PropertyFeatureMenus';
 import { BASE_FEATURE_LABELS, EXTRA_FEATURE_OPTIONS, toggleFeature } from '@/lib/propertyFeatureCatalog';
 import { Yad2Icon } from '@/components/properties/Yad2Icon';
+import { ConfirmNavigationDialog, CAMPAIGN_INTENT_COPY, type NavigationIntent } from '@/components/properties/ConfirmNavigationDialog';
 import { uploadMediaToLibrary } from '@/lib/mediaUpload';
 import { normalizeImageUrls } from '@/lib/imageHealth';
 import { filterBlockedPhotos, nextBlockedKeys } from '@/lib/mediaBlocklist';
@@ -260,6 +261,7 @@ export default function PropertyDetail() {
   const propertySnapshot = detailState?.propertySnapshot;
   const qc = useQueryClient();
   const [activePhoto, setActivePhoto] = useState(0);
+  const [navIntent, setNavIntent] = useState<NavigationIntent | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   // Callers (e.g. the affiliate list) can open the page straight in edit mode.
   const [editMode, setEditMode] = useState(Boolean(detailState?.openEdit));
@@ -1384,7 +1386,7 @@ export default function PropertyDetail() {
           while the property content scrolls underneath. */}
       <div className={`property-action-bar sticky ${editMode ? 'top-3' : 'top-[-10px]'} z-30 flex min-h-10 items-center justify-between gap-2 pointer-events-none`}>
         <span aria-hidden className="flex-1" />
-        <div className="relative top-[15px] pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-2 rounded-md border border-border/70 bg-background/95 px-2 py-1 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-background/85">
+        <div className="relative top-[15px] pointer-events-auto flex max-w-full flex-nowrap overflow-x-auto items-center justify-end gap-2 rounded-md border border-border/70 bg-background/95 px-2 py-1 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-background/85">
         {!editMode ? (
           <>
 
@@ -1408,8 +1410,8 @@ export default function PropertyDetail() {
             {/* Only a real ad page gets the Yad2 mark; the liveness probe hides
                 it once the ad is confirmed gone. */}
             {yad2Url && liveYad2Status !== 'gone' && (
-              <a href={yad2Url} target="_blank" rel="noopener noreferrer" aria-label="צפייה במודעה המקורית ביד2" title="צפייה במודעה המקורית ביד2" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-sm font-semibold text-foreground transition hover:bg-muted">
-                <Yad2Icon className="h-5 w-5" />למודעה ביד2<ExternalLink className="h-3.5 w-3.5" />
+              <a href={yad2Url} target="_blank" rel="noopener noreferrer" aria-label="צפייה במודעה המקורית ביד2" title="צפייה במודעה המקורית ביד2" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition hover:bg-muted">
+                <Yad2Icon className="h-5 w-5" />
               </a>
             )}
 
@@ -1419,7 +1421,8 @@ export default function PropertyDetail() {
             {!isYad2Listing && !isHomelyListing && resolvedSourceUrl && (
               <a href={resolvedSourceUrl} target="_blank" rel="noopener noreferrer" aria-label="צפייה במקור" title="צפייה במקור" className="text-muted-foreground transition hover:text-primary"><ExternalLink className="h-5 w-5" /></a>
             )}
-            <Button size="icon" variant="ghost" onClick={() => navigate(`/campaigns?tab=create&channel=facebook&properties=${property.id}&listing=${property.id}`, { state: returnState() })} aria-label="צור קמפיין לנכס" title="צור קמפיין לנכס" className="h-8 w-8 text-muted-foreground"><Megaphone className="h-5 w-5" /></Button>
+            <Button size="icon" variant="ghost" onClick={() => setNavIntent({ ...CAMPAIGN_INTENT_COPY, go: () => navigate(`/campaigns?tab=create&channel=facebook&properties=${property.id}&listing=${property.id}`, { state: returnState() }) })} aria-label="צור קמפיין לנכס" title="צור קמפיין לנכס" className="h-8 w-8 shrink-0 text-primary"><Megaphone className="h-5 w-5" /></Button>
+            <ConfirmNavigationDialog intent={navIntent} onClose={() => setNavIntent(null)} />
             <PropertyShareMenu results={[{ key: property.id, localId: property.id, source: 'mine', title: property.title ?? null, address: property.address ?? null, city: property.city ?? null, price: typeof property.price === 'number' ? property.price : null, rooms: property.rooms ?? null, size_sqm: property.size_sqm ?? null, property_type: property.property_type ?? null, listing_type: Number(property.price) < 50_000 ? 'rent' : 'sale', photos } as any]} iconOnly variant="ghost" />
             {property.id && <ClientMatchButton listingId={property.id} />}
             <Button size="icon" variant="ghost" onClick={openCommunicationCards} aria-label="פתיחת הערות ותקשורת" title="פתיחת הערות ותקשורת" className="h-8 w-8 text-muted-foreground"><NotebookPen className="h-5 w-5" /></Button>

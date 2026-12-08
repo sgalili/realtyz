@@ -41,7 +41,7 @@ export function RitaCallMeButton() {
     } finally { setBusy(false); }
   };
   return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label="ריטה תתקשר אליי" title="ריטה תתקשר אליי" className="shrink-0 border-0 bg-transparent p-0 text-destructive">
+    <button type="button" onClick={() => setOpen(true)} aria-label="ריטה תתקשר אליי" title="ריטה תתקשר אליי" className="shrink-0 border-0 bg-transparent p-0 text-call">
       <Phone className="h-5 w-5" />
     </button>
     <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>

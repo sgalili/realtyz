@@ -50,9 +50,9 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
             <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
           </Button>;
         })}
-        <div aria-label="טיקטוק, X וטלגרם בקרוב" className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-muted p-4 text-center text-muted-foreground">
-          <div className="flex items-center gap-3 grayscale"><BrandLogo platform="tiktok" className="h-7 w-7" /><BrandLogo platform="x" className="h-7 w-7" /><BrandLogo platform="telegram" className="h-7 w-7" /></div>
-          <span className="text-base font-semibold">בקרוב</span>
+        <div aria-label="טיקטוק, X וטלגרם בקרוב" className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-slate-300">
+          <div className="flex items-center gap-3 opacity-35 grayscale"><BrandLogo platform="tiktok" className="h-7 w-7" /><BrandLogo platform="x" className="h-7 w-7" /><BrandLogo platform="telegram" className="h-7 w-7" /></div>
+          <span className="text-base font-medium text-slate-300">בקרוב</span>
         </div>
       </div>}
       {isError && <Button variant="link" onClick={() => void refetch()}>טעינת המחירון מחדש</Button>}
