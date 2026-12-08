@@ -15314,6 +15314,13 @@ export type Database = {
           phone_number: string
         }[]
       }
+      lead_timeline_counts: {
+        Args: { _lead_ids: string[] }
+        Returns: {
+          events: number
+          lead_id: string
+        }[]
+      }
       leftover_lead_price: { Args: { _charge_id: string }; Returns: number }
       lifecycle_rank: { Args: { _s: string }; Returns: number }
       list_leftover_leads: {

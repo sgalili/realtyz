@@ -42,3 +42,4 @@
 
 - Broker WhatsApp read-only polls never run job recovery and failed per-card polls back off (src/lib/brokerStatusPolling.ts); the import worker backs off Cloud outages up to 5 minutes. Why: per-card polling and flat retries exhausted database connections.
 - Green API platform settings live in Super Admin Connections (GreenApiAdminCard; api_configs 'Green API'/'Green API URL', host checked by safeGreenBase). Why: one privileged place, no credential redirection.
+- Super Admin Connections cards use AdminConnectionSection (collapsed by default, content mounts on open); the Green API Partner key lives only there. Why: tidy admin panel, one place per platform secret.

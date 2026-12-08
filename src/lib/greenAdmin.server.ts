@@ -52,3 +52,16 @@ export async function testAvatar(phone: string) {
   const r = await fetchGreenAvatarDetailed({ instance_id: cfg.instanceId, token: cfg.token, api_url: cfg.apiUrl }, `${digits}@c.us`);
   return { status: r.status, reason: r.reason, url: r.url };
 }
+
+/** Checks the Green API Partner token (saved setting, else env) with a read-only instance list call. Never returns the token. */
+export async function checkGreenPartner() {
+  const { data } = await (supabaseAdmin.from('platform_private_settings') as any).select('green_partner_token').eq('id', true).maybeSingle();
+  const token = String(data?.green_partner_token ?? process.env['GREENAPI_PARTNER_TOKEN'] ?? '').trim();
+  if (!token) return { hasToken: false, ok: false, http: 0, instances: null as number | null, reason: 'לא הוזן מפתח Partner' };
+  try {
+    const res = await fetch(`https://api.green-api.com/partner/getInstances/${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(10_000) });
+    const body = await res.json().catch(() => null);
+    const instances = Array.isArray(body) ? body.length : null;
+    return { hasToken: true, ok: res.ok && instances !== null, http: res.status, instances, reason: res.ok ? 'מחובר' : res.status === 401 || res.status === 403 ? 'המפתח נדחה' : `שגיאה (HTTP ${res.status})` };
+  } catch { return { hasToken: true, ok: false, http: 0, instances: null, reason: 'שגיאת רשת' }; }
+}

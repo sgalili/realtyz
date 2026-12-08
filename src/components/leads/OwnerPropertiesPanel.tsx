@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Input } from '@/components/ui/input';
 import { Link } from '@/lib/router-compat';
+import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 
 type Deal = 'sale' | 'rent';
 type Row = { id: string; property_title: string | null; address: string | null; city: string | null; rooms: number | null; asking_price: number | null; source: string | null; status: string | null; image_url: string | null; media_photos: unknown; source_metadata: Record<string, unknown> | null; extracted_from_lead_id: string | null };
@@ -47,8 +48,9 @@ export function useOwnerProperties(deal: Deal) {
   });
 }
 
-export function OwnerPropertiesPanel({ deal, onOpenOwner }: { deal: Deal; onOpenOwner: (leadId: string) => void }) {
+export function OwnerPropertiesPanel({ deal, onOpenOwner, onOpenTimeline }: { deal: Deal; onOpenOwner: (leadId: string) => void; onOpenTimeline: (leadId: string) => void }) {
   const { data = [], isLoading, isError } = useOwnerProperties(deal);
+  const { data: counts } = useLeadTimelineCounts(data.flatMap(r => r.owner ? [r.owner.id] : []));
   const [q, setQ] = useState('');
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -78,9 +80,9 @@ export function OwnerPropertiesPanel({ deal, onOpenOwner }: { deal: Deal; onOpen
                   <span className="shrink-0 text-sm font-semibold tabular-nums">{fmt(r.asking_price)}{deal === 'rent' && r.asking_price ? ' / לחודש' : ''}</span>
                 </div>
                 <div className="truncate text-xs text-muted-foreground">{[r.city, r.rooms ? `${r.rooms} חד׳` : null, r.source === 'yad2' ? 'יובא מיד2' : 'במאגר המשרד'].filter(Boolean).join(' · ')}</div>
-                {r.owner ? <button type="button" data-lead-row={r.owner.id} onClick={() => onOpenOwner(r.owner!.id)} className="mt-1 inline-flex max-w-full items-center gap-1 text-sm text-primary hover:underline">
+                {r.owner ? <span className="mt-1 flex min-w-0 items-center gap-3"><button type="button" data-lead-row={r.owner.id} onClick={() => onOpenOwner(r.owner!.id)} className="inline-flex min-w-0 items-center gap-1 text-sm text-primary hover:underline">
                   <UserRound className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{r.owner.full_name || 'בעל הנכס'}{r.owner.phone ? ` · ${displayPhone(r.owner.phone)}` : ''}</span>
-                </button> : <span className="mt-1 block text-xs text-muted-foreground">בעל הנכס לא משויך</span>}
+                </button><button type="button" onClick={() => onOpenTimeline(r.owner!.id)} title="פתיחת ציר הזמן" aria-label={`ציר זמן: ${counts?.[r.owner.id] ?? 0} אירועים`} className="shrink-0 text-xs text-muted-foreground hover:text-primary hover:underline">ציר זמן ({counts?.[r.owner.id] ?? '…'})</button></span> : <span className="mt-1 block text-xs text-muted-foreground">בעל הנכס לא משויך</span>}
               </div>
             </li>); })}
         </ul>}

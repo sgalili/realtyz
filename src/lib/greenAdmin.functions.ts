@@ -31,3 +31,9 @@ export const testGreenAvatar = createServerFn({ method: 'POST' }).middleware([re
     const { testAvatar } = await import('./greenAdmin.server');
     return testAvatar(data.phone);
   });
+
+export const checkGreenPartnerStatus = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await assertSuperAdmin(context);
+  const { checkGreenPartner } = await import('./greenAdmin.server');
+  return checkGreenPartner();
+});

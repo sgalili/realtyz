@@ -8,6 +8,7 @@ import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
 import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
 import { OwnerPropertiesPanel } from '@/components/leads/OwnerPropertiesPanel';
+import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { resolveBuyerLeadKind } from '@/lib/buyerLeadKind';
 import { ClientMatchButton } from '@/components/leads/ClientMatchButton';
 import { SearchCheck } from 'lucide-react';
@@ -646,6 +647,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const [publicProfileOpen, setPublicProfileOpen] = useState(false);
   const listReturnLeadRef = useRef<string | null>(null);
   const openLeadCard = (id: string) => { listReturnLeadRef.current = id; setSelectedVoterId(id); };
+  const [timelineOpenKey, setTimelineOpenKey] = useState(0);
+  // Event counter click: open the card, expand the full timeline and scroll to it.
+  const openLeadTimeline = (id: string) => {
+    openLeadCard(id); setTimelineOpenKey(k => k + 1);
+    [120, 400, 900].forEach(d => window.setTimeout(() => document.getElementById('lead-full-timeline')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), d));
+  };
   const cardFromList = !!lockedKind && !embeddedLeadId && !routeLeadId && !!selectedVoterId;
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('client-card:state', { detail: cardFromList }));
@@ -966,7 +973,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       .map(([k]) => k);
   }, [leads]);
   // Avatar/selection, name, phone, city, type and stage are always stable columns.
-  const baseColCount = 6;
+  const baseColCount = lockedKind ? 7 : 6;
 
   // Owner-only Homely columns. Only injected when the agent has filtered the
   // table to sellers or landlords (property owners). Each column is rendered
@@ -1131,6 +1138,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       return badge === profileFilter;
     });
   }, [leads, profileFilter]);
+  const { data: timelineCounts } = useLeadTimelineCounts(lockedKind ? (filtered ?? []).map((l: any) => l.id) : []);
 
   const getScoreColor = (score: number | null) => {
     if (!score || score < 30) return 'bg-red-500/10 text-red-600';
@@ -1884,7 +1892,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         </div>
       )}
 
-      {!embeddedLeadId && !selectedVoterId && (lockedKind === 'seller' || lockedKind === 'landlord') && <OwnerPropertiesPanel deal={lockedKind === 'seller' ? 'sale' : 'rent'} onOpenOwner={openLeadCard} />}
+      {!embeddedLeadId && !selectedVoterId && (lockedKind === 'seller' || lockedKind === 'landlord') && <OwnerPropertiesPanel deal={lockedKind === 'seller' ? 'sale' : 'rent'} onOpenOwner={openLeadCard} onOpenTimeline={openLeadTimeline} />}
       {/* Data Table */}
       {!embeddedLeadId && !managedLeadOpen && <Card className="border-border/50 shadow-xs">
         {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
@@ -2034,6 +2042,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   <TableHead className="w-auto font-semibold text-xs text-left">עיר</TableHead>
                   <TableHead className="w-auto text-center font-semibold text-xs">סוג</TableHead>
                   <TableHead className="w-auto text-center font-semibold text-xs">שלב</TableHead>
+                  {lockedKind && <TableHead className="w-auto text-center font-semibold text-xs">ציר זמן</TableHead>}
                   {extraColumns.map((col) => (
                     <TableHead key={`h-${col}`} className="w-auto font-semibold text-xs text-center">{col}</TableHead>
                   ))}
@@ -2165,6 +2174,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           </TooltipProvider>
                         </TableCell>
 
+                        {lockedKind && <TableCell className="text-center">
+                          <button type="button" onClick={() => openLeadTimeline(lead.id)} aria-label={`פתיחת ציר הזמן של ${lead.full_name || 'הלקוח'}`} title="פתיחת ציר הזמן" className="min-w-8 rounded px-2 py-1 text-sm font-semibold tabular-nums text-primary hover:underline">{timelineCounts?.[lead.id] ?? '…'}</button>
+                        </TableCell>}
                         {extraColumns.map((col) => {
                           const ex = (lead as any).preferences?.extra_fields ?? {};
                           const val = ex?.[col];
@@ -2495,7 +2507,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   })()}
                 </div>
 
-                <SmartTimelineCard leadId={selectedVoter.id} title="ציר זמן מלא" collapsible resizable className="mt-4" />
+                <div id="lead-full-timeline" className="scroll-mt-24"><SmartTimelineCard leadId={selectedVoter.id} title="ציר זמן מלא" collapsible resizable forceOpenKey={timelineOpenKey} className="mt-4" /></div>
 
                 <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
 

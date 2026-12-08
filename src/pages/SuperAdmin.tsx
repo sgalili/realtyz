@@ -1,4 +1,6 @@
 import { GreenApiAdminCard } from '@/components/admin/GreenApiAdminCard';
+import { AdminConnectionSection } from '@/components/admin/AdminConnectionSection';
+import { GreenPartnerTokenCard } from '@/components/profile/GreenPartnerTokenCard';
 import { RitaChatsManager } from '@/components/admin/RitaChatsManager';
 import { useEffect, useState } from 'react';
 import { GoLoginTokenCard } from '@/components/admin/GoLoginTokenCard';
@@ -74,6 +76,7 @@ const SuperAdmin = () => {
     refetchInterval: 10_000,
   });
 
+  const greenPartnerSet = useQuery({ queryKey: ['green-partner-token-set'], enabled: section === 'connections', queryFn: async () => { const { data, error } = await supabase.from('platform_private_settings').select('green_partner_token').eq('id', true).maybeSingle(); if (error) throw error; return !!data?.green_partner_token; } });
   const { data: connectionHealth, refetch: refetchConnectionHealth } = useQuery({
     queryKey: ['admin-connection-health'],
     enabled: isSuperAdmin && section === 'connections',
@@ -197,8 +200,10 @@ const SuperAdmin = () => {
 
       {section === 'connections' && (
         <div className="space-y-4">
-          <GreenApiAdminCard />
-          <GoLoginTokenCard />
+          <AdminConnectionSection title="Green API · תמונות פרופיל WhatsApp" status="פתחו לבדיקה"><GreenApiAdminCard /></AdminConnectionSection>
+          <AdminConnectionSection title="Green API Partners · וואטסאפ אישי" status={greenPartnerSet.data ? 'מפתח שמור' : 'לא הוזן מפתח'} tone={greenPartnerSet.data ? 'ok' : 'warn'}><GreenPartnerTokenCard /></AdminConnectionSection>
+          <AdminConnectionSection title="GoLogin · סשן ענן" status="פתחו לבדיקה"><GoLoginTokenCard /></AdminConnectionSection>
+          <AdminConnectionSection title="בריאות חיבורים חברתיים" status={(connectionHealth?.length ?? 0) ? `${connectionHealth?.length} התראות` : 'תקין'} tone={(connectionHealth?.length ?? 0) ? 'warn' : 'ok'}>
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
               <div>
@@ -268,6 +273,7 @@ const SuperAdmin = () => {
               )}
             </CardContent>
           </Card>
+          </AdminConnectionSection>
         </div>
       )}
 
