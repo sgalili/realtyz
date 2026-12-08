@@ -587,7 +587,7 @@ export function PageHero() {
           {!dashboardDestination && origin && location.pathname === '/developer-dashboard' && (
             <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>
           )}
-          {isCrmPage && <LeadsHeroAddButton />}
+          {isCrmPage && !clientCardOpen && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
           {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isCrmPage && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}

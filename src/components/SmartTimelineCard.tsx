@@ -4,7 +4,7 @@ import { BrandIcon } from '@/components/BrandIcon';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK, importedTaskTitle, importedTaskStatus, importedTaskDueAt, importedTaskAction, importedActivityNextAction } from '@/lib/crmImport';
-import { timelineDate as asDate, timelineEvents, recentTimelineEvents, timelineMessageTarget, timelineInboxUrl, isOpenTimelineTask, shouldRotateTimeline, TIMELINE_ROTATION_MS, timelineChannelHebrew, timelineStatusHebrew, timelineHebrew, uniqueTimelineText, timelineTextOutsideLabel, type TimelineEvent } from '@/lib/smartTimeline';
+import { timelineDate as asDate, timelineEvents, recentTimelineEvents, timelineMessageTarget, timelineInboxUrl, isOpenTimelineTask, shouldRotateTimeline, TIMELINE_ROTATION_MS, timelineChannelHebrew, timelineStatusHebrew, timelineHebrew, uniqueTimelineText, timelineTextOutsideLabel, timelineSourceUrl, nextTimelineSlide, TIMELINE_AUTOPLAY_MS, type TimelineEvent } from '@/lib/smartTimeline';
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { normalizeTimelinePanelHeight, shouldCollapseTimelinePanel, TIMELINE_PANEL_DEFAULT_HEIGHT, timelinePanelHeightFromDrag, timelinePanelStorageKey } from '@/lib/timelinePanelSize';
@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@/components/ui/carousel';
 import {
   Clock, Phone, MessageSquare, Home, StickyNote, Handshake, CalendarDays, Loader2,
-  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2,
+  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2, Pause, Play, Link2,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { NOTE_CATEGORY_LABEL } from '@/lib/noteActions';
@@ -209,6 +209,19 @@ export default function SmartTimelineCard({
     const timer = window.setInterval(() => setRotation(value => value + 1),TIMELINE_ROTATION_MS);
     return () => window.clearInterval(timer);
   },[recent.length,timelineOpen,hovered,focused,reducedMotion,scopeKey,workspaceScope]);
+  const [autoplay,setAutoplay] = useState(false);
+  const [holding,setHolding] = useState(false);
+  useEffect(() => { setAutoplay(!reducedMotion); },[reducedMotion]);
+  useEffect(() => {
+    if (!carouselApi || !autoplay || holding || !timelineOpen || visible.length < 2) return;
+    const timer = window.setInterval(() => carouselApi.scrollTo(nextTimelineSlide(carouselApi.selectedScrollSnap(),visible.length)),TIMELINE_AUTOPLAY_MS);
+    return () => window.clearInterval(timer);
+  },[carouselApi,autoplay,holding,timelineOpen,visible.length]);
+  const openSource = (event: TimelineEvent) => {
+    if (event.messageTarget) { openMessage(event); return; }
+    const url = timelineSourceUrl(event);
+    if (url) navigate(url);
+  };
   const openMessage = (event: TimelineEvent) => {
     if (!leadId) return;
     const url = timelineInboxUrl(leadId,event);
@@ -295,20 +308,21 @@ export default function SmartTimelineCard({
           {isLoading && <div className="flex flex-1 items-center justify-center py-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>}
           {!isLoading && !filtered.length && <p className="flex flex-1 items-center justify-center py-4 text-center text-base text-muted-foreground">אין אירועים מתועדים</p>}
           {!!visible.length && <>
-            <div className="mb-3 flex shrink-0 items-center gap-3"><h3 className="min-w-0 flex-1 text-xl font-bold">{isOpenTimelineTask(visible[Math.min(slide,visible.length - 1)]!) ? 'משימות פתוחות · מה לעשות עכשיו' : 'היסטוריית פעילות'}</h3><span dir="ltr" className="shrink-0 text-sm text-muted-foreground tabular-nums">{Math.min(slide + 1,visible.length)} / {visible.length}</span></div>
-            <Carousel opts={{ direction:'rtl',align:'start',loop:false }} setApi={setCarouselApi} className={`w-full ${resizable ? 'min-h-0 flex-1 [&>div]:h-full' : ''}`} aria-label="גלריית אירועי ציר הזמן">
+            <div className="mb-3 flex shrink-0 items-center gap-3"><h3 className="min-w-0 flex-1 text-xl font-bold">{isOpenTimelineTask(visible[Math.min(slide,visible.length - 1)]!) ? 'משימות פתוחות · מה לעשות עכשיו' : 'היסטוריית פעילות'}</h3>{visible.length > 1 && <button type="button" onClick={() => setAutoplay(value => !value)} aria-label={autoplay ? 'עצירת מעבר אוטומטי' : 'הפעלת מעבר אוטומטי'} title={autoplay ? 'עצירת מעבר אוטומטי' : 'הפעלת מעבר אוטומטי'} className="shrink-0 text-muted-foreground hover:text-foreground">{autoplay ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button>}<span dir="ltr" className="shrink-0 text-sm text-muted-foreground tabular-nums">{Math.min(slide + 1,visible.length)} / {visible.length}</span></div>
+            <Carousel onPointerDown={() => setHolding(true)} onPointerUp={() => setHolding(false)} onPointerCancel={() => setHolding(false)} onPointerLeave={() => setHolding(false)} onTouchStart={() => setHolding(true)} onTouchEnd={() => setHolding(false)} opts={{ direction:'rtl',align:'start',loop:false,duration:40 }} setApi={setCarouselApi} className={`w-full ${resizable ? 'min-h-0 flex-1 [&>div]:h-full' : ''}`} aria-label="גלריית אירועי ציר הזמן">
               <CarouselContent className={`ml-0 ${resizable ? 'h-full' : ''}`}>
                 {visible.map(evt => {
                   const detail = timelineTextOutsideLabel(evt.label,evt.detail);
                   const guidance = timelineTextOutsideLabel(evt.label,evt.actionGuidance);
+                  const hasSource = !!((leadId && evt.messageTarget) || timelineSourceUrl(evt));
                   return <CarouselItem key={evt.id} className={`pl-0 ${resizable ? 'h-full min-h-0' : ''}`} aria-label={evt.label}>
-                    <div className={`flex items-start gap-3 overflow-hidden rounded-lg bg-muted/30 p-4 ${resizable ? 'h-full min-h-0' : 'min-h-44'}`}>
+                    <div role={hasSource ? 'link' : undefined} tabIndex={hasSource ? 0 : undefined} onClick={hasSource ? () => { if (!window.getSelection()?.toString()) openSource(evt); } : undefined} onKeyDown={hasSource ? event => { if (event.key === 'Enter') openSource(evt); } : undefined} className={`flex items-start gap-3 overflow-hidden rounded-lg bg-muted/30 p-4 ${hasSource ? 'cursor-pointer hover:bg-muted/50' : ''} ${resizable ? 'h-full min-h-0' : 'min-h-44'}`}>
                       <EventIcon event={evt} />
                       <div aria-label={resizable ? 'תוכן הפעילות' : undefined} className={`min-w-0 flex-1 ${resizable ? 'h-full min-h-0 overflow-y-auto overscroll-contain pe-1' : ''}`}>
                         <div className="mb-1 flex flex-wrap items-center gap-2"><span className="text-lg font-bold">{evt.label}</span>{evt.taskStatus && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}<span className="text-base font-medium text-muted-foreground ms-auto">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>
                         {detail && <p className="whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80">{detail}</p>}
                         {guidance && guidance !== detail && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-lg font-semibold text-primary">הפעולה הבאה: {guidance}</p>}
-                        {leadId && evt.messageTarget && <Button type="button" variant="link" className="h-auto px-0 py-2 text-base" onClick={() => openMessage(evt)}>פתיחה בשיחה</Button>}
+                        {hasSource && <button type="button" className="mt-2 inline-flex items-center gap-1 text-base font-medium text-primary hover:underline" onClick={event => { event.stopPropagation();openSource(evt); }} aria-label="מעבר למקור הפעילות"><Link2 className="h-4 w-4" />{evt.messageTarget ? 'פתיחה בשיחה' : 'מעבר למקור'}</button>}
                       </div>
                     </div>
                   </CarouselItem>;

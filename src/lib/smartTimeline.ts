@@ -79,3 +79,20 @@ export function timelineInboxUrl(lead: string, event: TimelineEvent): string | n
   if (!event.messageTarget || !event.channel) return null;
   return `/inbox?${new URLSearchParams({ lead, channel: event.channel, message: event.messageTarget })}`;
 }
+
+/** In-app destination for a timeline event's original record; messages use timelineInboxUrl instead. */
+export function timelineSourceUrl(event: Pick<TimelineEvent, 'id' | 'kind'>): string | null {
+  const id = event.id.replace(/^[a-z]+-/, '');
+  if (event.id.startsWith('task-')) return `/tasks?section=tasks&focus=${encodeURIComponent(id)}`;
+  if (event.id.startsWith('tour-')) return `/tasks?section=tours&focus=${encodeURIComponent(id)}`;
+  if (event.id.startsWith('meet-')) return `/tasks?section=calls&focus=${encodeURIComponent(id)}`;
+  if (event.id.startsWith('doc-') || event.kind === 'signature') return '/signatures';
+  if (event.kind === 'call') return '/tasks?section=calls';
+  return null;
+}
+
+/** Index of the next autoplay slide; wraps to the first item after the last. */
+export function nextTimelineSlide(current: number, total: number): number {
+  return total > 0 ? (current + 1) % total : 0;
+}
+export const TIMELINE_AUTOPLAY_MS = 6000;
