@@ -1,4 +1,6 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CampaignServiceIcon } from './CampaignServiceIcon';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
@@ -26,11 +28,14 @@ export function CampaignChannelPicker({ selected, onSelect, onBack }: {
   const { data: prices = [], isLoading, isError, refetch } = useCampaignPricing();
   const channel = DISTRIBUTION_CHANNELS.find((item) => item.id === selected);
   const price = channel ? campaignServicePrice(channel.id, prices) : null;
+  const [heroHost, setHeroHost] = useState<HTMLElement | null>(null);
+  useEffect(() => { setHeroHost(document.getElementById('campaign-hero-back')); }, []);
+  const back = channel ? <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="חזרה לבחירת ערוץ" title="חזרה לבחירת ערוץ" className={heroHost ? 'h-10 w-10 shrink-0 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground' : 'shrink-0'}><ArrowLeft className={heroHost ? '!h-6 !w-6' : ''} strokeWidth={2.5} /></Button> : null;
   return (
     <section className="mx-auto w-full max-w-3xl space-y-6" dir="rtl">
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-3">
-          {channel && <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="חזרה לבחירת ערוץ" className="shrink-0"><ArrowRight /></Button>}
+          {heroHost ? back && createPortal(back, heroHost) : back}
           <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-bold text-foreground">
             {channel && <CampaignServiceIcon channel={channel.id} className="h-6 w-6 shrink-0" />}
             <span className="min-w-0">{channel ? `קמפיין · ${channel.label}` : 'בחירת ערוץ להפצה'}</span>
