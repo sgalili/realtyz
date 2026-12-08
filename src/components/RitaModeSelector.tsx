@@ -6,9 +6,11 @@ export function RitaModeSelector({ value, onChange, disabled, className, size = 
   return <div role="radiogroup" aria-label={label} dir="rtl" className={cn('inline-flex rounded-lg border border-border bg-muted/40 p-0.5', className)}>
     {RITA_MODES.map(mode => {
       const active = value === mode;
+      /* Only the selected mode is filled: כבוי dark, חצי אוטומט orange, טייס אוטומטי green. Everything else stays a light unselected chip with grey text. */
+      const activeClass = mode === 'off' ? 'bg-foreground text-background' : mode === 'autopilot' ? 'bg-success text-success-foreground' : 'bg-rita-semi text-rita-semi-foreground';
       return <button key={mode} type="button" role="radio" aria-checked={active} disabled={disabled} title={RITA_MODE_HINT[mode]} onClick={() => { if (!active) onChange(mode); }}
         className={cn('rounded-md px-2.5 font-medium transition-colors disabled:opacity-50', size === 'sm' ? 'h-7 text-xs' : 'h-8 text-sm',
-          mode === 'off' ? cn('bg-black text-white hover:text-slate-200', !active && 'text-slate-300 opacity-70') : active ? mode === 'autopilot' ? 'bg-success text-success-foreground' : 'bg-orange-500 text-white' : 'text-muted-foreground hover:text-foreground')}>
+          active ? activeClass : 'bg-background text-rita-idle hover:text-foreground')}>
         {RITA_MODE_LABEL[mode]}
       </button>;
     })}

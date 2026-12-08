@@ -68,6 +68,9 @@
   --color-success-foreground: hsl(var(--success-foreground));
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-rita-semi: hsl(var(--rita-semi));
+  --color-rita-semi-foreground: hsl(var(--rita-semi-foreground));
+  --color-rita-idle: hsl(var(--rita-idle));
   --color-whatsapp-header: hsl(var(--whatsapp-header));
   --color-whatsapp-header-foreground: hsl(var(--whatsapp-header-foreground));
   --color-whatsapp-chat: hsl(var(--whatsapp-chat));
@@ -403,6 +406,11 @@ button.publication-limit-link:focus-visible {
     --success-foreground: 0 0% 100%;
     --warning: 47 100% 50%;
     --warning-foreground: 213 73% 12%;
+    /* RITA semi-auto orange: its own token so the legacy "bg-orange" repaint rule can never grey it out. */
+    --rita-semi: 25 95% 53%;
+    --rita-semi-foreground: 0 0% 100%;
+    /* Unselected Rita chip text: --muted-foreground is near-navy here, so the idle state needs a real grey. */
+    --rita-idle: 210 9% 45%;
 
     /* BRAND tokens — Anglo Saxon Navy + Gold */
     --brand-navy: 213 73% 16%;     /* #0B2545 */
