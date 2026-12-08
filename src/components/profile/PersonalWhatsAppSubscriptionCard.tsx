@@ -375,7 +375,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
             <Button type="button" variant="outline" className="mx-auto flex" onClick={changeNumber}>חיבור מספר אחר</Button>
           </div>
         ) : done ? (
-          <p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>
+          <><p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p><SafeUsageRules workspace={workspace} phone={phone} /></>
         ) : verified && (!result || result.kind === 'unavailable') && !(error && provisioningReady) ? (
           <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
             {provisioningReady ? <>
@@ -415,5 +415,58 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
         {!done && !busy && !error && (result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 300)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}
     </div>
+  );
+}
+
+/** Step 4: safe-usage rules with an active, recorded acceptance per user and phone. */
+function SafeUsageRules({ workspace, phone }: { workspace?: string | null; phone: string }) {
+  const intlPhone = /^05\d{8}$/.test(phone) ? `972${phone.slice(1)}` : '';
+  const [checked, setChecked] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [acceptedAt, setAcceptedAt] = useState<string | null>(null);
+  useEffect(() => {
+    if (!intlPhone) return;
+    let live = true;
+    void supabase.from('personal_wa_usage_acceptances').select('accepted_at').eq('phone', intlPhone).order('accepted_at', { ascending: false }).limit(1).maybeSingle().then(({ data }) => { if (live && data) setAcceptedAt(data.accepted_at); });
+    return () => { live = false; };
+  }, [intlPhone]);
+  async function accept() {
+    if (!workspace || !intlPhone) return;
+    setSaving(true);
+    const { data, error } = await supabase.from('personal_wa_usage_acceptances').insert({ workspace_owner_id: workspace, phone: intlPhone }).select('accepted_at').single();
+    setSaving(false);
+    if (error || !data) { toast.error('שמירת האישור נכשלה. נסו שוב'); return; }
+    setAcceptedAt(data.accepted_at); toast.success('הכללים אושרו');
+  }
+  return (
+    <section className="space-y-3 rounded-xl border p-4 text-start" aria-labelledby="wa-rules-title">
+      <h3 id="wa-rules-title" className="text-lg font-bold">כללים לשימוש בטוח ונכון בוואטסאפ אישי</h3>
+      <div>
+        <p className="font-semibold text-social-whatsapp">מותר ומומלץ</p>
+        <ul className="list-disc space-y-1 ps-5">
+          <li>לשלוח רק למי שפנה אליך או ביקש מידע</li>
+          <li>לשמור על קצב שליחה טבעי, עם הפסקות בין הודעות</li>
+          <li>לענות בצורה עניינית ואישית</li>
+          <li>לכבד מיד כל בקשה להסרה ולא לשלוח שוב</li>
+        </ul>
+      </div>
+      <div>
+        <p className="font-semibold text-destructive">אסור ומסכן בחסימה</p>
+        <ul className="list-disc space-y-1 ps-5">
+          <li>ספאם או שליחה למי שלא ביקש</li>
+          <li>הצפה של הודעות זהות או קישורים בזמן קצר</li>
+          <li>כל הפרה של כללי השימוש של WhatsApp</li>
+        </ul>
+      </div>
+      {acceptedAt ? (
+        <p role="status" className="flex items-center gap-2 rounded-lg bg-social-whatsapp/10 p-3 font-semibold"><CheckCircle2 className="h-5 w-5 shrink-0 text-social-whatsapp" />הכללים אושרו ב־{new Date(acceptedAt).toLocaleString('he-IL')}</p>
+      ) : <>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--social-whatsapp))]" checked={checked} onChange={e => setChecked(e.target.checked)} />
+          <span>קראתי והבנתי את הכללים. האחריות לשימוש תקין במספר חלה עליי, ושימוש החורג מההנחיות עלול לגרום לחסימת המספר על ידי WhatsApp.</span>
+        </label>
+        <Button type="button" className="mx-auto flex min-h-12 w-full max-w-sm bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90" disabled={!checked || saving || !workspace || !intlPhone} onClick={() => void accept()}>{saving ? 'שומרים…' : 'אישור הכללים'}</Button>
+      </>}
+    </section>
   );
 }

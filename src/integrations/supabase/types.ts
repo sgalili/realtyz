@@ -9910,6 +9910,34 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_wa_usage_acceptances: {
+        Row: {
+          accepted_at: string
+          id: string
+          phone: string
+          rules_version: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string
+          id?: string
+          phone: string
+          rules_version?: string
+          user_id?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          accepted_at?: string
+          id?: string
+          phone?: string
+          rules_version?: string
+          user_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_whatsapp_campaign_drafts: {
         Row: {
           body: string
