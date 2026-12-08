@@ -59,3 +59,16 @@ export const syncGreenPartnerInstances = createServerFn({ method: 'POST' }).midd
     throw new Error('סנכרון המופעים נכשל. פרטי החיבור לא הוצגו');
   }
 });
+
+export const listIdleGreenInstances = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await assertSuperAdmin(context);
+  const { listIdleGreenInstances: list } = await import('./greenAdmin.server');
+  try { return await list(); }
+  catch (error) { console.error('[green-partner] idle list failed', error instanceof Error ? error.message : 'unknown'); throw new Error('בדיקת המופעים נכשלה'); }
+});
+
+export const deleteIdleGreenInstance = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ id: z.string().regex(/^\d{1,12}$/) }).parse(input)).handler(async ({ data, context }) => {
+  await assertSuperAdmin(context);
+  const { deleteIdleGreenInstance: remove } = await import('./greenAdmin.server');
+  return remove(data.id);
+});

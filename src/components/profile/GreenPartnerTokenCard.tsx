@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useServerFn } from '@tanstack/react-start';
-import { checkGreenPartnerStatus, getGreenPartnerTokenStatus, saveGreenPartnerToken, syncGreenPartnerInstances } from '@/lib/greenAdmin.functions';
+import { checkGreenPartnerStatus, getGreenPartnerTokenStatus, saveGreenPartnerToken, syncGreenPartnerInstances, listIdleGreenInstances, deleteIdleGreenInstance } from '@/lib/greenAdmin.functions';
 
 /** Super Admin only: Green API partner key for automatic personal WhatsApp setup. */
 export function GreenPartnerTokenCard() {
@@ -46,6 +46,39 @@ export function GreenPartnerTokenCard() {
         {sync.data && <span className="w-full text-sm text-muted-foreground">{sync.data.total} בחשבון · {sync.data.active} בתוקף · {sync.data.expired} פג תוקף · {sync.data.assigned} משויכים · {sync.data.unassigned} בתוקף ולא משויכים{sync.data.scanner ? ' · מופע הסריקה לא נספר' : ''}{sync.data.synchronized ? ` · ${sync.data.synchronized} טוקנים עודכנו` : ''}{sync.data.cleared ? ` · ${sync.data.cleared} מחוקים נוקו` : ''}</span>}
         {sync.isError && <span className="text-sm text-destructive">סנכרון המופעים נכשל</span>}
       </div>
+      {saved.data && <IdleInstances />}
+    </div>
+  );
+}
+
+const IDLE_REASON = { unassigned: 'לא משויך לאף משתמש', not_connected: 'לא מחובר', expired: 'פג תוקף' } as const;
+
+/** Warns about provider instances nobody uses, so they can be deleted before they are billed again. */
+function IdleInstances() {
+  const list = useServerFn(listIdleGreenInstances);
+  const remove = useServerFn(deleteIdleGreenInstance);
+  const idle = useQuery({ queryKey: ['green-partner-idle'], queryFn: () => list() });
+  const [deleting, setDeleting] = useState<string | null>(null);
+  async function del(id: string) {
+    if (!window.confirm(`למחוק לצמיתות את המופע ${id} ב-Green API? לא ניתן לבטל.`)) return;
+    setDeleting(id);
+    try { await remove({ data: { id } }); toast.success('המופע נמחק'); await idle.refetch(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'המחיקה נכשלה'); }
+    finally { setDeleting(null); }
+  }
+  if (idle.isLoading) return <p className="text-sm text-muted-foreground">בודק מופעים לא בשימוש…</p>;
+  if (idle.isError) return <p className="text-sm text-destructive">בדיקת המופעים נכשלה</p>;
+  const items = idle.data?.items ?? [];
+  if (!items.length) return <p className="text-sm text-success">אין מופעים מיותרים בחשבון</p>;
+  return (
+    <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+      <p className="text-sm font-semibold text-destructive">{items.length} מופעים לא בשימוש עלולים לגרום לחיוב מיותר</p>
+      <ul className="space-y-1">
+        {items.map(item => <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-sm">
+          <span className="min-w-0 truncate"><span dir="ltr">{item.id}</span> · {IDLE_REASON[item.reason]}{item.phone ? <> · <span dir="ltr">0{item.phone.slice(3)}</span></> : null}</span>
+          <Button size="sm" variant="destructive" className="shrink-0" disabled={deleting !== null} onClick={() => void del(item.id)}>{deleting === item.id ? 'מוחק…' : 'מחיקה'}</Button>
+        </li>)}
+      </ul>
     </div>
   );
 }

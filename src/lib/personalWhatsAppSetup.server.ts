@@ -106,6 +106,13 @@ async function ensureInstance(admin: Client, workspace: string, claim: string, p
   }
   const partner = await personalWaPartner(admin, name => process.env[name]);
   if (!partner) throw new Error('provisioning_unavailable');
+  // An instance Green API already holds for this number (including notAuthorized) is reused, never duplicated.
+  const reusable = await findReusablePhoneInstance(admin, partner, phoneIntl);
+  if (reusable) {
+    const { data: saved, error } = await admin.rpc('save_personal_wa_provision', { _owner: workspace, _claim: claim, _instance: reusable.instance, _token: reusable.token });
+    if (error || !saved) throw new Error('provisioning_failed');
+    return reusable;
+  }
   const created = await green(`partner/createInstance/${encodeURIComponent(partner)}`, { body: { name: `TORAFF ${phoneIntl}`, ...webhookFlags() } });
   const instance = String(created['idInstance'] ?? ''); const token = String(created['apiTokenInstance'] ?? '');
   if (!/^\d{1,12}$/.test(instance) || !token) throw new Error('provisioning_failed');
@@ -140,8 +147,36 @@ export async function findPhoneInstanceConflict(admin: Client, workspace: string
     return null;
   }
   const instances = Array.isArray(list) ? list as Array<Record<string, unknown>> : [];
-  const match = instances.find(item => item['deleted'] !== true && String(item['name'] ?? '').includes(phoneIntl) && String(item['idInstance'] ?? '') !== String(own?.green_api_instance_id ?? ''));
-  return match ? 'pending' : null;
+  const named = instances.filter(item => item['deleted'] !== true && String(item['name'] ?? '').includes(phoneIntl) && String(item['idInstance'] ?? '') !== String(own?.green_api_instance_id ?? ''));
+  for (const item of named) {
+    // A live provider instance for this number that no account holds is reusable, not a conflict.
+    if (item['isExpired'] !== true && item['apiTokenInstance'] && !(await instanceAssigned(admin, String(item['idInstance'])))) continue;
+    return 'pending';
+  }
+  return null;
+}
+
+async function instanceAssigned(admin: Client, instance: string) {
+  const { count, error } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', instance);
+  if (error) throw new Error('בדיקת כפילות המספר נכשלה');
+  return !!count;
+}
+
+/** A live, unassigned provider instance already named for this number, so linking reuses it instead of creating another. */
+async function findReusablePhoneInstance(admin: Client, partner: string, phoneIntl: string): Promise<{ instance: string; token: string } | null> {
+  let list: unknown;
+  try {
+    const response = await fetch(`${GREEN}/partner/getInstances/${encodeURIComponent(partner)}`, { signal: AbortSignal.timeout(20000), redirect: 'manual' });
+    if (!response.ok) throw new Error('list');
+    list = await response.json();
+  } catch { throw new Error('provisioning_unavailable'); }
+  const scanner = String(process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '');
+  for (const item of Array.isArray(list) ? list as Array<Record<string, unknown>> : []) {
+    const instance = String(item['idInstance'] ?? ''); const token = String(item['apiTokenInstance'] ?? '');
+    if (item['deleted'] === true || item['isExpired'] === true || !String(item['name'] ?? '').includes(phoneIntl) || !/^\d{1,12}$/.test(instance) || !token || instance === scanner) continue;
+    if (!(await instanceAssigned(admin, instance))) return { instance, token };
+  }
+  return null;
 }
 
 async function pairingSettings(admin: Client, workspace: string) {
@@ -217,7 +252,13 @@ export async function pollPersonalWaPairing(admin: Client, userId: string, works
       const live = saved?.pairing_code && saved.code_issued_at && Date.now() - Date.parse(saved.code_issued_at) < CODE_TTL_MS;
       return { connected: false, kind: 'code' as const, value: live ? saved.pairing_code ?? '' : '' };
     }
-    const next = await requestPairing(admin, userId, workspace, phone, true);
+    let next: PersonalWaLinkResult;
+    try { next = await requestPairing(admin, userId, workspace, phone, true); }
+    catch (error) {
+      // The instance is ready but has not issued a code yet: keep waiting quietly instead of failing the step.
+      if (error instanceof Error && error.message.startsWith('לא התקבל קוד חיבור')) return { connected: false, kind: 'provisioning', value: 'awaiting_code' };
+      throw error;
+    }
     if (next.kind === 'linked') {
       const linked = await checkPersonalWaLink(admin, userId, workspace, phone);
       if (linked.connected) return { connected: true };

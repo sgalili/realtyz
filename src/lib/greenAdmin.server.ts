@@ -131,3 +131,52 @@ export async function checkGreenPartner() {
     return { hasToken: true, ok: res.ok && instances !== null, http: res.status, instances, reason: res.ok ? 'מחובר' : res.status === 401 || res.status === 403 ? 'המפתח נדחה' : `שגיאה (HTTP ${res.status})` };
   } catch { return { hasToken: true, ok: false, http: 0, instances: null, reason: 'שגיאת רשת' }; }
 }
+
+export type IdleGreenInstance = { id: string; name: string; createdAt: string | null; reason: 'unassigned' | 'not_connected' | 'expired'; phone: string | null };
+
+const IDLE_GRACE_MS = 60 * 60_000;
+
+/** Lists provider instances that cost money without serving anyone: unassigned, never/no longer connected, or expired. Never the scanner line. */
+async function idleInstances(token: string): Promise<IdleGreenInstance[]> {
+  const instances = await partnerInstances(token);
+  const { data: settings, error } = await supabaseAdmin.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status,qr_phone,last_checked_at').not('green_api_instance_id', 'is', null);
+  if (error) throw new Error('טעינת החיבורים השמורים נכשלה');
+  const byId = new Map((settings ?? []).map(row => [String(row.green_api_instance_id), row]));
+  const scannerId = String(process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '');
+  const now = Date.now();
+  const out: IdleGreenInstance[] = [];
+  for (const row of new Map(instances.filter(r => !r.deleted).map(r => [String(r.idInstance), r])).values()) {
+    const id = String(row.idInstance);
+    if (id === scannerId) continue;
+    const created = row.timeCreated ? Date.parse(row.timeCreated) : NaN;
+    const saved = byId.get(id);
+    // A link in progress (recent activity or a fresh instance) is never offered for deletion.
+    const recent = (Number.isFinite(created) && now - created < IDLE_GRACE_MS) || (saved?.last_checked_at && now - Date.parse(saved.last_checked_at) < IDLE_GRACE_MS);
+    const base = { id, name: String(row.name ?? ''), createdAt: row.timeCreated ?? null, phone: saved?.qr_phone ?? null };
+    if (row.isExpired === true) { if (saved?.qr_status !== 'connected') out.push({ ...base, reason: 'expired' }); continue; }
+    if (recent) continue;
+    if (!saved) out.push({ ...base, reason: 'unassigned' });
+    else if (saved.qr_status !== 'connected') out.push({ ...base, reason: 'not_connected' });
+  }
+  return out;
+}
+
+export async function listIdleGreenInstances() {
+  const token = await partnerToken();
+  if (!token) return { hasToken: false, items: [] as IdleGreenInstance[] };
+  return { hasToken: true, items: await idleInstances(token) };
+}
+
+/** Deletes one idle instance after rechecking it is still idle now; clears its saved (never connected) workspace link. */
+export async function deleteIdleGreenInstance(id: string) {
+  const token = await partnerToken();
+  if (!token) throw new Error('לא הוזן מפתח Partner');
+  const idle = (await idleInstances(token)).find(item => item.id === id);
+  if (!idle) throw new Error('המופע כבר אינו מוגדר כלא בשימוש. לא נמחק');
+  const res = await fetch(`https://api.green-api.com/partner/deleteInstanceAccount/${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idInstance: Number(id) }), signal: AbortSignal.timeout(15_000), redirect: 'manual' });
+  const body = await res.json().catch(() => null) as { deleteInstanceAccount?: boolean } | null;
+  if (!(res.ok && body?.deleteInstanceAccount === true) && res.status !== 404) throw new Error('מחיקת המופע ב-Green API לא אושרה');
+  const { error } = await supabaseAdmin.from('workspace_whatsapp_settings').update({ green_api_instance_id: null, green_api_token: null, qr_status: 'disconnected', qr_phone: null }).eq('green_api_instance_id', id).neq('qr_status', 'connected');
+  if (error) throw new Error('המופע נמחק אצל הספק, אך ניקוי החיבור במערכת נכשל');
+  return { deleted: true };
+}

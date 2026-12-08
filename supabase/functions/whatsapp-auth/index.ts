@@ -420,7 +420,8 @@ Deno.serve(async (req) => {
       const codeHash = await hashCode(phone, code);
       const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60_000).toISOString();
       const owner = await resolveWorkspaceOwnerForPhone(admin, phone);
-      const sms = await sendSms019(admin, phone, `קוד האימות שלך ל-TORAFF: ${code}`, owner, 'authentication');
+      const smsText = body.purpose === 'personal_wa' ? `קוד האימות שלך לטוראף הוא: ${code}` : `קוד האימות שלך ל-TORAFF: ${code}`;
+      const sms = await sendSms019(admin, phone, smsText, owner, 'authentication');
       if (!sms.ok) {
         console.error("whatsapp-auth SMS OTP send failed", { phone_last4: phone.slice(-4), error: sms.error, scope: sms.scope ?? null });
         await logIntegrationError({

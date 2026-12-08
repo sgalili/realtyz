@@ -221,13 +221,13 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
   }
 
   async function sendOtpTask() {
-    const { data, error: err } = await withTimeout(supabase.functions.invoke('whatsapp-auth', { body: { action: 'send', phone } }));
+    const { data, error: err } = await withTimeout(supabase.functions.invoke('whatsapp-auth', { body: { action: 'send_sms', purpose: 'personal_wa', phone } }));
     let reason = typeof data?.error === 'string' ? data.error : '';
     if (err && !reason) { const ctx = (err as { context?: Response }).context; const body = ctx ? await ctx.clone().json().catch(() => null) as { error?: string } | null : null; reason = body?.error ?? ''; }
     if (err || data?.success !== true) throw new Error(reason || 'שליחת הקוד נכשלה, הקוד לא נשלח');
     if (data?.test) throw new Error('זהו מספר בדיקה, ולכן לא נשלח אליו קוד אמיתי');
-    const channel = data?.channel === 'sms' ? 'sms' as const : 'whatsapp' as const;
-    setOtpChannel(channel === 'sms' ? 'SMS' : 'וואטסאפ');
+    const channel = 'sms' as const;
+    setOtpChannel('SMS');
     setOtpSent(true); setOtp(''); triedOtp.current = ''; setSentAt(Date.now());
     if (workspace) await withTimeout(recordOtp({ data: { workspace, phone, channel } }), 15000).catch(() => null);
   }
@@ -332,9 +332,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
   const resetFlow = () => run('reset', 'איפוס התהליך נכשל', async () => {
     if (!workspace) return;
     await withTimeout(resetLink({ data: { workspace } }), 20000);
-    // Full start over: nothing from the stuck attempt stays on screen; the green connect button opens step 1.
+    // Full start over: nothing from the stuck attempt stays on screen; step 1 (phone entry) opens right away.
     triedOtp.current = '';
-    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setSentAt(null); setFormOpen(false); setFailCount(0);
+    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setSentAt(null); setFormOpen(true); setError(null); setFailCount(0);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) }),
       queryClient.invalidateQueries({ queryKey: ['personal-wa-campaign', workspace] }),
@@ -404,10 +404,11 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
             {result.kind === 'code' && <>
               <p className="font-semibold">קוד הקישור שלך:</p>
               <button type="button" dir="ltr" aria-label="העתקת הקוד" className="flex w-full items-center justify-center gap-3 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-4xl font-bold tracking-widest" onClick={() => { if (result.value) void navigator.clipboard?.writeText(result.value).then(() => toast.success('הקוד הועתק'), () => toast.error('ההעתקה נכשלה')); }}><Copy className="h-5 w-5 shrink-0 text-muted-foreground" />{result.value || '...'}</button>
+              {!result.value && <p role="status" className="text-sm text-muted-foreground">הקוד עדיין לא התקבל מהמופע. ממתינים, זה מתעדכן לבד</p>}
               <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
               <LinkedDevicesHelp />
             </>}
-            {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />מכינים את החיבור… {secs(phaseStart)} שניות (עד 5 דקות)</p>}
+            {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'המופע מוכן. ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות (עד 5 דקות)</p>}
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}
