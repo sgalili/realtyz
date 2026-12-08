@@ -235,7 +235,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const approvedBuiltIns = approvedInitialTemplates(templates ?? []);
   const fieldClass = 'h-11 w-full bg-background text-[17px] font-bold';
   const menuClass = '[&_[role=option]]:text-[17px] [&_[role=option][data-state=checked]]:font-bold';
-  const iconClass = 'h-4 w-4 shrink-0 text-foreground';
+  const iconClass = 'h-4 w-4 shrink-0 !text-foreground';
   const showApprovedFallback = account === 'official' && contentMode === 'active' && rootMode !== 'precall';
 
   if (!campaignOnly) return <div className="space-y-3">

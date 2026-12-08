@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Copy, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
+import { CheckCircle2, Copy, RotateCcw, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, Unplug } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn } from '@/lib/personalWhatsAppSetup.functions';
 import { personalWaPollDelay, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
@@ -197,6 +197,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
   const [formOpen, setFormOpen] = useState(!!progress);
   const [result, setResult] = useState<PersonalWaLinkResult | null>(progress?.pairingCode ? { kind: 'code', value: progress.pairingCode } : initiallyPending ? { kind: 'provisioning', value: '' } : null);
   const validPhone = /^05\d{8}$/.test(phone);
+  const [failCount, setFailCount] = useState(0);
   const [error, setError] = useState<{ text: string; retry: () => void } | null>(null);
   const [otpChannel, setOtpChannel] = useState(progress?.otpChannel === 'sms' ? 'SMS' : 'וואטסאפ');
   const [sentAt, setSentAt] = useState<number | null>(Number.isFinite(ts(progress?.otpSentAt)) ? ts(progress?.otpSentAt) : null);
@@ -210,8 +211,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
 
   async function run(label: string, fallback: string, task: () => Promise<void>, retry: () => void) {
     setBusy(true); setError(null); setWaitStart(Date.now());
-    try { await task(); }
-    catch (e) { setError({ text: friendlyError(e, fallback), retry }); }
+    try { await task(); if (label === 'reset' || label === 'verify' || label === 'start') setFailCount(0); }
+    catch (e) { setFailCount(n => n + 1); setError({ text: friendlyError(e, fallback), retry }); }
     finally { setBusy(false); setWaitStart(null); }
     void label;
   }
@@ -289,7 +290,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
         if (!stopped && resultKind !== 'code' && (!slow || failures >= 3)) {
           window.clearInterval(pollTimer);
           setResult({ kind: 'unavailable', value: '' });
-          setError({ text: friendlyError(e, 'בדיקת החיבור נכשלה'), retry: () => startRef.current() });
+          setFailCount(n => n + 1);
+          setError({ text: friendlyError(e, 'החיבור לא הושלם. נסו שוב'), retry: () => startRef.current() });
         }
       } finally { polling = false; }
     }, personalWaPollDelay(resultKind ?? 'provisioning'));
@@ -344,7 +346,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
         {/* One relevant action per state: while an error shows, its retry replaces the step's own button. */}
         {error && !busy && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
           <p className="text-base text-destructive">{error.text}</p>
-          <Button type="button" className={greenBtn} onClick={error.retry}><RefreshCw className="h-5 w-5" />נסו שוב</Button>
+          {/* One action: retry first; after a repeated failure the same spot offers a clean restart for the number. */}
+          {failCount >= 2 && (verified || otpSent || !!result) ? <Button type="button" className={greenBtn} onClick={() => void resetFlow()}><RotateCcw className="h-5 w-5" />התחלה מחדש למספר הזה</Button>
+            : <Button type="button" className={greenBtn} onClick={error.retry}><RefreshCw className="h-5 w-5" />נסו שוב</Button>}
         </div>}
         {result?.kind === 'duplicate' ? (
           <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center">
@@ -389,7 +393,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}
-        {!done && !busy && (!!error || result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 300)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
+        {!done && !busy && !error && (result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 300)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}
     </div>
   );

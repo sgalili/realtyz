@@ -161,7 +161,12 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
       onClick={() => setOpen(true)}
     >
       <span data-rita-avatar-state={ritaMode === 'off' ? (callsActive ? 'calls' : 'inactive') : callsActive ? `${ritaMode}-and-calls` : ritaMode} className="inline-flex p-[10px] -m-[10px]">
-        <RitaAvatar className={cn('h-[30px] w-[30px] rounded-md', avatarClassName)} style={{ boxShadow: ritaAvatarRings(ritaMode, callsActive) }} imageClassName={cn(ritaMode === 'off' && 'grayscale')} />
+        {/* Rings are bordered wrappers with 1px transparent padding, so the gap shows the hero behind it, not white. */}
+        <span className={cn('inline-flex rounded-[9px]', callsActive ? 'border-2 border-destructive p-px' : '')}>
+          <span className={cn('inline-flex rounded-[7px]', ritaMode === 'off' ? (callsActive ? '' : 'border-2 border-muted-foreground/60') : cn('border-2 p-px', ritaMode === 'autopilot' ? 'border-success' : 'border-[#f97316]'))}>
+            <RitaAvatar className={cn('h-[24px] w-[24px] rounded-md', avatarClassName)} imageClassName={cn(ritaMode === 'off' && 'grayscale')} />
+          </span>
+        </span>
       </span>
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>

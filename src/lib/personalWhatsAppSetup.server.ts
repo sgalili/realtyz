@@ -206,7 +206,8 @@ export async function pollPersonalWaPairing(admin: Client, userId: string, works
   const settings = await pairingSettings(admin, workspace);
   const current = await checkPersonalWaLink(admin, userId, workspace, phone);
   if (current.connected) return { connected: true };
-  if (personalWaProvisioningExpired(settings.checkedAt)) {
+  // A linking code on screen is never cut off by the provisioning deadline; only unfinished provisioning expires.
+  if (settings.status !== 'code_pending' && personalWaProvisioningExpired(settings.checkedAt)) {
     await admin.from('workspace_whatsapp_settings').update({ qr_status: 'error' }).eq('workspace_owner_id', workspace);
     throw new Error('יצירת המופע לא הסתיימה בתוך 5 דקות. אפשר לנסות שוב או לפנות לתמיכת Green API');
   }

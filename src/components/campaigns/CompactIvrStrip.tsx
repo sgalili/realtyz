@@ -161,6 +161,10 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
   }
 
   const spokenScript = scriptValue ?? script;
+  // Recipients ("למי שולחים?") open only once a voice has text to speak or a saved recording is chosen.
+  const ivrReady = (mode === 'voice' && !!voice && !!spokenScript.trim()) || !!chosen;
+  useEffect(() => { window.dispatchEvent(new CustomEvent<boolean>('toraff:wa-ivr-ready', { detail: ivrReady })); }, [ivrReady]);
+  useEffect(() => () => { window.dispatchEvent(new CustomEvent<boolean>('toraff:wa-ivr-ready', { detail: false })); }, []);
   async function generate() {
     if (!voice || !spokenScript.trim()) return;
     setGenerating(true);
@@ -257,7 +261,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
 
     {hideScript && voice && mode === 'voice' && <Button type="button" size="sm" disabled={generating || !spokenScript.trim()} onClick={() => void generate()}><Wand2 className="h-4 w-4" />יצירת הקלטה</Button>}
     {generated.length > 0 && <ul className="space-y-1" aria-label="הקלטות שנוצרו">
-      {generated.map((row, index) => <li key={row.id} className={`rounded-md border px-2 py-1 ${index === 0 && row.id === latest ? 'border-primary bg-primary/5' : chosen === row.id ? 'border-success/40 bg-success/10' : 'border-transparent'}`}><div className="flex min-w-0 items-center gap-2">
+      {generated.map((row, index) => <li key={row.id} className={`rounded-md border px-2 py-1 ${chosen === row.id ? 'border-success bg-success/10' : index === 0 && row.id === latest ? 'border-primary bg-primary/5' : 'border-transparent'}`}><div className="flex min-w-0 items-center gap-2">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { setChosen(row.id); onAudio?.(row.file); }}>
           <span className={`h-3 w-3 shrink-0 rounded-full border ${chosen === row.id ? 'border-success bg-success' : 'border-muted-foreground/50'}`} aria-hidden />
           <span className="min-w-0 truncate">{row.label}</span>{row.createdAt && <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={new Date(row.createdAt).toISOString()}>{new Date(row.createdAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>}

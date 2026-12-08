@@ -25,7 +25,7 @@ const features = [
 ] as const;
 type Feature = typeof features[number];
 
-export function WhatsAppRitaActions({ value, onChange, sendAction, settings, settingsEnabled, cost, validationErrors = [] }: { value: WhatsAppActions; onChange: (value: WhatsAppActions) => void; sendAction: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; cost?: ReactNode; validationErrors?: string[] }) {
+export function WhatsAppRitaActions({ value, onChange, sendAction, settings, settingsEnabled, cost, validationErrors = [], ivrFooter }: { ivrFooter?: ReactNode; value: WhatsAppActions; onChange: (value: WhatsAppActions) => void; sendAction: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; cost?: ReactNode; validationErrors?: string[] }) {
   const [pending, setPending] = useState<Feature | null>(null);
   const [expanded, setExpanded] = useState<Feature['key'] | null>(null);
   const [consent, setConsent] = useState(false);
@@ -75,7 +75,7 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
   }) : sendAction;
   const rate = pending ? whatsappActionPrice(pending.key, prices) : null;
   return <>
-    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip validationAttempt={validationAttempt} /></div> : expanded === 'call' && showTechnical && <section className="space-y-3 rounded-md border-2 border-destructive p-3" aria-label="הגדרות שיחה טכניות למנהל על">
+    {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip validationAttempt={validationAttempt} />{ivrFooter}</div> : expanded === 'call' && showTechnical && <section className="space-y-3 rounded-md border-2 border-destructive p-3" aria-label="הגדרות שיחה טכניות למנהל על">
       <p className="font-semibold text-destructive">הגדרות שיחה טכניות · מנהל על בלבד</p>
       <VoiceAgentPanel />
     </section>}
