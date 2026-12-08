@@ -19,7 +19,7 @@ import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { canShowCampaignCallTechnicalDetails } from '@/lib/waCallPreparation';
 
 const features = [
-  { key: 'call', label: 'שיחת טלפון עם ריטה', shortLabel: 'שיחה', icon: PhoneCall, description: 'מכינים בקשת הסכמה בוואטסאפ ואת נושא השיחה לריטה. חיוג דורש הסכמה מפורשת ונפרדת של הנמען; בחירה כאן אינה אישור לחייג.' },
+  { key: 'call', label: 'הזמנה לשיחת טלפון עם ריטה', shortLabel: 'שיחה', icon: PhoneCall, description: 'מכינים בקשת הסכמה בוואטסאפ ואת נושא השיחה לריטה. חיוג דורש הסכמה מפורשת ונפרדת של הנמען; בחירה כאן אינה אישור לחייג.' },
   { key: 'ivr', label: 'הודעה מוקלטת של ריטה', shortLabel: 'IVR', icon: AudioLines, description: 'בחירת קול של ריטה, העלאת קובץ אודיו או הקלטה מהמיקרופון. אפשר לשלב כמה אפשרויות.' },
   { key: 'chat', label: 'שיחת וואטסאפ עם ריטה', shortLabel: 'וואטסאפ', icon: MessageCircle, description: 'ריטה משיבה לנמען שמתחיל שיחה בערוץ המקורי. מחוץ לחלון השירות של Meta נדרשת תבנית מאושרת. לא נשלחים קישור או הקלטה ללא הסכמה נפרדת.' },
 ] as const;

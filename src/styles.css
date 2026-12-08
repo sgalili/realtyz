@@ -2676,3 +2676,14 @@ button:has(svg[class*="lucide-send"]):not(:disabled):is([class*="bg-primary"], [
 button:has(svg[class*="lucide-send"]):not(:disabled):not([class*="bg-"]) svg[class*="lucide-send"] {
   color: var(--color-emerald-600);
 }
+
+/* Active primary/confirm actions are green everywhere: navy primary fills, blue fills, and light-gray filled confirm buttons inside dialogs. */
+button:not(:disabled):is([class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-blue-5"], [class*="bg-blue-6"], [class*="bg-blue-7"], [class*="bg-sky-6"], [class*="bg-indigo-6"]),
+:is([role="dialog"], [role="alertdialog"]) :is(footer, [class*="justify-between"], [class*="justify-end"], [class*="sm:justify-end"]) > button:not(:disabled):is([class*="bg-muted"], [class*="bg-slate-1"], [class*="bg-slate-2"], [class*="bg-gray-1"], [class*="bg-gray-2"], [class*="bg-secondary"]) {
+  background-color: var(--color-emerald-600);
+  color: #fff;
+  border-color: var(--color-emerald-600);
+}
+button:not(:disabled):is([class*="bg-primary"]:not([class*="bg-primary/"]), [class*="bg-blue-5"], [class*="bg-blue-6"], [class*="bg-blue-7"], [class*="bg-sky-6"], [class*="bg-indigo-6"]):hover {
+  background-color: var(--color-emerald-700);
+}

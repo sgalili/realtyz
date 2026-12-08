@@ -167,10 +167,11 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       <TabsContent value="official">{direct}</TabsContent>
       <TabsContent value="personal" className="pt-4">
     {channel === 'personal' && <>
-      <PersonalWhatsAppSubscriptionCard showIdentity={false} openRequest={personalOpenRequest} />
-      {connected && <>
+      <PersonalWhatsAppSubscriptionCard showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-5">
       <WaTemplatePicker value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} />
       {!ivrMode && recipientsUi}
+      </div> : undefined} />
+      {connected && <>
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
       <Dialog open={recipientsOpen} onOpenChange={setRecipientsOpen}><DialogContent dir="rtl" className="max-w-lg"><DialogHeader><DialogTitle>{kind === 'group' ? 'קבוצות WhatsApp' : 'אנשי קשר'}</DialogTitle><DialogDescription>עד {PERSONAL_WA_LIMITS.batch} נמענים בכל שליחה</DialogDescription></DialogHeader>
         {source === 'system' ? <WaAudiencePanel key={workspace} onApply={targets => { setSystemContacts(targets); setSelected(targets.map(target => target.id)); setBatch(null); setRecipientsOpen(false); }} /> : <>
