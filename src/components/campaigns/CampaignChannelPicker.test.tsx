@@ -32,10 +32,10 @@ function mount(selected: 'facebook' | 'sms' | null) {
 
 afterEach(() => { cleanup(); mocks.state.mockReset(); mocks.pricing = []; });
 
-it('shows the monthly personal subscription price while the personal WhatsApp tab is open', () => {
+it('shows the free trial tag while the personal WhatsApp tab is open', () => {
   mocks.pricing = [{ action_key: 'whatsapp_marketing', label_he: 'הודעת וואטסאפ שיווקית', unit_he: 'הודעה', price_agorot: 25 }];
   const { container } = render(<CampaignChannelPicker selected="whatsapp" onSelect={() => {}} onBack={() => {}} whatsappSource="personal" />);
-  expect(container.textContent).toContain('59 ש"ח לחודש');
+  expect(container.textContent).toContain('3 ימי ניסיון חינם');
   expect(container.textContent).not.toContain('קרדיט');
 });
 

@@ -16,6 +16,7 @@ import { openOfficialWhatsApp } from '@/lib/officialWa';
 import { personalWaSetupRequest } from '../../../supabase/functions/_shared/personalWaOnboarding';
 import { PersonalWhatsAppIdentityCard } from './PersonalWhatsAppIdentityCard';
 import { WhatsAppLinkSlider } from './WhatsAppLinkSlider';
+import { PersonalWaTrialNotice } from './PersonalWaTrialNotice';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { GrowCustomerField } from '../../../supabase/functions/_shared/growPayment';
@@ -419,6 +420,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         )}
         {!done && !busy && !error && (result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 300)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}
+      {/* Trial transparency at the bottom of the connection area: the price after the free trial and the benefits. */}
+      {!done && (verified || formOpen || result) && <PersonalWaTrialNotice />}
     </div>
   );
 }
