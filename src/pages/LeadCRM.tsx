@@ -2057,14 +2057,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     const accountIsEmpty = !isDemoMode && realTotalCount === 0;
                     return (
                       <TableRow><TableCell colSpan={totalColCount} className="py-0">
-                        <div className="empty-state animate-fade-in">
+                        <div className="empty-state animate-fade-in sticky right-0 mx-auto w-[calc(100vw-2.5rem)] max-w-full px-3 text-center break-words sm:w-auto">
                           <div className="h-16 w-16 rounded-full bg-muted/40 flex items-center justify-center mb-3">
                             {accountIsEmpty ? <Upload className="h-7 w-7 text-muted-foreground/30" /> : <Search className="h-7 w-7 text-muted-foreground/30" />}
                           </div>
                           {accountIsEmpty ? (
                             <>
-                              <p className="text-base font-semibold text-foreground mb-1">{typeCopy.emptyLabel}</p>
-                              <p className="text-sm text-muted-foreground mb-3 max-w-xs">מפרסמים מודעה, מגדירים מחיר ללידים, ושותפים ומחפשי נכסים
+                              <p className="text-base font-semibold text-foreground mb-1 whitespace-normal">{typeCopy.emptyLabel}</p>
+                              <p className="text-sm text-muted-foreground mb-3 max-w-xs whitespace-normal">מפרסמים מודעה, מגדירים מחיר ללידים, ושותפים ומחפשי נכסים
  שולחים אליך פניות ישירות לכאן.</p>
                               <div className="flex flex-wrap justify-center gap-2">
                                 <Button size="sm" onClick={() => navigate('/my-ads')}>פרסום מודעה וקבלת לידים</Button>

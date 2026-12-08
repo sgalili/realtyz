@@ -684,6 +684,8 @@ serve(async (req) => {
                     if (dealHint === "rent" && price > PRICE_GUARDRAIL) continue;
                     if (dealHint === "rent" && budgetNum && price > budgetNum) continue;
                     if (dealHint === "sale" && budgetNum && price > Math.round(budgetNum * 1.10)) continue;
+                    // Only count verified same-city results as matches.
+                    if (city && String(p.city ?? "").trim() && !String(p.city).includes(String(city).trim())) continue;
                     webtivResults.push({
                       id: String(p.homely_id ?? p.serial ?? crypto.randomUUID()),
                       title: String(p.title ?? p.property_title ?? "נכס"),
@@ -722,7 +724,7 @@ serve(async (req) => {
                 "",
                 webtivResults.length
                   ? `מצאתי ${webtivResults.length} נכסים מתאימים מיד — לחץ על כפתור ה-WhatsApp כדי לשלוח הצעה ישירות.`
-                  : `לא נמצאו התאמות מיידיות; אני ממשיך לסרוק את המקורות ברקע.`,
+                  : `לא נמצאו כרגע נכסים תואמים. אפשר להריץ חיפוש התאמות מכרטיס הלקוח.`,
               ].filter(Boolean).join("\n");
 
               return new Response(JSON.stringify({
@@ -1236,7 +1238,7 @@ serve(async (req) => {
             } else if (snapIntent === "sale") {
               listingsQ = listingsQ.or("deal_type.eq.sale,deal_type.is.null");
             }
-            const [listingsRes, leadsRes, leadsCount, listingsCount] = await Promise.all([
+            const [listingsRes, leadsRes, leadsCount, listingsCount, searchJobsRes] = await Promise.all([
               listingsQ,
               userClient.from("leads")
                 .select("id, full_name, city, interest_tag, engagement_score, status, lead_stage, deal_type, sentiment, preferences, last_interaction_at")
@@ -1245,7 +1247,18 @@ serve(async (req) => {
                 .limit(25),
                userClient.from("leads").select("id", { count: "exact", head: true }).eq("workspace_owner_id", uid),
                userClient.from("listings").select("id", { count: "exact", head: true }).eq("workspace_owner_id", uid),
+               userClient.from("buyer_search_jobs").select("buyer_name, status, sources, matches, scanned_count, updated_at")
+                .eq("workspace_owner_id", uid).order("updated_at", { ascending: false }).limit(10),
             ]);
+            // Real manual-search state per buyer; only matches actually saved on a finished job are reportable.
+            const searchJobsArr = ((searchJobsRes as any)?.data ?? []) as any[];
+            const fmtJob = (j: any) => {
+              const ms = Array.isArray(j.matches) ? j.matches : [];
+              const exact = ms.filter((m: any) => !(Array.isArray(m?.match_mismatches) && m.match_mismatches.length)).length;
+              const src = j.sources && typeof j.sources === "object" ? Object.keys(j.sources).join("/") : "";
+              const done = j.status === "completed" || j.status === "done";
+              return `• ${j.buyer_name ?? "—"} | חיפוש ידני אחרון: ${String(j.updated_at ?? "").slice(0, 16).replace("T", " ")} | מצב: ${done ? "הושלם" : j.status ?? "—"} | מקורות: ${src || "יד2+מאגר"} | נסרקו: ${j.scanned_count ?? 0} | התאמות מלאות שמורות: ${done ? exact : 0} | דומות: ${done ? ms.length - exact : 0}`;
+            };
             let listingsArr = (listingsRes.data ?? []) as any[];
             // Belt-and-suspenders: strip any residual price-vs-deal_type
             // mismatch after the SQL filter (covers legacy rows where
@@ -1286,6 +1299,9 @@ serve(async (req) => {
               "",
               `LEADS (${leadsArr.length} most recent):`,
               leadsArr.length ? leadsArr.map(fmtLead).join("\n") : "(אין לידים פעילים)",
+              "",
+              `PROPERTY MATCH SEARCHES (manual only, no background scans):`,
+              searchJobsArr.length ? searchJobsArr.map(fmtJob).join("\n") : "(לא הורץ אף חיפוש התאמות ידני ביד2 או במאגר)",
               snapIntent === "rent"
                 ? "\nHARD RULE — RENT MODE: Only surface listings from this snapshot. NEVER quote a price above ₪50,000 as monthly rent. NEVER divide, truncate, or reformat a million-shekel price into a rental value. If a matching rental is not present, say so plainly and offer to widen the search or trigger a Yad2 scrape — do not substitute a sale listing."
                 : snapIntent === "sale"
@@ -1400,6 +1416,13 @@ serve(async (req) => {
 - הרץ כלים ושליפות נתונים בשקט ברקע והצג רק את התוצאה הסופית, מסודרת ונקייה.
 - פתח בניסוח אנושי טבעי, לדוגמה: "בשמחה, הנה רשימת אנשי הקשר שחסרים להם מספרי טלפון במערכת:" ואחריו הרשימה.
 - אם כלי או שליפה נכשלו, אל תחשוף שגיאה גולמית ואל תבטיח עדכון עתידי. הצע ניסיון חוזר או שינוי אחד מדויק בחיפוש.
+
+ריטה, הסוכנת האישית של המתווך:
+- את שותפה לעבודה: חדה, עניינית, ממוקדת בפתרון בפועל. כל תשובה מסתיימת בפעולה אחת ברורה שהמתווך יכול לבצע עכשיו.
+- אסור לענות בהתחמקות או בכלליות. שאלה ישירה מקבלת תשובה ישירה בשורה הראשונה.
+- שאלה כמו "סרקת את יד 2?" או "איך אני רואה נכסים מתאימים?": ענה בכנות לפי PROPERTY MATCH SEARCHES בלבד: האם וממתי הורץ חיפוש ידני, אילו מקורות (יד2 / המאגר הפנימי), כמה נסרקו ומה נמצא. אם לא הורץ, אמור זאת במפורש. אין סריקות רקע ואסור לטעון שאת "ממשיכה לסרוק".
+- להרצת חיפוש או צפייה בתוצאות הפנה לפעולה המיידית: כרטיס הלקוח (קונה או שוכר) ← זכוכית המגדלת בשורת הפעילות ← "התחל חיפוש התאמות".
+- אסור לציין מספר נכסים מתאימים אלא אם הם קיימים בפועל בתוצאות שמורות של חיפוש שהושלם או ברשימת הנכסים שב-snapshot ועומדים בסוג העסקה, בעיר ובתקציב. נכס עם פערים הוא "דומה", לא "מתאים". אם אין, אמור שאין.
 
 RESPONSE FORMAT (JSON בלבד, ללא markdown):
 - אם נדרשת שאילתת קריאה: {"type":"sql","query":"SELECT ... LIMIT 50","explanation":"הסבר קצר למנהל"}
