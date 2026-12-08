@@ -11103,6 +11103,55 @@ export type Database = {
           },
         ]
       }
+      rita_human_handoffs: {
+        Row: {
+          created_at: string
+          dedupe_key: string
+          id: string
+          lead_id: string | null
+          requester_name: string | null
+          requester_phone: string | null
+          required_action: string
+          source_channel: string
+          status: string
+          summary: string
+          updated_at: string
+          whatsapp_result: NonNullable<Json>
+          workspace_owner_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          lead_id?: string | null
+          requester_name?: string | null
+          requester_phone?: string | null
+          required_action?: string
+          source_channel: string
+          status?: string
+          summary?: string
+          updated_at?: string
+          whatsapp_result?: NonNullable<Json>
+          workspace_owner_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          lead_id?: string | null
+          requester_name?: string | null
+          requester_phone?: string | null
+          required_action?: string
+          source_channel?: string
+          status?: string
+          summary?: string
+          updated_at?: string
+          whatsapp_result?: NonNullable<Json>
+          workspace_owner_id?: string | null
+        }
+        Relationships: []
+      }
       rita_live_messages: {
         Row: {
           channel: string | null
@@ -15899,6 +15948,19 @@ export type Database = {
         Returns: Json
       }
       rita_normalize_phone: { Args: { _raw: string }; Returns: string }
+      rita_request_human_handoff: {
+        Args: {
+          _action: string
+          _channel: string
+          _key: string
+          _lead: string
+          _name: string
+          _phone: string
+          _summary: string
+          _workspace: string
+        }
+        Returns: Json
+      }
       rita_whatsapp_service_window: {
         Args: { _context_id: string; _phone: string }
         Returns: boolean

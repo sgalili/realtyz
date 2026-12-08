@@ -3025,6 +3025,13 @@
       "when": 1796755416301,
       "tag": "0431_split_ivr_and_ai_call_pricing",
       "breakpoints": true
+    },
+    {
+      "idx": 432,
+      "version": "7",
+      "when": 1796758183040,
+      "tag": "0432_rita_human_handoffs",
+      "breakpoints": true
     }
   ]
 }

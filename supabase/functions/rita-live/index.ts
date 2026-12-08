@@ -15,6 +15,33 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 const sha = async (v: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))).map(b => b.toString(16).padStart(2, '0')).join('');
 const SITE = 'https://toraff.co.il';
 
+
+// Mirrors src/lib/humanHandoff.ts: explicit requests for a human representative.
+const HUMAN_PATTERNS = [/נציג(?:ה)?/, /(?:לדבר|לשוחח)\s+עם\s+(?:בן\s*אדם|אדם|מישהו|מתווך|מתווכת)/, /(?:בן\s*אדם|אדם)\s+אמיתי/, /(?:תעביר|תעבירי|להעביר|תעבירו)\s+(?:אותי\s+)?(?:ל(?:בן\s*אדם|מתווך|מתווכת|מישהו|צוות))/, /\b(?:human|real person|live agent|representative)\b/i];
+const wantsHuman = (t: string) => HUMAN_PATTERNS.some(p => p.test(t.slice(0, 2000)));
+
+/** Saves the handoff, notifications, Super Admin tasks and timeline atomically, then alerts by official WhatsApp once. */
+async function humanHandoff(admin: any, sessionId: string, messageId: string, userId: string | null) {
+  const { data: turns } = await admin.from('rita_live_messages').select('role,content').eq('session_id', sessionId).order('created_at', { ascending: false }).limit(6);
+  const summary = (turns ?? []).reverse().map((t: any) => `${t.role === 'user' ? 'לקוח' : 'ריטה'}: ${String(t.content ?? '').replace(/\s+/g, ' ').slice(0, 160)}`).join(' | ');
+  let name: string | null = 'מבקר אנונימי', phone: string | null = null;
+  if (userId) { const { data: p } = await admin.from('profiles').select('full_name,phone').eq('id', userId).maybeSingle(); name = p?.full_name?.trim() || 'משתמש רשום'; phone = p?.phone ?? null; }
+  const { data, error } = await admin.rpc('rita_request_human_handoff', { _key: `sidebar:${messageId}`, _channel: 'sidebar', _workspace: null, _lead: null, _name: name, _phone: phone, _summary: summary, _action: phone ? 'לחזור למשתמש בוואטסאפ או בטלפון ולהמשיך במקום ריטה' : 'להיכנס לצ׳אט ריטה, להשתלט על השיחה ולענות למבקר' });
+  if (error) throw error;
+  if (!data?.created) return;
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const sends: Record<string, unknown> = {};
+  await Promise.all((data.admins ?? []).map(async (a: any) => {
+    if (!a.phone) { sends[a.id] = { skipped: 'missing_phone' }; return; }
+    try {
+      const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ phone_number: a.phone, message: data.body, tenant_id: a.id, force_official: true }) });
+      const out = await r.json().catch(() => ({}));
+      sends[a.id] = { accepted: r.ok && out.success === true, status: r.status, error: out.error ?? null };
+    } catch { sends[a.id] = { error: 'dispatch_failed' }; }
+  }));
+  await admin.from('rita_human_handoffs').update({ whatsapp_result: sends, updated_at: new Date().toISOString() }).eq('id', data.id);
+}
+
 async function notifyAdmins(admin: any, sessionId: string, who: string, firstMessage: string) {
   const link = `/super-admin?section=rita-chats&session=${sessionId}`;
   const { data: supers } = await admin.from('user_roles').select('user_id').eq('role', 'super_admin');
@@ -92,7 +119,11 @@ Deno.serve(async req => {
   }
   if (input.role === 'assistant' && session!.mode === 'human') return json({ ok: true, mode: 'human' });
   const now = new Date().toISOString();
-  await admin.from('rita_live_messages').insert({ session_id: session!.id, role: input.role, content: input.content, created_at: now });
+  const { data: logged } = await admin.from('rita_live_messages').insert({ session_id: session!.id, role: input.role, content: input.content, created_at: now }).select('id').single();
+  if (input.role === 'user' && logged?.id && wantsHuman(input.content) && !(userId && await isSuperAdmin(userId, admin))) {
+    const job = humanHandoff(admin, session!.id, logged.id, userId).catch(e => console.error('rita-live handoff failed', e));
+    (globalThis as any).EdgeRuntime?.waitUntil?.(job) ?? await job;
+  }
   await admin.from('rita_live_sessions').update({ last_message: input.content.slice(0, 300), last_role: input.role, last_message_at: now }).eq('id', session!.id);
   if (created) {
     let who = 'מבקר אנונימי';

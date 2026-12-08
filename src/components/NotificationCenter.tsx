@@ -165,7 +165,7 @@ export default function NotificationCenter() {
     queryFn: async () => {
       if (!user?.id) return [];
       const { data, error } = await supabase.from('notifications').select('id, title, body, created_at, event_type')
-        .eq('user_id', user.id).in('event_type', ['visitor_whatsapp', 'template_approved']).order('created_at', { ascending: false }).limit(30);
+        .eq('user_id', user.id).in('event_type', ['visitor_whatsapp', 'template_approved', 'human_handoff']).order('created_at', { ascending: false }).limit(30);
       if (error) throw error;
       return data ?? [];
     },

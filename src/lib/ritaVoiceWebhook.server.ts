@@ -252,6 +252,19 @@ export async function processVerifiedRitaPostCall(admin: RitaAdmin, payload: Rec
     }),
   });
   if (error) throw error;
+  if (needsCallback && conversationId) {
+    // Rita confirmed a transfer to a human: alert Super Admins, create their task and log the client timeline now.
+    try {
+      const { requestHumanHandoff } = await import('./humanHandoff.server');
+      await requestHumanHandoff(admin, {
+        key: `phone:${conversationId}`, channel: 'phone', workspaceOwnerId: context.workspace_owner_id ?? null, leadId: context.lead_id ?? null,
+        name: fullName || null, phone: callerPhone || context.lead_phone || null, summary: bullets.join(' | '),
+        action: qualification.next_step ? `לחזור ללקוח בטלפון או בוואטסאפ. ${qualification.next_step}` : undefined,
+      });
+    } catch (handoffError) {
+      console.error('[rita-post-call] human handoff failed', { conversation_id: conversationId, reason: String((handoffError as { message?: unknown })?.message ?? handoffError) });
+    }
+  }
   if (callRole === 'broker_invite' && (duration > 0 || (Array.isArray(transcript)&&transcript.length>0))) {
     const { sendBrokerPostCall } = await import('./brokerOutreach.server');
     try {
