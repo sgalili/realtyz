@@ -30,7 +30,13 @@ export function useSidebarCounts() {
           .eq('workspace_owner_id', workspaceOwnerId).eq('is_demo', false).eq('lead_category', kind);
         return count ?? 0;
       }));
-      const [sellers = 0, buyers = 0, landlords = 0, renters = 0] = kindCounts;
+      const [, buyers = 0, , renters = 0] = kindCounts;
+      // Sellers/landlords pages list the workspace's sale/rent properties first, so their counts are property counts.
+      const [sellers = 0, landlords = 0] = await Promise.all((['sale', 'rent'] as const).map(async (deal) => {
+        const { count } = await (supabase.from('listings') as any).select('id', { count: 'exact', head: true })
+          .eq('workspace_owner_id', workspaceOwnerId).eq('deal_type', deal).neq('status', 'discarded');
+        return count ?? 0;
+      }));
       const { count: signatures } = await (supabase.from('closing_documents') as any).select('id', { count: 'exact', head: true }).eq('workspace_owner_id', workspaceOwnerId);
       return { ...empty, ...(data as Record<string, number>), sellers, buyers, landlords, renters, signatures: signatures ?? 0 };
     },

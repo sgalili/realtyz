@@ -7,6 +7,7 @@ import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings'
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
 import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
+import { OwnerPropertiesPanel } from '@/components/leads/OwnerPropertiesPanel';
 import { resolveBuyerLeadKind } from '@/lib/buyerLeadKind';
 import { ClientMatchButton } from '@/components/leads/ClientMatchButton';
 import { SearchCheck } from 'lucide-react';
@@ -1883,6 +1884,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         </div>
       )}
 
+      {!embeddedLeadId && !selectedVoterId && (lockedKind === 'seller' || lockedKind === 'landlord') && <OwnerPropertiesPanel deal={lockedKind === 'seller' ? 'sale' : 'rent'} onOpenOwner={openLeadCard} />}
       {/* Data Table */}
       {!embeddedLeadId && !managedLeadOpen && <Card className="border-border/50 shadow-xs">
         {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
