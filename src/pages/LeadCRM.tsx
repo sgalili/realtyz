@@ -642,6 +642,20 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const returnLeadId = (routeLocation.state as { profileReturnLeadId?: string } | null)?.profileReturnLeadId;
   const [selectedVoterId, setSelectedVoterId] = useState<string | null>(embeddedLeadId ?? routeLeadId ?? returnLeadId ?? null);
   const [publicProfileOpen, setPublicProfileOpen] = useState(false);
+  const listReturnLeadRef = useRef<string | null>(null);
+  const openLeadCard = (id: string) => { listReturnLeadRef.current = id; setSelectedVoterId(id); };
+  const cardFromList = !!lockedKind && !embeddedLeadId && !routeLeadId && !!selectedVoterId;
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('client-card:state', { detail: cardFromList }));
+    if (!cardFromList) return;
+    const onBack = () => {
+      const rowId = listReturnLeadRef.current;
+      setSelectedVoterId(null);
+      if (rowId) [60, 300].forEach(d => window.setTimeout(() => document.querySelector(`[data-lead-row="${CSS.escape(rowId)}"]`)?.scrollIntoView({ block: 'center' }), d));
+    };
+    window.addEventListener('client-card:back', onBack);
+    return () => { window.removeEventListener('client-card:back', onBack); window.dispatchEvent(new CustomEvent('client-card:state', { detail: false })); };
+  }, [cardFromList]);
   const leadAccess = useLeadProfileAccess(selectedVoterId);
 
   // Sync sheet open-state with the URL param so /lead-crm/:id opens the profile.
@@ -2095,14 +2109,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     const waHref = cleanPhone ? `/inbox?lead=${encodeURIComponent(lead.id)}&channel=whatsapp` : null;
                     const homelyId = prefs.homely_id ? String(prefs.homely_id) : null;
                     return (
-                      <TableRow key={lead.id} className={rowCls} tabIndex={0} onClick={() => setSelectedVoterId(lead.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedVoterId(lead.id); } }}>
+                      <TableRow key={lead.id} data-lead-row={lead.id} className={rowCls} tabIndex={0} onClick={() => openLeadCard(lead.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openLeadCard(lead.id); } }}>
                         <TableCell className="w-20 min-w-20 text-center">
                           <div className="flex items-center justify-center gap-1">
                             {selectMode && <span onClick={(event) => event.stopPropagation()}><Checkbox className="rounded-none align-middle" checked={selectedIds.has(lead.id)} onCheckedChange={() => toggleOne(lead.id)} aria-label={`בחר ליד ${lead.full_name || ''}`} /></span>}
                             <VoterAvatar fullName={lead.full_name} profilePictureUrl={(lead as any).profile_picture_url} className="h-9 w-9" textClassName="text-xs" />
                           </div>
                         </TableCell>
-                        <TableCell className="text-start font-medium whitespace-nowrap" onClick={() => setSelectedVoterId(lead.id)}>
+                        <TableCell className="text-start font-medium whitespace-nowrap" onClick={() => openLeadCard(lead.id)}>
                           <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                             <div className="flex flex-col min-w-0">
                               <span className="min-w-0 truncate whitespace-nowrap text-sm font-semibold">{lead.full_name || '-'}</span>
@@ -2120,8 +2134,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           </div>
                         </TableCell>
                         <TableCell className="text-sm font-mono text-right" dir="ltr"><span>{isValidIsraeliPhone(lead.phone_number) ? formatPhoneDisplay(lead.phone_number) : '—'}</span></TableCell>
-                        <TableCell className="text-sm" onClick={() => setSelectedVoterId(lead.id)}>{lead.city || '-'}</TableCell>
-                        <TableCell className="text-center" onClick={() => setSelectedVoterId(lead.id)}>
+                        <TableCell className="text-sm" onClick={() => openLeadCard(lead.id)}>{lead.city || '-'}</TableCell>
+                        <TableCell className="text-center" onClick={() => openLeadCard(lead.id)}>
                           {(() => {
                             const kind = resolveLeadKind(lead as any) ?? undefined;
                             const map: Record<string, { label: string; cls: string }> = {
@@ -2138,7 +2152,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                               : <span className="text-xs text-muted-foreground">-</span>;
                           })()}
                         </TableCell>
-                        <TableCell className="text-center !px-0" onClick={() => setSelectedVoterId(lead.id)}>
+                        <TableCell className="text-center !px-0" onClick={() => openLeadCard(lead.id)}>
                           <TooltipProvider delayDuration={150}>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -2164,7 +2178,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                             <TableCell
                               key={`c-${lead.id}-${col}`}
                               className="text-[11px] text-center text-muted-foreground"
-                              onClick={() => setSelectedVoterId(lead.id)}
+                              onClick={() => openLeadCard(lead.id)}
                               title={val ? String(val) : ''}
                             >
                               <span className="inline-block max-w-[160px] truncate align-middle">{val != null && val !== '' ? String(val) : '-'}</span>
@@ -2179,7 +2193,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                             return (
                               <TableCell key={`oc-${lead.id}-${col.key}`}
                                 className="text-[11px] text-center text-slate-700 bg-blue-50/30"
-                                onClick={() => setSelectedVoterId(lead.id)}
+                                onClick={() => openLeadCard(lead.id)}
                                 title={String(val)}>
                                 <span className="inline-block max-w-[140px] truncate align-middle">{val}</span>
                               </TableCell>
@@ -2475,10 +2489,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         {listingsEnabled && (
                           <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-orange-500 shadow-none hover:bg-transparent focus-visible:bg-transparent active:bg-transparent data-[state=open]:bg-transparent [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
                         )}
-                        {['buyer','renter'].includes(String(selectedVoter.preferences?.lead_kind)) && <button type="button" aria-label="התאמת נכסים מדויקת" title="התאמת נכסים מדויקת: יד2 ואז המאגר הפנימי" onClick={() => window.dispatchEvent(new CustomEvent('client-match:run', { detail: selectedVoter.id }))} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
+                        {['buyer','renter'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <button type="button" aria-label="התאמת נכסים מדויקת" title="התאמת נכסים מדויקת: יד2 ואז המאגר הפנימי" onClick={() => { window.dispatchEvent(new CustomEvent('client-match:run', { detail: selectedVoter.id })); window.setTimeout(() => document.getElementById(`buyer-matching-${selectedVoter.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
                           <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>}
-                        {['seller','landlord'].includes(String(selectedVoter.preferences?.lead_kind)) && <ClientMatchButton leadId={selectedVoter.id} />}
+                        {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} />}
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>

@@ -9,7 +9,6 @@ describe('broker sidebar navigation', () => {
       '/clients/buyers',
       '/clients/landlords',
       '/clients/renters',
-      '/properties',
       '/my-ads',
       '/command-center',
       '/signatures',

@@ -313,6 +313,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
       case '/inbox': return counts.chats;
       case '/deal-room': return counts.deals;
       case '/campaigns': return counts.campaigns;
+      case '/signatures': return counts.signatures;
       // Partner mode: live shared properties, and total invitations sent.
       case '/affiliate-network': return affiliateOnlyNav ? counts.sharedListings : undefined;
       case '/referral': return affiliateOnlyNav ? counts.invitations : undefined;
@@ -482,8 +483,8 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                           const c = countFor(item.url);
                           if (c === undefined || (c === 0 && item.url !== '/developer-dashboard')) return null;
                           return (
-                            <span className="ms-auto rounded-full bg-background px-2 py-0.5 text-[11px] font-bold leading-none text-foreground ring-1 ring-border">
-                              {formatCount(c)}
+                            <span className="ms-auto text-xs font-semibold leading-none text-muted-foreground" aria-label={`${c} פריטים`}>
+                              ({formatCount(c)})
                             </span>
                           );
                         })()}

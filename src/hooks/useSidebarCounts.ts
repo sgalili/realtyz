@@ -15,12 +15,12 @@ export function useSidebarCounts() {
   return useQuery({
     queryKey: ['sidebar-counts', workspaceOwnerId ?? 'anon'],
     enabled: !!user && !!workspaceOwnerId,
-    staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
-    refetchInterval: 120000,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 20_000,
     queryFn: async () => {
       // One workspace-authorized server aggregation instead of nine client reads.
-      const empty = { sellers: 0, buyers: 0, landlords: 0, renters: 0, leads: 0, listings: 0, chats: 0, deals: 0, campaigns: 0, tasks: 0, sharedListings: 0, invitations: 0, projects: 0 };
+      const empty = { sellers: 0, buyers: 0, landlords: 0, renters: 0, leads: 0, listings: 0, chats: 0, deals: 0, campaigns: 0, tasks: 0, sharedListings: 0, invitations: 0, projects: 0, signatures: 0 };
       const { data, error } = await (supabase as any).rpc('get_sidebar_counts', { _ws: workspaceOwnerId });
       if (error || !data) throw error ?? new Error('inventory_counts_unavailable');
       // Per client-type totals for the four isolated client pages.
@@ -31,7 +31,8 @@ export function useSidebarCounts() {
         return count ?? 0;
       }));
       const [sellers = 0, buyers = 0, landlords = 0, renters = 0] = kindCounts;
-      return { ...empty, ...(data as Record<string, number>), sellers, buyers, landlords, renters };
+      const { count: signatures } = await (supabase.from('closing_documents') as any).select('id', { count: 'exact', head: true }).eq('workspace_owner_id', workspaceOwnerId);
+      return { ...empty, ...(data as Record<string, number>), sellers, buyers, landlords, renters, signatures: signatures ?? 0 };
     },
   });
 }

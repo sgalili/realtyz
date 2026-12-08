@@ -349,6 +349,14 @@ export function PageHero() {
   const isPostsPage = location.pathname.startsWith("/campaigns") || location.pathname.startsWith("/posts");
   const isPropertyDetail = /^\/properties\/[^/]+/.test(location.pathname);
   const isCrmPage = location.pathname.startsWith("/lead-crm") || location.pathname.startsWith("/clients/");
+  // A client card opened from a client-type list shows a hero back arrow to that list.
+  const [clientCardOpen, setClientCardOpen] = React.useState(false);
+  React.useEffect(() => {
+    const onState = (e: Event) => setClientCardOpen((e as CustomEvent<boolean>).detail === true);
+    window.addEventListener('client-card:state', onState);
+    return () => window.removeEventListener('client-card:state', onState);
+  }, []);
+  React.useEffect(() => { setClientCardOpen(false); }, [location.pathname]);
   const isAdminImport = location.pathname.startsWith('/super-admin') && adminSectionFromParams(searchParams.get('section')) === 'import';
   const isAdminUsers = location.pathname === '/super-admin' && adminSectionFromParams(searchParams.get('section')) === 'users';
   // Remember where the user came from for this page, even after in-page
@@ -581,7 +589,8 @@ export function PageHero() {
           )}
           {isCrmPage && <LeadsHeroAddButton />}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
-          {isCrmPage && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {isCrmPage && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <CampaignsHeroAddButton />}
           {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button

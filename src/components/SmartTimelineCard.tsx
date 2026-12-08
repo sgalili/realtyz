@@ -461,36 +461,36 @@ export default function SmartTimelineCard({
       <div className="order-first rounded-xl border border-border bg-card p-3"
         onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
         onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
-        <button type="button" className={`flex w-full items-center gap-2 text-start text-sm font-semibold ${timelineOpen ? 'mb-3' : ''}`} onClick={() => { setTimelineOpen((value) => !value); if (collapsible) setNoteOpen(false); }} aria-expanded={timelineOpen}>
-          <Clock className="h-4 w-4" /> {title}
-          <Badge variant="outline" className="text-[10px] ms-auto">{events.length} אירועים</Badge>
+        <button type="button" className={`flex w-full items-center gap-2 text-start text-lg font-bold ${timelineOpen ? 'mb-3' : ''}`} onClick={() => { setTimelineOpen((value) => !value); if (collapsible) setNoteOpen(false); }} aria-expanded={timelineOpen}>
+          <Clock className="h-5 w-5" /> {title}
+          <Badge variant="outline" className="text-sm ms-auto">{events.length} אירועים</Badge>
           <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${timelineOpen ? 'rotate-180' : ''}`} />
         </button>
 
         {!timelineOpen && <button type="button" className="mt-3 flex w-full items-center gap-3 rounded-lg bg-muted/40 p-4 text-start focus-visible:outline focus-visible:outline-ring" onClick={() => { setTimelineOpen(true); if (collapsible) setNoteOpen(false); }} aria-expanded={false} aria-label="הרחבת ציר הזמן">
-          {summary ? <><EventIcon event={summary} /><span className="min-w-0 flex-1"><span className="block text-base font-bold">{summary.label}</span><span className="mt-1 block line-clamp-2 text-base text-muted-foreground">{summary.detail || '—'}</span><span className="mt-2 block text-sm text-muted-foreground">{format(new Date(summary.at), 'dd/MM/yyyy HH:mm')} · {recent.length > 1 ? `${rotation % recent.length + 1}/${recent.length}` : 'פעילות אחרונה'}</span></span></> : <span className="text-base text-muted-foreground">{isLoading ? 'טוען פעילות…' : 'אין אירועים מתועדים'}</span>}
+          {summary ? <><EventIcon event={summary} /><span className="min-w-0 flex-1"><span className="block text-xl font-bold">{summary.label}</span><span className="mt-1 block line-clamp-2 text-lg text-foreground/80">{summary.detail || '—'}</span><span className="mt-2 block text-base font-medium text-muted-foreground">{format(new Date(summary.at), 'dd/MM/yyyy HH:mm')} · {recent.length > 1 ? `${rotation % recent.length + 1}/${recent.length}` : 'פעילות אחרונה'}</span></span></> : <span className="text-base text-muted-foreground">{isLoading ? 'טוען פעילות…' : 'אין אירועים מתועדים'}</span>}
         </button>}
         <AnimatedExpansion open={timelineOpen} autoReveal={false}>
         <div className="mb-4 space-y-2">
           <div className="flex flex-wrap gap-2" role="group" aria-label="סינון לפי ערוץ">
-            {['', ...channels].map(channel => <Button key={channel} size="sm" variant={channelFilter === channel ? 'default' : 'outline'} aria-pressed={channelFilter === channel} onClick={() => { setChannelFilter(channel); setLimit(20); }}>{CHANNEL_LABEL[channel] ?? (channel || 'כל הערוצים')}</Button>)}
+            {['', ...channels].map(channel => <Button key={channel} size="sm" className="text-base" variant={channelFilter === channel ? 'default' : 'outline'} aria-pressed={channelFilter === channel} onClick={() => { setChannelFilter(channel); setLimit(20); }}>{CHANNEL_LABEL[channel] ?? (channel || 'כל הערוצים')}</Button>)}
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="סינון לפי סוג פעילות">
-            {['', ...kinds].map(kind => <Button key={kind} size="sm" variant={kindFilter === kind ? 'default' : 'outline'} aria-pressed={kindFilter === kind} onClick={() => { setKindFilter(kind); setLimit(20); }}>{KIND_LABEL[kind] ?? 'כל הפעילויות'}</Button>)}
+            {['', ...kinds].map(kind => <Button key={kind} size="sm" className="text-base" variant={kindFilter === kind ? 'default' : 'outline'} aria-pressed={kindFilter === kind} onClick={() => { setKindFilter(kind); setLimit(20); }}>{KIND_LABEL[kind] ?? 'כל הפעילויות'}</Button>)}
           </div>
         </div>
         {isLoading && (
           <div className="flex justify-center py-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
         )}
         {!isLoading && filtered.length === 0 && (
-          <p className="py-4 text-center text-sm text-muted-foreground">אין אירועים מתועדים</p>
+          <p className="py-4 text-center text-base text-muted-foreground">אין אירועים מתועדים</p>
         )}
 
         <div className="space-y-0">
           {visible.map((evt, idx) => {
             return (
               <div key={evt.id}>
-                {(idx === 0 || isOpenTimelineTask(evt) !== isOpenTimelineTask(visible[idx - 1])) && <h3 className="mb-3 text-base font-bold">{isOpenTimelineTask(evt) ? 'משימות פתוחות · מה לעשות עכשיו' : 'היסטוריית פעילות'}</h3>}
+                {(idx === 0 || isOpenTimelineTask(evt) !== isOpenTimelineTask(visible[idx - 1])) && <h3 className="mb-3 text-xl font-bold">{isOpenTimelineTask(evt) ? 'משימות פתוחות · מה לעשות עכשיו' : 'היסטוריית פעילות'}</h3>}
                 <div className="flex gap-3">
                 <div className="flex flex-col items-center">
                   <EventIcon event={evt} />
@@ -498,13 +498,13 @@ export default function SmartTimelineCard({
                 </div>
                 <div className="min-w-0 flex-1 pb-4">
                   <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <span className="text-base font-semibold">{evt.label}</span>
-                    {evt.taskStatus && <Badge variant="outline">{evt.taskStatus}</Badge>}
-                    {evt.actor && <span className="text-[10px] text-muted-foreground">· {evt.actor}</span>}
+                    <span className="text-lg font-bold">{evt.label}</span>
+                    {evt.taskStatus && <Badge variant="outline" className="text-sm">{evt.taskStatus}</Badge>}
+                    {evt.actor && <span className="text-sm text-muted-foreground">· {evt.actor}</span>}
                     {evt.signatureStatus && (
                       <Badge
                         variant="outline"
-                        className={`text-[10px] ${evt.signatureStatus === 'signed'
+                        className={`text-sm ${evt.signatureStatus === 'signed'
                           ? 'border-success/30 bg-success/10 text-success'
                           : 'border-warning/30 bg-warning/10 text-warning'}`}
                       >
@@ -512,12 +512,12 @@ export default function SmartTimelineCard({
                       </Badge>
                     )}
 
-                    <span className="text-sm text-muted-foreground ms-auto">
+                    <span className="text-base font-medium text-muted-foreground ms-auto">
                       {format(new Date(evt.at), 'dd/MM/yyyy HH:mm')}
                     </span>
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-base leading-7 text-muted-foreground">{evt.detail || '—'}</p>
-                  {evt.actionGuidance && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-base font-medium text-primary">הפעולה הבאה: {evt.actionGuidance}</p>}
+                  <p className="whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80">{evt.detail || '—'}</p>
+                  {evt.actionGuidance && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-lg font-semibold text-primary">הפעולה הבאה: {evt.actionGuidance}</p>}
                   {leadId && evt.messageTarget && <Button type="button" variant="link" className="h-auto px-0 py-2 text-base" onClick={() => openMessage(evt)}>פתיחה בשיחה</Button>}
                 </div>
               </div>
@@ -527,7 +527,7 @@ export default function SmartTimelineCard({
         </div>
 
         {filtered.length > limit && (
-          <Button variant="outline" size="sm" className="w-full text-xs" onClick={() => setLimit((l) => l + 30)}>
+          <Button variant="outline" size="sm" className="w-full text-base" onClick={() => setLimit((l) => l + 30)}>
             הצג עוד {filtered.length - limit} אירועים
           </Button>
         )}
