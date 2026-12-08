@@ -1,3 +1,7 @@
+## Minimal monitoring redesign December 8
+- [x] Replaced both tab layouts with a shared three-step form, keyword tags, scoped cached group selection and four treatment preferences. Preferences stay device-local; per-finding activation/consent and server behavior remain unchanged, as disclosed only in the approval dialog.
+- [x] Compact global stop only for active rules, confirmed resume and no empty findings. Twenty-two focused tests passed. Signed-in 411px/1280px checks verified both forms, tags, action selection, cancellation, empty-state stop hidden and no overflow/errors; 16 live Facebook groups rendered. Personal WhatsApp returned no groups in this account/workspace. No rules saved, scans started or messages sent in live checks.
+
 ## WhatsApp trial heading and tab logos December 8
 - [x] Hide the WhatsApp heading and price row during the activated three-day trial on either tab; add small absolute-positioned official WhatsApp and Meta symbols without resizing tabs.
 - [x] All 22 focused tests passed. Signed-in live trial verified at 411px and 1280px: title and price absent on both tabs, trial timer retained, official logos 4px from upper-left corners and tab height unchanged at 96px. No browser errors, sends or account changes.

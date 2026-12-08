@@ -1,0 +1,33 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { MonitoringRuleForm } from './MonitoringRuleForm';
+
+describe('three-step monitoring form', () => {
+  it('activates only with keywords and keeps all groups as the default', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(<MonitoringRuleForm groups={[]} onRefresh={() => {}} onSave={save} onCancel={() => {}} />);
+    const activate = screen.getByRole('button', { name: 'הפעל ניטור' });
+    expect(activate).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'מילות מפתח לניטור' }), { target: { value: 'דירה בהרצליה' } });
+    fireEvent.click(activate);
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ keywords: ['דירה בהרצליה'], groupIds: [], treatment: 'alert' }));
+  });
+  it('requires a selected group in manual selection', () => {
+    render(<MonitoringRuleForm groups={[{ id: 'one', name: 'הרצליה' }]} onRefresh={() => {}} onSave={vi.fn()} onCancel={() => {}} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'מילות מפתח לניטור' }), { target: { value: 'דירה' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'בחירה ידנית' }));
+    expect(screen.getByRole('button', { name: 'הפעל ניטור' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'הפעל ניטור' })).toBeEnabled();
+  });
+  it('never saves an automatic treatment before explicit confirmation', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(<MonitoringRuleForm groups={[]} onRefresh={() => {}} onSave={save} onCancel={() => {}} />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'מילות מפתח לניטור' }), { target: { value: 'דירה' } });
+    fireEvent.click(screen.getByRole('radio', { name: /טייס אוטומטי/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'הפעל ניטור' }));
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'אישור והפעלת ניטור' }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ keywords: ['דירה'], groupIds: [], treatment: 'autopilot' }));
+  });
+});

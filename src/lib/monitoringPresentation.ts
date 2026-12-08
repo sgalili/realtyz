@@ -1,0 +1,16 @@
+export type MonitoringTreatment = 'alert' | 'self' | 'copilot' | 'autopilot';
+export const MONITORING_TREATMENTS: Record<MonitoringTreatment, string> = {
+  alert: 'התראה בלבד', self: 'מענה בשמי', copilot: 'חצי אוטומט', autopilot: 'טייס אוטומטי',
+};
+export function monitoringKeywords(values: string[], input: string): string[] {
+  return [...new Set([...values, ...input.split(/[,\n]/)].map(value => value.trim()).filter(Boolean))].slice(0, 20);
+}
+export function hasActiveMonitoring(paused: boolean, whatsapp: Array<{ enabled: boolean; event_activation_at: string | null }>, facebook: Array<{ enabled: boolean }>): boolean {
+  return !paused && (whatsapp.some(rule => rule.enabled && !!rule.event_activation_at) || facebook.some(rule => rule.enabled));
+}
+export function readMonitoringTreatment(key: string): MonitoringTreatment {
+  try { const value = localStorage.getItem(key); return value && value in MONITORING_TREATMENTS ? value as MonitoringTreatment : 'alert'; } catch { return 'alert'; }
+}
+export function saveMonitoringTreatment(key: string, mode: MonitoringTreatment) {
+  try { localStorage.setItem(key, mode); } catch { /* The server-owned rule and consent remain authoritative. */ }
+}
