@@ -9,20 +9,37 @@ export type PersonalWaStage = 'trial_offer' | 'unpaid' | 'payment_pending' | 'li
 const GREEN = 'https://api.green-api.com';
 const intl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
 
+/** Instance calls go to the instance's own host (first four digits of its id); partner calls use the shared host. */
+export function greenHostFor(path: string) {
+  const id = /^waInstance(\d{4,})\//.exec(path)?.[1];
+  return id ? `https://${id.slice(0, 4)}.api.greenapi.com` : GREEN;
+}
+
 async function green(path: string, init?: { method?: string; body?: unknown; timeoutMs?: number }) {
-  const response = await fetch(`${GREEN}/${path}`, {
+  const send = (host: string) => fetch(`${host}/${path}`, {
     method: init?.method ?? (init?.body ? 'POST' : 'GET'),
     headers: { 'Content-Type': 'application/json' },
     ...(init?.body ? { body: JSON.stringify(init.body) } : {}),
     signal: AbortSignal.timeout(init?.timeoutMs ?? 12000),
     redirect: 'manual',
   });
+  const host = greenHostFor(path);
+  let response: Response;
+  try { response = await send(host); }
+  catch (error) {
+    // Unknown instance host (DNS or connection failure): fall back to the shared host once.
+    if (host === GREEN || (error as Error)?.name === 'TimeoutError') throw error;
+    console.warn('personal-wa instance host unreachable, using shared host', { action: path.split('/')[1] });
+    response = await send(GREEN);
+  }
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
   const providerCode = typeof data?.['code'] === 'number' ? data['code'] : 0;
   if (!response.ok || providerCode >= 400) {
     const error = new Error(`green_http_${providerCode >= 400 ? providerCode : response.status}`) as Error & { detail?: string };
     const detail = data?.['message'] ?? data?.['description'] ?? data?.['error'];
     if (typeof detail === 'string') error.detail = detail.slice(0, 160);
+    // Log the exact status and provider message (path without the token) for diagnosis.
+    console.warn('personal-wa provider error', { action: path.split('/')[1], instance: /waInstance(\d+)/.exec(path)?.[1], status: response.status, providerCode, message: typeof detail === 'string' ? detail.slice(0, 300) : JSON.stringify(data).slice(0, 300) });
     throw error;
   }
   return data;
@@ -273,7 +290,10 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
     }
     throw new Error(greenErrorText(error, 'קבלת קוד הקישור'));
   }
-  if (result['status'] !== true || typeof result['code'] !== 'string' || !result['code'].trim()) throw new Error('לא התקבל קוד חיבור. אפשר לבקש קוד חדש');
+  if (result['status'] !== true || typeof result['code'] !== 'string' || !result['code'].trim()) {
+    console.warn('personal-wa pairing code missing', { instance, phoneLast4: intl(phone).slice(-4), response: JSON.stringify(result).slice(0, 300) });
+    throw new Error('לא התקבל קוד חיבור. אפשר לבקש קוד חדש');
+  }
   await admin.from('workspace_whatsapp_settings').update({ qr_status: 'code_pending', qr_phone: intl(phone), connection_type: 'qr_session' }).eq('workspace_owner_id', workspace);
   const issued = new Date().toISOString();
   await savePersonalWaProgress(admin, userId, workspace, { phone: intl(phone), pairing_code: result['code'], code_issued_at: issued, phase_started_at: issued });
