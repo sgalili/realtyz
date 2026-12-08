@@ -293,12 +293,12 @@ const SENTIMENT_LABEL_HE: Record<string, string> = {
 
 const loyaltyConfig: Record<string, { label: string; color: string }> = {
   cold: { label: 'ליד קר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
-  qualified: { label: 'ליד מוסמך', color: 'bg-blue-500/15 text-blue-700 border-blue-300' },
+  qualified: { label: 'ליד מוסמך', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   negotiation: { label: 'במשא ומתן', color: 'bg-amber-500/15 text-amber-700 border-amber-300' },
   closed: { label: 'נסגר', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   // Legacy
   supporter: { label: 'נסגר', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
-  active: { label: 'ליד מוסמך', color: 'bg-blue-500/15 text-blue-700 border-blue-300' },
+  active: { label: 'ליד מוסמך', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   lead: { label: 'ליד קר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
   inactive: { label: 'לא רלוונטי', color: 'bg-red-500/15 text-red-700 border-red-300' },
   contacted: { label: 'נוצר קשר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
@@ -2071,7 +2071,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     <TableHead key={`h-${col}`} className="w-auto font-semibold text-xs text-center">{col}</TableHead>
                   ))}
                   {isOwnerView && HOMELY_OWNER_COLUMNS.map((col) => (
-                    <TableHead key={`oh-${col.key}`} className="w-auto font-semibold text-xs text-center bg-blue-50/60">{col.label}</TableHead>
+                    <TableHead key={`oh-${col.key}`} className="w-auto font-semibold text-xs text-center bg-emerald-50/60">{col.label}</TableHead>
                   ))}
                   <TableHead data-column-controls data-locked-column className="w-12 min-w-12 text-center" />
                 </TableRow>
@@ -2130,7 +2130,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     const prefs = (lead as any).preferences ?? {};
                     const sourceLabel = homelyConnected && (prefs.homely_id || prefs.source === 'homely') ? 'הומלי' : 'TORAFF CRM';
                     const sourceCls = prefs.homely_id || prefs.source === 'homely'
-                      ? 'bg-blue-500/10 text-blue-700 border-blue-300'
+                      ? 'bg-emerald-500/10 text-emerald-700 border-emerald-300'
                       : 'bg-primary/10 text-primary border-primary/30';
                     const cleanPhone = String(lead.phone_number ?? '').replace(/\D/g, '');
                     const waHref = cleanPhone ? `/inbox?lead=${encodeURIComponent(lead.id)}&channel=whatsapp` : null;
@@ -2186,7 +2186,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                                 <div className="inline-flex items-center justify-center w-full">
                                   {(() => {
                                     const b = profile.badge;
-                                    const [Icon, tone] = b === 'נסגר' ? [Handshake, 'text-success'] : b === 'בסיור נכסים' ? [Flame, 'text-orange-500'] : b === 'במשא ומתן' ? [PenLine, 'text-amber-600'] : b === 'ליד רותח' ? [Mountain, 'text-destructive'] : b === 'ליד חם' ? [Flame, 'text-orange-500'] : b === 'ליד פושר' ? [Sun, 'text-amber-500'] : [Snowflake, 'text-sky-600'];
+                                    const [Icon, tone] = b === 'נסגר' ? [Handshake, 'text-success'] : b === 'בסיור נכסים' ? [Flame, 'text-orange-500'] : b === 'במשא ומתן' ? [PenLine, 'text-amber-600'] : b === 'ליד רותח' ? [Mountain, 'text-destructive'] : b === 'ליד חם' ? [Flame, 'text-orange-500'] : b === 'ליד פושר' ? [Sun, 'text-amber-500'] : [Snowflake, 'text-emerald-600'];
                                     return <Icon className={`h-5 w-5 ${tone}`} strokeWidth={1.75} aria-label={b} />;
                                   })()}
                                 </div>
@@ -2222,7 +2222,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                             const val = col.render(hydrated);
                             return (
                               <TableCell key={`oc-${lead.id}-${col.key}`}
-                                className="text-[11px] text-center text-slate-700 bg-blue-50/30"
+                                className="text-[11px] text-center text-slate-700 bg-emerald-50/30"
                                 onClick={() => openLeadCard(lead.id)}
                                 title={String(val)}>
                                 <span className="inline-block max-w-[140px] truncate align-middle">{val}</span>

@@ -270,10 +270,10 @@ export const FacebookGroupBulkPostCard = () => {
   };
 
   return (
-    <Card className="border-blue-200" dir="rtl">
+    <Card className="border-emerald-200" dir="rtl">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
-          <Users className="h-4 w-4 text-blue-600" />
+          <Users className="h-4 w-4 text-emerald-600" />
           פרסום מרוכז לקבוצות פייסבוק
         </CardTitle>
         <CardDescription className="text-xs">
@@ -293,7 +293,7 @@ export const FacebookGroupBulkPostCard = () => {
           />
         </div>
 
-        <label className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/50 px-2.5 py-2 cursor-pointer dark:bg-blue-950/10">
+        <label className="flex items-center gap-2 rounded-lg border border-emerald-100 bg-emerald-50/50 px-2.5 py-2 cursor-pointer dark:bg-emerald-950/10">
           <Checkbox checked={aiVariation} onCheckedChange={(v) => setAiVariation(v === true)} />
           <span className="text-xs font-semibold">שינוי טקסט לקבוצות</span>
         </label>
@@ -350,7 +350,7 @@ export const FacebookGroupBulkPostCard = () => {
               return (
                 <label
                   key={g.group_id}
-                  className="flex items-start gap-2 rounded-lg border border-blue-100 bg-white/70 px-2.5 py-2 cursor-pointer dark:bg-background/40"
+                  className="flex items-start gap-2 rounded-lg border border-emerald-100 bg-white/70 px-2.5 py-2 cursor-pointer dark:bg-background/40"
                 >
                   <Checkbox
                     checked={selected.has(g.group_id)}
@@ -369,7 +369,7 @@ export const FacebookGroupBulkPostCard = () => {
                     </span>
                   </span>
                   {m.published > 0 && (
-                    <Badge variant="outline" className="text-[9px] border-blue-300 text-blue-700">היסטוריה</Badge>
+                    <Badge variant="outline" className="text-[9px] border-emerald-300 text-emerald-700">היסטוריה</Badge>
                   )}
                   {res?.ok && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
                   {res && !res.ok && <XCircle className="h-4 w-4 text-red-500" />}
@@ -395,7 +395,7 @@ export const FacebookGroupBulkPostCard = () => {
 
         <div className="space-y-2">
           <Label className="text-xs flex items-center gap-1">
-            <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
+            <CalendarClock className="h-3.5 w-3.5 text-emerald-600" />
             תזמון פרסום אוטומטי
           </Label>
           <Input

@@ -158,7 +158,7 @@ export function TemplatePerformanceCard() {
                   פגישה: {r.scheduled_count}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <UserCheck className="h-3 w-3 text-blue-600" />
+                  <UserCheck className="h-3 w-3 text-emerald-600" />
                   מוסמך: {r.qualified_count}
                 </span>
                 <span className="inline-flex items-center gap-1">

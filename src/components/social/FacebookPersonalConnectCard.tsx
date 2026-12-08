@@ -148,25 +148,25 @@ export const FacebookPersonalConnectCard = () => {
   };
 
   return (
-    <Card className="border-blue-200 bg-blue-50/40" dir="rtl">
+    <Card className="border-emerald-200 bg-emerald-50/40" dir="rtl">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="h-9 w-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
               <Facebook className="h-5 w-5" />
             </div>
             <div>
               <CardTitle className="text-base flex items-center gap-2">
                 פרופיל פייסבוק אישי
                 {connected && (
-                  <Badge variant="outline" className="gap-1 text-[10px] border-blue-300 text-blue-700">
+                  <Badge variant="outline" className="gap-1 text-[10px] border-emerald-300 text-emerald-700">
                     <CheckCircle2 className="h-3 w-3" /> מחובר
                   </Badge>
                 )}
               </CardTitle>
             </div>
           </div>
-          {isLoading && <Loader2 className="h-4 w-4 animate-spin text-blue-500" />}
+          {isLoading && <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />}
         </div>
       </CardHeader>
 
@@ -177,10 +177,10 @@ export const FacebookPersonalConnectCard = () => {
               <img
                 src={identity.fb_avatar_url}
                 alt={identity?.fb_user_name ?? 'פרופיל פייסבוק'}
-                className="h-10 w-10 rounded-full object-cover border border-blue-200"
+                className="h-10 w-10 rounded-full object-cover border border-emerald-200"
               />
             ) : (
-              <div className="h-10 w-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-sm font-semibold">
+              <div className="h-10 w-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-sm font-semibold">
                 {(identity?.fb_user_name ?? 'FB').slice(0, 2)}
               </div>
             )}

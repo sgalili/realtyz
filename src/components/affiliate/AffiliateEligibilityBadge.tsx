@@ -24,7 +24,7 @@ const TONES: Record<LicenseStatus, { label: string; icon: typeof BadgeCheck; cla
   none: {
     label: 'שותף שיווק · רמות 1-3',
     icon: Megaphone,
-    className: 'bg-sky-50 text-sky-800 ring-sky-200',
+    className: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   },
 };
 

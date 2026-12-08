@@ -18,7 +18,7 @@ const STATUS_PILL: Record<QueueCardStatus, string> = {
   scheduled: 'bg-amber-100 text-amber-800 ring-amber-200',
   draft: 'bg-muted text-muted-foreground ring-border',
   failed: 'bg-destructive/10 text-destructive ring-destructive/30',
-  publishing: 'bg-blue-100 text-blue-800 ring-blue-200',
+  publishing: 'bg-emerald-100 text-emerald-800 ring-emerald-200',
 };
 
 const STATUS_LABEL: Record<QueueCardStatus, string> = {

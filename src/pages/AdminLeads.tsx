@@ -16,7 +16,7 @@ import VoterAvatar from '@/components/VoterAvatar';
 import { useNavigate } from '@/lib/router-compat';
 
 const statusConfig: Record<string, { label: string; color: string }> = {
-  new: { label: 'חדש', color: 'bg-blue-500/15 text-blue-700 border-blue-300' },
+  new: { label: 'חדש', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   contacted: { label: 'נוצר קשר', color: 'bg-amber-500/15 text-amber-700 border-amber-300' },
   qualified: { label: 'מתאים', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   closed: { label: 'סגור', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
@@ -75,8 +75,8 @@ const AdminLeads = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="border-border/50">
           <CardContent className="p-5 flex items-center gap-4">
-            <div className="h-10 w-10 rounded-lg bg-blue-500/15 flex items-center justify-center">
-              <User className="h-5 w-5 text-blue-600" />
+            <div className="h-10 w-10 rounded-lg bg-emerald-500/15 flex items-center justify-center">
+              <User className="h-5 w-5 text-emerald-600" />
             </div>
             <div>
               <p className="text-xs text-muted-foreground">סה״כ פניות</p>

@@ -362,8 +362,8 @@ const ConnectionSettings = () => {
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
-                  <Phone className="h-5 w-5 text-blue-600" />
+                <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
+                  <Phone className="h-5 w-5 text-emerald-600" />
                 </div>
                 <div>
                   <CardTitle className="text-base">Twilio / WABA Phone Number</CardTitle>

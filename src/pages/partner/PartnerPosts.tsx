@@ -84,7 +84,7 @@ function PostCard({ post }: { post: PartnerPost }) {
         {post.first_comment && (
           <div className="rounded-lg bg-slate-50 p-2 text-[13px] text-slate-700">
             <span className="mb-1 inline-flex items-center gap-1 font-medium text-slate-800">
-              <Bot className="h-3.5 w-3.5 text-sky-600" />
+              <Bot className="h-3.5 w-3.5 text-emerald-600" />
               תגובה אוטומטית של ריטה
             </span>
             <p className="whitespace-pre-wrap break-words">{post.first_comment}</p>
@@ -100,7 +100,7 @@ function PostCard({ post }: { post: PartnerPost }) {
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Metric icon={Heart} value={post.like_count} label="לייקים" tone="text-rose-600" />
-          <Metric icon={MessageSquare} value={post.comment_count} label="תגובות" tone="text-sky-600" />
+          <Metric icon={MessageSquare} value={post.comment_count} label="תגובות" tone="text-emerald-600" />
           <Metric icon={Share2} value={post.share_count} label="שיתופים" tone="text-emerald-600" />
           <Metric icon={Eye} value={post.view_count} label="צפיות" tone="text-amber-600" />
         </div>
@@ -140,7 +140,7 @@ export default function PartnerPosts() {
       <div className="grid grid-cols-3 gap-2">
         {[
           { label: 'קמפיינים', value: posts.length, tone: 'text-violet-700', bg: 'bg-violet-50' },
-          { label: 'תגובות', value: totals.comments, tone: 'text-sky-700', bg: 'bg-sky-50' },
+          { label: 'תגובות', value: totals.comments, tone: 'text-emerald-700', bg: 'bg-emerald-50' },
           { label: 'לייקים', value: totals.likes, tone: 'text-rose-700', bg: 'bg-rose-50' },
         ].map((k) => (
           <div key={k.label} className={`rounded-xl ${k.bg} p-3 text-center`}>

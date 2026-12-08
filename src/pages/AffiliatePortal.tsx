@@ -219,8 +219,8 @@ function JoinAffiliateCard() {
     <div className="mx-auto max-w-lg py-10">
       <Card className="border-slate-200">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-sky-50 ring-1 ring-sky-200">
-            <Sparkles className="h-6 w-6 text-sky-600" />
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 ring-1 ring-emerald-200">
+            <Sparkles className="h-6 w-6 text-emerald-600" />
           </div>
           <CardTitle className="text-xl font-bold text-slate-900">הרשמה לרשת השותפים</CardTitle>
           <p className="text-sm text-slate-500">

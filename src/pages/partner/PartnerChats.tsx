@@ -62,7 +62,7 @@ function ChatThread({ chat, onBack }: { chat: PartnerChat; onBack: () => void })
           </p>
         </div>
         {chat.ai_autopilot && (
-          <Badge className="ms-auto bg-sky-50 text-sky-700 ring-1 ring-sky-200">
+          <Badge className="ms-auto bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
             <Bot className="me-1 h-3.5 w-3.5" /> ריטה פעילה
           </Badge>
         )}
@@ -180,7 +180,7 @@ export default function PartnerChats() {
                       {PARTNER_CHANNEL_LABELS[(c.last_channel || '').toLowerCase()] || c.last_channel || 'הודעה'}
                     </Badge>
                     <span className="inline-flex items-center gap-1 text-[12px] text-slate-500">
-                      {c.ai_autopilot ? <Bot className="h-3.5 w-3.5 text-sky-600" /> : <User className="h-3.5 w-3.5 text-slate-500" />}
+                      {c.ai_autopilot ? <Bot className="h-3.5 w-3.5 text-emerald-600" /> : <User className="h-3.5 w-3.5 text-slate-500" />}
                       {c.ai_autopilot ? 'מנוהל על ידי ריטה' : 'מנוהל ידנית'}
                     </span>
                     <span className="text-[12px] text-slate-500">{c.message_count} הודעות</span>

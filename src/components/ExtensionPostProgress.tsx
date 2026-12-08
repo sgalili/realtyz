@@ -28,7 +28,7 @@ export const ExtensionPostProgress = ({
           !done && 'rounded-full ring-1',
           done && 'text-success',
           failed && 'bg-destructive/10 text-destructive ring-destructive/30',
-          running && 'bg-blue-100 text-blue-800 ring-blue-200',
+          running && 'bg-emerald-100 text-emerald-800 ring-emerald-200',
         )}
         title={commentWarning ? FIRST_COMMENT_WARNING : progress.error ?? progress.label}
       >

@@ -681,7 +681,7 @@ function CalculatorBody() {
                         <div>
                           <div className="mb-1.5 flex items-center justify-between">
                             <div className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-                              <span className="inline-block h-2 w-2 rounded-full bg-sky-500" />
+                              <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
                               {isPrimaries ? 'פוטנציאל מתפקדים' : 'רשימה קרה'}
                               <InfoTip title={isPrimaries ? 'פוטנציאל מתפקדים' : 'רשימה קרה'}>
                                 לידים פוטנציאליים שעדיין לא מכירים אתכם. שיעור המרה נמוך ({coldPct}%) אך הקהל גדול בהרבה.
@@ -948,7 +948,7 @@ function CalculatorBody() {
                       value={cardPackagePrice}
                     />
                     <FormulaRow
-                      icon={<MessageSquare className="h-3.5 w-3.5 text-sky-500" />}
+                      icon={<MessageSquare className="h-3.5 w-3.5 text-emerald-500" />}
                       label={smsOverage > 0
                         ? `מסרונים נוספים ${formatCompact(smsOverage)} × ₪${SMS_RATE.toFixed(2)}`
                         : `${formatCompact(includedSms)} מסרונים SMS`}

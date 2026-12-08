@@ -453,7 +453,7 @@ export function LeadEnrichmentIconButton({ lead }: { lead: any }) {
         onClick={() => setOpen(true)}
         aria-label="סריקת מידע והעשרת פרופיל"
         title="סריקת מידע והעשרת פרופיל"
-        className="inline-flex items-center justify-center h-8 w-8 rounded-md bg-transparent text-indigo-600 hover:bg-indigo-50 transition-colors"
+        className="inline-flex items-center justify-center h-8 w-8 rounded-md bg-transparent text-emerald-600 hover:bg-emerald-50 transition-colors"
       >
         <Sparkles className="h-4 w-4" strokeWidth={1.8} />
       </button>

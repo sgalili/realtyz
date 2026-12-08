@@ -104,7 +104,7 @@ export function AiCallCampaignPanel() {
       {loadingVoice === voiceId ? <Loader2 className="h-4 w-4 animate-spin" /> : playingVoice === voiceId ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
     </button>
   </SelectPrimitive.Item>;
-  const recipientsChosen = targets.length > 0;
+  const recipientsChosen = !!voice && targets.length > 0;
   const remaining = targets.filter(target => !submitted.current.has(target.leadId));
   const estimate = aiCallCampaignEstimate(prices, remaining.length, minutes);
   const ready = !!workspace && !!estimate.price && aiCallCampaignReady(voice, topic, points, goal, remaining.length, minutes);
@@ -153,10 +153,10 @@ export function AiCallCampaignPanel() {
         {sampleError && <p role="alert" className="text-sm text-destructive">{sampleError}</p>}
         {voices.isError && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון קולות משובטים. <Button variant="link" onClick={() => void voices.refetch()}>נסו שוב</Button></p>}
       </div>
-      <div className="space-y-2">
+      {voice && <div className="space-y-2">
         <Popover open={audienceOpen} onOpenChange={setAudienceOpen}><PopoverTrigger asChild><Button variant="outline" className="h-12 w-full justify-start gap-2 text-base font-bold"><Users className="h-5 w-5" />{targets.length ? `למי שולחים? (${targets.length})` : 'למי שולחים?'}</Button></PopoverTrigger><PopoverContent align="start" dir="rtl" className="max-h-[70dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto"><WaAudiencePanel onApply={rows => { setTargets(rows); setAudienceOpen(false); setConsent(false); }} /></PopoverContent></Popover>
         {targets.length > 0 && <p className="text-sm text-muted-foreground break-words">{targets.map(target => target.name).join(', ')}</p>}
-      </div>
+      </div>}
       {recipientsChosen && <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in">
         <div className="space-y-2"><label htmlFor="ai-call-topic" className="text-base font-bold">נושא השיחה</label><Input id="ai-call-topic" maxLength={200} value={topic} onChange={event => setTopic(event.target.value)} placeholder="למשל: תיאום ביקור בנכס מתאים" className="h-12 text-base" /></div>
         <div className="space-y-2"><label htmlFor="ai-call-points" className="text-base font-bold">הנקודות המרכזיות</label><Textarea id="ai-call-points" maxLength={800} value={points} onChange={event => setPoints(event.target.value)} placeholder="מה חשוב לברר ולהציג בשיחה?" className="min-h-32 text-base" /></div>

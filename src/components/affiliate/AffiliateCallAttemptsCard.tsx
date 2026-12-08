@@ -88,7 +88,7 @@ export default function AffiliateCallAttemptsCard() {
       <Card className="border-slate-200">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Phone className="h-4 w-4 text-sky-600" />
+            <Phone className="h-4 w-4 text-emerald-600" />
             שיחות אוטומטיות ללידים שהבאתם
             {failures.length > 0 && (
               <Badge variant="destructive" className="ms-1">{failures.length} נכשלו</Badge>
@@ -165,7 +165,7 @@ export default function AffiliateCallAttemptsCard() {
                 (enrichment?.calls ?? []).map((call, index) => (
                   <div key={index} className="space-y-1 border-t border-slate-100 pt-2">
                     <div className="text-slate-500">{new Date(call.at).toLocaleString('he-IL')} · {STATUS_LABEL[String(call.status ?? '')] ?? call.status}</div>
-                    {call.recording_url && <a className="text-sky-600 underline" href={call.recording_url} target="_blank" rel="noopener noreferrer">האזנה להקלטה</a>}
+                    {call.recording_url && <a className="text-emerald-600 underline" href={call.recording_url} target="_blank" rel="noopener noreferrer">האזנה להקלטה</a>}
                     {call.summary && <p className="text-slate-700">{call.summary}</p>}
                     {call.transcript && <p className="whitespace-pre-wrap text-slate-600">{call.transcript}</p>}
                     {call.failure_reason && <p className="text-rose-600">{call.failure_reason}</p>}

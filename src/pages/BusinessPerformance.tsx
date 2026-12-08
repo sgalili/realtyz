@@ -452,7 +452,7 @@ function stageLabel(
   if (outcome === 'Ghosted') return { label: 'נעלם', tone: 'bg-slate-500/10 text-slate-600 border-slate-500/30' };
   if (stage === 'negotiation' || stage === 'awaiting_signature') return { label: 'משא ומתן', tone: 'bg-orange-500/10 text-orange-600 border-orange-500/30' };
   if (outcome === 'Meeting Scheduled') return { label: 'פגישה נקבעה', tone: 'bg-amber-500/10 text-amber-600 border-amber-500/30' };
-  if (stage === 'qualified' || outcome === 'Qualified') return { label: 'מוסמך', tone: 'bg-blue-500/10 text-blue-600 border-blue-500/30' };
+  if (stage === 'qualified' || outcome === 'Qualified') return { label: 'מוסמך', tone: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30' };
   if (stage === 'followup') return { label: 'מעקב', tone: 'bg-muted text-muted-foreground border-muted' };
   return { label: 'חדש', tone: 'bg-muted text-muted-foreground border-muted' };
 }

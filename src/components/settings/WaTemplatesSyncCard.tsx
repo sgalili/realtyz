@@ -59,13 +59,13 @@ export const WaTemplatesSyncCard = () => {
     : null;
 
   return (
-    <Card dir="rtl" className="border-blue-200 bg-blue-50/40">
+    <Card dir="rtl" className="border-emerald-200 bg-emerald-50/40">
       <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <FileText className="h-4 w-4 text-blue-600" />
+          <FileText className="h-4 w-4 text-emerald-600" />
           תבניות WhatsApp
         </CardTitle>
-        <Button size="sm" variant="outline" onClick={sync} disabled={syncing} className="border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100">
+        <Button size="sm" variant="outline" onClick={sync} disabled={syncing} className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
           {syncing ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : <RefreshCw className="ml-2 h-4 w-4" />}
           סנכרון מ-Meta
         </Button>
@@ -79,7 +79,7 @@ export const WaTemplatesSyncCard = () => {
           <p className="text-sm text-muted-foreground">אין תבניות מסונכרנות. לחץ על "סנכרון מ-Meta".</p>
         ) : (
           <>
-            <ul className="divide-y divide-blue-200/60 rounded-md border border-blue-200 bg-background/60">
+            <ul className="divide-y divide-emerald-200/60 rounded-md border border-emerald-200 bg-background/60">
               {templates!.map((t) => {
                 const approved = t.status?.toUpperCase() === 'APPROVED';
                 return (
@@ -87,7 +87,7 @@ export const WaTemplatesSyncCard = () => {
                     <span className="min-w-0 truncate font-medium">{t.name}</span>
                     <span className="flex shrink-0 items-center gap-1.5">
                       {t.category && (
-                        <Badge variant="outline" className="border-blue-200 text-[11px] text-blue-700">
+                        <Badge variant="outline" className="border-emerald-200 text-[11px] text-emerald-700">
                           {t.category}
                         </Badge>
                       )}

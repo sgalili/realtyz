@@ -109,7 +109,7 @@ export default function AffiliateSignup() {
     <div dir="rtl" className="min-h-screen bg-slate-50">
       <div className="mx-auto grid max-w-5xl gap-6 px-4 py-10 md:grid-cols-2 md:py-16">
         <section className="space-y-5">
-          <div className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-200">
+          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
             <Sparkles className="h-3.5 w-3.5" />
             רשת השותפים של TORAFF
           </div>
@@ -123,7 +123,7 @@ export default function AffiliateSignup() {
           <ul className="space-y-3">
             {PERKS.map((p) => (
               <li key={p.title} className="flex gap-3 rounded-lg bg-white p-3 ring-1 ring-slate-200">
-                <p.icon className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
+                <p.icon className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                 <div>
                   <div className="text-sm font-bold text-slate-900">{p.title}</div>
                   <div className="text-[12px] text-slate-500">{p.text}</div>

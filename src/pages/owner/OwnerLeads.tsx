@@ -26,7 +26,7 @@ function OwnerLeads() {
     <div dir="rtl" className="space-y-4">
       <header>
         <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
-          <Users className="h-5 w-5 text-blue-600" /> לידים מתעניינים
+          <Users className="h-5 w-5 text-emerald-600" /> לידים מתעניינים
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">כל מי שהשאיר פרטים על הנכסים שלכם בלוח הציבורי.</p>
       </header>

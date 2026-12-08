@@ -162,7 +162,7 @@ export function WhatsAppTwoWayTestCard() {
                 type="button"
                 size="sm"
                 variant={mode === 'template' ? 'default' : 'outline'}
-                className={mode === 'template' ? '' : 'border-blue-200 text-blue-700'}
+                className={mode === 'template' ? '' : 'border-emerald-200 text-emerald-700'}
                 onClick={() => setMode('template')}
               >
                 תבנית מאושרת
@@ -171,7 +171,7 @@ export function WhatsAppTwoWayTestCard() {
                 type="button"
                 size="sm"
                 variant={mode === 'text' ? 'default' : 'outline'}
-                className={mode === 'text' ? '' : 'border-blue-200 text-blue-700'}
+                className={mode === 'text' ? '' : 'border-emerald-200 text-emerald-700'}
                 onClick={() => setMode('text')}
               >
                 טקסט חופשי
@@ -223,7 +223,7 @@ export function WhatsAppTwoWayTestCard() {
           )}
         </div>
 
-        <Alert className="border-blue-200 bg-blue-50 text-blue-900">
+        <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900">
           <AlertDescription className="space-y-1 text-[11px] leading-relaxed">
             <p>
               הודעה יזומה (מחוץ לחלון 24 השעות) חייבת להישלח כתבנית מאושרת. טקסט חופשי ייחסם על ידי
@@ -239,7 +239,7 @@ export function WhatsAppTwoWayTestCard() {
         {result && (
           <Alert
             variant={result.ok ? 'default' : 'destructive'}
-            className={result.ok ? 'border-blue-200 bg-blue-50' : undefined}
+            className={result.ok ? 'border-emerald-200 bg-emerald-50' : undefined}
           >
             {result.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
             <AlertDescription className="space-y-1 text-xs">
@@ -249,7 +249,7 @@ export function WhatsAppTwoWayTestCard() {
                     {result.mode === 'template' ? 'התבנית נשלחה בהצלחה' : 'ההודעה נשלחה בהצלחה'}
                     {result.messageId ? ` · Message ID: ${result.messageId}` : ''}
                   </span>
-                  <p className="text-[11px] text-blue-800">
+                  <p className="text-[11px] text-emerald-800">
                     לא קיבלת את ההודעה בטלפון? ה-ID מעיד רק שהבקשה התקבלה אצל Meta. ודא שמספר היעד
                     מופיע כ-Test Recipient מאומת וששם/שפת התבנית תואמים לתבנית המאושרת.
                   </p>
@@ -269,7 +269,7 @@ export function WhatsAppTwoWayTestCard() {
           </Alert>
         )}
 
-        <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3">
+        <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
           <p className="text-xs font-medium">הודעות נכנסות אחרונות (אימות דו-כיווניות)</p>
           {replies.length === 0 ? (
             <p className="text-[11px] text-muted-foreground">

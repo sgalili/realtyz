@@ -8,12 +8,17 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { emptyWaAudienceFilters, filterWaAudience, waAudienceFacetCounts, type WaAudienceLead, type WaAudienceFilters } from '@/lib/waAudience';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Filter, ChevronDown } from 'lucide-react';
+import { ISRAELI_CITIES } from '@/data/israeliCities';
 import { personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
 
 const facets: { field: keyof WaAudienceFilters; label: string }[] = [
   { field: 'city', label: 'עיר' }, { field: 'lead_category', label: 'קהל יעד' },
   { field: 'status', label: 'סטטוס' }, { field: 'loyalty_tier', label: 'נאמנות' },
 ];
+const CORE_OPTIONS: Partial<Record<keyof WaAudienceFilters, string[]>> = { lead_category: ['seller', 'buyer', 'landlord', 'renter'], status: ['active', 'inactive', 'opted_out'] };
 const labels: Record<string, string> = { active: 'פעיל', inactive: 'לא פעיל', opted_out: 'ביקש לא לקבל הודעות', buyer: 'קונים', seller: 'מוכרים', renter: 'שוכרים', landlord: 'משכירים', sale: 'מכירה', rent: 'השכרה', broker: 'מתווכים', affiliate: 'שותפים' };
 
 export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; name: string; leadId: string; city: string | null }[]) => void }) {
@@ -21,6 +26,8 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
   const { user } = useAuth();
   const [filters, setFilters] = useState({ ...emptyWaAudienceFilters });
   const [search, setSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [cityOpen, setCityOpen] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
   const leads = useQuery({
     queryKey: ['wa-full-system-audiences', workspace, user?.id], enabled: !!workspace && !!user,
@@ -41,6 +48,7 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
   const visible = useMemo(() => filterWaAudience(rows, filters, search), [rows, filters, search]);
   const eligible = visible.filter(row => row.status !== 'opted_out' && personalWaContactId(row.phone_number));
   const selected = selection === null ? eligible : eligible.filter(row => selection.includes(row.id));
+  const activeFilters = Object.values(filters).filter(value => value !== 'all').length;
   const allChecked = eligible.length > 0 && selected.length === eligible.length;
   const apply = () => {
     const targets = new Map<string, { id: string; name: string; leadId: string; city: string | null }>();
@@ -51,19 +59,30 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
     onApply([...targets.values()]);
   };
   return <div className="space-y-3">
-    <div className="grid grid-cols-2 gap-3">{facets.map(({ field, label }, index) => {
+    <div className="relative">
+      <Input aria-label="חיפוש נמענים" value={search} onChange={event => { setSearch(event.target.value); setSelection(null); }} placeholder="חיפוש לפי שם או מספר" className="pe-11" />
+      <button type="button" aria-label="סינון" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)} className={`absolute end-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md ${filtersOpen || activeFilters > 0 ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-muted'}`}><Filter className="h-4 w-4" />{activeFilters > 0 && <span className="sr-only">{activeFilters} סינונים פעילים</span>}</button>
+    </div>
+    {filtersOpen && <div className="grid grid-cols-2 gap-3 rounded-md border border-border p-3">{facets.map(({ field, label }, index) => {
       const counts = waAudienceFacetCounts(rows, filters, field);
+      const countOf = new Map(counts.options);
+      const values = field === 'city' ? [...new Set([...counts.options.map(([value]) => value), ...ISRAELI_CITIES])] : [...new Set([...(CORE_OPTIONS[field] ?? []), ...counts.options.map(([value]) => value)])];
+      const text = (value: string) => `${labels[value] ?? value} (${countOf.get(value) ?? 0})`;
+      const choose = (value: string) => { setFilters(previous => ({ ...previous, [field]: value })); setSelection(null); };
       return <div key={field} className="min-w-0 space-y-1">
         <label className="text-sm" htmlFor={`wa-audience-${field}`}>{index + 1}. {label}</label>
-        <Select dir="rtl" value={filters[field]} onValueChange={value => { setFilters(previous => ({ ...previous, [field]: value })); setSelection(null); }}>
+        {field === 'city' ? <Popover open={cityOpen} onOpenChange={setCityOpen}><PopoverTrigger asChild><Button id="wa-audience-city" variant="outline" className="h-10 w-full min-w-0 justify-between font-normal"><span className="truncate">{filters.city === 'all' ? `הכול (${counts.total})` : text(filters.city)}</span><ChevronDown className="h-4 w-4 shrink-0 opacity-50" /></Button></PopoverTrigger>
+          <PopoverContent align="start" dir="rtl" className="w-64 p-0"><Command><CommandInput placeholder="חיפוש עיר" /><CommandList className="max-h-64"><CommandEmpty>לא נמצאה עיר</CommandEmpty>
+            <CommandItem value="הכול" onSelect={() => { choose('all'); setCityOpen(false); }}>הכול ({counts.total})</CommandItem>
+            {values.map(value => <CommandItem key={value} value={value} onSelect={() => { choose(value); setCityOpen(false); }}>{text(value)}</CommandItem>)}
+          </CommandList></Command></PopoverContent></Popover>
+        : <Select dir="rtl" value={filters[field]} onValueChange={choose}>
           <SelectTrigger id={`wa-audience-${field}`} className="w-full min-w-0"><SelectValue /></SelectTrigger>
-          <SelectContent dir="rtl"><SelectItem value="all">הכול ({counts.total})</SelectItem>{counts.options.map(([value, count]) => <SelectItem key={value} value={value}>{labels[value] ?? value} ({count})</SelectItem>)}</SelectContent>
-        </Select>
+          <SelectContent dir="rtl"><SelectItem value="all">הכול ({counts.total})</SelectItem>{values.map(value => <SelectItem key={value} value={value}>{text(value)}</SelectItem>)}</SelectContent>
+        </Select>}
       </div>;
-    })}</div>
-    <Input aria-label="חיפוש נמענים" value={search} onChange={event => { setSearch(event.target.value); setSelection(null); }} placeholder="חיפוש לפי שם או מספר" />
+    })}</div>}
     {leads.isPending ? <p role="status">טוען את כל הנמענים…</p> : leads.isError ? <p role="alert" className="text-destructive">לא ניתן לטעון את הרשימה המלאה. <Button variant="ghost" onClick={() => void leads.refetch()}>ניסיון נוסף</Button></p> : <>
-      <p className="text-sm tabular-nums">כל הלידים: {rows.length} · בקהל שנבחר: {visible.length} · זמינים לשליחה: {eligible.length}</p>
       <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>
       <div className="max-h-[30dvh] overflow-y-auto">{visible.length === 0 ? <p className="py-3 text-sm text-muted-foreground">לא נמצאו נמענים לקהל שנבחר</p> : visible.map((row, index) => {
         const available = row.status !== 'opted_out' && !!personalWaContactId(row.phone_number);

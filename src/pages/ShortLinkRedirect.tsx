@@ -114,13 +114,13 @@ export default function ShortLinkRedirect() {
           <>
             <h1 className="text-2xl font-semibold text-slate-900 mb-2">לא הצלחנו לפתוח את השיחה</h1>
             <p className="text-slate-600">{error}</p>
-            <a href="https://toraff.co.il" className="inline-block mt-6 text-blue-600 underline">
+            <a href="https://toraff.co.il" className="inline-block mt-6 text-emerald-600 underline">
               חזרה לאתר
             </a>
           </>
         ) : (
           <>
-            <Loader2 className="mx-auto h-8 w-8 animate-spin text-blue-600 mb-4" />
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-emerald-600 mb-4" />
             <h1 className="text-xl font-semibold text-slate-900">פותחים עבורכם וואטסאפ…</h1>
             <p className="text-slate-600 mt-2">השיחה תיפתח כעת באפליקציה.</p>
             {(manualUrl || wa) && (

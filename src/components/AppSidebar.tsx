@@ -96,7 +96,7 @@ const MY_ADS_ITEM: NavItem = {
 /** Four isolated client-type pages, in the fixed broker order. */
 const CLIENT_TYPE_ITEMS: NavItem[] = [
   { title: 'מוכרים', url: '/clients/sellers', icon: Home, iconColor: '!text-[hsl(var(--success))]', badgeClass: 'bg-amber-50 text-amber-700 ring-amber-200' },
-  { title: 'קונים', url: '/clients/buyers', icon: ClientsIcon, iconColor: '!text-[hsl(var(--sale))]', badgeClass: 'bg-sky-50 text-sky-700 ring-sky-200' },
+  { title: 'קונים', url: '/clients/buyers', icon: ClientsIcon, iconColor: '!text-[hsl(var(--sale))]', badgeClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
   { title: 'משכירים', url: '/clients/landlords', icon: Home, iconColor: '!text-[hsl(var(--nav-partners))]', badgeClass: 'bg-violet-50 text-violet-700 ring-violet-200' },
   { title: 'שוכרים', url: '/clients/renters', icon: ClientsIcon, iconColor: '!text-[hsl(var(--nav-chats))]', badgeClass: 'bg-cyan-50 text-cyan-700 ring-cyan-200' },
 ];
@@ -110,7 +110,7 @@ const NAV_ITEMS: NavItem[] = [
     url: '/command-center',
     icon: ClipboardList,
     iconColor: '!text-[hsl(var(--nav-tasks))]', // sky-700
-    badgeClass: 'bg-sky-50 text-sky-700 ring-sky-200',
+    badgeClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
     aliases: ['/tasks'],
   },
   {

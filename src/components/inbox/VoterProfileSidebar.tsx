@@ -18,7 +18,7 @@ import { RitaAvatar } from '@/components/RitaAvatar';
 
 const loyaltyConfig: Record<string, { label: string; color: string }> = {
   cold: { label: 'מתעניין קר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
-  qualified: { label: 'ליד מוסמך', color: 'bg-blue-500/15 text-blue-700 border-blue-300' },
+  qualified: { label: 'ליד מוסמך', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   touring: { label: 'בסיור נכסים', color: 'bg-amber-500/15 text-amber-700 border-amber-300' },
   offer_pending: { label: 'ממתין להצעה', color: 'bg-amber-500/15 text-amber-700 border-amber-300' },
   negotiation: { label: 'במשא ומתן', color: 'bg-amber-500/15 text-amber-700 border-amber-300' },
@@ -203,7 +203,7 @@ const VoterProfileSidebar = ({ voter }: Props) => {
                 )}
                 {voter.telegram_username && (
                   <div className="flex items-center gap-2 text-xs">
-                    <TelegramIcon className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                    <TelegramIcon className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                     <span className="text-muted-foreground">@{voter.telegram_username}</span>
                   </div>
                 )}

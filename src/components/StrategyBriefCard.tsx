@@ -102,7 +102,7 @@ ${brief.signature_message}
           <Section icon={AlertTriangle} title="סיכונים לנטר" items={brief.risks} accent="text-amber-600" />
 
           <div className="pt-3 border-t">
-            <div className={`flex items-center gap-1.5 text-xs font-bold mb-2 text-blue-600`}>
+            <div className={`flex items-center gap-1.5 text-xs font-bold mb-2 text-emerald-600`}>
               <MessageSquare className="h-3.5 w-3.5" /> הודעת חתימה ללידים חמים
             </div>
             <p className="text-sm leading-relaxed bg-muted/40 rounded-lg p-3 italic">

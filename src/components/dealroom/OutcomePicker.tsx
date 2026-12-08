@@ -27,7 +27,7 @@ export const OUTCOME_OPTIONS: Array<{
   icon: typeof Tag;
   className: string;
 }> = [
-  { value: 'Qualified',         labelHe: 'מתעניין מוסמך',  icon: UserCheck, className: 'bg-blue-500/10 text-blue-600 border-blue-500/30' },
+  { value: 'Qualified',         labelHe: 'מתעניין מוסמך',  icon: UserCheck, className: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30' },
   { value: 'Meeting Scheduled', labelHe: 'פגישה נקבעה',     icon: Calendar,  className: 'bg-amber-500/10 text-amber-600 border-amber-500/30' },
   { value: 'Closed Won',        labelHe: 'עסקה נסגרה',      icon: Trophy,    className: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30' },
   { value: 'Closed Lost',       labelHe: 'עסקה אבדה',       icon: XCircle,   className: 'bg-rose-500/10 text-rose-600 border-rose-500/30' },

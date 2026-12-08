@@ -112,7 +112,7 @@ export const NewWhatsAppChatDialog = ({ open, onOpenChange, onStarted, currentUs
             <Label>מספר WhatsApp</Label>
             <Input
               dir="ltr"
-              className="bg-blue-50 border-blue-200 text-right"
+              className="bg-emerald-50 border-emerald-200 text-right"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
@@ -120,7 +120,7 @@ export const NewWhatsAppChatDialog = ({ open, onOpenChange, onStarted, currentUs
           <div className="space-y-1.5">
             <Label>שם</Label>
             <Input
-              className="bg-blue-50 border-blue-200"
+              className="bg-emerald-50 border-emerald-200"
               placeholder="שם המתעניין"
               value={name}
               onChange={(e) => setName(e.target.value)}

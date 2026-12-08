@@ -48,12 +48,12 @@ const RECURRENCE_BUBBLE: Record<string, string> = {
 };
 
 const CHANNEL_COLORS: Record<string, string> = {
-  facebook:  'bg-blue-100 text-blue-800 ring-blue-200',
+  facebook:  'bg-emerald-100 text-emerald-800 ring-emerald-200',
   instagram: 'bg-pink-100 text-pink-800 ring-pink-200',
   x:         'bg-slate-200 text-slate-900 ring-slate-300',
   twitter:   'bg-slate-200 text-slate-900 ring-slate-300',
   tiktok:    'bg-fuchsia-100 text-fuchsia-800 ring-fuchsia-200',
-  linkedin:  'bg-sky-100 text-sky-800 ring-sky-200',
+  linkedin:  'bg-emerald-100 text-emerald-800 ring-emerald-200',
   youtube:   'bg-red-100 text-red-800 ring-red-200',
   email:     'bg-emerald-100 text-emerald-800 ring-emerald-200',
 };

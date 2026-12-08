@@ -181,7 +181,7 @@ function LegacyPendingListingsCard() {
                           </Badge>
                         ) : null}
                         {l.source === 'yad2' ? (
-                          <Badge className="text-[10px] bg-sky-500/15 text-sky-700 border border-sky-500/40 hover:bg-sky-500/20">מציאת שוק</Badge>
+                          <Badge className="text-[10px] bg-emerald-500/15 text-emerald-700 border border-emerald-500/40 hover:bg-emerald-500/20">מציאת שוק</Badge>
                         ) : l.source && l.source !== 'manual' ? (
                           <Badge variant="outline" className="text-[10px] uppercase">{l.source}</Badge>
                         ) : null}

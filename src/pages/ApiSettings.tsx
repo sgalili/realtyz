@@ -897,7 +897,7 @@ const ApiSettings = () => {
             description="בוט קולי שמתקשר ללידים חמים"
             learnMore="AI Touchpoint מפעיל בוט קולי שמתקשר באופן יזום ללידים חמים, מנהל שיחה קצרה, מסווג עניין ומעדכן את ה-CRM."
             icon={Phone}
-            iconColor="text-blue-500"
+            iconColor="text-emerald-500"
             serviceKey="ai_voice"
           />
           <FeatureRow
@@ -1231,7 +1231,7 @@ const ApiSettings = () => {
       <ServiceCard
         title="Gemini AI"
         icon={Brain}
-        iconColor="text-indigo-500"
+        iconColor="text-emerald-500"
         config={existingGemini}
         onDelete={existingGemini ? () => deleteConfig.mutate(existingGemini.id) : undefined}
         onTest={handleTestGemini}
@@ -1261,7 +1261,7 @@ const ApiSettings = () => {
       <ServiceCard
         title="Meta Marketing API"
         icon={Megaphone}
-        iconColor="text-blue-600"
+        iconColor="text-emerald-600"
         config={existingMeta}
         badgeLabel="Facebook / Instagram Ads"
         onDelete={existingMeta ? () => deleteConfig.mutate(existingMeta.id) : undefined}
@@ -1547,7 +1547,7 @@ const ApiSettings = () => {
       <ServiceCard
         title="Mapbox (מפה)"
         icon={Map}
-        iconColor="text-blue-500"
+        iconColor="text-emerald-500"
         config={existingMapbox}
         onDelete={existingMapbox ? () => deleteConfig.mutate(existingMapbox.id) : undefined}
         onTest={() => {
