@@ -252,6 +252,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const firstPhase = useRef(true);
   useEffect(() => { if (firstPhase.current) { firstPhase.current = false; return; } setPhaseStart(Date.now()); }, [resultKind, result?.value]);
   const waiting = resultKind === 'code' || resultKind === 'linked' || resultKind === 'provisioning';
+  const [pollRound, setPollRound] = useState(0);
+  const [checking, setChecking] = useState(false);
 
   // Poll the real instance; short calls every 5 seconds, tolerating a few slow answers before asking to retry.
   useEffect(() => {
@@ -261,8 +263,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
       if (stopped || polling) return;
       polling = true;
       try {
-        const r = await withTimeout(poll({ data: { workspace, phone } }), 20000);
-        failures = 0;
+        if (failures > 0) setChecking(true);
+        const r = await withTimeout(poll({ data: { workspace, phone } }), 45000);
+        failures = 0; setChecking(false);
         if (r.connected && !stopped) {
           window.clearInterval(pollTimer);
           toast.success('הוואטסאפ האישי חובר');
@@ -283,9 +286,17 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         }
       } catch (e) {
         failures += 1;
-        const slow = !(e instanceof Error) || /timeout|fetch|network|abort/i.test(e.message);
+        const slow = !(e instanceof Error) || /timeout|fetch|network|abort|השהיה|לא הגיב/i.test(e.message);
+        if (!stopped && slow) {
+          setChecking(true);
+          // A slow Green API never resets the flow: after three slow checks, pause and offer a one-click recheck.
+          if (failures >= 3 && resultKind !== 'code') {
+            window.clearInterval(pollTimer); setChecking(false);
+            setError({ text: 'שרת Green API חווה כרגע השהיה בתגובה. ההתקדמות שלך נשמרה, אפשר לבדוק שוב', retry: () => { setError(null); setPollRound(n => n + 1); } });
+          }
+        }
         // While a linking code is on screen, background check failures never replace it; the code stays until it expires.
-        if (!stopped && resultKind !== 'code' && (!slow || failures >= 2)) {
+        else if (!stopped && resultKind !== 'code') {
           window.clearInterval(pollTimer);
           setResult({ kind: 'unavailable', value: '' });
           setFailCount(n => n + 1);
@@ -294,7 +305,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
       } finally { polling = false; }
     }, personalWaPollDelay(resultKind ?? 'provisioning'));
     return () => { stopped = true; window.clearInterval(pollTimer); };
-  }, [waiting, resultKind, workspace, phone, poll, queryClient]);
+  }, [waiting, resultKind, workspace, phone, poll, queryClient, pollRound]);
 
   // The linking code expires 150 seconds after it was issued, counted from the saved issue time.
   useEffect(() => {
@@ -402,6 +413,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
               <WhatsAppLinkSlider />
             </>}
             {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות</p>}
+            {checking && !error && <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />בודק מצב מופע...</p>}
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}

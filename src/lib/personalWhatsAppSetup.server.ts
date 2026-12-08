@@ -9,12 +9,12 @@ export type PersonalWaStage = 'trial_offer' | 'unpaid' | 'payment_pending' | 'li
 const GREEN = 'https://api.green-api.com';
 const intl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
 
-async function green(path: string, init?: { method?: string; body?: unknown }) {
+async function green(path: string, init?: { method?: string; body?: unknown; timeoutMs?: number }) {
   const response = await fetch(`${GREEN}/${path}`, {
     method: init?.method ?? (init?.body ? 'POST' : 'GET'),
     headers: { 'Content-Type': 'application/json' },
     ...(init?.body ? { body: JSON.stringify(init.body) } : {}),
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(init?.timeoutMs ?? 12000),
     redirect: 'manual',
   });
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
@@ -31,7 +31,7 @@ async function green(path: string, init?: { method?: string; body?: unknown }) {
 /** Short Hebrew text with the real provider reason, for errors shown to the user. Never includes tokens. */
 export function greenErrorText(error: unknown, action: string) {
   if (!(error instanceof Error)) return `${action} נכשל`;
-  if (error.name === 'TimeoutError' || /timeout|aborted/i.test(error.message)) return `${action} נכשל: Green API לא הגיב בזמן`;
+  if (error.name === 'TimeoutError' || /timeout|aborted/i.test(error.message)) return `${action}: שרת Green API חווה כרגע השהיה בתגובה. אפשר לבדוק שוב בעוד רגע`;
   const code = /^green_http_(\d+)$/.exec(error.message)?.[1];
   if (!code) return /[\u0590-\u05FF]/.test(error.message) ? error.message : `${action} נכשל`;
   const known: Record<string, string> = { '400': 'הבקשה נדחתה', '401': 'המופע לא מורשה', '403': 'אין הרשאה למופע', '404': 'המופע לא נמצא', '429': 'יותר מדי בקשות, נסו שוב בעוד דקה', '466': 'חריגה ממכסת המופע', '500': 'תקלה בשרת Green API', '502': 'שרת Green API לא זמין', '503': 'שרת Green API לא זמין' };
@@ -46,6 +46,18 @@ async function releasePairingSession(instance: string, token: string): Promise<'
   if (missing) return 'missing';
   await green(`waInstance${instance}/reboot/${token}`).catch(error => { if (instanceMissing(error)) missing = true; });
   return missing ? 'missing' : 'released';
+}
+
+const isGreenTimeout = (e: unknown) => e instanceof Error && (e.name === 'TimeoutError' || /timeout|aborted/i.test(e.message));
+
+/** State checks wait up to 18 seconds and retry once after a short pause when Green API is slow. */
+async function greenStateWithRetry(path: string) {
+  try { return await green(path, { timeoutMs: 18000 }); }
+  catch (error) {
+    if (!isGreenTimeout(error)) throw error;
+    await new Promise(r => setTimeout(r, 1500));
+    return green(path, { timeoutMs: 18000 });
+  }
 }
 
 /** Green API answered 404: the saved instance no longer exists at the provider. */
@@ -359,7 +371,7 @@ export async function checkPersonalWaLink(admin: Client, userId: string, workspa
   if (duplicateError || count || !(await personalWaAccess(admin, userId, data.green_api_instance_id))) throw new Error('החיבור אינו ייחודי לחשבון שלך');
   const base = `waInstance${data.green_api_instance_id}`;
   let state: Record<string, unknown>;
-  try { state = await green(`${base}/getStateInstance/${data.green_api_token}`); }
+  try { state = await greenStateWithRetry(`${base}/getStateInstance/${data.green_api_token}`); }
   catch (error) {
     if (instanceMissing(error)) { await forgetMissingInstance(admin, userId, workspace, data.green_api_instance_id); return { connected: false, state: 'missing' }; }
     throw new Error(greenErrorText(error, 'בדיקת מצב המופע'));

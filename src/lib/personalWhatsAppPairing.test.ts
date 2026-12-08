@@ -96,6 +96,6 @@ d2('greenErrorText', () => {
     e2(greenErrorText(err, 'קבלת קוד הקישור')).toBe('קבלת קוד הקישור נכשל: חריגה ממכסת המופע (קוד 466). quota exceeded');
   });
   i2('names a provider timeout', () => {
-    e2(greenErrorText(Object.assign(new Error('x'), { name: 'TimeoutError' }), 'קבלת קוד הקישור')).toBe('קבלת קוד הקישור נכשל: Green API לא הגיב בזמן');
+    e2(greenErrorText(Object.assign(new Error('x'), { name: 'TimeoutError' }), 'קבלת קוד הקישור')).toBe('קבלת קוד הקישור: שרת Green API חווה כרגע השהיה בתגובה. אפשר לבדוק שוב בעוד רגע');
   });
 });
