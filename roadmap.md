@@ -1,3 +1,8 @@
+## Personal WhatsApp reply permissions December 9
+- [x] Compact permissions dialog with saved connected-account days, Israel hours, identity and response mode; distribution sending remains unchanged.
+- [x] Enforce restrictions on approved personal conversations without expanding conversation consent; automatic settings never upgrade manual or semi automatic consent. New unsolicited personal conversations remain outside this permission scope.
+- [x] Signed-in temporary-account mobile/desktop checks saved real settings and read them back after refresh; account connection was simulated without a token or phone and no message was sent. Live incoming replies remain unverified.
+
 ## Minimal monitoring redesign December 8
 - [x] Replaced both tab layouts with a shared three-step form, keyword tags, scoped cached group selection and four treatment preferences. Preferences stay device-local; per-finding activation/consent and server behavior remain unchanged, as disclosed only in the approval dialog.
 - [x] Compact global stop only for active rules, confirmed resume and no empty findings. Twenty-two focused tests passed. Signed-in 411px/1280px checks verified both forms, tags, action selection, cancellation, empty-state stop hidden and no overflow/errors; 16 live Facebook groups rendered. Personal WhatsApp returned no groups in this account/workspace. No rules saved, scans started or messages sent in live checks.

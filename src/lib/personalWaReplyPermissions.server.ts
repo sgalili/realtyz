@@ -1,0 +1,23 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/integrations/supabase/types';
+import { personalWaReplySchema, personalWaReplyWindow } from './personalWaReplyPolicy';
+type Client = SupabaseClient<Database>;
+
+export async function requirePersonalReplyAccount(client: Client, user: string, workspace: string, instance: string) {
+  if (user !== workspace) throw new Error('רק בעל חשבון הוואטסאפ יכול לעדכן את הרשאות המענה');
+  const result = await client.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status').eq('workspace_owner_id', workspace).single();
+  if (result.error || result.data.green_api_instance_id !== instance || result.data.qr_status !== 'connected') throw new Error('חשבון הוואטסאפ השתנה או אינו מחובר');
+}
+
+export async function readPersonalReplyPermissions(client: Client, workspace: string, instance: string) {
+  const result = await client.from('personal_wa_reply_permissions').select('days,start_time,end_time,identity,mode').eq('workspace_owner_id', workspace).eq('instance_id', instance).maybeSingle();
+  if (result.error) throw new Error('טעינת הרשאות המענה נכשלה');
+  if (!result.data) return null;
+  return personalWaReplySchema.parse({ days: result.data.days, start: result.data.start_time.slice(0, 5), end: result.data.end_time.slice(0, 5), identity: result.data.identity, mode: result.data.mode });
+}
+
+export async function requirePersonalReplyWindow(client: Client, workspace: string, instance: string) {
+  const settings = await readPersonalReplyPermissions(client, workspace, instance);
+  if (settings && !personalWaReplyWindow(settings)) throw new Error('המענה האישי אינו פעיל ביום או בשעה הנוכחיים');
+  return settings;
+}

@@ -9932,6 +9932,40 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_wa_reply_permissions: {
+        Row: {
+          days: number[]
+          end_time: string
+          identity: string
+          instance_id: string
+          mode: string
+          start_time: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          days?: number[]
+          end_time?: string
+          identity?: string
+          instance_id: string
+          mode?: string
+          start_time?: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          days?: number[]
+          end_time?: string
+          identity?: string
+          instance_id?: string
+          mode?: string
+          start_time?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_wa_usage_acceptances: {
         Row: {
           accepted_at: string

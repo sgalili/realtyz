@@ -31,6 +31,7 @@ import { WaTemplatePicker, type WaTemplateSelection } from '@/components/whatsap
 import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { BrandLogo } from '@/components/social/BrandLogo';
+import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
 
 export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void }) {
   const [channel, setChannel] = useState('personal');
@@ -181,6 +182,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       <TabsContent value="official">{direct}</TabsContent>
       <TabsContent value="personal" className="pt-4">
     {channel === 'personal' && <>
+      {connected && instanceId && user && <PersonalWaReplyPermissions key={`${user.id}:${workspace}:${instanceId}`} workspace={workspace} instance={instanceId} user={user.id} />}
       <PersonalWhatsAppSubscriptionCard hideCapabilities={!!source} showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-5">
 {!ivrMode && recipientsUi}
       {source && (kind === 'group' || kind === 'status') && <div className="space-y-2 rounded-md border border-border p-3">

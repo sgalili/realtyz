@@ -73,6 +73,6 @@ export const actOnWaGroupFinding = createServerFn({ method: 'POST' }).middleware
   }
   if (!maySendFinding(finding.mode as 'manual', data.confirmed, false) || !data.text) throw new Error('נדרש אישור מפורש ותוכן הודעה');
   const { sendInitialMonitorReply } = await import('./waMonitorConversation.server');
-  await sendInitialMonitorReply(supabaseAdmin, finding, data.text, context.userId);
+  await sendInitialMonitorReply(supabaseAdmin, finding, data.text, context.userId, true);
   return { ok: true };
 });

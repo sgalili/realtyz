@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { defaultPersonalWaReplySettings as defaults, personalWaReplyWindow, personalWaReplySchema, personalWaEffectiveReplyMode } from './personalWaReplyPolicy';
+
+describe('personal reply permissions', () => {
+  it('allows only selected days using Israel time', () => {
+    const settings = { ...defaults, days: [0] };
+    expect(personalWaReplyWindow(settings, new Date('2026-12-06T08:00:00Z'))).toBe(true);
+    expect(personalWaReplyWindow(settings, new Date('2026-12-07T08:00:00Z'))).toBe(false);
+  });
+  it('allows the start and excludes the end of activity hours', () => {
+    expect(personalWaReplyWindow(defaults, new Date('2026-12-06T07:00:00Z'))).toBe(true);
+    expect(personalWaReplyWindow(defaults, new Date('2026-12-06T18:00:00Z'))).toBe(false);
+  });
+  it('uses Israel daylight saving time', () => {
+    expect(personalWaReplyWindow(defaults, new Date('2026-07-05T06:00:00Z'))).toBe(true);
+    expect(personalWaReplyWindow(defaults, new Date('2026-07-05T05:59:00Z'))).toBe(false);
+  });
+  it('requires at least one day and valid increasing hours', () => {
+    expect(personalWaReplySchema.safeParse({ ...defaults, days: [] }).success).toBe(false);
+    expect(personalWaReplySchema.safeParse({ ...defaults, start: '20:00', end: '09:00' }).success).toBe(false);
+  });
+  it('notification mode never replies', () => expect(personalWaEffectiveReplyMode(defaults, 'autopilot')).toBe('manual'));
+  it('semi automatic mode never upgrades to automatic replies', () => expect(personalWaEffectiveReplyMode({ ...defaults, mode: 'copilot' }, 'autopilot')).toBe('copilot'));
+  it('automatic settings never upgrade an unapproved conversation', () => expect(personalWaEffectiveReplyMode({ ...defaults, mode: 'autopilot' }, 'manual')).toBe('manual'));
+});

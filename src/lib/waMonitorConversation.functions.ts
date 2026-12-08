@@ -34,6 +34,6 @@ export const actOnWaMonitorConversation = createServerFn({ method: 'POST' }).mid
   const turn = await admin.from('wa_monitor_conversation_turns').select('*').eq('id', data.turn).eq('conversation_id', data.id).eq('workspace_owner_id', data.workspace).single();
   if (turn.error || !turn.data) throw new Error('ההודעה אינה זמינה');
   const { sendConversationTurn } = await import('./waMonitorConversation.server');
-  await sendConversationTurn(admin, own.data, turn.data, data.text);
+  await sendConversationTurn(admin, own.data, turn.data, data.text, true);
   return { ok: true };
 });
