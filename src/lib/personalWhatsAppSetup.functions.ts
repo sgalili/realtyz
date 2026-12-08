@@ -76,7 +76,7 @@ export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middlewar
   const normalized = `972${data.phone.slice(1)}`;
   const instance = process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '';
   const token = process.env['GREEN_SCANNER_API_TOKEN'] ?? '';
-  if (!instance || !token) return { fullName, phone: normalized, avatarUrl: null, photoStatus: 'unavailable' as const };
+  if (!instance || !token) return { fullName, phone: normalized, avatarUrl: profile?.avatar_url ?? null, photoStatus: 'unavailable' as const };
   const call = async (method: 'getAvatar' | 'getContactInfo') => {
     const response = await fetch(`https://api.green-api.com/waInstance${encodeURIComponent(instance)}/${method}/${encodeURIComponent(token)}`, {
       method: 'POST',
@@ -87,6 +87,14 @@ export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middlewar
     if (!response.ok) return null;
     return await response.json().catch(() => null) as Record<string, unknown> | null;
   };
+  try {
+    const { loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
+    const { personalGreenRequest } = await import('./personalWhatsAppProvider.server');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const own = await loadPersonalConnection(supabaseAdmin, data.workspace).then(connection => personalGreenRequest(connection, 'getAvatar', { chatId: `${normalized}@c.us` })).catch(() => null) as Record<string, unknown> | null;
+    const ownUrl = String(own?.['urlAvatar'] ?? '').trim();
+    if (/^https:\/\//i.test(ownUrl)) return { fullName, phone: normalized, avatarUrl: ownUrl, photoStatus: 'available' as const };
+  } catch { /* fall back below */ }
   try {
     const avatar = await call('getAvatar');
     let url = avatar?.['available'] === false ? '' : String(avatar?.['urlAvatar'] ?? '').trim();

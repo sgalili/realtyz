@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DictationMic } from '@/components/ui/dictation-mic';
 import { AudioLines, Building2, Sparkles, Image as ImageIcon, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
 import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
 import { waCallPreparationReady } from '@/lib/waCallPreparation';
@@ -356,10 +357,11 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
       <div className="relative">
         <Textarea ref={messageRef} dir="rtl" rows={5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתוב כאן את ההודעה שלך" aria-label="תוכן ההודעה" className="pb-12 wa-message-content" maxLength={account === 'personal' ? 4000 : 1000} />
+        <DictationMic className="absolute left-1 top-1" onText={text => { const body = activeBody ? `${activeBody.replace(/\s+$/, '')} ${text}` : text; onActiveBodyChange?.(body); onBodyChange?.(body); }} />
         <div className="absolute bottom-2 right-2 flex items-center gap-1">
-          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => { activeFilesRef.current?.removeAttribute('accept'); activeFilesRef.current?.click(); }}><Paperclip className="h-5 w-5" /></Button>
+{account !== 'personal' && <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => { activeFilesRef.current?.removeAttribute('accept'); activeFilesRef.current?.click(); }}><Paperclip className="h-5 w-5" /></Button>}
           <Select value="" onValueChange={tag => { const start = messageRef.current?.selectionStart ?? activeBody.length; const end = messageRef.current?.selectionEnd ?? start; const body = activeBody.slice(0, start) + tag + activeBody.slice(end); onActiveBodyChange?.(body); onBodyChange?.(body); }}><SelectTrigger className="wa-tags-trigger h-8 w-8 border-0 bg-transparent p-0 shadow-none [&>svg:last-child]:hidden" aria-label="תגיות חכמות"><Tags className="h-5 w-5" /></SelectTrigger><SelectContent dir="rtl">{personalizationTagsFor('broker').map(tag => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}</SelectContent></Select>
-          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף הודעה קולית" title="צירוף הודעה קולית" aria-pressed={voiceOpen} onClick={() => { if (contentMode === 'property') { activeFilesRef.current?.setAttribute('accept', 'audio/*'); activeFilesRef.current?.click(); } else setVoiceOpen(open => !open); }}><Mic className="h-5 w-5" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף הודעה מוקלטת או קובץ אודיו" title="צירוף הודעה מוקלטת או קובץ אודיו" aria-pressed={voiceOpen} onClick={() => { if (contentMode === 'property') { activeFilesRef.current?.setAttribute('accept', 'audio/*'); activeFilesRef.current?.click(); } else setVoiceOpen(open => !open); }}><AudioLines className="h-5 w-5" /></Button>
         </div>
       </div>
       {(draftComposer || activeFiles.length > 0) && <div className="flex flex-wrap items-center gap-2">

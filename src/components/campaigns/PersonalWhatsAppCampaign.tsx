@@ -3,7 +3,7 @@ import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, ImagePlus, X, Radar, Repeat } from 'lucide-react';
+import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, ImagePlus, X, Radar, Repeat, RefreshCw } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { WaGroupKeywordMonitor } from '@/components/social/WaGroupKeywordMonitor';
 import { Button } from '@/components/ui/button';
@@ -74,8 +74,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   const personalSetup = usePersonalWhatsAppSetup();
   const connected = personalSetup.data?.stage === 'connected';
   const instanceId = personalSetup.data?.instanceId;
-  const groups = useQuery({ queryKey: personalWaRecipientKey('groups', workspace, user?.id, instanceId), queryFn: () => readGroups({ data: { workspace } }), enabled: channel === 'personal' && kind === 'group' && connected && !!instanceId, retry: 1, retryDelay: 3000, staleTime: 60000 });
-  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: () => readContacts({ data: { workspace } }), enabled: channel === 'personal' && kind === 'contact' && source === 'whatsapp' && connected && !!instanceId, retry: false, staleTime: 60000 });
+  const groups = useQuery({ queryKey: personalWaRecipientKey('groups', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readGroups({ data: { workspace } }); writeRecipientCache('groups', workspace, instanceId, rows); return rows; }, initialData: () => readRecipientCache('groups', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && kind === 'group' && connected && !!instanceId, retry: 1, retryDelay: 3000, staleTime: 300000 });
+  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace } }); writeRecipientCache('contacts', workspace, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && kind === 'contact' && source === 'whatsapp' && connected && !!instanceId, retry: false, staleTime: 300000 });
   useEffect(() => { setSelected([]); setBatch(null); }, [instanceId]);
   const contactIds = (contactSource === 'excel' ? [] : (waContacts.data ?? [])).map(row => row.id.split('@')[0] ?? '').filter(Boolean).slice(0, 2000);
   const contactInfo = useQuery({ queryKey: ['personal-wa-contact-info', workspace, user?.id, contactIds.length, contactIds[0]], enabled: recipientsOpen && kind === 'contact' && contactIds.length > 0, staleTime: 60000, queryFn: () => loadPersonalContactInfo(workspace, contactIds) });
@@ -181,7 +181,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       <TabsContent value="official">{direct}</TabsContent>
       <TabsContent value="personal" className="pt-4">
     {channel === 'personal' && <>
-      <PersonalWhatsAppSubscriptionCard showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-5">
+      <PersonalWhatsAppSubscriptionCard hideCapabilities={!!source} showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-5">
 <div className="flex justify-start"><Button type="button" variant="outline" className="gap-2" onClick={() => setMonitorOpen(true)}><Radar className="h-5 w-5" />ניטור קבוצות ושיחות</Button></div>
 {!ivrMode && recipientsUi}
       {source && (kind === 'group' || kind === 'status') && <div className="space-y-2 rounded-md border border-border p-3">
@@ -195,12 +195,12 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       <Dialog open={recipientsOpen} onOpenChange={setRecipientsOpen}><DialogContent dir="rtl" className="max-w-lg"><DialogHeader><DialogTitle>{kind === 'group' ? 'קבוצות WhatsApp' : 'אנשי קשר'}</DialogTitle><DialogDescription className="sr-only">בחירת נמענים</DialogDescription></DialogHeader>
         {source === 'system' ? <WaAudiencePanel key={workspace} onApply={targets => { setSystemContacts(targets); setSelected(targets.map(target => target.id)); setBatch(null); setRecipientsOpen(false); }} /> : <>
         <Input value={filter} onChange={event => setFilter(event.target.value)} placeholder="חיפוש לפי שם או מספר" />
-        {((kind === 'group' ? groups : waContacts).isLoading && source !== 'excel' && source !== 'paste') && <p role="status">טוען את הרשימה…</p>}
+        {((kind === 'group' ? groups : waContacts).isLoading && !(kind === 'group' ? groups : waContacts).data?.length && source !== 'excel' && source !== 'paste') && <p role="status">טוען את הרשימה…</p>}
         {((kind === 'group' ? groups : waContacts).isError && source !== 'excel' && source !== 'paste') && <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive"><span className="min-w-0 flex-1">לא ניתן לטעון את הרשימה כרגע. ייתכן שהחשבון עדיין מסתנכרן.</span><Button type="button" variant="outline" size="sm" onClick={() => void (kind === 'group' ? groups : waContacts).refetch()}>נסו שוב</Button></div>}
         {kind === 'group' && groups.isSuccess && !groups.isFetching && groups.data.length === 0 && <div role="status" className="flex flex-wrap items-center gap-2 text-muted-foreground"><span className="min-w-0 flex-1">עדיין לא נמצאו קבוצות. הסנכרון של החשבון עשוי להימשך כמה דקות.</span><Button type="button" variant="outline" size="sm" onClick={() => void groups.refetch()}>נסו שוב</Button></div>}
         <label className="flex items-center gap-3"><Checkbox checked={selected.length > 0 && selected.length === (kind === 'group' ? groups.data ?? [] : contactList).length} onCheckedChange={checked => { setSelected(checked === true ? (kind === 'group' ? groups.data ?? [] : contactList).map(row => row.id) : []); setBatch(null); }} />בחירת הכול</label>
         <div className="max-h-[45dvh] overflow-y-auto">{(kind === 'group' ? groups.data ?? [] : contactList).filter(row => !filter.trim() || row.name.includes(filter.trim()) || row.id.includes(filter.trim())).map(row => <label key={row.id} className="flex min-w-0 items-center gap-3 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { setSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} /> : <PersonalGroupRow name={row.name} detail={groupDetails.data?.get(row.id)} />}</label>)}</div>
-        <DialogFooter><Button onClick={() => setRecipientsOpen(false)}>אישור · {selected.length}</Button></DialogFooter>
+        <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between"><Button disabled={!selected.length} onClick={() => setRecipientsOpen(false)} className="bg-emerald-600 font-bold text-white hover:bg-emerald-700 disabled:bg-emerald-600/35 disabled:text-white disabled:opacity-100">אישור · {selected.length}</Button><Button type="button" variant="ghost" size="sm" className="gap-1" disabled={(kind === 'group' ? groups : waContacts).isFetching} onClick={() => void (kind === 'group' ? groups : waContacts).refetch()}><RefreshCw className="h-4 w-4" />רענון</Button></DialogFooter>
         </>}
       </DialogContent></Dialog>
       {!template && !activeConversation && message && <div aria-label="תוכן הטיוטה" className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content">{message}</div>}
@@ -271,4 +271,15 @@ function PersonalGroupRow({ name, detail }: { name: string; detail?: { photo: st
     <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
     {typeof detail?.members === 'number' && <span className="inline-flex shrink-0 items-center gap-1 text-sm tabular-nums text-muted-foreground" aria-label={`${detail.members} חברים`}><Users className="h-4 w-4" />{detail.members}</span>}
   </span>;
+}
+
+type RecipientRow = { id: string; name: string };
+function recipientCacheKey(kind: string, workspace: string, instance?: string | null) { return `toraff:personal-wa-${kind}:${workspace}:${instance ?? ''}`; }
+function readRecipientCache(kind: string, workspace: string, instance?: string | null): RecipientRow[] | undefined {
+  if (typeof window === 'undefined' || !instance) return undefined;
+  try { const rows: unknown = JSON.parse(window.localStorage.getItem(recipientCacheKey(kind, workspace, instance)) ?? 'null'); return Array.isArray(rows) && rows.length ? rows.filter((row): row is RecipientRow => !!row && typeof row.id === 'string' && typeof row.name === 'string') : undefined; } catch { return undefined; }
+}
+function writeRecipientCache(kind: string, workspace: string, instance: string | null | undefined, rows: RecipientRow[]) {
+  if (typeof window === 'undefined' || !instance || !rows.length) return;
+  try { window.localStorage.setItem(recipientCacheKey(kind, workspace, instance), JSON.stringify(rows.map(row => ({ id: row.id, name: row.name })))); } catch { /* storage full */ }
 }
