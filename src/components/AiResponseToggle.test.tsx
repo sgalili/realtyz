@@ -24,6 +24,10 @@ vi.mock('@/hooks/usePlatformSettings', () => ({
   usePlatformSettings: () => ({ settings: mocks.settings, update: mocks.update, isUpdating: false }),
 }));
 vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => 'workspace' }));
+vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: [
+  { action_key: 'ai_call_minute', price_agorot: 80, unit_he: 'דקה', label_he: 'שיחה' },
+  { action_key: 'ivr_minute', price_agorot: 20, unit_he: 'דקה', label_he: 'הקלטה' },
+], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/components/RitaAvatar', () => ({
   RitaAvatar: ({ className }: { className?: string }) => <span data-testid="rita-avatar" className={className} />,
 }));
@@ -54,5 +58,15 @@ describe('Rita automation settings', () => {
     expect(mocks.update).toHaveBeenCalledWith({ enable_voice_calls: false });
     fireEvent.click(screen.getByRole('radio', { name: 'חצי אוטומט' }));
     expect(mocks.update).toHaveBeenCalledWith({ rita_mode: 'semi', enable_ai_autopilot: false });
+  });
+
+  it('opens and closes voice help without enabling calls or changing settings', async () => {
+    render(<AiResponseToggle module="chats" />);
+    fireEvent.click(screen.getByRole('button', { name: 'הגדרות ריטה' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'הסבר על מענה קולי אוטומטי' }));
+    await screen.findByRole('dialog', { name: 'איך עובד המענה הקולי של ריטה?' });
+    fireEvent.click(screen.getByRole('button', { name: 'הבנתי, חזרה להגדרות' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'שיחות אוטומטיות עם ריטה' })).toBeVisible());
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 });

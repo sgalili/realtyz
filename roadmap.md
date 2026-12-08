@@ -1,3 +1,7 @@
+## Rita screening and voice explanation December 8
+- [x] Make the screening return action success green and add voice help with current configured pricing, channel limitations and consent boundaries without changing automation.
+- [x] Five focused tests passed; signed-in mobile 411px and desktop 1280px checks verified both green return actions, voice help with live configured 3.2/0.8 credits per minute, return to settings, no horizontal overflow and no browser errors. No calls initiated or settings changed.
+
 ## Shared textarea dictation December 8
 - [x] Embed one bare top-left microphone in editable large text fields using the existing Hebrew recorder, preserving text and existing change handlers.
 - [x] Remove duplicate personal WhatsApp dictation and prevent premature duration rejection or silence trimming of captured speech.

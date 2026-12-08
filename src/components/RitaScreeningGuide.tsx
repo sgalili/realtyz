@@ -1,6 +1,8 @@
 import { CircleHelp, ListChecks, MessagesSquare, PencilLine, Phone, Save, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useCampaignPricing } from '@/hooks/useCampaignPricing';
+import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
 
 const modules = [
   {
@@ -82,9 +84,50 @@ export function RitaScreeningGuide({ open, onOpenChange }: { open: boolean; onOp
         </div>
 
         <div className="shrink-0 border-t border-border bg-background p-4 sm:px-10">
-          <Button type="button" className="h-12 w-full text-base sm:mx-auto sm:flex sm:max-w-sm" onClick={() => onOpenChange(false)}>הבנתי, חזרה להגדרות</Button>
+          <Button type="button" className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90 sm:mx-auto sm:flex sm:max-w-sm" onClick={() => onOpenChange(false)}>הבנתי, חזרה להגדרות</Button>
         </div>
       </DialogContent>
     </Dialog>
   );
+}
+
+export function RitaVoiceGuide({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { data: prices = [], isPending, isError, refetch } = useCampaignPricing(open);
+  const callPrice = campaignServicePrice('ai-call', prices);
+  const recordingPrice = campaignServicePrice('ivr', prices);
+
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent dir="rtl" className="flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col overflow-hidden p-0">
+      <DialogHeader className="shrink-0 border-b border-border px-5 pb-4 pt-12 text-right">
+        <DialogTitle className="flex items-center gap-2 text-xl"><CircleHelp className="h-6 w-6 shrink-0 text-primary" />איך עובד המענה הקולי של ריטה?</DialogTitle>
+        <DialogDescription className="text-base leading-7">שיחה בקול עם ריטה, שמקשיבה ומשיבה לפי תוכן השיחה והמידע שהוגדר עבורה.</DialogDescription>
+      </DialogHeader>
+      <div className="min-h-0 space-y-5 overflow-y-auto px-5 py-5 text-base leading-7">
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">איך ריטה עונה בפועל?</h2>
+          <p>ריטה מציגה את עצמה כעוזרת דיגיטלית, מקשיבה לפונה ומשיבה בקול בעברית. היא יכולה לברר את הצורך ולשאול את שאלות הסינון שהוגדרו, בהתאם למידע ולהרשאות של השיחה. זו שיחה עם תשובות מותאמות, ולא הודעה מוקלטת שמושמעת לכולם.</p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">איפה ומתי זה זמין?</h2>
+          <p>שיחות טלפון עם ריטה זמינות דרך פעולות החיוג וקמפיין שיחת ריטה, לאחר אישור ובהתאם לחיבור שירות השיחות ולזכאות החשבון. מענה לשיחות נכנסות דורש מספר שמחובר ומוגדר למענה של ריטה.</p>
+          <p>הפעלת המתג לבדה אינה מפנה שיחות מהטלפון האישי כשאין מענה. הודעות בוואטסאפ, בפייסבוק ובצ׳אט הן ערוצים נפרדים ואינן הופכות לשיחות טלפון או לשיחות קוליות בתוך האפליקציות האלה.</p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">אישור ושליטה</h2>
+          <p>חיוג, הקלטת שיחה ושליחת מידע דורשים את ההסכמה המתאימה. אישור לשיחה חל עד לסיומה, בגבולות שאושרו, ואינו מאשר שיחות נוספות. במצב חצי אוטומט ריטה מכינה טיוטות להודעות בלבד ולא שולחת אותן בלי אישור. מצב זה אינו אישור לחיוג.</p>
+        </section>
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">מה העלות?</h2>
+          {isPending ? <p role="status">טוענים את המחירון העדכני…</p> : isError || !callPrice || !recordingPrice ? <div className="space-y-2"><p role="status">לא ניתן להציג כרגע את המחיר העדכני. בדקו את המחיר לפני אישור השיחה.</p><Button type="button" variant="outline" onClick={() => void refetch()}>טעינת המחיר מחדש</Button></div> : <>
+            <p><strong>שיחה עם ריטה:</strong> {formatCampaignCredits(callPrice.credits)} לדקה לפי המחירון העדכני. משך השימוש בפועל משמש לחישוב העלות. המחיר והאומדן מוצגים לפני אישור החיוג.</p>
+            <p><strong>הודעה טלפונית מוקלטת:</strong> {formatCampaignCredits(recordingPrice.credits)} לדקה. זהו שירות נפרד שמשמיע הקלטה ואינו מנהל שיחה.</p>
+          </>}
+          <p>עלות הודעות בוואטסאפ ועלות החיבור האישי נפרדות מעלות שיחות הטלפון. ניסיון או מנוי לוואטסאפ אישי אינם כוללים שיחות עם ריטה ללא חיוב.</p>
+        </section>
+      </div>
+      <div className="shrink-0 border-t border-border bg-background p-4">
+        <Button type="button" className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => onOpenChange(false)}>הבנתי, חזרה להגדרות</Button>
+      </div>
+    </DialogContent>
+  </Dialog>;
 }
