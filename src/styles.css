@@ -2663,3 +2663,16 @@ table .text-\[11px\] { font-size: 13px; }
 table .text-xs { font-size: calc(0.75rem + 2px); }
 table .text-sm { font-size: calc(0.875rem + 2px); }
 table .text-base { font-size: calc(1rem + 2px); }
+
+/* Active send buttons are always green app-wide (any button carrying a send icon). */
+button:has(svg[class*="lucide-send"]):not(:disabled):is([class*="bg-primary"], [class*="bg-slate"], [class*="bg-blue"], [class*="bg-foreground"], [class*="bg-muted"], [class*="bg-secondary"], [class*="bg-navy"], [class*="bg-gray"]) {
+  background-color: var(--color-emerald-600);
+  color: #fff;
+  border-color: var(--color-emerald-600);
+}
+button:has(svg[class*="lucide-send"]):not(:disabled):is([class*="bg-primary"], [class*="bg-slate"], [class*="bg-blue"], [class*="bg-foreground"], [class*="bg-muted"], [class*="bg-secondary"], [class*="bg-navy"], [class*="bg-gray"]):hover {
+  background-color: var(--color-emerald-700);
+}
+button:has(svg[class*="lucide-send"]):not(:disabled):not([class*="bg-"]) svg[class*="lucide-send"] {
+  color: var(--color-emerald-600);
+}

@@ -52,11 +52,21 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   // Linked in this session: keep the link step mounted so step 4 (finish) shows instead of jumping to the summary.
   const [linkedHere, setLinkedHere] = useState(false);
   const disconnect = useServerFn(disconnectPersonalWa);
+  // A verified, linked number never falls back to step 1 on a background read: only three non-connected reads in a row or an explicit disconnect leave the connected view.
+  const stickyRef = useRef<{ connected: boolean; misses: number; seen: number }>({ connected: false, misses: 0, seen: 0 });
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   if (!setup.isEnabled) return <p role="status" className="text-sm text-muted-foreground">החשבון עדיין נטען. אפשר לרענן את הדף בעוד רגע.</p>;
   if (setup.isPending && !setup.data) return <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   if (setup.isError && !setup.data) return <p role="alert" className="text-sm text-destructive">{setup.error instanceof Error ? setup.error.message : 'לא ניתן לבדוק את מצב החיבור כרגע.'}</p>;
-  const { stage, trial, paid } = setup.data;
+  const { trial, paid } = setup.data;
+  const sticky = stickyRef.current;
+  if (sticky.seen !== setup.dataUpdatedAt) {
+    sticky.seen = setup.dataUpdatedAt;
+    if (setup.data.stage === 'connected') { sticky.connected = true; sticky.misses = 0; }
+    else if (sticky.connected && (setup.data.stage === 'link' || setup.data.stage === 'trial_offer')) { sticky.misses += 1; if (sticky.misses >= 3) sticky.connected = false; }
+    else sticky.connected = false;
+  }
+  const stage = sticky.connected ? 'connected' as const : setup.data.stage;
   const seconds = personalWaTrialSecondsLeft(trial?.activatedAt, now);
   const countdown = [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
   const refresh = () => { void setup.refetch(); };
@@ -67,6 +77,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
     setDisconnectBusy(true);
     try {
       await disconnect({ data: { workspace } });
+      stickyRef.current = { connected: false, misses: 0, seen: 0 };
       await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace) });
       setDisconnectOpen(false);
       toast.success('הוואטסאפ האישי נותק והמופע נמחק');
@@ -75,17 +86,18 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   }
   return <div className="space-y-3">
     {showIdentity && !showLink && !startTrial && <PersonalWhatsAppIdentityCard phone={setup.data.phone ?? trial?.phone} />}
-    {trial?.activatedAt && trial.active && stage === 'connected' && <div role="status" className="space-y-1 rounded-md border border-social-whatsapp/25 bg-social-whatsapp/5 px-3 py-2 text-sm">
-      <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">הזמן שנותר לניסיון</p><p dir="ltr" className="text-lg font-bold tabular-nums">{countdown}</p></div>
-      <p className="text-xs text-muted-foreground">{trial.used}/{PERSONAL_WA_TRIAL_MESSAGES} הודעות ניסיון</p>
+    {trial?.activatedAt && trial.active && stage === 'connected' && <div role="status" className="space-y-2 rounded-md border border-social-whatsapp/25 bg-social-whatsapp/5 px-3 py-2 text-sm">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-2">
+        <p className="min-w-0 text-sm font-semibold">הזמן שנותר לניסיון</p>
+        <p dir="ltr" className="shrink-0 text-center text-lg font-bold tabular-nums">{countdown}</p>
+        <p className="min-w-0 text-center text-xs text-muted-foreground">{Math.max(0, PERSONAL_WA_TRIAL_MESSAGES - trial.used)} מתוך {PERSONAL_WA_TRIAL_MESSAGES} הודעות</p>
+        <Button type="button" variant="ghost" size="icon" aria-label="ניתוק הוואטסאפ האישי" className="h-9 w-9 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-5 w-5" /></Button>
+      </div>
       {showPersonalWaSubscriptionOffer(paid, trial.active, stage === 'connected') && <Button variant="outline" className="personal-wa-source-button min-h-9 w-full text-sm text-foreground" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />המשך למנוי · 59 ש"ח לחודש</Button>}
     </div>}
-    {showLink ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="flex flex-wrap items-center justify-between gap-2"><div role="status" className="flex items-center gap-2 text-sm">
-      <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
-      <span>הוואטסאפ האישי מחובר{setup.data.phone ? <> · <span dir="ltr">{`0${setup.data.phone.slice(3, 5)}-${setup.data.phone.slice(5)}`}</span></> : null}</span>
-    </div><Button type="button" variant="ghost" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-4 w-4" />ניתוק ומחיקת המופע</Button>{setup.data.phone && <div className="w-full"><SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /></div>}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
+    {showLink ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="space-y-3">{!(trial?.activatedAt && trial.active) && <div className="flex justify-end"><Button type="button" variant="ghost" size="icon" aria-label="ניתוק הוואטסאפ האישי" className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-5 w-5" /></Button></div>}<PersonalWaConnectedActions />{setup.data.phone && <SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} />}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
     <Dialog open={subscribe && !paid} onOpenChange={setSubscribe}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>מנוי וואטסאפ אישי</DialogTitle></DialogHeader>{payment}</DialogContent></Dialog>
-    <AlertDialog open={disconnectOpen} onOpenChange={open => { if (!disconnectBusy) setDisconnectOpen(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>ניתוק הוואטסאפ האישי</AlertDialogTitle><AlertDialogDescription>החיבור האישי יימחק לצמיתות, משימות שטרם נשלחו יבוטלו והחיבור יוסר. לא תישלח שום הודעה. ניסיון שכבר נוצל לא יתחדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={disconnectBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={disconnectBusy} onClick={event => { event.preventDefault(); void confirmDisconnect(); }}>{disconnectBusy ? 'מנתק…' : 'ניתוק ומחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={disconnectOpen} onOpenChange={open => { if (!disconnectBusy) setDisconnectOpen(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>ניתוק הוואטסאפ האישי</AlertDialogTitle><AlertDialogDescription>הניתוק ימחק לצמיתות את כל ההיסטוריה, אנשי הקשר וההתקשרות עם הוואטסאפ האישי, ומשימות שטרם נשלחו יבוטלו. לא תישלח שום הודעה. אם תחזרו בעתיד, יהיה צורך לחדש את ההתקשרות ולחבר את המספר מחדש. ניסיון שכבר נוצל לא יתחדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={disconnectBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={disconnectBusy} onClick={event => { event.preventDefault(); void confirmDisconnect(); }}>{disconnectBusy ? 'מנתק…' : 'ניתוק ומחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 
@@ -507,4 +519,13 @@ function TrialValueCard() {
       </div>
     </section>
   );
+}
+
+/** Shown while the personal number is linked: what it can do right now. */
+function PersonalWaConnectedActions() {
+  const items = ['יצירה ופרסום מודעות בקבוצות', 'מענה אוטומטי והצפת הודעות לפי מילות מפתח', 'פרסום אוטומטי בסטטוסים', 'ניהול קמפיינים באוטומט מלא או בחצי אוטומט'];
+  return <div className="rounded-xl border border-social-whatsapp/25 bg-background p-3">
+    <p className="mb-2 text-base font-semibold text-foreground">מה אפשר לעשות עכשיו</p>
+    <ul className="space-y-1.5">{items.map(item => <li key={item} className="flex items-start gap-2 text-sm text-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-social-whatsapp" />{item}</li>)}</ul>
+  </div>;
 }
