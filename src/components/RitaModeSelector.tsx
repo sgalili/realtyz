@@ -8,7 +8,7 @@ export function RitaModeSelector({ value, onChange, disabled, className, size = 
       const active = value === mode;
       return <button key={mode} type="button" role="radio" aria-checked={active} disabled={disabled} title={RITA_MODE_HINT[mode]} onClick={() => { if (!active) onChange(mode); }}
         className={cn('rounded-md px-2.5 font-medium transition-colors disabled:opacity-50', size === 'sm' ? 'h-7 text-xs' : 'h-8 text-sm',
-          active ? mode === 'autopilot' ? 'bg-success text-success-foreground' : mode === 'semi' ? 'bg-primary text-primary-foreground' : 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+          mode === 'off' ? cn('bg-black text-white hover:text-slate-200', !active && 'text-slate-300 opacity-70') : active ? mode === 'autopilot' ? 'bg-success text-success-foreground' : 'bg-orange-500 text-white' : 'text-muted-foreground hover:text-foreground')}>
         {RITA_MODE_LABEL[mode]}
       </button>;
     })}

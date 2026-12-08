@@ -254,6 +254,13 @@ function ProfessionalCommandCenter() {
     for (const t of tasks) base[sectionOf(t)] += 1;
     return base;
   }, [tasks, leadsCount, demosCount, toursCount]);
+  // The sidebar's Tasks number is the sum of every visible tab on this page.
+  useEffect(() => {
+    if (!ownerId) return;
+    const total = visibleTabs.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
+    try { window.localStorage.setItem(`toraff:tasks-total:${ownerId}`, String(total)); } catch { /* ignore */ }
+    window.dispatchEvent(new CustomEvent('tasks-total:update', { detail: { ownerId, total } }));
+  }, [counts, visibleTabs, ownerId]);
 
   /** Opens the quick-action drawer on the right form for the active tab. */
   const addNew = (section: SectionTab) => {

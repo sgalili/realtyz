@@ -482,7 +482,7 @@ export function PageHero() {
             </Button>
           )}
           {location.pathname.startsWith('/clients/') && <LeadsHeroSearchButton />}
-          {location.pathname.startsWith("/lead-crm") && <AiResponseToggle module="leads" />}
+          {(location.pathname.startsWith("/lead-crm") || (/^\/clients\/(buyers|sellers|renters|landlords)\/?$/.test(location.pathname) && !searchParams.get("lead") && !clientCardOpen)) && <AiResponseToggle module="leads" />}
           {isPostsPage && <AiResponseToggle module="campaigns" />}
           {location.pathname.startsWith("/inbox") && !clientChatMode && <AiResponseToggle module="chats" />}
           {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}

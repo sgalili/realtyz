@@ -55,6 +55,7 @@ import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { friendlyUserDisplayName } from '@/lib/friendlyUserDisplayName';
 import { WorkspaceSwitcher } from '@/components/workspace/WorkspaceSwitcher';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
+import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { AppModeSwitcher } from '@/components/header/AppModeSwitcher';
 import { useAppMode } from '@/hooks/useAppMode';
 import { AffiliateFlowchartIcon } from '@/components/icons/AffiliateFlowchartIcon';
@@ -225,6 +226,14 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
   const { roles, isSuperAdmin, isAffiliateOnly, isPropertyOwnerOnly, isPropertySeekerOnly, isDeveloper, loading: roleLoading, error: roleError } = useUserRole();
   const { settings } = useWhiteLabel();
   const { data: counts } = useSidebarCounts();
+  const sidebarWs = useActiveWorkspaceOwnerId();
+  const [tasksTotal, setTasksTotal] = useState<number | null>(null);
+  useEffect(() => {
+    try { const v = window.localStorage.getItem(`toraff:tasks-total:${sidebarWs}`); setTasksTotal(v === null ? null : Number(v)); } catch { setTasksTotal(null); }
+    const on = (e: Event) => { const d = (e as CustomEvent<{ ownerId: string; total: number }>).detail; if (d?.ownerId === sidebarWs) setTasksTotal(d.total); };
+    window.addEventListener('tasks-total:update', on);
+    return () => window.removeEventListener('tasks-total:update', on);
+  }, [sidebarWs]);
   const { isPartnerMode } = useAppMode();
   const brokersOnly = useBrokersOnly();
   const demo = usePublicWorkspace();
@@ -303,7 +312,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
   const countFor = (url: string): number | undefined => {
     if (!counts || audience !== 'professional') return undefined;
     switch (url) {
-      case '/command-center': return counts.tasks;
+      case '/command-center': return tasksTotal ?? counts.tasks;
       case '/clients/sellers': return counts.sellers;
       case '/clients/buyers': return counts.buyers;
       case '/clients/landlords': return counts.landlords;
@@ -481,7 +490,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                         )}
                         {!collapsed && !item.badge && (() => {
                           const c = countFor(item.url);
-                          if (c === undefined || (c === 0 && item.url !== '/developer-dashboard')) return null;
+                          if (c === undefined) return null;
                           return (
                             <span className="ms-auto text-xs font-semibold leading-none text-muted-foreground" aria-label={`${c} פריטים`}>
                               ({formatCount(c)})

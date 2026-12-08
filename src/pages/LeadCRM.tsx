@@ -9,6 +9,10 @@ import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedPropertie
 import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
 import { OwnerPropertiesPanel } from '@/components/leads/OwnerPropertiesPanel';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
+import { RitaModeSelector } from '@/components/RitaModeSelector';
+import { ritaAvatarRings } from '@/components/AiResponseToggle';
+import { leadModePatch, resolveRitaMode, workspaceRitaMode, RITA_MODE_LABEL, type RitaMode } from '@/lib/ritaMode';
+import { usePlatformSettings } from '@/hooks/usePlatformSettings';
 import { resolveBuyerLeadKind } from '@/lib/buyerLeadKind';
 import { ClientMatchButton } from '@/components/leads/ClientMatchButton';
 import { SearchCheck } from 'lucide-react';
@@ -755,29 +759,20 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     return () => clearTimeout(searchTimerRef.current);
   }, [search]);
 
-  // Kick off a full WhatsApp profile-picture sweep for the active workspace.
+  // Silent WhatsApp profile-photo sweep for contacts without a photo; no reports, toasts or buttons.
   const handleSyncProfilePictures = async () => {
-    toast.info('מסנכרנת תמונות פרופיל…');
-    // Spins the hero icon and locks the button until the sweep finishes.
-    window.dispatchEvent(new Event('leads:busy:on'));
     try {
-      const { data, error } = await supabase.functions.invoke('fetch-wa-avatars', {
-        body: { limit: 2000, owner_id: activeWorkspaceId, force: true },
-      });
-      if (error) throw error;
-      if ((data as any)?.supported === false || (data as any)?.error) throw new Error((data as any)?.reason || 'סנכרון התמונות לא הופעל');
-      const failed = Number((data as any)?.failed ?? 0);
-      const skipped = Number((data as any)?.skipped ?? 0);
-      toast.success(`סנכרון תמונות הפרופיל הושלם: ${Number((data as any)?.updated ?? 0)} נשמרו`, {
-        description: failed + skipped > 0 ? `${failed} לא נטענו ו־${skipped} מספרים לא תקינים. דוח האבחון המלא זמין במסך הצ׳אטים.` : undefined,
-      });
-      queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['incoming-leads-count'] });
-    } catch (err: any) {
-      toast.error('סנכרון תמונות הפרופיל נכשל: ' + (err?.message || 'שגיאה לא ידועה'));
-    } finally {
-      window.dispatchEvent(new Event('leads:busy:off'));
-    }
+      const { error } = await supabase.functions.invoke('fetch-wa-avatars', { body: { limit: 2000, owner_id: activeWorkspaceId } });
+      if (!error) { queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); }
+    } catch { /* silent by design */ }
   };
+  const silentAvatarSweepRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (isDemoMode || !activeWorkspaceId || silentAvatarSweepRef.current === activeWorkspaceId) return;
+    silentAvatarSweepRef.current = activeWorkspaceId;
+    void handleSyncProfilePictures();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeWorkspaceId, isDemoMode]);
 
   useEffect(() => {
     const toggle = () => setSearchOpen((open) => !open);
@@ -1239,6 +1234,28 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     setSelectedIds(next);
   };
 
+  const [bulkRitaBusy, setBulkRitaBusy] = useState(false);
+  const { settings: ritaWsSettings } = usePlatformSettings();
+  // Explicit per-card autopilot for every selected card; it overrides the workspace mode for those cards only.
+  const handleBulkRitaAutopilot = async () => {
+    const ids = [...selectedIds];
+    if (!ids.length || !window.confirm(`להפעיל את ריטה בטייס אוטומטי עבור ${ids.length} כרטיסים? ריטה תענה ותשלח בעצמה בשיחות שלהם.`)) return;
+    setBulkRitaBusy(true);
+    try {
+      for (let i = 0; i < ids.length; i += 200) {
+        const { error } = await supabase.from('leads').update(leadModePatch('autopilot') as any).in('id', ids.slice(i, i + 200));
+        if (error) throw error;
+      }
+      toast.success(`ריטה הופעלה בטייס אוטומטי עבור ${ids.length} כרטיסים`);
+      queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
+    } catch { toast.error('ההפעלה נכשלה'); } finally { setBulkRitaBusy(false); }
+  };
+  const setCardRitaMode = async (id: string, mode: RitaMode) => {
+    const { error } = await supabase.from('leads').update(leadModePatch(mode) as any).eq('id', id);
+    if (error) { toast.error('שמירת מצב ריטה נכשלה'); return; }
+    queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['lead-single'] });
+    toast.success(`מצב ריטה ללקוח זה: ${RITA_MODE_LABEL[mode]}`);
+  };
   const handleExportExcel = async (mode: 'selected' | 'filtered') => {
     const source = mode === 'selected'
       ? leads?.filter(v => selectedIds.has(v.id))
@@ -1894,7 +1911,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       {!embeddedLeadId && !selectedVoterId && (lockedKind === 'seller' || lockedKind === 'landlord') && <OwnerPropertiesPanel deal={lockedKind === 'seller' ? 'sale' : 'rent'} onOpenOwner={openLeadCard} onOpenTimeline={openLeadTimeline} />}
       {/* Data Table */}
-      {!embeddedLeadId && !managedLeadOpen && <Card className="border-border/50 shadow-xs">
+      {!embeddedLeadId && !managedLeadOpen && <Card className="rounded-none border-0 bg-transparent shadow-none">
         {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
             {/* Category filters stay here; search opens from the blue hero. */}
@@ -1928,6 +1945,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 <span className="px-1 text-sm tabular-nums">{selectedIds.size} נבחרו</span>
                 <PersonalWhatsAppGate source="לידים" compact />
                 {recruitmentMode && <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" onClick={handleBrokerFirstOutreach} disabled={sendingFirstOutreach || selectedIds.size === 0} aria-label="הודעת פתיחה למתווכים" title="הודעת פתיחה למתווכים"><Send className="h-4 w-4" /></Button>}
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" disabled={selectedIds.size === 0 || bulkRitaBusy} onClick={() => void handleBulkRitaAutopilot()} aria-label="הפעלת ריטה בטייס אוטומטי לנבחרים" title="הפעלת ריטה בטייס אוטומטי לנבחרים"><RitaAvatar className="h-5 w-5 rounded-md" style={{ boxShadow: ritaAvatarRings('autopilot', false) }} /></Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" disabled={selectedIds.size === 0} onClick={() => handleExportExcel('selected')} aria-label="ייצוא נבחרים" title="ייצוא נבחרים"><ExcelIcon className="h-4 w-4" /></Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent text-destructive hover:bg-transparent hover:text-destructive" disabled={selectedIds.size === 0} aria-label="מחק נבחרים" title="מחק נבחרים" onClick={openBatchDeleteDialog}><Trash2 className="h-4 w-4" /></Button>
               </div>
@@ -2009,7 +2027,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         <CardContent className="p-0">
           <div
             ref={tableContainerRef}
-            className="scrollbar-none max-h-[calc(100dvh-15rem)] min-h-[240px] overflow-auto overscroll-contain touch-pan-x touch-pan-y [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-background"
+            className="scrollbar-none h-[calc(100dvh-11rem)] min-h-[240px] overflow-auto overscroll-contain touch-pan-x touch-pan-y [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-background"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && hasNextPage && !isFetchingNextPage) {
@@ -2514,6 +2532,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 <div className="mt-3 space-y-6">
 
                   {/* Contact details (phone, email, city, address, age, gender, socials) — top of the card */}
+                  <div dir="rtl" className="mt-3 flex flex-wrap items-center gap-2 px-1 text-sm"><span className="font-medium">מצב ריטה ללקוח זה</span><RitaModeSelector size="sm" label="מצב ריטה ללקוח זה" value={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onChange={mode => void setCardRitaMode(selectedVoter.id, mode)} /><span className="text-xs text-muted-foreground">גובר על ההגדרה הכללית עבור לקוח זה בלבד</span></div>
                   <LeadEnrichmentPanel lead={selectedVoter} hideEnrichmentButton {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />
                   <CallHistoryList key={selectedVoter.id} leadId={selectedVoter.id} latest={parseRitaCallSummary(selectedVoter.preferences?.rita_last_call)} />
 

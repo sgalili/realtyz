@@ -1,5 +1,5 @@
 import { RitaModeSelector } from '@/components/RitaModeSelector';
-import { RITA_MODE_HINT, workspaceRitaMode, workspaceModePatch } from '@/lib/ritaMode';
+import { RITA_MODE_HINT, workspaceRitaMode, workspaceModePatch, type RitaMode } from '@/lib/ritaMode';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleHelp, Loader2, MessagesSquare, Phone, Plus, Trash2 } from 'lucide-react';
@@ -122,6 +122,15 @@ function RitaModuleQuestions({ module, settings, update }: {
 }
 
 /** Rita's avatar is the only trigger; all automation settings live in its modal. */
+/** Exactly 3px gaps: mode ring (green autopilot / orange semi) and an outer red ring when calls are answered too. */
+export function ritaAvatarRings(mode: RitaMode, calls: boolean): string {
+  const bg = 'hsl(var(--background))';
+  if (mode === 'off') return calls ? `0 0 0 3px ${bg}, 0 0 0 5px hsl(var(--destructive))` : '0 0 0 2px hsl(var(--muted-foreground) / 0.6)';
+  const color = mode === 'autopilot' ? 'hsl(var(--success))' : '#f97316';
+  const inner = `0 0 0 3px ${bg}, 0 0 0 5px ${color}`;
+  return calls ? `${inner}, 0 0 0 8px ${bg}, 0 0 0 10px hsl(var(--destructive))` : inner;
+}
+
 export function AiResponseToggle({ module = 'chats', className, avatarClassName }: { module?: RitaAutomationModule; className?: string; avatarClassName?: string }) {
   const { settings, update, isUpdating } = usePlatformSettings();
   const [open, setOpen] = useState(false);
@@ -130,7 +139,8 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
   const [selectedModule, setSelectedModule] = useState<RitaAutomationModule>(module);
   const active = settings.enable_ai_autopilot === true;
   const callsActive = settings.enable_voice_calls === true;
-  const bothActive = active && callsActive;
+  void active;
+  const ritaMode = workspaceRitaMode(settings);
 
   useEffect(() => setSelectedModule(module), [module]);
   const changeSetting = async (patch: Partial<PlatformSettings>) => {
@@ -150,20 +160,9 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
       className={cn('h-11 w-11 rounded-md text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40', className)}
       onClick={() => setOpen(true)}
     >
-      {bothActive ? (
-        <span data-rita-avatar-state="handling-and-calls" className={cn('inline-flex h-[30px] w-[30px] rounded-md bg-destructive p-[2px]', avatarClassName)}>
-          <span className="inline-flex h-full w-full rounded-[5px] bg-background p-[2px]">
-            <RitaAvatar className="h-full w-full rounded-[3px] ring-2 ring-success" />
-          </span>
-        </span>
-      ) : (
-        <span data-rita-avatar-state={active ? 'handling' : callsActive ? 'calls' : 'inactive'} className="inline-flex">
-          <RitaAvatar
-            className={cn('h-[30px] w-[30px] rounded-md ring-2', active ? 'ring-success' : callsActive ? 'bg-background ring-destructive' : 'bg-background ring-muted-foreground/60', avatarClassName)}
-            imageClassName={cn(!active && 'grayscale')}
-          />
-        </span>
-      )}
+      <span data-rita-avatar-state={ritaMode === 'off' ? (callsActive ? 'calls' : 'inactive') : callsActive ? `${ritaMode}-and-calls` : ritaMode} className="inline-flex p-[10px] -m-[10px]">
+        <RitaAvatar className={cn('h-[30px] w-[30px] rounded-md', avatarClassName)} style={{ boxShadow: ritaAvatarRings(ritaMode, callsActive) }} imageClassName={cn(ritaMode === 'off' && 'grayscale')} />
+      </span>
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent dir="rtl" className="flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden p-0">

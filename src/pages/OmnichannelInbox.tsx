@@ -860,7 +860,6 @@ const OmnichannelInbox = () => {
     if (!id || id.startsWith('phone:') || autopilotBusy) return;
     setAutopilotBusy(id);
     try {
-      if (mode === 'autopilot' && !aiAutopilot) await _updatePlatformSettings({ enable_ai_autopilot: true });
       const patch = leadModePatch(mode);
       const { data, error } = await supabase.from('leads').update(patch as any).eq('id', id).select('id,rita_mode').single();
       if (error || (data as any)?.rita_mode !== mode) throw error ?? new Error('העדכון לא נשמר');
@@ -918,7 +917,7 @@ const OmnichannelInbox = () => {
   // read-only Green API photo lookup; no WhatsApp message is sent. Unlike the
   // old silent session flag, every outcome remains visible in the report.
   const avatarLeadIds = voters
-    .filter((voter: any) => voter?.id && !String(voter.id).startsWith('phone:') && voter.phone_number)
+    .filter((voter: any) => voter?.id && !String(voter.id).startsWith('phone:') && voter.phone_number && !voter.profile_picture_url)
     .map((voter: any) => String(voter.id));
   const avatarListKey = `${workspaceScope ?? ''}:${avatarLeadIds.join(',')}:${avatarRetry}`;
   useEffect(() => {
@@ -931,7 +930,7 @@ const OmnichannelInbox = () => {
     const visibleLeads = voters.filter((voter: any) => avatarLeadIds.includes(String(voter.id)));
     setAvatarSyncing(true);
     supabase.functions.invoke('fetch-wa-avatars', {
-      body: { lead_ids: avatarLeadIds.slice(0, 200), owner_id: workspaceScope, force: true },
+      body: { lead_ids: avatarLeadIds.slice(0, 200), owner_id: workspaceScope },
     }).then(({ data, error }) => {
       const response = (data ?? {}) as any;
       if (error || response.success === false || response.error) {
@@ -1370,15 +1369,6 @@ const OmnichannelInbox = () => {
             </div>
           </motion.div>}</AnimatePresence>
 
-          {(avatarSyncing || avatarReport.length > 0) && <div className={`shrink-0 border-b px-3 py-2 text-xs ${avatarIssues.length ? 'bg-warning/10 text-warning' : 'bg-muted/40 text-muted-foreground'}`} role={avatarIssues.length ? 'alert' : 'status'}>
-            <div className="flex items-center gap-2">
-              {avatarSyncing ? <Clock className="h-4 w-4 shrink-0" /> : avatarIssues.length ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <BrandIcon name="whatsapp" className="h-4 w-4 shrink-0" />}
-              <span className="min-w-0 flex-1">{avatarSyncing ? 'מושך תמונות פרופיל מ־WhatsApp…' : `${avatarUpdatedCount} תמונות נשמרו · ${avatarIssues.length} לא נטענו`}</span>
-              {!avatarSyncing && <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setAvatarReportOpen(true)}>דוח אבחון</Button>}
-              <Button type="button" variant="ghost" size="icon" className="h-7 w-7" disabled={avatarSyncing} aria-label="רענון תמונות פרופיל" title="ניסיון נוסף" onClick={() => setAvatarRetry(value => value + 1)}><RefreshCw className="h-3.5 w-3.5" /></Button>
-            </div>
-          </div>}
-
           <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
             {searchedPhone && !phoneAlreadyKnown && (
               <button
@@ -1753,37 +1743,6 @@ const OmnichannelInbox = () => {
         </div>
 
       </div>
-      <Dialog open={avatarReportOpen} onOpenChange={setAvatarReportOpen}>
-        <DialogContent dir="rtl" className="max-w-lg text-right">
-          <DialogHeader>
-            <DialogTitle>אבחון תמונות פרופיל מ־WhatsApp</DialogTitle>
-            <DialogDescription>
-              {avatarReport.length} אנשי קשר נבדקו. כל תמונה שנמצאה נשמרה בכרטיס איש הקשר; הסיבה המדויקת מוצגת גם כשלא נמצאה תמונה.
-            </DialogDescription>
-          </DialogHeader>
-          <ScrollArea className="max-h-[55dvh] pe-1">
-            <div className="space-y-2">
-              {avatarReport.map(result => <article key={result.lead_id} className="rounded-lg border border-border p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground">{result.full_name || 'ללא שם'}</p>
-                    <p className="text-sm text-muted-foreground" dir="ltr">{formatPhoneDisplay(result.normalized_phone || result.phone || '') || 'ללא מספר'}</p>
-                  </div>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${result.status === 'updated' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>
-                    {result.status === 'updated' ? 'נשמרה' : result.status === 'no_photo' ? 'ללא תמונה' : result.status === 'invalid_phone' ? 'מספר לא תקין' : 'לא נטענה'}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-foreground">{result.reason}</p>
-                <time className="mt-1 block text-xs text-muted-foreground" dir="ltr">{format(new Date(result.checked_at), 'dd/MM/yyyy HH:mm:ss')}</time>
-              </article>)}
-            </div>
-          </ScrollArea>
-          <DialogFooter className="flex-row items-center justify-between gap-3 sm:justify-between">
-            <Button type="button" variant="outline" onClick={() => setAvatarReportOpen(false)}>סגירה</Button>
-            <Button type="button" disabled={avatarSyncing} onClick={() => { setAvatarRetry(value => value + 1); setAvatarReportOpen(false); }}>בדיקה מחדש</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <AlertDialog open={!!deleteTargetId} onOpenChange={(open) => { if (!open) setDeleteTargetId(null); }}>
         <AlertDialogContent className="text-right" dir="rtl">

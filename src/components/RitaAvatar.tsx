@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import ritaAvatar from '@/assets/rita-avatar.jpg';
 import { cn } from '@/lib/utils';
@@ -10,9 +11,10 @@ type RitaAvatarProps = {
   className?: string;
   imageClassName?: string;
   alt?: string;
+  style?: React.CSSProperties;
 };
 
-export function RitaAvatar({ className, imageClassName, alt = 'ריטה' }: RitaAvatarProps) {
+export function RitaAvatar({ className, imageClassName, alt = 'ריטה', style }: RitaAvatarProps) {
   const [profileImageFailed, setProfileImageFailed] = useState(false);
   const { data: profileImage } = useQuery({
     queryKey: ['rita-profile-avatar'],
@@ -25,7 +27,7 @@ export function RitaAvatar({ className, imageClassName, alt = 'ריטה' }: Rita
   const imageSrc = profileImage && !profileImageFailed ? profileImage : ritaAvatar;
 
   return (
-    <span className={cn('inline-flex shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border', className)}>
+    <span style={style} className={cn('inline-flex shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border', className)}>
       <img
         src={imageSrc}
         alt={alt}

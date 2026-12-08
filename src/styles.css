@@ -2636,3 +2636,11 @@ svg.lucide-megaphone {
   overscroll-behavior: auto;
   touch-action: pan-x pan-y pinch-zoom;
 }
+
+/* App-wide table text: every size used inside tables is 2px larger (unlayered so it beats utilities). */
+table :is(th, td) { font-size: calc(0.875rem + 2px); }
+table .text-\[10px\] { font-size: 12px; }
+table .text-\[11px\] { font-size: 13px; }
+table .text-xs { font-size: calc(0.75rem + 2px); }
+table .text-sm { font-size: calc(0.875rem + 2px); }
+table .text-base { font-size: calc(1rem + 2px); }
