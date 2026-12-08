@@ -307,7 +307,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
   const done = result?.kind === 'linked' && result.value === 'done';
   const step = done ? 4 : result && result.kind !== 'verify' && result.kind !== 'unavailable' && result.kind !== 'duplicate' ? 3 : verified ? 3 : otpSent ? 2 : 1;
   const steps = ['טלפון', 'אימות', 'קישור', 'סיום'];
-  const greenBtn = 'min-h-12 w-full gap-2 bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90';
+  const greenBtn = 'mx-auto flex min-h-12 w-full max-w-sm gap-2 bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90';
 
   return (
     <div className="space-y-4 text-base">
@@ -322,23 +322,24 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
           </li>; })}
         </ol>
         {waitStart && <p role="status" className="flex items-center justify-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />רגע, עובדים על זה… {secs(waitStart)} שניות</p>}
-        {error && !busy && <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+        {/* One relevant action per state: while an error shows, its retry replaces the step's own button. */}
+        {error && !busy && <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
           <p className="text-base text-destructive">{error.text}</p>
-          <Button type="button" variant="outline" size="sm" className="gap-1" onClick={error.retry}><RefreshCw className="h-4 w-4" />נסו שוב</Button>
+          <Button type="button" className={greenBtn} onClick={error.retry}><RefreshCw className="h-5 w-5" />נסו שוב</Button>
         </div>}
         {result?.kind === 'duplicate' ? (
-          <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+          <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center">
             <p className="font-semibold text-foreground">המספר הזה כבר מחובר במקום אחר</p>
             <p className="text-muted-foreground">כדי לחבר אותו כאן, נתקו אותו קודם בחשבון שבו הוא מחובר.</p>
-            <Button type="button" variant="outline" size="sm" onClick={changeNumber}>חיבור מספר אחר</Button>
+            <Button type="button" variant="outline" className="mx-auto flex" onClick={changeNumber}>חיבור מספר אחר</Button>
           </div>
         ) : done ? (
           <p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>
         ) : verified && (!result || result.kind === 'unavailable') ? (
           <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
             {provisioningReady ? <>
-              <p role="status" className="font-semibold text-foreground">המספר אומת. עכשיו מקבלים קוד קישור</p>
-              <Button type="button" className={greenBtn} disabled={busy || !validPhone} onClick={() => void start()}><KeyRound className="h-5 w-5" />קבלת קוד קישור</Button>
+              <p role="status" className="text-center font-semibold text-foreground">המספר אומת. עכשיו מקבלים קוד קישור</p>
+              {!error && <Button type="button" className={greenBtn} disabled={busy || !validPhone} onClick={() => void start()}><KeyRound className="h-5 w-5" />קבלת קוד קישור</Button>}
             </> : <>
               <p role="status" className="font-semibold text-foreground">הבקשה התקבלה</p>
               <p className="text-muted-foreground">החיבור ייפתח בקרוב. לא נשלחה הודעה.</p>
@@ -346,16 +347,16 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
             </>}
           </div>
         ) : result?.kind === 'expired' ? (
-          <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p><Button className={greenBtn} disabled={busy} onClick={() => void start()}><RefreshCw className="h-5 w-5" />רענן קוד</Button></div>
+          <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p>{!error && <Button className={greenBtn} disabled={busy} onClick={() => void start()}><RefreshCw className="h-5 w-5" />רענן קוד</Button>}</div>
         ) : !result || result.kind === 'verify' ? (
           !otpSent ? <div className="space-y-3">
-            <Label htmlFor="pwa-phone" className="text-base">מספר הוואטסאפ האישי שלך</Label>
+            <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
             <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={phone} onChange={e => setPhone(digits(e.target.value))} />
-            <Button className={greenBtn} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>
+            {!error && <Button className={greenBtn} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
           </div> : <div className="space-y-4">
             <p className="text-center text-base">שלחנו לך קוד ב{otpChannel} למספר <span dir="ltr" className="font-semibold">{phone}</span>. אנא הזן אותו כאן: <button type="button" className="font-semibold text-primary underline" onClick={changeNumber}>החלף</button></p>
             <OtpBoxes value={otp} onChange={setOtp} disabled={busy} />
-            <Button className={greenBtn} disabled={busy || otp.length !== 4} onClick={() => void verifyOtp()}><KeyRound className="h-5 w-5" />אימות והמשך</Button>
+            {!error && <Button className={greenBtn} disabled={busy || otp.length !== 4} onClick={() => void verifyOtp()}><KeyRound className="h-5 w-5" />אימות והמשך</Button>}
             <p className="text-center text-sm text-muted-foreground">{secs(sentAt) < 60 ? `לא הגיע? שליחה חוזרת בעוד ${60 - secs(sentAt)} שניות` : <button type="button" className="underline" disabled={busy} onClick={() => void sendOtp()}>לא הגיע? שלחו קוד חדש</button>}</p>
           </div>
         ) : (
@@ -365,7 +366,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, initialPhone, onConnected
               <p dir="ltr" className="rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-4xl font-bold tracking-widest">{result.value || '...'}</p>
               <p className="text-sm text-muted-foreground">{secs(phaseStart) < CODE_TTL_S ? `בתוקף עוד ${CODE_TTL_S - secs(phaseStart)} שניות` : 'אם הקוד לא עבד, לחצו על רענן קוד'}</p>
               <LinkedDevicesHelp />
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void start()}><RefreshCw className="h-4 w-4" />רענן קוד</Button>
+              {!error && <Button type="button" variant="outline" className="mx-auto flex min-h-11 gap-2" disabled={busy} onClick={() => void start()}><RefreshCw className="h-4 w-4" />רענן קוד</Button>}
             </>}
             {result.kind === 'provisioning' && !waitStart && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />מכינים את החיבור… {secs(phaseStart)} שניות (עד 5 דקות)</p>}
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}

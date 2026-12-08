@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AudioLines, Building2, FilePenLine, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
+import { AudioLines, Building2, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
 import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
 import { waCallPreparationReady } from '@/lib/waCallPreparation';
 import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
@@ -267,7 +267,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem>
         <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />שיחת טלפון עם ריטה</span></SelectItem>
         <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
-        <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><FilePenLine className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
+        <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><NotebookPen className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
         <SelectItem value="sent"><span className="inline-flex items-center gap-2"><Send className={iconClass} />הודעות שנשלחו{withCount(sent.length)}</span></SelectItem>
       </SelectContent>
     </Select>
