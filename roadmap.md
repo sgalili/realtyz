@@ -1,3 +1,9 @@
+## Task types, compact Google Calendar and WhatsApp scan controls December 10
+- [x] Replace the task bell and visible heading with a concise task-type menu and remove the bell from saving.
+- [x] Reuse the complete Google Calendar connection flow, show connection on demand and collapse the connected Gmail address.
+- [x] Add detailed current Rita mode explanations, working reply identity selection, larger scan text, shorter introduction and a top-left close action.
+- [x] Add focused identity safeguards and static checks; a real Google authorization and final browser interaction were not completed.
+
 ## Personal CRM identity and inline client matching December 10
 - [x] Double the client profile photo, center it across the blue hero and show the full name and client type below it before the action row.
 - [x] Keep exactly 5px between an active action and its downward caret.

@@ -12,6 +12,14 @@ export const readPersonalWaReplyPermissions = createServerFn({ method: 'POST' })
     return readPersonalReplyPermissions(context.supabase, data.workspace, data.instance);
   });
 
+export const savePersonalWaReplyIdentity = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => scope.extend({ identity: z.enum(['self', 'rita']) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { requirePersonalReplyAccount, updatePersonalReplyIdentity } = await import('./personalWaReplyPermissions.server');
+    await requirePersonalReplyAccount(context.supabase, context.userId, data.workspace, data.instance);
+    return updatePersonalReplyIdentity(context.supabase, data.workspace, data.instance, data.identity);
+  });
+
 export const savePersonalWaReplyPermissions = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => scope.extend({ settings: personalWaReplySchema, confirmed: z.boolean() }).parse(input))
   .handler(async ({ data, context }) => {

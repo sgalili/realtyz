@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
-import { personalWaReplySchema, personalWaReplyWindow } from './personalWaReplyPolicy';
+import { defaultPersonalWaReplySettings, personalWaReplySchema, personalWaReplyWindow } from './personalWaReplyPolicy';
 type Client = SupabaseClient<Database>;
 
 export async function requirePersonalReplyAccount(client: Client, user: string, workspace: string, instance: string) {
@@ -14,6 +14,15 @@ export async function readPersonalReplyPermissions(client: Client, workspace: st
   if (result.error) throw new Error('טעינת הרשאות המענה נכשלה');
   if (!result.data) return null;
   return personalWaReplySchema.parse({ days: result.data.days, start: result.data.start_time.slice(0, 5), end: result.data.end_time.slice(0, 5), identity: result.data.identity, mode: result.data.mode, ...(result.data.daily_hours ? { dailyHours: result.data.daily_hours } : {}) });
+}
+
+export async function updatePersonalReplyIdentity(client: Client, workspace: string, instance: string, identity: 'self' | 'rita') {
+  const existing = await readPersonalReplyPermissions(client, workspace, instance);
+  const result = existing
+    ? await client.from('personal_wa_reply_permissions').update({ identity, updated_at: new Date().toISOString() }).eq('workspace_owner_id', workspace).eq('instance_id', instance)
+    : await client.from('personal_wa_reply_permissions').insert({ workspace_owner_id: workspace, instance_id: instance, days: defaultPersonalWaReplySettings.days, start_time: defaultPersonalWaReplySettings.start, end_time: defaultPersonalWaReplySettings.end, mode: 'notify', identity });
+  if (result.error) throw new Error('שמירת זהות המענה נכשלה');
+  return readPersonalReplyPermissions(client, workspace, instance);
 }
 
 export async function requirePersonalReplyWindow(client: Client, workspace: string, instance: string) {

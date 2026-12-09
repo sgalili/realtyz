@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { CheckCircle2, Loader2, AlertTriangle, ExternalLink, Unlink } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Loader2, AlertTriangle, ExternalLink, Unlink } from 'lucide-react';
 import { BrandIcon } from '@/components/BrandIcon';
 import { OAUTH_AUTHORIZE_URLS, OAUTH_SCOPES } from '@/lib/socialAutomationService';
 import { clearPendingOAuth, currentOrigin, oauthRedirectUri, takePendingOAuth } from '@/lib/oauthRedirect';
@@ -77,6 +77,7 @@ export function GoogleServiceConnectCard({
   ctaLabel,
   brand,
   accountEmail,
+  compact = false,
 }: {
   platform: GooglePlatform;
   title: string;
@@ -87,8 +88,11 @@ export function GoogleServiceConnectCard({
   brand?: 'gmail' | 'calendar' | 'youtube';
   /** Shared Google identity fallback for legacy service rows without email. */
   accountEmail?: string | null;
+  /** Minimal task-form presentation with connection on demand and collapsible account details. */
+  compact?: boolean;
 }) {
   const [configError, setConfigError] = useState(false);
+  const [compactOpen, setCompactOpen] = useState(false);
   // Flipped the instant the broker confirms the disconnect dialog, so the
   // "מחובר" label and the unlink button are replaced by the connect button
   // immediately — without waiting for a refetch or a page refresh.
@@ -318,6 +322,24 @@ export function GoogleServiceConnectCard({
 
 
 
+
+  if (compact) {
+    if (isLoading && !connected) return <div role="status" className="flex items-center justify-center gap-2 rounded-lg border p-3 text-base text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />בודק את חיבור היומן</div>;
+    if (!connected) return <div className="space-y-2">
+      <Button type="button" variant="outline" className="mx-auto flex h-11 gap-2 px-5 text-base" onClick={() => void connect()}>
+        <GoogleBrandGlyph brand="calendar" connected={false} className="grayscale-0 opacity-100" />
+        {ctaLabel ?? 'התחברות ליומן גוגל'}
+      </Button>
+      {configError && <p role="alert" className="text-center text-sm text-destructive">החיבור לא זמין כרגע. פרטי התקלה מופיעים בהתראה.</p>}
+    </div>;
+    return <div dir="rtl" className="overflow-hidden rounded-lg border bg-muted/20">
+      <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-right" aria-expanded={compactOpen} onClick={() => setCompactOpen(value => !value)}>
+        <span className="flex min-w-0 items-center gap-2"><GoogleBrandGlyph brand="calendar" /><span className="text-base font-semibold">{title}</span><CheckCircle2 className="h-4 w-4 shrink-0 text-success" /></span>
+        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${compactOpen ? 'rotate-180' : ''}`} />
+      </button>
+      {compactOpen && <div className="border-t px-3 py-2"><p className="truncate text-base text-muted-foreground" dir="ltr">{accountLabel ?? 'חשבון גוגל מחובר'}</p></div>}
+    </div>;
+  }
 
   return (
     <div dir="rtl" className="rounded-xl border bg-muted/30 p-3 text-right">

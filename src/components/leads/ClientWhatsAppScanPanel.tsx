@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CalendarClock, Check, FileSignature, Lightbulb, ListChecks, Loader2, Play, ScanSearch } from 'lucide-react';
+import { CalendarClock, Check, FileSignature, Lightbulb, ListChecks, Loader2, Play, ScanSearch, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { WHATSAPP_SCAN_RANGES, storedWhatsappTasksSchema, type WhatsAppScanRange, type WhatsAppScanTask } from '@/lib/clientWhatsAppScan';
 import { approveClientWhatsAppScanTask, startClientWhatsAppScan } from '@/lib/clientWhatsAppScan.functions';
-import { RITA_MODE_LABEL, type RitaMode } from '@/lib/ritaMode';
+import type { RitaMode } from '@/lib/ritaMode';
+import { PersonalWaReplyIdentityField } from '@/components/leads/PersonalWaReplyIdentityField';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -46,6 +47,12 @@ function parseScan(row: Record<string, unknown>): ClientWhatsAppScan {
   };
 }
 
+const SCAN_RITA_HINTS: Record<RitaMode, string> = {
+  off: 'מענה אוטומטי כבוי',
+  semi: 'מענה חצי אוטומטי. הודעות יישלחו רק לאחר אישורך',
+  autopilot: 'מענה אוטומטי מלא מופעל',
+};
+
 function rangeLabel(scan: ClientWhatsAppScan) {
   return scan.range_days === null ? 'כל ההיסטוריה הזמינה' : WHATSAPP_SCAN_RANGES.find(item => item.days === scan.range_days)?.label ?? `${scan.range_days} ימים`;
 }
@@ -57,6 +64,7 @@ export function ClientWhatsAppScanPanel({
   phone,
   ritaMode,
   onRitaModeChange,
+  onClose,
 }: {
   leadId: string;
   workspaceId: string;
@@ -64,6 +72,7 @@ export function ClientWhatsAppScanPanel({
   phone: string | null;
   ritaMode: RitaMode;
   onRitaModeChange: (mode: RitaMode) => void | Promise<void>;
+  onClose: () => void;
 }) {
   const [range, setRange] = useState<WhatsAppScanRange>('7');
   const [running, setRunning] = useState(false);
@@ -139,13 +148,14 @@ export function ClientWhatsAppScanPanel({
   };
 
   return (
-    <Card dir="rtl" className="border-primary/20 shadow-none">
+    <Card dir="rtl" className="relative border-primary/20 shadow-none">
+      <Button type="button" variant="ghost" size="icon" className="absolute left-2 top-2 z-10" aria-label="סגירת סריקת וואטסאפ" title="סגירה" onClick={onClose}><X className="h-5 w-5" /></Button>
       <CardContent className="space-y-5 p-4 sm:p-5">
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3 pl-8">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ScanSearch className="h-5 w-5" /></div>
           <div className="min-w-0">
             <h2 className="text-lg font-bold">סריקת וואטסאפ מול {fullName || 'הלקוח'}</h2>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">ייבוא השיחה מהחיבור האישי, תקציר, משימות וטיפ לפעולה הבאה. הסריקה אינה שולחת הודעות.</p>
+            <p className="mt-1 text-base leading-6 text-muted-foreground">ייבוא שיחה, תקציר ומשימות. ללא שליחת הודעות.</p>
           </div>
         </div>
 
@@ -153,20 +163,21 @@ export function ClientWhatsAppScanPanel({
           <h3 id="scan-range-title" className="text-base font-semibold">טווח זמן לסריקה</h3>
           <div role="radiogroup" aria-label="טווח זמן לסריקת וואטסאפ" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {WHATSAPP_SCAN_RANGES.map(item => (
-              <button key={item.value} type="button" role="radio" aria-checked={range === item.value} onClick={() => setRange(item.value)} className={cn('min-h-10 rounded-lg border px-2 text-sm font-medium transition-colors', range === item.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted')}>{item.label}</button>
+              <button key={item.value} type="button" role="radio" aria-checked={range === item.value} onClick={() => setRange(item.value)} className={cn('min-h-10 rounded-lg border px-2 text-base font-medium transition-colors', range === item.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted')}>{item.label}</button>
             ))}
           </div>
           <Button type="button" variant="success" size="lg" className="w-full text-base" disabled={running || !phone} onClick={() => void run()}>
             {running ? <Loader2 className="h-5 w-5 animate-spin" /> : <Play className="h-5 w-5" />}
             {running ? 'מייבא, סורק ומנתח את השיחה' : 'הפעל ייבוא וסריקה'}
           </Button>
-          {!phone && <p role="alert" className="text-sm text-destructive">יש להוסיף מספר וואטסאפ ללקוח לפני הסריקה.</p>}
-          {range === 'all' && <p className="text-sm text-muted-foreground">ייסרק כל מה שהחיבור האישי מספק, עד 1,000 הודעות אחרונות.</p>}
+          {!phone && <p role="alert" className="text-base text-destructive">יש להוסיף מספר וואטסאפ ללקוח לפני הסריקה.</p>}
+          {range === 'all' && <p className="text-base text-muted-foreground">ייסרק כל מה שהחיבור האישי מספק, עד 1,000 הודעות אחרונות.</p>}
         </section>
 
         <section aria-labelledby="scan-rita-title" className="rounded-xl border border-border bg-muted/20 p-3">
           <h3 id="scan-rita-title" className="mb-3 text-base font-semibold">מצב ריטה מול הלקוח הזה</h3>
-          <RitaModeSelector className="w-full [&_[role=radiogroup]]:grid [&_[role=radiogroup]]:grid-cols-3" label="מצב ריטה ללקוח בסריקת וואטסאפ" value={ritaMode} onChange={mode => void onRitaModeChange(mode)} />
+          <RitaModeSelector size="lg" showCurrent hints={SCAN_RITA_HINTS} className="w-full [&_[role=radiogroup]]:grid [&_[role=radiogroup]]:grid-cols-3" label="מצב ריטה ללקוח בסריקת וואטסאפ" value={ritaMode} onChange={mode => void onRitaModeChange(mode)} />
+          <PersonalWaReplyIdentityField workspaceId={workspaceId} />
         </section>
 
         {scansQuery.isLoading && <div className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />טוען סריקות שמורות</div>}
@@ -177,11 +188,11 @@ export function ClientWhatsAppScanPanel({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>
                 <h3 className="text-lg font-bold">תוצאות הסריקה</h3>
-                <p className="text-sm text-muted-foreground">{rangeLabel(selected)} · {new Intl.DateTimeFormat('he-IL', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(selected.created_at))}</p>
+                <p className="text-base text-muted-foreground">{rangeLabel(selected)} · {new Intl.DateTimeFormat('he-IL', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(selected.created_at))}</p>
               </div>
-              <div className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">יובאו {selected.imported_count} · נותחו {selected.message_count}</div>
+              <div className="rounded-lg bg-muted px-3 py-2 text-base font-medium">יובאו {selected.imported_count} · נותחו {selected.message_count}</div>
             </div>
-            {selected.imported_count > selected.message_count && <p className="text-sm text-muted-foreground">הניתוח כולל את ההודעות האחרונות בטווח. כל ההודעות שיובאו נשמרו ושויכו ללקוח.</p>}
+            {selected.imported_count > selected.message_count && <p className="text-base text-muted-foreground">הניתוח כולל את ההודעות האחרונות בטווח. כל ההודעות שיובאו נשמרו ושויכו ללקוח.</p>}
 
             <section aria-labelledby="scan-summary-title" className="space-y-2">
               <h3 id="scan-summary-title" className="flex items-center gap-2 text-base font-bold"><ScanSearch className="h-5 w-5 text-primary" />תקציר השיחה</h3>
@@ -197,11 +208,11 @@ export function ClientWhatsAppScanPanel({
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-base font-semibold leading-6">{task.title}</p>
-                          {task.due_at && <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarClock className="h-4 w-4" />{new Intl.DateTimeFormat('he-IL', { dateStyle: 'full', timeStyle: 'short' }).format(new Date(task.due_at))}</p>}
+                          {task.due_at && <p className="mt-1 flex items-center gap-1.5 text-base text-muted-foreground"><CalendarClock className="h-4 w-4" />{new Intl.DateTimeFormat('he-IL', { dateStyle: 'full', timeStyle: 'short' }).format(new Date(task.due_at))}</p>}
                         </div>
-                        {task.status === 'saved' && <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-success"><Check className="h-4 w-4" />נשמרה</span>}
+                        {task.status === 'saved' && <span className="flex shrink-0 items-center gap-1 text-base font-medium text-success"><Check className="h-4 w-4" />נשמרה</span>}
                       </div>
-                      {task.evidence && <blockquote className="mt-2 border-r-2 border-muted-foreground/30 pr-3 text-sm leading-6 text-muted-foreground">מתוך השיחה: {task.evidence}</blockquote>}
+                      {task.evidence && <blockquote className="mt-2 border-r-2 border-muted-foreground/30 pr-3 text-base leading-6 text-muted-foreground">מתוך השיחה: {task.evidence}</blockquote>}
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button type="button" variant={task.status === 'saved' ? 'outline' : 'success'} size="sm" disabled={task.status === 'saved' || savingTask === task.id} onClick={() => void saveTask(task)}>
                           {savingTask === task.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
@@ -222,8 +233,7 @@ export function ClientWhatsAppScanPanel({
           </div>
         )}
 
-        {scans.length > 1 && <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-medium">סריקות קודמות</summary><div className="mt-3 space-y-2">{scans.slice(1).map(scan => <button key={scan.id} type="button" onClick={() => setSelectedScanId(scan.id)} className="flex w-full items-center justify-between rounded-md px-2 py-2 text-right text-sm hover:bg-muted"><span>{rangeLabel(scan)}</span><span className="text-muted-foreground">{new Intl.DateTimeFormat('he-IL', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(scan.created_at))}</span></button>)}</div></details>}
-        <p className="text-sm text-muted-foreground">מצב ריטה הנוכחי: {RITA_MODE_LABEL[ritaMode]}. מצב חצי אוטומטי מכין טיוטות לאישור בלבד.</p>
+        {scans.length > 1 && <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-base font-medium">סריקות קודמות</summary><div className="mt-3 space-y-2">{scans.slice(1).map(scan => <button key={scan.id} type="button" onClick={() => setSelectedScanId(scan.id)} className="flex w-full items-center justify-between rounded-md px-2 py-2 text-right text-base hover:bg-muted"><span>{rangeLabel(scan)}</span><span className="text-muted-foreground">{new Intl.DateTimeFormat('he-IL', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(scan.created_at))}</span></button>)}</div></details>}
       </CardContent>
     </Card>
   );

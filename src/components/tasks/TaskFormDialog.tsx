@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CalendarDays, Loader2, Search } from 'lucide-react';
-import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { TaskCalendarPanel } from '@/components/tasks/TaskCalendarPanel';
 
 const MENU = '__menu';
@@ -40,14 +39,10 @@ export type TaskFormValues = {
 };
 
 const TASK_TYPE_OPTIONS = [
-  { value: 'follow_up', label: 'מעקב' },
+  { value: 'follow_up', label: 'תזכורת' },
+  { value: 'meeting', label: 'סיור' },
+  { value: 'call_summary', label: 'סיכום שיחה' },
   { value: 'call', label: 'שיחת טלפון' },
-  { value: 'meeting', label: 'פגישה' },
-  { value: 'property_search', label: 'איתור נכס' },
-  { value: 'property_matching', label: 'התאמת נכסים' },
-  { value: 'status_check', label: 'בדיקת סטטוס' },
-  { value: 'marketing_followup', label: 'מעקב שיווקי' },
-  { value: 'business_collaboration', label: 'שיתוף פעולה' },
 ] as const;
 
 export function localDefaultDue() {
@@ -108,12 +103,13 @@ export default function TaskFormDialog({
   const [calendarSlots, setCalendarSlots] = useState<Array<{ start: string; end: string }>>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarConnectOpen, setCalendarConnectOpen] = useState(false);
   const [calendarError, setCalendarError] = useState('');
   const calendarConnection = useQuery({
-    queryKey: ['google-calendar-conn', ownerId],
+    queryKey: ['google-service-conn', 'google_calendar', ownerId],
     enabled: !!ownerId && !personal,
     queryFn: async () => {
-      const { data, error } = await supabase.from('social_connections').select('id,is_connected').eq('platform', 'google_calendar').eq('workspace_owner_id', ownerId as string).order('is_connected', { ascending: false }).limit(1);
+      const { data, error } = await supabase.from('social_connections').select('id,is_connected,credentials').eq('platform', 'google_calendar').eq('workspace_owner_id', ownerId as string).order('is_connected', { ascending: false }).order('connected_at', { ascending: false }).limit(1);
       if (error) throw error;
       return (data ?? [])[0] ?? null;
     },
@@ -134,6 +130,7 @@ export default function TaskFormDialog({
     setCalendarSlots([]);
     setCalendarError('');
     setCalendarOpen(false);
+    setCalendarConnectOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial?.lead?.id, initial?.when, initial?.priority, initial?.text, initial?.actionType, initial?.whatsappRecipient, initial?.calendarSync]);
 
@@ -197,12 +194,18 @@ export default function TaskFormDialog({
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Content dir="rtl" className="max-h-[90vh] overflow-y-auto text-right sm:max-w-md">
         <D.Header className="text-right">
+          <D.Title className="sr-only">{title}</D.Title>
           <div className="flex items-center gap-2">
             {!personal && <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
-            <D.Title className="flex min-w-0 items-center gap-2 text-lg font-extrabold">
-              <TaskBellIcon className="h-5 w-5 shrink-0 text-lead-task" />
-              <span className="min-w-0 truncate">{title}</span>
-            </D.Title>
+            <div className="min-w-0 flex-1">
+              <Select value={actionType || MENU} onValueChange={v => setActionType(v === MENU ? '' : v)}>
+                <SelectTrigger aria-label="סוג המשימה" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={MENU}>סוג המשימה</SelectItem>
+                  {TASK_TYPE_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </D.Header>
 
@@ -221,7 +224,7 @@ export default function TaskFormDialog({
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-foreground">{lead.full_name || 'ללא שם'}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {lead.phone_number ? formatPhoneDisplay(lead.phone_number) : '—'}
+                      {lead.phone_number ? formatPhoneDisplay(lead.phone_number) : 'ללא טלפון'}
                       {lead.city ? ` · ${lead.city}` : ''}
                     </p>
                   </div>
@@ -269,14 +272,6 @@ export default function TaskFormDialog({
             )}
           </div>}
 
-          <Select value={actionType || MENU} onValueChange={v => setActionType(v === MENU ? '' : v)}>
-            <SelectTrigger aria-label="סוג המשימה"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={MENU}>סוג המשימה</SelectItem>
-              {TASK_TYPE_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-
           <Textarea aria-label="משימה או תזכורת" placeholder="משימה או תזכורת" value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />
 
           <div className={personal ? 'grid grid-cols-1 gap-3 sm:grid-cols-[1fr_130px]' : 'grid grid-cols-[minmax(0,1fr)_130px] gap-2'}>
@@ -293,10 +288,10 @@ export default function TaskFormDialog({
           </div>
 
           {!personal && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-            <span className="text-base font-semibold">פרסום ביומן Google</span>
-            <Switch checked={calendarSync && calendarConnected} disabled={!calendarConnected} onCheckedChange={setCalendarSync} aria-label="פרסום ביומן Google" />
+            <span className="text-base font-semibold">פרסום ביומן גוגל</span>
+            <Switch checked={calendarSync && calendarConnected} disabled={calendarConnection.isPending} onCheckedChange={checked => { setCalendarSync(checked); setCalendarConnectOpen(checked && !calendarConnected); }} aria-label="פרסום ביומן גוגל" />
           </label>}
-          {!personal && calendarConnection.isSuccess && !calendarConnected && <GoogleCalendarConnectCard />}
+          {!personal && calendarConnection.isSuccess && (calendarConnected || calendarConnectOpen) && <GoogleCalendarConnectCard />}
           {!personal && calendarConnection.isError && <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 p-3 text-sm text-destructive"><span>לא ניתן לבדוק את חיבור היומן</span><Button type="button" variant="outline" size="sm" onClick={() => void calendarConnection.refetch()}>ניסיון חוזר</Button></div>}
           {calendarError && <p role="status" className="text-sm text-destructive">{calendarError}</p>}
 
@@ -310,7 +305,7 @@ export default function TaskFormDialog({
 
           {footerNote && <p className="text-sm text-muted-foreground">{footerNote}</p>}
           <Button className="w-full font-bold" onClick={submit} disabled={saving}>
-            {saving ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <TaskBellIcon className="me-2 h-4 w-4" />}
+            {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             {submitLabel}
           </Button>
         </div>
