@@ -18,6 +18,7 @@ type SignatureLead = {
 export function DigitalSignatureButton({
   lead,
   listingId,
+  tourId,
   label = 'חתימה דיגיטלית',
   size = 'sm',
   variant = 'outline',
@@ -26,6 +27,7 @@ export function DigitalSignatureButton({
 }: {
   lead: SignatureLead | null;
   listingId?: string | null;
+  tourId?: string | null;
   label?: string;
   size?: 'sm' | 'default' | 'lg' | 'icon';
   variant?: 'default' | 'outline' | 'ghost' | 'secondary';
@@ -59,6 +61,7 @@ export function DigitalSignatureButton({
         onOpenChange={setOpen}
         defaultTemplate="tour_agreement"
         defaultListingId={listingId ?? undefined}
+        defaultTourId={tourId ?? undefined}
       />
     </>
   );

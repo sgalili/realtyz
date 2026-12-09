@@ -3102,6 +3102,27 @@
       "when": 1796817593675,
       "tag": "0442_tour_calendar_sync_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 443,
+      "version": "7",
+      "when": 1796818742564,
+      "tag": "0443_backfill_and_synchronize_property_tours",
+      "breakpoints": true
+    },
+    {
+      "idx": 444,
+      "version": "7",
+      "when": 1796818788744,
+      "tag": "0444_sync_existing_tour_calendar_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 445,
+      "version": "7",
+      "when": 1796819059841,
+      "tag": "0445_link_tour_agreements_and_client_summaries",
+      "breakpoints": true
     }
   ]
 }

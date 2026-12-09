@@ -20,7 +20,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { buildSignatureCertificate } from "../_shared/signatureCertificatePdf.ts";
-import { createCalendarEvent, getFreshAccessToken } from "../_shared/google-calendar.ts";
 import { renderSignatureTemplate, SIGNATURE_TEMPLATE_NAMES } from "../_shared/signatureTemplates.ts";
 import { signatureLeadActivityUpdate } from "../_shared/signatureLeadStage.ts";
 
@@ -246,42 +245,62 @@ Deno.serve(async (req) => {
         const address = String(fields.property_address ?? "") || null;
 
         if (tourValid && doc.template_key === "tour_agreement") {
-          // Link the signature to a property tour (update the matching pending
-          // tour when one already exists, otherwise create it).
           const startIso = tourStart!.toISOString();
-          const { data: existing } = await admin
-            .from("property_tours")
-            .select("id")
-            .eq("owner_id", ownerId)
-            .eq("scheduled_at", startIso)
-            .eq("client_phone", String((leadRow as any)?.phone_number ?? ""))
-            .maybeSingle();
+          const linkedTourId = String(fields.tour_id ?? "");
+          let existing: { id: string; metadata?: Record<string, unknown> | null } | null = null;
+          if (/^[0-9a-f-]{36}$/i.test(linkedTourId)) {
+            const { data } = await admin
+              .from("property_tours")
+              .select("id, metadata")
+              .eq("id", linkedTourId)
+              .eq("owner_id", ownerId)
+              .eq("lead_id", doc.lead_id)
+              .maybeSingle();
+            existing = (data as typeof existing) ?? null;
+            if (!existing) throw new Error("הסיור המקושר להסכם לא נמצא");
+          } else {
+            const { data } = await admin
+              .from("property_tours")
+              .select("id, metadata")
+              .eq("owner_id", ownerId)
+              .eq("lead_id", doc.lead_id)
+              .eq("scheduled_at", startIso)
+              .eq("client_phone", String((leadRow as any)?.phone_number ?? ""))
+              .order("created_at", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            existing = (data as typeof existing) ?? null;
+          }
 
           const tourPayload = {
             owner_id: ownerId,
+            lead_id: doc.lead_id,
             listing_id: (doc as any).listing_id ?? null,
             client_name: clientName,
             client_phone: String((leadRow as any)?.phone_number ?? "") || "—",
             client_email: (leadRow as any)?.email ?? null,
             scheduled_at: startIso,
+            ends_at: new Date(tourStart!.getTime() + 45 * 60_000).toISOString(),
             timezone: "Asia/Jerusalem",
             property_address: address,
-            // Signing the form is NOT the client approving the time — the tour
-            // stays pending until the client approves it (tour-confirm), and
-            // only then is the calendar event created.
+            location: address,
             status: "pending",
+            lifecycle_stage: "agreement_signed",
             notes: `נחתם הסכם סיור בנכס: ${doc.title}`,
             metadata: {
               lead_id: doc.lead_id,
               document_id: doc.id,
               signed_at: nowIso,
               signer_name: clientName,
+              source: "signature",
             },
           };
-          const tourId = (existing as any)?.id;
-          if (tourId) {
+          if (existing?.id) {
             const { status: _ignored, ...keepStatus } = tourPayload;
-            await admin.from("property_tours").update(keepStatus).eq("id", tourId);
+            await admin.from("property_tours").update({
+              ...keepStatus,
+              metadata: { ...(existing.metadata ?? {}), ...tourPayload.metadata },
+            }).eq("id", existing.id);
           } else {
             await admin.from("property_tours").insert(tourPayload);
           }

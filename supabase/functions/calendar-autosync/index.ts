@@ -96,6 +96,19 @@ function plusMinutes(iso: string, minutes: number) {
   return new Date(new Date(iso).getTime() + minutes * 60_000).toISOString();
 }
 
+function stableCalendarEventId(kind: Kind, recordId: string): string | null {
+  const compact = recordId.toLowerCase().replace(/-/g, "");
+  if (!/^[0-9a-f]{32}$/.test(compact)) return null;
+  const prefix: Record<Kind, string> = {
+    property_tours: "t",
+    meetings: "m",
+    scheduled_items: "s",
+    demo_requests: "d",
+    call_records: "c",
+  };
+  return `${prefix[kind]}${compact}`;
+}
+
 function normalize(kind: Kind, row: Record<string, any>): Normalized {
   if (kind === "meetings") {
     const start = row.starts_at ? new Date(row.starts_at).toISOString() : null;
@@ -135,6 +148,7 @@ function normalize(kind: Kind, row: Record<string, any>): Normalized {
       kindLabel: "סיור בנכס",
       contactName: row.client_name ?? null,
       propertyLabel: row.property_title ?? row.property_address ?? null,
+      silent: true,
     };
   }
   if (kind === "scheduled_items") {
@@ -301,6 +315,10 @@ Deno.serve(async (req) => {
       }
       const clear: Record<string, unknown> = { [item.eventIdColumn]: null };
       if (item.eventLinkColumn) clear[item.eventLinkColumn] = null;
+      if (kind === "property_tours") {
+        clear.google_sync_status = null;
+        clear.google_synced_at = null;
+      }
       await admin.from(kind).update(clear).eq("id", body.record_id);
       return json({ ok: true, calendar: { deleted: true } });
     }
@@ -320,13 +338,20 @@ Deno.serve(async (req) => {
         location: item.location ?? undefined,
         startISO: item.startISO,
         endISO: item.endISO ?? plusMinutes(item.startISO, 30),
+        useDefaultReminders: kind === "property_tours",
       });
       if ("error" in patched) {
         console.error("[calendar-autosync] patch failed", kind, body.record_id, patched.error);
         return json({ ok: false, calendar: { updated: false, reason: patched.error } }, 502);
       }
-      if (item.eventLinkColumn && patched.htmlLink) {
-        await admin.from(kind).update({ [item.eventLinkColumn]: patched.htmlLink }).eq("id", body.record_id);
+      const syncedPatch: Record<string, unknown> = {};
+      if (item.eventLinkColumn && patched.htmlLink) syncedPatch[item.eventLinkColumn] = patched.htmlLink;
+      if (kind === "property_tours") {
+        syncedPatch.google_sync_status = "synced";
+        syncedPatch.google_synced_at = new Date().toISOString();
+      }
+      if (Object.keys(syncedPatch).length > 0) {
+        await admin.from(kind).update(syncedPatch).eq("id", body.record_id);
       }
       return json({
         ok: true,
@@ -339,7 +364,8 @@ Deno.serve(async (req) => {
       return json({ ok: true, skipped: "past_item" });
     }
 
-    const event = await createCalendarEvent({
+    const stableEventId = stableCalendarEventId(kind, body.record_id);
+    let event: { id: string; htmlLink?: string; meetLink?: string } | { error: string } = await createCalendarEvent({
       accessToken: token.accessToken,
       calendarId: token.calendarId,
       timezone: token.timezone,
@@ -348,7 +374,24 @@ Deno.serve(async (req) => {
       location: item.location ?? undefined,
       startISO: item.startISO,
       endISO: item.endISO ?? plusMinutes(item.startISO, 30),
+      eventId: stableEventId ?? undefined,
+      useDefaultReminders: kind === "property_tours",
     });
+    if ("error" in event && stableEventId && /409|duplicate|already exists/i.test(event.error)) {
+      const patched = await updateCalendarEvent({
+        accessToken: token.accessToken,
+        calendarId: token.calendarId,
+        timezone: token.timezone,
+        eventId: stableEventId,
+        summary: item.title,
+        description: item.description || "",
+        location: item.location ?? undefined,
+        startISO: item.startISO,
+        endISO: item.endISO ?? plusMinutes(item.startISO, 30),
+        useDefaultReminders: kind === "property_tours",
+      });
+      if (!("error" in patched)) event = patched;
+    }
     if ("error" in event) {
       console.error("[calendar-autosync] create failed", kind, body.record_id, event.error);
       return json({ ok: false, calendar: { created: false, reason: event.error } }, 502);

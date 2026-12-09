@@ -72,6 +72,7 @@ export function ClosingRoomDialog({
   onOpenChange,
   defaultTemplate = 'offer_letter',
   defaultListingId,
+  defaultTourId,
   defaultTourDate,
   defaultTerms,
 }: {
@@ -81,6 +82,8 @@ export function ClosingRoomDialog({
   /** Pre-selects a template — e.g. 'tour_agreement' for the pre-tour signature flow. */
   defaultTemplate?: TemplateKey;
   defaultListingId?: string | null;
+  /** Exact tour whose lifecycle advances when this agreement is sent or signed. */
+  defaultTourId?: string | null;
   /** datetime-local value (YYYY-MM-DDTHH:mm) pre-filled from a booked tour. */
   defaultTourDate?: string;
   /** Extra terms pre-filled from a booked tour, such as the visited addresses. */
@@ -217,6 +220,7 @@ export function ClosingRoomDialog({
           lead_id: lead.id,
           template_key: template,
           listing_id: listingId || undefined,
+          tour_id: template === 'tour_agreement' ? defaultTourId : undefined,
           terms: terms.trim() || undefined,
           price_override: price ? Number(price) : undefined,
           tour_date: template === 'tour_agreement' && tourDate ? tourDate : undefined,

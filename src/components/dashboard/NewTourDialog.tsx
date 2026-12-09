@@ -26,6 +26,7 @@ import { sendViaOfficialWaba } from '@/lib/officialWa';
 import { publicUrl } from '@/lib/publicUrl';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
+import { israelDateAndTime, israelDateTimeToISO } from '@/lib/tourDateTime';
 
 type LeadOption = {
   id: string;
@@ -74,13 +75,14 @@ function formatPrice(value: number | null) {
 }
 
 function defaultDate() {
-  const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return israelDateAndTime(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()).date;
 }
 
 export type EditableTour = {
   id: string;
+  lead_id: string | null;
+  ends_at: string | null;
+  metadata: Record<string, unknown> | null;
   client_name: string;
   client_phone: string;
   client_email: string | null;
@@ -103,7 +105,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
   const [date, setDate] = useState(defaultDate());
   const [time, setTime] = useState('17:00');
   const [notes, setNotes] = useState('');
-  const [sendWa, setSendWa] = useState(true);
+  const [sendWa, setSendWa] = useState(false);
   const [sendSignature, setSendSignature] = useState(false);
   const [signatureForm, setSignatureForm] = useState<SignatureTemplate>('tour_agreement');
   const [dealType, setDealType] = useState<'sale' | 'rent'>('sale');
@@ -115,12 +117,11 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
 
   useEffect(() => {
     if (!open || !tour) return;
-    const scheduled = new Date(tour.scheduled_at);
-    const p = (n: number) => String(n).padStart(2, '0');
-    setSelectedLead({ id: '', full_name: tour.client_name, phone_number: tour.client_phone, email: tour.client_email, profile_picture_url: null });
+    const local = israelDateAndTime(tour.scheduled_at);
+    setSelectedLead({ id: tour.lead_id ?? '', full_name: tour.client_name, phone_number: tour.client_phone, email: tour.client_email, profile_picture_url: null });
     setSelectedListing(tour.listing_id ? { id: tour.listing_id, property_title: tour.property_title || 'נכס', address: tour.property_address, city: null, image_url: null, media_photos: [], rooms: null, sqm: null, asking_price: null, deal_type: null } : null);
-    setDate(`${scheduled.getFullYear()}-${p(scheduled.getMonth() + 1)}-${p(scheduled.getDate())}`);
-    setTime(`${p(scheduled.getHours())}:${p(scheduled.getMinutes())}`);
+    setDate(local.date);
+    setTime(local.time);
     setNotes(tour.notes ?? '');
     setSendWa(false);
     setSendSignature(false);
@@ -194,7 +195,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
     setDate(defaultDate());
     setTime('17:00');
     setNotes('');
-    setSendWa(true);
+    setSendWa(false);
     setSendSignature(false);
     setSignatureForm('tour_agreement');
   };
@@ -218,11 +219,12 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
   };
 
   /** Generates the chosen form and sends its secure signature link on WhatsApp. */
-  const sendSignatureForm = async (leadId: string, scheduledAt: Date) => {
+  const sendSignatureForm = async (leadId: string, scheduledAt: Date, tourId: string) => {
 
     const { data: gen, error: genErr } = await supabase.functions.invoke('generate-closing-doc', {
       body: {
         lead_id: leadId,
+        tour_id: tourId,
         template_key: signatureForm,
         listing_id: selectedListing?.id || undefined,
         tour_date: signatureForm === 'tour_agreement' ? scheduledAt.toISOString() : undefined,
@@ -260,18 +262,27 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
     const phone = (selectedLead.phone_number || '').trim();
     setSaving(true);
     try {
-      const scheduledAt = new Date(`${date}T${time}:00+03:00`);
+      const scheduledAt = new Date(israelDateTimeToISO(date, time));
+      const durationMinutes = tour?.ends_at
+        ? Math.max(15, Math.round((new Date(tour.ends_at).getTime() - new Date(tour.scheduled_at).getTime()) / 60_000))
+        : 45;
+      const endsAt = new Date(scheduledAt.getTime() + durationMinutes * 60_000).toISOString();
+      const propertyAddress = [selectedListing?.address, selectedListing?.city].filter(Boolean).join(', ') || null;
       const payload = {
         owner_id: ownerId,
+        lead_id: selectedLead.id || null,
         client_name: name,
         client_phone: phone,
         client_email: selectedLead.email || null,
         listing_id: selectedListing?.id ?? null,
         property_title: selectedListing?.property_title ?? null,
-        property_address: [selectedListing?.address, selectedListing?.city].filter(Boolean).join(', ') || null,
+        property_address: propertyAddress,
+        location: propertyAddress,
         scheduled_at: scheduledAt.toISOString(),
+        ends_at: endsAt,
         notes: notes.trim() || null,
         timezone: 'Asia/Jerusalem',
+        metadata: { ...(tour?.metadata ?? {}), lead_id: selectedLead.id || null, source: typeof tour?.metadata?.source === 'string' ? tour.metadata.source : 'broker_ui' } as any,
       };
       const request = tour
         ? supabase.from('property_tours').update(payload).eq('id', tour.id).eq('owner_id', ownerId)
@@ -279,18 +290,20 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
             ...payload,
             // A new tour is pending until the client explicitly accepts it.
             status: 'pending',
+            lifecycle_stage: 'scheduled',
           });
       const { data: created, error } = await request.select('id').maybeSingle();
       if (error) throw error;
+      const tourId = (created as { id?: string } | null)?.id;
+      if (!tourId) throw new Error('הסיור נשמר ללא מזהה, ולכן לא ניתן להמשיך לשליחה');
 
       if (sendWa) {
-        // Client gets the proposed time plus a one-tap approval link; the broker
-        // gets a reminder. The calendar event is written only once the client
-        // approves (tour-confirm).
+        // Client gets the proposed time plus a one-tap approval link only after
+        // this explicit choice. The structured tour syncs independently.
         const { data: notified, error: notifyErr } = await supabase.functions.invoke('tour-notify', {
-          body: { tour_id: (created as any)?.id },
+          body: { tour_id: tourId },
         });
-        if (notifyErr || (notified as any)?.ok === false) {
+        if (notifyErr || (notified as any)?.ok === false || (notified as any)?.client?.ok === false) {
           toast.error('הסיור נשמר, אך שליחת ההודעות בוואטסאפ נכשלה');
         } else {
           toast.success('נשלחה בקשת אישור מועד ללקוח ותזכורת למתווך');
@@ -299,7 +312,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
 
       if (sendSignature) {
         try {
-          await sendSignatureForm(selectedLead.id, scheduledAt);
+          await sendSignatureForm(selectedLead.id, scheduledAt, tourId);
           toast.success('הטופס לחתימה דיגיטלית נשלח בוואטסאפ');
         } catch (e: any) {
           toast.error('הסיור נשמר, אך שליחת הטופס לחתימה נכשלה', { description: e?.message });
@@ -310,6 +323,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
       qc.invalidateQueries({ queryKey: ['scheduled-tours'] });
       qc.invalidateQueries({ queryKey: ['scheduled-tours-count'] });
       qc.invalidateQueries({ queryKey: ['command-center-tasks'] });
+      qc.invalidateQueries({ queryKey: ['smart-timeline'] });
       reset();
       onOpenChange(false);
     } catch (e: any) {

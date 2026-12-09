@@ -1,3 +1,11 @@
+## Tour backfill and full synchronization December 9
+- [x] Audited existing tour, task, timeline, signature and calendar paths; only Noa's confirmed tour evidence qualified, while suggestions and cancelled tasks were excluded.
+- [x] Backfilled Noa's two-address tour for December 10 at 13:24 with two internal reminders and one reused timeline event, without duplicates.
+- [x] Fixed manual tour lead/date/duration/location persistence, Israel seasonal time, exact agreement linking, lifecycle reminders and internal-only reminder tasks.
+- [x] Made tour calendar synchronization idempotent with stable event IDs, default Google reminders and no duplicate direct sync on client confirmation.
+- [x] Twelve focused tests passed; signed-in mobile and desktop checks verified the tour, edit time, stages and signature prefill without sending or signing.
+- [ ] Verify real event creation and the Google badge with a connected calendar; the checked tour owner has no Google Calendar connection.
+
 ## Personal WhatsApp composer and bottom sheets December 9
 - [x] Moved personal free-message attachment into the editor, removed recording attachment and redundant explanations, and kept draft saving neutral.
 - [x] Added reset choices to the main recipient/content menus and kept the selected-recipient count only in its heading.

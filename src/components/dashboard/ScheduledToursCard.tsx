@@ -54,6 +54,8 @@ import {
 
 type Tour = {
   id: string;
+  lead_id: string | null;
+  ends_at: string | null;
   client_name: string;
   client_phone: string;
   client_email: string | null;
@@ -164,7 +166,7 @@ export function ScheduledToursCard({
       const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
       return fetchAllPages<Tour>((from, to) => (supabase as any)
         .from('property_tours')
-        .select('id, client_name, client_phone, client_email, scheduled_at, property_title, property_address, status, notes, whatsapp_sent_at, listing_id, metadata, lifecycle_stage, google_event_id')
+        .select('id, lead_id, ends_at, client_name, client_phone, client_email, scheduled_at, property_title, property_address, status, notes, whatsapp_sent_at, listing_id, metadata, lifecycle_stage, google_event_id')
         .eq('owner_id', ownerId!)
         .gte('scheduled_at', since)
         .neq('status', 'cancelled')
@@ -235,7 +237,7 @@ export function ScheduledToursCard({
 
   const setStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const { error } = await supabase.from('property_tours').update({ status }).eq('id', id);
+      const { error } = await supabase.from('property_tours').update(status === 'completed' ? { status, lifecycle_stage: 'completed' } as never : { status }).eq('id', id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -322,7 +324,7 @@ export function ScheduledToursCard({
   }, [tours]);
 
   function DigiformAction({ t }: { t: Tour }) {
-    const leadId = leadIdOf(t.client_phone);
+    const leadId = t.lead_id ?? leadIdOf(t.client_phone);
     const { data: formSent = false } = useQuery({
       queryKey: ['tour-digiform-sent', leadId, t.listing_id],
       enabled: !!leadId,
@@ -346,6 +348,7 @@ export function ScheduledToursCard({
       <DigitalSignatureButton
         lead={leadId ? { id: leadId, full_name: t.client_name, phone_number: t.client_phone } : null}
         listingId={t.listing_id}
+        tourId={t.id}
         label="שליחת טופס דיגיטלי"
         className="mt-2"
       />
@@ -361,21 +364,21 @@ export function ScheduledToursCard({
               type="button"
               className="flex min-w-0 items-center gap-2 hover:text-primary"
               onClick={() => {
-                const leadId = leadIdOf(t.client_phone);
+                const leadId = t.lead_id ?? leadIdOf(t.client_phone);
                 if (leadId) navigate(`/lead-crm/${leadId}`);
               }}
-              disabled={!leadIdOf(t.client_phone)}
+              disabled={!(t.lead_id ?? leadIdOf(t.client_phone))}
               aria-label={`פתיחת כרטיס ליד של ${t.client_name}`}
             >
               <ContactAvatar name={t.client_name} imageUrl={avatarOf(t.client_phone)} className="h-8 w-8" />
               <span className="truncate hover:underline">{t.client_name}</span>
             </button>
-            {leadIdOf(t.client_phone) ? (
+            {(t.lead_id ?? leadIdOf(t.client_phone)) ? (
               <Button
                 size="icon"
                 variant="ghost"
                 className="h-8 w-8 text-[hsl(var(--social-whatsapp))]"
-                onClick={() => navigate(`/inbox?lead=${leadIdOf(t.client_phone)}&channel=whatsapp`)}
+                onClick={() => navigate(`/inbox?lead=${t.lead_id ?? leadIdOf(t.client_phone)}&channel=whatsapp`)}
                 aria-label="פתיחת WhatsApp"
                 title="WhatsApp"
               >
@@ -456,7 +459,7 @@ export function ScheduledToursCard({
               ) : null}
               <p className="flex min-w-0 items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{t.property_title || t.property_address}</span>
+                <span className="truncate" title={[t.property_title, t.property_address].filter(Boolean).join(', ')}>{[t.property_title, t.property_address].filter(Boolean).join(', ')}</span>
               </p>
             </div>
           )}
@@ -478,7 +481,7 @@ export function ScheduledToursCard({
             </p>
           ) : null}
         </div>
-        <SignatureStatusStrip leadId={leadIdOf(t.client_phone)} listingId={t.listing_id} />
+        <SignatureStatusStrip leadId={t.lead_id ?? leadIdOf(t.client_phone)} listingId={t.listing_id} />
         <DigiformAction t={t} />
       </div>
     );

@@ -110,16 +110,8 @@ Deno.serve(async (req) => {
       console.error("[tour-confirm] broker alert failed", e);
     }
 
-    // Write the event to the calendar immediately (the trigger also enqueues it).
-    try {
-      await fetch(`${SUPABASE_URL}/functions/v1/calendar-autosync`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY },
-        body: JSON.stringify({ table: "property_tours", record_id: row.id, notify: false }),
-      });
-    } catch (e) {
-      console.error("[tour-confirm] calendar sync failed", e);
-    }
+    // The database trigger owns calendar synchronization, so confirmation
+    // cannot race a second direct request and create a duplicate event.
 
     return json({ ok: true, confirmed: true, tour: { ...publicTour, status: "confirmed", client_confirmed_at: nowIso } });
   } catch (e) {

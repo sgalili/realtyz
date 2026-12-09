@@ -32,6 +32,7 @@ const BodySchema = z.object({
   // tour_agreement = pre-tour broker representation form signed before showings.
   template_key: z.enum(["offer_letter", "lease_agreement", "tour_agreement", "commission_sharing"]),
   listing_id: z.string().uuid().optional(),
+  tour_id: z.string().uuid().optional(),
   terms: z.string().max(4000).optional(),
   price_override: z.number().positive().optional(),
   tour_date: z.string().max(40).optional(),
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
     if (!parsed.success) {
       return new Response(JSON.stringify({ error: parsed.error.flatten() }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const { lead_id, template_key, listing_id, terms, price_override, tour_date } = parsed.data;
+    const { lead_id, template_key, listing_id, tour_id, terms, price_override, tour_date } = parsed.data;
     const identityInput = String(parsed.data.identity_number ?? "").replace(/\D/g, "");
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
@@ -146,6 +147,22 @@ Deno.serve(async (req) => {
     if (leadErr || !lead) {
       return new Response(JSON.stringify({ error: "הלקוח לא נמצא" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
+    let linkedTour: { id: string; listing_id: string | null; scheduled_at: string; property_address: string | null; client_name: string | null; client_phone: string | null } | null = null;
+    if (tour_id) {
+      const { data: tour, error: tourError } = await userClient
+        .from('property_tours')
+        .select('id, listing_id, scheduled_at, property_address, client_name, client_phone')
+        .eq('id', tour_id)
+        .eq('lead_id', lead_id)
+        .maybeSingle();
+      if (tourError || !tour) {
+        return new Response(JSON.stringify({ error: 'הסיור המקושר לא נמצא או שאינו שייך ללקוח' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      linkedTour = tour as typeof linkedTour;
+    }
+    const resolvedListingId = listing_id ?? linkedTour?.listing_id ?? null;
+    const resolvedTourDate = tour_date ?? linkedTour?.scheduled_at ?? null;
 
     // Client ID number: the form value wins and is written back to the CRM
     // contact so it is available for every later document.
@@ -178,11 +195,11 @@ Deno.serve(async (req) => {
 
     // ---------- Property ----------
     let listing: any = {};
-    if (listing_id) {
+    if (resolvedListingId) {
       const { data } = await userClient
         .from("listings")
         .select("property_title, description, asking_price, address, city, rooms, floor, deal_type")
-        .eq("id", listing_id)
+        .eq("id", resolvedListingId)
         .maybeSingle();
       if (data) listing = data;
     }
@@ -209,7 +226,7 @@ Deno.serve(async (req) => {
 
     const price = price_override ?? listing.asking_price ?? null;
     const propertyAddress = [listing.address, listing.city].filter(Boolean).join(", ") ||
-      listing.property_title || lead.interest_tag || "—";
+      listing.property_title || linkedTour?.property_address || lead.interest_tag || "—";
 
     const property: AgreementProperty = {
       ownerName: "—",
@@ -225,11 +242,11 @@ Deno.serve(async (req) => {
 
     const docId = crypto.randomUUID();
     const signToken = token();
-    const leadName = lead.full_name || lead.phone_number || "לקוח";
+    const leadName = linkedTour?.client_name || lead.full_name || lead.phone_number || "לקוח";
     const signerName = isCommissionSharing ? partnerBrokerName : leadName;
     const brokerName = brokerProfile?.full_name || userEmail.split("@")[0] || "המתווך";
 
-    const noteParts = [terms?.trim(), tour_date ? `סיור מתוכנן בנכס: ${tour_date}` : ""].filter(Boolean);
+    const noteParts = [terms?.trim(), resolvedTourDate ? `סיור מתוכנן בנכס: ${resolvedTourDate}` : ""].filter(Boolean);
 
     const pdfBytes = await buildBrokerageAgreementPdf({
       dealType,
@@ -245,7 +262,7 @@ Deno.serve(async (req) => {
       client: {
         name: signerName,
         identityNumber: isCommissionSharing ? String(parsed.data.partner_broker_license ?? "").trim() || "—" : identityNumber || "—",
-        phone: lead.phone_number || "",
+        phone: linkedTour?.client_phone || lead.phone_number || "",
         address: [lead.address, lead.city].filter(Boolean).join(" ") || "—",
         email: lead.email || "—",
       },
@@ -283,7 +300,7 @@ Deno.serve(async (req) => {
       id: docId,
       user_id: userId,
       lead_id,
-      listing_id: listing_id ?? null,
+      listing_id: resolvedListingId,
       template_key,
       title: `${title} — ${signerName}`,
       status: "draft",
@@ -297,7 +314,8 @@ Deno.serve(async (req) => {
         price,
         deal_type: dealType,
         terms: terms ?? null,
-        tour_date: tour_date ?? null,
+        tour_id: linkedTour?.id ?? null,
+        tour_date: resolvedTourDate,
         fee_text: feeText,
         commission_mode: parsed.data.commission_mode ?? (dealType === "rent" ? "first_month" : "percent"),
         commission_percent: parsed.data.commission_percent ?? null,
@@ -317,7 +335,7 @@ Deno.serve(async (req) => {
       action: "closing_document.generated",
       target_table: "closing_documents",
       target_id: docId,
-      details: { template_key, lead_id, listing_id: listing_id ?? null, deal_type: dealType },
+      details: { template_key, lead_id, listing_id: resolvedListingId, tour_id: linkedTour?.id ?? null, deal_type: dealType },
     });
 
     return new Response(

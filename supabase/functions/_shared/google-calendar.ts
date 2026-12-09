@@ -192,21 +192,26 @@ export async function createCalendarEvent(opts: {
   endISO: string;
   attendees?: { email: string; displayName?: string }[];
   location?: string;
+  eventId?: string;
+  useDefaultReminders?: boolean;
 }): Promise<{ id: string; htmlLink?: string; meetLink?: string } | { error: string }> {
   const body: any = {
+    id: opts.eventId,
     summary: opts.summary,
     description: opts.description,
     start: { dateTime: opts.startISO, timeZone: opts.timezone },
     end: { dateTime: opts.endISO, timeZone: opts.timezone },
     attendees: opts.attendees,
     location: opts.location,
-    reminders: {
-      useDefault: false,
-      overrides: [
-        { method: 'popup', minutes: 60 },
-        { method: 'email', minutes: 60 },
-      ],
-    },
+    reminders: opts.useDefaultReminders
+      ? { useDefault: true }
+      : {
+        useDefault: false,
+        overrides: [
+          { method: 'popup', minutes: 60 },
+          { method: 'email', minutes: 60 },
+        ],
+      },
     conferenceData: {
       createRequest: {
         requestId: crypto.randomUUID(),
@@ -247,12 +252,14 @@ export async function updateCalendarEvent(opts: {
   endISO?: string;
   location?: string;
   status?: 'confirmed' | 'cancelled';
+  useDefaultReminders?: boolean;
 }): Promise<{ id: string; htmlLink?: string } | { error: string }> {
   const body: any = {};
   if (opts.summary !== undefined) body.summary = opts.summary;
   if (opts.description !== undefined) body.description = opts.description;
   if (opts.location !== undefined) body.location = opts.location;
   if (opts.status !== undefined) body.status = opts.status;
+  if (opts.useDefaultReminders !== undefined) body.reminders = { useDefault: opts.useDefaultReminders };
   if (opts.startISO) body.start = { dateTime: opts.startISO, timeZone: opts.timezone };
   if (opts.endISO) body.end = { dateTime: opts.endISO, timeZone: opts.timezone };
 
