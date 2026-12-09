@@ -6,6 +6,8 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Check } from 'lucide-react';
+import { OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
+import { formatPhoneDisplay } from '@/lib/formatPhone';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,13 +34,19 @@ const OPTIONS: Array<{ value: Mode; title: string; hint: string }> = [
   },
 ];
 
+// Regular users only choose: Rita's official number (shown) or their personal number. No credentials or settings.
+const MEMBER_OPTIONS: Array<{ value: Mode; title: string; hint: string }> = [
+  { value: 'official_meta', title: 'ריטה · וואטסאפ רשמי', hint: formatPhoneDisplay(OFFICIAL_WABA_PHONE) },
+  { value: 'qr_session', title: 'מספר ווטסאפ אישי', hint: '' },
+];
+
 /**
  * Workspace-wide WhatsApp method selection. The chosen method applies to every
  * message the workspace sends and receives across the app.
  * Exception: verification codes (OTP) always ship from the official TORAFF
  * Meta number, whatever is selected here.
  */
-export function WhatsAppConnectionModeCard() {
+export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?: boolean } = {}) {
   const ownerId = useActiveWorkspaceOwnerId();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<Mode | null>(null);
@@ -82,7 +90,7 @@ export function WhatsAppConnectionModeCard() {
     toast.success(
       value === 'qr_session'
         ? 'כל ההודעות במרחב העבודה יישלחו מהמספר האישי'
-        : 'כל ההודעות במרחב העבודה יישלחו מהמספר הרשמי של Meta',
+        : memberView ? 'כל ההודעות במרחב העבודה יישלחו מוואטסאפ הרשמי של ריטה' : 'כל ההודעות במרחב העבודה יישלחו מהמספר הרשמי של Meta',
     );
   };
 
@@ -104,7 +112,7 @@ export function WhatsAppConnectionModeCard() {
           <Skeleton className="h-20 w-full" />
         ) : (
           <div className="space-y-2">
-            {OPTIONS.map((opt) => {
+            {(memberView ? MEMBER_OPTIONS : OPTIONS).map((opt) => {
               const active = mode === opt.value;
               return (
                 <button
@@ -134,7 +142,7 @@ export function WhatsAppConnectionModeCard() {
           <AlertDialogHeader>
             <AlertDialogTitle>להחליף למספר ווטסאפ אישי?</AlertDialogTitle>
             <AlertDialogDescription>
-              כל ההודעות במרחב העבודה יישלחו ויתקבלו מהמספר האישי במקום מהמספר הרשמי של Meta.
+              {memberView ? 'כל ההודעות במרחב העבודה יישלחו ויתקבלו מהמספר האישי במקום מוואטסאפ הרשמי של ריטה.' : 'כל ההודעות במרחב העבודה יישלחו ויתקבלו מהמספר האישי במקום מהמספר הרשמי של Meta.'}
               קודי אימות ימשיכו להישלח מהמספר הרשמי. יש לסרוק קוד QR כדי להשלים את החיבור.
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -235,7 +235,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   async function run(label: string, fallback: string, task: () => Promise<void>, retry: () => void) {
     setBusy(true); setError(null); setWaitStart(Date.now());
     try { await task(); if (label === 'reset' || label === 'verify' || label === 'start') setFailCount(0); }
-    catch (e) { setFailCount(n => n + 1); setError({ text: friendlyError(e, fallback), retry }); }
+    catch (e) { console.error('[personal-wa] step failed', label, e instanceof Error ? e.message : e); setFailCount(n => n + 1); setError({ text: friendlyError(e, fallback), retry }); }
     finally { setBusy(false); setWaitStart(null); }
     void label;
   }
@@ -320,6 +320,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         }
       } catch (e) {
         failures += 1;
+        console.error('[personal-wa] link check failed', e instanceof Error ? e.message : e);
         const temporary = isPersonalWaTemporaryStateError(e);
         if (!stopped && temporary) {
           setChecking(true);

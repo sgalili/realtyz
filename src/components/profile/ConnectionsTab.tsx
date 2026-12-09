@@ -503,15 +503,23 @@ export function ConnectionsTab() {
       tone: waStatus[1],
       node: (
         <div data-plain className="space-y-4">
-          {!officialPhone && (
+          {isSuperAdmin ? (
+            // Official WhatsApp credentials and settings: Super Admin only, inside a red frame.
+            <div data-keep data-testid="official-wa-admin" className="space-y-4 rounded-lg border-2 border-destructive p-3">
+              {!officialPhone && (
+                <section className="space-y-2">
+                  <MetaWhatsAppAuthCard />
+                </section>
+              )}
+              <section className={cn('space-y-2', !officialPhone && 'border-t pt-4')}>
+                <WhatsAppConnectionModeCard />
+              </section>
+            </div>
+          ) : (
             <section className="space-y-2">
-              <MetaWhatsAppAuthCard />
+              <WhatsAppConnectionModeCard memberView />
             </section>
           )}
-          <section className={cn('space-y-2', !officialPhone && 'border-t pt-4')}>
-            <h4 className="text-sm font-semibold">{`\n`}</h4>
-            <WhatsAppConnectionModeCard />
-          </section>
           {(waMode === 'qr_session' || !isSuperAdmin) && (
             <section className="space-y-2 border-t pt-4">
               <h4 className="text-sm font-semibold">
