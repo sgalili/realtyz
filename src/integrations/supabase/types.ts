@@ -10073,6 +10073,60 @@ export type Database = {
           },
         ]
       }
+      personal_whatsapp_inbound_events: {
+        Row: {
+          attempts: number
+          conversation_id: string
+          created_at: string
+          external_id: string
+          id: string
+          instance_id: string
+          payload: NonNullable<Json>
+          processed_at: string | null
+          processing_error: string | null
+          status: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          conversation_id: string
+          created_at?: string
+          external_id: string
+          id?: string
+          instance_id: string
+          payload: NonNullable<Json>
+          processed_at?: string | null
+          processing_error?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          attempts?: number
+          conversation_id?: string
+          created_at?: string
+          external_id?: string
+          id?: string
+          instance_id?: string
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          processing_error?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "personal_whatsapp_inbound_events_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "wa_monitor_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       personal_whatsapp_requests: {
         Row: {
           admin_notified_at: string | null

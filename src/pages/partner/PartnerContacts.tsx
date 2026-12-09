@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MessageCircle, Phone, Search, Users } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
-import ContactAvatar from '@/components/contacts/ContactAvatar';
+import VoterAvatar from '@/components/VoterAvatar';
 import { officialWaLink } from '@/lib/officialWa';
 import { fmtCredits, ilsToCredits } from '@/lib/credits';
 import { SUBMISSION_STATUS_LABELS } from '@/hooks/useAffiliate';
@@ -49,9 +49,9 @@ function ContactCard({ contact, licensed }: { contact: PartnerContact; licensed:
     <Card className="border-slate-200">
       <CardContent className="space-y-2 p-3">
         <div className="flex items-start gap-3">
-          <ContactAvatar
-            name={contact.full_name ?? undefined}
-            imageUrl={contact.profile_picture_url ?? undefined}
+          <VoterAvatar
+            fullName={contact.full_name ?? null}
+            profilePictureUrl={contact.profile_picture_url}
             className="h-9 w-9"
           />
           <div className="min-w-0 flex-1">

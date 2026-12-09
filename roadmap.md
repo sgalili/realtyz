@@ -1,3 +1,12 @@
+## Client actions, buyer forms and cross-channel Rita completion December 9
+- [x] Refine client actions, left-facing return, compact recent activity, purple task bell and active-action framing.
+- [x] Support desired price ranges in buyer and renter creation, preserve price in matching, use green add actions and fix WhatsApp field and dropdown dismissal.
+- [x] Preserve task field order, add one-click Google Calendar connection and limit hero search to main client pages with multi-kind filters.
+- [x] Show authorized client profile photos beside names in saved-client lists and tables; name-only import or affiliate records without a saved-photo relationship remain unchanged.
+- [x] Unify server caller identity and Rita permissions across website, WhatsApp and voice without expanding client or external access.
+- [x] Connect continuous approved personal WhatsApp inbound processing to Rita modes with durable idempotent handling, retry-safe callback acknowledgement and no permissionless automation.
+- [x] Thirty-nine focused tests passed. Signed-in mobile browser checks verified range preservation, nested select Escape and selection, green controls, multi-kind filtering, client hero search scope, 176px timeline clamps, task field order, disconnected calendar action and no overflow or page errors. No records were saved, messages sent or calls made. Live provider delivery, OAuth completion and real dialing remain unverified.
+
 ## Client hero, sticky actions and inline property matching December 9
 - [x] Show the authorized client's photo and full name in the hero with an RTL back action and full-screen photo viewing.
 - [x] Pin the opaque client action bar below the hero and make the three-line description expand from any text click.

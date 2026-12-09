@@ -22,9 +22,10 @@ import { useServerFn } from '@tanstack/react-start';
 import { deleteSentClosingDocuments } from '@/lib/sentItems.functions';
 import { canDeleteSentDocument } from '@/lib/sentItemsPolicy';
 import { fetchAllPages } from '@/lib/fetchAllPages';
+import VoterAvatar from '@/components/VoterAvatar';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
-type Lead = { id: string; full_name: string | null; phone_number: string };
+type Lead = { id: string; full_name: string | null; phone_number: string; profile_picture_url?: string | null };
 type Doc = {
   id: string; title: string; status: string; template_key: string; lead_id: string | null;
   signer_name: string | null; sign_token: string | null; pdf_path: string | null; signed_pdf_path: string | null;
@@ -78,7 +79,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
     const tourId = params.get('tour');
     let cancelled = false;
     void (async () => {
-      const { data: found } = await supabase.from('leads').select('id,full_name,phone_number').eq('id', leadId).eq('workspace_owner_id', owner).maybeSingle();
+      const { data: found } = await supabase.from('leads').select('id,full_name,phone_number,profile_picture_url').eq('id', leadId).eq('workspace_owner_id', owner).maybeSingle();
       if (cancelled || !found) return;
       let prefill: { listingId: string | null; tourId: string | null; tourDate?: string; terms?: string } = { listingId: params.get('listing'), tourId };
       let prefillLead = found as Lead;
@@ -108,7 +109,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
     const phone = normalizePhoneForStorage(newPhone);
     if (!newName.trim() || phone.replace(/\D/g, '').length < 11) { toast.error('יש להזין שם וטלפון תקין'); return; }
     setSavingLead(true);
-    const { data, error } = await supabase.from('leads').insert({ full_name: newName.trim(), phone_number: phone, workspace_owner_id: owner, assigned_to: owner, status: 'new', lead_stage: 'new' } as never).select('id,full_name,phone_number').maybeSingle();
+    const { data, error } = await supabase.from('leads').insert({ full_name: newName.trim(), phone_number: phone, workspace_owner_id: owner, assigned_to: owner, status: 'new', lead_stage: 'new' } as never).select('id,full_name,phone_number,profile_picture_url').maybeSingle();
     setSavingLead(false);
     if (error || !data) { toast.error(error?.code === '23505' ? 'לקוח עם הטלפון הזה כבר קיים. חפשו אותו בשורת החיפוש.' : 'הוספת הלקוח נכשלה'); return; }
     setLead(data as Lead); setAddingLead(false); setNewName(''); setNewPhone(''); setLeadSearch('');
@@ -126,7 +127,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
     queryKey: ['signature-lead-search', owner, leadSearch.trim()], enabled: !!owner && leadSearch.trim().length >= 2,
     queryFn: async () => {
       const q = leadSearch.trim().replace(/[%,()]/g, '');
-      const { data, error } = await supabase.from('leads').select('id,full_name,phone_number')
+      const { data, error } = await supabase.from('leads').select('id,full_name,phone_number,profile_picture_url')
         .eq('workspace_owner_id', owner ?? '').or(`full_name.ilike.%${q}%,phone_number.ilike.%${q}%`).limit(8);
       if (error) throw error;
       return (data ?? []) as Lead[];
@@ -254,7 +255,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
         </div>
         {lead ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
-            <span><span className="font-semibold">{lead.full_name || 'ללא שם'}</span> <span className="text-sm text-muted-foreground" dir="ltr">{lead.phone_number}</span></span>
+            <span className="flex items-center gap-2"><VoterAvatar fullName={lead.full_name} profilePictureUrl={lead.profile_picture_url} className="h-8 w-8" /><span><span className="font-semibold">{lead.full_name || 'ללא שם'}</span> <span className="text-sm text-muted-foreground" dir="ltr">{lead.phone_number}</span></span></span>
             <Button variant="ghost" size="sm" onClick={() => setLead(null)}>החלפת לקוח</Button>
           </div>
         ) : addingLead ? (
@@ -269,7 +270,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
               <Input value={leadSearch} onChange={e => setLeadSearch(e.target.value)} placeholder="חיפוש לקוח לפי שם או טלפון" className="pr-9 pl-10" aria-label="חיפוש לקוח" />
               <button type="button" onClick={() => { setAddingLead(true); if (leadSearch.trim() && !/\d/.test(leadSearch)) setNewName(leadSearch.trim()); else if (/\d/.test(leadSearch)) setNewPhone(leadSearch.trim()); }} aria-label="הוספת לקוח חדש" className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-success/10 text-success hover:bg-success/20"><Plus className="h-4 w-4" /></button></div>
             {(leads.data ?? []).map(l => <Button key={l.id} variant="outline" className="w-full justify-between" onClick={() => { setLead(l); setLeadSearch(''); }}>
-              <span>{l.full_name || 'ללא שם'}</span><span dir="ltr" className="text-muted-foreground">{l.phone_number}</span></Button>)}
+              <span className="flex items-center gap-2"><VoterAvatar fullName={l.full_name} profilePictureUrl={l.profile_picture_url} className="h-7 w-7" /><span>{l.full_name || 'ללא שם'}</span></span><span dir="ltr" className="text-muted-foreground">{l.phone_number}</span></Button>)}
             {leadSearch.trim().length >= 2 && leads.data?.length === 0 && <p className="text-sm text-muted-foreground">לא נמצאו לקוחות. לחצו על + כדי להוסיף לקוח חדש.</p>}
           </div>
         )}

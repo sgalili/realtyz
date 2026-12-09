@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Search } from 'lucide-react';
-import { ContactAvatar } from '@/components/contacts/ContactAvatar';
+import VoterAvatar from '@/components/VoterAvatar';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 
@@ -162,7 +162,7 @@ export function NewDemoDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                     onClick={() => pickLead(l)}
                     className="flex w-full items-center gap-2 rounded-md p-2 text-right hover:bg-accent"
                   >
-                    <ContactAvatar name={l.full_name ?? ''} imageUrl={l.profile_picture_url} className="h-8 w-8" />
+                    <VoterAvatar fullName={l.full_name ?? ''} profilePictureUrl={l.profile_picture_url} className="h-8 w-8" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{l.full_name || 'ללא שם'}</span>
                       <span className="block text-[12px] text-muted-foreground">{formatPhoneDisplay(l.phone_number)}</span>

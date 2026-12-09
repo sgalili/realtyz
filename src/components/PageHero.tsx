@@ -19,7 +19,6 @@ import { Plus,
   FileSpreadsheet,
   User,
   ArrowLeft,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -203,7 +202,7 @@ function LeadsHeroAddButton() {
           size="icon"
           variant="ghost"
           disabled={busy}
-          className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white disabled:opacity-100"
+          className="h-9 w-9 rounded-full bg-success text-success-foreground hover:bg-success/90 hover:text-success-foreground disabled:opacity-100"
           aria-label={copy.addLabel}
         >
           {busy ? (
@@ -519,7 +518,7 @@ export function PageHero() {
               <ArrowLeft className="!h-5 !w-5 -scale-x-100" strokeWidth={2.5} />
             </Button>
           )}
-          {location.pathname.startsWith('/clients/') && !/^\/clients\/(sellers|landlords)\/?$/.test(location.pathname) && <LeadsHeroSearchButton />}
+          {/^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
           {(location.pathname.startsWith("/lead-crm") || (/^\/clients\/(all|buyers|sellers|renters|landlords)\/?$/.test(location.pathname) && !searchParams.get("lead") && !clientCardOpen)) && <AiResponseToggle module="leads" />}
           {isPostsPage && <AiResponseToggle module="campaigns" />}
           {location.pathname.startsWith("/inbox") && !clientChatMode && <AiResponseToggle module="chats" />}
@@ -664,9 +663,9 @@ export function PageHero() {
           )}
           {isCrmPage && !clientCardOpen && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
-          {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowRight className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => navigate(crmChatReturn)} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowRight className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {isCrmPage && !crmChatReturn && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowRight className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => navigate(crmChatReturn)} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {isCrmPage && !crmChatReturn && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <div id="campaign-hero-back" className="flex items-center" />}
           {isPostsPage && campaignHeroCanCreate(searchParams, sidebarCounts ? sidebarCounts.campaigns > 0 : undefined) && <CampaignsHeroAddButton />}
           {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (

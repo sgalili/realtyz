@@ -1,5 +1,6 @@
 import { PropertyAttributeControls } from '@/components/properties/PropertyAttributeControls';
 import { propertyTypeOptions, formattedNumber } from '@/lib/propertyAttributes';
+import { parseBuyerBudget } from '@/lib/buyerBudget';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 /**
  * NewLeadDialog
@@ -225,6 +226,13 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
     }
 
     if (whatsapp && !normalizeIsraeliPhone(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
+    const budget = leadKind === 'buyer' || leadKind === 'renter'
+      ? parseBuyerBudget(leadKind === 'renter' ? monthlyMax : budgetMax)
+      : undefined;
+    if (budget === null) {
+      toast.error('יש להזין מחיר או טווח מחירים תקין', { description: 'לדוגמה: 7,000 או 7,000-8,000' });
+      return;
+    }
 
     // Hyper-local guard: if agent has configured service_areas, warn before
     // saving a lead outside their patch. Soft prompt only, never blocks.
@@ -264,9 +272,9 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
         preferences.rooms = num(rooms);
         preferences.sqm = num(sqm);
       }
-      if (leadKind === 'buyer') { preferences.budget_max = num(budgetMax); preferences.financing = financing; }
+      if (leadKind === 'buyer') { Object.assign(preferences, budget); preferences.financing = financing; }
       if (leadKind === 'seller') preferences.asking_price = num(budgetMax);
-      if (leadKind === 'renter') { preferences.budget_max = num(monthlyMax); preferences.monthly_rent_max = num(monthlyMax); }
+      if (leadKind === 'renter') { Object.assign(preferences, budget); preferences.monthly_rent_max = budget?.budget_max ?? null; }
       if (leadKind === 'landlord') preferences.monthly_rent = num(monthlyMax);
       if (isRental) preferences.move_in_date = moveInDate || undefined;
     }
@@ -405,6 +413,9 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
   const numberInput = (id: string, value: string, set: (v: string) => void, placeholder?: string) => (
     <Input id={id} type="text" inputMode="decimal" dir="ltr" className={`${inp} text-right`} value={fmt(value)} placeholder={placeholder} onChange={(e) => set(e.target.value.replace(/[^\d.]/g, ''))} />
   );
+  const budgetInput = (id: string, value: string, set: (v: string) => void) => (
+    <Input id={id} type="text" inputMode="text" dir="ltr" className={`${inp} text-right`} value={formattedNumber(value)} placeholder="7,000-8,000" onChange={(e) => set(e.target.value)} />
+  );
 
   return (
     <Dialog
@@ -433,7 +444,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                   role="radio"
                   aria-checked={leadKind === k.v}
                   onClick={() => pickKind(k.v)}
-                  className={`h-9 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}
+                  className={`h-9 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-success bg-success text-success-foreground' : 'border-success/40 bg-success/10 text-success hover:bg-success/20'}`}
                 >
                   {gender === 'female' ? ({seller:'מוכרת',landlord:'משכירה',trader:'משקיעה',renter:'שוכרת',broker:'מתווכת'} as Record<string,string>)[k.v] ?? k.l : k.l}
                 </button>
@@ -451,7 +462,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                 <Input id="nl-phone" dir="ltr" className={`${inp} text-right`} value={formatPhoneAsTyped(phone)} onChange={(e) => setPhone(formatPhoneAsTyped(e.target.value))} inputMode="tel" maxLength={11} />
               </Field>
               <Field id="nl-whatsapp" icon={<Phone className={ic} />} label="מספר וואטסאפ">
-                <Input id="nl-whatsapp" type="tel" inputMode="tel" dir="ltr" value={formatPhoneAsTyped(whatsapp || phone)} maxLength={11} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} />
+                <Input id="nl-whatsapp" type="tel" inputMode="tel" dir="ltr" className={`${inp} text-right`} value={formatPhoneAsTyped(whatsapp || phone)} maxLength={11} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} />
               </Field>
               <Field icon={<Users className={ic} />} label="מגדר">
                 <Select value={gender} onValueChange={(v) => setGender(v as 'male' | 'female' | 'auto')}>
@@ -490,9 +501,9 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                     <SelectContent>{PROPERTY_TYPES.map((t) => <SelectItem key={t.v} value={t.v}>{t.l}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>
-                {leadKind === 'buyer' && <Field id="nl-budget" icon={<Wallet className={ic} />} label="תקציב מבוקש ₪">{numberInput('nl-budget', budgetMax, setBudgetMax)}</Field>}
+                {leadKind === 'buyer' && <Field id="nl-budget" icon={<Wallet className={ic} />} label="תקציב מבוקש ₪">{budgetInput('nl-budget', budgetMax, setBudgetMax)}</Field>}
                 {leadKind === 'seller' && <Field id="nl-budget" icon={<Wallet className={ic} />} label="מחיר מבוקש ₪">{numberInput('nl-budget', budgetMax, setBudgetMax)}</Field>}
-                {leadKind === 'renter' && <Field id="nl-monthly" icon={<Wallet className={ic} />} label="שכר דירה מקסימלי ₪">{numberInput('nl-monthly', monthlyMax, setMonthlyMax)}</Field>}
+                {leadKind === 'renter' && <Field id="nl-monthly" icon={<Wallet className={ic} />} label="שכר דירה מבוקש ₪">{budgetInput('nl-monthly', monthlyMax, setMonthlyMax)}</Field>}
                 {leadKind === 'landlord' && <Field id="nl-monthly" icon={<Wallet className={ic} />} label="שכר דירה מבוקש ₪">{numberInput('nl-monthly', monthlyMax, setMonthlyMax)}</Field>}
                 {leadKind === 'trader' ? (
                   <>

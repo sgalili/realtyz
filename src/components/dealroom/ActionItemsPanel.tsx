@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import VoterAvatar from '@/components/VoterAvatar';
 import { Switch } from "@/components/ui/switch";
 import {
   Popover,
@@ -252,8 +253,9 @@ export function ActionItemsPanel({ onUseDraft }: Props) {
                     </Button>
                   </div>
 
-                  <div className="text-sm font-medium truncate">
-                    {s.lead?.full_name || "לקוח ללא שם"}
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                    <VoterAvatar fullName={s.lead?.full_name ?? null} profilePictureUrl={s.lead?.profile_picture_url} className="h-7 w-7 shrink-0" />
+                    <span className="truncate">{s.lead?.full_name || "לקוח ללא שם"}</span>
                   </div>
                   <div className="text-[11px] text-muted-foreground -mt-1 truncate">
                     {s.trigger_reason}

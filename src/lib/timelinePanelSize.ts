@@ -1,5 +1,5 @@
-export const TIMELINE_PANEL_DEFAULT_HEIGHT = 208; // Three text lines beside the activity heading and date.
-export const TIMELINE_PANEL_MIN_HEIGHT = 160;
+export const TIMELINE_PANEL_DEFAULT_HEIGHT = 176; // One heading line and two detail lines beside the activity date.
+export const TIMELINE_PANEL_MIN_HEIGHT = 144;
 export const TIMELINE_PANEL_MAX_HEIGHT = 720;
 export const TIMELINE_PANEL_COLLAPSE_BELOW = 120;
 

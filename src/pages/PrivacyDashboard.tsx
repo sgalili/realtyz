@@ -23,6 +23,7 @@ import { Download, Trash2, ShieldCheck, Search, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAuditEvent } from '@/lib/auditLog';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import VoterAvatar from '@/components/VoterAvatar';
 
 type Lead = {
   id: string;
@@ -31,6 +32,7 @@ type Lead = {
   email: string | null;
   city: string | null;
   created_at: string | null;
+  profile_picture_url?: string | null;
 };
 
 const TABLES_FOR_EXPORT = [
@@ -52,7 +54,7 @@ export default function PrivacyDashboard() {
     queryFn: async () => {
       let q = supabase
         .from('leads')
-        .select('id, full_name, phone_number, email, city, created_at')
+        .select('id, full_name, phone_number, email, city, created_at, profile_picture_url')
         .order('created_at', { ascending: false })
         .limit(50);
       const term = search.trim();
@@ -198,7 +200,8 @@ export default function PrivacyDashboard() {
               ) : (
                 (leads ?? []).map((lead) => (
                   <div key={lead.id} className="p-3 flex items-center justify-between gap-3 hover:bg-accent/30">
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <VoterAvatar fullName={lead.full_name} profilePictureUrl={lead.profile_picture_url} className="h-8 w-8 shrink-0" />
                       <div className="font-medium text-sm truncate">{lead.full_name ?? '(ללא שם)'}</div>
                       <div className="text-xs text-muted-foreground truncate">
                         {formatPhoneDisplay(lead.phone_number)}{lead.email ? ` · ${lead.email}` : ''}{lead.city ? ` · ${lead.city}` : ''}

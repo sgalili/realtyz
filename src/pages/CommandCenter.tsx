@@ -5,7 +5,7 @@ import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { ScheduledToursCard, useScheduledToursCount } from '@/components/dashboard/ScheduledToursCard';
 import { NewTourDialog } from '@/components/dashboard/NewTourDialog';
 import { NewDemoDialog } from '@/components/dashboard/NewDemoDialog';
-import { ContactAvatar } from '@/components/contacts/ContactAvatar';
+import VoterAvatar from '@/components/VoterAvatar';
 import { BrandIcon } from '@/components/BrandIcon';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
@@ -355,7 +355,7 @@ function ProfessionalCommandCenter() {
                 disabled={!task.leadId}
                 aria-label={`פתיחת כרטיס ליד של ${task.leadName ?? 'ליד'}`}
               >
-                <ContactAvatar name={task.leadName} imageUrl={task.leadAvatar} className="h-10 w-10 shrink-0" />
+                <VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-10 w-10 shrink-0" />
               </button>
             ) : null}
             <span className="min-w-0 flex-1">

@@ -31,6 +31,7 @@ describe('personal reply permissions', () => {
     expect(personalWaReplySchema.safeParse({ ...defaults, days: [] }).success).toBe(false);
     expect(personalWaReplySchema.safeParse({ ...defaults, start: '20:00', end: '09:00' }).success).toBe(false);
   });
+  it('missing permissions never enable automatic replies', () => expect(personalWaEffectiveReplyMode(null, 'autopilot')).toBe('manual'));
   it('notification mode never replies', () => expect(personalWaEffectiveReplyMode(defaults, 'autopilot')).toBe('manual'));
   it('semi automatic mode never upgrades to automatic replies', () => expect(personalWaEffectiveReplyMode({ ...defaults, mode: 'copilot' }, 'autopilot')).toBe('copilot'));
   it('automatic settings never upgrade an unapproved conversation', () => expect(personalWaEffectiveReplyMode({ ...defaults, mode: 'autopilot' }, 'manual')).toBe('manual'));

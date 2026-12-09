@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@/components/ui/carousel';
 import {
   Clock, Phone, MessageSquare, Home, StickyNote, Handshake, CalendarDays, Loader2,
-  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2, ListTodo, Settings2, MessageSquareText, Pause, Play, Link2,
+  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2, Bell, Settings2, MessageSquareText, Pause, Play, Link2,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { NOTE_CATEGORY_LABEL } from '@/lib/noteActions';
@@ -29,7 +29,7 @@ const KIND_STYLE: Record<string, { icon: typeof Phone; cls: string }> = {
   meeting: { icon: CalendarDays, cls: 'bg-social-messenger/10 text-social-messenger' },
   offer: { icon: Handshake, cls: 'bg-destructive/10 text-destructive' },
   note: { icon: StickyNote, cls: 'bg-muted text-muted-foreground' },
-  task: { icon: ListTodo, cls: 'bg-primary/10 text-primary' },
+  task: { icon: Bell, cls: 'bg-lead-task/10 text-lead-task' },
   signature: { icon: FileSignature, cls: 'bg-signature/10 text-signature' },
   system: { icon: Settings2, cls: 'bg-muted text-muted-foreground' },
 };
@@ -335,9 +335,9 @@ export default function SmartTimelineCard({
                       <div aria-label={resizable ? 'תוכן הפעילות' : undefined} className={`min-w-0 flex-1 ${resizable ? 'h-full min-h-0 overflow-y-auto overscroll-contain pe-1' : ''}`}>
                         <div className="mb-1 flex items-center gap-2 text-sm font-medium text-muted-foreground sm:text-base">{!resizable && <EventIcon event={evt} />}<span dir="ltr" className="tabular-nums">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>
                         <div className="mb-1 w-full">
-                          <div className="flex min-w-0 w-full flex-wrap items-center gap-2"><span className="text-lg font-bold">{evt.label}</span>{evt.taskStatus && !timelineStatusInLabel(evt.label, evt.taskStatus) && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}</div>
+                          <div className="flex min-w-0 w-full flex-wrap items-center gap-2"><span className={`text-lg font-bold ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-1' : ''}`}>{evt.label}</span>{evt.taskStatus && !timelineStatusInLabel(evt.label, evt.taskStatus) && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}</div>
                         </div>
-                        {detail && <p className={`whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80 ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-3' : ''}`}>{detail}</p>}
+                        {detail && <p className={`whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80 ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-2' : ''}`}>{detail}</p>}
                         {guidance && guidance !== detail && (!resizable || displayedHeight > TIMELINE_PANEL_DEFAULT_HEIGHT) && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-lg font-semibold text-primary">הפעולה הבאה: {guidance}</p>}
                         {hasSource && <button type="button" className="mt-2 inline-flex items-center gap-1 text-base font-medium text-primary hover:underline" onClick={event => { event.stopPropagation();openSource(evt); }} aria-label="מעבר למקור הפעילות">{!resizable && <Link2 className="h-4 w-4" />}{evt.messageTarget ? 'פתיחה בשיחה' : 'מעבר למקור'}</button>}
                       </div>

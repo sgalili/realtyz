@@ -13,3 +13,5 @@
 
 - Rita reply buttons come only from ritaActionLinks.ts (in-app paths); search_schedule/update_task/update_tour run broker-only and scoped to the active workspace owner. Why: actionable replies without exposing records to clients.
 - Google Calendar autosync tries the record creator's own connection (social_connections keyed by their user id) before the workspace owner's; patch/delete try both. Why: personal calendars with office fallback.
+- Rita website, WhatsApp and voice adapters resolve access through ritaActorPolicy using channel-verified identity, workspace and lead-facing context; roleless users and ambiguous phone matches never inherit internal access. Why: one permission model without tenant or client escalation.
+- Approved personal WhatsApp ingress is persisted in personal_whatsapp_inbound_events before callback acknowledgement; duplicates are idempotent, failed callbacks stay pending for provider retry, and missing reply permissions force manual mode. Why: continuous authorized replies without lost inbound events or permissionless sends.

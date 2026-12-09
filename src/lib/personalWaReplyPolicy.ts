@@ -21,7 +21,7 @@ export function personalWaReplyWindow(settings: PersonalWaReplySettings, now = n
 }
 
 export function personalWaEffectiveReplyMode(settings: PersonalWaReplySettings | null, conversationMode: string) {
-  if (conversationMode === 'manual' || settings?.mode === 'notify') return 'manual';
+  if (!settings || conversationMode === 'manual' || settings.mode === 'notify') return 'manual';
   if (conversationMode === 'copilot' || settings?.mode === 'copilot') return 'copilot';
   return 'autopilot';
 }

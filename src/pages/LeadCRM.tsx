@@ -5,7 +5,6 @@ import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
-import { BuyerMatchingSummaryLink } from '@/components/leads/BuyerMatchingSummaryLink';
 import { OwnerPropertiesPanel } from '@/components/leads/OwnerPropertiesPanel';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
@@ -62,7 +61,7 @@ import {
   Heart, MessageCircle, UserPlus, Map, Smile, Meh, Frown,
   Wallet, Compass, Radio, Target, Home as HomeIcon, Phone as PhoneIcon, Mail,
   Loader2, Pencil, Check, Send, SlidersHorizontal, Snowflake, Sun, Flame, Handshake, PenLine, Mountain,
-  Square, SquareCheckBig, ListTodo,
+  Square, SquareCheckBig, ListTodo, Bell,
 } from 'lucide-react';
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -246,7 +245,7 @@ function contactSubtitle(lead: any, messages: any[] = [], chats: any[] = []): st
   if (kind === 'seller') return `${female ? 'מוכרת' : 'מוכר'} ${propertyType}${location ? ` ב${location}` : ''}`;
   if (kind === 'landlord') return `${female ? 'משכירה' : 'משכיר'} ${propertyType}${location ? ` ב${location}` : ''}`;
   if (kind === 'renter' || kind === 'buyer') return `${female ? 'מחפשת' : 'מחפש'} ${propertyType} ${kind === 'renter' ? 'להשכרה' : 'לקנייה'}${location ? ` ב${location}` : ''}`;
-  return city ? `ליד מ${city}` : 'ליד';
+  return city;
 }
 
 // Lenient phone cleaner. Accepts any standard-length number (8-11 digits),
@@ -1957,8 +1956,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       type="button"
                       aria-pressed={on}
                       onClick={() => {
-                        const typePath = allClients ? CLIENT_TYPE_NAVIGATION.find((item) => item.kind === t.v)?.path : undefined;
-                        if (typePath) { navigate(typePath); return; }
                         if (urlSide) { const params = new URLSearchParams(routeLocation.search); params.delete('side'); const q = params.toString(); navigate({ pathname: routeLocation.pathname, search: q ? `?${q}` : '' }, { replace: true, state: routeLocation.state }); }
                         setLeadKinds((cur) => on ? cur.filter((k) => k !== t.v) : [...cur, t.v]);
                       }}
@@ -2461,6 +2458,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               }
             };
 
+            const leadDescription = [contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ');
+
             return (
               <>
                 <div className="sticky top-0 z-30 flex min-h-14 items-center justify-center bg-background py-2" role="toolbar" aria-label="פעולות לקוח">
@@ -2491,37 +2490,36 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       }));
                     return (
                       <div className="scrollbar-none flex h-10 min-w-0 items-center justify-center gap-2 overflow-x-auto whitespace-nowrap">
+                        <Popover>
+                          <PopoverTrigger asChild><button type="button" aria-label="מצב ריטה ללקוח זה" title="מצב ריטה ללקוח זה" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent hover:bg-muted"><RitaAvatar className="h-[22.5px] w-[22.5px] !rounded-[6px]" /></button></PopoverTrigger>
+                          <PopoverContent dir="rtl" align="center" className="w-auto p-2"><RitaModeSelector label="מצב ריטה ללקוח זה" value={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onChange={mode => void setCardRitaMode(selectedVoter.id, mode)} /></PopoverContent>
+                        </Popover>
                         {channels.map((c) => {
                           const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
                           const aria = { 'aria-label': c.label, title: c.label } as const;
                           return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
                         {listingsEnabled && (
-                          <button type="button" aria-label="חתימה דיגיטלית" title="חתימה דיגיטלית" aria-expanded={cardPanel === 'signature'} onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-orange-500 transition-colors hover:bg-muted"><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} /></button>
+                          <button type="button" aria-label="חתימה דיגיטלית" title="חתימה דיגיטלית" aria-expanded={cardPanel === 'signature'} onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-orange-500 transition-colors hover:bg-muted ${cardPanel === 'signature' ? 'ring-2 ring-current ring-offset-2 ring-offset-background' : ''}`}><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} /></button>
                         )}
-                        {selectedMatchKind && <button type="button" aria-label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" aria-expanded={cardPanel === 'matching'} onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
+                        {selectedMatchKind && <button type="button" aria-label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" aria-expanded={cardPanel === 'matching'} onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10 ${cardPanel === 'matching' ? 'ring-2 ring-current ring-offset-2 ring-offset-background' : ''}`}>
                           <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>}
                         {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} />}
-                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" aria-expanded={cardPanel === 'task'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-lead-task transition-colors hover:bg-lead-task/10">
-                          <ListTodo className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" aria-expanded={cardPanel === 'task'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-lead-task transition-colors hover:bg-lead-task/10 ${cardPanel === 'task' ? 'ring-2 ring-current ring-offset-2 ring-offset-background' : ''}`}>
+                          <Bell className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
-                        <Popover>
-                          <PopoverTrigger asChild><button type="button" aria-label="מצב ריטה ללקוח זה" title="מצב ריטה ללקוח זה" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent hover:bg-muted"><RitaAvatar className="h-[22.5px] w-[22.5px] !rounded-[6px]" /></button></PopoverTrigger>
-                          <PopoverContent dir="rtl" align="center" className="w-auto p-2"><RitaModeSelector label="מצב ריטה ללקוח זה" value={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onChange={mode => void setCardRitaMode(selectedVoter.id, mode)} /></PopoverContent>
-                        </Popover>
                       </div>
                     );
                   })()}
                 </div>
 
-                <div className="w-full min-w-0 px-4 pt-2 text-center">
-                  <LeadDescription key={selectedVoter.id} text={[contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ')} />
-                  {selectedMatchKind && <BuyerMatchingSummaryLink leadId={selectedVoter.id} onOpen={() => setCardPanel('matching')} />}
-                </div>
+                {leadDescription && <div className="w-full min-w-0 px-4 pt-2 text-center">
+                  <LeadDescription key={selectedVoter.id} text={leadDescription} />
+                </div>}
 
                 {cardPanel === 'matching' && <div className="mt-4"><BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} /></div>}
                 {cardPanel === 'task' && <div className="mt-4"><TaskFormDialog inline lockLead open onOpenChange={(v) => { if (!v) setCardPanel(null); }} title={`משימה חדשה: ${selectedVoter.full_name || 'ללא שם'}`} submitLabel="שמור משימה" initial={{ lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } as any }} onSubmit={saveCardTask} /></div>}

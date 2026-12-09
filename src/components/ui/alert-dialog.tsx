@@ -1,7 +1,7 @@
 import * as React from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-dialog";
 import { Dialog as DismissibleDialog } from './dialog';
-import { DismissLayer } from './dismissible-layer';
+import { DismissLayer, dismissOuterLayerOnly } from './dismissible-layer';
 import { X } from 'lucide-react';
 
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ const AlertDialogContent = React.forwardRef<
   const dismiss = React.useContext(DismissLayer);
   return (
   <AlertDialogPortal>
-    <AlertDialogOverlay onPointerDown={event => { if (event.target === event.currentTarget) dismiss(); }} />
+    <AlertDialogOverlay />
     <AlertDialogPrimitive.Content
       ref={ref}
       className={cn(
@@ -44,9 +44,9 @@ const AlertDialogContent = React.forwardRef<
       )}
       {...props}
       role="alertdialog"
-      onPointerDownOutside={dismiss}
-      onInteractOutside={() => {}}
-      onEscapeKeyDown={dismiss}
+      onPointerDownOutside={event => { props.onPointerDownOutside?.(event); dismissOuterLayerOnly(event, dismiss); }}
+      onInteractOutside={event => { props.onInteractOutside?.(event); dismissOuterLayerOnly(event, dismiss); }}
+      onEscapeKeyDown={event => { props.onEscapeKeyDown?.(event); dismissOuterLayerOnly(event, dismiss); }}
       data-site-dialog
     >
       <div className="absolute end-3 top-3"><AlertDialogPrimitive.Close aria-label="סגירה" onClick={dismiss} className="flex h-9 w-9 items-center justify-center text-muted-foreground"><X className="h-4 w-4" /></AlertDialogPrimitive.Close></div>

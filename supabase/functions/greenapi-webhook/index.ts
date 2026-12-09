@@ -103,14 +103,37 @@ Deno.serve(async (req) => {
         return json({ ok: true, monitoring: true });
       }
       if (sender === chat && /^9725\d{8}@c\.us$/.test(sender) && text && externalId) {
-        const { data: conversation } = await admin.from('wa_monitor_conversations').select('id').eq('instance_id', instance).eq('sender_chat_id', sender).eq('status', 'active').maybeSingle();
+        const conversationResult = await admin.from('wa_monitor_conversations').select('id,workspace_owner_id').eq('instance_id', instance).eq('sender_chat_id', sender).eq('status', 'active').maybeSingle();
+        if (conversationResult.error) return json({ ok: false, error: 'conversation_read_failed' }, 500);
+        const conversation = conversationResult.data;
         if (conversation) {
-          const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
-          await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-monitor/callback`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
-            body: JSON.stringify({ instance, sender, externalId, text, timestamp }),
-          }).catch(() => null);
-          return json({ ok: true, managed: true });
+          let event: { id: string; status: string; attempts: number } | null = null;
+          const inserted = await admin.from('personal_whatsapp_inbound_events').insert({ instance_id: instance, external_id: externalId, workspace_owner_id: conversation.workspace_owner_id, conversation_id: conversation.id, payload: { sender, text, timestamp } }).select('id,status,attempts').single();
+          if (inserted.error?.code === '23505') {
+            const existing = await admin.from('personal_whatsapp_inbound_events').select('id,status,attempts').eq('instance_id', instance).eq('external_id', externalId).single();
+            event = existing.data;
+            if (existing.error || !event) return json({ ok: false, error: 'inbound_read_failed' }, 500);
+          } else if (inserted.error) {
+            return json({ ok: false, error: 'inbound_persistence_failed' }, 500);
+          } else event = inserted.data;
+          if (!event) return json({ ok: false, error: 'inbound_persistence_failed' }, 500);
+          if (event.status === 'processed') return json({ ok: true, managed: true, duplicate: true });
+          await admin.from('personal_whatsapp_inbound_events').update({ attempts: event.attempts + 1, updated_at: new Date().toISOString(), processing_error: null }).eq('id', event.id);
+          try {
+            const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+            const response = await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-monitor/callback`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+              body: JSON.stringify({ instance, sender, externalId, text, timestamp }),
+            });
+            const result = await response.json().catch(() => null) as { ok?: boolean } | null;
+            if (!response.ok || !result?.ok) throw new Error(`managed_callback_failed_${response.status}`);
+            await admin.from('personal_whatsapp_inbound_events').update({ status: 'processed', processed_at: new Date().toISOString(), updated_at: new Date().toISOString(), processing_error: null }).eq('id', event.id);
+            return json({ ok: true, managed: true });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            await admin.from('personal_whatsapp_inbound_events').update({ processing_error: message, updated_at: new Date().toISOString() }).eq('id', event.id);
+            return json({ ok: false, error: 'managed_callback_pending_retry' }, 500);
+          }
         }
       }
       console.error('[greenapi-webhook] incoming_routing_disabled', { webhook_type: type, has_instance: Boolean(payload?.instanceData?.idInstance), has_sender: Boolean(payload?.senderData?.sender) });

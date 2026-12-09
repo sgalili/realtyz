@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskFormDialog';
+import VoterAvatar from '@/components/VoterAvatar';
 
 /**
  * Quick actions are TWO standalone dialogs — a task ("משימה") and a call
@@ -22,7 +23,7 @@ import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskForm
  */
 type FlowKey = 'reminder' | 'interaction';
 
-type LeadLite = { id: string; full_name: string | null; phone_number: string | null; city: string | null; deal_type: string | null };
+type LeadLite = { id: string; full_name: string | null; phone_number: string | null; city: string | null; deal_type: string | null; profile_picture_url?: string | null };
 
 const CHANNELS: Array<{ value: string; label: string }> = [
   { value: 'whatsapp', label: 'וואטסאפ' },
@@ -107,7 +108,7 @@ export default function QuickActionDrawer() {
       if (digits.length >= 3) filters.push(`phone_number.ilike.%${digits}%`);
       const { data } = await (supabase as any)
         .from('leads')
-        .select('id, full_name, phone_number, city, deal_type')
+        .select('id, full_name, phone_number, city, deal_type, profile_picture_url')
         .or(filters.join(','))
         .limit(8);
       if (cancelled) return;
@@ -213,7 +214,8 @@ export default function QuickActionDrawer() {
       <Label className="text-sm font-semibold">ליד</Label>
       {lead ? (
         <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <VoterAvatar fullName={lead.full_name} profilePictureUrl={lead.profile_picture_url} className="h-8 w-8 shrink-0" />
             <p className="truncate text-sm font-bold text-foreground">{lead.full_name || 'ללא שם'}</p>
             <p className="truncate text-xs text-muted-foreground">
               {lead.phone_number ? formatPhoneDisplay(lead.phone_number) : '—'}{lead.city ? ` · ${lead.city}` : ''}
@@ -244,7 +246,7 @@ export default function QuickActionDrawer() {
                   onClick={() => { setLead(r); setLeadResults([]); }}
                   className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-right transition hover:bg-accent"
                 >
-                  <span className="truncate text-sm font-semibold">{r.full_name || 'ללא שם'}</span>
+                  <span className="flex min-w-0 items-center gap-2"><VoterAvatar fullName={r.full_name} profilePictureUrl={r.profile_picture_url} className="h-7 w-7 shrink-0" /><span className="truncate text-sm font-semibold">{r.full_name || 'ללא שם'}</span></span>
                   <span className="shrink-0 text-xs text-muted-foreground">{r.phone_number ? formatPhoneDisplay(r.phone_number) : ''}</span>
                 </button>
               ))}

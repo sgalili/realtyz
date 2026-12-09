@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatPhoneDisplay } from "@/lib/formatPhone";
 import { AddVoiceDialog } from "@/components/voice/AddVoiceDialog";
+import VoterAvatar from '@/components/VoterAvatar';
 
 const UDI_VOICE = { id: "udi", name: "אודי ויטמן", voice_id: "4eohDAy1kTS18Cnf0HiN" };
 
@@ -45,7 +46,7 @@ export default function AiDialer() {
     queryKey: ["dialer-leads-all"],
     queryFn: async () => {
       const { data } = await supabase.from("leads")
-        .select("id, full_name, phone_number, city")
+        .select("id, full_name, phone_number, city, profile_picture_url")
         .not("phone_number", "is", null)
         .order("full_name", { ascending: true })
         .limit(1000);
@@ -239,7 +240,8 @@ export default function AiDialer() {
                   <div className="max-h-40 overflow-y-auto divide-y divide-border/50">
                     {filteredLeads.map((l: any) => (
                       <label key={l.id} className="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer hover:bg-muted/40">
-                        <div className="flex-1 min-w-0 text-right">
+                        <div className="flex min-w-0 flex-1 items-center gap-2 text-right">
+                          <VoterAvatar fullName={l.full_name} profilePictureUrl={l.profile_picture_url} className="h-8 w-8 shrink-0" />
                           <div className="text-sm font-medium truncate">{l.full_name || "ללא שם"}</div>
                           <div className="text-[11px] text-muted-foreground font-mono" dir="ltr">{formatPhoneDisplay(l.phone_number)}</div>
                         </div>

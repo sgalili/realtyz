@@ -11,7 +11,9 @@ import { TaskCalendarPanel } from '@/components/tasks/TaskCalendarPanel';
 const MENU = '__menu';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
-import { ContactAvatar } from '@/components/contacts/ContactAvatar';
+import VoterAvatar from '@/components/VoterAvatar';
+import { useQuery } from '@tanstack/react-query';
+import { GoogleCalendarConnectCard } from '@/components/calendar/GoogleCalendarConnectCard';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { toast } from 'sonner';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -104,8 +106,18 @@ export default function TaskFormDialog({
   const [saving, setSaving] = useState(false);
   const [calendarSlots, setCalendarSlots] = useState<Array<{ start: string; end: string }>>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
-  const [calendarConnected, setCalendarConnected] = useState<boolean | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarError, setCalendarError] = useState('');
+  const calendarConnection = useQuery({
+    queryKey: ['google-calendar-conn', ownerId],
+    enabled: !!ownerId && !personal,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('social_connections').select('id,is_connected').eq('platform', 'google_calendar').eq('workspace_owner_id', ownerId as string).order('is_connected', { ascending: false }).limit(1);
+      if (error) throw error;
+      return (data ?? [])[0] ?? null;
+    },
+  });
+  const calendarConnected = calendarConnection.data?.is_connected === true;
 
   useEffect(() => {
     if (!open) return;
@@ -119,7 +131,7 @@ export default function TaskFormDialog({
     setLeadQuery('');
     setLeadResults([]);
     setCalendarSlots([]);
-    setCalendarConnected(null);
+    setCalendarError('');
     setCalendarOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial?.lead?.id, initial?.when, initial?.priority, initial?.text, initial?.actionType, initial?.whatsappRecipient, initial?.calendarSync]);
@@ -149,6 +161,7 @@ export default function TaskFormDialog({
 
   const loadCalendarSlots = async () => {
     setCalendarLoading(true);
+    setCalendarError('');
     try {
       const { data, error } = await supabase.functions.invoke('calendar-availability', {
         body: { lead_id: lead?.id ?? null, duration_minutes: 30, create_booking_token: false },
@@ -156,11 +169,10 @@ export default function TaskFormDialog({
       if (error || !data?.ok) throw new Error(data?.error || error?.message || 'calendar_unavailable');
       const slots = Array.isArray(data.slots) ? data.slots : [];
       setCalendarSlots(slots);
-      setCalendarConnected(true);
       if (slots[0]?.start) setWhen(toLocalDateTime(slots[0].start));
     } catch {
       setCalendarSlots([]);
-      setCalendarConnected(false);
+      setCalendarError('לא ניתן לבדוק זמינות ביומן כרגע. אפשר לנסות שוב.');
     } finally {
       setCalendarLoading(false);
     }
@@ -171,7 +183,7 @@ export default function TaskFormDialog({
     if (!when) { toast.error('בחר מועד'); return; }
     setSaving(true);
     try {
-      await onSubmit({ lead, when, priority: priority || 'medium', text: text.trim(), actionType: actionType || 'follow_up', whatsappRecipient: (whatsappRecipient || 'none') as TaskWhatsappRecipient, calendarSync });
+      await onSubmit({ lead, when, priority: priority || 'medium', text: text.trim(), actionType: actionType || 'follow_up', whatsappRecipient: (whatsappRecipient || 'none') as TaskWhatsappRecipient, calendarSync: calendarSync && calendarConnected });
       onOpenChange(false);
     } catch (e: any) {
       toast.error(e?.message ?? 'שמירת המשימה נכשלה');
@@ -187,7 +199,7 @@ export default function TaskFormDialog({
           <div className="flex items-center gap-2">
             {!personal && <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
             <D.Title className="flex min-w-0 items-center gap-2 text-lg font-extrabold">
-              <BellRing className="h-5 w-5 shrink-0 text-primary" />
+              <BellRing className="h-5 w-5 shrink-0 text-lead-task" />
               <span className="min-w-0 truncate">{title}</span>
             </D.Title>
           </div>
@@ -200,9 +212,9 @@ export default function TaskFormDialog({
             {lead ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <ContactAvatar
-                    name={lead.full_name}
-                    imageUrl={lead.profile_picture_url}
+                  <VoterAvatar
+                    fullName={lead.full_name}
+                    profilePictureUrl={lead.profile_picture_url}
                     className="h-9 w-9 shrink-0"
                   />
                   <div className="min-w-0">
@@ -242,7 +254,7 @@ export default function TaskFormDialog({
                         className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-right transition hover:bg-accent"
                       >
                         <span className="flex min-w-0 items-center gap-2">
-                          <ContactAvatar name={r.full_name} imageUrl={r.profile_picture_url} className="h-7 w-7 shrink-0" />
+                          <VoterAvatar fullName={r.full_name} profilePictureUrl={r.profile_picture_url} className="h-7 w-7 shrink-0" />
                           <span className="truncate text-sm font-semibold">{r.full_name || 'ללא שם'}</span>
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground">
@@ -281,11 +293,11 @@ export default function TaskFormDialog({
 
           {!personal && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
             <span className="text-base font-semibold">פרסום ביומן Google</span>
-            <Switch checked={calendarSync} onCheckedChange={setCalendarSync} aria-label="פרסום ביומן Google" />
+            <Switch checked={calendarSync && calendarConnected} disabled={!calendarConnected} onCheckedChange={setCalendarSync} aria-label="פרסום ביומן Google" />
           </label>}
-          {!personal && calendarConnected === false && (
-            <a href="/settings/connections" className="text-sm font-medium text-primary underline-offset-4 hover:underline">התחבר ליומן Google</a>
-          )}
+          {!personal && calendarConnection.isSuccess && !calendarConnected && <GoogleCalendarConnectCard />}
+          {!personal && calendarConnection.isError && <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 p-3 text-sm text-destructive"><span>לא ניתן לבדוק את חיבור היומן</span><Button type="button" variant="outline" size="sm" onClick={() => void calendarConnection.refetch()}>ניסיון חוזר</Button></div>}
+          {calendarError && <p role="status" className="text-sm text-destructive">{calendarError}</p>}
 
           {!personal && <Select value={whatsappRecipient || MENU} onValueChange={value => setWhatsappRecipient((value === MENU ? '' : value) as TaskWhatsappRecipient)}>
             <SelectTrigger aria-label="תזכורת וואטסאפ"><SelectValue /></SelectTrigger>

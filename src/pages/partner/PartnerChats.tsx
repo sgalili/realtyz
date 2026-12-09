@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowRight, Bot, MessageCircle, Search, Send, User } from 'lucide-react';
 import { toast } from 'sonner';
-import ContactAvatar from '@/components/contacts/ContactAvatar';
+import VoterAvatar from '@/components/VoterAvatar';
 import {
   PARTNER_CHANNEL_LABELS,
   usePartnerChatMessages,
@@ -54,7 +54,7 @@ function ChatThread({ chat, onBack }: { chat: PartnerChat; onBack: () => void })
         <Button variant="ghost" size="icon" onClick={onBack} aria-label="חזרה">
           <ArrowRight className="h-4 w-4" />
         </Button>
-        <ContactAvatar name={chat.full_name ?? undefined} imageUrl={chat.profile_picture_url ?? undefined} className="h-8 w-8" />
+        <VoterAvatar fullName={chat.full_name ?? null} profilePictureUrl={chat.profile_picture_url} className="h-8 w-8" />
         <div className="min-w-0">
           <p className="truncate text-[14px] font-medium text-slate-800">{chat.full_name || chat.phone_number || 'ליד'}</p>
           <p className="text-[12px] text-slate-500">
@@ -166,7 +166,7 @@ export default function PartnerChats() {
               className="cursor-pointer border-slate-200 transition hover:bg-slate-50"
             >
               <CardContent className="flex items-start gap-3 p-3">
-                <ContactAvatar name={c.full_name ?? undefined} imageUrl={c.profile_picture_url ?? undefined} className="h-9 w-9" />
+                <VoterAvatar fullName={c.full_name ?? null} profilePictureUrl={c.profile_picture_url} className="h-9 w-9" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="min-w-0 flex-1 truncate text-[14px] font-medium text-slate-800">

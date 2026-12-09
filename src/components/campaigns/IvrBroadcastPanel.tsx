@@ -18,6 +18,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import VoterAvatar from '@/components/VoterAvatar';
 
 // Reads the real JSON error body from the IVR function instead of the generic non-2xx message.
 async function invokeIvr(body: Record<string, unknown>): Promise<{ data: any; errorText: string | null }> {
@@ -39,7 +40,7 @@ async function invokeIvr(body: Record<string, unknown>): Promise<{ data: any; er
 }
 import { AddVoiceDialog } from '@/components/voice/AddVoiceDialog';
 
-type IvrLead = { id: string; full_name: string | null; phone: string | null; city?: string | null };
+type IvrLead = { id: string; full_name: string | null; phone: string | null; city?: string | null; profile_picture_url?: string | null };
 type ClonedVoice = { id: string; name: string; voice_id: string; preview_url?: string | null };
 type ListingOpt = {
   id: string; property_title: string | null; address: string | null; city: string | null;
@@ -149,7 +150,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
     (async () => {
       setLoadingLeads(true);
       const [{ data: leadRows }, { data: voiceRows }, { data: listingRows }, { data: ownerRow }] = await Promise.all([
-        supabase.from('leads').select('id, full_name, phone_number, city')
+        supabase.from('leads').select('id, full_name, phone_number, city, profile_picture_url')
           .eq('workspace_owner_id', workspaceId)
           .not('phone_number', 'is', null).order('full_name', { ascending: true }).limit(1000),
         supabase.from('cloned_voices').select('id, name, voice_id, preview_url').eq('workspace_owner_id', workspaceId).order('created_at', { ascending: false }),
@@ -164,7 +165,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
       if (cancelled) return;
       setOwnerName(String((ownerRow as any)?.full_name ?? '').trim());
       setLeads(((leadRows as any[]) ?? []).map((r) => ({
-        id: r.id, full_name: r.full_name, phone: r.phone_number, city: r.city,
+        id: r.id, full_name: r.full_name, phone: r.phone_number, city: r.city, profile_picture_url: r.profile_picture_url,
       })));
       setClonedVoices((voiceRows ?? []) as ClonedVoice[]);
       setListings((listingRows ?? []) as ListingOpt[]);
@@ -696,7 +697,8 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
                 <div className="max-h-44 overflow-y-auto divide-y divide-border/50">
                   {filteredLeads.map((l) => (
                     <label key={l.id} className="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer hover:bg-muted/40">
-                      <div className="flex-1 min-w-0 text-right">
+                      <div className="flex min-w-0 flex-1 items-center gap-2 text-right">
+                        <VoterAvatar fullName={l.full_name} profilePictureUrl={l.profile_picture_url} className="h-8 w-8 shrink-0" />
                         <div className="text-sm font-medium truncate">{l.full_name || 'ללא שם'}</div>
                         <div className="text-[11px] text-muted-foreground font-mono" dir="ltr">{formatPhoneDisplay(l.phone)}</div>
                       </div>

@@ -40,7 +40,7 @@ import {
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
-import { ContactAvatar } from '@/components/contacts/ContactAvatar';
+import VoterAvatar from '@/components/VoterAvatar';
 import { BrandIcon } from '@/components/BrandIcon';
 import { NewTourDialog, type EditableTour } from '@/components/dashboard/NewTourDialog';
 import { SignatureStatusStrip } from '@/components/signature/SignatureStatusStrip';
@@ -400,7 +400,7 @@ export function ScheduledToursCard({
             disabled={!leadId}
             aria-label={`פתיחת כרטיס ליד של ${t.client_name}`}
           >
-            <ContactAvatar name={t.client_name} imageUrl={avatarOf(t)} className="h-8 w-8" />
+            <VoterAvatar fullName={t.client_name} profilePictureUrl={avatarOf(t)} className="h-8 w-8" />
             <span className="truncate hover:underline">{t.client_name}</span>
           </button>
           <div className="flex flex-wrap items-center gap-1">

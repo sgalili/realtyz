@@ -9,6 +9,7 @@
 // Strictly business KPIs. No political/survey data.
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import VoterAvatar from '@/components/VoterAvatar';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -140,7 +141,7 @@ export default function BusinessPerformance() {
       sinceDate.setDate(sinceDate.getDate() - Number(windowDays));
       const { data, error } = await supabase
         .from('leads')
-        .select('id, full_name, lead_stage, interaction_outcome, commission_amount, expected_close_date, last_interaction_at')
+        .select('id, full_name, lead_stage, interaction_outcome, commission_amount, expected_close_date, last_interaction_at, profile_picture_url')
         .eq('is_demo', false)
         .eq('workspace_owner_id', activeWorkspaceId!)
         .gte('created_at', sinceDate.toISOString())
@@ -150,6 +151,7 @@ export default function BusinessPerformance() {
       return (data || []) as Array<{
         id: string;
         full_name: string | null;
+        profile_picture_url: string | null;
         lead_stage: string | null;
         interaction_outcome: string | null;
         commission_amount: number | null;
@@ -383,8 +385,9 @@ export default function BusinessPerformance() {
                       className="flex items-center justify-between gap-3 rounded-md border p-2.5 hover:bg-muted/40 transition-colors"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium truncate">
-                          {l.full_name || 'ליד ללא שם'}
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                          <VoterAvatar fullName={l.full_name} profilePictureUrl={l.profile_picture_url} className="h-7 w-7 shrink-0" />
+                          <span className="truncate">{l.full_name || 'ליד ללא שם'}</span>
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           {stageBadge && (

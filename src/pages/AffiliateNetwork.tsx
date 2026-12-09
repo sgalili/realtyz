@@ -82,7 +82,7 @@ import {
 } from "@/hooks/useAffiliate";
 import { fmtILS } from "@/lib/formatCurrency";
 import { PropertyThumb, propertyFullAddress } from "@/components/leads/LinkedPropertiesField";
-import ContactAvatar from "@/components/contacts/ContactAvatar";
+import VoterAvatar from '@/components/VoterAvatar';
 import type { UnifiedResult } from "@/lib/propertySearch";
 import { ResultTable } from "@/pages/Properties";
 import { useListingPublishers } from "@/hooks/useListingPublishers";
@@ -648,9 +648,9 @@ loading ? (
                           disabled={!s.lead?.id}
                           onClick={() => s.lead?.id && openLead(s.lead.id)}
                         >
-                          <ContactAvatar
-                            name={s.lead?.full_name || s.lead_name}
-                            imageUrl={s.lead?.profile_picture_url}
+                          <VoterAvatar
+                            fullName={s.lead?.full_name || s.lead_name}
+                            profilePictureUrl={s.lead?.profile_picture_url}
                             className="h-8 w-8"
                           />
                           <span className="truncate">{s.lead?.full_name || s.lead_name}</span>
@@ -838,9 +838,9 @@ loading ? (
                           onClick={() => openLead(r.lead?.id ?? "")}
                           className="h-auto w-full justify-start gap-2 bg-slate-50 px-2.5 py-2 text-[12px] font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
                         >
-                          <ContactAvatar
-                            name={r.lead.full_name}
-                            imageUrl={r.lead.profile_picture_url}
+                          <VoterAvatar
+                            fullName={r.lead.full_name}
+                            profilePictureUrl={r.lead.profile_picture_url}
                             className="h-8 w-8"
                           />
                           <span>{r.lead.full_name || "ליד"}</span>

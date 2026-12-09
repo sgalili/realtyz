@@ -11,6 +11,7 @@ import { Sparkles, TrendingUp, Zap } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
+import VoterAvatar from '@/components/VoterAvatar';
 
 type MatchRow = {
   id: string;
@@ -20,7 +21,7 @@ type MatchRow = {
   match_reasons: string[];
   status: string;
   created_at: string;
-  leads: { full_name: string | null } | null;
+  leads: { full_name: string | null; profile_picture_url: string | null } | null;
   listings: { property_title: string | null; city: string | null } | null;
 };
 
@@ -50,7 +51,7 @@ function LegacyMatchProgressCard() {
         supabase.from('deal_room_matches').select('id', { count: 'exact', head: true })
           .eq('broker_id', user!.id).gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString()),
         supabase.from('deal_room_matches')
-          .select('id, lead_id, listing_id, match_score, match_reasons, status, created_at, leads(full_name), listings(property_title, city)')
+          .select('id, lead_id, listing_id, match_score, match_reasons, status, created_at, leads(full_name, profile_picture_url), listings(property_title, city)')
           .eq('broker_id', user!.id)
           .order('match_score', { ascending: false })
           .order('created_at', { ascending: false })
@@ -128,7 +129,7 @@ function LegacyMatchProgressCard() {
                   {Math.round(Number(m.match_score))}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{m.leads?.full_name ?? 'ליד'}</div>
+                  <div className="flex items-center gap-2 font-medium"><VoterAvatar fullName={m.leads?.full_name ?? null} profilePictureUrl={m.leads?.profile_picture_url} className="h-7 w-7 shrink-0" /><span className="truncate">{m.leads?.full_name ?? 'ליד'}</span></div>
                   <div className="truncate text-xs text-muted-foreground">
                     {m.listings?.property_title ?? 'נכס'} · {m.listings?.city ?? ''}
                   </div>

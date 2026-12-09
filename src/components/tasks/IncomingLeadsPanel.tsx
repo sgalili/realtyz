@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import VoterAvatar from '@/components/VoterAvatar';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { RITA_WORKSPACE_OWNER_ID } from '@/config/workspaceMode';
 import { fetchAllPages } from '@/lib/fetchAllPages';
@@ -164,11 +165,15 @@ export function IncomingLeadsPanel({ mode, view, month, onMonthChange, openDay, 
               onClick={() => navigate(target)}
               className="flex w-full items-start gap-3 rounded-lg border border-border bg-card p-3 text-right transition-colors hover:bg-accent/40"
             >
-              <ContactAvatar
+              {isLead ? <VoterAvatar
+                fullName={name}
+                profilePictureUrl={row.profile_picture_url ?? null}
+                className="mt-0.5 h-9 w-9 shrink-0"
+              /> : <ContactAvatar
                 name={name}
                 imageUrl={row.profile_picture_url ?? null}
                 className="mt-0.5 h-9 w-9 shrink-0"
-              />
+              />}
               {isLead ? null : <CalendarClock className="mt-1.5 h-4 w-4 shrink-0 text-primary" />}
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="flex flex-wrap items-center gap-2">

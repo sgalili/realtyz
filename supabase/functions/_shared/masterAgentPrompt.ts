@@ -1,3 +1,5 @@
+import { resolveRitaActorPolicy } from './ritaActorPolicy.ts';
+
 // ============================================================
 // masterAgentPrompt.ts — THE canonical master system prompt for every
 // TORAFF agent surface (in-app chat, WhatsApp auto-replies, CRM
@@ -108,17 +110,20 @@ export async function resolveAgentIdentity(opts: {
     const roles = (roleRows ?? [])
       .map((r: any) => String(r?.role ?? "").toLowerCase())
       .filter(Boolean);
-    const hasInternalRole = roles.some((r) => INTERNAL_ROLES.has(r));
+    let membershipRole: string | null = null;
+    if (workspaceOwnerId && workspaceOwnerId !== userId) {
+      const { data: membership } = await client.from('workspace_memberships').select('role').eq('user_id', userId).eq('workspace_owner_id', workspaceOwnerId).maybeSingle();
+      membershipRole = (membership?.role as string | null | undefined) ?? null;
+    }
+    const policy = resolveRitaActorPolicy({ actorUserId: userId, workspaceOwnerId, roles, membershipRole });
     return {
-      mode: hasInternalRole || roles.length === 0 ? "internal" : "external",
+      mode: policy.audience === 'internal' ? 'internal' : 'external',
       userId,
       roles,
       isService: false,
-      reason: hasInternalRole
-        ? `verified internal role: ${roles.join(",")}`
-        : roles.length === 0
-          ? "authenticated workspace owner (no explicit role row)"
-          : `roles present but none internal: ${roles.join(",")}`,
+      reason: policy.audience === 'internal'
+        ? `verified internal workspace identity: ${[...roles, membershipRole].filter(Boolean).join(',') || 'owner'}`
+        : 'no verified internal workspace permission',
     };
   } catch (e) {
     return {

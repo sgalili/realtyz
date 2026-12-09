@@ -14,6 +14,7 @@
 // pitches a demo to them.
 
 import { waPhoneVariants } from "./waContextRouter.ts";
+import { resolveRitaActorPolicy } from './ritaActorPolicy.ts';
 
 type MinimalClient = { from: (t: string) => any };
 
@@ -90,10 +91,11 @@ export async function resolveWaSenderRole(
       .from("kb_whitelist")
       .select("user_id, label, phone_number")
       .in("phone_number", variants)
-      .limit(1)
-      .maybeSingle();
-    whitelistUserId = (data?.user_id as string | undefined) ?? null;
-    whitelistLabel = (data?.label as string | undefined) ?? null;
+      .limit(2);
+    const rows = (data ?? []) as Array<{ user_id?: string; label?: string | null }>;
+    if (new Set(rows.map(row => row.user_id).filter(Boolean)).size > 1) return VISITOR;
+    whitelistUserId = rows[0]?.user_id ?? null;
+    whitelistLabel = rows[0]?.label ?? null;
   } catch (e) {
     console.warn("[waSenderRole] kb_whitelist lookup threw", e instanceof Error ? e.message : e);
   }
@@ -105,13 +107,15 @@ export async function resolveWaSenderRole(
       .from("profiles")
       .select("id, full_name, active_workspace_owner_id, phone")
       .in("phone", variants)
-      .limit(1)
-      .maybeSingle();
-    if (data?.id) {
+      .limit(2);
+    const rows = (data ?? []) as Array<{ id: string; full_name: string | null; active_workspace_owner_id: string | null }>;
+    if (rows.length > 1) return VISITOR;
+    const match = rows[0];
+    if (match?.id) {
       profile = {
-        id: String(data.id),
-        full_name: (data.full_name as string | null) ?? null,
-        active_workspace_owner_id: (data.active_workspace_owner_id as string | null) ?? null,
+        id: String(match.id),
+        full_name: match.full_name,
+        active_workspace_owner_id: match.active_workspace_owner_id,
       };
     }
   } catch (e) {
@@ -156,6 +160,9 @@ export async function resolveWaSenderRole(
   }
 
   if (!displayName && whitelistLabel) displayName = whitelistLabel;
+
+  const policy = resolveRitaActorPolicy({ actorUserId: userId, workspaceOwnerId, roles, membershipRole, whitelistedCompanion: whitelistUserId === userId });
+  if (policy.audience !== 'internal') return VISITOR;
 
   // Owner of their own workspace, or explicitly whitelisted as the companion.
   if (membershipRole === "owner" || workspaceOwnerId === userId || whitelistUserId === userId) {

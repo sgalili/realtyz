@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RitaAdmin } from './ritaVoiceSecurity.server';
+import { resolveRitaActorPolicy } from '../../supabase/functions/_shared/ritaActorPolicy';
 
 export const ritaAppAssistantSchema = z.object({
   rita_call_context_id: z.string().uuid(),
@@ -20,9 +21,11 @@ export function ritaCallScope(context: CallContext, ownerPhone: string | null): 
   const src = (context.source_context ?? {}) as Record<string, unknown>;
   const test = !!src['test_scenario'] || !!src['simulation_run'] || !!src['demo'];
   if (context.lead_id && context.workspace_owner_id) return { mode: 'lead', owner: context.workspace_owner_id };
-  if (!test && context.workspace_owner_id && src['requested_by'] === context.workspace_owner_id && ownerPhone && digits(ownerPhone) === digits(context.lead_phone)) {
-    return { mode: 'owner', owner: context.workspace_owner_id };
-  }
+  const verifiedOwner = !test && context.workspace_owner_id && src['requested_by'] === context.workspace_owner_id && ownerPhone && digits(ownerPhone) === digits(context.lead_phone)
+    ? context.workspace_owner_id
+    : null;
+  const policy = resolveRitaActorPolicy({ actorUserId: verifiedOwner, workspaceOwnerId: context.workspace_owner_id, roles: verifiedOwner ? ['owner'] : [] });
+  if (policy.audience === 'internal' && policy.canManageWorkspace) return { mode: 'owner', owner: context.workspace_owner_id };
   return { mode: 'public', owner: null };
 }
 

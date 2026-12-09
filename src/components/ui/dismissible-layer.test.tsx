@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './dialog';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogTrigger } from './alert-dialog';
+import { dismissOuterLayerOnly } from './dismissible-layer';
 
 function WorkingDialog({ confirmation = false }: { confirmation?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -32,8 +33,19 @@ describe('dismissal is independent from ongoing work', () => {
   });
 });
 
+describe('nested portaled select', () => {
+  it('prevents parent dismissal when the selected option belongs to a portaled layer', () => {
+    document.body.innerHTML = '<div data-radix-popper-content-wrapper><button id="option">אישה</button></div>';
+    const event = { defaultPrevented: false, preventDefault: vi.fn(), target: document.getElementById('option') };
+    const dismiss = vi.fn();
+    dismissOuterLayerOnly(event, dismiss);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+});
+
 describe('outside dismissal', () => {
-  it('dismisses a working confirmation without cancelling completion', async () => {
+  it('respects a prevented outside interaction without cancelling completion', async () => {
     vi.useFakeTimers();
     render(<WorkingDialog confirmation />);
     fireEvent.click(screen.getByText('Open'));
@@ -41,9 +53,10 @@ describe('outside dismissal', () => {
     const overlay = document.querySelector('[data-radix-popper-content-wrapper]') ?? document.querySelector('[data-state="open"].fixed.inset-0');
     if (!overlay) throw new Error('Missing overlay');
     fireEvent.pointerDown(overlay);
-    expect(screen.queryByText('Operation')).not.toBeInTheDocument();
+    expect(screen.getByText('Operation')).toBeInTheDocument();
     await act(async () => { vi.advanceTimersByTime(100); });
     expect(screen.getByText('finished')).toBeInTheDocument();
+    expect(screen.queryByText('Operation')).not.toBeInTheDocument();
     vi.useRealTimers();
   });
 });

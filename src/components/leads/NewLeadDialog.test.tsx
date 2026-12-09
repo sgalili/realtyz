@@ -26,7 +26,7 @@ describe('lead form save', () => {
     ['seller', 'מוכר חדש', 'הוספת מוכר', 'מחיר מבוקש ₪'],
     ['buyer', 'קונה חדש', 'הוספת קונה', 'תקציב מבוקש ₪'],
     ['landlord', 'משכיר חדש', 'הוספת משכיר', 'שכר דירה מבוקש ₪'],
-    ['renter', 'שוכר חדש', 'הוספת שוכר', 'שכר דירה מקסימלי ₪'],
+    ['renter', 'שוכר חדש', 'הוספת שוכר', 'שכר דירה מבוקש ₪'],
   ] as const)('locks the %s form to its own title, action and financial field', (lockedKind, title, action, moneyLabel) => {
     render(<QueryClientProvider client={new QueryClient()}><NewLeadDialog open onOpenChange={() => {}} lockedKind={lockedKind} /></QueryClientProvider>);
     expect(screen.getByText(title)).toBeTruthy();
@@ -44,5 +44,16 @@ describe('lead form save', () => {
     await waitFor(() => expect(mocks.saved).toHaveBeenCalledWith({ id: 'lead-a', full_name: 'דנה ישראלי', phone_number: '972501234567', email: null }));
     expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ phone_number: '972501234567', workspace_owner_id: 'owner-a', deal_type: 'rent', gender: null, preferences: expect.objectContaining({ lead_kind: 'renter' }) }));
     expect(mocks.invoke).toHaveBeenCalledWith('fetch-wa-avatars', { body: { lead_ids: ['lead-a'] } });
+  });
+  it.each([
+    ['buyer', 'תקציב מבוקש ₪', '7,000-8,000', { budget_min: 7000, budget_max: 8000, budget_range: '7000-8000' }],
+    ['renter', 'שכר דירה מבוקש ₪', '7000-8000', { budget_min: 7000, budget_max: 8000, budget_range: '7000-8000', monthly_rent_max: 8000 }],
+  ] as const)('saves the complete desired price range for %s', async (kind, label, value, expected) => {
+    render(<QueryClientProvider client={new QueryClient()}><NewLeadDialog open onOpenChange={() => {}} lockedKind={kind} /></QueryClientProvider>);
+    fireEvent.change(screen.getByLabelText('שם מלא *'), { target: { value: 'דנה ישראלי' } });
+    fireEvent.change(screen.getByLabelText('טלפון *'), { target: { value: '0501234567' } });
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: kind === 'buyer' ? 'הוספת קונה' : 'הוספת שוכר' }));
+    await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ preferences: expect.objectContaining(expected) })));
   });
 });

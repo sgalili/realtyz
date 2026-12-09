@@ -20,7 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Plus, Search, X } from 'lucide-react';
-import { ContactAvatar } from '@/components/contacts/ContactAvatar';
+import VoterAvatar from '@/components/VoterAvatar';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { sendViaOfficialWaba } from '@/lib/officialWa';
 import { publicUrl } from '@/lib/publicUrl';
@@ -346,9 +346,9 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
               <Label>ליד</Label>
               {selectedLead ? (
                 <div className="flex items-center gap-2 rounded-md border p-2">
-                  <ContactAvatar
-                    name={selectedLead.full_name ?? ''}
-                    imageUrl={selectedLead.profile_picture_url}
+                  <VoterAvatar
+                    fullName={selectedLead.full_name ?? ''}
+                    profilePictureUrl={selectedLead.profile_picture_url}
                     className="h-8 w-8"
                   />
                   <span className="min-w-0 flex-1">
@@ -391,7 +391,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
                           onClick={() => pickLead(l)}
                           className="flex w-full items-center gap-2 rounded-md p-2 text-right hover:bg-accent"
                         >
-                          <ContactAvatar name={l.full_name ?? ''} imageUrl={l.profile_picture_url} className="h-8 w-8" />
+                          <VoterAvatar fullName={l.full_name ?? ''} profilePictureUrl={l.profile_picture_url} className="h-8 w-8" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">{l.full_name || 'ללא שם'}</span>
                             <span className="block text-[14px] text-muted-foreground">{formatPhoneDisplay(l.phone_number)}</span>

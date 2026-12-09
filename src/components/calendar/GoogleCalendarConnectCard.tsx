@@ -14,17 +14,18 @@ const PLATFORM = 'google_calendar';
 
 export function GoogleCalendarConnectCard() {
   const workspaceOwnerId = useActiveWorkspaceOwnerId();
-  const { data, refetch } = useQuery({
+  const { data, refetch, error, isFetching } = useQuery({
     queryKey: ['google-calendar-conn', workspaceOwnerId],
     enabled: !!workspaceOwnerId,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('social_connections')
         .select('id, is_connected, credentials, last_test_message')
         .eq('platform', PLATFORM)
         .eq('workspace_owner_id', workspaceOwnerId as string)
         .order('is_connected', { ascending: false })
         .limit(1);
+      if (error) throw error;
       return (data ?? [])[0] ?? null;
     },
   });
@@ -38,8 +39,8 @@ export function GoogleCalendarConnectCard() {
       const m = ev.data;
       if (!m || m.type !== 'realtyz-oauth-callback') return;
       if (!String(m.state || '').startsWith(`${PLATFORM}:`)) return;
-      if (m.error) { toast.error('Connect cancelled', { description: m.errorDescription || m.error }); return; }
-      const tId = toast.loading('Linking Google Calendar...');
+      if (m.error) { toast.error('החיבור ליומן בוטל', { description: m.errorDescription || m.error }); return; }
+      const tId = toast.loading('מחבר את יומן גוגל');
       try {
         const { data: resp, error } = await supabase.functions.invoke('google-oauth-exchange', {
           body: { platform: PLATFORM, code: m.code, redirect_uri: `${window.location.origin}/oauth/callback` },
@@ -53,10 +54,10 @@ export function GoogleCalendarConnectCard() {
           console.error('[google-calendar] exchange rejected', { code: resp?.code, stage: resp?.stage, error: resp?.error });
           throw new Error(resp?.error || 'Failed');
         }
-        toast.success('Calendar connected', { id: tId, description: resp.identity?.email });
-        refetch();
+        toast.success('יומן גוגל חובר', { id: tId, description: resp.identity?.email });
+        await refetch();
       } catch (e: any) {
-        toast.error('Connect failed', { id: tId, description: e?.message });
+        toast.error('החיבור ליומן נכשל', { id: tId, description: e?.message });
       }
     };
     window.addEventListener('message', handler);
@@ -94,24 +95,24 @@ export function GoogleCalendarConnectCard() {
   }
 
   return (
-    <Card className="p-4 space-y-3" dir="ltr">
+    <Card className="space-y-3 p-4" dir="rtl">
       <div className="flex items-center gap-2">
         <Calendar className="h-4 w-4 text-primary" />
-        <h3 className="text-sm font-semibold">Google Calendar</h3>
-        {connected && <Badge variant="outline" className="text-[10px]"><CheckCircle2 className="h-3 w-3 mr-1 text-success" />Connected</Badge>}
+        <h3 className="text-sm font-semibold">יומן גוגל</h3>
+        {connected && <Badge variant="outline" className="text-[10px]"><CheckCircle2 className="me-1 h-3 w-3 text-success" />מחובר</Badge>}
       </div>
       {connected ? (
         <p className="text-xs text-muted-foreground">
-          {identity?.email} • Calendar: {identity?.calendar_summary || 'Primary'} ({identity?.timezone})
+          {identity?.email} · יומן: {identity?.calendar_summary || 'ראשי'} ({identity?.timezone})
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Connect your Google Calendar so the AI can suggest free slots and auto-book meetings.
+          חברו את יומן גוגל כדי לפרסם משימות וסיורים ולקבל הצעות למועדים פנויים.
         </p>
       )}
-      <Button size="sm" onClick={connect} variant={connected ? 'outline' : 'default'}>
-        {connected ? 'Reconnect' : 'Connect Google Calendar'}
-      </Button>
+      {error ? <div className="flex items-center justify-between gap-3 text-sm text-destructive" role="alert"><span>בדיקת החיבור נכשלה</span><Button type="button" size="sm" variant="outline" disabled={isFetching} onClick={() => void refetch()}>ניסיון חוזר</Button></div> : <Button size="sm" onClick={connect} variant={connected ? 'outline' : 'default'}>
+        {connected ? 'חיבור מחדש' : 'התחבר ליומן גוגל'}
+      </Button>}
     </Card>
   );
 }

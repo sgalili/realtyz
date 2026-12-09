@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, MessageSquarePlus, Search } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { ContactAvatar } from '@/components/contacts/ContactAvatar';
+import VoterAvatar from '@/components/VoterAvatar';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { toast } from 'sonner';
 import type { TaskLeadLite } from '@/components/tasks/TaskFormDialog';
@@ -132,9 +132,9 @@ export default function CallSummaryDialog({
             {lead ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <ContactAvatar
-                    name={lead.full_name}
-                    imageUrl={lead.profile_picture_url}
+                  <VoterAvatar
+                    fullName={lead.full_name}
+                    profilePictureUrl={lead.profile_picture_url}
                     className="h-9 w-9 shrink-0"
                   />
                   <div className="min-w-0">
@@ -174,7 +174,7 @@ export default function CallSummaryDialog({
                         className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-right transition hover:bg-accent"
                       >
                         <span className="flex min-w-0 items-center gap-2">
-                          <ContactAvatar name={r.full_name} imageUrl={r.profile_picture_url} className="h-7 w-7 shrink-0" />
+                          <VoterAvatar fullName={r.full_name} profilePictureUrl={r.profile_picture_url} className="h-7 w-7 shrink-0" />
                           <span className="truncate text-sm font-semibold">{r.full_name || 'ללא שם'}</span>
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground">

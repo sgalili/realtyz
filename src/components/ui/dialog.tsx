@@ -1,4 +1,4 @@
-import { DismissLayer, useDismissibleLayer } from './dismissible-layer';
+import { DismissLayer, dismissOuterLayerOnly, useDismissibleLayer } from './dismissible-layer';
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -39,7 +39,7 @@ const DialogContent = React.forwardRef<
   const dismiss = React.useContext(DismissLayer);
   return (
   <DialogPortal>
-    <DialogOverlay className={overlayClassName} onPointerDown={event => { if (event.target === event.currentTarget) dismiss(); }} />
+    <DialogOverlay className={overlayClassName} />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
@@ -47,9 +47,9 @@ const DialogContent = React.forwardRef<
         className,
       )}
       {...props}
-      onPointerDownOutside={dismiss}
-      onInteractOutside={() => {}}
-      onEscapeKeyDown={dismiss}
+      onPointerDownOutside={event => { props.onPointerDownOutside?.(event); dismissOuterLayerOnly(event, dismiss); }}
+      onInteractOutside={event => { props.onInteractOutside?.(event); dismissOuterLayerOnly(event, dismiss); }}
+      onEscapeKeyDown={event => { props.onEscapeKeyDown?.(event); dismissOuterLayerOnly(event, dismiss); }}
       data-site-dialog
     >
       <div className="sticky top-0 z-50 -mb-11 justify-self-end"><DialogPrimitive.Close onClick={dismiss} className="sticky top-0 z-50 -mb-11 flex h-11 w-11 items-center justify-center justify-self-end bg-transparent border-none shadow-none text-muted-foreground opacity-90 transition-opacity hover:opacity-100 hover:bg-transparent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">

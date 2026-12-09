@@ -16,6 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
+import VoterAvatar from '@/components/VoterAvatar';
 import { toast } from 'sonner';
 
 
@@ -129,7 +130,7 @@ export default function NotificationCenter() {
       const since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
       const { data, error } = await supabase
         .from('messages')
-        .select('id, content, created_at, lead_id, channel, platform, sender_type, leads!inner(id, full_name, assigned_to)')
+        .select('id, content, created_at, lead_id, channel, platform, sender_type, leads!inner(id, full_name, assigned_to, profile_picture_url)')
         .eq('sender_type', 'voter')
         .eq('leads.assigned_to', scope!)
         .gte('created_at', since)
@@ -563,7 +564,7 @@ export default function NotificationCenter() {
                   onClick={() => handleClick(m.lead_id, m.id, extraIds)}
                   className="flex min-w-0 flex-1 items-start gap-3 text-right"
                 >
-                  <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <VoterAvatar fullName={m.leads?.full_name ?? null} profilePictureUrl={m.leads?.profile_picture_url} className="mt-0.5 h-8 w-8 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-medium">{m.leads?.full_name || 'ליד'}</span>
