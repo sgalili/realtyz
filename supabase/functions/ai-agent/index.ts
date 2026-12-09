@@ -7,6 +7,7 @@ import { cleanSqm } from "../_shared/measures.ts";
 import { CRM_ACTIONS_CONTRACT, executeCrmActions } from "../_shared/crmActions.ts";
 import { isClientCardWriteTurn } from '../_shared/clientWriteIntent.ts';
 import { extractActionEnvelopes, stripRawJson, summarizeCrmResults, tourFollowUpPrompt } from "../_shared/agentOutput.ts";
+import { crmResultLinks, leadCardLink, leadMessageLink, propertyLink, renderScheduleAnswer, type ScheduleRow } from "../_shared/ritaActionLinks.ts";
 import { CRM_TOOL_DEFS, PUBLIC_PROPERTY_TOOL_DEFS, NATIVE_TOOLS_CONTRACT, hasNativeToolCall, nativeToolArguments, toolCallsToActions } from "../_shared/crmTools.ts";
 
 
@@ -2210,10 +2211,50 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       const { data, error } = await query;
       if (error) throw error;
       const rows = data ?? [];
+      const buttons = rows.slice(0, 3).map((row: any) => leadCardLink(row.id, row.full_name));
+      if (rows.length === 1 && rows[0]) buttons.push(leadMessageLink(rows[0].id, rows[0].full_name));
       const content = rows.length
-        ? rows.map((row: any, index: number) => `${index + 1}. ${row.full_name || "ללא שם"}, ${row.city || "עיר לא צוינה"}, ${row.phone_number || "ללא טלפון"}`).join("\n")
+        ? `${rows.map((row: any, index: number) => `${index + 1}. ${row.full_name || "ללא שם"}, ${row.city || "עיר לא צוינה"}, ${row.phone_number || "ללא טלפון"}`).join("\n")}\n\n${buttons.join("\n")}`
         : "לא נמצאו אנשי קשר שמתאימים לחיפוש במרחב העבודה הפעיל.";
       return new Response(JSON.stringify({ type: "text", content, data: rows }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Tasks, reminders and tours: broker-only, scoped to the active workspace owner.
+    const scheduleSearches = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "search_schedule") : [];
+    if (scheduleSearches.length > 0 && currentOwnerId && !clientWriteTurn) {
+      const args = scheduleSearches[0] ?? {};
+      const kind = String(args.kind ?? "all");
+      const text = String(args.query ?? "").replace(/[%,()]/g, " ").trim().slice(0, 80);
+      const days = Math.min(Math.max(Number(args.days_ahead) || 30, 1), 365);
+      const until = new Date(Date.now() + days * 86400000).toISOString();
+      const since = new Date(Date.now() - 86400000).toISOString();
+      const rows: ScheduleRow[] = [];
+      if (kind !== "tours") {
+        let q = supabase.from("scheduled_items").select("id, title, scheduled_for, metadata")
+          .eq("user_id", currentOwnerId).eq("item_type", "task").eq("status", "pending")
+          .lte("scheduled_for", until).order("scheduled_for", { ascending: true }).limit(10);
+        if (text) q = q.ilike("title", `%${text}%`);
+        const { data, error } = await q;
+        if (error) throw error;
+        for (const r of data ?? []) {
+          const at = String((r.metadata as any)?.action_type ?? "");
+          if (at === "tour_reminder" || at === "tour_feedback") continue;
+          rows.push({ kind: "task", id: r.id, title: r.title, when: r.scheduled_for, lead_id: (r.metadata as any)?.lead_id ?? null });
+        }
+      }
+      if (kind !== "tasks") {
+        let q = supabase.from("property_tours").select("id, client_name, property_address, scheduled_at, lead_id, status")
+          .eq("owner_id", currentOwnerId).gte("scheduled_at", since).lte("scheduled_at", until)
+          .not("status", "in", "(cancelled,canceled)").order("scheduled_at", { ascending: true }).limit(10);
+        if (text) q = q.or(`client_name.ilike.%${text}%,property_address.ilike.%${text}%`);
+        const { data, error } = await q;
+        if (error) throw error;
+        for (const r of data ?? []) rows.push({ kind: "tour", id: r.id, title: [r.client_name, r.property_address].filter(Boolean).join(", "), when: r.scheduled_at, lead_id: r.lead_id });
+      }
+      rows.sort((a, b) => String(a.when ?? "").localeCompare(String(b.when ?? "")));
+      return new Response(JSON.stringify({ type: "text", content: renderScheduleAnswer(rows.slice(0, 12)), data: rows }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -2266,7 +2307,10 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         });
       }
       const rows = searchResult.data;
-      const content = [objectionLeadIn(objection, rows.length), renderPropertySearchAnswer(rows)]
+      const propertyButtons = isInternalDashboard
+        ? (rows as any[]).filter((row) => row?.id).slice(0, 3).map((row) => propertyLink(String(row.id), row.property_title ?? row.address)).join("\n")
+        : "";
+      const content = [objectionLeadIn(objection, rows.length), renderPropertySearchAnswer(rows), propertyButtons]
         .filter(Boolean).join("\n\n");
       return new Response(JSON.stringify({ type: "text", content, data: rows }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -2340,6 +2384,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       const report = summarizeCrmResults(results);
       if (report) content = content ? `${content}\n\n${report}` : report;
       { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
+      { const links = crmResultLinks(results); if (links) content = `${content}\n\n${links}`; }
       if (failed.length) {
         const reasons = failed.map((f) => f.error ?? "").join(", ");
         content = (content ? content + "\n\n" : "")
@@ -2423,6 +2468,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         const report = summarizeCrmResults(results);
         if (report) content = content ? `${content}\n\n${report}` : report;
       { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
+      { const links = crmResultLinks(results); if (links) content = `${content}\n\n${links}`; }
         if (failed.length) {
           const reasons = failed.map((f) => f.error).join(", ");
           content = (content ? content + "\n\n" : "")
@@ -2462,6 +2508,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       const report = summarizeCrmResults(results);
       if (report) content = content ? `${content}\n\n${report}` : report;
       { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
+      { const links = crmResultLinks(results); if (links) content = `${content}\n\n${links}`; }
       if (failed.length) {
         const reasons = failed.map((f) => f.error).join(", ");
         content = (content ? content + "\n\n" : "")

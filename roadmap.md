@@ -2012,4 +2012,4 @@ Recent AI routing:
 - [x] Rita tour workflow: structured tour, timeline, reminders, lifecycle stages, signature prefill, Google sync fields
 
 ## Rita connected chat December 9
-- [ ] Give Rita chat scoped access to the signed-in user's clients, properties, tours, tasks, reminders and timeline, with actionable reply buttons.
+- [x] Give Rita chat scoped access to the signed-in user's clients, properties, tours, tasks, reminders and timeline, with actionable reply buttons.

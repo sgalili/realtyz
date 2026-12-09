@@ -175,6 +175,23 @@ export const CRM_TOOL_DEFS: ToolDef[] = [
     duration_minutes: str("משך בדקות"),
     notes: str("הערות"),
   }, ["addresses", "starts_at"]),
+  fn("search_schedule", "שליפת משימות, תזכורות וסיורים פתוחים של סביבת העבודה הפעילה. חובה בכל שאלה על משימות, סיורים, מה מתוכנן או מה הלאה.", {
+    kind: str("tasks, tours או all"),
+    query: str("שם לקוח, כותרת או כתובת לסינון"),
+    days_ahead: num("כמה ימים קדימה, ברירת מחדל 30"),
+  }),
+  fn("update_task", "עדכון כותרת, פירוט או מועד של משימה קיימת לפי task_id.", {
+    task_id: str("מזהה המשימה"),
+    title: str("כותרת חדשה"),
+    content: str("פירוט חדש"),
+    due_at: str("מועד חדש ISO 8601 מוחלט"),
+  }, ["task_id"]),
+  fn("update_tour", "שינוי מועד, הערות או ביטול של סיור קיים לפי tour_id.", {
+    tour_id: str("מזהה הסיור"),
+    starts_at: str("מועד חדש ISO 8601 מוחלט"),
+    notes: str("הערות"),
+    cancel: { type: "boolean", description: "ביטול הסיור" },
+  }, ["tour_id"]),
   fn("complete_task", "סימון משימה כהושלמה.", { task_id: str("מזהה המשימה") }, ["task_id"]),
   fn("delete_task", "מחיקת משימה.", { task_id: str("מזהה המשימה") }, ["task_id"]),
 ];
@@ -183,7 +200,7 @@ export const PUBLIC_PROPERTY_TOOL_DEFS = CRM_TOOL_DEFS.filter(
   (tool) => tool.function.name === "search_properties" || tool.function.name === "market_research" || tool.function.name === "web_lookup",
 );
 
-const READ_TOOL_NAMES = new Set(["get_crm_counts", "search_contacts", "search_properties", "market_research", "web_lookup"]);
+const READ_TOOL_NAMES = new Set(["get_crm_counts", "search_contacts", "search_properties", "market_research", "web_lookup", "search_schedule"]);
 const WRITE_TOOL_NAMES = new Set(CRM_TOOL_DEFS.map((t) => t.function.name).filter((name) => !READ_TOOL_NAMES.has(name)));
 
 type RawToolCall = {
@@ -248,6 +265,7 @@ export const NATIVE_TOOLS_CONTRACT = `
 שאלה כללית או בזמן אמת שאינה על נתוני TORAFF (שעה, מזג אוויר, חדשות, ריבית, ידע כללי) מחייבת web_lookup. נתוני המשתמש נשארים בכלים הפנימיים בלבד.
 כל בקשת ספירה עדכנית, כולל "כמה אנשי קשר יש", מחייבת קריאה ל-get_crm_counts. אין לנחש מספרים מהיסטוריית השיחה.
 כל בקשה לרשימת אנשי קשר או נכסים מחייבת search_contacts או search_properties. אין ליצור SQL לקריאות אלה.
+כל שאלה על משימות, תזכורות או סיורים מחייבת search_schedule. שינוי מועד או ביטול מתבצעים בכלים update_task או update_tour עם המזהה שהתקבל, ללא שאלה חוזרת כשהפרטים ידועים.
 כל שאלה על שווי נכס, מחיר מומלץ, טווח מחירים, הערכת שווי, השוואת נכסים (CMA) או מצב השוק ברחוב מחייבת קריאה ל-market_research באותו תור. לכלי הזה יש גישה מלאה לעסקאות היסטוריות, למודעות עבר ולמודעות שהוסרו מהמקור (עסקאות שנסגרו בסבירות גבוהה), ולא רק לנכסים פעילים. אסור לומר שאין גישה לעסקאות שהושלמו או שהמידע מוגבל למלאי פעיל.
 search_properties מסנן בקשיחות לפי התקציב: חובה להעביר את התקציב שהלקוח ציין ב-max_price, את סוג העסקה ב-deal_type ואת העיר והחדרים אם צוינו. בקשת נכסים מחייבת קריאה לכלי באותו תור, בלי הודעת המתנה או הבטחה לחזור מאוחר יותר. הכלי מרחיב את החיפוש בצעדים קטנים בלבד (עד 30%) ומסמן חלופות מעל התקציב. אסור להציג נכס שהכלי לא החזיר, ואסור להציג נכס יקר בהרבה מהתקציב כאילו הוא מתאים. אם הכלי מחזיר מערך ריק, שאל שאלה אחת בלבד: האם להעלות מעט את התקציב או לחפש באזור סמוך.
 כל כתיבה ל-CRM (הוספה, עדכון, מחיקה, איחוד, הערות, שיחות, תזכורות, משימות) מתבצעת

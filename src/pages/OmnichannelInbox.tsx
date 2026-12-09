@@ -11,6 +11,7 @@ import { resolveRitaMode, workspaceRitaMode, leadModePatch, type RitaMode } from
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { useRitaDrafts, markRitaDraftSent } from '@/hooks/useRitaDrafts';
 import { InboxVoiceRecorder } from '@/components/inbox/InboxVoiceRecorder';
+import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
 import { useChatReceipts } from '@/hooks/useChatReceipts';
 import { providerDeliveryStatus, unreadIncoming } from '@/lib/chatReceipts';
@@ -745,11 +746,11 @@ const OmnichannelInbox = () => {
     setContactDetailsId(leadId);
   };
 
-  const openLeadPublicProfile = (id: string) => {
-    if (brokersOnly) { navigate('/profile'); return; }
+  const openLeadCrmPage = (id: string | null) => {
+    if (!id) return;
     const realId = id.startsWith('phone:') ? threadGroups.get(id)?.ids[0] : id;
-    if (!realId) { toast.error('אין פרופיל זמין לשיחה זו'); return; }
-    navigate(`/lead-profile/${realId}`, { state: { returnTo: window.location.pathname + window.location.search, profileReturnLeadId: realId } });
+    if (!realId || realId.startsWith('demo-')) { toast.error('אין כרטיס לקוח לשיחה זו'); return; }
+    navigate(`/lead-crm/${realId}`, { state: { crmReturnTo: window.location.pathname + window.location.search } });
   };
 
   const { data: dbChatMessages } = useQuery({
@@ -1401,7 +1402,7 @@ const OmnichannelInbox = () => {
                   >
                     <button
                       type="button"
-                      onClick={(event) => { event.stopPropagation(); openLeadPublicProfile(voter.id); }}
+                      onClick={(event) => { event.stopPropagation(); openLeadCrmPage(voter.id); }}
                       className="shrink-0 rounded-full focus:outline-hidden focus:ring-2 focus:ring-primary/50"
                       title="פתיחת פרופיל ציבורי"
                       aria-label="פתיחת פרופיל ציבורי"
@@ -1459,15 +1460,15 @@ const OmnichannelInbox = () => {
                   </Button>
                   <button
                     type="button"
-                    onClick={() => openLeadPublicProfile(selectedVoterId)}
+                    onClick={() => openLeadCrmPage(selectedVoterId)}
                     className="shrink-0 rounded-full focus:outline-hidden focus:ring-2 focus:ring-ring"
-                    title="פתיחת פרופיל ציבורי"
-                    aria-label="פתיחת פרופיל ציבורי"
+                    title="פתיחת כרטיס הלקוח"
+                    aria-label="פתיחת כרטיס הלקוח"
                   >
                     <VoterAvatar fullName={selectedVoter?.full_name} profilePictureUrl={(selectedVoter as any)?.profile_picture_url} className="h-10 w-10" textClassName="text-xs" />
                   </button>
                   <div className="min-w-0 flex-1">
-                    <span data-chat-title className="block w-full truncate leading-tight text-right">{contactName}</span>
+                    <button type="button" data-chat-title onClick={() => openLeadCrmPage(selectedVoterId)} className="block w-full truncate leading-tight text-right hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm" aria-label={`פתיחת כרטיס הלקוח ${contactName ?? ''}`}>{contactName}</button>
                   </div>
                 </div>}
                 {(() => {
@@ -1548,7 +1549,7 @@ const OmnichannelInbox = () => {
                       />
                       </Button>
                     ) : (
-                      <button type="button" onClick={() => openLeadPublicProfile(selectedVoterId)} className="shrink-0 rounded-full" aria-label="פתיחת פרופיל ציבורי">
+                      <button type="button" onClick={() => openLeadCrmPage(selectedVoterId)} className="shrink-0 rounded-full" aria-label="פתיחת כרטיס הלקוח">
                         <VoterAvatar
                           fullName={selectedVoter?.full_name}
                           profilePictureUrl={(selectedVoter as any)?.profile_picture_url}
@@ -1725,9 +1726,7 @@ const OmnichannelInbox = () => {
                         </button>
                       )}
                     </div>
-                    <Button onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} size="icon" title="שלח" className="h-[53px] w-[53px] shrink-0 rounded-full">
-                      <Send className="h-5 w-5" />
-                    </Button>
+                    <ChatSendButton onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} pending={sendMessage.isPending} />
                 </div>
               </div>
             </>

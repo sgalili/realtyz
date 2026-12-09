@@ -10,3 +10,5 @@
 
 - Facebook GoLogin sync uses the server-linked profile: explicit sync/scans refresh before stale DB flags; passive status never stops the window. Why: avoid false expiry without interrupting users.
 - Tours: Rita's schedule_tour writes property_tours (lead_id, ends_at, location, lifecycle_stage); DB triggers log the client timeline, create before/after reminders (calendar_sync=false) and advance stages from tour_agreement documents; only the tour row syncs to Google. Rita asks before any send and links to /signatures?lead&tour prefill. Why: one structured tour record, no duplicate calendar events or unapproved sends.
+
+- Rita reply buttons come only from ritaActionLinks.ts (in-app paths); search_schedule/update_task/update_tour run broker-only and scoped to the active workspace owner. Why: actionable replies without exposing records to clients.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChatComposerField, ChatComposerForm, ChatSendButton, chatComposerInputClass } from '@/components/chat/ChatComposer';
 import { Bot, ListChecks, Send, Square, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -90,9 +91,9 @@ export function RitaConversationPanel({ kind, target }: { kind: RitaConversation
       {busy && !answer && <p className="animate-pulse text-sm text-muted-foreground">ריטה חושבת...</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
-    <form className="flex shrink-0 gap-2 border-t border-border p-3" onSubmit={event => { event.preventDefault(); void ask('reply'); }}>
-      <Input aria-label="בקשה לריטה" placeholder="בקשה לריטה..." value={prompt} maxLength={4000} disabled={busy} onChange={event => setPrompt(event.target.value)} className="min-w-0 flex-1" />
-      {busy ? <Button type="button" size="icon" aria-label="עצירת ריטה" onClick={() => controller.current?.abort()}><Square className="h-4 w-4" /></Button> : <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-full bg-whatsapp-header text-whatsapp-header-foreground hover:bg-whatsapp-header/90" aria-label="שלח לריטה" disabled={!prompt.trim()}><Send className="h-5 w-5" /></Button>}
-    </form>
+    <ChatComposerForm onSubmit={() => void ask('reply')}>
+      <ChatComposerField><Input aria-label="בקשה לריטה" placeholder="בקשה לריטה..." value={prompt} maxLength={4000} disabled={busy} onChange={event => setPrompt(event.target.value)} className={chatComposerInputClass} /></ChatComposerField>
+      {busy ? <Button type="button" size="icon" variant="outline" className="h-[53px] w-[53px] shrink-0 rounded-full" aria-label="עצירת ריטה" onClick={() => controller.current?.abort()}><Square className="h-5 w-5" /></Button> : <ChatSendButton type="submit" aria-label="שלח לריטה" disabled={!prompt.trim()} />}
+    </ChatComposerForm>
   </div>;
 }

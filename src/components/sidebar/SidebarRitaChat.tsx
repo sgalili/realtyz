@@ -5,6 +5,7 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { RitaCallMeButton } from '@/components/sidebar/RitaCallMeButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { RitaUserAvatar } from '@/components/rita/RitaUserAvatar';
 import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
@@ -225,7 +226,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
         ) : rec.isTranscribing ? (
           <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-label="מתמלל"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>
         ) : text.trim() ? (
-          <Button type="submit" size="icon" disabled={loading || !ready} className="mb-1 h-9 w-9 shrink-0 rounded-full" aria-label="שליחה"><SendHorizontal className="h-4 w-4 -scale-x-100" /></Button>
+          <ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="mb-1 h-10 w-10" aria-label="שליחה" />
         ) : (
           <Button type="button" size="icon" onClick={startRecording} className="mb-1 h-9 w-9 shrink-0 rounded-full" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
         )}

@@ -962,6 +962,54 @@ export async function executeCrmActions(
           out.push({ kind, ok: true, id: tour.id, report: tour });
           break;
         }
+        case "update_task": {
+          if (!a.task_id) throw new Error("missing_task_id");
+          const patch: Record<string, unknown> = {};
+          if (a.title) patch.title = String(a.title).slice(0, 300);
+          if (a.content) patch.content = String(a.content).slice(0, 4000);
+          const due = isoOrNull(a.due_at);
+          if (due) patch.scheduled_for = due;
+          if (!Object.keys(patch).length) throw new Error("nothing_to_update");
+          const { data, error } = await supabase
+            .from("scheduled_items")
+            .update(patch)
+            .eq("id", a.task_id)
+            .eq("user_id", ownerId)
+            .select("id")
+            .maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error("task_not_found");
+          out.push({ kind, ok: true, id: String(a.task_id) });
+          break;
+        }
+        case "update_tour": {
+          if (!a.tour_id) throw new Error("missing_tour_id");
+          const patch: Record<string, unknown> = {};
+          const starts = isoOrNull(a.starts_at);
+          if (starts) {
+            const { data: current } = await supabase.from("property_tours").select("scheduled_at, ends_at").eq("id", a.tour_id).eq("owner_id", ownerId).maybeSingle();
+            if (!current) throw new Error("tour_not_found");
+            patch.scheduled_at = starts;
+            if (current.ends_at && current.scheduled_at) {
+              const span = new Date(current.ends_at).getTime() - new Date(current.scheduled_at).getTime();
+              if (span > 0) patch.ends_at = new Date(new Date(starts).getTime() + span).toISOString();
+            }
+          }
+          if (a.notes) patch.notes = String(a.notes).slice(0, 4000);
+          if (a.cancel === true) patch.status = "cancelled";
+          if (!Object.keys(patch).length) throw new Error("nothing_to_update");
+          const { data, error } = await supabase
+            .from("property_tours")
+            .update(patch)
+            .eq("id", a.tour_id)
+            .eq("owner_id", ownerId)
+            .select("id, lead_id, client_name")
+            .maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error("tour_not_found");
+          out.push({ kind, ok: true, id: data.id, report: { lead_id: data.lead_id, client_name: data.client_name } });
+          break;
+        }
         case "complete_task": {
           if (!a.task_id) throw new Error("missing_task_id");
           const { error } = await supabase

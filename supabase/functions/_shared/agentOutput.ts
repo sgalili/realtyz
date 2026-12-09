@@ -151,6 +151,8 @@ const KIND_LABELS: Record<string, [string, string]> = {
   schedule_tour: ["תואם סיור", "תואמו סיורים"],
   complete_task: ["הושלמה משימה", "הושלמו משימות"],
   delete_task: ["נמחקה משימה", "נמחקו משימות"],
+  update_task: ["עודכנה משימה", "עודכנו משימות"],
+  update_tour: ["עודכן סיור", "עודכנו סיורים"],
   import_json: ["בוצע ייבוא", "בוצעו ייבואים"],
 };
 

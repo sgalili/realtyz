@@ -651,6 +651,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     navigate({ pathname: routeLocation.pathname, search: q ? `?${q}` : '' }, { replace: true, state: routeLocation.state });
   };
   const returnLeadId = (routeLocation.state as { profileReturnLeadId?: string } | null)?.profileReturnLeadId;
+  const chatReturnTo = (() => { const v = (routeLocation.state as { crmReturnTo?: unknown } | null)?.crmReturnTo; return typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : null; })();
   const [selectedVoterId, setSelectedVoterId] = useState<string | null>(embeddedLeadId ?? routeLeadId ?? returnLeadId ?? null);
   const [publicProfileOpen, setPublicProfileOpen] = useState(false);
   const listReturnLeadRef = useRef<string | null>(null);
@@ -2322,6 +2323,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         return (
       <div dir="rtl" role="region" aria-label="כרטיס לקוח" className="mx-auto min-h-full w-full max-w-3xl bg-background">
         <div className="w-full pb-12">
+          {routeLeadId && chatReturnTo && <div className="px-3 pt-3"><Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => navigate(chatReturnTo)}><ArrowRight className="h-4 w-4" />חזרה לשיחה</Button></div>}
           {selectedVoter && (() => {
             // Health Score: based on user replies in chat_history
             const userReplies = activeVoterChatHistory?.filter(m => m.role === 'user').length ?? 0;

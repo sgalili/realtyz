@@ -1,5 +1,6 @@
 import { SwipeChatCard } from './SwipeChatCard';
 import { ChatDateDivider } from './ChatDateDivider';
+import { ChatComposerField, ChatComposerForm, ChatSendButton, chatComposerInputClass } from '@/components/chat/ChatComposer';
 import { shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { CommunityAutopilotReplies } from './CommunityAutopilotReplies';
 import { useCommunityConversationSettings } from '@/hooks/useCommunityConversationSettings';
@@ -261,10 +262,10 @@ export function CommunityInbox({ active }: { active: boolean }) {
           {messages.data?.map((message, index) => { const mine = message.sender_id === user?.id; const previous = index > 0 ? messages.data[index - 1] : null; return <div key={message.id}>{shouldShowChatDateDivider(message.created_at, previous?.created_at) && <ChatDateDivider date={message.created_at} />}<div className={`mb-3 flex ${mine ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[80%] break-words px-3 py-2 shadow-xs ${mine ? 'rounded-lg rounded-ee-sm bg-muted text-foreground' : 'rounded-lg rounded-es-sm bg-primary text-primary-foreground'}`}><ChatMessageText content={message.content} /><span className="mt-1 flex items-center justify-end gap-1 text-xs"><time className="opacity-70">{new Date(message.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</time>{mine && <WhatsAppTicks status={receipts.status(message.id)} />}</span></div></div></div>; })}
           <CommunityAutopilotReplies kind="peer" target={peer.id} /><div ref={endRef} />
         </div>
-        <form className="flex shrink-0 gap-2 border-t border-border p-3" onSubmit={event => { event.preventDefault(); submit(); }}>
-          <Input aria-label="הודעה לקהילה" placeholder="הקלד הודעה..." maxLength={4000} value={draft} disabled={!eligibility.data} onChange={event => setDrafts(previous => ({ ...previous, [peer.id]: event.target.value }))} className="min-w-0 flex-1" />
-          <Button type="submit" size="icon" aria-label="שלח הודעה לקהילה" disabled={!eligibility.data || !communityMessageContent(draft) || send.isPending} className="h-11 w-11 shrink-0">{send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
-        </form>
+        <ChatComposerForm onSubmit={submit}>
+          <ChatComposerField><Input aria-label="הודעה לקהילה" placeholder="הקלד הודעה..." maxLength={4000} value={draft} disabled={!eligibility.data} onChange={event => setDrafts(previous => ({ ...previous, [peer.id]: event.target.value }))} className={chatComposerInputClass} /></ChatComposerField>
+          <ChatSendButton type="submit" aria-label="שלח הודעה לקהילה" disabled={!eligibility.data || !communityMessageContent(draft) || send.isPending} pending={send.isPending} />
+        </ChatComposerForm>
       </>}
     </section>
   </div></TabsContent>
