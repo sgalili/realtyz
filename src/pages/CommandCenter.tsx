@@ -316,6 +316,8 @@ function ProfessionalCommandCenter() {
   };
 
   /** One task card — shared by the list view and the calendar day view. */
+  // The client card's hero back arrow returns to this exact tab and scroll.
+  const openLeadCard = (leadId: string) => navigate(`/lead-crm/${leadId}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
   const renderTaskCard = (task: CommandTask) => {
     const closed = isClosedTaskStatus(task.status);
     const due = task.source === 'note' || task.source === 'imported_activity' || closed
@@ -343,12 +345,12 @@ function ProfessionalCommandCenter() {
             aria-expanded={isOpen}
             className="flex min-w-0 cursor-pointer items-start gap-2 text-right"
           >
-            {task.leadName || task.leadAvatar ? (
+            {task.leadId || task.leadName || task.leadAvatar ? (
               <button
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation();
-                  if (task.leadId) navigate(`/lead-crm/${task.leadId}`);
+                  if (task.leadId) openLeadCard(task.leadId);
                 }}
                 disabled={!task.leadId}
                 aria-label={`פתיחת כרטיס ליד של ${task.leadName ?? 'ליד'}`}
@@ -357,32 +359,42 @@ function ProfessionalCommandCenter() {
               </button>
             ) : null}
             <span className="min-w-0 flex-1">
+              {(() => {
+                const heading = (task.title ?? '').trim() || (callSummary ? `סיכום שיחה${task.leadName ? ` עם ${task.leadName}` : ''}` : 'משימה');
+                const snippet = (task.description ?? '').trim().split('\n')[0] ?? '';
+                return <>
+                  {!task.leadName && <span className="block break-words text-[17px] font-bold leading-snug text-foreground">{heading}</span>}
+                  {!task.leadName && !isOpen && snippet && snippet !== heading && <span className="mt-0.5 block line-clamp-1 break-words text-[15px] text-muted-foreground">{snippet}</span>}
+                  {!task.leadName && <span dir="rtl" className={`mt-0.5 block whitespace-nowrap text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{due.overdue ? `באיחור · ${due.text}` : due.text}</span>}
+                </>;
+              })()}
               {task.leadName && (
                 <span className="block min-w-0">
                   <span className="block min-w-0">
                     <button
                       type="button"
-                      className="block max-w-full whitespace-normal break-words text-right text-[15px] font-bold leading-snug text-foreground hover:text-primary hover:underline"
+                      className="block max-w-full whitespace-normal break-words text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary hover:underline"
                       onClick={(event) => {
                         event.stopPropagation();
-                        if (task.leadId) navigate(`/lead-crm/${task.leadId}`);
+                        if (task.leadId) openLeadCard(task.leadId);
                       }}
                       disabled={!task.leadId}
                     >
                       {task.leadName}
                     </button>
-                    <span dir="rtl" className={`mt-0.5 block whitespace-nowrap text-[13px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
+                    <span dir="rtl" className={`mt-0.5 block whitespace-nowrap text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
                       {due.overdue ? `באיחור · ${due.text}` : due.text}
                     </span>
+                    {(() => { const heading = (task.title ?? '').trim(); const snippet = (task.description ?? '').trim().split('\n')[0] ?? ''; return <>{heading && heading !== task.leadName && <span className="mt-0.5 block break-words text-[15px] font-semibold text-foreground/90">{heading}</span>}{!isOpen && snippet && snippet !== heading && <span className="mt-0.5 block line-clamp-1 break-words text-[15px] text-muted-foreground">{snippet}</span>}</>; })()}
                     {task.relatedProperty && !task.listingId && (
-                      <span className="mt-1 block break-words text-[13px] text-muted-foreground">נכס קשור: {task.relatedProperty}</span>
+                      <span className="mt-1 block break-words text-[15px] text-muted-foreground">נכס קשור: {task.relatedProperty}</span>
                     )}
                     {task.listingId && listingsEnabled && access.properties && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="mt-1 h-auto max-w-full justify-start border-0 bg-transparent p-0 text-[13px] font-medium leading-5 text-primary shadow-none hover:bg-transparent hover:underline"
+                        className="mt-1 h-auto max-w-full justify-start border-0 bg-transparent p-0 text-[15px] font-medium leading-5 text-primary shadow-none hover:bg-transparent hover:underline"
                         onClick={(event) => {
                           event.stopPropagation();
                           navigate(`/properties/${task.listingId}`, { state: { returnTo: '/command-center' } });
@@ -396,7 +408,7 @@ function ProfessionalCommandCenter() {
               )}
             </span>
             {TASK_STATUS_LABEL[task.status] && (
-              <Badge variant="outline" className="shrink-0 self-start text-[13px]" onClick={(event) => event.stopPropagation()}>{TASK_STATUS_LABEL[task.status]}</Badge>
+              <Badge variant="outline" className="shrink-0 self-start text-[15px]" onClick={(event) => event.stopPropagation()}>{TASK_STATUS_LABEL[task.status]}</Badge>
             )}
           </div>
           {/* Action row sits at the bottom of the card so it never covers the text */}
@@ -419,7 +431,7 @@ function ProfessionalCommandCenter() {
         <AnimatedExpansion open={isOpen}>
           <div className="mt-3 space-y-3 border-t border-border/60 pt-3">
             {task.description && (
-              <p className="w-full whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90">
+              <p className="w-full whitespace-pre-wrap break-words text-base leading-relaxed text-foreground/90">
                 {task.description}
               </p>
             )}

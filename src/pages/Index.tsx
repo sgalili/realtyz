@@ -388,11 +388,11 @@ const RealEstateDashboard = () => {
         </p>
         <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
           {[
+            { icon: ClipboardList, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'nav-deals', count: taskSummary?.open },
             { icon: Building2, label: 'הנכסים שלי', to: '/properties', tone: 'nav-properties', count: activeListings },
             { icon: Users, label: 'קונים', to: '/clients/buyers', tone: 'nav-tasks', count: cockpit?.leads },
             { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: cockpit?.chats },
             { icon: Megaphone, label: 'קמפיינים', to: '/campaigns', tone: 'nav-posts', count: cockpit?.campaigns },
-            { icon: ClipboardList, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'nav-deals', count: taskSummary?.open },
             { icon: Wallet, label: 'קרדיטים', to: '/wallet', tone: 'success', count: cockpit?.credits },
           ].map(({ icon: Icon, label, to, tone, count }) => (
             <button key={to} type="button" onClick={() => navigate(to)} className="relative flex flex-col items-center gap-1.5 overflow-hidden rounded-2xl bg-background px-2 pb-3 pt-4 text-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ borderTop: `4px solid hsl(var(--${tone}))` }}>

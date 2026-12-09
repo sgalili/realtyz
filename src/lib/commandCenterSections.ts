@@ -2,7 +2,7 @@ import type { CommandTask } from '@/hooks/useCommandCenter';
 
 export type SectionTab = 'tours' | 'tasks' | 'leads' | 'demos' | 'notes' | 'calls';
 
-export const DEFAULT_TABS: SectionTab[] = ['tours', 'tasks', 'calls', 'leads', 'notes'];
+export const DEFAULT_TABS: SectionTab[] = ['tours', 'tasks', 'calls', 'notes'];
 export const RITA_TABS: SectionTab[] = ['tasks', 'demos', 'calls'];
 
 export function sectionOf(task: CommandTask): SectionTab {

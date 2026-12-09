@@ -1,9 +1,9 @@
 /** The complete broker sidebar order, including fixed shell actions. */
 export const BROKER_MENU_ORDER = [
   '/',
+  '/command-center',
   '/clients/all',
   '/my-ads',
-  '/command-center',
   '/signatures',
   '/inbox',
   '/campaigns',
