@@ -10,6 +10,7 @@
  * Called by AFTER INSERT/UPDATE database triggers (pg_net) and directly from
  * the app. Idempotent: a row that already carries a Google event id is skipped.
  */
+import { calendarCandidateIds } from "../_shared/calendarOwner.ts";
 import { requireCaller } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
@@ -281,35 +282,38 @@ Deno.serve(async (req) => {
 
     if (!item.ownerId) return json({ ok: true, skipped: "no_schedule_or_owner" });
 
-    let ownerId = item.ownerId;
-    let token = await getFreshAccessToken(admin as any, ownerId);
-    if ("error" in token) {
-      // The record may belong to a team member; fall back to their workspace owner.
+    // Personal calendar of the user who created the record first; the
+    // workspace owner's calendar only when that user has no active connection.
+    const actorId = String(raw.user_id ?? raw.owner_id ?? "").trim() || null;
+    let workspaceOwnerId = String(raw.workspace_owner_id ?? "").trim() || null;
+    if (!workspaceOwnerId && actorId) {
       const { data: membership } = await admin
         .from("workspace_memberships")
         .select("workspace_owner_id")
-        .eq("user_id", ownerId)
-        .neq("workspace_owner_id", ownerId)
+        .eq("user_id", actorId)
+        .neq("workspace_owner_id", actorId)
         .limit(1)
         .maybeSingle();
-      const fallbackOwner = (membership as { workspace_owner_id?: string } | null)?.workspace_owner_id;
-      if (fallbackOwner) {
-        const retry = await getFreshAccessToken(admin as any, fallbackOwner);
-        if (!("error" in retry)) {
-          ownerId = fallbackOwner;
-          token = retry;
-        }
-      }
+      workspaceOwnerId = (membership as { workspace_owner_id?: string } | null)?.workspace_owner_id ?? actorId;
     }
+    const candidates: Array<{ id: string; token: { accessToken: string; calendarId: string; timezone: string } }> = [];
+    let lastTokenError = "google_calendar not connected for user";
+    for (const id of calendarCandidateIds(actorId, workspaceOwnerId ?? item.ownerId)) {
+      const t = await getFreshAccessToken(admin as any, id);
+      if ("error" in t) lastTokenError = t.error; else candidates.push({ id, token: t });
+    }
+    let ownerId = candidates[0]?.id ?? item.ownerId;
+    let token: { accessToken: string; calendarId: string; timezone: string } | { error: string } = candidates[0]?.token ?? { error: lastTokenError };
     if ("error" in token) return json({ ok: true, calendar: { created: false, reason: token.error } });
 
     // ── Cancelled item: drop the calendar event so nothing is orphaned ───────
     if (item.existingEventId && (syncDisabled || isCancelled || !item.startISO)) {
-      const removed = await deleteCalendarEvent({
-        accessToken: token.accessToken,
-        calendarId: token.calendarId,
-        eventId: item.existingEventId,
-      });
+      let removed: { ok: true } | { error: string } = { ok: true };
+      for (const c of candidates) {
+        removed = await deleteCalendarEvent({ accessToken: c.token.accessToken, calendarId: c.token.calendarId, eventId: item.existingEventId });
+        // A missing event counts as removed, so both calendars are cleared.
+        if ("error" in removed) break;
+      }
       if ("error" in removed) {
         console.error("[calendar-autosync] delete failed", kind, body.record_id, removed.error);
         return json({ ok: false, calendar: { deleted: false, reason: removed.error } }, 502);
@@ -329,10 +333,12 @@ Deno.serve(async (req) => {
 
     // ── Existing event: patch it in place (time / title / details) ───────────
     if (item.existingEventId) {
-      const patched = await updateCalendarEvent({
-        accessToken: token.accessToken,
-        calendarId: token.calendarId,
-        timezone: token.timezone,
+      let patched: Awaited<ReturnType<typeof updateCalendarEvent>> = { error: "not_found" };
+      for (const c of candidates) {
+        patched = await updateCalendarEvent({
+        accessToken: c.token.accessToken,
+        calendarId: c.token.calendarId,
+        timezone: c.token.timezone,
         eventId: item.existingEventId,
         summary: item.title,
         description: item.description || "",
@@ -340,7 +346,10 @@ Deno.serve(async (req) => {
         startISO: item.startISO,
         endISO: item.endISO ?? plusMinutes(item.startISO, 30),
         useDefaultReminders: kind === "property_tours",
-      });
+        });
+        if (!("error" in patched)) { ownerId = c.id; break; }
+        if (!/404|410|not.?found|deleted/i.test(String(patched.error))) break;
+      }
       if ("error" in patched) {
         console.error("[calendar-autosync] patch failed", kind, body.record_id, patched.error);
         return json({ ok: false, calendar: { updated: false, reason: patched.error } }, 502);
