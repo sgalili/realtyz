@@ -1,0 +1,1 @@
+- Tour/task links use /command-center?tab=<tab>&focus=<id> with returnTo state; Google Calendar sync honors metadata.calendar_sync (default on, off removes the event); tour reminders never sync. Why: direct navigation, no duplicates.
