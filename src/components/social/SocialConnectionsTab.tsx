@@ -93,9 +93,9 @@ const ACTIVITY_KEYS: Record<string, string[]> = {
 };
 
 const METHOD_BADGE: Record<SessionMethod, { label: string; cls: string; icon: typeof QrCode }> = {
-  oauth: { label: 'OAuth2 רשמי',  cls: 'bg-primary/10 text-primary border-primary/30',           icon: ShieldCheck },
-  qr:    { label: 'QR · Mirror',  cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30', icon: QrCode },
-  otp:   { label: 'OTP',          cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30',     icon: Lock },
+  oauth: { label: 'חיבור רשמי', cls: 'bg-primary/10 text-primary border-primary/30', icon: ShieldCheck },
+  qr:    { label: 'סריקת קוד', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30', icon: QrCode },
+  otp:   { label: 'קוד חד פעמי', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30', icon: Lock },
 };
 
 export function SocialConnectionsTab() {

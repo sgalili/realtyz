@@ -59,16 +59,16 @@ const XLogo = (props: SVGProps<SVGSVGElement>) => (
 );
 
 const socialPlatforms = [
-  { value: 'Facebook', label: 'Facebook', Icon: Facebook, className: 'text-social-facebook' },
-  { value: 'Instagram', label: 'Instagram', Icon: Instagram, className: 'text-social-instagram' },
-  { value: 'WhatsApp', label: 'WhatsApp', Icon: WhatsAppLogo, className: 'text-social-whatsapp' },
-  { value: 'Telegram', label: 'Telegram', Icon: Send, className: 'text-social-telegram' },
-  { value: 'SMS', label: 'SMS', Icon: Phone, className: 'text-social-sms' },
-  { value: 'Messenger', label: 'Messenger', Icon: MessengerLogo, className: 'text-social-messenger' },
-  { value: 'TikTok', label: 'TikTok', Icon: TikTokLogo, className: 'text-social-tiktok' },
+  { value: 'Facebook', label: 'פייסבוק', Icon: Facebook, className: 'text-social-facebook' },
+  { value: 'Instagram', label: 'אינסטגרם', Icon: Instagram, className: 'text-social-instagram' },
+  { value: 'WhatsApp', label: 'וואטסאפ', Icon: WhatsAppLogo, className: 'text-social-whatsapp' },
+  { value: 'Telegram', label: 'טלגרם', Icon: Send, className: 'text-social-telegram' },
+  { value: 'SMS', label: 'מסרון', Icon: Phone, className: 'text-social-sms' },
+  { value: 'Messenger', label: 'מסנג׳ר', Icon: MessengerLogo, className: 'text-social-messenger' },
+  { value: 'TikTok', label: 'טיקטוק', Icon: TikTokLogo, className: 'text-social-tiktok' },
   { value: 'X', label: 'X', Icon: XLogo, className: 'text-social-x' },
-  { value: 'Signal', label: 'Signal', Icon: SignalLogo, className: 'text-social-signal' },
-  { value: 'Email', label: 'Email', Icon: GmailLogo, className: 'text-social-email' },
+  { value: 'Signal', label: 'סיגנל', Icon: SignalLogo, className: 'text-social-signal' },
+  { value: 'Email', label: 'דוא״ל', Icon: GmailLogo, className: 'text-social-email' },
 ];
 
 type ContentLog = {

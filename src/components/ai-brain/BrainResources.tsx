@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 export type BrainTab = 'ai' | 'files' | 'text' | 'link';
 const tabs = [
-  { id: 'ai' as const, label: 'AI', icon: Sparkles },
+  { id: 'ai' as const, label: 'בינה מלאכותית', icon: Sparkles },
   { id: 'files' as const, label: 'קבצים', icon: FileText },
   { id: 'text' as const, label: 'טקסט', icon: Type },
   { id: 'link' as const, label: 'קישור', icon: Link },

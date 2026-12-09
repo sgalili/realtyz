@@ -294,9 +294,9 @@ export function ListingOutreachDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                <SelectItem value="email">אימייל</SelectItem>
-                <SelectItem value="sms">SMS</SelectItem>
+                <SelectItem value="whatsapp">וואטסאפ</SelectItem>
+                <SelectItem value="email">דוא״ל</SelectItem>
+                <SelectItem value="sms">מסרון</SelectItem>
               </SelectContent>
             </Select>
           </div>

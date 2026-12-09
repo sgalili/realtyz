@@ -35,7 +35,7 @@ export default function PublicBookingPage() {
       try {
         const res = await fetch(`${FN_URL}?token=${token}`, { headers: { apikey: ANON } });
         const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Invalid link');
+        if (!res.ok) throw new Error(json.error || 'הקישור אינו תקין');
         setInfo(json);
         setName(json.lead_name || '');
       } catch (e: any) {
@@ -56,7 +56,7 @@ export default function PublicBookingPage() {
         body: JSON.stringify({ token, slot_start: chosen, lead_name: name, lead_email: email }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Booking failed');
+      if (!res.ok) throw new Error(json.error || 'לא ניתן לקבוע את הפגישה');
       setConfirmed(json);
     } catch (e: any) {
       setError(e.message);
@@ -65,19 +65,19 @@ export default function PublicBookingPage() {
     }
   }
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  if (loading) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">טוען…</div>;
   if (error) return <div className="min-h-screen flex items-center justify-center"><Card className="p-6 max-w-md text-center"><p className="text-sm text-destructive">{error}</p></Card></div>;
   if (!info) return null;
 
   if (confirmed || info.status === 'booked') {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4" dir="ltr">
+      <div className="min-h-screen flex items-center justify-center p-4" dir="rtl">
         <Card className="p-6 max-w-md text-center space-y-3">
           <CheckCircle2 className="h-12 w-12 text-success mx-auto" />
-          <h1 className="text-lg font-semibold">Meeting confirmed</h1>
-          <p className="text-sm text-muted-foreground">A calendar invite has been sent. We'll also send a WhatsApp reminder 1 hour before.</p>
+          <h1 className="text-lg font-semibold">הפגישה נקבעה</h1>
+          <p className="text-sm text-muted-foreground">הזמנה ליומן נשלחה. תישלח גם תזכורת בוואטסאפ שעה לפני הפגישה.</p>
           {confirmed?.conference_link && (
-            <a href={confirmed.conference_link} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">Open Google Meet link</a>
+            <a href={confirmed.conference_link} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">פתיחת פגישת הווידאו</a>
           )}
         </Card>
       </div>
@@ -85,25 +85,25 @@ export default function PublicBookingPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" dir="ltr">
+    <div className="min-h-screen flex items-center justify-center p-4" dir="rtl">
       <Card className="p-6 max-w-md w-full space-y-4">
         <div className="flex items-center gap-2">
           <Calendar className="h-5 w-5 text-primary" />
-          <h1 className="text-lg font-semibold">Book a meeting</h1>
+          <h1 className="text-lg font-semibold">תיאום פגישה</h1>
         </div>
         <p className="text-sm text-muted-foreground">
-          {info.agent_name} has offered these times ({info.duration_minutes} min). Pick what works best:
+          {info.agent_name} הציע את המועדים הבאים, באורך {info.duration_minutes} דקות. בחר את המועד שנוח לך:
         </p>
         <div className="space-y-2">
           {info.proposed_slots.map((s) => {
             const d = new Date(s.start);
-            const label = d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            const label = d.toLocaleString('he-IL', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
             const active = chosen === s.start;
             return (
               <button
                 key={s.start}
                 onClick={() => setChosen(s.start)}
-                className={`w-full text-left px-3 py-2 rounded-md border text-sm transition ${active ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
+                className={`w-full text-right px-3 py-2 rounded-md border text-sm transition ${active ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
               >
                 {label}
               </button>
@@ -112,16 +112,16 @@ export default function PublicBookingPage() {
         </div>
         <div className="space-y-2">
           <div>
-            <Label className="text-xs">Your name</Label>
+            <Label className="text-xs">השם שלך</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
-            <Label className="text-xs">Email (for the calendar invite)</Label>
+            <Label className="text-xs">דוא״ל לקבלת ההזמנה ליומן</Label>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
         </div>
         <Button className="w-full" disabled={!chosen || !name || submitting} onClick={confirm}>
-          {submitting ? 'Booking…' : 'Confirm meeting'}
+          {submitting ? 'קובע פגישה…' : 'אישור הפגישה'}
         </Button>
       </Card>
     </div>

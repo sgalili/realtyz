@@ -43,10 +43,10 @@ interface LogRow {
 }
 
 const CHANNEL_META: Record<Channel, { label: string; icon: any; price: number; color: string }> = {
-  sms:      { label: 'SMS',      icon: SmsIcon as any,    price: 0.12, color: 'text-[#0A84FF]' },
-  whatsapp: { label: 'WhatsApp', icon: MessageSquare, price: 0.05, color: 'text-[#25D366]' },
-  email:    { label: 'Email',    icon: Mail,          price: 0.02, color: 'text-[#EA4335]' },
-  voice:    { label: 'Voice',    icon: MessageSquare, price: 0.30, color: 'text-muted-foreground' },
+  sms:      { label: 'מסרון', icon: SmsIcon as any, price: 0.12, color: 'text-[#0A84FF]' },
+  whatsapp: { label: 'וואטסאפ', icon: MessageSquare, price: 0.05, color: 'text-[#25D366]' },
+  email:    { label: 'דוא״ל', icon: Mail, price: 0.02, color: 'text-[#EA4335]' },
+  voice:    { label: 'שיחה קולית', icon: MessageSquare, price: 0.30, color: 'text-muted-foreground' },
 };
 
 function StatusBadge({ status }: { status: string }) {
@@ -264,9 +264,9 @@ const DeliveryReports = () => {
             <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">כל הערוצים</SelectItem>
-              <SelectItem value="sms">SMS</SelectItem>
-              <SelectItem value="whatsapp">WhatsApp</SelectItem>
-              <SelectItem value="email">Email</SelectItem>
+              <SelectItem value="sms">מסרון</SelectItem>
+              <SelectItem value="whatsapp">וואטסאפ</SelectItem>
+              <SelectItem value="email">דוא״ל</SelectItem>
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>

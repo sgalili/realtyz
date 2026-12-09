@@ -65,6 +65,7 @@
   --color-lead-form: hsl(var(--lead-form));
   --color-lead-whatsapp: hsl(var(--lead-whatsapp));
   --color-lead-phone: hsl(var(--lead-phone));
+  --color-lead-task: hsl(var(--lead-task));
   --color-lead-closing: hsl(var(--lead-closing));
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
@@ -401,6 +402,7 @@ button.publication-limit-link:focus-visible {
     --lead-form: 0 0% 0%;
     --lead-whatsapp: 142 70% 40%;
     --lead-phone: 217 91% 55%;
+    --lead-task: 262 70% 55%;
     --lead-closing: 43 90% 48%;
     --lead-no-fee: 210 8% 62%;
     --closing-low: 142 76% 35%;

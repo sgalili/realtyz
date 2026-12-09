@@ -26,11 +26,11 @@ interface PersonaRow {
 }
 
 const TONE_OPTIONS: { value: Tone; label: string; hint: string }[] = [
-  { value: 'professional', label: 'Professional · מקצועי', hint: 'ענייני, מדויק, מנוסח בקפדנות' },
-  { value: 'friendly',     label: 'Friendly · ידידותי',    hint: 'חמים, אישי, נגיש' },
-  { value: 'urgent',       label: 'Urgent · דחוף',         hint: 'ישיר, ממוקד פעולה, קצר' },
-  { value: 'conservative', label: 'Conservative · שמרני',  hint: 'מאופק, רשמי, נמנע מהבטחות' },
-  { value: 'custom',       label: 'Custom · מותאם אישית',  hint: 'הגדר/י את הטון במילים שלך' },
+  { value: 'professional', label: 'מקצועי', hint: 'ענייני, מדויק, מנוסח בקפדנות' },
+  { value: 'friendly',     label: 'ידידותי', hint: 'חמים, אישי, נגיש' },
+  { value: 'urgent',       label: 'דחוף', hint: 'ישיר, ממוקד פעולה, קצר' },
+  { value: 'conservative', label: 'שמרני', hint: 'מאופק, רשמי, נמנע מהבטחות' },
+  { value: 'custom',       label: 'מותאם אישית', hint: 'הגדר/י את הטון במילים שלך' },
 ];
 
 /**
@@ -89,7 +89,7 @@ export function AgentPersonaPanel() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success('פרופיל ה-Virtual Twin נשמר. ה-AI יישר קו עם הסגנון שלך.');
+      toast.success('פרופיל התאומה הדיגיטלית נשמר. הבינה המלאכותית תישר קו עם הסגנון שלך.');
       qc.invalidateQueries({ queryKey: ['agent-persona', user?.id] });
     },
     onError: (e: any) => toast.error(e?.message || 'שמירה נכשלה'),
@@ -102,7 +102,7 @@ export function AgentPersonaPanel() {
       <CardHeader className="space-y-1">
         <CardTitle className="flex items-center gap-2 text-base">
           <UserCog className="h-4 w-4 text-primary" />
-          Virtual Twin · התאומה הדיגיטלית שלך
+          התאומה הדיגיטלית שלך
         </CardTitle>
         <CardDescription className="text-xs">
           ה-AI ילמד את הטון, הביוגרפיה והפילוסופיה שלך, וישתמש בהם בכל ניסוח של הודעה ללקוח.
@@ -194,9 +194,9 @@ export function AgentPersonaPanel() {
                   <Sparkles className="h-3 w-3" /> תצוגת הזרקה ל-AI
                 </Badge>
                 <pre className="whitespace-pre-wrap font-sans text-[12px] text-foreground/80">
-{`Tone: ${tone === 'custom' ? toneCustom || '—' : activeTone?.label}
-Bio: ${bio || '—'}
-Philosophy: ${philosophy || '—'}${signature ? `\nSignature: ${signature}` : ''}`}
+{`טון: ${tone === 'custom' ? toneCustom || '—' : activeTone?.label}
+ביוגרפיה: ${bio || '—'}
+פילוסופיית מכירה: ${philosophy || '—'}${signature ? `\nחתימה: ${signature}` : ''}`}
                 </pre>
               </div>
             )}
@@ -208,7 +208,7 @@ Philosophy: ${philosophy || '—'}${signature ? `\nSignature: ${signature}` : ''
                 className="h-11 gap-1.5"
               >
                 {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                שמור Virtual Twin
+                שמירת התאומה הדיגיטלית
               </Button>
             </div>
           </>

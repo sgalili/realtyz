@@ -189,8 +189,8 @@ export function CommunityBroadcastPanel() {
                 <Select value={channel} onValueChange={(v) => setChannel(v as Channel)}>
                   <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                    <SelectItem value="sms">SMS</SelectItem>
+                    <SelectItem value="whatsapp">וואטסאפ</SelectItem>
+                    <SelectItem value="sms">מסרון</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

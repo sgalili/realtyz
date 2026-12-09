@@ -13,13 +13,13 @@ import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppS
 import { isPersonalWaTrialPeriod } from '@/lib/personalWhatsAppTrialPolicy';
 
 export const DISTRIBUTION_CHANNELS = [
-  { id: 'facebook', label: 'Facebook' },
-  { id: 'instagram', label: 'Instagram' },
-  { id: 'whatsapp', label: 'WhatsApp' },
-  { id: 'sms', label: 'SMS' },
+  { id: 'facebook', label: 'פייסבוק' },
+  { id: 'instagram', label: 'אינסטגרם' },
+  { id: 'whatsapp', label: 'וואטסאפ' },
+  { id: 'sms', label: 'מסרון' },
   { id: 'ivr', label: 'הודעה טלפונית מוקלטת' },
   { id: 'email', label: 'אימייל' },
-  { id: 'ai-call', label: 'שיחת טלפון AI' },
+  { id: 'ai-call', label: 'שיחת טלפון אוטומטית' },
 ] as const;
 export type DistributionChannel = typeof DISTRIBUTION_CHANNELS[number]['id'];
 export type WhatsAppCampaignSource = 'personal' | 'official';

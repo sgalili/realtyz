@@ -19,7 +19,7 @@ const categories: { key: PanelCategory; label: string }[] = [
   { key: 'critical', label: 'התראות שיחה' }, { key: 'budget', label: 'תקציב' },
 ];
 const channels: { key: NotificationChannel; label: string; Icon: typeof Bell }[] = [
-  { key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle }, { key: 'sms', label: 'SMS', Icon: SmsIcon as any }, { key: 'email', label: 'Email', Icon: Mail },
+  { key: 'whatsapp', label: 'וואטסאפ', Icon: MessageCircle }, { key: 'sms', label: 'מסרון', Icon: SmsIcon as any }, { key: 'email', label: 'דוא״ל', Icon: Mail },
 ];
 export default function NotificationPreferencesPanel({ compact = false, onSaved }: { compact?: boolean; onSaved?: () => void }) {
   const preferences = useNotificationPreferences();

@@ -282,7 +282,7 @@ export default function KnowledgeBase() {
   };
 
   const tabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'ai', label: 'AI', icon: Sparkles },
+    { id: 'ai', label: 'בינה מלאכותית', icon: Sparkles },
     { id: 'files', label: 'קבצים', icon: FileText },
     { id: 'text', label: 'טקסט', icon: Type },
     { id: 'link', label: 'קישור', icon: LinkIcon },

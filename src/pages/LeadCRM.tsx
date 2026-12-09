@@ -1,6 +1,5 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
-import { SmsIcon } from '@/components/icons/SmsIcon';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
@@ -436,15 +435,15 @@ const CircularScore = ({ score }: { score: number }) => {
 const PAGE_SIZE = 50;
 
 const CRM_MESSAGE_CHANNELS = [
-  { key: 'whatsapp', brand: 'whatsapp', label: 'WhatsApp', textClass: 'text-social-whatsapp' },
-  { key: 'messenger', brand: 'messenger', label: 'Messenger', textClass: 'text-social-messenger' },
-  { key: 'instagram', brand: 'instagram', label: 'Instagram', textClass: 'text-social-instagram' },
-  { key: 'linkedin', brand: 'linkedin', label: 'LinkedIn', textClass: 'text-social-linkedin' },
+  { key: 'whatsapp', brand: 'whatsapp', label: 'וואטסאפ', textClass: 'text-social-whatsapp' },
+  { key: 'messenger', brand: 'messenger', label: 'מסנג׳ר', textClass: 'text-social-messenger' },
+  { key: 'instagram', brand: 'instagram', label: 'אינסטגרם', textClass: 'text-social-instagram' },
+  { key: 'linkedin', brand: 'linkedin', label: 'לינקדאין', textClass: 'text-social-linkedin' },
   { key: 'x', brand: 'x', label: 'X', textClass: 'text-social-x' },
-  { key: 'tiktok', brand: 'tiktok', label: 'TikTok', textClass: 'text-social-tiktok' },
-  { key: 'telegram', brand: 'telegram', label: 'Telegram', textClass: 'text-social-telegram' },
-  { key: 'sms', brand: null, label: 'SMS', textClass: 'text-social-sms' },
-  { key: 'email', brand: null, label: 'Email', textClass: 'text-social-email' },
+  { key: 'tiktok', brand: 'tiktok', label: 'טיקטוק', textClass: 'text-social-tiktok' },
+  { key: 'telegram', brand: 'telegram', label: 'טלגרם', textClass: 'text-social-telegram' },
+  { key: 'sms', brand: null, label: 'מסרון', textClass: 'text-social-sms' },
+  { key: 'email', brand: null, label: 'דוא״ל', textClass: 'text-social-email' },
 ] as const;
 
 function socialHandleFromLead(lead: any, platform: string): string | null {
@@ -2366,7 +2365,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 if (p.includes('instagram')) return 'אינסטגרם';
                 if (p.includes('facebook') || p.includes('messenger')) return 'פייסבוק';
                 if (p.includes('email')) return 'אימייל';
-                if (p.includes('sms')) return 'SMS';
+                if (p.includes('sms')) return 'מסרון';
                 return '';
               })();
               const isOut = msg.direction === 'outbound';
@@ -2510,9 +2509,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         .map((m: any) => String(m.channel))
                     );
                     const hasPhone = !!phoneDigits;
-                    const isChatAvailable = (key: string) => inboundChannels.has(key) || ((key === 'whatsapp' || key === 'sms') && hasPhone);
+                    const isChatAvailable = (key: string) => inboundChannels.has(key) || (key === 'whatsapp' && hasPhone);
                     const channels = CRM_MESSAGE_CHANNELS
-                      .filter((c) => c.key === 'whatsapp' || c.key === 'sms')
+                      .filter((c) => c.key === 'whatsapp')
                       .map((c) => ({
                         ...c,
                         active: isChatAvailable(c.key),
@@ -2525,9 +2524,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           returnScroll: window.scrollY,
                           ...(embeddedLeadId ? { profileReturnLeadId: selectedVoter.id } : {}),
                         }) }),
-                        icon: c.key === 'whatsapp'
-                          ? <BrandIcon name="whatsapp" className="h-[23px] w-[23px]" />
-                          : <SmsIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />,
+                        icon: <BrandIcon name="whatsapp" className="h-[23px] w-[23px]" />,
                       }));
                     return (
                       <div className="scrollbar-none flex h-10 min-w-0 items-center justify-center gap-2 overflow-x-auto whitespace-nowrap">
@@ -2543,7 +2540,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>}
                         {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} />}
-                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" aria-expanded={cardPanel === 'task'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
+                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" aria-expanded={cardPanel === 'task'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-lead-task transition-colors hover:bg-lead-task/10">
                           <ListTodo className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">

@@ -16,7 +16,7 @@ const METRIC_ICONS: Record<string, typeof MessageSquareText> = {
 
 const chartConfig = {
   conversations: { label: 'נפח שיחות', color: 'hsl(var(--primary-glow))' },
-  sentiment: { label: 'Sentiment Score', color: 'hsl(var(--success))' },
+  sentiment: { label: 'ניקוד רגש', color: 'hsl(var(--success))' },
 };
 
 const ConversationAnalytics = () => {

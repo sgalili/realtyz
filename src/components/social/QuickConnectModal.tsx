@@ -295,12 +295,12 @@ export function QuickConnectModal({ open, platform, displayName, demoMode = fals
 
 function Badge({ state }: { state: ConnectionState }) {
   const map: Record<ConnectionState, { label: string; cls: string }> = {
-    IDLE:          { label: 'IDLE',    cls: 'bg-primary-foreground/15 text-primary-foreground' },
-    INITIALIZING: { label: 'INIT',    cls: 'bg-primary-foreground/20 text-primary-foreground animate-pulse' },
-    AWAITING_AUTH:{ label: 'AUTH',    cls: 'bg-warning/90 text-warning-foreground animate-pulse' },
-    SYNCING:      { label: 'SYNC',    cls: 'bg-primary-foreground/25 text-primary-foreground animate-pulse' },
-    CONNECTED:    { label: 'LIVE',    cls: 'bg-success/90 text-white' },
-    FAILED:       { label: 'FAILED',  cls: 'bg-destructive text-destructive-foreground' },
+    IDLE:          { label: 'ממתין', cls: 'bg-primary-foreground/15 text-primary-foreground' },
+    INITIALIZING: { label: 'מתחבר', cls: 'bg-primary-foreground/20 text-primary-foreground animate-pulse' },
+    AWAITING_AUTH:{ label: 'ממתין לאישור', cls: 'bg-warning/90 text-warning-foreground animate-pulse' },
+    SYNCING:      { label: 'מסנכרן', cls: 'bg-primary-foreground/25 text-primary-foreground animate-pulse' },
+    CONNECTED:    { label: 'מחובר', cls: 'bg-success/90 text-white' },
+    FAILED:       { label: 'נכשל', cls: 'bg-destructive text-destructive-foreground' },
   };
   const item = map[state];
   return (

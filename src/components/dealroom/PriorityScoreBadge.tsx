@@ -24,27 +24,27 @@ function tierFor(score: number): {
 } {
   if (score >= 80) {
     return {
-      label: 'Hot',
+      label: 'חם',
       icon: Flame,
       className: 'bg-destructive/10 text-destructive border-destructive/30',
     };
   }
   if (score >= 60) {
     return {
-      label: 'Warm',
+      label: 'מתחמם',
       icon: TrendingUp,
       className: 'bg-warning/10 text-warning border-warning/30',
     };
   }
   if (score >= 30) {
     return {
-      label: 'Active',
+      label: 'פעיל',
       icon: Sparkles,
       className: 'bg-primary/10 text-primary border-primary/30',
     };
   }
   return {
-    label: 'Cold',
+    label: 'קר',
     icon: Sparkles,
     className: 'bg-muted text-muted-foreground border-border',
   };

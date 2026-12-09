@@ -1,21 +1,20 @@
 import { RitaModeSelector } from '@/components/RitaModeSelector';
-import { RITA_MODE_HINT, workspaceRitaMode, workspaceModePatch, type RitaMode } from '@/lib/ritaMode';
+import { workspaceRitaMode, workspaceModePatch, type RitaMode } from '@/lib/ritaMode';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, CircleHelp, Loader2, MessagesSquare, Phone, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, CircleHelp, Loader2, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { usePlatformSettings, type PlatformSettings } from '@/hooks/usePlatformSettings';
 import { cleanFormFields, resolveLeadQuestions, type LeadFormField } from '@/lib/leadTiers';
 import { cn } from '@/lib/utils';
-import { RitaScreeningGuide, RitaVoiceGuide } from '@/components/RitaScreeningGuide';
+import { RitaScreeningGuide } from '@/components/RitaScreeningGuide';
 
 export type RitaAutomationModule = 'leads' | 'campaigns' | 'chats';
 
@@ -136,7 +135,6 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
   const [open, setOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [voiceGuideOpen, setVoiceGuideOpen] = useState(false);
   const [selectedModule, setSelectedModule] = useState<RitaAutomationModule>(module);
   const active = settings.enable_ai_autopilot === true;
   const callsActive = settings.enable_voice_calls === true;
@@ -175,20 +173,10 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
       <DialogContent dir="rtl" className="flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden p-0">
         <DialogHeader className="sr-only">
           <DialogTitle>הגדרות ריטה</DialogTitle>
-          <DialogDescription>מצב ריטה, שיחות ושאלות סינון</DialogDescription>
+          <DialogDescription>מצב ריטה ושאלות סינון</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-4 overflow-y-auto px-4 pb-4 pe-5 pt-14 sm:px-6 sm:pb-6 sm:pe-7">
-          <label className="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
-            <span className="flex items-center gap-3"><MessagesSquare className="h-5 w-5 shrink-0 text-success" /><span><span className="block font-semibold">בטיפול ריטה</span><span className="block text-sm text-muted-foreground">{RITA_MODE_HINT[workspaceRitaMode(settings)]}</span></span></span>
-            </label>
-          <RitaModeSelector className="-mt-2 w-full [&>button]:flex-1" value={workspaceRitaMode(settings)} disabled={isUpdating} label="מצב ריטה בכל הפניות" onChange={mode => void changeSetting(workspaceModePatch(mode))} />
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
-            <span className="flex items-center gap-3"><Phone className="h-5 w-5 shrink-0 text-primary" /><span><span className="block font-semibold">שיחות עם ריטה</span><span className="block text-sm text-muted-foreground">ריטה מחייגת רק אחרי אישורך</span></span></span>
-            <div className="flex shrink-0 items-center gap-1">
-              <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-primary" aria-label="הסבר על שיחות עם ריטה" title="הסבר על שיחות עם ריטה" onClick={() => setVoiceGuideOpen(true)}><CircleHelp className="h-5 w-5" /></Button>
-              <Switch checked={callsActive} disabled={isUpdating} aria-label="שיחות עם ריטה" className="data-[state=checked]:!bg-call" onCheckedChange={checked => void changeSetting({ enable_voice_calls: checked })} />
-            </div>
-          </div>
+          <RitaModeSelector className="w-full [&_button]:flex-1" value={workspaceRitaMode(settings)} disabled={isUpdating} label="מצב ריטה בכל הפניות" onChange={mode => void changeSetting(workspaceModePatch(mode))} />
           <Collapsible open={questionsOpen} onOpenChange={setQuestionsOpen}>
             <div className="flex items-center gap-2">
               <CollapsibleTrigger asChild>
@@ -211,7 +199,6 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
       </DialogContent>
     </Dialog>
     <RitaScreeningGuide open={guideOpen} onOpenChange={setGuideOpen} />
-    <RitaVoiceGuide open={voiceGuideOpen} onOpenChange={setVoiceGuideOpen} />
   </>;
 }
 

@@ -131,17 +131,17 @@ const statusLed: Record<string, { dot: string; ring: string; note: string }> = {
 };
 
 const channelConfig: Record<string, { brand?: string; icon?: ReactElement; label: string; bgClass: string; textClass: string }> = {
-  whatsapp: { brand: 'whatsapp', label: 'WhatsApp', bgClass: 'bg-social-whatsapp', textClass: 'text-social-whatsapp' },
-  sms: { icon: <SmsIcon />, label: 'SMS', bgClass: 'bg-transparent', textClass: 'text-primary' },
-  email: { icon: <Mail />, label: 'Email', bgClass: 'bg-social-email', textClass: 'text-social-email' },
-  instagram: { brand: 'instagram', label: 'Instagram', bgClass: 'bg-social-instagram', textClass: 'text-social-instagram' },
-  telegram: { brand: 'telegram', label: 'Telegram', bgClass: 'bg-social-telegram', textClass: 'text-social-telegram' },
-  messenger: { brand: 'messenger', label: 'Messenger', bgClass: 'bg-social-messenger', textClass: 'text-social-messenger' },
-  linkedin: { brand: 'linkedin', label: 'LinkedIn', bgClass: 'bg-social-linkedin', textClass: 'text-social-linkedin' },
-  tiktok: { brand: 'tiktok', label: 'TikTok', bgClass: 'bg-social-tiktok', textClass: 'text-social-tiktok' },
-  signal: { brand: 'signal', label: 'Signal', bgClass: 'bg-social-signal', textClass: 'text-social-signal' },
+  whatsapp: { brand: 'whatsapp', label: 'וואטסאפ', bgClass: 'bg-social-whatsapp', textClass: 'text-social-whatsapp' },
+  sms: { icon: <SmsIcon />, label: 'מסרון', bgClass: 'bg-transparent', textClass: 'text-primary' },
+  email: { icon: <Mail />, label: 'דוא״ל', bgClass: 'bg-social-email', textClass: 'text-social-email' },
+  instagram: { brand: 'instagram', label: 'אינסטגרם', bgClass: 'bg-social-instagram', textClass: 'text-social-instagram' },
+  telegram: { brand: 'telegram', label: 'טלגרם', bgClass: 'bg-social-telegram', textClass: 'text-social-telegram' },
+  messenger: { brand: 'messenger', label: 'מסנג׳ר', bgClass: 'bg-social-messenger', textClass: 'text-social-messenger' },
+  linkedin: { brand: 'linkedin', label: 'לינקדאין', bgClass: 'bg-social-linkedin', textClass: 'text-social-linkedin' },
+  tiktok: { brand: 'tiktok', label: 'טיקטוק', bgClass: 'bg-social-tiktok', textClass: 'text-social-tiktok' },
+  signal: { brand: 'signal', label: 'סיגנל', bgClass: 'bg-social-signal', textClass: 'text-social-signal' },
   x: { brand: 'x', label: 'X', bgClass: 'bg-social-x', textClass: 'text-social-x' },
-  facebook: { brand: 'facebook', label: 'Facebook', bgClass: 'bg-social-facebook', textClass: 'text-social-facebook' },
+  facebook: { brand: 'facebook', label: 'פייסבוק', bgClass: 'bg-social-facebook', textClass: 'text-social-facebook' },
 };
 
 const getThreadChannels = (messages: Array<{ channel?: string | null }>) =>

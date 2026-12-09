@@ -332,15 +332,15 @@ const keepLongestMediaUrls = (current: unknown, incoming: unknown): string[] => 
 // Middle row (RTL): IVR → Email → AI Voice
 // Bottom row (RTL): YouTube → LinkedIn → TikTok
 const CHANNEL_CARDS: ChannelCard[] = [
-  { id: 'facebook',  label: 'Facebook',   free: false, brand: 'facebook' },
-  { id: 'instagram', label: 'Instagram',  free: false, brand: 'instagram' },
+  { id: 'facebook',  label: 'פייסבוק',   free: false, brand: 'facebook' },
+  { id: 'instagram', label: 'אינסטגרם',  free: false, brand: 'instagram' },
   { id: 'x',         label: 'X',          free: true, brand: 'x' },
   { id: 'ivr',       label: 'הודעה טלפונית מוקלטת', price: '0.20', priceUnit: 'לדקה',   icon: Phone, iconColor: 'text-[#0f1b3d]' },
   { id: 'email',     label: 'אימייל',     price: '0.01', priceUnit: 'לנמען',  icon: Mail,  iconColor: 'text-rose-500' },
-  { id: 'ai-call',   label: 'שיחת AI',    price: '1.00', priceUnit: 'לדקה',   icon: Bot,   iconColor: 'text-[#0f1b3d]' },
-  { id: 'youtube',   label: 'YouTube',    free: true, brand: 'youtube' },
-  { id: 'linkedin',  label: 'LinkedIn',   free: true, brand: 'linkedin' },
-  { id: 'tiktok',    label: 'TikTok',     free: true, brand: 'tiktok' },
+  { id: 'ai-call',   label: 'שיחה אוטומטית',    price: '1.00', priceUnit: 'לדקה',   icon: Bot,   iconColor: 'text-[#0f1b3d]' },
+  { id: 'youtube',   label: 'יוטיוב',    free: true, brand: 'youtube' },
+  { id: 'linkedin',  label: 'לינקדאין',   free: true, brand: 'linkedin' },
+  { id: 'tiktok',    label: 'טיקטוק',     free: true, brand: 'tiktok' },
 ];
 
 // Live Twilio number provisioned for this broker's outbound voice/IVR.
@@ -426,12 +426,12 @@ const ChannelGrid = ({
       <div className="flex items-center justify-center gap-3">
         <div className="flex items-center gap-4 overflow-x-auto scrollbar-none -mx-1 px-1 pb-1" dir="rtl">
           {[
-            { id: 'facebook',  label: 'Facebook',  brand: 'facebook' },
-            { id: 'instagram', label: 'Instagram', brand: 'instagram' },
+            { id: 'facebook',  label: 'פייסבוק',  brand: 'facebook' },
+            { id: 'instagram', label: 'אינסטגרם', brand: 'instagram' },
             { id: 'x',         label: 'X',         brand: 'x' },
-            { id: 'tiktok',    label: 'TikTok',    brand: 'tiktok' },
-            { id: 'linkedin',  label: 'LinkedIn',  brand: 'linkedin' },
-            { id: 'youtube',   label: 'YouTube',   brand: 'youtube' },
+            { id: 'tiktok',    label: 'טיקטוק',    brand: 'tiktok' },
+            { id: 'linkedin',  label: 'לינקדאין',  brand: 'linkedin' },
+            { id: 'youtube',   label: 'יוטיוב',   brand: 'youtube' },
           ].map((p) => {
             const isSelected = selectedIds.has(p.id);
             // Only an explicitly selected channel is lit — being connected
@@ -3216,7 +3216,7 @@ const FullRepostEditor = ({ request, brandName, socialProfiles, onClose }: {
     <DialogContent dir="rtl" className="flex max-h-[90dvh] w-[calc(100%-2rem)] min-w-0 max-w-3xl flex-col overflow-hidden p-4 sm:p-6" onInteractOutside={(e) => { if (busy) e.preventDefault(); }}>
       <DialogHeader><DialogTitle>עריכה ופרסום מחדש</DialogTitle><DialogDescription>אישור יפרסם שוב לקבוצות שנבחרו, גם אם הקמפיין כבר פורסם.</DialogDescription></DialogHeader>
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain space-y-4">
-        <InlineComposer channel={{ id: 'facebook', label: 'Facebook', brand: 'facebook' }} brandName={brandName}
+        <InlineComposer channel={{ id: 'facebook', label: 'פייסבוק', brand: 'facebook' }} brandName={brandName}
           socialProfiles={socialProfiles} instanceId={`repost:${request.post.id}`} initialDraft={draft} editorMode hideBottomBar
           onRegisterPublish={(fn) => { publishRef.current = fn; }} onStatus={(status) => setReady(status.canPublish)}
           onConfirm={(payload) => { void submit(payload); }} />
@@ -4248,12 +4248,12 @@ const derivePostUrl = (r: CampaignRow): string | null => {
 };
 
 const FEED_PLATFORMS: { id: string; label: string; brand?: string; icon?: typeof Bot }[] = [
-  { id: 'facebook',  label: 'Facebook',  brand: 'facebook' },
-  { id: 'instagram', label: 'Instagram', brand: 'instagram' },
+  { id: 'facebook',  label: 'פייסבוק',  brand: 'facebook' },
+  { id: 'instagram', label: 'אינסטגרם', brand: 'instagram' },
   { id: 'x',         label: 'X',         brand: 'x' },
-  { id: 'tiktok',    label: 'TikTok',    brand: 'tiktok' },
-  { id: 'linkedin',  label: 'LinkedIn',  brand: 'linkedin' },
-  { id: 'youtube',   label: 'YouTube',   brand: 'youtube' },
+  { id: 'tiktok',    label: 'טיקטוק',    brand: 'tiktok' },
+  { id: 'linkedin',  label: 'לינקדאין',  brand: 'linkedin' },
+  { id: 'youtube',   label: 'יוטיוב',   brand: 'youtube' },
   
 ];
 

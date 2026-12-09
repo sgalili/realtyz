@@ -1,3 +1,9 @@
+## Rita panel, client actions and Hebrew menus December 9
+- [x] Remove Rita call controls from the shared panel and show the selected mode explanation below a clean gray off state.
+- [x] Remove SMS from client actions and give the add task action a persistent violet design token.
+- [x] Translate English activity statuses and user facing menu options without changing channel identifiers.
+- [x] Twenty-one focused tests passed. Signed-in mobile and desktop checks verified no call switch, selected mode explanations, gray off state, violet task action, no SMS action, inline task opening and no horizontal overflow or page errors. No settings or records were changed.
+
 ## Tour navigation, agreements and Google Calendar December 9
 - [x] Link the scheduled-tour indicator to its authorized tour on the tasks page and preserve exact return navigation.
 - [x] Ask before tour confirmation or agreement sending and prefill the signature page from the authorized client and tour.

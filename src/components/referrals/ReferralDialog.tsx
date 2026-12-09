@@ -287,7 +287,7 @@ export function ReferralDialog({ open, onOpenChange, subject }: Props) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                <SelectItem value="whatsapp">וואטסאפ</SelectItem>
                 <SelectItem value="email">אימייל</SelectItem>
                 <SelectItem value="manual">תיעוד בלבד</SelectItem>
               </SelectContent>

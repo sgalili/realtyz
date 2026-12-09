@@ -26,6 +26,8 @@ describe('smart timeline', () => {
     expect(timelineHebrew('inbound_call')).toBe('שיחה נכנסת');
     expect(timelineHebrew('task')).toBe('משימה');
     expect(timelineHebrew('pending')).toBe('ממתין');
+    expect(timelineHebrew('tour scheduled')).toBe('נקבע סיור');
+    expect(timelineHebrew('tour_scheduled')).toBe('נקבע סיור');
     expect(timelineStatusInLabel('משימה · ממתין', 'pending')).toBe(true);
     expect(timelineStatusInLabel('משימה', 'pending')).toBe(false);
     expect(timelineHebrew('sms')).toBe('מסרון');

@@ -3,9 +3,9 @@ export type RitaMode = 'off' | 'autopilot' | 'semi';
 export const RITA_MODES: RitaMode[] = ['off', 'semi', 'autopilot'];
 export const RITA_MODE_LABEL: Record<RitaMode, string> = { off: 'כבוי', autopilot: 'טייס אוטומטי', semi: 'חצי אוטומט' };
 export const RITA_MODE_HINT: Record<RitaMode, string> = {
-  off: 'ריטה לא עונה. המענה ידני.',
-  autopilot: 'ריטה עונה ושולחת בעצמה.',
-  semi: 'ריטה מכינה תשובה, ואתה מאשר לפני שליחה.',
+  off: 'ריטה לא עובדת והמענה ידני בלבד',
+  autopilot: 'ריטה מזהה פניות ועונה אוטומטית',
+  semi: 'ריטה מכינה תגובה ואתה מאשר',
 };
 
 /** Effective mode: an explicit per-lead mode wins; otherwise the legacy per-lead switch plus the workspace mode. */

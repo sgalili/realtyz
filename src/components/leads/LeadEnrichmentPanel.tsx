@@ -37,12 +37,12 @@ interface Props {
 type SocialPlatform = 'facebook' | 'instagram' | 'tiktok' | 'linkedin' | 'x' | 'youtube' | 'other';
 
 const PLATFORM_META: Record<SocialPlatform, { label: string; icon: JSX.Element }> = {
-  facebook:  { label: 'Facebook',  icon: <Facebook className="h-3.5 w-3.5 text-[#1877F2]" /> },
-  instagram: { label: 'Instagram', icon: <Instagram className="h-3.5 w-3.5 text-pink-600" /> },
-  tiktok:    { label: 'TikTok',    icon: <Music2 className="h-3.5 w-3.5 text-slate-900" /> },
-  linkedin:  { label: 'LinkedIn',  icon: <Linkedin className="h-3.5 w-3.5 text-[#0A66C2]" /> },
-  x:         { label: 'X',         icon: <Globe className="h-3.5 w-3.5 text-slate-900" /> },
-  youtube:   { label: 'YouTube',   icon: <Globe className="h-3.5 w-3.5 text-red-600" /> },
+  facebook:  { label: 'פייסבוק', icon: <Facebook className="h-3.5 w-3.5 text-[#1877F2]" /> },
+  instagram: { label: 'אינסטגרם', icon: <Instagram className="h-3.5 w-3.5 text-pink-600" /> },
+  tiktok:    { label: 'טיקטוק', icon: <Music2 className="h-3.5 w-3.5 text-slate-900" /> },
+  linkedin:  { label: 'לינקדאין', icon: <Linkedin className="h-3.5 w-3.5 text-[#0A66C2]" /> },
+  x:         { label: 'X', icon: <Globe className="h-3.5 w-3.5 text-slate-900" /> },
+  youtube:   { label: 'יוטיוב', icon: <Globe className="h-3.5 w-3.5 text-red-600" /> },
   other:     { label: 'אחר',       icon: <Globe className="h-3.5 w-3.5 text-slate-700" /> },
 };
 

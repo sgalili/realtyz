@@ -162,8 +162,8 @@ export default function QuickMessageCard({ scope, leadId, phone, vars, listingId
         <Select value={channel} onValueChange={(v) => setChannel(v as 'whatsapp' | 'sms')}>
           <SelectTrigger className="h-8 w-[130px] text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="whatsapp">WhatsApp</SelectItem>
-            <SelectItem value="sms">SMS</SelectItem>
+            <SelectItem value="whatsapp">וואטסאפ</SelectItem>
+            <SelectItem value="sms">מסרון</SelectItem>
           </SelectContent>
         </Select>
         <Button size="sm" className="h-8" onClick={handleSend} disabled={sending || !text.trim()}>

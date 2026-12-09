@@ -23,7 +23,8 @@ const ACTIVITY_HE: Record<string, string> = { inbound_call:'שיחה נכנסת'
 export function timelineHebrew(value: unknown, fallback = 'לא צוין'): string {
   const raw = String(value ?? '').trim();
   if (!raw) return fallback;
-  return STATUS_HE[raw.toLowerCase()] ?? CHANNEL_HE[raw.toLowerCase()] ?? ACTIVITY_HE[raw.toLowerCase()] ?? (/[A-Za-z]/.test(raw) ? fallback : raw);
+  const key = raw.toLowerCase().replace(/[\s-]+/g, '_');
+  return STATUS_HE[key] ?? CHANNEL_HE[key] ?? ACTIVITY_HE[key] ?? (/[A-Za-z]/.test(raw) ? fallback : raw);
 }
 export function timelineChannelHebrew(value: unknown): string {
   return timelineHebrew(value, 'ערוץ אחר');

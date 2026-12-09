@@ -56,10 +56,10 @@ const STEPS = [
 type StepKey = typeof STEPS[number]['key'];
 
 const ONE_CLICK_PLATFORMS = [
-  { key: 'gmail', label: 'Gmail' },
-  { key: 'facebook', label: 'Facebook' },
-  { key: 'instagram', label: 'Instagram' },
-  { key: 'linkedin', label: 'LinkedIn' },
+  { key: 'gmail', label: 'דוא״ל' },
+  { key: 'facebook', label: 'פייסבוק' },
+  { key: 'instagram', label: 'אינסטגרם' },
+  { key: 'linkedin', label: 'לינקדאין' },
 ] as const;
 
 const STORAGE_KEY = (uid: string) => `realtyz-trial-wizard-${uid}`;

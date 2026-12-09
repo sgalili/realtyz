@@ -45,7 +45,7 @@ const SystemHealthIndicator = () => {
 
   const statuses: StatusItem[] = [
     { label: 'מסד נתונים', ok: dbLoading ? null : (dbOk ?? false), icon: Database },
-    { label: 'WhatsApp Gateway', ok: waLoading ? null : (waOk ?? false), icon: MessageSquare },
+    { label: 'חיבור וואטסאפ', ok: waLoading ? null : (waOk ?? false), icon: MessageSquare },
   ];
 
   const allOk = statuses.every((s) => s.ok === true);
