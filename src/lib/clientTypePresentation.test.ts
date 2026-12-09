@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_CLIENTS_PRESENTATION, CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientTypeCount, clientTypePresentation } from './clientTypePresentation';
+import { ALL_CLIENTS_PRESENTATION, CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientPropertyOwnerKind, clientTypeCount, clientTypePresentation } from './clientTypePresentation';
 
 describe('isolated client-type presentation', () => {
   it.each([
@@ -20,6 +20,16 @@ describe('isolated client-type presentation', () => {
     const counts = { sellerClients: 7, buyers: 11, landlordClients: 4, renters: 9 };
     expect(CLIENT_TYPE_NAVIGATION.map(item => clientTypeCount(item.kind, counts))).toEqual([7, 11, 4, 9]);
     expect(ALL_CLIENTS_PRESENTATION.plural).toBe('לקוחות');
+  });
+
+  it('uses the generated seller category when an existing card has no saved kind', () => {
+    expect(clientPropertyOwnerKind(undefined, 'seller')).toBe('seller');
+    expect(clientPropertyOwnerKind(null, 'landlord')).toBe('landlord');
+  });
+
+  it('does not infer property ownership from another saved client kind', () => {
+    expect(clientPropertyOwnerKind('buyer', 'seller')).toBeNull();
+    expect(clientPropertyOwnerKind(undefined, 'buyer')).toBeNull();
   });
 
   it('keeps generic terminology only outside the four locked pages', () => {

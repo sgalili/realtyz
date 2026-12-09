@@ -74,6 +74,7 @@ type ClientHeroIdentity = {
   open: boolean;
   leadId: string;
   name: string;
+  kindLabel: string;
   avatarUrl: string | null;
 };
 
@@ -497,7 +498,7 @@ export function PageHero() {
     <div
       dir="rtl"
       data-page-hero
-      className="relative mb-0 w-full shrink-0 overflow-hidden bg-[hsl(var(--page-hero-bg))] text-primary-foreground print:hidden"
+      className={cn("relative mb-0 w-full shrink-0 bg-[hsl(var(--page-hero-bg))] text-primary-foreground print:hidden", clientHeroIdentity ? "overflow-visible" : "overflow-hidden")}
     >
       {/* 3-zone toolbar — title is absolutely centered to the viewport so it
           stays perfectly centered regardless of side controls' widths. */}
@@ -566,26 +567,7 @@ export function PageHero() {
           </div>
         ) : !isFaqPage ? (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            {clientHeroIdentity ? (
-              <div className="flex max-w-[58vw] items-center justify-center gap-2">
-                {clientHeroIdentity.avatarUrl ? (
-                  <button
-                    type="button"
-                    aria-label={`פתיחת תמונת הפרופיל של ${clientHeroIdentity.name}`}
-                    title="פתיחת תמונת הפרופיל במסך מלא"
-                    className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-foreground"
-                    onClick={() => setClientPhotoOpen(true)}
-                  >
-                    <VoterAvatar fullName={clientHeroIdentity.name} profilePictureUrl={clientHeroIdentity.avatarUrl} className="h-10 w-10" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" />
-                  </button>
-                ) : <VoterAvatar fullName={clientHeroIdentity.name} className="h-10 w-10" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" />}
-                {clientNameEditing ? <form className="flex min-w-0 items-center gap-1" onSubmit={event => { event.preventDefault(); const name = clientNameDraft.trim(); if (!name) return; window.dispatchEvent(new CustomEvent('client-card:rename', { detail: { leadId: clientHeroIdentity.leadId, name } })); setClientNameEditing(false); }}>
-                  <input autoFocus aria-label="שם הלקוח המלא" value={clientNameDraft} onChange={event => setClientNameDraft(event.target.value)} className="h-9 w-[34vw] max-w-44 rounded-md border border-primary-foreground/40 bg-primary-foreground px-2 text-base font-bold text-primary" />
-                  <button type="submit" aria-label="שמירת שם הלקוח" title="שמירת שם הלקוח" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-primary-foreground hover:bg-primary-foreground/15"><Check className="h-5 w-5" /></button>
-                  <button type="button" aria-label="ביטול עריכת השם" title="ביטול" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(false); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-primary-foreground hover:bg-primary-foreground/15"><X className="h-5 w-5" /></button>
-                </form> : <h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-2xl"><button type="button" aria-label={`עריכת שם הלקוח ${clientHeroIdentity.name}`} title="עריכת שם הלקוח" className="max-w-full truncate" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}>{clientHeroIdentity.name}</button></h1>}
-              </div>
-            ) : clientPageKind || location.pathname.startsWith('/clients/all') ? (
+            {clientHeroIdentity ? null : clientPageKind || location.pathname.startsWith('/clients/all') ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
@@ -717,6 +699,28 @@ export function PageHero() {
           {dashboardDestination === location.pathname && <Button size="icon" variant="ghost" aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => void goBackToOrigin()}><ArrowLeft className="h-5 w-5" /></Button>}
         </div>
       </div>
+      {clientHeroIdentity && (
+        <div className="absolute left-1/2 top-4 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center text-foreground">
+          {clientHeroIdentity.avatarUrl ? (
+            <button
+              type="button"
+              aria-label={`פתיחת תמונת הפרופיל של ${clientHeroIdentity.name}`}
+              title="פתיחת תמונת הפרופיל במסך מלא"
+              className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => setClientPhotoOpen(true)}
+            >
+              <VoterAvatar fullName={clientHeroIdentity.name} profilePictureUrl={clientHeroIdentity.avatarUrl} className="h-20 w-20 border-4 border-background" fallbackClassName="bg-muted text-foreground" textClassName="text-xl" />
+            </button>
+          ) : <VoterAvatar fullName={clientHeroIdentity.name} className="h-20 w-20 border-4 border-background" fallbackClassName="bg-muted text-foreground" textClassName="text-xl" />}
+          <div className="mt-1 flex min-h-7 max-w-full items-center justify-center">
+            {clientNameEditing ? <form className="flex min-w-0 items-center gap-1" onSubmit={event => { event.preventDefault(); const name = clientNameDraft.trim(); if (!name) return; window.dispatchEvent(new CustomEvent('client-card:rename', { detail: { leadId: clientHeroIdentity.leadId, name } })); setClientNameEditing(false); }}>
+              <input autoFocus aria-label="שם הלקוח המלא" value={clientNameDraft} onChange={event => setClientNameDraft(event.target.value)} className="h-9 w-[38vw] max-w-48 rounded-md border border-border bg-background px-2 text-base font-bold text-foreground" />
+              <button type="submit" aria-label="שמירת שם הלקוח" title="שמירת שם הלקוח" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-success hover:bg-success/10"><Check className="h-5 w-5" /></button>
+              <button type="button" aria-label="ביטול עריכת השם" title="ביטול" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(false); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted"><X className="h-5 w-5" /></button>
+            </form> : <h1 className="whitespace-nowrap text-center text-lg font-bold tracking-tight text-foreground sm:text-xl"><button type="button" aria-label={`עריכת שם הלקוח ${clientHeroIdentity.name}`} title="עריכת שם הלקוח" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}>{clientHeroIdentity.name}</button>{' '}<span>({clientHeroIdentity.kindLabel})</span></h1>}
+          </div>
+        </div>
+      )}
       {false && location.pathname.startsWith('/profile') && (
         <div id="profile-hero-tabs" className="relative z-20 mx-auto w-full max-w-4xl px-4 py-[10px] sm:px-6" />
       )}

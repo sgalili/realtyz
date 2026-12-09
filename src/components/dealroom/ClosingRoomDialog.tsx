@@ -526,12 +526,12 @@ export function ClosingRoomDialog({
             {prepared ? 'חזרה' : 'ביטול'}
           </Button>
           {prepared ? (
-            <Button onClick={() => void confirmSend()} disabled={busy || !lead}>
+            <Button variant="success" onClick={() => void confirmSend()} disabled={busy || !lead}>
               <Send className="h-4 w-4 ml-1.5" />
               {busy ? 'שולח…' : 'אישור ושליחה'}
             </Button>
           ) : (
-            <Button onClick={generateAndSend} disabled={busy || !lead || (template === 'commission_sharing' && !partnerBrokerName.trim()) || (template === 'commission_sharing' && (!Number(commissionSharePercent) || Number(commissionSharePercent) > 100))}>
+            <Button variant="success" onClick={generateAndSend} disabled={busy || !lead || (template === 'commission_sharing' && !partnerBrokerName.trim()) || (template === 'commission_sharing' && (!Number(commissionSharePercent) || Number(commissionSharePercent) > 100))}>
               <FileText className="h-4 w-4 ml-1.5" />
               {busy ? 'מפיק…' : 'הפקה וסיכום'}
             </Button>

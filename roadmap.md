@@ -1,3 +1,11 @@
+## Personal CRM identity and inline client matching December 10
+- [x] Double the client profile photo, center it across the blue hero and show the full name and client type below it before the action row.
+- [x] Keep exactly 5px between an active action and its downward caret.
+- [x] Turn the document generation and send actions success green without changing unrelated controls.
+- [x] Replace client matching popups with readable inline expanding results on client and property pages.
+- [x] Let existing seller and landlord cards use their generated lead category when no legacy saved kind exists.
+- [x] Forty-five focused tests and typecheck passed. Signed-in mobile and desktop checks verified the 80px centered identity, full name and type, exact 5px caret gap, inline client results with no dialog, green generation action and no overflow or page errors. The existing seller returned the correct missing city and price explanation. No document was generated or sent and no records were changed. A full property-detail browser check was unavailable in the current workspace; its shared inline component and page integration passed typecheck.
+
 ## Client chat layout cleanup December 9
 - [x] Remove the open client chat status and next-action blocks while preserving concrete red-corner actions.
 - [x] Remove the duplicate Rita mode strip below messages and retain the Rita button control.

@@ -1,5 +1,5 @@
 import { PriceInput } from "@/components/ui/price-input";
-import { ClientMatchButton } from '@/components/leads/ClientMatchButton';
+import { ClientMatchButton, ClientMatchInlineResults } from '@/components/leads/ClientMatchButton';
 import { FullPageLoading } from '@/components/ui/full-page-loading';
 import { preserveListingFeatures } from '@/lib/adRecovery';
 import { useState, useEffect, useRef } from 'react';
@@ -263,6 +263,7 @@ export default function PropertyDetail() {
   const [activePhoto, setActivePhoto] = useState(0);
   const [navIntent, setNavIntent] = useState<NavigationIntent | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [clientMatchOpen, setClientMatchOpen] = useState(false);
   // Callers (e.g. the affiliate list) can open the page straight in edit mode.
   const [editMode, setEditMode] = useState(Boolean(detailState?.openEdit));
   const [saving, setSaving] = useState(false);
@@ -1386,7 +1387,7 @@ export default function PropertyDetail() {
           while the property content scrolls underneath. */}
       <div className={`property-action-bar sticky ${editMode ? 'top-3' : 'top-[-10px]'} z-30 flex min-h-10 items-center justify-between gap-2 pointer-events-none`}>
         <span aria-hidden className="flex-1" />
-        <div className="relative top-[15px] pointer-events-auto flex max-w-full flex-nowrap overflow-x-auto items-center justify-end gap-2 rounded-md border border-border/70 bg-background/95 px-2 py-1 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-background/85">
+        <div className={`relative top-[15px] pointer-events-auto flex max-w-full flex-nowrap overflow-x-auto items-center justify-end gap-2 rounded-md border border-border/70 bg-background/95 px-2 pt-1 shadow-xs backdrop-blur supports-[backdrop-filter]:bg-background/85 ${clientMatchOpen ? 'pb-[18px]' : 'pb-1'}`}>
         {!editMode ? (
           <>
 
@@ -1424,7 +1425,7 @@ export default function PropertyDetail() {
             <Button size="icon" variant="ghost" onClick={() => setNavIntent({ ...CAMPAIGN_INTENT_COPY, go: () => navigate(`/campaigns?tab=create&channel=facebook&properties=${property.id}&listing=${property.id}`, { state: returnState() }) })} aria-label="צור קמפיין לנכס" title="צור קמפיין לנכס" className="h-8 w-8 shrink-0 text-primary"><Megaphone className="h-5 w-5" /></Button>
             <ConfirmNavigationDialog intent={navIntent} onClose={() => setNavIntent(null)} />
             <PropertyShareMenu results={[{ key: property.id, localId: property.id, source: 'mine', title: property.title ?? null, address: property.address ?? null, city: property.city ?? null, price: typeof property.price === 'number' ? property.price : null, rooms: property.rooms ?? null, size_sqm: property.size_sqm ?? null, property_type: property.property_type ?? null, listing_type: Number(property.price) < 50_000 ? 'rent' : 'sale', photos } as any]} iconOnly variant="ghost" />
-            {property.id && <ClientMatchButton listingId={property.id} />}
+            {property.id && <ClientMatchButton listingId={property.id} inline open={clientMatchOpen} onOpenChange={setClientMatchOpen} />}
             <Button size="icon" variant="ghost" onClick={openCommunicationCards} aria-label="פתיחת הערות ותקשורת" title="פתיחת הערות ותקשורת" className="h-8 w-8 text-muted-foreground"><NotebookPen className="h-5 w-5" /></Button>
             <Button size="icon" variant="ghost" onClick={() => setEditMode(true)} aria-label="עריכת נכס" title="עריכת נכס" className="h-8 w-8 text-muted-foreground"><Pencil className="h-5 w-5" /></Button>
             <Button
@@ -1452,6 +1453,8 @@ export default function PropertyDetail() {
         )}
         </div>
       </div>
+
+      {property.id && clientMatchOpen && <ClientMatchInlineResults listingId={property.id} />}
 
       <PropertyAdvertiserHeader key={property.id} listingId={property.id} />
 

@@ -62,6 +62,12 @@ export function isClientPageKind(value: unknown): value is ClientPageKind {
   return typeof value === 'string' && (CLIENT_PAGE_KINDS as readonly string[]).includes(value);
 }
 
+export function clientPropertyOwnerKind(savedKind: unknown, category: unknown): 'seller' | 'landlord' | null {
+  if (savedKind === 'seller' || savedKind === 'landlord') return savedKind;
+  if (savedKind !== null && savedKind !== undefined && savedKind !== '') return null;
+  return category === 'seller' || category === 'landlord' ? category : null;
+}
+
 export function clientPageKindFromPath(pathname: string): ClientPageKind | null {
   if (pathname.startsWith('/clients/sellers')) return 'seller';
   if (pathname.startsWith('/clients/buyers')) return 'buyer';
