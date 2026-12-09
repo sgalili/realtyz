@@ -384,6 +384,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       </SelectContent>
     </Select>}
 
+    {rootMode === 'recorded' && account === 'personal' && onAttachAudio && <div className="space-y-2"><p className="text-sm text-muted-foreground">הקליטו או צרפו קובץ אודיו. ההקלטה תישלח כקובץ קולי גם בלי טקסט.</p><CompactIvrStrip hideScript scriptValue="" onAudio={onAttachAudio} /></div>}
     {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker value={property ?? null} onChange={pickInventoryProperty} />}
     {(contentMode === 'active' || (contentMode === 'property' && property)) && <div className="space-y-2">
       {rootMode === 'active' && <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} onAvailabilityChange={setActiveAvailable} />}
