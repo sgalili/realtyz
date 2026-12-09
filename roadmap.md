@@ -2013,3 +2013,7 @@ Recent AI routing:
 
 ## Rita connected chat December 9
 - [x] Give Rita chat scoped access to the signed-in user's clients, properties, tours, tasks, reminders and timeline, with actionable reply buttons.
+
+## Task suggestions and provider names December 9
+- [x] Messages with call, check, reminder or coordination intent show a one-click task button with the client and text prefilled; nothing saves before the broker confirms.
+- [x] Provider names hidden from agent and client screens; Super Admin setup screens keep them.

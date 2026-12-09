@@ -199,7 +199,7 @@ const ConnectionSettings = () => {
     try {
       await saveConfig('WhatsApp Business', `${twilioPhone.trim()}:${twilioToken.trim()}`);
       queryClient.invalidateQueries({ queryKey: ['api-configs'] });
-      toast.success('✅ פרטי Twilio / WABA נשמרו');
+      toast.success('✅ פרטי מספר העסק נשמרו');
     } catch (e) {
       toast.error('שמירה נכשלה: ' + (e as Error).message);
     } finally { setSaving(null); }
@@ -262,7 +262,7 @@ const ConnectionSettings = () => {
         headers: { Authorization: `Bearer ${twilioToken}` },
       });
       if (res.ok) {
-        toast.success('✅ חיבור Twilio / WABA תקין');
+        toast.success('✅ החיבור למספר העסק תקין');
         setStatus((s) => ({ ...s, twilio: 'success' }));
       } else {
         toast.error(`❌ WABA: קוד ${res.status}`);
@@ -324,7 +324,7 @@ const ConnectionSettings = () => {
                 </div>
                 <div>
                   <CardTitle className="text-base">WhatsApp API Key</CardTitle>
-                  <CardDescription className="text-xs">מפתח Green API להודעות WhatsApp יוצאות</CardDescription>
+                  <CardDescription className="text-xs">מפתח הקו האישי להודעות WhatsApp יוצאות</CardDescription>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -366,8 +366,8 @@ const ConnectionSettings = () => {
                   <Phone className="h-5 w-5 text-emerald-600" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">Twilio / WABA Phone Number</CardTitle>
-                  <CardDescription className="text-xs">מספר הטלפון המאומת ב-WhatsApp Business / Twilio</CardDescription>
+                  <CardTitle className="text-base">מספר WhatsApp עסקי</CardTitle>
+                  <CardDescription className="text-xs">מספר הטלפון המאומת ב-WhatsApp Business</CardDescription>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -393,7 +393,7 @@ const ConnectionSettings = () => {
               label="Access Token"
               value={twilioToken}
               onChange={setTwilioToken}
-              placeholder="Bearer Token של Meta / Twilio"
+              placeholder="מפתח גישה"
               show={!!show.twilio}
               onToggleShow={() => toggleShow('twilio')}
             />

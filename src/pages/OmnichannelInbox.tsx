@@ -12,6 +12,8 @@ import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { useRitaDrafts, markRitaDraftSent } from '@/hooks/useRitaDrafts';
 import { InboxVoiceRecorder } from '@/components/inbox/InboxVoiceRecorder';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
+import { detectActionSuggestion } from '@/lib/actionSuggestions';
+import { CalendarPlus } from 'lucide-react';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
 import { useChatReceipts } from '@/hooks/useChatReceipts';
 import { providerDeliveryStatus, unreadIncoming } from '@/lib/chatReceipts';
@@ -1581,8 +1583,12 @@ const OmnichannelInbox = () => {
                         {(() => {
                           const media = extractChatMedia(msg);
                           if (media) return <MediaMessage media={media} />;
+                          const suggestion = selectedVoter && !String(selectedVoter.id).startsWith('demo-') ? detectActionSuggestion(msg.content) : null;
                           return (
-                            <ChatMessageText content={msg.content} />
+                            <>
+                              <ChatMessageText content={msg.content} />
+                              {suggestion && <button type="button" className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-background/70 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10" onClick={() => window.dispatchEvent(new CustomEvent('open-quick-actions', { detail: { tab: 'reminder', lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: (selectedVoter as any).city ?? null, deal_type: (selectedVoter as any).deal_type ?? null, profile_picture_url: (selectedVoter as any).profile_picture_url ?? null }, task: { when: suggestion.when, text: suggestion.text, actionType: suggestion.actionType } } }))}><CalendarPlus className="h-3.5 w-3.5" />יצירת מטלת {suggestion.label}</button>}
+                            </>
                           );
                         })()}
                         <p data-chat-timestamp className="mt-1 flex items-center justify-end gap-1 text-[10px] text-inherit">

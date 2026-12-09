@@ -223,7 +223,7 @@ export function ListingOutreachDialog({
         });
         if (error) throw error;
         const res = data as { success?: boolean; provider?: string; error?: string } | null;
-        if (!res?.success) throw new Error(res?.error || 'GreenAPI send failed');
+        if (!res?.success) throw new Error(res?.error || 'השליחה בוואטסאפ נכשלה');
         toast.success(`נשלח ב-WhatsApp${res.provider ? ` (${res.provider})` : ''}`);
         onOpenChange(false);
         return;

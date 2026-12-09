@@ -114,7 +114,7 @@ export const AddVoiceDialog = ({
   const sendClone = async (sample: Blob, filename: string) => {
     if (!name.trim()) return toast.error("מלאו שם לקול");
     setSubmitting(true);
-    const tid = toast.loading("משבט קול ב-ElevenLabs…");
+    const tid = toast.loading("משבט קול…");
     try {
       const form = new FormData();
       form.append("name", name.trim());
@@ -154,7 +154,7 @@ export const AddVoiceDialog = ({
     shell(<>
         <Header className="space-y-1">
           <Title className="text-[#0f1b3d] text-right font-semibold">{cloneOnly ? `שיבוט קול אישי בהקלטה של ${PERSONAL_VOICE_CLONE_SECONDS} שניות` : 'הוספת קול חדש'}</Title>
-          <Desc className="text-right text-xs text-muted-foreground">{cloneOnly ? 'הקליטו דוגמה ברורה אחת. לכל משתמש שיבוט אישי אחד; יש למחוק אותו לפני יצירת חדש.' : 'בחרו שיבוט מהיר או חיבור לפי Voice ID של ElevenLabs.'}</Desc>
+          <Desc className="text-right text-xs text-muted-foreground">{cloneOnly ? 'הקליטו דוגמה ברורה אחת. לכל משתמש שיבוט אישי אחד; יש למחוק אותו לפני יצירת חדש.' : 'בחרו שיבוט מהיר או חיבור לפי מזהה קול (Voice ID).'}</Desc>
         </Header>
 
         {!cloneOnly && <div className="grid grid-cols-2 gap-2 mt-2">
@@ -227,7 +227,7 @@ export const AddVoiceDialog = ({
           {!cloneOnly && mode === "voice_id" && (
             <>
               <div className="space-y-1.5">
-                <Label className="text-right block text-xs font-semibold text-[#0f1b3d]">Voice ID של ElevenLabs</Label>
+                <Label className="text-right block text-xs font-semibold text-[#0f1b3d]">מזהה קול (Voice ID)</Label>
                 <Input value={voiceId} onChange={(e) => setVoiceId(e.target.value)} placeholder="4eohDAy1kTS18Cnf0HiN" className="text-left h-10 rounded-xl font-mono" dir="ltr" />
               </div>
               <Button onClick={handleVoiceIdAdd} disabled={submitting}

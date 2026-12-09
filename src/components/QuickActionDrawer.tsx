@@ -69,11 +69,13 @@ export default function QuickActionDrawer() {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarConnected, setCalendarConnected] = useState<boolean | null>(null);
 
+  const [taskPrefill, setTaskPrefill] = useState<{ when?: string; text?: string; actionType?: string } | null>(null);
   const open = flow !== null;
 
   useEffect(() => {
     const openHandler = (e: Event) => {
-      const detail = (e as CustomEvent<{ tab?: string; lead?: LeadLite }>).detail;
+      const detail = (e as CustomEvent<{ tab?: string; lead?: LeadLite; task?: { when?: string; text?: string; actionType?: string } }>).detail;
+      setTaskPrefill(detail?.task ?? null);
       const requested = detail?.tab;
       setTaskLead(requested === 'interaction' ? null : detail?.lead ?? null);
       if (requested === 'interaction' && detail?.lead) setLead(detail.lead);
@@ -261,7 +263,7 @@ export default function QuickActionDrawer() {
         onOpenChange={(v) => setFlow(v ? 'reminder' : null)}
         title="משימה חדשה"
         submitLabel="שמור משימה"
-        initial={{ lead: taskLead }}
+        initial={{ lead: taskLead, ...(taskPrefill?.when ? { when: taskPrefill.when } : {}), ...(taskPrefill?.text ? { text: taskPrefill.text } : {}), ...(taskPrefill?.actionType ? { actionType: taskPrefill.actionType } : {}) }}
         onSubmit={saveTask}
       />
 

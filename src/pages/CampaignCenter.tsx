@@ -7249,7 +7249,7 @@ const VoiceLeadPickerDialog = ({
                       );
                     })}
                     <SelectItem value="__clone">+ הוסף קול חדש (שיבוט מהיר / HD)</SelectItem>
-                    <SelectItem value="__elevenlabs">+ הוסף קול לפי Voice ID של ElevenLabs</SelectItem>
+                    <SelectItem value="__elevenlabs">+ הוסף קול לפי מזהה קול</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -7379,7 +7379,7 @@ const AddVoiceUploadDialog = ({
         <DialogHeader>
           <DialogTitle className="text-right text-[#0f1b3d]">הוספת קול חדש (שיבוט מהיר / HD)</DialogTitle>
           <DialogDescription className="text-right">
-            העלי דגימת אודיו נקייה של 30-60 שניות (MP3 / WAV) לשיבוט הקול דרך ElevenLabs.
+            העלי דגימת אודיו נקייה של 30-60 שניות (MP3 / WAV) לשיבוט הקול.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -7423,7 +7423,7 @@ const AddVoiceByIdDialog = ({
 
   const submit = async () => {
     if (!name.trim()) { toast.error('הקלידי שם לקול'); return; }
-    if (!voiceId.trim()) { toast.error('הדביקי Voice ID של ElevenLabs'); return; }
+    if (!voiceId.trim()) { toast.error('הדביקי מזהה קול'); return; }
     setBusy(true);
     try {
       const { data, error } = await supabase.functions.invoke('elevenlabs-voice-manage', {
@@ -7446,7 +7446,7 @@ const AddVoiceByIdDialog = ({
         <DialogHeader>
           <DialogTitle className="text-right text-[#0f1b3d]">הוספת קול לפי Voice ID</DialogTitle>
           <DialogDescription className="text-right">
-            הזיני את ה-Voice ID מ-ElevenLabs כדי לחבר קול קיים לחשבון.
+            הזיני את מזהה הקול כדי לחבר קול קיים לחשבון.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -8340,7 +8340,7 @@ const CampaignCenter = () => {
     // the per-broker flag stored on profiles.direct_channels.
     if (c.id === 'ivr' || c.id === 'ai-call') {
       try {
-        toast.loading('בודק חיבור ElevenLabs ו-Twilio…', { id: 'voice-verify' });
+        toast.loading('בודק את חיבור הקול והטלפון…', { id: 'voice-verify' });
         const voiceStatus = await inspectVoice();
         toast.dismiss('voice-verify');
         if (!voiceStatus.connected) { toast.error(voiceStatus.message); return; }
