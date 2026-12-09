@@ -2700,5 +2700,7 @@ button[data-primary-action="true"]:not(:disabled):not([aria-disabled="true"]) > 
 
 :is([role="dialog"], [role="alertdialog"]) [class*="justify-between"] > [data-primary-action="true"] { order: 1; }
 button[data-primary-action="true"]:is(:disabled, [aria-disabled="true"]) { background: hsl(var(--success) / .3) !important; color: hsl(var(--foreground) / .55) !important; border-color: hsl(var(--success) / .2) !important; opacity: 1; }
+.wa-campaign-send-dock button[data-primary-action="true"]:is(:disabled, [aria-disabled="true"]) { background: hsl(var(--success) / .24) !important; color: hsl(var(--foreground)) !important; border-color: hsl(var(--success) / .35) !important; }
+.whatsapp-campaign-glass .personal-wa-source-button[role="tab"] { border: 0; box-shadow: none; }
 
 [dir="rtl"] .flex.justify-between > [data-primary-action="true"] { order: 1; }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
+import { BottomActionSheet } from '@/components/ui/bottom-action-sheet';
 import { Clock } from 'lucide-react';
 
 /** Fixed composer footer: optional settings panel, one summary line, then Send opposite the settings gear. */
-export function WhatsAppSendDock({ children, summary, settings, settingsEnabled, beforeSettings }: { beforeSettings?: ReactNode; children: ReactNode; summary?: ReactNode; settings?: ReactNode; settingsEnabled?: boolean }) {
+export function WhatsAppSendDock({ children, summary, settings, settingsEnabled, beforeSettings, settingsSheet = false, settingsTitle = 'הגדרות שליחה' }: { beforeSettings?: ReactNode; children: ReactNode; summary?: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; settingsSheet?: boolean; settingsTitle?: string }) {
   const anchor = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [dockHeight, setDockHeight] = useState(80);
@@ -34,7 +35,8 @@ export function WhatsAppSendDock({ children, summary, settings, settingsEnabled,
     return () => observer.disconnect();
   }, [bounds !== null]);
   return <div ref={anchor} style={{ minHeight: dockHeight }} aria-hidden="true">{bounds && createPortal(<div ref={dock} dir="rtl" className="whatsapp-campaign-glass wa-campaign-send-dock" style={bounds}>
-    {settings && <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} aria-hidden={!open}><div className="min-h-0 overflow-hidden"><div className="max-h-[50dvh] overflow-y-auto pb-2">{settings}</div></div></div>}
+    {settings && !settingsSheet && <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} aria-hidden={!open}><div className="min-h-0 overflow-hidden"><div className="max-h-[50dvh] overflow-y-auto pb-2">{settings}</div></div></div>}
+    {settings && settingsSheet && <BottomActionSheet open={open} onOpenChange={setOpen} title={settingsTitle}>{settings}</BottomActionSheet>}
     {summary}
     <div className="flex items-center justify-between gap-2">
       <div className="order-last shrink-0">{children}</div>

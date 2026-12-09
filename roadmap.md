@@ -1,3 +1,9 @@
+## Personal WhatsApp composer and bottom sheets December 9
+- [x] Moved personal free-message attachment into the editor, removed recording attachment and redundant explanations, and kept draft saving neutral.
+- [x] Added reset choices to the main recipient/content menus and kept the selected-recipient count only in its heading.
+- [x] Opened permissions, safe-use rules and delivery timing in one draggable bottom-sheet pattern; clarified disabled-send contrast and removed selected-tab borders.
+- [x] Twenty-two focused tests passed. Signed-in desktop/mobile checks verified menus, attachment, text removal, neutral draft action, send contrast, borderless tabs, rules/timing sheets, drag dismissal and no overflow or browser errors. The permissions sheet uses the same tested component but was not visible in the active shared workspace. No files were uploaded, drafts saved or messages sent.
+
 ## Personal WhatsApp reply permissions December 9
 - [x] Compact permissions dialog with saved connected-account days, Israel hours, identity and response mode; distribution sending remains unchanged.
 - [x] Enforce restrictions on approved personal conversations without expanding conversation consent; automatic settings never upgrade manual or semi automatic consent. New unsolicited personal conversations remain outside this permission scope.

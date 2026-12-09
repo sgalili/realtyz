@@ -11,8 +11,9 @@ import { defaultPersonalWaReplySettings, personalWaReplySchema, type PersonalWaR
 import { readPersonalWaReplyPermissions, savePersonalWaReplyPermissions } from '@/lib/personalWaReplyPermissions.functions';
 import { toast } from 'sonner';
 
-export function PersonalWaReplyPermissions({ workspace, instance, user, onClose }: { workspace: string; instance: string; user: string; onClose: () => void }) {
+export function PersonalWaReplyPermissions({ workspace, instance, user, onClose, embedded = false }: { workspace: string; instance: string; user: string; onClose: () => void; embedded?: boolean }) {
   if (workspace !== user) return null;
+  if (embedded) return <PermissionsForm key={`${user}:${workspace}:${instance}`} workspace={workspace} instance={instance} onClose={onClose} />;
   return <section dir="rtl" aria-label="הרשאות וכללי מענה" className="space-y-5 border-y border-border py-5">
     <div className="flex items-center justify-between gap-3"><h3 className="text-xl font-bold">הרשאות וכללי מענה</h3><Button type="button" variant="ghost" size="icon" aria-label="סגירת הרשאות וכללי מענה" title="סגירה" onClick={onClose}><X className="h-6 w-6" /></Button></div>
     <PermissionsForm key={`${user}:${workspace}:${instance}`} workspace={workspace} instance={instance} onClose={onClose} />
@@ -43,7 +44,7 @@ function PermissionsEditor({ workspace, instance, initial, onClose }: { workspac
     } catch (error) { toast.error(error instanceof Error ? error.message : 'שמירת ההרשאות נכשלה'); }
     finally { setBusy(false); }
   }
-  return <div className="space-y-5 text-base">
+  return <div className="space-y-5 text-base" dir="rtl">
     <fieldset disabled={busy} className="space-y-3"><legend className="mb-2 font-semibold">ימים ושעות פעילות לפי שעון ישראל</legend>
       {['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'].map((day, index) => {
         const enabled = settings.days.includes(index);

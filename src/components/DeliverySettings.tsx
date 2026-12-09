@@ -16,6 +16,7 @@ type DeliverySettingsProps = {
   unframed?: boolean;
   /** Rendered inside an external opener (the send-dock gear): no own header. */
   headless?: boolean;
+  hideSummary?: boolean;
   enabled: boolean;
   onEnabledChange: (value: boolean) => void;
   dailyLimit: number;
@@ -34,7 +35,7 @@ type DeliverySettingsProps = {
   onTestSend?: () => void;
 };
 
-export function DeliverySettings({ enabled, locked = false, defaultCollapsed = false, unframed = false, headless = false, onEnabledChange, dailyLimit, onDailyLimitChange, windowStart, onWindowStartChange, windowEnd, onWindowEndChange, delayMin, onDelayMinChange, delayMax, onDelayMaxChange, testPhone, onTestPhoneChange, onTestSend }: DeliverySettingsProps) {
+export function DeliverySettings({ enabled, locked = false, defaultCollapsed = false, unframed = false, headless = false, hideSummary = false, onEnabledChange, dailyLimit, onDailyLimitChange, windowStart, onWindowStartChange, windowEnd, onWindowEndChange, delayMin, onDelayMinChange, delayMax, onDelayMaxChange, testPhone, onTestPhoneChange, onTestSend }: DeliverySettingsProps) {
   const [expanded, setExpanded] = useState(headless || !defaultCollapsed);
   const [confirming, setConfirming] = useState(false);
   const [delayUnit, setDelayUnit] = useState<DelayUnit>('min');
@@ -56,7 +57,7 @@ export function DeliverySettings({ enabled, locked = false, defaultCollapsed = f
             <div className={locked ? 'hidden' : 'space-y-1'}><Label className="text-xs">חלון שעות</Label><div className="flex items-center gap-1"><Input disabled={locked || !enabled} type="time" value={windowEnd} onChange={(e) => onWindowEndChange(e.target.value)} className="w-24 [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none" /><span className="text-xs text-muted-foreground">-</span><Input disabled={locked || !enabled} type="time" value={windowStart} onChange={(e) => onWindowStartChange(e.target.value)} className="w-24 [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none" /></div></div>
             <div className="space-y-1"><Label className="text-xs">השהייה אקראית</Label><div className="flex gap-1"><Input disabled={locked || !enabled} type="number" min="1" value={delayMax} onChange={(e) => { const v = Number(e.target.value); onDelayMinChange(v); onDelayMaxChange(v); }} className="w-14" /><Select disabled={locked || !enabled} value={delayUnit} onValueChange={(v) => setDelayUnit(v as DelayUnit)}><SelectTrigger className="w-20 px-2"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(UNIT_LABELS) as DelayUnit[]).map((u) => <SelectItem key={u} value={u}>{UNIT_LABELS[u]}</SelectItem>)}</SelectContent></Select></div></div>
           </div>
-          <div className="rounded-md bg-muted/30 p-2 text-xs text-muted-foreground"><span>{locked ? `עד ${dailyLimit} ניסיונות ביום, עד 3 סטורי ו-25 הודעות בכל הניסיון; 2–5 דקות בין שליחות. המכסות נעולות.` : `המערכת תשלח עד ${dailyLimit.toLocaleString()} ביום, רק בין ${windowStart}-${windowEnd}, עם ${delayMin}-${safeDelay} ${UNIT_LABELS[delayUnit]} בין הודעות.`}</span></div>
+          {!hideSummary && <div className="rounded-md bg-muted/30 p-2 text-xs text-muted-foreground"><span>{locked ? `עד ${dailyLimit} ניסיונות ביום, עד 3 סטורי ו-25 הודעות בכל הניסיון; 2–5 דקות בין שליחות. המכסות נעולות.` : `המערכת תשלח עד ${dailyLimit.toLocaleString()} ביום, רק בין ${windowStart}-${windowEnd}, עם ${delayMin}-${safeDelay} ${UNIT_LABELS[delayUnit]} בין הודעות.`}</span></div>}
         </div>
       </div>
     </div>
