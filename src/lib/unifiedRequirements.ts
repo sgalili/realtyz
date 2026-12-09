@@ -8,6 +8,10 @@ export function parseUnifiedRequirements(value: string): string[] {
   return [...new Set(value.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
 }
 
+export function requirementsHaveChanged(saved: string, draft: string): boolean {
+  return parseUnifiedRequirements(saved).join('\n') !== parseUnifiedRequirements(draft).join('\n');
+}
+
 /** Property wishes recognised in client statements; each match becomes one requirement line. */
 const REQUIREMENT_KEYWORDS: Array<{ line: string; pattern: RegExp; negative?: RegExp }> = [
   { line: 'מרפסת', pattern: /מרפסת/, negative: /(בלי|ללא|לא צריך|לא חייב)\s*(מרפסת)/ },

@@ -1,9 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { parseUnifiedRequirements, requirementsToText } from './unifiedRequirements';
+import { parseUnifiedRequirements, requirementsHaveChanged, requirementsToText } from './unifiedRequirements';
 import { buildYad2AiQuery } from './yad2AiQuery';
 import { buyerPropertyScore, normalizeBuyerProperty } from './buyerMatching';
 
 describe('unified buyer requirements', () => {
+  it('keeps saving disabled without a requirement change', () => {
+    expect(requirementsHaveChanged('מרפסת\nחניה', ' מרפסת \nחניה\n')).toBe(false);
+    expect(requirementsHaveChanged('', '')).toBe(false);
+  });
+
+  it('enables saving after adding a requirement', () => {
+    expect(requirementsHaveChanged('מרפסת', 'מרפסת\nחניה')).toBe(true);
+  });
+
+  it('enables saving after deleting a requirement', () => {
+    expect(requirementsHaveChanged('מרפסת\nחניה', 'מרפסת')).toBe(true);
+    expect(requirementsHaveChanged('מרפסת', '')).toBe(true);
+  });
+
+  it('enables saving after editing and disables it after undoing the edit', () => {
+    expect(requirementsHaveChanged('מרפסת', 'מרפסת שמש')).toBe(true);
+    expect(requirementsHaveChanged('מרפסת', 'מרפסת')).toBe(false);
+  });
+
   it('keeps each edited line as an independent saved requirement', () => {
     const parsed = parseUnifiedRequirements('  רחוב ביאליק  \nבניין לבן\n\nבניין לבן\nללא תמ״א');
     expect(parsed).toEqual(['רחוב ביאליק', 'בניין לבן', 'ללא תמ״א']);

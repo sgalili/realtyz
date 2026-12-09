@@ -13,7 +13,7 @@ import { Loader2, Pencil, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { enrichLeadFromHistory } from '@/lib/leadEnrichment.functions';
-import { parseUnifiedRequirements, requirementsToText } from '@/lib/unifiedRequirements';
+import { parseUnifiedRequirements, requirementsHaveChanged, requirementsToText } from '@/lib/unifiedRequirements';
 
 const valueLabels: Record<string,string> = {unknown:'לא צוין',cash:'מזומן',mortgage:'משכנתא'};
 const internalKeys = new Set(['lead_kind','deal_side','listing_type','source','lead_source','budget_range','property_type','extra_fields','homely_raw','rita_last_call','financing']);
@@ -25,6 +25,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
   const [requirementsDraft,setRequirementsDraft] = useState('');
   const [savingRequirements,setSavingRequirements] = useState(false);
   const requirementsText = requirementsToText(preferences['requirements']);
+  const requirementsChanged = requirementsHaveChanged(requirementsText, requirementsDraft);
   const [reviewing,setReviewing] = useState(false);
   const [preparing,setPreparing] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -51,7 +52,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
   },[leadId,workspaceId,requirementsText]);
   const startMatching = async () => {
     if (savingRequirements) return;
-    if (editingRequirements && parseUnifiedRequirements(requirementsDraft).join('\n') !== parseUnifiedRequirements(requirementsText).join('\n')) {
+    if (editingRequirements && requirementsChanged) {
       setSavingRequirements(true);
       const saved = await save('requirements',parseUnifiedRequirements(requirementsDraft));
       setSavingRequirements(false);
@@ -76,7 +77,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
     } catch { toast.error('שמירת הפרט נכשלה'); return false; }
   };
   const saveRequirements = async () => {
-    if (savingRequirements) return;
+    if (savingRequirements || !requirementsChanged) return;
     setSavingRequirements(true);
     const saved = await save('requirements',parseUnifiedRequirements(requirementsDraft));
     setSavingRequirements(false);
@@ -108,7 +109,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
         <RequirementTagsInput id={`buyer-${leadId}-requirements`} tags={parseUnifiedRequirements(requirementsDraft)} onChange={tags => setRequirementsDraft(tags.join('\n'))} placeholder="לדוגמה: דירה חדשה, מרפסת שמש, ללא תמ״א" />
         <div className="flex items-center justify-between gap-3">
           <Button type="button" variant="outline" disabled={savingRequirements} onClick={() => setEditingRequirements(false)}>ביטול</Button>
-          <Button type="button" className="bg-success text-success-foreground hover:bg-success/90 disabled:bg-success disabled:text-success-foreground disabled:opacity-100" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
+          <Button type="button" variant="success" data-primary-action="false" className="disabled:bg-success disabled:text-success-foreground disabled:opacity-100" disabled={savingRequirements || !requirementsChanged} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
         </div>
       </div> : requirementsText ? <div className="flex flex-wrap gap-2">{parseUnifiedRequirements(requirementsText).map(tag => <span key={tag} className="rounded-full bg-primary/10 px-3 py-1 text-base font-medium text-foreground">{tag}</span>)}</div> : null}
     </div>

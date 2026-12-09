@@ -1,3 +1,8 @@
+## Final client action and requirements verification December 9
+- [x] Preserve existing borderless active carets, task bell plus, keyword focus and natural tag height.
+- [x] Disable requirement saving until an actual edit, addition or deletion while retaining success green.
+- [x] Twenty-two focused tests passed. Signed-in mobile card checks verified no active border or shadow, the bell plus, full-green disabled save, focused keyword entry and tag height 54px to 94px and back after undo. Return appeared only on the card; all five main client lists showed their Rita scope. Desktop list rendered correctly with no page errors. No requirements, tasks or Rita settings were saved and no search was started; the review enrichment request was blocked for this read-only check.
+
 ## Client hero editing and per-kind Rita settings December 9
 - [x] Restore non-submit hero and kind-choice colors and add the all-clients count to the type menu.
 - [x] Limit back navigation to an open client and let the account owner edit the full client name in the hero.
