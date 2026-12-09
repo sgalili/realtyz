@@ -7980,6 +7980,75 @@ export type Database = {
         }
         Relationships: []
       }
+      lead_whatsapp_scans: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          error: string | null
+          id: string
+          imported_count: number
+          lead_id: string
+          message_count: number
+          range_days: number | null
+          range_end: string
+          range_start: string | null
+          request_key: string
+          requested_by: string
+          status: string
+          summary: string
+          tasks: NonNullable<Json>
+          tip: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          imported_count?: number
+          lead_id: string
+          message_count?: number
+          range_days?: number | null
+          range_end: string
+          range_start?: string | null
+          request_key?: string
+          requested_by: string
+          status?: string
+          summary?: string
+          tasks?: NonNullable<Json>
+          tip?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          imported_count?: number
+          lead_id?: string
+          message_count?: number
+          range_days?: number | null
+          range_end?: string
+          range_start?: string | null
+          request_key?: string
+          requested_by?: string
+          status?: string
+          summary?: string
+          tasks?: NonNullable<Json>
+          tip?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_whatsapp_scans_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           address: string | null
@@ -10138,6 +10207,7 @@ export type Database = {
           external_id: string
           id: string
           instance_id: string
+          lead_id: string | null
           payload: NonNullable<Json>
           provider_timestamp: string | null
           sender: string | null
@@ -10154,6 +10224,7 @@ export type Database = {
           external_id: string
           id?: string
           instance_id: string
+          lead_id?: string | null
           payload?: NonNullable<Json>
           provider_timestamp?: string | null
           sender?: string | null
@@ -10169,12 +10240,21 @@ export type Database = {
           external_id?: string
           id?: string
           instance_id?: string
+          lead_id?: string | null
           payload?: NonNullable<Json>
           provider_timestamp?: string | null
           sender?: string | null
           workspace_owner_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "personal_whatsapp_message_log_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       personal_whatsapp_requests: {
         Row: {
@@ -13833,6 +13913,10 @@ export type Database = {
       approve_invite_verified_deal: {
         Args: { _source_id: string; _source_type: string; _user_id: string }
         Returns: string
+      }
+      approve_lead_whatsapp_scan_task: {
+        Args: { _scan_id: string; _task_id: string }
+        Returns: Json
       }
       approve_signed_document: {
         Args: { _id: string; _note?: string }

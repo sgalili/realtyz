@@ -1,4 +1,6 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
+import { ClientWhatsAppScanPanel } from '@/components/leads/ClientWhatsAppScanPanel';
+import { ScanSearch } from 'lucide-react';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
@@ -1102,7 +1104,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     staleTime: 60_000,
   });
   const selectedVoter = (listedVoter ?? fetchedVoter ?? undefined) as any;
-  const [cardPanel, setCardPanel] = useState<'task' | 'signature' | 'matching' | null>(null);
+  const [cardPanel, setCardPanel] = useState<'task' | 'signature' | 'matching' | 'whatsappScan' | null>(null);
   useEffect(() => { setCardPanel(null); }, [selectedVoter?.id]);
   const saveCardTask = async (values: TaskFormValues) => {
     const text = values.text.trim();
@@ -2516,6 +2518,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           const aria = { 'aria-label': c.label, title: c.label } as const;
                           return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
+                        <button type="button" aria-label="סריקת וואטסאפ" title="ייבוא וסריקת שיחת הוואטסאפ מול הלקוח" aria-expanded={cardPanel === 'whatsappScan'} onClick={() => setCardPanel(p => p === 'whatsappScan' ? null : 'whatsappScan')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-social-whatsapp transition-colors hover:bg-social-whatsapp/10">
+                          <ScanSearch className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                          {cardPanel === 'whatsappScan' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute bottom-0 left-1/2 h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                        </button>
                         {listingsEnabled && (
                           <button type="button" aria-label="חתימה דיגיטלית" title="חתימה דיגיטלית" aria-expanded={cardPanel === 'signature'} onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-orange-500 transition-colors hover:bg-muted"><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} />{cardPanel === 'signature' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute bottom-0 left-1/2 h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}</button>
                         )}
@@ -2536,6 +2542,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   })()}
                 </div>
 
+                {cardPanel === 'whatsappScan' && <div className="mt-4"><ClientWhatsAppScanPanel leadId={selectedVoter.id} workspaceId={selectedVoter.workspace_owner_id} fullName={selectedVoter.full_name || 'ללא שם'} phone={effectiveWhatsApp(selectedVoter) || null} ritaMode={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onRitaModeChange={mode => setCardRitaMode(selectedVoter.id, mode)} /></div>}
                 {cardPanel === 'matching' && <div className="mt-4"><BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} /></div>}
                 {cardPanel === 'task' && <div className="mt-4"><TaskFormDialog inline lockLead open onOpenChange={(v) => { if (!v) setCardPanel(null); }} title={`משימה חדשה: ${selectedVoter.full_name || 'ללא שם'}`} submitLabel="שמור משימה" initial={{ lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } as any }} onSubmit={saveCardTask} /></div>}
                 {cardPanel === 'signature' && listingsEnabled && <div className="mt-4"><ClosingRoomDialog inline lead={selectedVoter as any} open onOpenChange={(v) => { if (!v) setCardPanel(null); }} defaultTemplate="tour_agreement" /></div>}

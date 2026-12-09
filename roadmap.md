@@ -1,9 +1,9 @@
 ## Client WhatsApp history scan December 9
-- [ ] Add an inline client action with time-range selection and an active-action caret.
-- [ ] Import and persist the authorized personal WhatsApp conversation, then generate a readable summary, actionable tasks and one practical next-step tip.
-- [ ] Let the owner approve or complete suggested tasks and navigate to the relevant existing action with an exact return.
-- [ ] Add per-client Rita off, semi-automatic and automatic controls inside the panel.
-- [ ] Add focused rule tests and verify the signed-in mobile and desktop flow without sending messages.
+- [x] Add an inline client action with time-range selection and an active-action caret.
+- [x] Import and persist the authorized personal WhatsApp conversation, then generate a readable summary, actionable tasks and one practical next-step tip.
+- [x] Let the owner approve or complete suggested tasks and navigate to the relevant existing action with an exact return.
+- [x] Add per-client Rita off, semi-automatic and automatic controls inside the panel.
+- [x] Eight focused tests passed. Signed-in mobile and desktop checks verified range selection, saved results, one task saved without duplication, semi-automatic mode and no overflow or page errors. Test data was isolated and removed. No real WhatsApp history was read and no messages were sent; live provider import and AI analysis remain unverified.
 
 ## Client matching and monitoring layout December 9
 - [x] Keep the three-line client description toggle and place every expanded action panel directly below the sticky action row.

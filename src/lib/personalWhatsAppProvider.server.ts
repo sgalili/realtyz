@@ -70,6 +70,13 @@ export async function personalGreenContacts(connection: PersonalGreenConnection,
   return contacts.map(record).filter(contact => /^972\d{8,9}@c\.us$/.test(String(contact['id'] ?? '')))
     .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']).slice(0, 200) })).slice(0, 2000);
 }
+/** Read the provider's available direct-chat journal. History depth is limited by what the personal connection retained. */
+export async function personalGreenChatHistory(connection: PersonalGreenConnection, chatId: string, count = 1000, request: typeof fetch = fetch) {
+  if (!/^972\d{8,9}@c\.us$/.test(chatId)) throw new PersonalGreenError('invalid_direct_chat');
+  const boundedCount = Math.max(1, Math.min(1000, Math.trunc(count)));
+  return personalGreenRequest(connection, 'getChatHistory', { chatId, count: boundedCount }, request);
+}
+
 export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status' | 'contact', target: string, message: string, request: typeof fetch = fetch, media?: { urlFile: string; fileName: string }) {
   await checkPersonalGreen(connection, request);
   if (kind === 'group') {

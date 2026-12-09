@@ -34,6 +34,7 @@ declare module "@lovable.dev/ai-gateway" {
   }
   interface ModelRetirements {
     "anthropic/claude-haiku-4-5": { replacedBy: "anthropic/claude-haiku-5-5" };
+    "anthropic/claude-haiku-4-5-20251001": { replacedBy: "anthropic/claude-haiku-5-5" };
     "google/gemini-2.5-flash": { replacedBy: "google/gemini-3.8-flash" };
     "google/gemini-2.5-flash-image-preview": { replacedBy: "google/gemini-2.5-flash-image" };
     "google/gemini-2.5-flash-lite": { replacedBy: "google/gemini-3.1-flash-lite" };

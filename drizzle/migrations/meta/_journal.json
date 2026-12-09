@@ -3165,6 +3165,20 @@
       "when": 1796846517142,
       "tag": "0451_personal_wa_faster_no_trial_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 452,
+      "version": "7",
+      "when": 1796849914207,
+      "tag": "0452_client_whatsapp_history_scans",
+      "breakpoints": true
+    },
+    {
+      "idx": 453,
+      "version": "7",
+      "when": 1796849993354,
+      "tag": "0453_approve_client_whatsapp_scan_tasks",
+      "breakpoints": true
     }
   ]
 }
