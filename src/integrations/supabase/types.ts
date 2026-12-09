@@ -9934,6 +9934,7 @@ export type Database = {
       }
       personal_wa_reply_permissions: {
         Row: {
+          daily_hours: Json | null
           days: number[]
           end_time: string
           identity: string
@@ -9945,6 +9946,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          daily_hours?: Json | null
           days?: number[]
           end_time?: string
           identity?: string
@@ -9955,6 +9957,7 @@ export type Database = {
           workspace_owner_id: string
         }
         Update: {
+          daily_hours?: Json | null
           days?: number[]
           end_time?: string
           identity?: string

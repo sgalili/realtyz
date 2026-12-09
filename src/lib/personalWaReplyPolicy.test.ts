@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { defaultPersonalWaReplySettings as defaults, personalWaReplyWindow, personalWaReplySchema, personalWaEffectiveReplyMode } from './personalWaReplyPolicy';
 
 describe('personal reply permissions', () => {
+  it('enforces independent Sunday and Monday windows', () => {
+    const settings = personalWaReplySchema.parse({ ...defaults, days: [0, 1], dailyHours: [{ day: 0, start: '10:00', end: '12:00' }, { day: 1, start: '15:00', end: '18:00' }] });
+    expect(personalWaReplyWindow(settings, new Date('2026-12-06T08:00:00Z'))).toBe(true);
+    expect(personalWaReplyWindow(settings, new Date('2026-12-07T08:00:00Z'))).toBe(false);
+    expect(personalWaReplyWindow(settings, new Date('2026-12-07T13:00:00Z'))).toBe(true);
+    expect(personalWaReplyWindow(settings, new Date('2026-12-07T16:00:00Z'))).toBe(false);
+  });
+  it('rejects missing, duplicate and inverted daily windows', () => {
+    expect(personalWaReplySchema.safeParse({ ...defaults, dailyHours: [] }).success).toBe(false);
+    expect(personalWaReplySchema.safeParse({ ...defaults, days: [0, 1], dailyHours: [{ day: 0, start: '10:00', end: '12:00' }, { day: 0, start: '10:00', end: '12:00' }] }).success).toBe(false);
+    expect(personalWaReplySchema.safeParse({ ...defaults, days: [0], dailyHours: [{ day: 0, start: '20:00', end: '09:00' }] }).success).toBe(false);
+  });
   it('allows only selected days using Israel time', () => {
     const settings = { ...defaults, days: [0] };
     expect(personalWaReplyWindow(settings, new Date('2026-12-06T08:00:00Z'))).toBe(true);

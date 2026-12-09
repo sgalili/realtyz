@@ -3081,6 +3081,13 @@
       "when": 1796773185479,
       "tag": "0439_personal_whatsapp_reply_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 440,
+      "version": "7",
+      "when": 1796774263175,
+      "tag": "0440_personal_wa_daily_reply_hours",
+      "breakpoints": true
     }
   ]
 }

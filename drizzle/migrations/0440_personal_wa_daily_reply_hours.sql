@@ -1,0 +1,2 @@
+ALTER TABLE public.personal_wa_reply_permissions ADD COLUMN IF NOT EXISTS daily_hours jsonb;
+COMMENT ON COLUMN public.personal_wa_reply_permissions.daily_hours IS 'Per-weekday reply windows; null preserves legacy shared hours.';

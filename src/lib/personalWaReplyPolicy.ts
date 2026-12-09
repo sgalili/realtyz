@@ -4,9 +4,10 @@ export const personalWaReplySchema = z.object({
   days: z.array(z.number().int().min(0).max(6)).min(1).max(7).transform(days => [...new Set(days)].sort()),
   start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  dailyHours: z.array(z.object({ day: z.number().int().min(0).max(6), start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).refine(value => value.start < value.end)).max(7).optional(),
   identity: z.enum(['self', 'rita']),
   mode: z.enum(['notify', 'copilot', 'autopilot']),
-}).refine(value => value.start < value.end, { message: 'שעת הסיום חייבת להיות אחרי שעת ההתחלה' });
+}).refine(value => !value.dailyHours || (value.dailyHours.length === value.days.length && new Set(value.dailyHours.map(row => row.day)).size === value.days.length && value.days.every(day => value.dailyHours?.some(row => row.day === day))), { message: 'יש להגדיר שעות לכל יום פעילות' }).refine(value => value.start < value.end, { message: 'שעת הסיום חייבת להיות אחרי שעת ההתחלה' });
 export type PersonalWaReplySettings = z.infer<typeof personalWaReplySchema>;
 export const defaultPersonalWaReplySettings: PersonalWaReplySettings = { days: [0, 1, 2, 3, 4], start: '09:00', end: '20:00', identity: 'rita', mode: 'notify' };
 
@@ -15,7 +16,8 @@ export function personalWaReplyWindow(settings: PersonalWaReplySettings, now = n
   const part = (type: string) => parts.find(p => p.type === type)?.value ?? '';
   const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(part('weekday'));
   const time = `${part('hour')}:${part('minute')}`;
-  return settings.days.includes(day) && time >= settings.start && time < settings.end;
+  const hours = settings.dailyHours ? settings.dailyHours.find(row => row.day === day) : settings;
+  return settings.days.includes(day) && !!hours && time >= hours.start && time < hours.end;
 }
 
 export function personalWaEffectiveReplyMode(settings: PersonalWaReplySettings | null, conversationMode: string) {

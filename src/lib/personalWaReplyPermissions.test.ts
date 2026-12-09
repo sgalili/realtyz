@@ -24,6 +24,10 @@ describe('personal reply account boundaries', () => {
   it('reads the saved days, hours, identity and response mode', async () => {
     await expect(readPersonalReplyPermissions(clientFor({ days: [1, 3], start_time: '10:00:00', end_time: '18:30:00', identity: 'self', mode: 'copilot' }), 'owner', '123')).resolves.toEqual({ days: [1, 3], start: '10:00', end: '18:30', identity: 'self', mode: 'copilot' });
   });
+  it('reads separate saved weekday hours without replacing them by common hours', async () => {
+    const dailyHours = [{ day: 0, start: '10:00', end: '12:00' }, { day: 1, start: '15:00', end: '18:00' }];
+    await expect(readPersonalReplyPermissions(clientFor({ days: [0, 1], daily_hours: dailyHours, start_time: '09:00:00', end_time: '20:00:00', identity: 'rita', mode: 'notify' }), 'owner', '123')).resolves.toEqual({ days: [0, 1], dailyHours, start: '09:00', end: '20:00', identity: 'rita', mode: 'notify' });
+  });
   it('does not silently use defaults when permission lookup fails', async () => {
     await expect(readPersonalReplyPermissions(clientFor(null, { message: 'unavailable' }), 'owner', '123')).rejects.toThrow('טעינת הרשאות');
   });

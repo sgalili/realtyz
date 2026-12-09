@@ -21,7 +21,7 @@ export const savePersonalWaReplyPermissions = createServerFn({ method: 'POST' })
     const saved = await context.supabase.from('personal_wa_reply_permissions').upsert({
       workspace_owner_id: data.workspace, instance_id: data.instance, days: data.settings.days,
       start_time: data.settings.start, end_time: data.settings.end, identity: data.settings.identity,
-      mode: data.settings.mode, updated_at: new Date().toISOString(),
+      mode: data.settings.mode, daily_hours: data.settings.dailyHours ?? null, updated_at: new Date().toISOString(),
     }, { onConflict: 'workspace_owner_id,instance_id' });
     if (saved.error) throw new Error('שמירת ההרשאות נכשלה');
     return readPersonalReplyPermissions(context.supabase, data.workspace, data.instance);

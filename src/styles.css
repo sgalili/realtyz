@@ -2696,9 +2696,9 @@ button[data-primary-action="true"]:not(:disabled):not([aria-disabled="true"]) {
 button[data-primary-action="true"]:not(:disabled):not([aria-disabled="true"]):hover { background: hsl(var(--success) / .9) !important; }
 button[data-primary-action="true"]:not(:disabled):not([aria-disabled="true"]) > svg { color: inherit !important; }
 [dir="rtl"] [data-dialog-actions] > [data-primary-action="true"],
-[data-dialog-actions][dir="rtl"] > [data-primary-action="true"] { order: -1; }
+[data-dialog-actions][dir="rtl"] > [data-primary-action="true"] { order: 1; }
 
-:is([role="dialog"], [role="alertdialog"]) [class*="justify-between"] > [data-primary-action="true"] { order: -1; }
+:is([role="dialog"], [role="alertdialog"]) [class*="justify-between"] > [data-primary-action="true"] { order: 1; }
 button[data-primary-action="true"]:is(:disabled, [aria-disabled="true"]) { background: hsl(var(--success) / .3) !important; color: hsl(var(--foreground) / .55) !important; border-color: hsl(var(--success) / .2) !important; opacity: 1; }
 
-[dir="rtl"] .flex.justify-between > [data-primary-action="true"] { order: -1; }
+[dir="rtl"] .flex.justify-between > [data-primary-action="true"] { order: 1; }

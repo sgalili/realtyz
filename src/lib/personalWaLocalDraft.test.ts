@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { personalWaDraftKey, personalWaDraftSent, readPersonalWaLocalDraft } from './personalWaLocalDraft';
+
+describe('personal campaign draft lifetime', () => {
+  const submitted = { batches: ['first', 'repeat'], expected: 2, fingerprint: 'draft' };
+  it('does not reset when queued or delivery is uncertain', () => {
+    expect(personalWaDraftSent(submitted, [{ batch: 'first', status: 'pending' }, { batch: 'repeat', status: 'processing' }])).toBe(false);
+    expect(personalWaDraftSent(submitted, [{ batch: 'first', status: 'completed' }, { batch: 'repeat', status: 'failed' }])).toBe(false);
+  });
+  it('resets only after every intended message was actually sent', () => {
+    expect(personalWaDraftSent(submitted, [{ batch: 'first', status: 'completed' }])).toBe(false);
+    expect(personalWaDraftSent(submitted, [{ batch: 'first', status: 'completed' }, { batch: 'repeat', status: 'completed' }])).toBe(true);
+  });
+  it('does not use an unrelated completed campaign', () => expect(personalWaDraftSent(submitted, [{ batch: 'other', status: 'completed' }, { batch: 'repeat', status: 'completed' }])).toBe(false));
+  it('isolates local drafts by account, workspace and instance', () => {
+    expect(personalWaDraftKey('u', 'w', 'i')).not.toBe(personalWaDraftKey('v', 'w', 'i'));
+    expect(personalWaDraftKey('u', 'w', 'i')).not.toBe(personalWaDraftKey('u', 'other', 'i'));
+    expect(personalWaDraftKey('u', 'w', 'i')).not.toBe(personalWaDraftKey('u', 'w', 'new'));
+  });
+  it('rejects invalid local data instead of restoring it', () => expect(readPersonalWaLocalDraft({ getItem: () => '{"selected":true}' }, 'draft')).toBeNull());
+  it('restores recipient choices, text and repeat settings without a sending approval', () => {
+    const draft = { source: 'group', kind: 'group', message: 'תוכן שמור', selected: ['123@g.us'], contactSource: 'whatsapp', excelContacts: [], systemContacts: [], filter: 'קבוצה', paste: '', repeatOn: true, repeatEvery: 2, repeatUnit: 'days', repeatTimes: 3, template: null, property: null, actions: { call: false, chat: false, ivr: false, topic: '' }, activeConversation: true, batch: null, submitted: null };
+    const restored = readPersonalWaLocalDraft({ getItem: () => JSON.stringify({ ...draft, acknowledged: true }) }, 'draft');
+    expect(restored).toEqual(draft);
+    expect(restored).not.toHaveProperty('acknowledged');
+  });
+});

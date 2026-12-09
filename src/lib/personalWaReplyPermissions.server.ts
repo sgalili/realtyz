@@ -10,10 +10,10 @@ export async function requirePersonalReplyAccount(client: Client, user: string, 
 }
 
 export async function readPersonalReplyPermissions(client: Client, workspace: string, instance: string) {
-  const result = await client.from('personal_wa_reply_permissions').select('days,start_time,end_time,identity,mode').eq('workspace_owner_id', workspace).eq('instance_id', instance).maybeSingle();
+  const result = await client.from('personal_wa_reply_permissions').select('days,start_time,end_time,identity,mode,daily_hours').eq('workspace_owner_id', workspace).eq('instance_id', instance).maybeSingle();
   if (result.error) throw new Error('טעינת הרשאות המענה נכשלה');
   if (!result.data) return null;
-  return personalWaReplySchema.parse({ days: result.data.days, start: result.data.start_time.slice(0, 5), end: result.data.end_time.slice(0, 5), identity: result.data.identity, mode: result.data.mode });
+  return personalWaReplySchema.parse({ days: result.data.days, start: result.data.start_time.slice(0, 5), end: result.data.end_time.slice(0, 5), identity: result.data.identity, mode: result.data.mode, ...(result.data.daily_hours ? { dailyHours: result.data.daily_hours } : {}) });
 }
 
 export async function requirePersonalReplyWindow(client: Client, workspace: string, instance: string) {

@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AudioLines, Building2, Sparkles, Image as ImageIcon, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
+import { AudioLines, Building2, Sparkles, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
 import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
 import { waCallPreparationReady } from '@/lib/waCallPreparation';
 import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
@@ -43,6 +43,7 @@ type HistoryRow = { id: string; ids: string[]; name: string; body: string; statu
 type RootMode = '' | 'free' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat' | 'deal_update' | 'brand';
 
 type Props = {
+  localDraftKey?: string | undefined;
   mediaSlot?: React.ReactNode;
   value: WaTemplateSelection | null;
   onChange: (v: WaTemplateSelection | null) => void;
@@ -65,7 +66,7 @@ type Props = {
 const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /** One campaign content menu: property, immutable built-ins, drafts, history and active-session text. */
-export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, mediaSlot, onCallReadinessChange }: Props) => {
+export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, mediaSlot, onCallReadinessChange, localDraftKey }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -144,6 +145,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   useEffect(() => { if (activeConversation && !rootMode) { setContentMode('active'); setRootMode('active'); } }, [activeConversation]);
   useEffect(() => { if (selected && contentMode !== 'active') onBodyChange?.(preview); }, [selected, contentMode, preview, onBodyChange]);
   useEffect(() => {
+    if (account === 'personal' && localDraftKey) return;
     onChange(null); onBodyChange?.(''); setContentMode('template'); setRootMode(''); setDraftComposer(false); setActiveRecipients([]); setActiveFiles([]); setOfficialDrafts([]); setOpened(null); onActiveConversationChange?.(false);
     if (account === 'official') {
       try {
@@ -160,6 +162,27 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     if (params.some((param, index) => param !== value.body_params[index])) onChange({ ...value, body_params: params });
   }, [property, selected, selectedKeys, value, onChange]);
 
+  const [composerReady, setComposerReady] = useState<string | null>(null);
+  useEffect(() => {
+    if (!localDraftKey) return;
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(localDraftKey) ?? 'null');
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+        const row = saved as Record<string, unknown>;
+        const mode = row['rootMode'];
+        if (typeof mode === 'string' && ['', 'free', 'property', 'templates', 'active', 'drafts', 'sent', 'precall', 'recorded', 'rita_chat', 'deal_update'].includes(mode)) setRootMode(mode as RootMode);
+        if (row['contentMode'] === 'template' || row['contentMode'] === 'property' || row['contentMode'] === 'active') setContentMode(row['contentMode']);
+        setDraftComposer(row['draftComposer'] === true);
+        if (typeof row['callTopic'] === 'string') setCallTopic(row['callTopic']);
+        if (typeof row['consentDraft'] === 'string') setConsentDraft(row['consentDraft']);
+      }
+    } catch { /* optional local draft */ }
+    setComposerReady(localDraftKey);
+  }, [localDraftKey]);
+  useEffect(() => {
+    if (!localDraftKey || composerReady !== localDraftKey) return;
+    try { localStorage.setItem(localDraftKey, JSON.stringify({ rootMode, contentMode, draftComposer, callTopic, consentDraft })); } catch { /* optional local draft */ }
+  }, [localDraftKey, composerReady, rootMode, contentMode, draftComposer, callTopic, consentDraft]);
   const [showValidation, setShowValidation] = useState(false);
   useEffect(() => { const validate = () => setShowValidation(true); window.addEventListener('toraff:wa-validate', validate); return () => window.removeEventListener('toraff:wa-validate', validate); }, []);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -272,7 +295,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         {account !== 'personal' && <><SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
         <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem></>}
         {account === 'personal' && <><SelectItem value="deal_update"><span className="inline-flex items-center gap-2"><Sparkles className={iconClass} />עדכון עסקה או נכס חדש</span></SelectItem>
-        <SelectItem value="brand"><span className="inline-flex items-center gap-2"><ImageIcon className={iconClass} />מדיה ותוכן תדמיתי</span></SelectItem></>}
+</>}
         {destination !== 'status' && <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />הזמנה בוואטסאפ לשיחת טלפון עם ריטה</span></SelectItem>}
         <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
         <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><NotebookPen className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
@@ -280,7 +303,6 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       </SelectContent>
     </Select>
 
-    {rootMode === 'brand' && mediaSlot}
 
     {rootMode === 'precall' && <div className="space-y-3" aria-label="הכנת שיחת טלפון עם ריטה">
       <div className="space-y-2 rounded-md border border-border p-3">
@@ -397,7 +419,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
     {(officialHistory.isError || personalHistory.isError) && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון את כל ההיסטוריה כרגע</p>}
     {campaignOnly && creatorOpen && <section aria-label="תבנית חדשה לאישור Meta" className="space-y-3"><BrokerTemplateCreator initiallyOpen /></section>}
-    {!deleteConfirm && <Dialog open={!!opened} onOpenChange={open => { if (!open && !deleteBusy) { setOpened(null); setDeleteConfirm(false); } }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה אצל הספק; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p>{opened && (account === 'personal' ? canDeletePersonalSentStatus(opened.status) : canDeleteOfficialSentStatus(opened.status)) && <div className="flex justify-start border-t border-border pt-3"><Button type="button" variant="destructive" className="gap-2" onClick={() => setDeleteConfirm(true)}><Trash2 className="h-4 w-4" />מחיקה לצמיתות</Button></div>}</DialogContent></Dialog>}
+    {!deleteConfirm && <Dialog open={!!opened} onOpenChange={open => { if (!open && !deleteBusy) { setOpened(null); setDeleteConfirm(false); } }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה לשליחה; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p>{opened && (account === 'personal' ? canDeletePersonalSentStatus(opened.status) : canDeleteOfficialSentStatus(opened.status)) && <div className="flex justify-start border-t border-border pt-3"><Button type="button" variant="destructive" className="gap-2" onClick={() => setDeleteConfirm(true)}><Trash2 className="h-4 w-4" />מחיקה לצמיתות</Button></div>}</DialogContent></Dialog>}
     <AlertDialog open={deleteConfirm} onOpenChange={open => { if (!deleteBusy) setDeleteConfirm(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>מחיקה לצמיתות מההיסטוריה</AlertDialogTitle><AlertDialogDescription>{opened?.ids.length === 1 ? 'הרשומה תוסר לצמיתות מהרשימה ומהמונה. אי אפשר לשחזר אותה.' : `${opened?.ids.length ?? 0} רשומות זהות שמיוצגות בפריט הזה יימחקו לצמיתות. אי אפשר לשחזר אותן.`}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={deleteBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleteBusy} onClick={event => { event.preventDefault(); void deleteOpened(); }}>{deleteBusy ? 'מוחק…' : 'מחיקה לצמיתות'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 };

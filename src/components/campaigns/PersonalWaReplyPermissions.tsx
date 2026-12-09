@@ -1,23 +1,22 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ShieldCheck, Loader2, Save } from 'lucide-react';
+import { Loader2, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+
 import { defaultPersonalWaReplySettings, personalWaReplySchema, type PersonalWaReplySettings } from '@/lib/personalWaReplyPolicy';
 import { readPersonalWaReplyPermissions, savePersonalWaReplyPermissions } from '@/lib/personalWaReplyPermissions.functions';
 import { toast } from 'sonner';
 
-export function PersonalWaReplyPermissions({ workspace, instance, user }: { workspace: string; instance: string; user: string }) {
-  const [open, setOpen] = useState(false);
+export function PersonalWaReplyPermissions({ workspace, instance, user, onClose }: { workspace: string; instance: string; user: string; onClose: () => void }) {
   if (workspace !== user) return null;
-  return <><Button type="button" variant="ghost" size="sm" className="gap-2 text-foreground" onClick={() => setOpen(true)}><ShieldCheck className="h-4 w-4" />הרשאות וכללי מענה</Button>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-h-[85dvh] overflow-y-auto sm:max-w-lg"><DialogHeader><DialogTitle>הרשאות וכללי מענה</DialogTitle><DialogDescription>להודעות אישיות בחשבון המחובר בלבד</DialogDescription></DialogHeader>
-      {open && <PermissionsForm key={`${user}:${workspace}:${instance}`} workspace={workspace} instance={instance} onClose={() => setOpen(false)} />}
-    </DialogContent></Dialog></>;
+  return <section dir="rtl" aria-label="הרשאות וכללי מענה" className="space-y-5 border-y border-border py-5">
+    <h3 className="text-xl font-bold">הרשאות וכללי מענה</h3>
+    <PermissionsForm key={`${user}:${workspace}:${instance}`} workspace={workspace} instance={instance} onClose={onClose} />
+  </section>;
 }
 
 function PermissionsForm({ workspace, instance, onClose }: { workspace: string; instance: string; onClose: () => void }) {
@@ -45,14 +44,26 @@ function PermissionsEditor({ workspace, instance, initial, onClose }: { workspac
     finally { setBusy(false); }
   }
   return <div className="space-y-5 text-base">
-    <fieldset disabled={busy} className="space-y-3"><legend className="mb-2 font-semibold">ימי פעילות</legend><div className="flex flex-wrap gap-x-5 gap-y-3">{['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'].map((day, index) => <label key={day} className="flex items-center gap-2"><Checkbox checked={settings.days.includes(index)} onCheckedChange={checked => update({ days: checked ? [...settings.days, index] : settings.days.filter(value => value !== index) })} />{day}</label>)}</div></fieldset>
-    <div className="grid grid-cols-2 gap-4"><label className="space-y-2"><span>משעה</span><Input type="time" aria-label="שעת התחלה" dir="ltr" value={settings.start} disabled={busy} onChange={event => update({ start: event.target.value })} /></label><label className="space-y-2"><span>עד שעה</span><Input type="time" aria-label="שעת סיום" dir="ltr" value={settings.end} disabled={busy} onChange={event => update({ end: event.target.value })} /></label></div>
-    <p className="text-sm text-muted-foreground">לפי שעון ישראל</p>
+    <fieldset disabled={busy} className="space-y-3"><legend className="mb-2 font-semibold">ימים ושעות פעילות לפי שעון ישראל</legend>
+      {['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'].map((day, index) => {
+        const enabled = settings.days.includes(index);
+        const hours = settings.dailyHours?.find(row => row.day === index) ?? { day: index, start: settings.start, end: settings.end };
+        const changeDay = (checked: boolean, patch: Partial<typeof hours> = {}) => {
+          const days = checked ? [...new Set([...settings.days, index])].sort() : settings.days.filter(value => value !== index);
+          const dailyHours = days.map(day => day === index ? { ...hours, ...patch } : settings.dailyHours?.find(row => row.day === day) ?? { day, start: settings.start, end: settings.end });
+          update({ days, dailyHours });
+        };
+        return <div key={day} className="grid grid-cols-[minmax(5.5rem,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
+          <label className="flex items-center gap-2"><Checkbox checked={enabled} onCheckedChange={checked => changeDay(checked === true)} />{day}</label>
+          <label className="min-w-0 space-y-1"><span className="text-sm">משעה</span><Input className="min-w-0 px-1" type="time" aria-label={`${day} משעה`} dir="ltr" value={hours.start} disabled={busy || !enabled} onChange={event => changeDay(true, { start: event.target.value })} /></label>
+          <label className="min-w-0 space-y-1"><span className="text-sm">עד שעה</span><Input className="min-w-0 px-1" type="time" aria-label={`${day} עד שעה`} dir="ltr" value={hours.end} disabled={busy || !enabled} onChange={event => changeDay(true, { end: event.target.value })} /></label>
+        </div>;
+      })}
+    </fieldset>
     <div className="space-y-2"><label className="font-semibold">זהות המענה</label><Select dir="rtl" disabled={busy} value={settings.identity} onValueChange={value => update({ identity: value === 'self' ? 'self' : 'rita' })}><SelectTrigger aria-label="זהות המענה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="self">בשמי</SelectItem><SelectItem value="rita">בשם ריטה</SelectItem></SelectContent></Select></div>
-    <div className="space-y-2"><label className="font-semibold">אופן הפעולה</label><Select dir="rtl" disabled={busy} value={settings.mode} onValueChange={value => { if (value === 'notify' || value === 'copilot' || value === 'autopilot') update({ mode: value }); }}><SelectTrigger aria-label="אופן הפעולה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="notify">הצפת הודעות רלוונטיות בלבד</SelectItem><SelectItem value="copilot">חצי אוטומט עם תשובה לאישור</SelectItem><SelectItem value="autopilot">מענה אוטומטי מלא</SelectItem></SelectContent></Select></div>
-    <p className="text-sm text-muted-foreground">ההרשאות חלות על שיחות שאושרו עד סיומן בלבד. בחצי אוטומט כל תשובה דורשת אישור. שליחת הודעות בהפצה אינה משתנה.</p>
+    <div className="space-y-2"><label className="font-semibold">אופן הפעולה</label><Select dir="rtl" disabled={busy} value={settings.mode} onValueChange={value => { if (value === 'notify' || value === 'copilot' || value === 'autopilot') update({ mode: value }); }}><SelectTrigger aria-label="אופן הפעולה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="notify">התראה על הודעות</SelectItem><SelectItem value="copilot">חצי אוטומט עם תשובה לאישור</SelectItem><SelectItem value="autopilot">מענה אוטומטי מלא</SelectItem></SelectContent></Select></div>
     {settings.mode !== 'notify' && <label className="flex items-start gap-3"><Checkbox disabled={busy} checked={confirmed} onCheckedChange={value => setConfirmed(value === true)} /><span>אני מאשר את המענה במסגרת הימים, השעות וההסכמות שנקבעו לכל שיחה</span></label>}
     {!personalWaReplySchema.safeParse(settings).success && <p role="alert" className="text-destructive">יש לבחור יום פעילות ושעת סיום מאוחרת משעת ההתחלה</p>}
-    <DialogFooter className="flex-row justify-between sm:justify-between"><Button type="button" variant="success" className="gap-2" disabled={busy || !personalWaReplySchema.safeParse(settings).success || (settings.mode !== 'notify' && !confirmed)} onClick={() => void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ביטול</Button></DialogFooter>
+    <div data-dialog-actions className="flex flex-row justify-between"><Button type="button" variant="success" className="gap-2" disabled={busy || !personalWaReplySchema.safeParse(settings).success || (settings.mode !== 'notify' && !confirmed)} onClick={() => void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ביטול</Button></div>
   </div>;
 }
