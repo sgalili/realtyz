@@ -5,7 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BellRing, CalendarCheck2, Loader2, Search } from 'lucide-react';
+import { BellRing, CalendarDays, Loader2, Search } from 'lucide-react';
+import { TaskCalendarPanel } from '@/components/tasks/TaskCalendarPanel';
+
+const MENU = '__menu';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
@@ -102,20 +105,22 @@ export default function TaskFormDialog({
   const [calendarSlots, setCalendarSlots] = useState<Array<{ start: string; end: string }>>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarConnected, setCalendarConnected] = useState<boolean | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setLead(initial?.lead ?? null);
     setWhen(initial?.when || localDefaultDue());
-    setPriority(initial?.priority || 'medium');
-    setActionType(initial?.actionType || 'follow_up');
-    setWhatsappRecipient(initial?.whatsappRecipient || 'none');
+    setPriority(initial?.priority || '');
+    setActionType(initial?.actionType || '');
+    setWhatsappRecipient((initial?.whatsappRecipient || '') as TaskWhatsappRecipient);
     setText(initial?.text ?? '');
     setCalendarSync(initial?.calendarSync !== false);
     setLeadQuery('');
     setLeadResults([]);
     setCalendarSlots([]);
     setCalendarConnected(null);
+    setCalendarOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial?.lead?.id, initial?.when, initial?.priority, initial?.text, initial?.actionType, initial?.whatsappRecipient, initial?.calendarSync]);
 
@@ -166,7 +171,7 @@ export default function TaskFormDialog({
     if (!when) { toast.error('בחר מועד'); return; }
     setSaving(true);
     try {
-      await onSubmit({ lead, when, priority, text: text.trim(), actionType, whatsappRecipient, calendarSync });
+      await onSubmit({ lead, when, priority: priority || 'medium', text: text.trim(), actionType: actionType || 'follow_up', whatsappRecipient: (whatsappRecipient || 'none') as TaskWhatsappRecipient, calendarSync });
       onOpenChange(false);
     } catch (e: any) {
       toast.error(e?.message ?? 'שמירת המשימה נכשלה');
@@ -179,13 +184,17 @@ export default function TaskFormDialog({
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Content dir="rtl" className="max-h-[90vh] overflow-y-auto text-right sm:max-w-md">
         <D.Header className="text-right">
-          <D.Title className="flex items-center gap-2 text-lg font-extrabold">
-            <BellRing className="h-5 w-5 text-primary" />
-            {title}
-          </D.Title>
+          <div className="flex items-center gap-2">
+            {!personal && <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
+            <D.Title className="flex min-w-0 items-center gap-2 text-lg font-extrabold">
+              <BellRing className="h-5 w-5 shrink-0 text-primary" />
+              <span className="min-w-0 truncate">{title}</span>
+            </D.Title>
+          </div>
         </D.Header>
 
         <div className="space-y-3">
+          {!personal && calendarOpen && <TaskCalendarPanel actionType={actionType} typeLabel={TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? null} when={when} onPick={(v) => { setWhen(v); setCalendarOpen(false); }} onCheckAvailability={loadCalendarSlots} checking={calendarLoading} slots={calendarSlots} />}
           {!personal && !(lockLead && lead) && <div className="space-y-2">
             <Label className="text-sm font-semibold">ליד</Label>
             {lead ? (
@@ -247,91 +256,44 @@ export default function TaskFormDialog({
             )}
           </div>}
 
-          <div className={personal ? 'grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_110px]' : 'grid grid-cols-[1fr_auto_auto] items-end gap-2'}>
-            <div className="min-w-0 space-y-2">
-              <Label className="text-sm font-semibold">מועד</Label>
-              <Input aria-label="מועד" dir="ltr" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="min-w-0" />
-            </div>
-            {!personal && <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-10 w-10 shrink-0"
-              onClick={loadCalendarSlots}
-              disabled={calendarLoading}
-              aria-label="בדיקת זמינות ביומן Google"
-              title="בדיקת זמינות ביומן Google"
-            >
-              {calendarLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarCheck2 className="h-4 w-4" />}
-            </Button>}
-            <div className="min-w-[110px] space-y-2">
-              <Label className="text-sm font-semibold">דחיפות</Label>
-              <Select value={priority} onValueChange={setPriority}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="high">גבוהה</SelectItem>
-                  <SelectItem value="medium">בינונית</SelectItem>
-                  <SelectItem value="low">נמוכה</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+          <Select value={actionType || MENU} onValueChange={v => setActionType(v === MENU ? '' : v)}>
+            <SelectTrigger aria-label="סוג המשימה"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={MENU}>סוג המשימה</SelectItem>
+              {TASK_TYPE_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+
+          <Textarea aria-label="משימה או תזכורת" placeholder="משימה או תזכורת" value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />
+
+          <div className={personal ? 'grid grid-cols-1 gap-3 sm:grid-cols-[1fr_130px]' : 'grid grid-cols-[minmax(0,1fr)_130px] gap-2'}>
+            <Input aria-label="מועד" dir="ltr" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="min-w-0" />
+            <Select value={priority || MENU} onValueChange={v => setPriority(v === MENU ? '' : v)}>
+              <SelectTrigger aria-label="דחיפות"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={MENU}>דחיפות</SelectItem>
+                <SelectItem value="high">גבוהה</SelectItem>
+                <SelectItem value="medium">בינונית</SelectItem>
+                <SelectItem value="low">נמוכה</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
+          {!personal && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+            <span className="text-base font-semibold">פרסום ביומן Google</span>
+            <Switch checked={calendarSync} onCheckedChange={setCalendarSync} aria-label="פרסום ביומן Google" />
+          </label>}
           {!personal && calendarConnected === false && (
             <a href="/settings/connections" className="text-sm font-medium text-primary underline-offset-4 hover:underline">התחבר ליומן Google</a>
           )}
-          {!personal && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-            <span className="text-sm font-semibold">פרסום ביומן Google</span>
-            <Switch checked={calendarSync} onCheckedChange={setCalendarSync} aria-label="פרסום ביומן Google" />
-          </label>}
-          {calendarSlots.length > 0 && (
-            <div className="grid grid-cols-1 gap-2">
-              {calendarSlots.map((slot) => {
-                const value = toLocalDateTime(slot.start);
-                const selected = when === value;
-                return (
-                  <Button
-                    key={slot.start}
-                    type="button"
-                    variant={selected ? 'default' : 'outline'}
-                    onClick={() => setWhen(value)}
-                    className="justify-between"
-                  >
-                    <span>{new Date(slot.start).toLocaleDateString('he-IL', { weekday: 'short', day: '2-digit', month: '2-digit' })}</span>
-                    <span>{new Date(slot.start).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</span>
-                    <span className={selected ? 'text-primary-foreground' : 'text-success'}>פנוי</span>
-                  </Button>
-                );
-              })}
-            </div>
-          )}
 
-          <div className="space-y-2">
-            <Label className="text-sm font-semibold">סוג המטלה</Label>
-            <Select value={actionType} onValueChange={setActionType}>
-              <SelectTrigger aria-label="סוג המטלה"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {TASK_TYPE_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {!personal && <div className="space-y-2">
-            <Label className="text-sm font-semibold">תזכורת וואטסאפ</Label>
-            <Select value={whatsappRecipient} onValueChange={value => setWhatsappRecipient(value as TaskWhatsappRecipient)}>
-              <SelectTrigger aria-label="תזכורת וואטסאפ"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {TASK_WHATSAPP_RECIPIENT_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>}
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-sm font-semibold">משימה / תזכורת</Label>
-            </div>
-            <Textarea aria-label="משימה / תזכורת" value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />
-          </div>
+          {!personal && <Select value={whatsappRecipient || MENU} onValueChange={value => setWhatsappRecipient((value === MENU ? '' : value) as TaskWhatsappRecipient)}>
+            <SelectTrigger aria-label="תזכורת וואטסאפ"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={MENU}>תזכורת וואטסאפ</SelectItem>
+              {TASK_WHATSAPP_RECIPIENT_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+            </SelectContent>
+          </Select>}
 
           {footerNote && <p className="text-sm text-muted-foreground">{footerNote}</p>}
           <Button className="w-full font-bold" onClick={submit} disabled={saving}>

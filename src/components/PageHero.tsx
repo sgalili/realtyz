@@ -378,6 +378,7 @@ export function PageHero() {
     const ts = [50, 300, 800].map((d) => window.setTimeout(() => window.scrollTo({ top: y }), d));
     return () => ts.forEach(clearTimeout);
   }, [location.key]);
+  const crmChatReturn = (() => { if (!/^\/lead-crm\/[^/]+/.test(location.pathname)) return null; const v = (location.state as { crmReturnTo?: unknown } | null)?.crmReturnTo; return typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : null; })();
   const dashboardDestination = origin?.ret.returnTo?.split('?')[0] === '/dashboard' ? location.pathname : null;
   const goBackToOrigin = async () => {
     if (!origin) return;
@@ -624,7 +625,8 @@ export function PageHero() {
           {isCrmPage && !clientCardOpen && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
           {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {isCrmPage && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => navigate(crmChatReturn)} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {isCrmPage && !crmChatReturn && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <div id="campaign-hero-back" className="flex items-center" />}
           {isPostsPage && campaignHeroCanCreate(searchParams, sidebarCounts ? sidebarCounts.campaigns > 0 : undefined) && <CampaignsHeroAddButton />}
           {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
