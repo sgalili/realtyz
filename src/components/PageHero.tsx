@@ -19,6 +19,7 @@ import { Plus,
   FileSpreadsheet,
   User,
   ArrowLeft,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -67,6 +68,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+type ClientHeroIdentity = {
+  open: boolean;
+  name: string;
+  avatarUrl: string | null;
+};
 
 const SOURCE_LABELS_HE: Record<string, string> = {
   yad2: "יד2",
@@ -356,12 +364,29 @@ export function PageHero() {
   const isCrmPage = location.pathname.startsWith("/lead-crm") || location.pathname.startsWith("/clients/");
   // A client card opened from a client-type list shows a hero back arrow to that list.
   const [clientCardOpen, setClientCardOpen] = React.useState(false);
+  const [clientHeroIdentity, setClientHeroIdentity] = React.useState<ClientHeroIdentity | null>(null);
+  const [clientPhotoOpen, setClientPhotoOpen] = React.useState(false);
   React.useEffect(() => {
     const onState = (e: Event) => setClientCardOpen((e as CustomEvent<boolean>).detail === true);
+    const onIdentity = (e: Event) => {
+      const detail = (e as CustomEvent<ClientHeroIdentity | null>).detail;
+      setClientHeroIdentity(detail?.open ? detail : null);
+      setClientPhotoOpen(false);
+    };
     window.addEventListener('client-card:state', onState);
-    return () => window.removeEventListener('client-card:state', onState);
+    window.addEventListener('client-card:hero', onIdentity);
+    const timer = window.setTimeout(() => window.dispatchEvent(new Event('client-card:request-hero')), 0);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('client-card:state', onState);
+      window.removeEventListener('client-card:hero', onIdentity);
+    };
   }, []);
-  React.useEffect(() => { setClientCardOpen(false); }, [location.pathname]);
+  React.useEffect(() => {
+    setClientCardOpen(false);
+    setClientHeroIdentity(null);
+    setClientPhotoOpen(false);
+  }, [location.pathname]);
   const isAdminImport = location.pathname.startsWith('/super-admin') && adminSectionFromParams(searchParams.get('section')) === 'import';
   const isAdminUsers = location.pathname === '/super-admin' && adminSectionFromParams(searchParams.get('section')) === 'users';
   // Remember where the user came from for this page, even after in-page
@@ -531,7 +556,22 @@ export function PageHero() {
           </div>
         ) : !isFaqPage ? (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            {clientPageKind || location.pathname.startsWith('/clients/all') ? (
+            {clientHeroIdentity ? (
+              <div className="flex max-w-[58vw] items-center justify-center gap-2">
+                {clientHeroIdentity.avatarUrl ? (
+                  <button
+                    type="button"
+                    aria-label={`פתיחת תמונת הפרופיל של ${clientHeroIdentity.name}`}
+                    title="פתיחת תמונת הפרופיל במסך מלא"
+                    className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-foreground"
+                    onClick={() => setClientPhotoOpen(true)}
+                  >
+                    <VoterAvatar fullName={clientHeroIdentity.name} profilePictureUrl={clientHeroIdentity.avatarUrl} className="h-10 w-10" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" />
+                  </button>
+                ) : <VoterAvatar fullName={clientHeroIdentity.name} className="h-10 w-10" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" />}
+                <h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-2xl">{clientHeroIdentity.name}</h1>
+              </div>
+            ) : clientPageKind || location.pathname.startsWith('/clients/all') ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
@@ -624,9 +664,9 @@ export function PageHero() {
           )}
           {isCrmPage && !clientCardOpen && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
-          {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => navigate(crmChatReturn)} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {isCrmPage && !crmChatReturn && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowRight className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => navigate(crmChatReturn)} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowRight className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {isCrmPage && !crmChatReturn && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowRight className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <div id="campaign-hero-back" className="flex items-center" />}
           {isPostsPage && campaignHeroCanCreate(searchParams, sidebarCounts ? sidebarCounts.campaigns > 0 : undefined) && <CampaignsHeroAddButton />}
           {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
@@ -663,6 +703,20 @@ export function PageHero() {
       )}
       {isFaqPage && (
         <div id="faq-hero-tabs" className="relative z-20 mx-auto w-full max-w-3xl px-4 py-[10px] sm:px-6" />
+      )}
+      {clientHeroIdentity?.avatarUrl && (
+        <Dialog open={clientPhotoOpen} onOpenChange={setClientPhotoOpen}>
+          <DialogContent dir="rtl" className="fixed left-0 top-0 grid h-dvh w-screen max-w-none translate-x-0 translate-y-0 place-items-center border-0 bg-background p-16 sm:rounded-none [&>div.sticky]:hidden" aria-label={`תמונת הפרופיל של ${clientHeroIdentity.name}`}>
+            <DialogHeader className="sr-only">
+              <DialogTitle>תמונת הפרופיל של {clientHeroIdentity.name}</DialogTitle>
+              <DialogDescription>התמונה מוצגת במסך מלא. לסגירה יש ללחוץ על כפתור הסגירה.</DialogDescription>
+            </DialogHeader>
+            <DialogClose className="absolute end-4 top-4 z-[60] flex h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-base font-semibold text-foreground shadow-lg">
+              <X className="h-5 w-5" aria-hidden="true" />סגירה
+            </DialogClose>
+            <img src={clientHeroIdentity.avatarUrl} alt={`תמונת הפרופיל של ${clientHeroIdentity.name}`} className="max-h-[calc(100dvh-8rem)] max-w-[calc(100vw-2rem)] object-contain" />
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Decorative wave at the bottom edge — fill matches the page surface

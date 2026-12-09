@@ -1,3 +1,9 @@
+## Client hero, sticky actions and inline property matching December 9
+- [x] Show the authorized client's photo and full name in the hero with an RTL back action and full-screen photo viewing.
+- [x] Pin the opaque client action bar below the hero and make the three-line description expand from any text click.
+- [x] Open buyer requirements and manual Yad2 then internal matching inline from the property-search action, including category-only renters.
+- [x] Signed-in mobile and desktop checks verified hero identity, no duplicate body name, sticky opaque actions at the scroll origin, description toggling, inline requirements/search controls, settled full-viewport photo and close, list return and no overflow or page errors. The final matching check blocked its enrichment server call; no property search, message or record save was submitted.
+
 ## Rita panel, client actions and Hebrew menus December 9
 - [x] Remove Rita call controls from the shared panel and show the selected mode explanation below a clean gray off state.
 - [x] Remove SMS from client actions and give the add task action a persistent violet design token.
@@ -27,13 +33,13 @@
 - [x] Thirty-four focused tests passed. Signed-in mobile/desktop checks verified 33 total clients, per-type counts, one sidebar entry, column sorting, two-sided overflow fades, sticky headers, activity count while collapsed, stopped autoplay and return to the list. No client data was changed.
 
 ## Unified chats, inline tasks and source cleanup December 9
-- [ ] Translate tour scheduling status and link it directly to the tour with clear return navigation.
+- [x] Translate tour scheduling status and link it directly to the tour with clear return navigation.
 - [x] Remove source/import attribution labels and alerts without changing data or workflows.
-- [ ] Suggest lead-linked tasks, reminders and call summaries from actionable text.
-- [ ] Unify client chats with the WhatsApp-style composer, Rita status, emoji and relevant menus.
-- [ ] Replace the CRM task popup with an inline client-aware task page and task calendar.
-- [ ] Connect time-based tasks to Google Calendar by default with per-task opt-out.
-- [ ] Run focused tests and signed-in mobile and desktop checks without sending or publishing.
+- [x] Suggest lead-linked tasks, reminders and call summaries from actionable text.
+- [x] Unify client chats with the WhatsApp-style composer, Rita status, emoji and relevant menus.
+- [x] Replace the CRM task popup with an inline client-aware task page and task calendar.
+- [x] Connect time-based tasks to Google Calendar by default with per-task opt-out.
+- [x] Run focused tests and signed-in mobile and desktop checks without sending or publishing.
 
 ## Client cards, tours and buyer restoration December 9
 - [x] Restore Noa Emanuel Azarzar as the buyer linked to her existing tour and remove only the unrelated appended notes.

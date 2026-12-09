@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { useBuyerSearch } from '@/hooks/useBuyerSearch';
 
-export function BuyerMatchingSummaryLink({ leadId }: { leadId: string }) {
+export function BuyerMatchingSummaryLink({ leadId, onOpen }: { leadId: string; onOpen?: () => void }) {
   const { data } = useBuyerSearch(leadId);
   const job = data?.[0];
   const active = job?.status === 'queued' || job?.status === 'searching';
@@ -16,7 +16,8 @@ export function BuyerMatchingSummaryLink({ leadId }: { leadId: string }) {
         : `נמצאו ${formattedCount} התאמות`;
 
   const scrollToMatches = () => {
-    document.getElementById(`buyer-matching-${leadId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    onOpen?.();
+    window.setTimeout(() => document.getElementById(`buyer-matching-${leadId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   };
 
   return (

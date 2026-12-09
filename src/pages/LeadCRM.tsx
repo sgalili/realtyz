@@ -19,12 +19,12 @@ import { SearchCheck } from 'lucide-react';
 import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { AiResponseToggle } from '@/components/AiResponseToggle';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
-function BrokerBuyerDetails({ lead, lockedKind }: { lead:{ id:string;full_name:string;workspace_owner_id:string;address?:string | null;preferences?:Record<string,unknown> }; lockedKind?: ClientPageKind }) {
+function BrokerBuyerDetails({ lead, lockedKind }: { lead:{ id:string;full_name:string;workspace_owner_id:string;lead_category?:string | null;address?:string | null;preferences?:Record<string,unknown> }; lockedKind?: ClientPageKind }) {
   const brokersOnly = useBrokersOnly();
   const preferences = lead.preferences ?? {};
-  const kind = String(lockedKind ?? preferences['lead_kind'] ?? '');
+  const kind = resolveBuyerLeadKind(preferences['lead_kind'], lead.lead_category, lockedKind) ?? String(lockedKind ?? preferences['lead_kind'] ?? lead.lead_category ?? '');
   if (!brokersOnly || !['buyer','renter','seller','landlord','trader'].includes(kind)) return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} matchingOnly={kind === 'buyer' || kind === 'renter'} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -78,7 +78,6 @@ import { RitaAvatar } from '@/components/RitaAvatar';
 import { renderBrokerFirstOutreach, BROKER_WA_TEMPLATE_NAME } from '@/lib/brokerOutreachTemplates';
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import VoterAvatar from '@/components/VoterAvatar';
-import LeadProfilePictureMenu from '@/components/leads/LeadProfilePictureMenu';
 import { BrandIcon } from '@/components/BrandIcon';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -1103,7 +1102,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     staleTime: 60_000,
   });
   const selectedVoter = (listedVoter ?? fetchedVoter ?? undefined) as any;
-  const [cardPanel, setCardPanel] = useState<'task' | 'signature' | null>(null);
+  const [cardPanel, setCardPanel] = useState<'task' | 'signature' | 'matching' | null>(null);
   useEffect(() => { setCardPanel(null); }, [selectedVoter?.id]);
   const saveCardTask = async (values: TaskFormValues) => {
     const text = values.text.trim();
@@ -1907,6 +1906,24 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const messageSentiment = getSentimentFromMessages(activeVoterMessages);
   const managedLeadOpen = Boolean(selectedVoterId && leadAccess.data?.can_manage === true);
   const selectedMatchKind = selectedVoter ? resolveBuyerLeadKind(selectedVoter.preferences?.lead_kind,(selectedVoter as any).lead_category,lockedKind) : null;
+  useEffect(() => {
+    const publishHero = () => window.dispatchEvent(new CustomEvent('client-card:hero', {
+      detail: managedLeadOpen && selectedVoter ? {
+        open: true,
+        name: selectedVoter.full_name || 'ללא שם',
+        avatarUrl: selectedVoter.profile_picture_url || null,
+      } : null,
+    }));
+    publishHero();
+    window.addEventListener('client-card:request-hero', publishHero);
+    return () => window.removeEventListener('client-card:request-hero', publishHero);
+  }, [managedLeadOpen, selectedVoter?.id, selectedVoter?.full_name, selectedVoter?.profile_picture_url]);
+  useEffect(() => () => { window.dispatchEvent(new CustomEvent('client-card:hero', { detail: null })); }, []);
+  useEffect(() => {
+    if (cardPanel === 'matching' && selectedVoter?.id) {
+      window.dispatchEvent(new CustomEvent('client-requirements:review', { detail: selectedVoter.id }));
+    }
+  }, [cardPanel, selectedVoter?.id]);
 
   return (
     <div className={managedLeadOpen || lockedKind ? "relative pb-20 pt-0" : "space-y-4 relative pb-20 pt-0"}>
@@ -2446,61 +2463,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
             return (
               <>
-                <div className="flex flex-col items-center gap-1.5 pb-1 pt-[15px]">
-                  {(() => {
-                    // Merge column-level social identifiers with the enrichment
-                    // profile so the pic-fetch menu offers every channel we know
-                    // about — including handles added via the enrichment dialog
-                    // (which writes into preferences.socials + prefs.facebook_url
-                    // /linkedin_url/x_handle/tiktok_handle/youtube_url).
-                    const prefs = ((selectedVoter as any).preferences ?? {}) as any;
-                    const socialArr: any[] = Array.isArray(prefs.socials) ? prefs.socials : [];
-                    const fromArr = (platform: string) =>
-                      socialArr.find((s) => (s?.platform || '').toLowerCase() === platform)?.handle || null;
-                    const rawName = String(selectedVoter.full_name ?? '').trim();
-                    const realName = /[A-Za-z\u0590-\u05FF]/.test(rawName) ? rawName : '';
-                    return (
-                      <>
-                        <div className="flex justify-center">
-                          <LeadProfilePictureMenu
-                            leadId={selectedVoter.id}
-                            fullName={realName || null}
-                            profilePictureUrl={(selectedVoter as any).profile_picture_url}
-                            phone={effectiveWhatsApp(selectedVoter)}
-                            handles={{
-                              instagram: (selectedVoter as any).instagram_handle || fromArr('instagram'),
-                              facebook:  (selectedVoter as any).facebook_handle  || prefs.facebook_url || fromArr('facebook'),
-                              messenger: (selectedVoter as any).messenger_id,
-                              x:         (selectedVoter as any).x_username || (selectedVoter as any).twitter_username || prefs.x_handle || fromArr('x'),
-                              tiktok:    (selectedVoter as any).tiktok_handle || (selectedVoter as any).tiktok_username || prefs.tiktok_handle || fromArr('tiktok'),
-                              youtube:   (selectedVoter as any).youtube_handle || prefs.youtube_url || fromArr('youtube'),
-                              linkedin:  prefs.linkedin_url || fromArr('linkedin'),
-                            }}
-                            onUpdated={() => queryClient.invalidateQueries({ queryKey: ['leads-infinite'] })}
-                          />
-                        </div>
-                        <div className="w-full min-w-0 px-4 text-center">
-                          <EditableInlineText
-                            value={realName}
-                            placeholder="ליד לא ידוע"
-                            ariaLabel="ערוך שם מלא"
-                            className="max-w-full justify-center text-center text-xl font-bold leading-8"
-                            onSave={async (next) => {
-                              const { error } = await supabase.from('leads').update({ full_name: next || null }).eq('id', selectedVoter.id);
-                              if (error) throw error;
-                              await queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['incoming-leads-count'] });
-                              toast.success('השם עודכן');
-                            }}
-                          />
-                          <LeadDescription key={selectedVoter.id} text={[contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ')} />
-                          {selectedVoter.preferences?.lead_kind === 'buyer' && <BuyerMatchingSummaryLink leadId={selectedVoter.id} />}
-                        </div>
-                      </>
-                    );
-                  })()}
-                </div>
-
-                <div className="mt-2 flex h-10 items-center justify-center" role="toolbar" aria-label="פעולות לקוח">
+                <div className="sticky top-0 z-30 flex min-h-14 items-center justify-center bg-background py-2" role="toolbar" aria-label="פעולות לקוח">
                   {(() => {
                     const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
                     const inboundChannels = new Set(
@@ -2536,7 +2499,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         {listingsEnabled && (
                           <button type="button" aria-label="חתימה דיגיטלית" title="חתימה דיגיטלית" aria-expanded={cardPanel === 'signature'} onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-orange-500 transition-colors hover:bg-muted"><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} /></button>
                         )}
-                        {selectedMatchKind && <button type="button" aria-label="התאמת נכסים מדויקת" title="התאמת נכסים מדויקת: יד2 ואז המאגר הפנימי" onClick={() => window.dispatchEvent(new CustomEvent('client-requirements:review', { detail: selectedVoter.id }))} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
+                        {selectedMatchKind && <button type="button" aria-label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" aria-expanded={cardPanel === 'matching'} onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
                           <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>}
                         {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} />}
@@ -2555,6 +2518,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   })()}
                 </div>
 
+                <div className="w-full min-w-0 px-4 pt-2 text-center">
+                  <LeadDescription key={selectedVoter.id} text={[contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ')} />
+                  {selectedMatchKind && <BuyerMatchingSummaryLink leadId={selectedVoter.id} onOpen={() => setCardPanel('matching')} />}
+                </div>
+
+                {cardPanel === 'matching' && <div className="mt-4"><BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} /></div>}
                 {cardPanel === 'task' && <div className="mt-4"><TaskFormDialog inline lockLead open onOpenChange={(v) => { if (!v) setCardPanel(null); }} title={`משימה חדשה: ${selectedVoter.full_name || 'ללא שם'}`} submitLabel="שמור משימה" initial={{ lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } as any }} onSubmit={saveCardTask} /></div>}
                 {cardPanel === 'signature' && listingsEnabled && <div className="mt-4"><ClosingRoomDialog inline lead={selectedVoter as any} open onOpenChange={(v) => { if (!v) setCardPanel(null); }} defaultTemplate="tour_agreement" /></div>}
 
@@ -2755,7 +2724,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     );
                   })()}
 
-                  <BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />
                   {/* Broker details — agency / operating area / notes */}
                   {(() => {
                     const lead: any = selectedVoter;
