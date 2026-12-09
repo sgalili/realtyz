@@ -64,8 +64,7 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
       toast.error(error instanceof Error ? error.message : 'טעינת ההתאמות נכשלה');
     } finally { setLoadingMore(false); }
   };
-  return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4 border-t border-border pt-4" aria-label="איתור נכסים להתאמה">
-    <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h3 className="text-base font-semibold flex-1">איתור נכסים להתאמה</h3></div>
+  return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4" aria-label="איתור נכסים להתאמה">
     <Button type="button" variant="outline" className={`relative w-full h-11 overflow-hidden gap-2 tabular-nums disabled:opacity-100 ${active ? 'border-primary bg-primary/15 text-primary' : stale ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : job?.status === 'complete' && matches.length ? 'border-success bg-success/10 text-foreground' : ''}`} disabled={!workspaceId || active || isLoading} onClick={() => trigger.mutate()} aria-live="polite" aria-busy={active}>
       {active && <span aria-hidden className="absolute inset-0 bg-primary/10 animate-pulse motion-reduce:animate-none" />}
       <span className="relative flex items-center justify-center gap-2 min-w-0">
