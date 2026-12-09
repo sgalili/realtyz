@@ -6,7 +6,7 @@ import { MonitoringRuleForm, type MonitoringFormValue } from './MonitoringRuleFo
 import { readMonitoringTreatment, saveMonitoringTreatment } from '@/lib/monitoringPresentation';
 import { toast } from 'sonner';
 type Rule = Database['public']['Tables']['fb_monitor_rules']['Row'];
-export function FbMonitorRuleEditor({ workspace, rule, groups, onClose, onSaved }: { workspace: string; rule: Rule | null; groups: Array<{ group_id: string; group_name: string | null }>; pages?: Array<{ page_id: string; page_name: string | null }>; onClose: () => void; onSaved: () => void; initialKeywords?: string }) {
+export function FbMonitorRuleEditor({ workspace, rule, groups, loading = false, error = false, onClose, onSaved }: { workspace: string; rule: Rule | null; groups: Array<{ group_id: string; group_name: string | null }>; pages?: Array<{ page_id: string; page_name: string | null }>; loading?: boolean; error?: boolean; onClose: () => void; onSaved: () => void; initialKeywords?: string }) {
   const save = useServerFn(saveMonitorRule);
   const { user } = useAuth();
   const key = (id: string) => `toraff:monitor-treatment:fb:${user?.id}:${workspace}:${id}`;
@@ -18,5 +18,5 @@ export function FbMonitorRuleEditor({ workspace, rule, groups, onClose, onSaved 
     saveMonitoringTreatment(key(result.id), value.treatment);
     toast.success('הניטור נשמר והופעל'); onSaved(); onClose();
   }
-  return <MonitoringRuleForm {...(rule ? { initial: { keywords: rule.keywords, groupIds: rule.group_scope === 'replace' ? rule.extra_group_ids : [], treatment: readMonitoringTreatment(key(rule.id)) } } : {})} groups={groups.map(g => ({ id: g.group_id, name: g.group_name ?? g.group_id }))} onRefresh={onSaved} onSave={submit} onCancel={onClose} />;
+  return <MonitoringRuleForm {...(rule ? { initial: { keywords: rule.keywords, groupIds: rule.group_scope === 'replace' ? rule.extra_group_ids : [], treatment: readMonitoringTreatment(key(rule.id)) } } : {})} groups={groups.map(g => ({ id: g.group_id, name: g.group_name ?? g.group_id }))} loading={loading} error={error} onRefresh={onSaved} onSave={submit} onCancel={onClose} />;
 }

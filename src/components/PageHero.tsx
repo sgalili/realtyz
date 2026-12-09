@@ -361,6 +361,7 @@ export function PageHero() {
   const isFaqPage = location.pathname === '/faq';
   const isProfilePage = location.pathname.startsWith('/profile');
   const isPostsPage = location.pathname.startsWith("/campaigns") || location.pathname.startsWith("/posts");
+  const isMonitoringPage = location.pathname.startsWith('/monitoring');
   const isPropertyDetail = /^\/properties\/[^/]+/.test(location.pathname);
   const isCrmPage = location.pathname.startsWith("/lead-crm") || location.pathname.startsWith("/clients/");
   // A client card opened from a client-type list shows a hero back arrow to that list.
@@ -686,7 +687,8 @@ export function PageHero() {
           {/^\/lead-crm\/[^/]+/.test(location.pathname) && !crmChatReturn && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <div id="campaign-hero-back" className="flex items-center" />}
           {isPostsPage && campaignHeroCanCreate(searchParams, sidebarCounts ? sidebarCounts.campaigns > 0 : undefined) && <CampaignsHeroAddButton />}
-          {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (
+          {isMonitoringPage && <Button size="icon" variant="ghost" onClick={() => { const currentIndex = location.state?.__TSR_index; if (typeof currentIndex === 'number' && currentIndex > 0) navigate(-1); else navigate('/campaigns?tab=create'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !isMonitoringPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button
               size="icon"
               variant="ghost"

@@ -36,7 +36,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
       if ((event as CustomEvent<string>).detail !== leadId) return;
       setReviewing(true);
       setPreparing(true);
-      window.setTimeout(() => panelRef.current?.scrollIntoView({ behavior:'smooth',block:'center' }),50);
+      window.setTimeout(() => panelRef.current?.scrollIntoView({ behavior:'smooth',block:'start' }),50);
       void runEnrichment({ data:{ leadId,workspaceId } })
         .then(async result => {
           const fresh = await supabase.from('leads').select('preferences').eq('id',leadId).eq('workspace_owner_id',workspaceId).maybeSingle();

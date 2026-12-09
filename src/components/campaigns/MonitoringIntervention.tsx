@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowLeft, Pause, Play } from 'lucide-react';
-import { Link } from '@tanstack/react-router';
+import { Pause, Play } from 'lucide-react';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -47,14 +46,15 @@ export function MonitoringIntervention() {
     } catch (error) { toast.error(error instanceof Error ? error.message : 'עדכון הפעילות נכשל'); }
     finally { setBusy(false); }
   }
-  return <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-7 pb-28">
-    <div className="flex items-center justify-between gap-3">
-      <div>{active ? <Button variant="outline" size="sm" disabled={busy || !activity.data} onClick={() => void update(true)}><Pause />עצירת ניטור</Button> : savedEnabled && paused ? <Button variant="outline" size="sm" disabled={busy || !activity.data} onClick={resume}><Play />חידוש ניטור</Button> : null}</div>
-      <Button asChild variant="ghost" size="icon"><Link to="/campaigns" search={{ tab: 'create' }} aria-label="חזרה לערוצי ההפצה"><ArrowLeft /></Link></Button>
-    </div>
-    {activity.isError && <p role="alert" className="text-destructive">לא ניתן לבדוק את מצב הפעילות. <Button variant="link" onClick={() => void activity.refetch()}>בדיקה חוזרת</Button></p>}
+  return <section dir="rtl" className="mx-auto w-full max-w-3xl pb-28 pt-[15px]">
     <Tabs defaultValue="whatsapp" dir="rtl">
-      <TabsList className="grid h-14 w-full grid-cols-2"><TabsTrigger value="whatsapp" className="h-12 gap-2 text-lg"><CampaignServiceIcon channel="whatsapp" />וואטסאפ</TabsTrigger><TabsTrigger value="facebook" className="h-12 gap-2 text-lg"><CampaignServiceIcon channel="facebook" />פייסבוק</TabsTrigger></TabsList>
+      <div className="sticky top-0 z-30 bg-background">
+        <TabsList className="grid h-14 w-full grid-cols-2"><TabsTrigger value="whatsapp" className="h-12 gap-2 text-lg"><CampaignServiceIcon channel="whatsapp" />וואטסאפ</TabsTrigger><TabsTrigger value="facebook" className="h-12 gap-2 text-lg"><CampaignServiceIcon channel="facebook" />פייסבוק</TabsTrigger></TabsList>
+      </div>
+      {(activity.isError || active || (savedEnabled && paused)) && <div className="flex items-center justify-between gap-3 pt-4">
+        <div>{active ? <Button variant="outline" size="sm" disabled={busy || !activity.data} onClick={() => void update(true)}><Pause />עצירת ניטור</Button> : savedEnabled && paused ? <Button variant="outline" size="sm" disabled={busy || !activity.data} onClick={resume}><Play />חידוש ניטור</Button> : null}</div>
+        {activity.isError && <p role="alert" className="text-destructive">לא ניתן לבדוק את מצב הפעילות. <Button variant="link" onClick={() => void activity.refetch()}>בדיקה חוזרת</Button></p>}
+      </div>}
       <TabsContent value="whatsapp" className="pt-8"><WaGroupKeywordMonitor key={workspace} paused={paused} /></TabsContent>
       <TabsContent value="facebook" className="pt-8"><FbKeywordMonitor key={workspace} paused={paused} /></TabsContent>
     </Tabs>

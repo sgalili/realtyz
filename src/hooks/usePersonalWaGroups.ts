@@ -15,9 +15,9 @@ export function readSavedPersonalWaGroups(storage: Pick<Storage, 'getItem'>, key
 }
 
 /** Hydrate even a query previously created without data before enabling its first read. */
-export function usePersonalWaGroups({ workspace, user, instance, enabled, read }: {
+export function usePersonalWaGroups({ workspace, user, instance, enabled, read, backgroundSync = false }: {
   workspace: string; user: string | undefined; instance: string | null | undefined;
-  enabled: boolean; read: () => Promise<PersonalWaGroup[]>;
+  enabled: boolean; read: () => Promise<PersonalWaGroup[]>; backgroundSync?: boolean;
 }) {
   const client = useQueryClient();
   const queryKey = personalWaRecipientKey('groups', workspace, user, instance);
@@ -49,7 +49,7 @@ export function usePersonalWaGroups({ workspace, user, instance, enabled, read }
       return rows;
     },
     enabled: enabled && storageKey !== null && hydrated === storageKey,
-    staleTime: Infinity, refetchOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    staleTime: backgroundSync ? 0 : Infinity, refetchOnMount: backgroundSync ? 'always' : false, refetchOnWindowFocus: false, refetchOnReconnect: false,
     retry: 1, retryDelay: 3000,
   });
   return query;

@@ -8,6 +8,7 @@ import { Search, Loader2, ExternalLink, BedDouble, Ruler, MapPin, ChevronDown } 
 import { useBuyerSearch } from '@/hooks/useBuyerSearch';
 import type { BuyerProperty } from '@/lib/buyerMatching';
 import { BUYER_MATCH_PAGE_SIZE } from '@/lib/buyerSearchPagination';
+import { mergeBuyerSearchHistory } from '@/lib/buyerSearchHistory';
 import { Button } from '@/components/ui/button';
 
 const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',network:'נכסי מתווכים',additional:'מקורות נוספים' }[source] ?? source);
@@ -51,14 +52,15 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
     return () => window.removeEventListener('client-match:run',onRun);
   },[leadId,active,workspaceId,trigger]);
   useEffect(() => { setExtraMatches([]);setExpanded(null); }, [job?.id]);
-  const matches = [...firstMatches,...extraMatches].filter((property,index,all) => all.findIndex(other => propertyKey(other) === propertyKey(property)) === index);
-  const total = Math.max(job?.matched_count ?? 0,matches.length);
+  const latestMatches = [...firstMatches,...extraMatches];
+  const matches = mergeBuyerSearchHistory(latestMatches, earlier.map(savedJob => (Array.isArray(savedJob.matches) ? savedJob.matches : []) as unknown as BuyerProperty[]));
+  const latestTotal = Math.max(job?.matched_count ?? 0,latestMatches.length);
   const lastChecked = job && !active ? new Date(String((job as Record<string, unknown>)['updated_at'] ?? job.created_at)) : null;
   const loadMore = async () => {
     if (!job || active || loadingMore) return;
     setLoadingMore(true);
     try {
-      const page = await readMatches({ data:{ jobId:job.id,offset:matches.length,limit:BUYER_MATCH_PAGE_SIZE } });
+      const page = await readMatches({ data:{ jobId:job.id,offset:latestMatches.length,limit:BUYER_MATCH_PAGE_SIZE } });
       setExtraMatches(current => [...current,...(page.matches as unknown as BuyerProperty[])]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'טעינת ההתאמות נכשלה');
@@ -68,8 +70,8 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
     {active && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-md border border-primary bg-primary/10 p-2 text-lg text-primary"><Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /><span className="min-w-0 break-words">{`${job?.step || 'איתור נכסים'} · ${duration}`}</span></p>}
     {lastChecked && <p className="text-sm text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(isNew).length.toLocaleString('he-IL')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
     {!active && job?.status === 'failed' && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-base text-destructive"><span className="min-w-0 break-words">{job.error || 'החיפוש נכשל'}</span><Button type="button" size="sm" variant="ghost" className="shrink-0 text-base text-destructive" onClick={() => trigger.mutate()}>ניסיון חוזר</Button></div>}
-    {!active && job && (job.status === 'complete' || job.status === 'partial') && !total && <p role="status" className="text-base text-muted-foreground">לא נמצאו נכסים באותה עיר, סוג עסקה ותקציב ביד2 או במאגר הפנימי לפי הדרישות בכרטיס ובשיחות.</p>}
-    {total > 0 && <p className="text-sm text-muted-foreground">מוצגות {matches.length.toLocaleString('he-IL')} ההתאמות המדורגות ביותר מתוך {total.toLocaleString('he-IL')}.</p>}
+    {!active && job && (job.status === 'complete' || job.status === 'partial') && !matches.length && <p role="status" className="text-base text-muted-foreground">לא נמצאו נכסים באותה עיר, סוג עסקה ותקציב ביד2 או במאגר הפנימי לפי הדרישות בכרטיס ובשיחות.</p>}
+    {matches.length > 0 && <p className="text-sm text-muted-foreground">מוצגות {matches.length.toLocaleString('he-IL')} התאמות שמורות. תוצאות האיתור האחרון מופיעות ראשונות.</p>}
     <div className="divide-y divide-border">
       {matches.map(property => {
         const key = propertyKey(property);
@@ -93,6 +95,6 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
         </article>;
       })}
     </div>
-    {total > matches.length && <Button type="button" variant="outline" className="w-full text-base" disabled={active || loadingMore} onClick={() => void loadMore()}>{loadingMore && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}טען 10 נוספות</Button>}
+    {latestTotal > latestMatches.length && <Button type="button" variant="outline" className="w-full text-base" disabled={active || loadingMore} onClick={() => void loadMore()}>{loadingMore && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}טען 10 נוספות</Button>}
   </section>;
 }

@@ -1,3 +1,9 @@
+## Client matching and monitoring layout December 9
+- [x] Keep the three-line client description toggle and place every expanded action panel directly below the sticky action row.
+- [x] Move monitoring return into the blue hero, keep channel tabs sticky with an exact 15px initial gap and add immediate cached group lists with quiet background refresh.
+- [x] Preserve saved buyer matches with latest-search results first and smooth scrolling to requirements and results.
+- [x] Eighteen focused tests passed. Signed-in checks verified the exact 15px gap, opaque sticky monitoring tabs, hero return, 16 cached Facebook groups and the cloud connection gate with no page errors. Isolated test-client mobile and desktop checks verified description toggling, panel-before-description ordering and latest-search results before earlier results without starting a new property search. Test records were isolated from real clients; no messages, scans or property searches were sent.
+
 ## Final client action and requirements verification December 9
 - [x] Preserve existing borderless active carets, task bell plus, keyword focus and natural tag height.
 - [x] Disable requirement saving until an actual edit, addition or deletion while retaining success green.
