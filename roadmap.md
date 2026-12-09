@@ -1,3 +1,10 @@
+## Rita identity, permissions and direct actions December 9
+- [ ] Map website, WhatsApp and voice identity, channel, workspace and role resolution.
+- [ ] Share explicit broker versus client/external permission context and concise grounded response instructions.
+- [ ] Connect authorized broker data and immediate CRM actions without broadening client/external access.
+- [ ] Add focused permission, channel and response-policy regressions.
+- [ ] Verify the signed-in website flow and authorized action readback without sending messages or calling clients.
+
 ## Unified client list and activity history December 9
 - [x] Remove duplicate activity statuses, move date/time into the title row and show total activity count while collapsed.
 - [x] Add compact animation pause/play and current counter beside timeline expansion controls.
