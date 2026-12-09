@@ -198,7 +198,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           {loading && <div className="flex items-center gap-2"><RitaAvatar className="h-7 w-7" /><p className="animate-pulse text-muted-foreground">ריטה חושבת…</p></div>}
         </div>
       </div>
-      <form className="mt-2 flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
+      <form className="mt-2 flex shrink-0 items-end gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
         <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>
         <textarea
           ref={textareaRef}
@@ -211,7 +211,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           onFocus={(event) => { setInputFocused(true); const textarea = event.currentTarget; window.setTimeout(() => textarea.scrollIntoView({ block: 'nearest' }), 300); }}
           aria-label="הודעה לריטה"
           rows={1}
-          className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto rounded-lg border border-muted-foreground/40 bg-background px-2.5 py-2 text-xs text-foreground shadow-[inset_0_1px_2px_hsl(var(--foreground)/0.08)] outline-hidden [field-sizing:fixed] focus:border-muted-foreground/60"
+          className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border-2 border-foreground/35 bg-background px-2.5 py-2 text-xs text-foreground shadow-sm outline-hidden [field-sizing:fixed] focus:border-primary focus:ring-2 focus:ring-primary/25"
         />
         {rec.isRecording || rec.isStarting ? (
           <div className="mb-1 flex shrink-0 items-center gap-1" aria-live="polite">
@@ -226,7 +226,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
         ) : rec.isTranscribing ? (
           <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-label="מתמלל"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>
         ) : text.trim() ? (
-          <ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="mb-1 h-10 w-10" aria-label="שליחה" />
+          <ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="mb-1 h-10 w-10 shrink-0" aria-label="שליחה" />
         ) : (
           <Button type="button" size="icon" onClick={startRecording} className="mb-1 h-9 w-9 shrink-0 rounded-full" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
         )}

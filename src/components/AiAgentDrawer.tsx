@@ -1042,9 +1042,9 @@ ${shareUrl}
                 const textarea = inputWrapRef.current?.querySelector('textarea');
                 if (textarea) textarea.style.height = '';
               }}
-              className="rounded-lg bg-background"
+              className="rounded-xl border-2 border-foreground/35 bg-background shadow-sm has-[textarea:focus]:border-primary has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-primary/25"
             >
-              <InputGroupAddon align="inline-start" className="self-end gap-0 px-1 pb-1">
+              <InputGroupAddon align="inline-start" className="shrink-0 self-end gap-0 px-1 pb-1">
                 <PromptInputButton variant={researchMode ? 'default' : 'ghost'} onClick={() => setResearchMode((value) => !value)} disabled={isLoading} tooltip={researchMode ? 'כבה מצב מחקר חי' : 'הפעל מצב מחקר חי'}>
                   <Globe className="h-4 w-4" />
                 </PromptInputButton>
@@ -1061,10 +1061,10 @@ ${shareUrl}
                 onKeyDown={handleInputKeyDown}
                 onFocus={(event) => { const textarea = event.currentTarget; window.setTimeout(() => textarea.scrollIntoView({ block: 'nearest' }), 300); }}
                 placeholder={isListening ? 'האזנה…' : researchMode ? 'מה נבדוק באזור שמעניין אותך?' : workflow === 'partner' ? 'איזה נכס נשתף היום?' : workflow === 'private' ? 'איך אוכל לעזור לך היום?' : gender === 'female' ? 'מה תרצי לבדוק היום?' : gender === 'male' ? 'מה תרצה לבדוק היום?' : 'מה נבדוק היום?'}
-                className="!min-h-10 max-h-32 resize-none overflow-y-auto py-2 text-xs [field-sizing:fixed]"
+                className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto py-2 text-xs [field-sizing:fixed]"
                 disabled={isLoading}
               />
-              <InputGroupAddon align="inline-end" className="self-end px-2 pb-1.5">
+              <InputGroupAddon align="inline-end" className="shrink-0 self-end px-2 pb-1.5">
                 <PromptInputSubmit status="ready" disabled={(!input.trim() && pendingAttachments.length === 0) || isLoading} aria-label="שליחה לריטה"><ArrowUp className="h-4 w-4" /></PromptInputSubmit>
               </InputGroupAddon>
             </PromptInput>

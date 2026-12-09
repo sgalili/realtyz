@@ -1,3 +1,4 @@
+import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
 import { readRitaPlatformMode, useBrokerMessaging, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
 import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
@@ -1782,6 +1783,33 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       }
     } catch (e) {
       console.warn("[webtiv_search] outer failure", (e as Error).message);
+    }
+
+    // MANDATORY DUAL SEARCH: every find request scans Yad2 (shared market pool)
+    // AND the whole workspace inventory (all clients, active or not).
+    try {
+      const lastUserTextForDual = String([...(messages as Array<{ role: string; content: any }>)].reverse().find((m) => m.role === "user")?.content ?? "");
+      if (currentOwnerId && PROPERTY_FIND_INTENT.test(lastUserTextForDual)) {
+        const dualCities = ["הרצליה","תל אביב","רמת גן","רעננה","כפר סבא","נתניה","חיפה","ירושלים","ראשון לציון","חולון","בת ים","פתח תקווה","גבעתיים","אשדוד","אשקלון","באר שבע","מודיעין","רחובות","הוד השרון","רמת השרון"];
+        const filters = parseDualFilters(lastUserTextForDual, ((typeof leadPreferences === "object" && leadPreferences) || {}) as Record<string, unknown>, dualCities);
+        let marketQ = supabase.from("market_listings").select("id, title, address, city, neighborhood, rooms, price, deal_type, source")
+          .gte("last_seen_at", new Date(Date.now() - 30 * 86400_000).toISOString()).order("last_seen_at", { ascending: false }).limit(300);
+        if (filters.city) marketQ = marketQ.ilike("city", `%${filters.city}%`);
+        if (filters.deal) marketQ = marketQ.eq("deal_type", filters.deal);
+        let ownQ = supabase.from("listings").select("id, property_title, address, city, neighborhood, rooms, asking_price, deal_type, source, status, is_published")
+          .eq("workspace_owner_id", currentOwnerId).order("created_at", { ascending: false }).limit(1000);
+        if (filters.city) ownQ = ownQ.or(`city.ilike.%${filters.city}%,address.ilike.%${filters.city}%,neighborhood.ilike.%${filters.city}%`);
+        const [{ data: marketRows }, { data: ownRows }] = await Promise.all([marketQ, ownQ]);
+        const marketAsRows: DualRow[] = (marketRows ?? []).map((r: any) => ({ id: r.id, property_title: r.title, address: r.address, city: r.city, neighborhood: r.neighborhood, rooms: r.rooms, asking_price: r.price, deal_type: r.deal_type, source: "yad2" }));
+        const own = (ownRows ?? []) as DualRow[];
+        const yad2 = dualMatches([...marketAsRows, ...own.filter(isYad2Row)], filters);
+        const system = dualMatches(own.filter((r) => !isYad2Row(r)), filters);
+        const dualBlock = buildDualSearchBlock(yad2, system, filters, requestedCount(lastUserTextForDual));
+        webtivBlock = webtivBlock ? `${dualBlock}\n\n${webtivBlock}` : dualBlock;
+        console.log(`[dual_search] yad2=${yad2.length} system=${system.length}`);
+      }
+    } catch (e) {
+      console.warn("[dual_search] failed", (e as Error).message);
     }
 
 
