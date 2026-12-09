@@ -1,3 +1,9 @@
+## Client chat layout cleanup December 9
+- [ ] Remove the open client chat status and next-action blocks while preserving concrete red-corner actions.
+- [ ] Remove the duplicate Rita mode strip below messages and retain the Rita button control.
+- [ ] Align the shared composer spacing and empty microphone versus typed send behavior without a WhatsApp icon inside the editor.
+- [ ] Verify the signed-in client chat on mobile and desktop without sending messages or changing live settings.
+
 ## Client WhatsApp history scan December 9
 - [x] Add an inline client action with time-range selection and an active-action caret.
 - [x] Import and persist the authorized personal WhatsApp conversation, then generate a readable summary, actionable tasks and one practical next-step tip.
