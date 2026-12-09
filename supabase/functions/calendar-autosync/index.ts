@@ -120,15 +120,15 @@ function normalize(kind: Kind, row: Record<string, any>): Normalized {
     return {
       ownerId: row.owner_id ?? null,
       startISO: start,
-      endISO: start ? plusMinutes(start, 45) : null,
-      title: `סיור בנכס — ${row.property_title || row.property_address || "נכס"}`,
+      endISO: row.ends_at ? new Date(row.ends_at).toISOString() : start ? plusMinutes(start, 45) : null,
+      title: `סיור בנכס: ${row.property_address || row.property_title || "נכס"}${row.client_name ? ` עם ${row.client_name}` : ""}`,
       description: [
         row.property_address && `כתובת: ${row.property_address}`,
         row.client_name && `לקוח: ${row.client_name}`,
         row.client_phone && `טלפון: ${row.client_phone}`,
         row.notes,
       ].filter(Boolean).join("\n"),
-      location: row.property_address ?? null,
+      location: row.location ?? row.property_address ?? null,
       eventIdColumn: "google_event_id",
       eventLinkColumn: "google_event_link",
       existingEventId: row.google_event_id ?? null,
@@ -257,6 +257,9 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Internal reminder tasks created around a tour are kept off Google:
+    // the tour event itself carries the calendar entry.
+    if (metadata.calendar_sync === false) return json({ ok: true, skipped: "calendar_sync_disabled" });
     const item = normalize(kind, raw);
     const rowStatus = String(raw.status ?? "").toLowerCase();
     const isCancelled = ["cancelled", "canceled", "archived"].includes(rowStatus);
@@ -353,6 +356,7 @@ Deno.serve(async (req) => {
 
     const patch: Record<string, unknown> = { [item.eventIdColumn]: event.id };
     if (item.eventLinkColumn) patch[item.eventLinkColumn] = event.htmlLink ?? null;
+    if (kind === "property_tours") { patch.google_sync_status = "synced"; patch.google_synced_at = new Date().toISOString(); }
     await admin.from(kind).update(patch).eq("id", body.record_id);
 
     // ── WhatsApp confirmation to the owner + every workspace manager ─────────

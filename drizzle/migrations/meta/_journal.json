@@ -3088,6 +3088,20 @@
       "when": 1796774263175,
       "tag": "0440_personal_wa_daily_reply_hours",
       "breakpoints": true
+    },
+    {
+      "idx": 441,
+      "version": "7",
+      "when": 1796817544460,
+      "tag": "0441_tour_lifecycle_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 442,
+      "version": "7",
+      "when": 1796817593675,
+      "tag": "0442_tour_calendar_sync_fields",
+      "breakpoints": true
     }
   ]
 }

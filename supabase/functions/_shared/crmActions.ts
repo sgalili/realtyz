@@ -45,6 +45,8 @@ Supported actions (use exact "kind" values):
 - {"kind":"log_call","content":"סיכום השיחה...","lead_id":"<uuid|null>","channel":"phone|whatsapp"}
 - {"kind":"create_reminder","title":"...","content":"...","due_at":"<ISO 8601>","priority":"high|medium|low","lead_id":"<uuid|null>","listing_id":"<uuid|null>"}
 - {"kind":"create_task","title":"...","content":"...","due_at":"<ISO 8601>","priority":"high|medium|low","action_type":"follow_up|call|property_search|status_check","lead_id":"<uuid|null>","listing_id":"<uuid|null>"}
+- {"kind":"schedule_tour","lead_id":"<uuid|null>","full_name":"...","phone":"...","addresses":"רבי עקיבא 26; ההסתדרות 77","city":"...","starts_at":"<ISO 8601>","duration_minutes":45,"notes":"..."}
+  (ALWAYS use schedule_tour, never update_contact/create_task, when the broker asks to coordinate or book a property tour. It creates the tour, reminders, calendar event and client timeline entry.)
 - {"kind":"complete_task","task_id":"<uuid>"}
 - {"kind":"delete_task","task_id":"<uuid>"}
 
@@ -715,6 +717,63 @@ export async function executeCrmActions(
     return data?.id as string | undefined;
   };
 
+  /**
+   * Full tour workflow: a structured property_tours row (Tasks → סיורים, Google
+   * sync, lifecycle triggers that write the client timeline and the before /
+   * after reminders), then a secondary one-line summary on the client card.
+   */
+  const scheduleTour = async (a: CrmAction) => {
+    const startsAt = isoOrNull(a.starts_at ?? a.due_at ?? a.scheduled_at);
+    if (!startsAt) throw new Error("missing_tour_time");
+    const lead = await findLead(a);
+    if (!lead) throw new Error("contact_not_found");
+    const rawAddresses = Array.isArray(a.addresses) ? a.addresses : String(a.addresses ?? a.address ?? "").split(/[;|\n]+/);
+    const addresses = rawAddresses.map((x: unknown) => String(x ?? "").trim()).filter(Boolean).slice(0, 8);
+    if (!addresses.length) throw new Error("missing_tour_address");
+    const listingIds: string[] = [];
+    for (const address of addresses) {
+      const hit = await findListing({ address, city: a.city });
+      if (hit?.id) listingIds.push(hit.id);
+    }
+    const city = String(a.city ?? "").trim();
+    const addressLabel = addresses.join(", ") + (city ? `, ${city}` : "");
+    const duration = Math.min(240, Math.max(15, Number(a.duration_minutes) || 45 * addresses.length));
+    const endsAt = new Date(new Date(startsAt).getTime() + duration * 60_000).toISOString();
+    const { data, error } = await supabase
+      .from("property_tours")
+      .insert({
+        owner_id: ownerId,
+        lead_id: lead.id,
+        listing_id: listingIds[0] ?? null,
+        client_name: lead.full_name ?? null,
+        client_phone: lead.phone_number ?? null,
+        scheduled_at: startsAt,
+        ends_at: endsAt,
+        property_address: addressLabel,
+        property_title: addresses.length > 1 ? `סיור ב־${addresses.length} נכסים` : addresses[0],
+        location: addressLabel,
+        notes: a.notes ? String(a.notes).slice(0, 1000) : null,
+        status: "confirmed",
+        lifecycle_stage: "scheduled",
+        metadata: { lead_id: lead.id, listing_ids: listingIds, addresses, source: "rita" },
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+    const when = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" }).format(new Date(startsAt));
+    try {
+      const line = `תיאום סיור: ${addressLabel}, ${when}`;
+      const notes = String(lead.notes ?? "");
+      if (!notes.includes(line)) {
+        await supabase.from("leads").update({ notes: notes ? `${notes}\n${line}` : line, last_interaction_at: new Date().toISOString() })
+          .eq("id", lead.id).eq("workspace_owner_id", ownerId);
+      }
+    } catch (e) {
+      console.error("[crmActions] tour summary note failed:", (e as Error).message);
+    }
+    return { id: data.id as string, lead_id: lead.id as string, client_name: (lead.full_name ?? "") as string, listing_id: listingIds[0] ?? null, addresses: addressLabel, when };
+  };
+
   for (const a of Array.isArray(actions) ? actions.slice(0, 12) : []) {
     const kind = String(a?.kind ?? "").trim();
     if (originalClientText && ['create_contact','update_contact'].includes(kind)) a.raw_details = originalClientText;
@@ -896,6 +955,11 @@ export async function executeCrmActions(
         case "create_task": {
           const id = await insertScheduledItem(a, String(a.action_type ?? "follow_up"));
           out.push({ kind, ok: true, id });
+          break;
+        }
+        case "schedule_tour": {
+          const tour = await scheduleTour(a);
+          out.push({ kind, ok: true, id: tour.id, report: tour });
           break;
         }
         case "complete_task": {

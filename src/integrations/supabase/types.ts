@@ -10668,17 +10668,24 @@ export type Database = {
           client_name: string
           client_phone: string
           created_at: string
+          ends_at: string | null
           feedback_sent: boolean
           feedback_sent_at: string | null
           google_event_id: string | null
           google_event_link: string | null
+          google_sync_status: string | null
+          google_synced_at: string | null
           id: string
+          lead_id: string | null
+          lifecycle_stage: string
           listing_id: string | null
+          location: string | null
           metadata: NonNullable<Json>
           notes: string | null
           owner_id: string
           property_address: string | null
           property_title: string | null
+          reminder_minutes: number[]
           reminder_sent: boolean
           reminder_sent_at: string | null
           scheduled_at: string
@@ -10694,17 +10701,24 @@ export type Database = {
           client_name: string
           client_phone: string
           created_at?: string
+          ends_at?: string | null
           feedback_sent?: boolean
           feedback_sent_at?: string | null
           google_event_id?: string | null
           google_event_link?: string | null
+          google_sync_status?: string | null
+          google_synced_at?: string | null
           id?: string
+          lead_id?: string | null
+          lifecycle_stage?: string
           listing_id?: string | null
+          location?: string | null
           metadata?: NonNullable<Json>
           notes?: string | null
           owner_id: string
           property_address?: string | null
           property_title?: string | null
+          reminder_minutes?: number[]
           reminder_sent?: boolean
           reminder_sent_at?: string | null
           scheduled_at: string
@@ -10719,17 +10733,24 @@ export type Database = {
           client_name?: string
           client_phone?: string
           created_at?: string
+          ends_at?: string | null
           feedback_sent?: boolean
           feedback_sent_at?: string | null
           google_event_id?: string | null
           google_event_link?: string | null
+          google_sync_status?: string | null
+          google_synced_at?: string | null
           id?: string
+          lead_id?: string | null
+          lifecycle_stage?: string
           listing_id?: string | null
+          location?: string | null
           metadata?: NonNullable<Json>
           notes?: string | null
           owner_id?: string
           property_address?: string | null
           property_title?: string | null
+          reminder_minutes?: number[]
           reminder_sent?: boolean
           reminder_sent_at?: string | null
           scheduled_at?: string
@@ -16422,6 +16443,7 @@ export type Database = {
             Args: { _phone: string; _phone_number_id: string }
             Returns: boolean
           }
+      tour_stage_label: { Args: { _s: string }; Returns: string }
       track_affiliate_click: { Args: { _code: string }; Returns: undefined }
       track_listing_referral_view: {
         Args: { _code?: string; _id_or_slug: string }

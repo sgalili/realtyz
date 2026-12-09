@@ -165,6 +165,16 @@ export const CRM_TOOL_DEFS: ToolDef[] = [
     lead_id: str("איש קשר משויך"),
     listing_id: str("נכס משויך"),
   }, ["title"]),
+  fn("schedule_tour", "תיאום סיור בנכס או בכמה נכסים ללקוח. חובה להשתמש בכלי זה בכל בקשה לתאם סיור.", {
+    lead_id: str("מזהה הלקוח"),
+    full_name: str("שם הלקוח אם אין מזהה"),
+    phone: str("טלפון הלקוח אם אין מזהה"),
+    addresses: str("כתובות הנכסים, מופרדות בנקודה פסיק"),
+    city: str("עיר"),
+    starts_at: str("זמן ISO 8601 מוחלט של תחילת הסיור"),
+    duration_minutes: str("משך בדקות"),
+    notes: str("הערות"),
+  }, ["addresses", "starts_at"]),
   fn("complete_task", "סימון משימה כהושלמה.", { task_id: str("מזהה המשימה") }, ["task_id"]),
   fn("delete_task", "מחיקת משימה.", { task_id: str("מזהה המשימה") }, ["task_id"]),
 ];

@@ -134,7 +134,7 @@ export function looksLikeRawPayload(text: string): boolean {
   return /"(kind|actions)"\s*:/.test(s);
 }
 
-export type ExecResult = { kind: string; ok: boolean; error?: string };
+export type ExecResult = { kind: string; ok: boolean; error?: string; id?: string; report?: unknown };
 
 const KIND_LABELS: Record<string, [string, string]> = {
   create_contact: ["נוסף איש קשר", "נוספו אנשי קשר"],
@@ -148,6 +148,7 @@ const KIND_LABELS: Record<string, [string, string]> = {
   log_call: ["תועדה שיחה", "תועדו שיחות"],
   create_reminder: ["נקבעה תזכורת", "נקבעו תזכורות"],
   create_task: ["נפתחה משימה", "נפתחו משימות"],
+  schedule_tour: ["תואם סיור", "תואמו סיורים"],
   complete_task: ["הושלמה משימה", "הושלמו משימות"],
   delete_task: ["נמחקה משימה", "נמחקו משימות"],
   import_json: ["בוצע ייבוא", "בוצעו ייבואים"],
@@ -168,3 +169,24 @@ export function summarizeCrmResults(results: ExecResult[]): string {
 }
 
 export { HEB_FALLBACK as ACTIONS_DONE_FALLBACK_HE };
+
+/**
+ * Proactive next steps after Rita booked a tour: ask before sending anything
+ * (nothing is sent automatically) and offer a pre-filled signature link.
+ */
+export function tourFollowUpPrompt(results: ExecResult[]): string {
+  const tours = results.filter((r) => r.ok && r.kind === "schedule_tour" && r.report && typeof r.report === "object");
+  if (!tours.length) return "";
+  return tours.map((r) => {
+    const t = r.report as { id: string; lead_id: string; client_name?: string; listing_id?: string | null; addresses?: string; when?: string };
+    const name = t.client_name || "הלקוח";
+    const qs = new URLSearchParams({ lead: t.lead_id, tour: t.id, template: "tour_agreement" });
+    if (t.listing_id) qs.set("listing", t.listing_id);
+    return [
+      `הסיור עם ${name} נשמר: ${t.addresses ?? ""}, ${t.when ?? ""}. הוא מופיע במטלות תחת סיורים, ביומן ובציר הזמן של הלקוח.`,
+      `לשלוח ל${name} הודעת אישור סיור עם הכתובות, התאריך והשעה?`,
+      `לשלוח ל${name} הסכם סיור לחתימה דיגיטלית?`,
+      `[הכנת הסכם סיור לחתימה](/signatures?${qs.toString()})`,
+    ].join("\n");
+  }).join("\n\n");
+}

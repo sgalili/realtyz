@@ -1959,3 +1959,5 @@ Recent AI routing:
 - [x] בחירה מרובה ברשימות בתוך העמוד וסגירת הרשאות עם X
 - [x] הגדרות שמורות נפרדות לפרסום חוזר לקבוצות ולסטורי ובדיקת התאמת היעד
 - [x] בדיקות תצוגה וסדר השלבים במחשב ובטלפון ללא שליחה עם רשימות שמורות לבדיקה; 51 בדיקות עברו
+
+- [x] Rita tour workflow: structured tour, timeline, reminders, lifecycle stages, signature prefill, Google sync fields

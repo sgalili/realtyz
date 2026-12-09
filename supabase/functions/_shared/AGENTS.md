@@ -9,3 +9,4 @@
 - Registry start reads only paginated waiting eligibility and exact registry facts through one six-slot abortable pool after Super Admin authorization; it never fetches enriched contact lists. Why: verification must not depend on inventory/contact loading or provider availability.
 
 - Facebook GoLogin sync uses the server-linked profile: explicit sync/scans refresh before stale DB flags; passive status never stops the window. Why: avoid false expiry without interrupting users.
+- Tours: Rita's schedule_tour writes property_tours (lead_id, ends_at, location, lifecycle_stage); DB triggers log the client timeline, create before/after reminders (calendar_sync=false) and advance stages from tour_agreement documents; only the tour row syncs to Google. Rita asks before any send and links to /signatures?lead&tour prefill. Why: one structured tour record, no duplicate calendar events or unapproved sends.

@@ -67,6 +67,33 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
   const removeDocuments = useServerFn(deleteSentClosingDocuments);
   useEffect(() => { const open = () => setComposerOpen(true); window.addEventListener('signatures:new', open); return () => window.removeEventListener('signatures:new', open); }, []);
   const [openStep, setOpenStep] = useState<number | null>(null);
+  const [tourPrefill, setTourPrefill] = useState<{ listingId: string | null; tourDate?: string; terms?: string } | null>(null);
+  // Rita's "הכנת הסכם סיור לחתימה" link opens here with the client and tour
+  // pre-filled; the broker still reviews and sends explicitly.
+  useEffect(() => {
+    if (!owner) return;
+    const params = new URLSearchParams(window.location.search);
+    const leadId = params.get('lead');
+    if (!leadId) return;
+    const tourId = params.get('tour');
+    let cancelled = false;
+    void (async () => {
+      const { data: found } = await supabase.from('leads').select('id,full_name,phone_number').eq('id', leadId).eq('workspace_owner_id', owner).maybeSingle();
+      if (cancelled || !found) return;
+      let prefill: { listingId: string | null; tourDate?: string; terms?: string } = { listingId: params.get('listing') };
+      if (tourId) {
+        const { data: tour } = await supabase.from('property_tours').select('scheduled_at,property_address,listing_id').eq('id', tourId).eq('owner_id', owner).maybeSingle();
+        if (tour?.scheduled_at) {
+          const parts = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(tour.scheduled_at));
+          prefill = { listingId: tour.listing_id ?? prefill.listingId, tourDate: parts.replace(' ', 'T'), terms: tour.property_address ? `נכסים בסיור: ${tour.property_address}` : undefined };
+        }
+      }
+      if (cancelled) return;
+      setLead(found as Lead); setTourPrefill(prefill); setTemplateOpen(true);
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    })();
+    return () => { cancelled = true; };
+  }, [owner]);
   const [guideHidden, setGuideHidden] = useState(() => { try { return localStorage.getItem('toraff-signatures-guide-hidden') === '1'; } catch { return false; } });
   const [addingLead, setAddingLead] = useState(false);
   const [newName, setNewName] = useState('');
@@ -285,7 +312,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       </div>
 
       <AlertDialog open={!!deleteDoc} onOpenChange={open => { if (!open && !deleting) setDeleteDoc(null); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>מחיקת המסמך לצמיתות</AlertDialogTitle><AlertDialogDescription>„{deleteDoc?.title}” יימחק לצמיתות יחד עם קובץ המקור והקובץ החתום, אם קיימים. גם אם המסמך נחתם או אושר, לא ניתן יהיה לשחזר אותו.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={deleting}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleting} onClick={event => { event.preventDefault(); void confirmDelete(); }}>{deleting ? 'מוחק…' : 'מחיקה לצמיתות'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-      <ClosingRoomDialog lead={lead} open={templateOpen} onOpenChange={o => { setTemplateOpen(o); if (!o) void refresh(); }} defaultTemplate="tour_agreement" />
+      <ClosingRoomDialog lead={lead} open={templateOpen} onOpenChange={o => { setTemplateOpen(o); if (!o) { setTourPrefill(null); void refresh(); } }} defaultTemplate="tour_agreement" defaultListingId={tourPrefill?.listingId ?? null} defaultTourDate={tourPrefill?.tourDate} defaultTerms={tourPrefill?.terms} />
       {review && <ReviewDialog doc={review} onClose={() => setReview(null)} onOpen={openFile} onApproved={() => { setReview(null); void refresh(); }} />}
     </section>
   );

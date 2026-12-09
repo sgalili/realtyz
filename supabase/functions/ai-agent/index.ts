@@ -6,7 +6,7 @@ import { fetchWorkspaceCrmCounts, renderCrmCountsAnswer } from "../_shared/crmCo
 import { cleanSqm } from "../_shared/measures.ts";
 import { CRM_ACTIONS_CONTRACT, executeCrmActions } from "../_shared/crmActions.ts";
 import { isClientCardWriteTurn } from '../_shared/clientWriteIntent.ts';
-import { extractActionEnvelopes, stripRawJson, summarizeCrmResults } from "../_shared/agentOutput.ts";
+import { extractActionEnvelopes, stripRawJson, summarizeCrmResults, tourFollowUpPrompt } from "../_shared/agentOutput.ts";
 import { CRM_TOOL_DEFS, PUBLIC_PROPERTY_TOOL_DEFS, NATIVE_TOOLS_CONTRACT, hasNativeToolCall, nativeToolArguments, toolCallsToActions } from "../_shared/crmTools.ts";
 
 
@@ -2339,6 +2339,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       let content = stripRawJson(stripBrokerLicense(rawContent)).trim();
       const report = summarizeCrmResults(results);
       if (report) content = content ? `${content}\n\n${report}` : report;
+      { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
       if (failed.length) {
         const reasons = failed.map((f) => f.error ?? "").join(", ");
         content = (content ? content + "\n\n" : "")
@@ -2421,6 +2422,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         let content = stripRawJson(stripBrokerLicense(extracted.content || "")).trim();
         const report = summarizeCrmResults(results);
         if (report) content = content ? `${content}\n\n${report}` : report;
+      { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
         if (failed.length) {
           const reasons = failed.map((f) => f.error).join(", ");
           content = (content ? content + "\n\n" : "")
@@ -2459,6 +2461,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       let content = stripRawJson(stripBrokerLicense(String(parsed.content || ""))).trim();
       const report = summarizeCrmResults(results);
       if (report) content = content ? `${content}\n\n${report}` : report;
+      { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
       if (failed.length) {
         const reasons = failed.map((f) => f.error).join(", ");
         content = (content ? content + "\n\n" : "")

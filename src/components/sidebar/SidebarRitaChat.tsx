@@ -10,7 +10,8 @@ import { RitaUserAvatar } from '@/components/rita/RitaUserAvatar';
 import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { cn } from '@/lib/utils';
 import { ritaChatKeyAction } from '@/lib/ritaChatKeys';
-import { RITA_CHAT_GREETING, resizeRitaTextarea } from '@/lib/ritaChatPresentation';
+import { RITA_CHAT_GREETING, extractRitaActionLinks, resizeRitaTextarea } from '@/lib/ritaChatPresentation';
+import { useNavigate } from '@/lib/router-compat';
 
 type MiniMsg = { role: string; content: string };
 
@@ -22,6 +23,7 @@ export function SidebarRitaChat() {
 function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRitaWorkspaceIdentity> }) {
   const { scope, firstName, ready } = identity;
   const cache = useQueryClient();
+  const navigate = useNavigate();
   const [messages, setMessages] = useState<MiniMsg[]>([]);
   const [loading, setLoading] = useState(false);
   const [text, setText] = useState('');
@@ -184,7 +186,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
             const mine = message.role === 'user';
             return <div key={index} className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
               {mine ? <RitaUserAvatar className="mt-0.5 h-7 w-7 shrink-0 border border-border" /> : <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />}
-              <p className={cn('whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-xs', mine ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground')}>{message.content}</p>
+              {(() => { const parsed = mine ? { text: message.content, links: [] } : extractRitaActionLinks(message.content); return <div className="min-w-0"><p className={cn('whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-xs', mine ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground')}>{parsed.text}</p>{parsed.links.map(link => <Button key={link.href} type="button" size="sm" variant="outline" className="mt-1.5 h-8 text-xs" data-primary-action="false" onClick={() => navigate(link.href)}>{link.label}</Button>)}</div>; })()}
             </div>;
           })}
           {loading && <div className="flex items-center gap-2"><RitaAvatar className="h-7 w-7" /><p className="animate-pulse text-muted-foreground">ריטה חושבת…</p></div>}

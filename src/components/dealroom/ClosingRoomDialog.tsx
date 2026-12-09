@@ -72,6 +72,8 @@ export function ClosingRoomDialog({
   onOpenChange,
   defaultTemplate = 'offer_letter',
   defaultListingId,
+  defaultTourDate,
+  defaultTerms,
 }: {
   lead: Lead | null;
   open: boolean;
@@ -79,6 +81,10 @@ export function ClosingRoomDialog({
   /** Pre-selects a template — e.g. 'tour_agreement' for the pre-tour signature flow. */
   defaultTemplate?: TemplateKey;
   defaultListingId?: string | null;
+  /** datetime-local value (YYYY-MM-DDTHH:mm) pre-filled from a booked tour. */
+  defaultTourDate?: string;
+  /** Extra terms pre-filled from a booked tour, such as the visited addresses. */
+  defaultTerms?: string;
 }) {
   const demo = usePublicWorkspace();
   const queryClient = useQueryClient();
@@ -106,6 +112,8 @@ export function ClosingRoomDialog({
     if (open) {
       setTemplate(defaultTemplate);
       setListingId(defaultListingId ?? '');
+      if (defaultTourDate) setTourDate(defaultTourDate);
+      if (defaultTerms) setTerms(defaultTerms);
       setIdentityNumber(String((lead as any)?.identity_number ?? ''));
     } else {
       setTemplate(defaultTemplate);

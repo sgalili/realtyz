@@ -65,7 +65,11 @@ type Tour = {
   whatsapp_sent_at: string | null;
   listing_id: string | null;
   metadata: Record<string, unknown> | null;
+  lifecycle_stage?: string | null;
+  google_event_id?: string | null;
 };
+
+const STAGE_HE: Record<string, string> = { scheduled: 'תואם', invite_sent: 'נשלחה הזמנה', agreement_sent: 'נשלח הסכם', agreement_signed: 'נחתם הסכם', completed: 'בוצע סיור', follow_up: 'נדרש פולואפ' };
 
 const STATUS_HE: Record<string, string> = {
   pending: 'ממתין לאישור הלקוח',
@@ -160,7 +164,7 @@ export function ScheduledToursCard({
       const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
       return fetchAllPages<Tour>((from, to) => (supabase as any)
         .from('property_tours')
-        .select('id, client_name, client_phone, client_email, scheduled_at, property_title, property_address, status, notes, whatsapp_sent_at, listing_id, metadata')
+        .select('id, client_name, client_phone, client_email, scheduled_at, property_title, property_address, status, notes, whatsapp_sent_at, listing_id, metadata, lifecycle_stage, google_event_id')
         .eq('owner_id', ownerId!)
         .gte('scheduled_at', since)
         .neq('status', 'cancelled')
@@ -238,6 +242,20 @@ export function ScheduledToursCard({
       qc.invalidateQueries({ queryKey: ['scheduled-tours'] });
       qc.invalidateQueries({ queryKey: ['scheduled-tours-count'] });
     },
+  });
+
+  /** Lifecycle stage; the database trigger writes the client timeline entry. */
+  const setStage = useMutation({
+    mutationFn: async ({ id, stage }: { id: string; stage: string }) => {
+      const { error } = await supabase.from('property_tours').update({ lifecycle_stage: stage } as never).eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['scheduled-tours'] });
+      qc.invalidateQueries({ queryKey: ['smart-timeline'] });
+      toast.success('שלב הסיור עודכן ונרשם בציר הזמן');
+    },
+    onError: () => toast.error('עדכון שלב הסיור נכשל'),
   });
 
   /** Marks the tour as confirmed ONLY as an explicit client acceptance. */
@@ -376,6 +394,15 @@ export function ScheduledToursCard({
                 {STATUS_HE[displayStatus(t)] ?? t.status}
               </Badge>
             </button>
+            <select
+              aria-label="שלב הסיור"
+              value={t.lifecycle_stage ?? 'scheduled'}
+              onChange={(e) => setStage.mutate({ id: t.id, stage: e.target.value })}
+              className="h-7 rounded-md border border-input bg-background px-1.5 text-xs"
+            >
+              {Object.entries(STAGE_HE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            {t.google_event_id ? <span className="text-[11px] text-muted-foreground">ביומן Google</span> : null}
             <div className="flex items-center gap-1">
               <Button
                 size="icon"
