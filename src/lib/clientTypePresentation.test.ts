@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientTypePresentation } from './clientTypePresentation';
+import { ALL_CLIENTS_PRESENTATION, CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientTypeCount, clientTypePresentation } from './clientTypePresentation';
 
 describe('isolated client-type presentation', () => {
   it.each([
@@ -14,6 +14,12 @@ describe('isolated client-type presentation', () => {
 
   it('keeps the quick type switcher in the requested order', () => {
     expect(CLIENT_TYPE_NAVIGATION.map(item => item.label)).toEqual(['מוכרים', 'קונים', 'משכירים', 'שוכרים']);
+  });
+
+  it('uses actual client counts in the all-clients type switcher', () => {
+    const counts = { sellerClients: 7, buyers: 11, landlordClients: 4, renters: 9 };
+    expect(CLIENT_TYPE_NAVIGATION.map(item => clientTypeCount(item.kind, counts))).toEqual([7, 11, 4, 9]);
+    expect(ALL_CLIENTS_PRESENTATION.plural).toBe('לקוחות');
   });
 
   it('keeps generic terminology only outside the four locked pages', () => {

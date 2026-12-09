@@ -31,6 +31,27 @@ const PRESENTATION = {
   },
 } as const;
 
+export const ALL_CLIENTS_PRESENTATION = {
+  singular: 'לקוח', plural: 'לקוחות', addLabel: 'הוספת לקוח', importLabel: 'ייבוא לקוחות',
+  dialogTitle: 'לקוח חדש', searchPlaceholder: 'חיפוש לקוחות', loadingLabel: 'טוען לקוחות...',
+  emptyLabel: 'לא קיבלת לקוחות עדיין', noResultsLabel: 'לא נמצאו לקוחות', detailsTitle: 'פרטי הלקוח', moneyLabel: 'תקציב',
+} as const;
+
+export type ClientTypeCounts = {
+  sellerClients?: number;
+  buyers?: number;
+  landlordClients?: number;
+  renters?: number;
+};
+
+export function clientTypeCount(kind: ClientPageKind, counts?: ClientTypeCounts): number | undefined {
+  if (!counts) return undefined;
+  if (kind === 'seller') return counts.sellerClients;
+  if (kind === 'buyer') return counts.buyers;
+  if (kind === 'landlord') return counts.landlordClients;
+  return counts.renters;
+}
+
 const GENERIC = {
   singular: 'ליד', plural: 'לידים', addLabel: 'הוספת ליד', importLabel: 'ייבוא לידים',
   dialogTitle: 'ליד חדש', searchPlaceholder: 'חיפוש לידים ואנשי קשר', loadingLabel: 'טוען לידים...',

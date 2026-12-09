@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { timelineDate, timelineEvents, timelineMessageTarget, timelineInboxUrl, recentTimelineEvents, shouldRotateTimeline, timelineHebrew, uniqueTimelineText, timelineTextOutsideLabel, type TimelineEvent } from './smartTimeline';
+import { timelineDate, timelineEvents, timelineMessageTarget, timelineInboxUrl, recentTimelineEvents, shouldRotateTimeline, timelineHebrew, timelineStatusInLabel, uniqueTimelineText, timelineTextOutsideLabel, type TimelineEvent } from './smartTimeline';
 const event = (id: string, patch: Partial<TimelineEvent> = {}): TimelineEvent => ({ id, kind: 'message', label: id, detail: '', at: '2025-01-01T10:00:00Z', channel: 'whatsapp', ...patch });
 describe('smart timeline', () => {
   it('puts open imported and scheduled statuses before reverse chronological history without mutating input', () => {
@@ -26,6 +26,8 @@ describe('smart timeline', () => {
     expect(timelineHebrew('inbound_call')).toBe('שיחה נכנסת');
     expect(timelineHebrew('task')).toBe('משימה');
     expect(timelineHebrew('pending')).toBe('ממתין');
+    expect(timelineStatusInLabel('משימה · ממתין', 'pending')).toBe(true);
+    expect(timelineStatusInLabel('משימה', 'pending')).toBe(false);
     expect(timelineHebrew('sms')).toBe('מסרון');
     expect(uniqueTimelineText('משימה · מעקב','משימה','מעקב','לחזור מחר')).toBe('משימה · מעקב · לחזור מחר');
     expect(timelineTextOutsideLabel('לברר עם הלקוח','לברר עם הלקוח · לחזור מחר')).toBe('לחזור מחר');

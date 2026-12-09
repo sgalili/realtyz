@@ -84,6 +84,7 @@ import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WhatIsToraffRouteImport } from './routes/what-is-toraff'
 import { Route as AgencyUserIdRouteImport } from './routes/agency/$userId'
 import { Route as BrokerUserIdRouteImport } from './routes/broker/$userId'
+import { Route as ClientsAllRouteImport } from './routes/clients/all'
 import { Route as ClientsBuyersRouteImport } from './routes/clients/buyers'
 import { Route as ClientsLandlordsRouteImport } from './routes/clients/landlords'
 import { Route as ClientsRentersRouteImport } from './routes/clients/renters'
@@ -522,6 +523,11 @@ const BrokerUserIdRoute = BrokerUserIdRouteImport.update({
   path: '/broker/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClientsAllRoute = ClientsAllRouteImport.update({
+  id: '/clients/all',
+  path: '/clients/all',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClientsBuyersRoute = ClientsBuyersRouteImport.update({
   id: '/clients/buyers',
   path: '/clients/buyers',
@@ -924,6 +930,7 @@ export interface FileRoutesByFullPath {
   '/what-is-toraff': typeof WhatIsToraffRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/clients/all': typeof ClientsAllRoute
   '/clients/buyers': typeof ClientsBuyersRoute
   '/clients/landlords': typeof ClientsLandlordsRoute
   '/clients/renters': typeof ClientsRentersRoute
@@ -1063,6 +1070,7 @@ export interface FileRoutesByTo {
   '/what-is-toraff': typeof WhatIsToraffRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/clients/all': typeof ClientsAllRoute
   '/clients/buyers': typeof ClientsBuyersRoute
   '/clients/landlords': typeof ClientsLandlordsRoute
   '/clients/renters': typeof ClientsRentersRoute
@@ -1203,6 +1211,7 @@ export interface FileRoutesById {
   '/what-is-toraff': typeof WhatIsToraffRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/clients/all': typeof ClientsAllRoute
   '/clients/buyers': typeof ClientsBuyersRoute
   '/clients/landlords': typeof ClientsLandlordsRoute
   '/clients/renters': typeof ClientsRentersRoute
@@ -1344,6 +1353,7 @@ export interface FileRouteTypes {
     | '/what-is-toraff'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/clients/all'
     | '/clients/buyers'
     | '/clients/landlords'
     | '/clients/renters'
@@ -1483,6 +1493,7 @@ export interface FileRouteTypes {
     | '/what-is-toraff'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/clients/all'
     | '/clients/buyers'
     | '/clients/landlords'
     | '/clients/renters'
@@ -1622,6 +1633,7 @@ export interface FileRouteTypes {
     | '/what-is-toraff'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/clients/all'
     | '/clients/buyers'
     | '/clients/landlords'
     | '/clients/renters'
@@ -1762,6 +1774,7 @@ export interface RootRouteChildren {
   WhatIsToraffRoute: typeof WhatIsToraffRoute
   AgencyUserIdRoute: typeof AgencyUserIdRoute
   BrokerUserIdRoute: typeof BrokerUserIdRoute
+  ClientsAllRoute: typeof ClientsAllRoute
   ClientsBuyersRoute: typeof ClientsBuyersRoute
   ClientsLandlordsRoute: typeof ClientsLandlordsRoute
   ClientsRentersRoute: typeof ClientsRentersRoute
@@ -2353,6 +2366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrokerUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clients/all': {
+      id: '/clients/all'
+      path: '/clients/all'
+      fullPath: '/clients/all'
+      preLoaderRoute: typeof ClientsAllRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clients/buyers': {
       id: '/clients/buyers'
       path: '/clients/buyers'
@@ -2866,6 +2886,7 @@ const rootRouteChildren: RootRouteChildren = {
   WhatIsToraffRoute: WhatIsToraffRoute,
   AgencyUserIdRoute: AgencyUserIdRoute,
   BrokerUserIdRoute: BrokerUserIdRoute,
+  ClientsAllRoute: ClientsAllRoute,
   ClientsBuyersRoute: ClientsBuyersRoute,
   ClientsLandlordsRoute: ClientsLandlordsRoute,
   ClientsRentersRoute: ClientsRentersRoute,

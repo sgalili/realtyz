@@ -31,6 +31,10 @@ export function timelineChannelHebrew(value: unknown): string {
 export function timelineStatusHebrew(value: unknown): string {
   return timelineHebrew(value, 'סטטוס לא צוין');
 }
+export function timelineStatusInLabel(label: unknown, status: unknown): boolean {
+  const translated = timelineStatusHebrew(status);
+  return uniqueTimelineText(label).split(' · ').includes(translated);
+}
 export function uniqueTimelineText(...values: unknown[]): string {
   const seen = new Set<string>();
   return values.flatMap(value => String(value ?? '').split(' · ')).map(part => part.trim()).filter(part => {

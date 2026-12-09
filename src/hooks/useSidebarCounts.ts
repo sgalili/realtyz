@@ -20,16 +20,16 @@ export function useSidebarCounts() {
     refetchOnWindowFocus: true,
     refetchInterval: 20_000,
     queryFn: async () => {
-      const empty = { sellers: 0, buyers: 0, landlords: 0, renters: 0, leads: 0, listings: 0, chats: 0, deals: 0, campaigns: 0, tasks: 0, sharedListings: 0, invitations: 0, projects: 0, signatures: 0 };
+      const empty = { sellers: 0, buyers: 0, landlords: 0, renters: 0, clients: 0, sellerClients: 0, landlordClients: 0, leads: 0, listings: 0, chats: 0, deals: 0, campaigns: 0, tasks: 0, sharedListings: 0, invitations: 0, projects: 0, signatures: 0 };
       const { data, error } = await (supabase as any).rpc('get_sidebar_counts', { _ws: workspaceOwnerId });
       if (error || !data) throw error ?? new Error('inventory_counts_unavailable');
 
-      const countRealLeads = async (kind: 'buyer' | 'renter') => {
+      const countRealLeads = async (kind?: 'buyer' | 'seller' | 'landlord' | 'renter') => {
         const query = applyRealLeadFilters((supabase.from('leads') as any)
           .select('id', { count: 'exact', head: true })
-          .eq('workspace_owner_id', workspaceOwnerId)
-          .eq('lead_category', kind));
-        const { count, error: countError } = await query;
+          .eq('workspace_owner_id', workspaceOwnerId));
+        const scopedQuery = kind ? query.eq('lead_category', kind) : query;
+        const { count, error: countError } = await scopedQuery;
         if (countError) throw countError;
         return count ?? 0;
       };
@@ -43,11 +43,14 @@ export function useSidebarCounts() {
         return count ?? 0;
       };
 
-      const [buyers, renters, sellers, landlords, signaturesResult, campaignRows, chats] = await Promise.all([
+      const [buyers, renters, sellers, landlords, clients, sellerClients, landlordClients, signaturesResult, campaignRows, chats] = await Promise.all([
         countRealLeads('buyer'),
         countRealLeads('renter'),
         countListings('sale'),
         countListings('rent'),
+        countRealLeads(),
+        countRealLeads('seller'),
+        countRealLeads('landlord'),
         (supabase.from('closing_documents') as any).select('id', { count: 'exact', head: true }).eq('workspace_owner_id', workspaceOwnerId),
         fetchAllPages<CampaignCountRow>((from, to) => (supabase.from('campaign_logs') as any)
           .select('id,campaign_name,channel,created_at,status,series_id,group_ids')
@@ -65,6 +68,9 @@ export function useSidebarCounts() {
         buyers,
         landlords,
         renters,
+        clients,
+        sellerClients,
+        landlordClients,
         chats,
         campaigns: countPersistedCampaignCards(campaignRows),
         signatures: signaturesResult.count ?? 0,

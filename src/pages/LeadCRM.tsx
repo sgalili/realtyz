@@ -40,6 +40,7 @@ import { useRealtimeSubscription } from '@/hooks/useRealtimeSubscription';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { HorizontalTableScroll } from '@/components/ui/horizontal-table-scroll';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -107,7 +108,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useAffiliateLicense } from '@/hooks/useAffiliateLicense';
 import { activeLeadSide, leadCategoryOrFilter, leadKindsForSide, parseLeadSide, resolveLeadKind, visibleLeadKinds, type LeadKind, type LeadSide } from '@/lib/leadCategoryFilters';
 import { leadCategoryRoute } from '@/lib/leadCategoryRoutes';
-import { clientTypePresentation, isClientPageKind, type ClientPageKind } from '@/lib/clientTypePresentation';
+import { ALL_CLIENTS_PRESENTATION, clientTypePresentation, isClientPageKind, type ClientPageKind } from '@/lib/clientTypePresentation';
 import { applyRealLeadFilters, isBlankPlaceholderLead } from '@/lib/realLeads';
 
 /**
@@ -542,7 +543,7 @@ function EditableInlineText({
 }
 
 
-const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, lockedKind }: { activityOnly?: boolean; embeddedLeadId?: string; onEmbeddedClose?: () => void; lockedKind?: LeadKind } = {}) => {
+const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, lockedKind, allClients = false }: { activityOnly?: boolean; embeddedLeadId?: string; onEmbeddedClose?: () => void; lockedKind?: LeadKind; allClients?: boolean } = {}) => {
   const { connected: homelyConnected } = useHomelyConnection();
   const { user } = useAuth();
   const { recruitmentMode, listingsEnabled } = useWorkspaceFeatures();
@@ -594,7 +595,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const [leadKindsState, setLeadKinds] = useState<LeadKind[]>(lockedKind ? [lockedKind] : []);
   // Dedicated client-type pages (sellers/buyers/landlords/renters) pin one category.
   const leadKinds = lockedKind ? [lockedKind] : leadKindsState;
-  const typeCopy = clientTypePresentation(lockedKind);
+  const typeCopy = allClients && !lockedKind ? ALL_CLIENTS_PRESENTATION : clientTypePresentation(lockedKind);
   const leadKindFilter = leadKinds.length ? [...leadKinds].sort().join(',') : 'all';
   const brokersOnlyMode = useBrokersOnly();
   const roleInfo = useUserRole();
@@ -660,7 +661,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     openLeadCard(id); setTimelineOpenKey(k => k + 1);
     [120, 400, 900].forEach(d => window.setTimeout(() => document.getElementById('lead-full-timeline')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), d));
   };
-  const cardFromList = !!lockedKind && !embeddedLeadId && !routeLeadId && !!selectedVoterId;
+  const cardFromList = (!!lockedKind || allClients) && !embeddedLeadId && !routeLeadId && !!selectedVoterId;
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('client-card:state', { detail: cardFromList }));
     if (!cardFromList) return;
@@ -2031,9 +2032,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           </div>}
         </CardHeader>}
         <CardContent className="p-0">
-          <div
+          <HorizontalTableScroll
             ref={tableContainerRef}
-            className="scrollbar-none h-[calc(100dvh-11rem)] min-h-[240px] overflow-auto overscroll-contain touch-pan-x touch-pan-y [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
+            className="scrollbar-none h-[calc(100dvh-11rem)] min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && hasNextPage && !isFetchingNextPage) {
@@ -2041,7 +2042,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               }
             }}
           >
-            <Table scrollMode="page" className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
+            <Table scrollMode="table" className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
               <TableHeader>
                 <TableRow className="hover:bg-transparent bg-muted/30">
                   <TableHead data-locked-column className="w-20 min-w-20 text-center">
@@ -2239,7 +2240,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   )}
               </TableBody>
             </Table>
-          </div>
+          </HorizontalTableScroll>
           {hasNextPage && (
             <div className="px-4 py-2 border-t flex justify-center">
               <Button variant="ghost" size="sm" className="text-xs h-6" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
@@ -3045,8 +3046,9 @@ export function InboxLeadDetails({ leadId, onClose }: { leadId: string; onClose:
   return <LeadCRM key={leadId} embeddedLeadId={leadId} onEmbeddedClose={onClose} />;
 }
 
-export default function LeadCRMPage({ activityOnly = false, lockedKind }: { activityOnly?: boolean; lockedKind?: LeadKind } = {}) {
+export default function LeadCRMPage({ activityOnly = false, lockedKind, allClients = false }: { activityOnly?: boolean; lockedKind?: LeadKind; allClients?: boolean } = {}) {
   // Client-type pages render only their own category, without the mixed direction tabs.
   if (lockedKind) return <LeadCRM lockedKind={lockedKind} />;
+  if (allClients) return <LeadCRM allClients />;
   return activityOnly ? <LeadCRM activityOnly /> : <><LeadScreeningSettings /><LeadDirectionTabs><LeadCRM /></LeadDirectionTabs></>;
 }

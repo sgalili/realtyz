@@ -4,7 +4,7 @@ import { BrandIcon } from '@/components/BrandIcon';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK, importedTaskTitle, importedTaskStatus, importedTaskDueAt, importedTaskAction, importedActivityNextAction } from '@/lib/crmImport';
-import { timelineDate as asDate, timelineEvents, recentTimelineEvents, timelineMessageTarget, timelineInboxUrl, isOpenTimelineTask, shouldRotateTimeline, TIMELINE_ROTATION_MS, timelineChannelHebrew, timelineStatusHebrew, timelineHebrew, uniqueTimelineText, timelineTextOutsideLabel, timelineSourceUrl, nextTimelineSlide, TIMELINE_AUTOPLAY_MS, type TimelineEvent } from '@/lib/smartTimeline';
+import { timelineDate as asDate, timelineEvents, recentTimelineEvents, timelineMessageTarget, timelineInboxUrl, isOpenTimelineTask, shouldRotateTimeline, TIMELINE_ROTATION_MS, timelineChannelHebrew, timelineStatusHebrew, timelineHebrew, uniqueTimelineText, timelineTextOutsideLabel, timelineSourceUrl, nextTimelineSlide, TIMELINE_AUTOPLAY_MS, timelineStatusInLabel, type TimelineEvent } from '@/lib/smartTimeline';
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { normalizeTimelinePanelHeight, shouldCollapseTimelinePanel, TIMELINE_PANEL_DEFAULT_HEIGHT, timelinePanelHeightFromDrag, timelinePanelStorageKey } from '@/lib/timelinePanelSize';
@@ -294,11 +294,20 @@ export default function SmartTimelineCard({
 
   return <div className={`flex flex-col gap-4 ${className ?? ''}`} dir="rtl">
     <div className="rounded-xl border border-border bg-card p-3" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
-      <button type="button" className={`relative flex w-full items-center gap-2 text-start text-lg font-bold ${timelineOpen ? 'mb-3' : ''}`} onClick={() => setTimelineOpen(value => !value)} aria-expanded={timelineOpen}>
-        {!resizable && <Clock className="h-5 w-5" />}<span>{title}</span>
-        {resizable && timelineOpen && visible.length > 0 && <span dir="ltr" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground tabular-nums">{Math.min(slide + 1, visible.length)} / {visible.length}</span>}
-        {!resizable && <Badge variant="outline" className="text-sm ms-auto">{events.length} אירועים</Badge>}<ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${resizable ? 'ms-auto' : ''} ${timelineOpen ? 'rotate-180' : ''}`} />
-      </button>
+      <div className={`relative flex w-full items-center gap-2 text-lg font-bold ${timelineOpen ? 'mb-3' : ''}`}>
+        <button type="button" className="flex min-w-0 items-center gap-2 text-start" onClick={() => setTimelineOpen(value => !value)} aria-expanded={timelineOpen}>
+          {!resizable && <Clock className="h-5 w-5" />}<span>{title}</span>
+          {resizable && <span className="shrink-0 text-base font-medium text-muted-foreground tabular-nums">({events.length})</span>}
+          {!resizable && <Badge variant="outline" className="text-sm">{events.length} אירועים</Badge>}
+        </button>
+        <div className="ms-auto flex shrink-0 items-center gap-1">
+          {resizable && visible.length > 0 && <>
+            {timelineOpen && visible.length > 1 && <button type="button" onClick={() => setAutoplay(value => !value)} aria-label={autoplay ? 'עצירת אנימציה' : 'הפעלת אנימציה'} title={autoplay ? 'עצירת אנימציה' : 'הפעלת אנימציה'} className="inline-flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-foreground">{autoplay ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button>}
+            <span dir="ltr" className="text-sm font-medium text-muted-foreground tabular-nums">{Math.min(slide + 1, visible.length)} / {visible.length}</span>
+          </>}
+          <button type="button" onClick={() => setTimelineOpen(value => !value)} aria-expanded={timelineOpen} aria-label={timelineOpen ? 'כיווץ היסטוריית הפעילות' : 'הרחבת היסטוריית הפעילות'} title={timelineOpen ? 'כיווץ' : 'הרחבה'} className="inline-flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-foreground"><ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${timelineOpen ? 'rotate-180' : ''}`} /></button>
+        </div>
+      </div>
       {!timelineOpen && !resizable && <button type="button" className="mt-3 flex w-full items-start gap-3 rounded-lg bg-muted/40 p-4 text-start focus-visible:outline focus-visible:outline-ring" onClick={() => setTimelineOpen(true)} aria-expanded={false} aria-label="הרחבת ציר הזמן">
         {summary ? <><EventIcon event={summary} /><span className="min-w-0 flex-1"><span className="block text-xl font-bold">{summary.label}</span>{timelineTextOutsideLabel(summary.label,summary.detail) && <span className="mt-1 block line-clamp-2 text-lg text-foreground/80">{timelineTextOutsideLabel(summary.label,summary.detail)}</span>}<span className="mt-2 block text-base font-medium text-muted-foreground">{format(new Date(summary.at),'dd/MM/yyyy HH:mm')} · {recent.length > 1 ? `${rotation % recent.length + 1}/${recent.length}` : 'פעילות אחרונה'}</span></span></> : <span className="text-base text-muted-foreground">{isLoading ? 'טוען פעילות…' : 'אין אירועים מתועדים'}</span>}
       </button>}
@@ -325,7 +334,10 @@ export default function SmartTimelineCard({
                     <div role={hasSource ? 'link' : undefined} tabIndex={hasSource ? 0 : undefined} onClick={hasSource ? () => { if (!window.getSelection()?.toString()) openSource(evt); } : undefined} onKeyDown={hasSource ? event => { if (event.key === 'Enter') openSource(evt); } : undefined} className={`flex items-start overflow-hidden rounded-lg bg-muted/30 p-4 ${resizable ? 'gap-0' : 'gap-3'} ${hasSource ? 'cursor-pointer hover:bg-muted/50' : ''} ${resizable ? 'h-full min-h-0' : 'min-h-44'}`}>
                       {!resizable && <EventIcon event={evt} />}
                       <div aria-label={resizable ? 'תוכן הפעילות' : undefined} className={`min-w-0 flex-1 ${resizable ? 'h-full min-h-0 overflow-y-auto overscroll-contain pe-1' : ''}`}>
-                        <div className="mb-1 flex flex-wrap items-center gap-2"><span className="text-lg font-bold">{evt.label}</span>{evt.taskStatus && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}<span className="text-base font-medium text-muted-foreground ms-auto">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>
+                        <div className="mb-1 flex items-start gap-2">
+                          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2"><span className="text-lg font-bold">{evt.label}</span>{evt.taskStatus && !timelineStatusInLabel(evt.label, evt.taskStatus) && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}</div>
+                          <span className="shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground sm:text-base">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span>
+                        </div>
                         {detail && <p className={`whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80 ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-3' : ''}`}>{detail}</p>}
                         {guidance && guidance !== detail && (!resizable || displayedHeight > TIMELINE_PANEL_DEFAULT_HEIGHT) && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-lg font-semibold text-primary">הפעולה הבאה: {guidance}</p>}
                         {hasSource && <button type="button" className="mt-2 inline-flex items-center gap-1 text-base font-medium text-primary hover:underline" onClick={event => { event.stopPropagation();openSource(evt); }} aria-label="מעבר למקור הפעילות">{!resizable && <Link2 className="h-4 w-4" />}{evt.messageTarget ? 'פתיחה בשיחה' : 'מעבר למקור'}</button>}

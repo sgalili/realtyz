@@ -1,3 +1,11 @@
+## Unified client list and activity history December 9
+- [x] Remove duplicate activity statuses, move date/time into the title row and show total activity count while collapsed.
+- [x] Add compact animation pause/play and current counter beside timeline expansion controls.
+- [x] Replace four broker sidebar client entries with one לקוחות entry and add an all-clients page with counts and column sorting.
+- [x] Add per-type counts to the all-clients hero navigation dropdown.
+- [x] Add horizontal-scroll edge fades to client tables.
+- [x] Thirty-four focused tests passed. Signed-in mobile/desktop checks verified 33 total clients, per-type counts, one sidebar entry, column sorting, two-sided overflow fades, sticky headers, activity count while collapsed, stopped autoplay and return to the list. No client data was changed.
+
 ## Unified chats, inline tasks and source cleanup December 9
 - [ ] Translate tour scheduling status and link it directly to the tour with clear return navigation.
 - [x] Remove source/import attribution labels and alerts without changing data or workflows.

@@ -1,10 +1,7 @@
 /** The complete broker sidebar order, including fixed shell actions. */
 export const BROKER_MENU_ORDER = [
   '/',
-  '/clients/sellers',
-  '/clients/buyers',
-  '/clients/landlords',
-  '/clients/renters',
+  '/clients/all',
   '/my-ads',
   '/command-center',
   '/signatures',

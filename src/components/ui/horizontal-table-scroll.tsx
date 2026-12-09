@@ -17,6 +17,7 @@ export const HorizontalTableScroll = forwardRef<HTMLDivElement, HTMLAttributes<H
       if (!element) return;
       const updatePanels = () => {
         element.style.setProperty('--table-viewport-width', `${element.clientWidth}px`);
+        element.style.setProperty('--table-viewport-height', `${element.clientHeight}px`);
         const rtl = getComputedStyle(element).direction === 'rtl';
         const overflow = tableOverflowState({ scrollLeft: element.scrollLeft, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, rtl });
         element.dataset.tableDirection = rtl ? 'rtl' : 'ltr';
@@ -104,8 +105,10 @@ export const HorizontalTableScroll = forwardRef<HTMLDivElement, HTMLAttributes<H
     if (alreadyOwned) return <>{children}</>;
     return <TableScrollOwner.Provider value={true}>
       <div ref={node => { owner.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }} data-table-scroll tabIndex={0} className={cn('app-table-scroll relative min-h-0 min-w-0 w-full max-w-full', className)} {...props}>
-        {/* Fade and arrow only over the header row, where sideways scrolling continues. */}
-        <div aria-hidden="true" data-table-edge-hint className="table-edge-hint"><span className="table-edge-hint-fade"><ChevronLeft className="table-edge-hint-arrow h-4 w-4" /></span></div>
+        <div aria-hidden="true" data-table-edge-hint className="table-edge-hint">
+          <span data-table-edge="end" className="table-edge-hint-fade"><ChevronLeft className="table-edge-hint-arrow h-4 w-4" /></span>
+          <span data-table-edge="start" className="table-edge-hint-fade"><ChevronLeft className="table-edge-hint-arrow h-4 w-4" /></span>
+        </div>
         {children}
       </div>
     </TableScrollOwner.Provider>;

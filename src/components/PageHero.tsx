@@ -56,7 +56,7 @@ import { cn } from "@/lib/utils";
 import { newCampaignSearch, campaignHeroCanCreate } from '@/lib/campaignEntry';
 import { readReturn, type ReturnState } from "@/lib/returnNav";
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
-import { CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientTypePresentation } from '@/lib/clientTypePresentation';
+import { CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientTypeCount, clientTypePresentation } from '@/lib/clientTypePresentation';
 import { activityAudience } from '@/lib/activityAudience';
 import VoterAvatar from '@/components/VoterAvatar';
 import { useQuery } from "@tanstack/react-query";
@@ -263,6 +263,7 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/signatures(?:\/|$)/, title: "חתימות דיגיטליות" },
   { match: /^\/dashboard$/, title: "לוח בקרה" },
   { match: /^\/referral/, title: "מזמינים ומרוויחים" },
+  { match: /^\/clients\/all/, title: "כל הלקוחות" },
   { match: /^\/clients\/sellers/, title: "מוכרים" },
   { match: /^\/clients\/buyers/, title: "קונים" },
   { match: /^\/clients\/landlords/, title: "משכירים" },
@@ -401,7 +402,8 @@ export function PageHero() {
   const clientPageKind = clientPageKindFromPath(location.pathname);
   const { data: sidebarCounts } = useSidebarCounts();
   const tasksTotal = useTasksTotal();
-  const categoryCountKey = location.pathname.startsWith('/clients/sellers') ? 'sellers'
+  const categoryCountKey = location.pathname.startsWith('/clients/all') ? 'clients'
+    : location.pathname.startsWith('/clients/sellers') ? 'sellers'
     : location.pathname.startsWith('/clients/buyers') ? 'buyers'
       : location.pathname.startsWith('/clients/landlords') ? 'landlords'
         : location.pathname.startsWith('/clients/renters') ? 'renters' : null;
@@ -492,7 +494,7 @@ export function PageHero() {
             </Button>
           )}
           {location.pathname.startsWith('/clients/') && !/^\/clients\/(sellers|landlords)\/?$/.test(location.pathname) && <LeadsHeroSearchButton />}
-          {(location.pathname.startsWith("/lead-crm") || (/^\/clients\/(buyers|sellers|renters|landlords)\/?$/.test(location.pathname) && !searchParams.get("lead") && !clientCardOpen)) && <AiResponseToggle module="leads" />}
+          {(location.pathname.startsWith("/lead-crm") || (/^\/clients\/(all|buyers|sellers|renters|landlords)\/?$/.test(location.pathname) && !searchParams.get("lead") && !clientCardOpen)) && <AiResponseToggle module="leads" />}
           {isPostsPage && <AiResponseToggle module="campaigns" />}
           {location.pathname.startsWith("/inbox") && !clientChatMode && <AiResponseToggle module="chats" />}
           {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
@@ -528,7 +530,7 @@ export function PageHero() {
           </div>
         ) : !isFaqPage ? (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            {clientPageKind ? (
+            {clientPageKind || location.pathname.startsWith('/clients/all') ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
@@ -540,7 +542,8 @@ export function PageHero() {
                 <DropdownMenuContent align="center">
                   {CLIENT_TYPE_NAVIGATION.map(({ kind, label, path }) => (
                     <DropdownMenuItem key={kind} onSelect={() => navigate(path)} className={cn('text-base', kind === clientPageKind && 'font-bold')}>
-                      {label}
+                      <span>{label}</span>
+                      <span className="ms-auto tabular-nums">({clientTypeCount(kind, sidebarCounts) ?? 0})</span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
