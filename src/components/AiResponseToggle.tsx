@@ -1,5 +1,5 @@
 import { RitaModeSelector } from '@/components/RitaModeSelector';
-import { workspaceRitaMode, workspaceModePatch, type RitaMode } from '@/lib/ritaMode';
+import { clientKindModePatch, clientKindRitaMode, workspaceRitaMode, workspaceModePatch, type RitaClientKindScope, type RitaMode } from '@/lib/ritaMode';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleHelp, Loader2, Plus, Trash2 } from 'lucide-react';
@@ -130,7 +130,7 @@ export function ritaAvatarRings(mode: RitaMode, calls: boolean): string {
   return calls ? `${inner}, 0 0 0 8px ${bg}, 0 0 0 10px hsl(var(--call))` : inner;
 }
 
-export function AiResponseToggle({ module = 'chats', className, avatarClassName }: { module?: RitaAutomationModule; className?: string; avatarClassName?: string }) {
+export function AiResponseToggle({ module = 'chats', className, avatarClassName, clientKind, scopeLabel }: { module?: RitaAutomationModule; className?: string; avatarClassName?: string; clientKind?: RitaClientKindScope; scopeLabel?: string }) {
   const { settings, update, isUpdating } = usePlatformSettings();
   const [open, setOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
@@ -139,7 +139,7 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
   const active = settings.enable_ai_autopilot === true;
   const callsActive = settings.enable_voice_calls === true;
   void active;
-  const ritaMode = workspaceRitaMode(settings);
+  const ritaMode = clientKind ? clientKindRitaMode(settings, clientKind) : workspaceRitaMode(settings);
 
   useEffect(() => setSelectedModule(module), [module]);
   const changeSetting = async (patch: Partial<PlatformSettings>) => {
@@ -176,7 +176,8 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName 
           <DialogDescription>מצב ריטה ושאלות סינון</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-4 overflow-y-auto px-4 pb-4 pe-5 pt-14 sm:px-6 sm:pb-6 sm:pe-7">
-          <RitaModeSelector className="w-full [&_button]:flex-1" value={workspaceRitaMode(settings)} disabled={isUpdating} label="מצב ריטה בכל הפניות" onChange={mode => void changeSetting(workspaceModePatch(mode))} />
+          {scopeLabel && <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 text-center"><p className="text-base font-semibold">ההגדרה חלה על כל הפעילות מול רשימת {scopeLabel}</p><p className="text-sm text-muted-foreground">ריטה פועלת עבור {scopeLabel} בלבד. סוגים אחרים נשמרים לפי הגדרותיהם.</p></div>}
+          <RitaModeSelector className="w-full [&_button]:flex-1" value={ritaMode} disabled={isUpdating} label={scopeLabel ? `מצב ריטה עבור ${scopeLabel}` : 'מצב ריטה בכל הפניות'} onChange={mode => void changeSetting(clientKind && clientKind !== 'all' ? clientKindModePatch(settings, clientKind, mode) : workspaceModePatch(mode))} />
           <Collapsible open={questionsOpen} onOpenChange={setQuestionsOpen}>
             <div className="flex items-center gap-2">
               <CollapsibleTrigger asChild>

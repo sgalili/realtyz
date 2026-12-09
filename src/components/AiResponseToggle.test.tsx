@@ -51,6 +51,15 @@ describe('Rita automation settings', () => {
     expect(screen.getByRole('radiogroup', { name: 'מצב ריטה בכל הפניות' })).toBeVisible();
   });
 
+  it('shows the buyer scope and saves only buyer settings', async () => {
+    render(<AiResponseToggle module="leads" clientKind="buyer" scopeLabel="קונים" />);
+    fireEvent.click(screen.getByRole('button', { name: 'הגדרות ריטה' }));
+    expect(await screen.findByText('ההגדרה חלה על כל הפעילות מול רשימת קונים')).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: 'חצי אוטומט' }));
+    expect(mocks.update).toHaveBeenCalledWith({ extra: { rita_client_kind_modes: { buyer: 'semi' } } });
+    expect(mocks.update).not.toHaveBeenCalledWith(expect.objectContaining({ rita_mode: expect.anything() }));
+  });
+
   it('updates only the handling mode when the broker selects semi automatic', async () => {
     render(<AiResponseToggle module="leads" />);
     fireEvent.click(screen.getByRole('button', { name: 'הגדרות ריטה' }));

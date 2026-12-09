@@ -823,7 +823,7 @@ async function handleLeadInboxInbound(
   // workspace scoping, constraint) NEVER halts the AI reply path.
   // The inbox is restored by always inserting the message row with the
   // sender_phone in metadata, even when lead resolution fails.
-  const LEAD_COLS = "id, full_name, ai_autopilot, rita_mode, phone_number, assigned_to, interest_tag, deal_type, preferences, gender, workspace_owner_id";
+  const LEAD_COLS = "id, full_name, ai_autopilot, rita_mode, phone_number, assigned_to, interest_tag, deal_type, preferences, gender, workspace_owner_id, lead_category";
   let lead: any = null;
   if (opts?.leadId && !explicitProperty) {
     try {
@@ -1151,17 +1151,27 @@ async function handleLeadInboxInbound(
   // Rita mode: off / autopilot / semi. In semi Rita only drafts a reply into
   // approval_queue for the broker; it is never sent without explicit approval.
   const semiOwnerId = explicitProperty?.owner_id ?? (lead.workspace_owner_id ? String(lead.workspace_owner_id) : lead.assigned_to ? String(lead.assigned_to) : "");
+  let scopedKindMode: 'off' | 'semi' | 'autopilot' | null = null;
+  if (!agentCommand && !recruitmentMode && !staffSender && !(lead as any).rita_mode && lead.ai_autopilot !== false && semiOwnerId) {
+    const kind = String((lead as any).lead_category ?? leadPrefs.lead_kind ?? '');
+    if (['buyer','seller','landlord','renter'].includes(kind)) {
+      const { data: ps } = await admin.from('platform_settings').select('extra').eq('user_id', semiOwnerId).maybeSingle();
+      const root = (ps as any)?.extra?.rita_client_kind_modes;
+      const value = root && typeof root === 'object' && !Array.isArray(root) ? root[kind] : null;
+      if (value === 'off' || value === 'semi' || value === 'autopilot') scopedKindMode = value;
+    }
+  }
   let semiDraft = false;
   if (!agentCommand && !recruitmentMode && !staffSender && (lead as any).rita_mode !== "off" && (lead as any).rita_mode !== "autopilot" && semiOwnerId) {
-    if ((lead as any).rita_mode === "semi") semiDraft = true;
-    else if (lead.ai_autopilot !== false) {
+    if ((lead as any).rita_mode === "semi" || scopedKindMode === 'semi') semiDraft = true;
+    else if (!scopedKindMode && lead.ai_autopilot !== false) {
       try {
         const { data: ps } = await admin.from("platform_settings").select("rita_mode").eq("user_id", semiOwnerId).maybeSingle();
         semiDraft = (ps as any)?.rita_mode === "semi";
       } catch (_) { /* fall back to the legacy gates */ }
     }
   }
-  if (!agentCommand && !semiDraft && (lead.ai_autopilot === false || (lead as any).rita_mode === "off" || (lead as any).rita_mode === "semi")) {
+  if (!agentCommand && !semiDraft && (lead.ai_autopilot === false || (lead as any).rita_mode === "off" || (lead as any).rita_mode === "semi" || scopedKindMode === 'off')) {
     console.log("[autopilot] blocked: contact-level ai_autopilot is off", { lead_id: lead.id });
     return { ok: true, lead_id: lead.id, stored: true, auto_reply: "disabled" };
   }
@@ -1178,7 +1188,7 @@ async function handleLeadInboxInbound(
   // answered by Rita, so it skips the workspace-wide autopilot switch. The
   // per-contact toggle above still applies.
   // An explicit per-contact autopilot overrides the workspace switch for that contact only.
-  if (!agentCommand && !recruitmentMode && !semiDraft && (lead as any).rita_mode !== "autopilot") {
+  if (!agentCommand && !recruitmentMode && !semiDraft && (lead as any).rita_mode !== "autopilot" && scopedKindMode !== 'autopilot') {
     try {
       const { data: globalAutopilot, error: gErr } = await admin.rpc("is_ai_autopilot_enabled", { _user_id: aiOwnerId });
       if (gErr) {

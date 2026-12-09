@@ -1910,6 +1910,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     const publishHero = () => window.dispatchEvent(new CustomEvent('client-card:hero', {
       detail: managedLeadOpen && selectedVoter ? {
         open: true,
+        leadId: selectedVoter.id,
         name: selectedVoter.full_name || 'ללא שם',
         avatarUrl: selectedVoter.profile_picture_url || null,
       } : null,
@@ -1919,6 +1920,21 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     return () => window.removeEventListener('client-card:request-hero', publishHero);
   }, [managedLeadOpen, selectedVoter?.id, selectedVoter?.full_name, selectedVoter?.profile_picture_url]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent('client-card:hero', { detail: null })); }, []);
+  useEffect(() => {
+    const rename = async (event: Event) => {
+      const detail = (event as CustomEvent<{ leadId?: string; name?: string }>).detail;
+      const name = String(detail?.name ?? '').trim();
+      if (!selectedVoter?.id || detail?.leadId !== selectedVoter.id || !name) return;
+      const { error } = await supabase.from('leads').update({ full_name: name }).eq('id', selectedVoter.id).eq('workspace_owner_id', selectedVoter.workspace_owner_id);
+      if (error) { toast.error('שמירת שם הלקוח נכשלה'); return; }
+      window.dispatchEvent(new CustomEvent('client-card:hero', { detail: { open: true, leadId: selectedVoter.id, name, avatarUrl: selectedVoter.profile_picture_url || null } }));
+      toast.success('שם הלקוח עודכן');
+      void queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
+      void queryClient.invalidateQueries({ queryKey: ['lead-single'] });
+    };
+    window.addEventListener('client-card:rename', rename);
+    return () => { window.removeEventListener('client-card:rename', rename); };
+  }, [selectedVoter?.id, selectedVoter?.workspace_owner_id, selectedVoter?.profile_picture_url, queryClient]);
   useEffect(() => {
     if (cardPanel === 'matching' && selectedVoter?.id) {
       window.dispatchEvent(new CustomEvent('client-requirements:review', { detail: selectedVoter.id }));

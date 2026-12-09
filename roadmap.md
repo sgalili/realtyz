@@ -1,3 +1,9 @@
+## Client hero editing and per-kind Rita settings December 9
+- [x] Restore non-submit hero and kind-choice colors and add the all-clients count to the type menu.
+- [x] Limit back navigation to an open client and let the account owner edit the full client name in the hero.
+- [x] Add and enforce client-kind-aware Rita scope presentation and settings on main client pages.
+- [x] Run focused tests and signed-in browser checks without saving a real client name or changing live Rita settings.
+
 ## Active action caret and compact requirement tags December 9
 - [x] Replace active-action rings with a small downward caret and add a plus to task bell icons.
 - [x] Keep requirement save green while disabled, focus keyword entry and fit the tag panel height to its rows.

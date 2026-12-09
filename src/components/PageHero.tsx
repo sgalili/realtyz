@@ -18,6 +18,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "@/lib/router-co
 import { Plus,
   FileSpreadsheet,
   User,
+  Check,
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
@@ -71,6 +72,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 
 type ClientHeroIdentity = {
   open: boolean;
+  leadId: string;
   name: string;
   avatarUrl: string | null;
 };
@@ -202,7 +204,7 @@ function LeadsHeroAddButton() {
           size="icon"
           variant="ghost"
           disabled={busy}
-          className="h-9 w-9 rounded-full bg-success text-success-foreground hover:bg-success/90 hover:text-success-foreground disabled:opacity-100"
+          className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white disabled:opacity-100"
           aria-label={copy.addLabel}
         >
           {busy ? (
@@ -365,12 +367,16 @@ export function PageHero() {
   const [clientCardOpen, setClientCardOpen] = React.useState(false);
   const [clientHeroIdentity, setClientHeroIdentity] = React.useState<ClientHeroIdentity | null>(null);
   const [clientPhotoOpen, setClientPhotoOpen] = React.useState(false);
+  const [clientNameEditing, setClientNameEditing] = React.useState(false);
+  const [clientNameDraft, setClientNameDraft] = React.useState('');
   React.useEffect(() => {
     const onState = (e: Event) => setClientCardOpen((e as CustomEvent<boolean>).detail === true);
     const onIdentity = (e: Event) => {
       const detail = (e as CustomEvent<ClientHeroIdentity | null>).detail;
       setClientHeroIdentity(detail?.open ? detail : null);
       setClientPhotoOpen(false);
+      setClientNameEditing(false);
+      setClientNameDraft(detail?.name ?? '');
     };
     window.addEventListener('client-card:state', onState);
     window.addEventListener('client-card:hero', onIdentity);
@@ -385,6 +391,8 @@ export function PageHero() {
     setClientCardOpen(false);
     setClientHeroIdentity(null);
     setClientPhotoOpen(false);
+    setClientNameEditing(false);
+    setClientNameDraft('');
   }, [location.pathname]);
   const isAdminImport = location.pathname.startsWith('/super-admin') && adminSectionFromParams(searchParams.get('section')) === 'import';
   const isAdminUsers = location.pathname === '/super-admin' && adminSectionFromParams(searchParams.get('section')) === 'users';
@@ -425,6 +433,7 @@ export function PageHero() {
   void isPropertyDetail;
   const displayTitle = isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
   const clientPageKind = clientPageKindFromPath(location.pathname);
+  const clientScopeLabel = location.pathname === '/clients/all' ? 'כל הלקוחות' : clientPageKind ? clientTypePresentation(clientPageKind).plural : null;
   const { data: sidebarCounts } = useSidebarCounts();
   const tasksTotal = useTasksTotal();
   const categoryCountKey = location.pathname.startsWith('/clients/all') ? 'clients'
@@ -519,7 +528,8 @@ export function PageHero() {
             </Button>
           )}
           {/^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
-          {(location.pathname.startsWith("/lead-crm") || (/^\/clients\/(all|buyers|sellers|renters|landlords)\/?$/.test(location.pathname) && !searchParams.get("lead") && !clientCardOpen)) && <AiResponseToggle module="leads" />}
+          {location.pathname.startsWith("/lead-crm") && <AiResponseToggle module="leads" />}
+          {/^\/clients\/(all|buyers|sellers|renters|landlords)\/?$/.test(location.pathname) && !searchParams.get("lead") && !clientCardOpen && <AiResponseToggle module="leads" clientKind={clientPageKind ?? 'all'} {...(clientScopeLabel ? { scopeLabel: clientScopeLabel } : {})} />}
           {isPostsPage && <AiResponseToggle module="campaigns" />}
           {location.pathname.startsWith("/inbox") && !clientChatMode && <AiResponseToggle module="chats" />}
           {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
@@ -568,7 +578,11 @@ export function PageHero() {
                     <VoterAvatar fullName={clientHeroIdentity.name} profilePictureUrl={clientHeroIdentity.avatarUrl} className="h-10 w-10" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" />
                   </button>
                 ) : <VoterAvatar fullName={clientHeroIdentity.name} className="h-10 w-10" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" />}
-                <h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-2xl">{clientHeroIdentity.name}</h1>
+                {clientNameEditing ? <form className="flex min-w-0 items-center gap-1" onSubmit={event => { event.preventDefault(); const name = clientNameDraft.trim(); if (!name) return; window.dispatchEvent(new CustomEvent('client-card:rename', { detail: { leadId: clientHeroIdentity.leadId, name } })); setClientNameEditing(false); }}>
+                  <input autoFocus aria-label="שם הלקוח המלא" value={clientNameDraft} onChange={event => setClientNameDraft(event.target.value)} className="h-9 w-[34vw] max-w-44 rounded-md border border-primary-foreground/40 bg-primary-foreground px-2 text-base font-bold text-primary" />
+                  <button type="submit" aria-label="שמירת שם הלקוח" title="שמירת שם הלקוח" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-primary-foreground hover:bg-primary-foreground/15"><Check className="h-5 w-5" /></button>
+                  <button type="button" aria-label="ביטול עריכת השם" title="ביטול" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(false); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-primary-foreground hover:bg-primary-foreground/15"><X className="h-5 w-5" /></button>
+                </form> : <h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-2xl"><button type="button" aria-label={`עריכת שם הלקוח ${clientHeroIdentity.name}`} title="עריכת שם הלקוח" className="max-w-full truncate" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}>{clientHeroIdentity.name}</button></h1>}
               </div>
             ) : clientPageKind || location.pathname.startsWith('/clients/all') ? (
               <DropdownMenu>
@@ -580,6 +594,10 @@ export function PageHero() {
                   </h1>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" className="border-0 shadow-lg">
+                  <DropdownMenuItem onSelect={() => navigate('/clients/all')} className={cn('text-base', location.pathname === '/clients/all' && 'font-bold')}>
+                    <span>כל הלקוחות</span>
+                    <span className="ms-auto tabular-nums">({sidebarCounts?.clients ?? 0})</span>
+                  </DropdownMenuItem>
                   {CLIENT_TYPE_NAVIGATION.map(({ kind, label, path }) => (
                     <DropdownMenuItem key={kind} onSelect={() => navigate(path)} className={cn('text-base', kind === clientPageKind && 'font-bold')}>
                       <span>{label}</span>
@@ -665,7 +683,7 @@ export function PageHero() {
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
           {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => navigate(crmChatReturn)} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {isCrmPage && !crmChatReturn && !clientCardOpen && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {/^\/lead-crm\/[^/]+/.test(location.pathname) && !crmChatReturn && !dashboardDestination && origin && <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <div id="campaign-hero-back" className="flex items-center" />}
           {isPostsPage && campaignHeroCanCreate(searchParams, sidebarCounts ? sidebarCounts.campaigns > 0 : undefined) && <CampaignsHeroAddButton />}
           {!dashboardDestination && origin && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !location.pathname.startsWith('/developer-dashboard') && (

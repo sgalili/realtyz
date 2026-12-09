@@ -444,7 +444,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                   role="radio"
                   aria-checked={leadKind === k.v}
                   onClick={() => pickKind(k.v)}
-                  className={`h-9 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-success bg-success text-success-foreground' : 'border-success/40 bg-success/10 text-success hover:bg-success/20'}`}
+                  className={`h-9 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}
                 >
                   {gender === 'female' ? ({seller:'מוכרת',landlord:'משכירה',trader:'משקיעה',renter:'שוכרת',broker:'מתווכת'} as Record<string,string>)[k.v] ?? k.l : k.l}
                 </button>
