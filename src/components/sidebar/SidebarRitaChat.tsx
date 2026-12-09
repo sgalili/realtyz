@@ -145,7 +145,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   const actionButton = 'pointer-events-auto h-8 w-8 rounded-none bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground';
 
   return (
-    <div dir="rtl" className="relative px-2 pb-2 pt-3" style={{ paddingBottom: 8 + (inputFocused ? keyboardInset : 0) }}>
+    <div dir="rtl" className="relative px-2 pb-2 pt-2" style={{ paddingBottom: 8 + (inputFocused ? keyboardInset : 0) }}>
       <div
         role="separator"
         aria-orientation="horizontal"
@@ -157,22 +157,28 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
       >
         <span className="h-1 w-10 rounded-full bg-border" />
       </div>
-      <div className="pointer-events-none absolute inset-x-0 -top-4 z-20 flex h-8 items-center justify-start">
+      {/* Pinned header bar: the expand action sits at the near edge and the call
+          and clear actions share the far edge. The bar is part of the panel flow,
+          so scrolling the transcript below it never carries these actions away. */}
+      <div className="flex h-8 shrink-0 items-center justify-between px-1">
         <Button variant="ghost" size="icon" className={actionButton} aria-label="הגדלת שיחה עם ריטה" title="מסך מלא" onClick={openFull}>
           <Maximize2 className="h-4 w-4" />
         </Button>
-        {messages.length > 0 && <div className="absolute left-0 top-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="איפוס צ׳אט"
-            title="איפוס צ׳אט"
-            className={actionButton}
-            onClick={() => { if (window.confirm('למחוק את כל השיחה עם ריטה? ההיסטוריה תימחק לצמיתות.')) clearChat(); }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>}
+        <div className="flex items-center gap-1">
+          {messages.length > 0 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="איפוס צ׳אט"
+              title="איפוס צ׳אט"
+              className={actionButton}
+              onClick={() => { if (window.confirm('למחוק את כל השיחה עם ריטה? ההיסטוריה תימחק לצמיתות.')) clearChat(); }}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
+          <span className="flex h-8 w-8 items-center justify-center"><RitaCallMeButton /></span>
+        </div>
       </div>
 
       <div ref={conversationRef} data-testid="rita-mini-conversation" className="flex min-h-0 flex-col overflow-hidden" style={chatHeight == null ? undefined : { height: chatHeight }}>
@@ -180,7 +186,6 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           <div className="is-assistant group flex w-full items-start gap-2">
             <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />
             <p className="max-w-[78%] whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2 text-xs text-foreground">{firstName ? `היי ${firstName}, מה עושים היום?` : RITA_CHAT_GREETING}</p>
-            <span className="ms-auto mt-1 shrink-0"><RitaCallMeButton /></span>
           </div>
           {messages.map((message, index) => {
             const mine = message.role === 'user';

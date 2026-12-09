@@ -5,6 +5,7 @@ import { SidebarRitaChat } from './SidebarRitaChat';
 
 const identity = vi.hoisted(() => ({ scope: 'admin:shafi', ownerId: 'shafi', name: 'שפי ישראלי', firstName: 'שפי', gender: 'female', roles: ['affiliate'], ready: true, error: false }));
 vi.mock('@/hooks/useRitaWorkspaceIdentity', () => ({ useRitaWorkspaceIdentity: () => identity }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
 vi.mock('@/components/RitaAvatar', () => ({ RitaAvatar: () => <span /> }));
 vi.mock('@/components/rita/RitaUserAvatar', () => ({ RitaUserAvatar: () => <span /> }));
 beforeEach(() => {
@@ -86,4 +87,16 @@ it('grows the conversation upward when the divider is dragged', () => {
   fireEvent(window, new MouseEvent('pointermove', { clientY: 300 }));
   expect(conversation).toHaveStyle({ height: '260px' });
   fireEvent(window, new MouseEvent('pointerup'));
+});
+it('pins the call action in the header bar and keeps it clear of the transcript', () => {
+  setup();
+  const conversation = screen.getByTestId('rita-mini-conversation');
+  const phone = screen.getByRole('button', { name: 'ריטה תתקשר אליי' });
+  expect(conversation).not.toContainElement(phone);
+  expect(screen.queryByRole('button', { name: 'איפוס צ׳אט' })).toBeNull();
+  publish('admin:shafi', 'יש היסטוריה');
+  const trash = screen.getByRole('button', { name: 'איפוס צ׳אט' });
+  expect(conversation).not.toContainElement(trash);
+  expect(trash.parentElement).not.toBeNull();
+  expect(trash.parentElement?.contains(phone)).toBe(true);
 });
