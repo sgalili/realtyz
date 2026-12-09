@@ -10127,6 +10127,55 @@ export type Database = {
           },
         ]
       }
+      personal_whatsapp_message_log: {
+        Row: {
+          body: string | null
+          chat_id: string | null
+          created_at: string
+          delivery_status: string
+          direction: string
+          event_type: string
+          external_id: string
+          id: string
+          instance_id: string
+          payload: NonNullable<Json>
+          provider_timestamp: string | null
+          sender: string | null
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          chat_id?: string | null
+          created_at?: string
+          delivery_status?: string
+          direction: string
+          event_type: string
+          external_id: string
+          id?: string
+          instance_id: string
+          payload?: NonNullable<Json>
+          provider_timestamp?: string | null
+          sender?: string | null
+          workspace_owner_id: string
+        }
+        Update: {
+          body?: string | null
+          chat_id?: string | null
+          created_at?: string
+          delivery_status?: string
+          direction?: string
+          event_type?: string
+          external_id?: string
+          id?: string
+          instance_id?: string
+          payload?: NonNullable<Json>
+          provider_timestamp?: string | null
+          sender?: string | null
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_whatsapp_requests: {
         Row: {
           admin_notified_at: string | null

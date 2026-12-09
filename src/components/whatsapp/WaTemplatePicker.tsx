@@ -45,6 +45,7 @@ type RootMode = '' | 'free' | 'property' | 'templates' | 'active' | 'drafts' | '
 type Props = {
   localDraftKey?: string | undefined;
   onAttachFile?: () => void;
+  onAttachAudio?: (file: File) => void;
   attachmentDisabled?: boolean;
   value: WaTemplateSelection | null;
   onChange: (v: WaTemplateSelection | null) => void;
@@ -67,7 +68,7 @@ type Props = {
 const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /** One campaign content menu: property, immutable built-ins, drafts, history and active-session text. */
-export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onAttachFile, attachmentDisabled = false, onCallReadinessChange, localDraftKey }: Props) => {
+export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onAttachFile, onAttachAudio, attachmentDisabled = false, onCallReadinessChange, localDraftKey }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -287,6 +288,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       setDraftComposer(false);
       setVoiceOpen(false); setActiveAvailable(false); openRitaAction('close');
       if (mode === 'precall') { chooseMode('template'); setCallTopic(''); onCallReadinessChange?.(false); openRitaAction('call'); return; }
+      if (mode === 'recorded' && account === 'personal' && onAttachAudio) { chooseMode('active'); setRootMode(mode); setDraftComposer(false); setVoiceOpen(true); onActiveBodyChange?.(''); onBodyChange?.(''); return; }
       if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
       if (mode === 'rita_chat') { chooseMode('active'); openRitaAction('chat'); return; }
       if (mode === 'free' || mode === 'deal_update' || mode === 'brand') { chooseMode('active'); setRootMode(mode); setDraftComposer(true); const starter = mode === 'deal_update' ? 'עדכון חם: ' : ''; onActiveBodyChange?.(starter); onBodyChange?.(starter); return; }
@@ -400,7 +402,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         {activeFiles.length > 0 && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.map(file => file.name).join(', ')}</span>}
         {activeFiles.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="הסרת הקבצים" onClick={() => setActiveFiles([])}><X className="h-4 w-4" /></Button>}
       </div>}
-      {voiceOpen && <CompactIvrStrip hideScript scriptValue={activeBody} onAudio={file => { setActiveFiles(rows => [...rows, file].slice(0, 10)); }} />}
+      {voiceOpen && <CompactIvrStrip hideScript scriptValue={activeBody} onAudio={file => { if (onAttachAudio) onAttachAudio(file); else setActiveFiles(rows => [...rows, file].slice(0, 10)); }} />}
       {showApprovedFallback && <div className="space-y-2 pt-1">
         <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {
           const [name, language] = v.split('|');

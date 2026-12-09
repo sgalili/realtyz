@@ -136,7 +136,19 @@ Deno.serve(async (req) => {
           }
         }
       }
+      // Authorized message outside a monitored conversation: keep it in the personal log instead of dropping it. Rita never replies from here.
+      const logged = await logPersonalMessage(admin, instance, type, payload);
+      if (logged === 'failed') return json({ ok: false, error: 'personal_log_failed' }, 500);
+      if (logged === 'stored') return json({ ok: true, logged: true });
       console.error('[greenapi-webhook] incoming_routing_disabled', { webhook_type: type, has_instance: Boolean(payload?.instanceData?.idInstance), has_sender: Boolean(payload?.senderData?.sender) });
+    }
+    if (type === 'outgoingMessageReceived' || type === 'outgoingAPIMessageReceived' || type === 'outgoingMessageStatus') {
+      const instance = String(payload?.instanceData?.idInstance ?? '');
+      const received = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+      if (!instance || !received || !safeEqual(received, await greenWebhookToken(instance))) return json({ ok: false }, 401);
+      const logged = await logPersonalMessage(admin, instance, type, payload);
+      if (logged === 'failed') return json({ ok: false, error: 'personal_log_failed' }, 500);
+      if (logged === 'stored') return json({ ok: true, logged: true });
     }
     // Any message-shaped notification is rejected by design.
     console.log(
@@ -160,3 +172,29 @@ Deno.serve(async (req) => {
     return json({ received: true, type, error: message });
   }
 });
+
+
+// Personal (customer owned) instances only; the scanner lane and unknown instances stay untouched.
+async function logPersonalMessage(admin: any, instance: string, type: string, payload: any): Promise<'stored' | 'skipped' | 'failed'> {
+  const owner = await admin.from('workspace_whatsapp_settings').select('workspace_owner_id').eq('green_api_instance_id', instance).eq('connection_type', 'qr_session').maybeSingle();
+  if (owner.error) return 'failed';
+  if (!owner.data?.workspace_owner_id) return 'skipped';
+  const externalId = String(payload?.idMessage ?? '');
+  if (!externalId) return 'skipped';
+  const direction = type === 'incomingMessageReceived' ? 'in' : type === 'outgoingMessageStatus' ? 'status' : 'out';
+  const data = payload?.messageData ?? {};
+  const body = String(data?.textMessageData?.textMessage ?? data?.extendedTextMessageData?.text ?? data?.fileMessageData?.caption ?? '').slice(0, 4000) || null;
+  const ts = Number(payload?.timestamp);
+  const row = {
+    workspace_owner_id: owner.data.workspace_owner_id, instance_id: instance, event_type: type, direction, external_id: externalId,
+    chat_id: String(payload?.senderData?.chatId ?? payload?.chatId ?? '') || null,
+    sender: String(payload?.senderData?.sender ?? '') || null,
+    body, delivery_status: direction === 'status' ? String(payload?.status ?? '') : '',
+    provider_timestamp: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000).toISOString() : null,
+    payload: { typeMessage: data?.typeMessage ?? null, chatName: payload?.senderData?.chatName ?? null, description: payload?.description ?? null, sendByApi: payload?.sendByApi ?? null },
+  };
+  const result = await admin.from('personal_whatsapp_message_log').upsert(row, { onConflict: 'instance_id,direction,external_id,delivery_status', ignoreDuplicates: true });
+  if (result.error) { console.error('[greenapi-webhook] personal_log_failed', result.error.message); return 'failed'; }
+  console.log('[greenapi-webhook] personal_logged', { type, direction, status: row.delivery_status });
+  return 'stored';
+}

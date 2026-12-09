@@ -3,8 +3,16 @@ export function personalGreenLinkedPhone(settings: Record<string, unknown>): str
 }
 export type PersonalGreenConnection = { instance: string; token: string; phone: string };
 export class PersonalGreenError extends Error {
-  constructor(public readonly reason: string) { super(reason === 'provider_permission_or_restriction' ? 'הספק סירב לפעולה (403). ייתכן שנדרשת הרשאת סטורי או שיש הגבלה בחיבור; התור נעצר לבדיקה.' : reason === 'provider_rate_limit' ? 'הספק ביקש להאט (429). התור נעצר להגנה על המספר האישי.' : reason === 'provider_backlog_stop' ? 'יש שליחות ממתינות אצל הספק. התור נעצר כדי למנוע שליחה מרוכזת.' : 'לא ניתן לשלוח בבטחה מהחיבור האישי. בדקו את החיבור והאזהרות בטלפון; אין ניסיון חוזר אוטומטי.'); }
+  constructor(public readonly reason: string) { super(PERSONAL_GREEN_REASONS[reason] ?? (reason === 'provider_permission_or_restriction' ? 'הספק סירב לפעולה (403). ייתכן שנדרשת הרשאת סטורי או שיש הגבלה בחיבור; התור נעצר לבדיקה.' : reason === 'provider_rate_limit' ? 'הספק ביקש להאט (429). התור נעצר להגנה על המספר האישי.' : reason === 'provider_backlog_stop' ? 'יש שליחות ממתינות אצל הספק. התור נעצר כדי למנוע שליחה מרוכזת.' : 'לא ניתן לשלוח בבטחה מהחיבור האישי. בדקו את החיבור והאזהרות בטלפון; אין ניסיון חוזר אוטומטי.')); }
 }
+const PERSONAL_GREEN_REASONS: Record<string, string> = {
+  uncertain_delivery_review: 'וואטסאפ לא החזיר אישור שליחה וההודעה גם לא נמצאה בהודעות היוצאות לאחר שלוש בדיקות. ייתכן שלא נשלחה. היא סומנה לבדיקה ולא תישלח שוב אוטומטית כדי למנוע כפילות.',
+  group_no_longer_available: 'הקבוצה כבר לא נמצאת בחיבור האישי. ייתכן שיצאת ממנה או שהיא נמחקה.',
+  whatsapp_not_authorized_or_warning: 'החיבור האישי מנותק או שוואטסאפ הציג אזהרה. חברו מחדש בחלונית חיבורים.',
+  linked_phone_changed: 'המספר המקושר בוואטסאפ השתנה. חברו מחדש את המספר האישי.',
+  connection_unavailable: 'החיבור האישי אינו זמין בחשבון הזה.',
+  group_list_unavailable: 'לא ניתן לקרוא כרגע את רשימת הקבוצות מוואטסאפ. נסו שוב בעוד רגע.',
+};
 export async function personalGreenRequest(connection: PersonalGreenConnection, method: string, body?: Record<string, unknown>, request: typeof fetch = fetch): Promise<unknown> {
   if (!/^\d+$/.test(connection.instance) || !connection.token) throw new PersonalGreenError('connection_unavailable');
   try {
@@ -71,6 +79,26 @@ export async function sendPersonalGreenCampaign(connection: PersonalGreenConnect
   const method = media ? kind === 'status' ? 'sendMediaStatus' : 'sendFileByUrl' : kind === 'status' ? 'sendTextStatus' : 'sendMessage';
   const body = media ? kind === 'status' ? { ...media, caption: message, participants: [] } : { ...media, chatId: target, caption: message } : kind === 'status' ? { message, participants: [] } : { chatId: target, message, linkPreview: false };
   const result = record(await personalGreenRequest(connection, method, body, request));
-  if (typeof result['idMessage'] !== 'string' || !result['idMessage']) throw new PersonalGreenError('uncertain_delivery_review');
-  return result['idMessage'];
+  if (typeof result['idMessage'] === 'string' && result['idMessage']) return result['idMessage'];
+  // No message ID: never resend (that could duplicate). Look the message up in the recent outgoing list a few times instead.
+  const verified = await findRecentPersonalOutgoing(connection, kind === 'status' ? 'status@broadcast' : target, message, request);
+  if (verified) return verified;
+  console.error('[personal-wa-campaign] uncertain_delivery', { instance: connection.instance, target, method });
+  throw new PersonalGreenError('uncertain_delivery_review');
+}
+
+export async function findRecentPersonalOutgoing(connection: PersonalGreenConnection, chatId: string, message: string, request: typeof fetch = fetch, attempts = 3, delayMs = 2500): Promise<string | null> {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (attempt > 0 && delayMs > 0) await new Promise(resolve => setTimeout(resolve, delayMs));
+    try {
+      const response = await request(`https://api.green-api.com/waInstance${connection.instance}/lastOutgoingMessages/${encodeURIComponent(connection.token)}?minutes=10`, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) continue;
+      const rows: unknown = await response.json();
+      if (!Array.isArray(rows)) continue;
+      const text = message.trim();
+      const hit = rows.map(record).find(row => String(row['chatId'] ?? '') === chatId && (!text || String(row['textMessage'] ?? row['caption'] ?? '').trim() === text));
+      if (hit && typeof hit['idMessage'] === 'string' && hit['idMessage']) return hit['idMessage'];
+    } catch { /* keep checking up to the limit */ }
+  }
+  return null;
 }

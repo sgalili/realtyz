@@ -40,15 +40,20 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
   await checkPersonalGreen(connection);
   if (input.kind === 'group') {
     const groups = await personalGreenGroups(connection);
-    if (input.targets.some(target => !groups.some(group => group.id === target.id))) throw new Error('בחרו רק קבוצות שמופיעות בחיבור האישי שלך');
+    const missing = input.targets.filter(target => !groups.some(group => group.id === target.id));
+    if (missing.length) throw new Error(`הקבוצה לא נמצאה בחיבור האישי שלך: ${missing.map(target => target.name).join(', ').slice(0, 300)}. ייתכן שיצאת ממנה או שהיא נמחקה. רעננו את רשימת הקבוצות`);
   }
   if (input.media) await signedPersonalMedia(admin, input.workspace, input.media);
+  const { error: limitError } = await admin.from('personal_whatsapp_campaign_limits').upsert({ instance_id: connection.instance, workspace_owner_id: input.workspace }, { onConflict: 'instance_id', ignoreDuplicates: true });
+  if (limitError) console.error('[personal-wa-campaign] limits_row_failed', limitError.message);
+  // Voice or file without typed text: an invisible caption keeps the database text rule satisfied.
+  const body = input.message.trim() ? input.message : '\u200f';
   const enqueueOne = async (batch: string) => {
-    const call = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _kind: input.kind, _targets: input.targets, _message: input.message, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
+    const call = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _kind: input.kind, _targets: input.targets, _message: body, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
     return call;
   };
   const { data, error } = await enqueueOne(input.batch);
-  if (error) throw new Error('לא ניתן להוסיף לתור: בדקו את החיבור, ההשהיה והמכסה (עד 10 יעדים בקמפיין ועד 20 בתור)');
+  if (error) { console.error('[personal-wa-campaign] enqueue_failed', error.message); throw new Error(personalEnqueueErrorText(error.message)); }
   if (input.repeat) {
     for (const [index, batch] of input.repeat.batches.entries()) {
       const next = await enqueueOne(batch);
@@ -100,4 +105,18 @@ async function signedPersonalMedia(admin: Client, owner: string, media: WaCampai
   const { data, error: signError } = await admin.storage.from('personal-wa-media').createSignedUrl(media.path, 900);
   if (signError || !data?.signedUrl) throw new Error('attachment_unavailable');
   return { urlFile: data.signedUrl, fileName: media.name };
+}
+export function personalEnqueueErrorText(raw: string): string {
+  const reasons: [RegExp, string][] = [
+    [/own connected personal WhatsApp/i, 'החיבור האישי מנותק או אינו פעיל בחשבון הזה. חברו מחדש את הוואטסאפ האישי בחלונית חיבורים'],
+    [/another workspace/i, 'המספר האישי מחובר לחשבון אחר ולכן אי אפשר לשלוח ממנו כאן'],
+    [/paused/i, 'שליחת הקמפיינים מהוואטסאפ האישי מושהית. חדשו אותה ונסו שוב'],
+    [/Maximum 20 queued/i, 'חריגה ממכסה: בתור כבר ממתינים עד 20 יעדים. המתינו לסיום השליחות הקודמות'],
+    [/Maximum 10 targets/i, 'חריגה ממכסה: אפשר לבחור עד 10 יעדים בכל קמפיין'],
+    [/Invalid or duplicate targets/i, 'קבוצה לא נמצאה או שמזהה היעד אינו תקין. רעננו את רשימת הקבוצות'],
+    [/missing risk acknowledgement/i, 'תוכן ההודעה ריק או ארוך מדי, או שלא אושר הסיכון'],
+    [/invalid_owned_media/i, 'הקובץ המצורף אינו שייך לחשבון. צרפו אותו מחדש'],
+    [/invalid_campaign_name/i, 'שם הקמפיין ארוך מדי'],
+  ];
+  return reasons.find(([pattern]) => pattern.test(raw))?.[1] ?? `לא ניתן להוסיף לתור (${raw.slice(0, 120)})`;
 }
