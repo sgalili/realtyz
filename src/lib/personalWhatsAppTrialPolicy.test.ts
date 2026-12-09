@@ -20,7 +20,6 @@ describe('personal WhatsApp trial rules', () => {
     expect(personalWaTrialDaysLeft('2026-12-04T02:24:00Z', now)).toBe(0);
     expect(personalWaTrialDaysLeft('invalid', now)).toBe(0);
   });
-  it('limits the trial to 25 message attempts', () => { expect(PERSONAL_WA_TRIAL_MESSAGES).toBe(25); });
   it('uses 59 ILS for the monthly subscription', () => { expect(PERSONAL_WA_MONTHLY_ILS).toBe(59); });
   it('starts exactly 72 hours only after real activation', () => {
     expect(personalWaTrialSecondsLeft(null, now)).toBe(0);

@@ -13,3 +13,5 @@ it('reports success only for confirmed sends and gives the failure reason', () =
   ]);
   expect(personalWaOutcomes(jobs, ['b'], new Set(['2', '3']))).toEqual([]);
 });
+import { PERSONAL_WA_LIMITS } from './personalWhatsAppCampaignPolicy';
+it('allows bursts of at least 25 messages per launch', () => { expect(PERSONAL_WA_LIMITS.batch).toBeGreaterThanOrEqual(25); });

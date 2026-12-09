@@ -8,14 +8,14 @@ describe('personal WhatsApp launch safeguards', () => {
     expect(personalWaCampaignInput.safeParse({ ...base, media: { ...media, path: `${base.workspace}/00000000-0000-4000-8000-000000000003.pdf` } }).success).toBe(true);
   });
   it('requires explicit acknowledgement on each launch', () => { expect(personalWaCampaignInput.safeParse({ ...base, acknowledged: false }).success).toBe(false); expect(personalWaCampaignInput.safeParse(base).success).toBe(true); });
-  it('caps each launch at ten group targets', () => { expect(personalWaCampaignInput.safeParse({ ...base, targets: Array.from({ length: 11 }, (_, i) => ({ id: `${12000 + i}@g.us`, name: 'קבוצה' })) }).success).toBe(false); });
+  it('caps each launch at 25 group targets', () => { expect(personalWaCampaignInput.safeParse({ ...base, targets: Array.from({ length: 26 }, (_, i) => ({ id: `${12000 + i}@g.us`, name: 'קבוצה' })) }).success).toBe(false); });
   it('does not route a private phone as a group', () => { expect(personalWaCampaignInput.safeParse({ ...base, targets: [{ id: '972501111111@c.us', name: 'פרטי' }] }).success).toBe(false); });
   it('rejects duplicate group destinations', () => { expect(personalWaCampaignInput.safeParse({ ...base, targets: [...base.targets, ...base.targets] }).success).toBe(false); });
   it('limits text Status to 500 characters', () => { expect(personalWaCampaignInput.safeParse({ ...base, kind: 'status', targets: [{ id: 'status', name: 'סטורי' }], message: 'א'.repeat(501) }).success).toBe(false); });
-  it('sets a twenty-attempt daily ceiling', () => expect(PERSONAL_WA_LIMITS.daily).toBe(20));
+  it('sets a 100-attempt daily ceiling', () => expect(PERSONAL_WA_LIMITS.daily).toBe(100));
   it('sets a three-Status daily ceiling', () => expect(PERSONAL_WA_LIMITS.statusDaily).toBe(3));
-  it('uses jitter within 120–300 seconds', () => { expect(personalWaGap(0)).toBe(120); expect(personalWaGap(1)).toBe(300); });
-  it('reserves a thirty-minute campaign cooldown', () => expect(PERSONAL_WA_LIMITS.campaignGapMinutes).toBe(30));
+  it('uses jitter within 20 to 60 seconds', () => { expect(personalWaGap(0)).toBe(20); expect(personalWaGap(1)).toBe(60); });
+  it('reserves a five-minute campaign cooldown', () => expect(PERSONAL_WA_LIMITS.campaignGapMinutes).toBe(5));
   it('countdown obeys the persisted account gate after a late send', () => expect(personalWaNextTime('2026-11-29T12:00:00Z', '2026-11-29T12:05:00Z')).toBe('2026-11-29T12:05:00.000Z'));
   it('accepts Israeli contacts only for the contact kind', () => { expect(personalWaCampaignInput.safeParse({ ...base, kind: 'contact', targets: [{ id: '972501111111@c.us', name: 'פרטי' }] }).success).toBe(true); expect(personalWaCampaignInput.safeParse({ ...base, kind: 'contact' }).success).toBe(false); });
   it('normalizes Excel phone formats to personal chat ids', () => { expect(personalWaContactId('050-111-1111')).toBe('972501111111@c.us'); expect(personalWaContactId('+972 50 1111111')).toBe('972501111111@c.us'); expect(personalWaContactId('12')).toBeNull(); });

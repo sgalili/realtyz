@@ -106,7 +106,6 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
         <Button type="button" variant="ghost" aria-expanded={trialExpanded} aria-label="הזמן שנותר לניסיון" onClick={() => setTrialExpanded(value => !value)} className="flex h-8 w-full justify-center gap-3 rounded-none px-3 text-sm"><span>הזמן שנותר לניסיון</span><span dir="ltr" className="font-bold tabular-nums">{countdown}</span></Button>
         {trialExpanded && <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 pb-3 pt-2">
           {showPersonalWaSubscriptionOffer(paid, trial.active, true) && <Button variant="success" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />המשך למנוי · 59 ש״ח לחודש</Button>}
-          <Button type="button" variant="ghost" className="text-sm text-muted-foreground" onClick={() => setQuotaOpen(true)}>{Math.max(0, PERSONAL_WA_TRIAL_MESSAGES - trial.used)} הודעות נותרו</Button>
         </div>}
       </div>;
       return trialHost ? createPortal(bar, trialHost) : bar;

@@ -14,7 +14,7 @@ describe('personal WhatsApp campaign fixes', () => {
   it('names the exact queue failure reason', () => {
     expect(personalEnqueueErrorText('Use your own connected personal WhatsApp')).toContain('מנותק');
     expect(personalEnqueueErrorText('Personal WhatsApp campaigns are paused')).toContain('מושהית');
-    expect(personalEnqueueErrorText('Maximum 20 queued targets')).toContain('מכסה');
+    expect(personalEnqueueErrorText('Maximum 100 queued targets')).toContain('מכסה');
     expect(personalEnqueueErrorText('Invalid or duplicate targets')).toContain('קבוצה לא נמצאה');
   });
   it('confirms a send without an ID only when it appears in recent outgoing messages, with limited checks', async () => {

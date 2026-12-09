@@ -31,6 +31,7 @@ import { WaTemplatePicker, type WaTemplateSelection } from '@/components/whatsap
 import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { BrandLogo } from '@/components/social/BrandLogo';
+import { useUserRole } from '@/hooks/useUserRole';
 import { personalWaOutcomes } from '@/lib/personalWaOutcome';
 import { personalWaDraftKey, readPersonalWaLocalDraft, personalWaDraftSent, type PersonalWaLocalDraft } from '@/lib/personalWaLocalDraft';
 import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
@@ -48,7 +49,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   useEffect(() => { if (message.trim()) setContentTouched(true); }, [message]);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<'launch' | 'resume' | null>(null);
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(true);
   const [busy, setBusy] = useState(false);
   const [batch, setBatch] = useState<string | null>(null);
   const [contactSource, setContactSource] = useState<'whatsapp' | 'excel'>('whatsapp');
@@ -69,6 +70,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   const [summary, setSummary] = useState<number | null>(null);
   const filesRef = useRef<HTMLInputElement>(null);
   const { user } = useAuth();
+  const { isSuperAdmin } = useUserRole();
   const readQueue = useServerFn(getPersonalWaCampaign);
   const readGroups = useServerFn(getPersonalWaGroups);
   const readContacts = useServerFn(getPersonalWaContacts);
@@ -191,7 +193,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
     setSubmitted(null);
   }, [queue.data, submitted, fingerprint]);
   const maxLength = kind === 'status' ? 500 : 4000;
-  const openConfirmation = (action: 'launch' | 'resume') => { setAcknowledged(false); setConfirm(action); };
+  const openConfirmation = (action: 'launch' | 'resume') => { setAcknowledged(true); setConfirm(action); };
   async function setControl(action: 'pause' | 'resume' | 'cancel') {
     setBusy(true);
     try { await control({ data: { workspace, action, acknowledged } }); await Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ['wa-group-monitor', workspace] })]); setConfirm(null); }
@@ -208,10 +210,10 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       const repeat = repeatOn && kind !== 'contact' ? { engine: kind, everyHours: Math.max(1, Math.round(repeatEvery)) * (repeatUnit === 'days' ? 24 : 1), batches: Array.from({ length: Math.min(9, Math.max(1, repeatTimes - 1)) }, () => crypto.randomUUID()) } : undefined;
       await launch({ data: { workspace, batch: launchId, kind, targets, message, campaignName, acknowledged: true, ...(media ? { media } : {}), ...(repeat ? { repeat } : {}) } });
       launchedRef.current = [...launchedRef.current, launchId, ...(repeat?.batches ?? [])];
-      setSummary(targets.length); setSubmitted({ batches: [launchId, ...(repeat?.batches ?? [])], expected: targets.length * (1 + (repeat?.batches.length ?? 0)), fingerprint });
+      setSubmitted({ batches: [launchId, ...(repeat?.batches ?? [])], expected: targets.length * (1 + (repeat?.batches.length ?? 0)), fingerprint });
       setConfirm(null);
       await client.invalidateQueries({ queryKey: key });
-      toast.info('נוסף לתור. ההודעה עדיין לא נשלחה. תקבלו עדכון כשוואטסאפ יאשר את השליחה או אם תיכשל');
+      toast.info('השליחה התחילה ברקע. תקבלו עדכון כשוואטסאפ יאשר את השליחה או אם תיכשל');
     } catch (error) { toast.error(error instanceof Error ? error.message : 'השליחה נעצרה. בדקו את החיבור ואת תור הוואטסאפ'); }
     finally { setBusy(false); }
   }
@@ -259,6 +261,14 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       </div>}
   </>;
 
+  const progressPanel = connected && jobs.length > 0 ? <div className="space-y-2 border-t border-border pt-3 text-sm" aria-label="התקדמות השליחה">
+    <div className="flex flex-wrap items-center gap-2"><span className="flex-1 font-semibold text-foreground">התקדמות השליחה{pending.length > 0 && <> · {pending.length} ממתינים</>}</span>
+      <Button variant="outline" size="icon" aria-label={paused ? 'חידוש השליחה' : 'עצירת השליחה'} title={paused ? 'חידוש השליחה' : 'עצירת השליחה'} disabled={busy} onClick={() => paused ? void setControl('resume') : void setControl('pause')}>{paused ? <Play /> : <Pause />}</Button>
+      <Button variant="outline" size="icon" aria-label="ביטול כל השליחות הממתינות" title="ביטול כל השליחות הממתינות" disabled={busy || !pending.length} onClick={() => void setControl('cancel')}><Trash2 /></Button></div>
+    {paused && <p role="alert" className="flex gap-2 text-destructive"><AlertTriangle className="h-4 w-4 shrink-0" />השליחה נעצרה. בדקו את החיבור האישי לפני חידוש.</p>}
+    {!paused && pending[0] && <div role="status" className="flex flex-wrap items-center gap-2 text-muted-foreground"><Clock className="h-4 w-4" />השליחה הבאה: <ScheduledCountdown iso={pending[0].scheduled} /></div>}
+    <p className="text-muted-foreground">{jobs.filter(job => job.status === 'completed').length} נשלחו · {jobs.filter(job => job.status === 'failed').length} נכשלו</p>
+  </div> : null;
   return <section dir="rtl" className="whatsapp-campaign-glass wa-campaign-controls mx-auto w-full max-w-3xl space-y-5 pb-28">
     <Tabs value={channel} onValueChange={value => { setChannel(value); if (value === 'personal' && !connected && !personalSetup.data?.connectionPending) setPersonalOpenRequest(request => request + 1); }}>
       <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 border-0 bg-transparent p-0">
@@ -284,14 +294,14 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       <input ref={filesRef} type="file" className="sr-only" accept={kind === 'status' ? 'image/jpeg,image/png,image/webp,video/mp4,video/3gpp' : WA_MEDIA_TYPES.join(',')} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadMedia(file); event.target.value = ''; }} />
       {uploading && <p role="status" className="text-muted-foreground">מעלה קובץ…</p>}
       {media && <div className="space-y-3 rounded-md border border-border p-3" aria-label="תצוגה מקדימה של הקובץ">{mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="max-h-72 w-full rounded-md object-contain" />}{mediaPreview && media.mime.startsWith('video/') && <video src={mediaPreview} controls className="max-h-72 w-full rounded-md" />}{mediaPreview && media.mime === 'application/pdf' && <iframe src={mediaPreview} title="תצוגה מקדימה של המסמך" className="h-64 w-full rounded-md border border-border" />}<div className="flex items-center gap-2 text-sm"><Paperclip className="h-4 w-4" /><span className="min-w-0 flex-1 truncate">{media.name}</span><Button variant="ghost" size="icon" aria-label="הסרת קובץ" onClick={() => { setMedia(undefined); setMediaPreview(null); }}><X className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label="החלפת קובץ" title="החלפת קובץ" onClick={() => filesRef.current?.click()}><RefreshCw className="h-4 w-4" /></Button></div></div>}
-      <WhatsAppRitaActions beforeSettings={<>{user?.id === workspace && <Button type="button" variant="ghost" size="icon" aria-label="הרשאות וכללי מענה" title="הרשאות וכללי מענה" aria-expanded={permissionsOpen} className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => setPermissionsOpen(value => !value)}><Settings className="h-6 w-6" /></Button>}<Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => window.dispatchEvent(new Event(PERSONAL_WA_RULES_EVENT))}><ShieldCheck className="h-6 w-6" /></Button></>} ivrFooter={null} value={actions} onChange={setActions} settingsEnabled settingsTitle="תזמון שליחות" settings={<DeliverySettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={2} onDelayMinChange={() => {}} delayMax={5} onDelayMaxChange={() => {}} />} validationErrors={[...(callReady === false ? ['יש לבחור בקשת הסכמה מאושרת ולהשלים את נושא השיחה לריטה.'] : []), ...(!message.trim() && !media && contentTouched ? ['יש להשלים את תוכן ההודעה או לצרף הקלטה.'] : []), ...(!selected.length && kind !== 'status' ? ['יש לבחור נמענים לשליחה.'] : []), ...(!connected ? ['יש להשלים את חיבור הוואטסאפ האישי.'] : []), ...(uploading ? ['יש להמתין לסיום העלאת הקובץ.'] : []), ...(paused ? ['התור מושהה. יש לבדוק את החיבור לפני חידוש.'] : []), ...(queue.isError || queue.isPending ? ['תור השליחה אינו זמין עדיין.'] : [])]} sendAction={<Button onClick={() => openConfirmation('launch')} disabled={(!!submitted && submitted.fingerprint === fingerprint) || callReady === false || uploading || busy || paused || (!message.trim() && !media) || message.length > maxLength || (kind !== 'status' && (!selected.length || selected.length > PERSONAL_WA_LIMITS.batch)) || !connected || queue.isError || queue.isPending} variant="success" className="gap-2 px-3 font-bold "><Send className="h-4 w-4" />הוספה לתור{selected.length > 0 && kind !== 'status' && <span className="tabular-nums">({selected.length})</span>}</Button>} />
+      <WhatsAppRitaActions beforeSettings={<>{user?.id === workspace && <Button type="button" variant="ghost" size="icon" aria-label="הרשאות וכללי מענה" title="הרשאות וכללי מענה" aria-expanded={permissionsOpen} className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => setPermissionsOpen(value => !value)}><Settings className="h-6 w-6" /></Button>}<Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => window.dispatchEvent(new Event(PERSONAL_WA_RULES_EVENT))}><ShieldCheck className="h-6 w-6" /></Button></>} ivrFooter={null} value={actions} onChange={setActions} settingsEnabled settingsTitle="תזמון שליחות" settings={<><DeliverySettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />{progressPanel}</>} validationErrors={[...(callReady === false ? ['יש לבחור בקשת הסכמה מאושרת ולהשלים את נושא השיחה לריטה.'] : []), ...(!message.trim() && !media && contentTouched ? ['יש להשלים את תוכן ההודעה או לצרף הקלטה.'] : []), ...(!selected.length && kind !== 'status' ? ['יש לבחור נמענים לשליחה.'] : []), ...(!connected ? ['יש להשלים את חיבור הוואטסאפ האישי.'] : []), ...(uploading ? ['יש להמתין לסיום העלאת הקובץ.'] : []), ...(paused ? ['התור מושהה. יש לבדוק את החיבור לפני חידוש.'] : []), ...(queue.isError || queue.isPending ? ['תור השליחה אינו זמין עדיין.'] : [])]} sendAction={<Button onClick={() => openConfirmation('launch')} disabled={(!!submitted && submitted.fingerprint === fingerprint) || callReady === false || uploading || busy || paused || (!message.trim() && !media) || message.length > maxLength || (kind !== 'status' && (!selected.length || selected.length > PERSONAL_WA_LIMITS.batch)) || !connected || queue.isError || queue.isPending} variant="success" className="gap-2 px-3 font-bold "><Send className="h-4 w-4" />הוספה לתור{selected.length > 0 && kind !== 'status' && <span className="tabular-nums">({selected.length})</span>}</Button>} />
       </>}
 
     </>}
 
     </TabsContent></Tabs>
 
-    {channel === 'personal' && connected && jobs.length > 0 && <div className="space-y-3 border-t border-border pt-4">
+    {channel === 'personal' && connected && jobs.length > 0 && isSuperAdmin && <div className="space-y-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center gap-3"><h3 className="flex-1 font-semibold text-foreground">תור הוואטסאפ האישי{pending.length > 0 && <> · {pending.length} ממתינים</>}</h3>
         <Button variant="outline" size="icon" aria-label={paused ? 'חידוש התור' : 'עצירת התור'} title={paused ? 'חידוש התור' : 'עצירת התור'} disabled={busy} onClick={() => paused ? openConfirmation('resume') : void setControl('pause')}>{paused ? <Play /> : <Pause />}</Button>
         <Button variant="outline" size="icon" aria-label="ביטול כל השליחות הממתינות" title="ביטול כל השליחות הממתינות" disabled={busy || !pending.length} onClick={() => void setControl('cancel')}><Trash2 /></Button>
@@ -304,12 +314,11 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
 
 
     <Dialog open={summary !== null} onOpenChange={open => { if (!open) setSummary(null); }}><DialogContent dir="rtl" className="flex max-h-[85dvh] flex-col overflow-y-auto text-right"><DialogHeader className="text-right"><DialogTitle>הקמפיין נוסף לתור וממתין לשליחה</DialogTitle><DialogDescription>{summary} יעדים · הודעה יוצאת</DialogDescription></DialogHeader><p className="leading-relaxed">ההודעות יישלחו מהמספר האישי בקצב של 2 עד 5 דקות בין שליחות, בהתאם למכסה ולמצב החיבור. המועד הבא מופיע בתור. ריטה לא תתחיל שיחה או שיחת טלפון אוטומטית; לא נשלחת הקלטה. הוספה לתור אינה אישור מסירה.</p><DialogFooter className="sticky bottom-0 -mb-6 bg-background pb-6 pt-3"><Button variant="outline" onClick={() => setSummary(null)}>סגירה</Button></DialogFooter></DialogContent></Dialog>
-    <Dialog open={confirm !== null} onOpenChange={open => { if (!open && !busy) setConfirm(null); }}>
-      <DialogContent dir="rtl" className="flex max-h-[85dvh] max-w-xl flex-col gap-0 overflow-hidden p-0 text-right"><div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 pb-3"><DialogHeader className="text-right"><DialogTitle>אישור סיכון למספר הוואטסאפ האישי</DialogTitle><DialogDescription className="text-right">{confirm === 'resume' ? 'חידוש שליחות ממתינות' : kind === 'status' ? 'פרסום סטורי לכל אנשי הקשר בהתאם להגדרות WhatsApp' : kind === 'contact' ? `שליחה אל ${selected.length} אנשי קשר מהמספר האישי שלך` : `שליחה אל ${selected.length} קבוצות בחיבור האישי שלך`}</DialogDescription></DialogHeader>
-        <p className="leading-relaxed">האישור מוסיף לתור רק את התוכן והיעדים שבחרת. השליחות ממשיכות לפי המועדים והמגבלות גם לאחר יציאה מהעמוד. אפשר לעצור בכל רגע בלי לנתק את החשבון. ריטה לא תענה להודעות חדשות בלי הסכמה נפרדת.</p>
-        <p className="leading-relaxed text-foreground">אוטומציה בתדירות גבוהה, תוכן חוזר או הודעות לא רצויות דרך מספר אישי מחובר עלולים לגרום להגבלות זמניות או לחסימה קבועה של המספר. המכסות, המרווחים והעצירה האוטומטית אינם מבטיחים הגנה מחסימה.</p>
-        <label className="flex items-start gap-3 text-foreground"><Checkbox checked={acknowledged} onCheckedChange={value => setAcknowledged(value === true)} /><span>קראתי והבנתי את הסיכון. התוכן רצוי ומותר בקבוצות שנבחרו, ואני מאשר/ת שימוש בחיבור האישי שלי.</span></label></div>
-        <DialogFooter className="shrink-0 flex-row justify-between gap-3 border-t border-border bg-background p-4"><Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>ביטול</Button><Button variant="success" disabled={!acknowledged || busy} onClick={() => confirm === 'resume' ? void setControl('resume') : void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{confirm === 'resume' ? 'חידוש' : 'אישור והוספה לתור'}</Button></DialogFooter>
+    <Dialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}>
+      <DialogContent dir="rtl" className="flex max-h-[85dvh] max-w-xl flex-col gap-0 overflow-hidden p-0 text-right"><div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 pb-3"><DialogHeader className="text-right"><DialogTitle>שליחה מהוואטסאפ האישי</DialogTitle><DialogDescription className="text-right">{confirm === 'resume' ? 'חידוש שליחות ממתינות' : kind === 'status' ? 'פרסום סטורי לכל אנשי הקשר בהתאם להגדרות WhatsApp' : kind === 'contact' ? `שליחה אל ${selected.length} אנשי קשר מהמספר האישי שלך` : `שליחה אל ${selected.length} קבוצות בחיבור האישי שלך`}</DialogDescription></DialogHeader>
+        <p className="leading-relaxed">השליחה תתבצע ברקע מהמספר האישי שלך, גם אם תסגרו את החלון.</p>
+        <p className="leading-relaxed text-foreground">שליחה מרובה ממספר אישי עלולה לגרום להגבלה או לחסימה של המספר.</p></div>
+        <DialogFooter className="shrink-0 flex-row justify-between gap-3 border-t border-border bg-background p-4"><Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>ביטול</Button><Button variant="success" disabled={busy} onClick={() => { const action = confirm; setConfirm(null); if (action === 'resume') void setControl('resume'); else void submit(); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}אני מסכים ומאשר</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   </section>;

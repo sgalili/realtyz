@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { campaignNameFromContent, waMediaSchema } from './whatsappCampaignOptions';
 
-export const PERSONAL_WA_LIMITS = { batch: 10, daily: 20, statusDaily: 3, minGapSeconds: 120, maxGapSeconds: 300, campaignGapMinutes: 30 } as const;
+export const PERSONAL_WA_LIMITS = { batch: 25, daily: 100, statusDaily: 3, minGapSeconds: 20, maxGapSeconds: 60, campaignGapMinutes: 5 } as const;
 export const personalWaCampaignInput = z.object({
   workspace: z.string().uuid(), batch: z.string().uuid(), kind: z.enum(['group', 'status', 'contact']),
   targets: z.array(z.object({ id: z.string().max(100), name: z.string().max(200) })).min(1).max(PERSONAL_WA_LIMITS.batch),
@@ -22,7 +22,7 @@ export const personalWaCampaignInput = z.object({
 }).transform(value => ({ ...value, campaignName: campaignNameFromContent(value.message) }));
 export type PersonalWaCampaignInput = z.infer<typeof personalWaCampaignInput>;
 export function personalWaGap(random: number) {
-  return PERSONAL_WA_LIMITS.minGapSeconds + Math.floor(Math.max(0, Math.min(0.999999, random)) * 181);
+  return PERSONAL_WA_LIMITS.minGapSeconds + Math.floor(Math.max(0, Math.min(0.999999, random)) * (PERSONAL_WA_LIMITS.maxGapSeconds - PERSONAL_WA_LIMITS.minGapSeconds + 1));
 }
 export function personalWaNextTime(scheduled: string, gate: string | null) {
   return new Date(Math.max(Date.parse(scheduled), gate ? Date.parse(gate) : 0)).toISOString();
