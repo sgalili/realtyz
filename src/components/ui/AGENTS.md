@@ -7,3 +7,4 @@
 - Multi-select lists use src/components/ui/multi-select-controls.tsx. Why: consistency.
 
 - Shared modal roots own dismissal separately from caller busy state; outside/X close presentation only, never abort started operations. Why: avoid stuck overlays while background jobs finish.
+- Shared form type scale lives in src/components/ui (Input/Textarea/SelectTrigger text-base+, Label text-base, SelectItem 20px); pages should not override sizes per field. Why: identical sizes across pages.

@@ -65,13 +65,7 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
     } finally { setLoadingMore(false); }
   };
   return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4" aria-label="איתור נכסים להתאמה">
-    <Button type="button" variant="outline" className={`relative w-full h-11 overflow-hidden gap-2 tabular-nums disabled:opacity-100 ${active ? 'border-primary bg-primary/15 text-primary' : stale ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : job?.status === 'complete' && matches.length ? 'border-success bg-success/10 text-foreground' : ''}`} disabled={!workspaceId || active || isLoading} onClick={() => trigger.mutate()} aria-live="polite" aria-busy={active}>
-      {active && <span aria-hidden className="absolute inset-0 bg-primary/10 animate-pulse motion-reduce:animate-none" />}
-      <span className="relative flex items-center justify-center gap-2 min-w-0">
-        {active ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none shrink-0" /> : <Search className="h-4 w-4 shrink-0" />}
-        {active ? `${job?.step || 'איתור נכסים'} · ${duration}` : stale ? 'הפרטים עודכנו · עדכון התאמות' : !job ? 'איתור נכסים מותאמים' : job.status === 'failed' ? 'החיפוש לא הושלם · ניסיון נוסף' : job.status === 'partial' ? `${total.toLocaleString('he-IL')} התאמות · השלמת חיפוש` : `${total.toLocaleString('he-IL')} התאמות · איתור מחדש`}
-      </span>
-    </Button>
+    {active && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-md border border-primary bg-primary/10 p-2 text-lg text-primary"><Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /><span className="min-w-0 break-words">{`${job?.step || 'איתור נכסים'} · ${duration}`}</span></p>}
     {lastChecked && <p className="text-sm text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(isNew).length.toLocaleString('he-IL')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
     {!active && job?.status === 'failed' && job.error && <p role="status" className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-base text-destructive">{job.error}</p>}
     {!active && job && (job.status === 'complete' || job.status === 'partial') && !total && <p role="status" className="text-base text-muted-foreground">לא נמצאו נכסים באותה עיר, סוג עסקה ותקציב ביד2 או במאגר הפנימי לפי הדרישות בכרטיס ובשיחות.</p>}
