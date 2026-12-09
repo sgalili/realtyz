@@ -500,7 +500,7 @@ function ProfessionalCommandCenter() {
         )}
 
         {tab === 'tours' ? (
-          <ScheduledToursCard view={taskView} onViewChange={setTaskView} month={taskMonth} onMonthChange={setTaskMonth} />
+          <ScheduledToursCard focusId={searchParams.get('focus')} view={taskView} onViewChange={setTaskView} month={taskMonth} onMonthChange={setTaskMonth} />
         ) : tab === 'leads' || tab === 'demos' ? (
           <IncomingLeadsPanel mode={tab} view={taskView} month={taskMonth} onMonthChange={setTaskMonth} openDay={taskDay} onOpenDay={setTaskDay} />
 
@@ -597,6 +597,7 @@ function EditTaskDialog({
           : null,
         when: task.dueAt ? toLocalInput(task.dueAt) : localDefaultDue(),
         priority: task.priority,
+        calendarSync: task.calendarSync !== false,
         text: task.description ?? task.title ?? '',
       }
     : undefined;
@@ -611,6 +612,7 @@ function EditTaskDialog({
       leadId: values.lead?.id ?? null,
       leadName: values.lead?.full_name ?? null,
       leadPhone: values.lead?.phone_number ?? null,
+      calendarSync: task.source === 'task' ? values.calendarSync : undefined,
     });
     toast.success('המשימה עודכנה');
     onSaved();

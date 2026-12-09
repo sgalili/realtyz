@@ -273,8 +273,9 @@ Deno.serve(async (req) => {
 
     // Internal reminder tasks created around a tour are kept off Google:
     // the tour event itself carries the calendar entry.
-    if (metadata.calendar_sync === false) return json({ ok: true, skipped: "calendar_sync_disabled" });
     const item = normalize(kind, raw);
+    const syncDisabled = metadata.calendar_sync === false;
+    if (syncDisabled && !item.existingEventId) return json({ ok: true, skipped: "calendar_sync_disabled" });
     const rowStatus = String(raw.status ?? "").toLowerCase();
     const isCancelled = ["cancelled", "canceled", "archived"].includes(rowStatus);
 
@@ -303,7 +304,7 @@ Deno.serve(async (req) => {
     if ("error" in token) return json({ ok: true, calendar: { created: false, reason: token.error } });
 
     // ── Cancelled item: drop the calendar event so nothing is orphaned ───────
-    if (item.existingEventId && (isCancelled || !item.startISO)) {
+    if (item.existingEventId && (syncDisabled || isCancelled || !item.startISO)) {
       const removed = await deleteCalendarEvent({
         accessToken: token.accessToken,
         calendarId: token.calendarId,

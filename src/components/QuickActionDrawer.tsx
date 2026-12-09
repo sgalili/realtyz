@@ -177,6 +177,7 @@ export default function QuickActionDrawer() {
         priority: values.priority,
         action_type: values.actionType ?? 'follow_up',
         whatsapp_reminder_recipient: values.whatsappRecipient ?? 'none',
+        calendar_sync: values.calendarSync !== false,
         source: 'quick_action_drawer',
       },
     });

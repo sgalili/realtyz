@@ -87,11 +87,11 @@ export function timelineInboxUrl(lead: string, event: TimelineEvent): string | n
 /** In-app destination for a timeline event's original record; messages use timelineInboxUrl instead. */
 export function timelineSourceUrl(event: Pick<TimelineEvent, 'id' | 'kind'>): string | null {
   const id = event.id.replace(/^[a-z]+-/, '');
-  if (event.id.startsWith('task-')) return `/tasks?section=tasks&focus=${encodeURIComponent(id)}`;
-  if (event.id.startsWith('tour-')) return `/tasks?section=tours&focus=${encodeURIComponent(id)}`;
-  if (event.id.startsWith('meet-')) return `/tasks?section=calls&focus=${encodeURIComponent(id)}`;
+  if (event.id.startsWith('task-')) return `/command-center?tab=tasks&focus=${encodeURIComponent(id)}`;
+  if (event.id.startsWith('tour-')) return `/command-center?tab=tours&focus=${encodeURIComponent(id)}`;
+  if (event.id.startsWith('meet-')) return `/command-center?tab=calls&focus=${encodeURIComponent(id)}`;
   if (event.id.startsWith('doc-') || event.kind === 'signature') return '/signatures';
-  if (event.kind === 'call') return '/tasks?section=calls';
+  if (event.kind === 'call') return '/command-center?tab=calls';
   return null;
 }
 

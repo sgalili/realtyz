@@ -41,6 +41,8 @@ export type CommandTask = {
   leadAvatar: string | null;
   /** A source-only property reference; it is not presented as active inventory. */
   relatedProperty: string | null;
+  /** False only when the broker turned Google Calendar publishing off for this item. */
+  calendarSync?: boolean;
 };
 
 
@@ -226,6 +228,7 @@ export function useCommandCenterTasks() {
           actionType: followup.action_type ?? m.action_type ?? null,
           leadAvatar: lead?.profile_picture_url ?? null,
           relatedProperty: null,
+          calendarSync: m.calendar_sync !== false,
         };
       });
 
@@ -566,6 +569,7 @@ export type CommandTaskEdit = {
   leadId?: string | null;
   leadName?: string | null;
   leadPhone?: string | null;
+  calendarSync?: boolean;
 };
 
 /**
@@ -630,7 +634,7 @@ export async function updateCommandTask(task: CommandTask, edit: CommandTaskEdit
   if (edit.dueAt !== undefined) patch.scheduled_for = edit.dueAt;
 
   // Contact + urgency live in the row metadata, so they are merged in place.
-  if (edit.priority !== undefined || edit.leadId !== undefined) {
+  if (edit.priority !== undefined || edit.leadId !== undefined || edit.calendarSync !== undefined) {
     const { data: current } = await (supabase as any)
       .from('scheduled_items')
       .select('metadata')
@@ -638,6 +642,7 @@ export async function updateCommandTask(task: CommandTask, edit: CommandTaskEdit
       .maybeSingle();
     const metadata = { ...((current?.metadata ?? {}) as Record<string, unknown>) };
     if (edit.priority !== undefined) metadata.priority = edit.priority;
+    if (edit.calendarSync !== undefined) metadata.calendar_sync = edit.calendarSync;
     if (edit.leadId !== undefined) {
       metadata.lead_id = edit.leadId;
       metadata.lead_name = edit.leadName ?? null;

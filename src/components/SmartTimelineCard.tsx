@@ -223,7 +223,7 @@ export default function SmartTimelineCard({
   const openSource = (event: TimelineEvent) => {
     if (event.messageTarget) { openMessage(event); return; }
     const url = timelineSourceUrl(event);
-    if (url) navigate(url);
+    if (url) navigate(url,{ state:{ returnTo:location.pathname + location.search,returnScroll:window.scrollY } });
   };
   const openMessage = (event: TimelineEvent) => {
     if (!leadId) return;

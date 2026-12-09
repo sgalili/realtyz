@@ -63,3 +63,4 @@
 - Platform mode: platform_system_settings/usePlatformMode. Why: one switch.
 - TanStack Start: src/app guards/providers, client-rendered pages, /demo router rewrite, router-compat links. Why: same guards, demo isolation.
 - AI calls (ai_call_minute) and IVR (ivr_minute) price separately. Internal Rita is proactive in suggestions only; actions need approval.
+- Tour/task links use /command-center?tab=<tab>&focus=<id> with returnTo state; /tasks redirects in beforeLoad. Google Calendar sync honors metadata.calendar_sync (default on; off removes an existing event); tour_reminder/tour_feedback never sync. Why: direct navigation and no duplicate calendar entries.

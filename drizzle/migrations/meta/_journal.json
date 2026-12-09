@@ -3137,6 +3137,13 @@
       "when": 1796820816413,
       "tag": "0447_claim_task_whatsapp_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 448,
+      "version": "7",
+      "when": 1796823803487,
+      "tag": "0448_calendar_sync_task_opt_out",
+      "breakpoints": true
     }
   ]
 }

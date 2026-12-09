@@ -8,7 +8,7 @@
  * Outbound WhatsApp always goes through the official Meta WBA gateway
  * (see src/lib/officialWa.ts) — never a personal or Green API number.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   CalendarClock,
+  FileSignature,
   Check,
   X,
   Loader2,
@@ -41,7 +42,6 @@ import { fetchAllPages } from '@/lib/fetchAllPages';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { BrandIcon } from '@/components/BrandIcon';
-import { DigitalSignatureButton } from '@/components/signature/DigitalSignatureButton';
 import { NewTourDialog, type EditableTour } from '@/components/dashboard/NewTourDialog';
 import { SignatureStatusStrip } from '@/components/signature/SignatureStatusStrip';
 import {
@@ -131,11 +131,13 @@ function dayKey(iso: string) {
 }
 
 export function ScheduledToursCard({
+  focusId,
   view: controlledView,
   onViewChange,
   month: controlledMonth,
   onMonthChange,
 }: {
+  focusId?: string | null;
   view?: ScheduleView;
   onViewChange?: (view: ScheduleView) => void;
   month?: Date;
@@ -175,6 +177,29 @@ export function ScheduledToursCard({
         .range(from, to));
     },
   });
+
+  const { data: focusedTour } = useQuery({
+    queryKey: ['scheduled-tour-focus', ownerId, focusId],
+    enabled: !!ownerId && !!focusId && !tours.some((t) => t.id === focusId),
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from('property_tours')
+        .select('id, lead_id, ends_at, client_name, client_phone, client_email, scheduled_at, property_title, property_address, status, notes, whatsapp_sent_at, listing_id, metadata, lifecycle_stage, google_event_id')
+        .eq('owner_id', ownerId!)
+        .eq('id', focusId!)
+        .maybeSingle();
+      if (error) throw error;
+      return (data ?? null) as Tour | null;
+    },
+  });
+  const visibleTours = focusedTour && !tours.some((t) => t.id === focusedTour.id) ? [focusedTour, ...tours] : tours;
+  useEffect(() => {
+    if (!focusId || !visibleTours.some((t) => t.id === focusId)) return;
+    if (view !== 'list') setView('list');
+    const timer = window.setTimeout(() => document.getElementById(`tour-${focusId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, visibleTours.length]);
 
   /** Contacts of this workspace, matched to a tour by phone number. */
   const { data: contacts } = useQuery({
@@ -349,17 +374,14 @@ export function ScheduledToursCard({
     });
 
     if (formSent) return null;
+    if (!leadId) return null;
+    const qs = new URLSearchParams({ lead: leadId, tour: t.id, template: 'tour_agreement' });
+    if (t.listing_id) qs.set('listing', t.listing_id);
     return (
-      <DigitalSignatureButton
-        lead={leadId ? { id: leadId, full_name: t.client_name, phone_number: t.client_phone } : null}
-        listingId={t.listing_id}
-        tourId={t.id}
-        label="שליחת טופס דיגיטלי"
-        iconOnly
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8 shrink-0"
-      />
+      <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="הכנת הסכם סיור לחתימה" title="הכנת הסכם סיור לחתימה"
+        onClick={() => navigate(`/signatures?${qs.toString()}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } })}>
+        <FileSignature className="h-4 w-4" />
+      </Button>
     );
   }
 
@@ -367,7 +389,7 @@ export function ScheduledToursCard({
     const leadId = leadIdOf(t);
     const notes = t.notes?.split('\n').filter(line => !line.trim().startsWith('הושלם')).join('\n').trim();
     return (
-      <div className="rounded-lg border bg-muted/20 p-3">
+      <div id={`tour-${t.id}`} data-focused={focusId === t.id ? 'true' : undefined} className={`scroll-mt-24 rounded-lg border bg-muted/20 p-3 ${focusId === t.id ? 'ring-2 ring-primary' : ''}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -427,7 +449,7 @@ export function ScheduledToursCard({
           >
             {Object.entries(STAGE_HE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          {t.google_event_id ? <span className="text-[13px] text-muted-foreground">ביומן Google</span> : null}
+          {t.google_event_id ? <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[13px] font-medium text-sky-700"><CalendarClock className="h-3.5 w-3.5" />ביומן Google</span> : t.metadata && typeof t.metadata === 'object' && (t.metadata as Record<string, unknown>).calendar_sync === false ? <span className="text-[13px] text-muted-foreground">לא ביומן Google</span> : null}
         </div>
         <div className="mt-1.5 space-y-1 text-[15px] text-muted-foreground">
           <p className="flex items-center gap-1.5">
@@ -483,10 +505,10 @@ export function ScheduledToursCard({
       {isLoading ? (
         <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
       ) : view === 'list' ? (
-        tours.length === 0 ? (
+        visibleTours.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">אין סיורים מתוזמנים כרגע</p>
         ) : (
-          tours.map((t) => <TourRow key={t.id} t={t} />)
+          visibleTours.map((t) => <TourRow key={t.id} t={t} />)
         )
       ) : (
         <ScheduleMonthGrid

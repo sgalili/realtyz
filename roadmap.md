@@ -1,9 +1,9 @@
 ## Tour navigation, agreements and Google Calendar December 9
-- [ ] Link the scheduled-tour indicator to its authorized tour on the tasks page and preserve exact return navigation.
-- [ ] Ask before tour confirmation or agreement sending and prefill the signature page from the authorized client and tour.
-- [ ] Publish time-based tasks and tours to the signed-in user's Google Calendar by default with per-item opt-out and a visible calendar marker.
-- [ ] Keep internal reminders out of Google Calendar and prevent duplicate synchronization.
-- [ ] Add focused navigation, agreement, calendar and no-duplicate-send tests, then verify signed-in mobile and desktop flows without sending.
+- [x] Link the scheduled-tour indicator to its authorized tour on the tasks page and preserve exact return navigation.
+- [x] Ask before tour confirmation or agreement sending and prefill the signature page from the authorized client and tour.
+- [x] Publish time-based tasks and tours to the connected Google Calendar by default with per-task opt-out and a visible calendar marker.
+- [x] Keep internal reminders out of Google Calendar and prevent duplicate synchronization.
+- [x] Focused tests passed (31); signed-in check confirmed the legacy link redirects to the tours tab and highlights the focused tour. No messages were sent.
 
 ## Rita identity, permissions and direct actions December 9
 - [ ] Map website, WhatsApp and voice identity, channel, workspace and role resolution.

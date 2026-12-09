@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BellRing, CalendarCheck2, Loader2, Search } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
@@ -28,6 +29,8 @@ export type TaskFormValues = {
   text: string;
   actionType?: string;
   whatsappRecipient?: TaskWhatsappRecipient;
+  /** Publish this time-based item to the connected Google Calendar; on by default. */
+  calendarSync?: boolean;
 };
 
 const TASK_TYPE_OPTIONS = [
@@ -87,6 +90,7 @@ export default function TaskFormDialog({
   const [actionType, setActionType] = useState('follow_up');
   const [whatsappRecipient, setWhatsappRecipient] = useState<TaskWhatsappRecipient>('none');
   const [text, setText] = useState('');
+  const [calendarSync, setCalendarSync] = useState(true);
   const [saving, setSaving] = useState(false);
   const [calendarSlots, setCalendarSlots] = useState<Array<{ start: string; end: string }>>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
@@ -100,12 +104,13 @@ export default function TaskFormDialog({
     setActionType(initial?.actionType || 'follow_up');
     setWhatsappRecipient(initial?.whatsappRecipient || 'none');
     setText(initial?.text ?? '');
+    setCalendarSync(initial?.calendarSync !== false);
     setLeadQuery('');
     setLeadResults([]);
     setCalendarSlots([]);
     setCalendarConnected(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initial?.lead?.id, initial?.when, initial?.priority, initial?.text, initial?.actionType, initial?.whatsappRecipient]);
+  }, [open, initial?.lead?.id, initial?.when, initial?.priority, initial?.text, initial?.actionType, initial?.whatsappRecipient, initial?.calendarSync]);
 
   useEffect(() => {
     if (!open || !ownerId || personal) return;
@@ -154,7 +159,7 @@ export default function TaskFormDialog({
     if (!when) { toast.error('בחר מועד'); return; }
     setSaving(true);
     try {
-      await onSubmit({ lead, when, priority, text: text.trim(), actionType, whatsappRecipient });
+      await onSubmit({ lead, when, priority, text: text.trim(), actionType, whatsappRecipient, calendarSync });
       onOpenChange(false);
     } catch (e: any) {
       toast.error(e?.message ?? 'שמירת המשימה נכשלה');
@@ -265,9 +270,13 @@ export default function TaskFormDialog({
             </div>
           </div>
 
-          {calendarConnected === false && (
-            <p className="text-sm text-muted-foreground">היומן אינו מחובר. ניתן לבחור מועד ידנית.</p>
+          {!personal && calendarConnected === false && (
+            <a href="/settings/connections" className="text-sm font-medium text-primary underline-offset-4 hover:underline">התחבר ליומן Google</a>
           )}
+          {!personal && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+            <span className="text-sm font-semibold">פרסום ביומן Google</span>
+            <Switch checked={calendarSync} onCheckedChange={setCalendarSync} aria-label="פרסום ביומן Google" />
+          </label>}
           {calendarSlots.length > 0 && (
             <div className="grid grid-cols-1 gap-2">
               {calendarSlots.map((slot) => {
