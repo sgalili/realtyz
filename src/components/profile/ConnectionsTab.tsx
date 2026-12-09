@@ -22,6 +22,7 @@ import { FacebookGroupsIcon } from '@/components/icons/FacebookGroupsIcon';
 import { InstagramConnectionCard } from '@/components/profile/InstagramConnectionCard';
 import { useFacebookHealth } from '@/hooks/useFacebookHealth';
 import { useMetaPageBinding } from '@/hooks/useMetaPageBinding';
+import { OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import { MetaWhatsAppAuthCard } from '@/components/settings/MetaWhatsAppAuthCard';
 import { WorkspaceSmsCard } from '@/components/profile/WorkspaceSmsCard';
 import { GoogleApiCredentialsCard } from '@/components/profile/GoogleApiCredentialsCard';
@@ -376,7 +377,8 @@ export function ConnectionsTab() {
       ? ['בודק חיבור…', 'idle']
       : ['לא מחובר', 'idle'];
 
-  const officialPhone = waPhone;
+  // Every account is connected to Rita's shared official number from the start; no setup is needed.
+  const officialPhone = waPhone ?? (!isSuperAdmin && waMode !== 'qr_session' ? OFFICIAL_WABA_PHONE : null);
   const personalPhone = greenPhone;
   const greenLive = greenReady;
 
@@ -520,7 +522,7 @@ export function ConnectionsTab() {
               <WhatsAppConnectionModeCard memberView />
             </section>
           )}
-          {(waMode === 'qr_session' || !isSuperAdmin) && (
+          {waMode === 'qr_session' && (
             <section className="space-y-2 border-t pt-4">
               <h4 className="text-sm font-semibold">
                 מספר ווטסאפ אישי
