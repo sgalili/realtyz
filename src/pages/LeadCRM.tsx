@@ -61,7 +61,7 @@ import {
   Heart, MessageCircle, UserPlus, Map, Smile, Meh, Frown,
   Wallet, Compass, Radio, Target, Home as HomeIcon, Phone as PhoneIcon, Mail,
   Loader2, Pencil, Check, Send, SlidersHorizontal, Snowflake, Sun, Flame, Handshake, PenLine, Mountain,
-  Square, SquareCheckBig, ListTodo, Bell,
+  Square, SquareCheckBig,
 } from 'lucide-react';
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -92,6 +92,7 @@ import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import LinkedPropertiesField from '@/components/leads/LinkedPropertiesField';
 import { ClosingRoomDialog } from '@/components/dealroom/ClosingRoomDialog';
 import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskFormDialog';
+import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { FileSignature } from 'lucide-react';
 import { LeadSignatureStatusSelect } from '@/components/signature/LeadSignatureStatusSelect';
 import LeadEnrichmentPanel, { LeadEnrichmentButton, LeadEnrichmentIconButton } from '@/components/leads/LeadEnrichmentPanel';
@@ -2500,14 +2501,16 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
                         {listingsEnabled && (
-                          <button type="button" aria-label="חתימה דיגיטלית" title="חתימה דיגיטלית" aria-expanded={cardPanel === 'signature'} onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-orange-500 transition-colors hover:bg-muted ${cardPanel === 'signature' ? 'ring-2 ring-current ring-offset-2 ring-offset-background' : ''}`}><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} /></button>
+                          <button type="button" aria-label="חתימה דיגיטלית" title="חתימה דיגיטלית" aria-expanded={cardPanel === 'signature'} onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-orange-500 transition-colors hover:bg-muted"><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} />{cardPanel === 'signature' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute bottom-0 left-1/2 h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}</button>
                         )}
-                        {selectedMatchKind && <button type="button" aria-label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" aria-expanded={cardPanel === 'matching'} onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10 ${cardPanel === 'matching' ? 'ring-2 ring-current ring-offset-2 ring-offset-background' : ''}`}>
+                        {selectedMatchKind && <button type="button" aria-label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" aria-expanded={cardPanel === 'matching'} onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
                           <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                          {cardPanel === 'matching' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute bottom-0 left-1/2 h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                         </button>}
                         {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} />}
-                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" aria-expanded={cardPanel === 'task'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-lead-task transition-colors hover:bg-lead-task/10 ${cardPanel === 'task' ? 'ring-2 ring-current ring-offset-2 ring-offset-background' : ''}`}>
-                          <Bell className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" aria-expanded={cardPanel === 'task'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-lead-task transition-colors hover:bg-lead-task/10">
+                          <TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                          {cardPanel === 'task' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute bottom-0 left-1/2 h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                         </button>
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />

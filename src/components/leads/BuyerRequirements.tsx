@@ -108,7 +108,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
         <RequirementTagsInput id={`buyer-${leadId}-requirements`} tags={parseUnifiedRequirements(requirementsDraft)} onChange={tags => setRequirementsDraft(tags.join('\n'))} placeholder="לדוגמה: דירה חדשה, מרפסת שמש, ללא תמ״א" />
         <div className="flex items-center justify-between gap-3">
           <Button type="button" variant="outline" disabled={savingRequirements} onClick={() => setEditingRequirements(false)}>ביטול</Button>
-          <Button type="button" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
+          <Button type="button" className="bg-success text-success-foreground hover:bg-success/90 disabled:bg-success disabled:text-success-foreground disabled:opacity-100" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
         </div>
       </div> : requirementsText ? <div className="flex flex-wrap gap-2">{parseUnifiedRequirements(requirementsText).map(tag => <span key={tag} className="rounded-full bg-primary/10 px-3 py-1 text-base font-medium text-foreground">{tag}</span>)}</div> : null}
     </div>

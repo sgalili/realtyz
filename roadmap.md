@@ -1,3 +1,8 @@
+## Active action caret and compact requirement tags December 9
+- [x] Replace active-action rings with a small downward caret and add a plus to task bell icons.
+- [x] Keep requirement save green while disabled, focus keyword entry and fit the tag panel height to its rows.
+- [x] Six focused tests passed. Signed-in mobile browser verification found no button shadow, one caret per active inline action, a bell plus, focused keyword input, green save and natural tag height growth from 134px to 174px only after adding a row. No requirements or client data were saved and no page errors occurred.
+
 ## Client actions, buyer forms and cross-channel Rita completion December 9
 - [x] Refine client actions, left-facing return, compact recent activity, purple task bell and active-action framing.
 - [x] Support desired price ranges in buyer and renter creation, preserve price in matching, use green add actions and fix WhatsApp field and dropdown dismissal.

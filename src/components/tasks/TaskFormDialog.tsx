@@ -5,7 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BellRing, CalendarDays, Loader2, Search } from 'lucide-react';
+import { CalendarDays, Loader2, Search } from 'lucide-react';
+import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { TaskCalendarPanel } from '@/components/tasks/TaskCalendarPanel';
 
 const MENU = '__menu';
@@ -199,7 +200,7 @@ export default function TaskFormDialog({
           <div className="flex items-center gap-2">
             {!personal && <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
             <D.Title className="flex min-w-0 items-center gap-2 text-lg font-extrabold">
-              <BellRing className="h-5 w-5 shrink-0 text-lead-task" />
+              <TaskBellIcon className="h-5 w-5 shrink-0 text-lead-task" />
               <span className="min-w-0 truncate">{title}</span>
             </D.Title>
           </div>
@@ -309,7 +310,7 @@ export default function TaskFormDialog({
 
           {footerNote && <p className="text-sm text-muted-foreground">{footerNote}</p>}
           <Button className="w-full font-bold" onClick={submit} disabled={saving}>
-            {saving ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <BellRing className="me-2 h-4 w-4" />}
+            {saving ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <TaskBellIcon className="me-2 h-4 w-4" />}
             {submitLabel}
           </Button>
         </div>

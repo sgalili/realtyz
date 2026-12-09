@@ -6,7 +6,7 @@ import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { CRM_IMPORT_ACTIVITY, CRM_IMPORT_TASK, importedTaskTitle, importedTaskStatus, importedTaskDueAt, importedTaskAction, importedActivityNextAction } from '@/lib/crmImport';
 import { timelineDate as asDate, timelineEvents, recentTimelineEvents, timelineMessageTarget, timelineInboxUrl, isOpenTimelineTask, shouldRotateTimeline, TIMELINE_ROTATION_MS, timelineChannelHebrew, timelineStatusHebrew, timelineHebrew, uniqueTimelineText, timelineTextOutsideLabel, timelineSourceUrl, nextTimelineSlide, TIMELINE_AUTOPLAY_MS, timelineStatusInLabel, type TimelineEvent } from '@/lib/smartTimeline';
 import { resolveLeadGender } from '@/lib/hebrewGender';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { normalizeTimelinePanelHeight, shouldCollapseTimelinePanel, TIMELINE_PANEL_DEFAULT_HEIGHT, timelinePanelHeightFromDrag, timelinePanelStorageKey } from '@/lib/timelinePanelSize';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { useQuery } from '@tanstack/react-query';
@@ -17,19 +17,20 @@ import { Badge } from '@/components/ui/badge';
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@/components/ui/carousel';
 import {
   Clock, Phone, MessageSquare, Home, StickyNote, Handshake, CalendarDays, Loader2,
-  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2, Bell, Settings2, MessageSquareText, Pause, Play, Link2,
+  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2, Settings2, MessageSquareText, Pause, Play, Link2,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { NOTE_CATEGORY_LABEL } from '@/lib/noteActions';
+import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 
-const KIND_STYLE: Record<string, { icon: typeof Phone; cls: string }> = {
+const KIND_STYLE: Record<string, { icon: ComponentType<{ className?: string }>; cls: string }> = {
   call: { icon: Phone, cls: 'bg-deal-blue/10 text-deal-blue' },
   message: { icon: MessageSquare, cls: 'bg-success/10 text-success' },
   showing: { icon: Home, cls: 'bg-warning/10 text-warning' },
   meeting: { icon: CalendarDays, cls: 'bg-social-messenger/10 text-social-messenger' },
   offer: { icon: Handshake, cls: 'bg-destructive/10 text-destructive' },
   note: { icon: StickyNote, cls: 'bg-muted text-muted-foreground' },
-  task: { icon: Bell, cls: 'bg-lead-task/10 text-lead-task' },
+  task: { icon: TaskBellIcon, cls: 'bg-lead-task/10 text-lead-task' },
   signature: { icon: FileSignature, cls: 'bg-signature/10 text-signature' },
   system: { icon: Settings2, cls: 'bg-muted text-muted-foreground' },
 };

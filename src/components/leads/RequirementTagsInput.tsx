@@ -16,12 +16,12 @@ export function RequirementTagsInput({ id, tags, onChange, placeholder }: { id: 
     if (next.length !== tags.length) onChange(next);
   };
   const commit = () => { const value = text.trim(); if (value) add([value]); setText(''); };
-  return <div className="flex min-h-14 flex-wrap items-center gap-2 rounded-md border border-input bg-background p-2 focus-within:ring-2 focus-within:ring-ring" onClick={() => document.getElementById(id)?.focus()}>
+  return <div className="flex flex-wrap items-center gap-2 rounded-md border border-input bg-background p-2 focus-within:ring-2 focus-within:ring-ring" onClick={() => document.getElementById(id)?.focus()}>
     {tags.map(tag => <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-base font-medium text-foreground">
       <span className="min-w-0 break-words">{tag}</span>
       <button type="button" className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-primary/20 hover:text-foreground" aria-label={`מחיקת ${tag}`} onClick={event => { event.stopPropagation(); onChange(tags.filter(item => item !== tag)); }}><X className="h-4 w-4" /></button>
     </span>)}
-    <input id={id} dir="rtl" aria-label="הוספת דרישה או מילת מפתח" className="min-w-32 flex-1 bg-transparent px-1 py-1 text-lg outline-hidden placeholder:text-muted-foreground" value={text} placeholder={tags.length ? '' : placeholder}
+    <input id={id} dir="rtl" autoFocus aria-label="הוספת דרישה או מילת מפתח" className="min-w-32 flex-1 bg-transparent px-1 py-1 text-lg outline-hidden placeholder:text-muted-foreground" value={text} placeholder={tags.length ? '' : placeholder}
       onChange={event => { const { tags: created, rest } = splitTagInput(event.target.value); if (created.length) add(created); setText(rest); }}
       onKeyDown={event => {
         if (event.key === 'Enter') { event.preventDefault(); commit(); }
