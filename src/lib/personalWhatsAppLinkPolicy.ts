@@ -36,3 +36,20 @@ export function personalWaNextCode(current: PersonalWaLinkResult | null, polled:
   if (current?.kind === 'code' && current.value) return current;
   return polled ? { kind: 'code', value: polled } : { kind: 'expired', value: '' };
 }
+
+/** How long the screen waits for the provider to report the device as linked after the user says they confirmed it. */
+export const PERSONAL_WA_CONFIRM_TIMEOUT_MS = 120_000;
+
+export type PersonalWaFailureReason = 'expired' | 'network' | 'replaced' | 'permission' | 'blocked' | 'unconfirmed' | 'unknown';
+
+/** Names the exact cause of a linking failure, for the screen and for the console. */
+export function classifyPersonalWaFailure(message: string, state?: string | null): { reason: PersonalWaFailureReason; text: string } {
+  const m = message || '';
+  if (state === 'blocked' || state === 'suspended' || state === 'yellowCard' || /אינו זמין לחיבור/.test(m)) return { reason: 'blocked', text: 'וואטסאפ חסם זמנית את המופע לחיבור. המתינו מעט והפיקו קוד חדש' };
+  if (/פג|expired|תוקף/i.test(m)) return { reason: 'expired', text: 'תוקף הקוד או הסשן פג לפני שהחיבור אושר. הפיקו קוד חדש והקלידו אותו מיד' };
+  if (/שונה מהמספר|ייחודי|מחובר במקום אחר|conflict|replaced/i.test(m)) return { reason: 'replaced', text: 'הסשן הוחלף: חובר מספר אחר או שהמספר כבר מקושר בחשבון אחר. החיבור בוטל, אפשר להפיק קוד חדש' };
+  if (/הרשא|מנוי|הניסיון הסתיים|401|403|unauthori[sz]ed|forbidden|רק את המספר/i.test(m)) return { reason: 'permission', text: `שגיאת הרשאה או משתמש: ${/[\u0590-\u05FF]/.test(m) ? m : 'אין הרשאה לחבר את המספר הזה'}` };
+  if (/timeout|timed out|fetch|network|abort|green_http_5|השהיה|לא הגיב|תקשורת|קוד (500|502|503|504)/i.test(m)) return { reason: 'network', text: 'ניתוק או שגיאת רשת מול שרת החיבור. ההתקדמות נשמרה, אפשר לבדוק שוב או להפיק קוד חדש' };
+  if (/לא אושר|unconfirmed/.test(m) || state === 'notAuthorized') return { reason: 'unconfirmed', text: 'וואטסאפ עדיין לא דיווח על אישור המכשיר. ודאו שהקלדתם את הקוד במכשירים מקושרים ואישרתם, או הפיקו קוד חדש' };
+  return { reason: 'unknown', text: /[\u0590-\u05FF]/.test(m) ? m : 'החיבור לא הושלם מסיבה לא מזוהה. הפיקו קוד חדש' };
+}

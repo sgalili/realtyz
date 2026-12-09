@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
-import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn } from '@/lib/personalWhatsAppSetup.functions';
-import { isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
+import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn, restartPersonalWaPairingFn } from '@/lib/personalWhatsAppSetup.functions';
+import { classifyPersonalWaFailure, PERSONAL_WA_CONFIRM_TIMEOUT_MS, isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -207,6 +207,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const poll = useServerFn(pollPersonalWaLink);
   const recordOtp = useServerFn(recordPersonalWaOtpSent);
   const resetLink = useServerFn(resetPersonalWaLinkFn);
+  const restartPairing = useServerFn(restartPersonalWaPairingFn);
+  const [linkState, setLinkState] = useState<string | null>(null);
+  const [confirmStartedAt, setConfirmStartedAt] = useState<number | null>(null);
   const startRef = useRef<() => void>(() => {});
   const resetRef = useRef<() => void>(() => {});
   const ts = (v: string | null | undefined) => (v ? Date.parse(v) : NaN);
@@ -318,6 +321,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         } else if (!stopped && 'kind' in r && r.kind === 'code') {
           setResult(cur => personalWaNextCode(cur, r.value));
         }
+        if (!stopped && 'state' in r) setLinkState(r.state ?? null);
       } catch (e) {
         failures += 1;
         console.error('[personal-wa] link check failed', e instanceof Error ? e.message : e);
@@ -328,8 +332,10 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
           // Only exhausted retries pause polling. Neither a code nor completed steps are cleared.
           if (failures >= 3) {
             window.clearInterval(pollTimer); setChecking(false); setCheckingSlow(false); setCheckStartedAt(null);
+            const cause = classifyPersonalWaFailure(e instanceof Error ? e.message : String(e));
+            console.error('[personal-wa] diagnostic', { reason: cause.reason, failures, message: e instanceof Error ? e.message : e });
             setError({
-              text: 'השרת חווה כרגע השהיה זמנית בתגובה. ההתקדמות והקוד נשמרו. אפשר לבדוק שוב עכשיו',
+              text: cause.text,
               temporary: true,
               retry: () => { setError(null); setPollRound(n => n + 1); },
             });
@@ -341,7 +347,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
           setChecking(false); setCheckingSlow(false); setCheckStartedAt(null);
           setResult({ kind: 'unavailable', value: '' });
           setFailCount(n => n + 1);
-          setError({ text: friendlyError(e, 'הקישור לא הושלם. לחצו על נסו שוב לאיפוס והתחלה מחדש'), retry: () => resetRef.current() });
+          const cause = classifyPersonalWaFailure(e instanceof Error ? e.message : String(e));
+          console.error('[personal-wa] diagnostic', { reason: cause.reason, message: e instanceof Error ? e.message : e });
+          setError({ text: cause.text, retry: () => void newCode() });
         }
       } finally { polling = false; }
     }, personalWaPollDelay(resultKind ?? 'provisioning'));
@@ -355,6 +363,28 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
     const t = window.setTimeout(() => setResult(cur => cur?.kind === 'code' ? { kind: 'expired', value: '' } : cur), Math.max(0, left));
     return () => window.clearTimeout(t);
   }, [resultKind, phaseStart]);
+
+  // After the user says they confirmed the device: a bounded live wait, then the exact cause instead of a generic failure.
+  useEffect(() => {
+    if (!confirmStartedAt || resultKind === 'linked') return;
+    const left = PERSONAL_WA_CONFIRM_TIMEOUT_MS - (Date.now() - confirmStartedAt);
+    const t = window.setTimeout(() => {
+      const cause = classifyPersonalWaFailure(result?.kind === 'expired' ? 'expired' : '', linkState);
+      console.error('[personal-wa] diagnostic: confirmation timeout', { reason: cause.reason, state: linkState, waitedMs: PERSONAL_WA_CONFIRM_TIMEOUT_MS });
+      setConfirmStartedAt(null);
+      setError({ text: cause.text, retry: () => void newCode() });
+    }, Math.max(0, left));
+    return () => window.clearTimeout(t);
+  }, [confirmStartedAt, resultKind, linkState, result?.kind]);
+  useEffect(() => { if (resultKind === 'linked') setConfirmStartedAt(null); }, [resultKind]);
+
+  const newCode = () => run('restart', 'הפקת קוד חדש נכשלה', async () => {
+    if (!workspace) return;
+    console.info('[personal-wa] clean pairing restart requested');
+    await withTimeout(restartPairing({ data: { workspace, phone } }), 20000);
+    setConfirmStartedAt(null); setLinkState(null); setResult(null); setError(null); setFailCount(0);
+    window.setTimeout(() => startRef.current(), 0);
+  }, () => void newCode());
 
   const start = () => run('start', 'לא ניתן להתחיל את החיבור כרגע', async () => {
     if (!workspace) return;
@@ -431,7 +461,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
             </>}
           </div>
         ) : result?.kind === 'expired' ? (
-          <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p>{!error && <Button className={greenBtn} disabled={busy} onClick={() => void start()}><RefreshCw className="h-5 w-5" />רענן קוד</Button>}</div>
+          <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p>{!error && <Button className={greenBtn} disabled={busy} onClick={() => void newCode()}><RefreshCw className="h-5 w-5" />נסה שוב / הפק קוד חדש</Button>}</div>
         ) : !result || result.kind === 'verify' ? (
           !otpSent ? <div className="space-y-3">
             <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
@@ -451,6 +481,11 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
               {!result.value && <p role="status" className="text-sm text-muted-foreground">הקוד עדיין לא התקבל מהמופע. ממתינים, זה מתעדכן לבד</p>}
               <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
               <WhatsAppLinkSlider />
+              {result.value && !confirmStartedAt && !error && <Button type="button" className={greenBtn} onClick={() => { console.info('[personal-wa] user confirmed device, live status check started'); setConfirmStartedAt(Date.now()); setPollRound(n => n + 1); }}><CheckCircle2 className="h-5 w-5" />הזנתי ואישרתי את הקוד</Button>}
+              {confirmStartedAt && !error && <div role="status" className="space-y-1 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3">
+                <p className="flex items-center justify-center gap-2 font-semibold"><Loader2 className="h-5 w-5 animate-spin" />ממתין לאישור חיבור...</p>
+                <p className="text-sm text-muted-foreground"><span dir="ltr" className="tabular-nums">{secs(confirmStartedAt)}</span> מתוך {PERSONAL_WA_CONFIRM_TIMEOUT_MS / 1000} שניות · מצב נוכחי: {linkState === 'notAuthorized' ? 'המכשיר טרם אושר' : linkState === 'starting' ? 'המופע עולה' : linkState === 'authorized' ? 'אושר, מאמתים מספר' : linkState ? linkState : 'בודקים'}</p>
+              </div>}
             </>}
             {result.kind === 'provisioning' && !waitStart && secs(phaseStart) > 60 && !error && <div role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm"><p>הקישור טרם הושלם במכשיר והשרת עדיין לא החזיר קוד. ההתקדמות נשמרה.</p><Button type="button" size="sm" onClick={() => { setPhaseStart(Date.now()); setPollRound(n => n + 1); }}>בדיקה חוזרת</Button></div>}
             {result.kind === 'provisioning' && !waitStart && secs(phaseStart) <= 60 && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות</p>}
@@ -461,6 +496,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}
+        {!done && !busy && (result?.kind === 'code' || (error && !!result && result.kind !== 'expired')) && <Button type="button" variant="outline" className="mx-auto flex min-h-11 w-full max-w-sm gap-2" onClick={() => void newCode()}><RefreshCw className="h-4 w-4" />נסה שוב / הפק קוד חדש</Button>}
         {!done && !busy && !error && (result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 600)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}
       {/* Trial transparency at the bottom of the connection area: the price after the free trial and the benefits. */}

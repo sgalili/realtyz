@@ -348,7 +348,7 @@ function codeLive(row: { pairing_code: string | null; code_issued_at: string | n
   return !!row?.pairing_code && !!row.code_issued_at && Date.now() - Date.parse(row.code_issued_at) < CODE_TTL_MS;
 }
 
-export type PersonalWaPollResult = { connected: true } | { connected: false; kind: 'code' | 'provisioning'; value: string };
+export type PersonalWaPollResult = { connected: true } | { connected: false; kind: 'code' | 'provisioning'; value: string; state?: string };
 
 export async function pollPersonalWaPairing(admin: Client, userId: string, workspace: string, phone: string): Promise<PersonalWaPollResult> {
   const { data: saved, error: savedError } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token').eq('workspace_owner_id', workspace).maybeSingle();
@@ -380,7 +380,7 @@ export async function pollPersonalWaPairing(admin: Client, userId: string, works
   }
   if (current.state === 'notAuthorized') {
     // A code already issued is never replaced by a poll (a new request restarts the instance and the phone shows "לא ניתן להתחבר").
-    if (codeIssued) return { connected: false, kind: 'code' as const, value: codeLive(issued) ? issued!.pairing_code ?? '' : '' };
+    if (codeIssued) return { connected: false, kind: 'code' as const, value: codeLive(issued) ? issued!.pairing_code ?? '' : '', state: current.state };
     let next: PersonalWaLinkResult;
     try { next = await requestPairing(admin, userId, workspace, phone, true); }
     catch (error) {
@@ -398,7 +398,28 @@ export async function pollPersonalWaPairing(admin: Client, userId: string, works
     return { connected: false, kind: 'provisioning', value: '' };
   }
   if (current.state === 'blocked' || current.state === 'suspended' || current.state === 'yellowCard') throw new Error('המופע אינו זמין לחיבור כרגע');
-  return { connected: false, kind: 'provisioning' as const, value: '' };
+  console.info('[personal-wa] waiting for link', { state: current.state ?? 'unknown', codeIssued });
+  if (codeIssued) return { connected: false, kind: 'code' as const, value: codeLive(issued) ? issued!.pairing_code ?? '' : '', state: current.state };
+  return { connected: false, kind: 'provisioning' as const, value: '', state: current.state };
+}
+
+/** One-click clean restart of the pairing only: logs out the stuck session and drops the old code, keeping the verified number. */
+export async function restartPersonalWaPairing(admin: Client, userId: string, workspace: string, phone: string) {
+  const { data: own, error } = await admin.from('workspace_whatsapp_settings').select('qr_status,green_api_instance_id,green_api_token').eq('workspace_owner_id', workspace).maybeSingle();
+  if (error) throw new Error('איפוס הקוד נכשל');
+  if (own?.qr_status === 'connected') return { restarted: false };
+  if (own?.green_api_instance_id && own.green_api_token && own.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID']) {
+    const released = await releasePairingSession(own.green_api_instance_id, own.green_api_token).catch(() => 'released' as const);
+    if (released === 'missing') await forgetMissingInstance(admin, userId, workspace, own.green_api_instance_id);
+  }
+  const now = new Date().toISOString();
+  await savePersonalWaProgress(admin, userId, workspace, { phone: intl(phone), pairing_code: null, code_issued_at: null, phase_started_at: now });
+  if (own) {
+    const idle = await admin.from('workspace_whatsapp_settings').update({ qr_status: 'pending', last_checked_at: now }).eq('workspace_owner_id', workspace).neq('qr_status', 'connected');
+    if (idle.error) throw new Error('איפוס הקוד נכשל');
+  }
+  console.info('[personal-wa] pairing restarted cleanly');
+  return { restarted: true };
 }
 
 export async function checkPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string): Promise<{ connected: boolean; state?: string }> {
