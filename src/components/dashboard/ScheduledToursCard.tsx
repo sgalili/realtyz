@@ -9,7 +9,7 @@
  * (see src/lib/officialWa.ts) — never a personal or Green API number.
  */
 import { useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useLocation, useNavigate } from '@/lib/router-compat';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -143,6 +143,7 @@ export function ScheduledToursCard({
 } = {}) {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const [internalView, setInternalView] = useState<ScheduleView>('list');
   const view = controlledView ?? internalView;
   const setView = onViewChange ?? setInternalView;
@@ -185,18 +186,22 @@ export function ScheduledToursCard({
         .select('id, phone_number, profile_picture_url')
         .eq('workspace_owner_id', ownerId!)
         .limit(2000);
-      const map = new Map<string, { id: string; avatar: string | null }>();
+      const byPhone = new Map<string, { id: string; avatar: string | null }>();
+      const byId = new Map<string, { id: string; avatar: string | null }>();
       for (const row of (data ?? []) as any[]) {
+        const contact = { id: String(row.id), avatar: row.profile_picture_url ?? null };
         const key = String(row.phone_number ?? '').replace(/\D/g, '').slice(-9);
-        if (key) map.set(key, { id: String(row.id), avatar: row.profile_picture_url ?? null });
+        if (key) byPhone.set(key, contact);
+        byId.set(contact.id, contact);
       }
-      return map;
+      return { byPhone, byId };
     },
   });
 
   const phoneKey = (phone: string | null) => String(phone ?? '').replace(/\D/g, '').slice(-9);
-  const avatarOf = (phone: string | null) => contacts?.get(phoneKey(phone))?.avatar ?? null;
-  const leadIdOf = (phone: string | null) => contacts?.get(phoneKey(phone))?.id ?? null;
+  const contactOf = (t: Tour) => (t.lead_id ? contacts?.byId.get(t.lead_id) : undefined) ?? contacts?.byPhone.get(phoneKey(t.client_phone));
+  const avatarOf = (t: Tour) => contactOf(t)?.avatar ?? null;
+  const leadIdOf = (t: Tour) => t.lead_id ?? contactOf(t)?.id ?? null;
 
   /**
    * Cover photo of every property that has a scheduled tour, so each tour row
@@ -324,7 +329,7 @@ export function ScheduledToursCard({
   }, [tours]);
 
   function DigiformAction({ t }: { t: Tour }) {
-    const leadId = t.lead_id ?? leadIdOf(t.client_phone);
+    const leadId = leadIdOf(t);
     const { data: formSent = false } = useQuery({
       queryKey: ['tour-digiform-sent', leadId, t.listing_id],
       enabled: !!leadId,
@@ -350,35 +355,39 @@ export function ScheduledToursCard({
         listingId={t.listing_id}
         tourId={t.id}
         label="שליחת טופס דיגיטלי"
-        className="mt-2"
+        iconOnly
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8 shrink-0"
       />
     );
   }
 
   function TourRow({ t }: { t: Tour }) {
+    const leadId = leadIdOf(t);
+    const notes = t.notes?.split('\n').filter(line => !line.trim().startsWith('הושלם')).join('\n').trim();
     return (
       <div className="rounded-lg border bg-muted/20 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
-            <button
-              type="button"
-              className="flex min-w-0 items-center gap-2 hover:text-primary"
-              onClick={() => {
-                const leadId = t.lead_id ?? leadIdOf(t.client_phone);
-                if (leadId) navigate(`/lead-crm/${leadId}`);
-              }}
-              disabled={!(t.lead_id ?? leadIdOf(t.client_phone))}
-              aria-label={`פתיחת כרטיס ליד של ${t.client_name}`}
-            >
-              <ContactAvatar name={t.client_name} imageUrl={avatarOf(t.client_phone)} className="h-8 w-8" />
-              <span className="truncate hover:underline">{t.client_name}</span>
-            </button>
-            {(t.lead_id ?? leadIdOf(t.client_phone)) ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            className="flex min-w-0 items-center gap-2 text-base font-semibold text-foreground hover:text-primary"
+            onClick={() => {
+              if (leadId) navigate(`/lead-crm/${leadId}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } });
+            }}
+            disabled={!leadId}
+            aria-label={`פתיחת כרטיס ליד של ${t.client_name}`}
+          >
+            <ContactAvatar name={t.client_name} imageUrl={avatarOf(t)} className="h-8 w-8" />
+            <span className="truncate hover:underline">{t.client_name}</span>
+          </button>
+          <div className="flex flex-wrap items-center gap-1">
+            {leadId ? (
               <Button
                 size="icon"
                 variant="ghost"
                 className="h-8 w-8 text-[hsl(var(--social-whatsapp))]"
-                onClick={() => navigate(`/inbox?lead=${t.lead_id ?? leadIdOf(t.client_phone)}&channel=whatsapp`)}
+                onClick={() => navigate(`/inbox?lead=${leadId}&channel=whatsapp`)}
                 aria-label="פתיחת WhatsApp"
                 title="WhatsApp"
               >
@@ -390,59 +399,37 @@ export function ScheduledToursCard({
                 <Phone className="h-4 w-4" />
               </a>
             </Button>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <button type="button" onClick={() => setConfirmTarget(t)} title="לחיצה לעדכון אישור הלקוח">
-              <Badge variant="outline" className={`cursor-pointer transition-opacity hover:opacity-80 ${STATUS_CLASS[displayStatus(t)] ?? ''}`}>
-                {STATUS_HE[displayStatus(t)] ?? t.status}
-              </Badge>
-            </button>
-            <select
-              aria-label="שלב הסיור"
-              value={t.lifecycle_stage ?? 'scheduled'}
-              onChange={(e) => setStage.mutate({ id: t.id, stage: e.target.value })}
-              className="h-7 rounded-md border border-input bg-background px-1.5 text-xs"
-            >
-              {Object.entries(STAGE_HE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            {t.google_event_id ? <span className="text-[11px] text-muted-foreground">ביומן Google</span> : null}
-            <div className="flex items-center gap-1">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-8 w-8"
-                onClick={() => setEditTarget(t)}
-                aria-label="עריכת הסיור"
-                title="עריכה"
-              >
-                <Pencil className="h-4 w-4" />
+            <DigiformAction t={t} />
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditTarget(t)} aria-label="עריכת הסיור" title="עריכה">
+              <Pencil className="h-4 w-4" />
+            </Button>
+            {t.status !== 'completed' ? (
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-[hsl(var(--success))]" onClick={() => setStatus.mutate({ id: t.id, status: 'completed' })} aria-label="סימון הסיור כבוצע" title="בוצע">
+                <Check className="h-4 w-4" />
               </Button>
-              {t.status !== 'completed' ? (
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8 text-[hsl(var(--success))]"
-                  onClick={() => setStatus.mutate({ id: t.id, status: 'completed' })}
-                  aria-label="סימון הסיור כבוצע"
-                  title="בוצע"
-                >
-                  <Check className="h-4 w-4" />
-                </Button>
-              ) : null}
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-8 w-8 text-destructive"
-                onClick={() => setCancelTarget(t)}
-                aria-label="ביטול הסיור"
-                title="ביטול"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
+            ) : null}
+            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => setCancelTarget(t)} aria-label="ביטול הסיור" title="ביטול">
+              <X className="h-4 w-4" />
+            </Button>
           </div>
         </div>
-        <div className="mt-1.5 space-y-1 text-[13px] text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {displayStatus(t) !== 'pending' && <button type="button" onClick={() => setConfirmTarget(t)} title="לחיצה לעדכון אישור הלקוח">
+            <Badge variant="outline" className={`cursor-pointer text-sm transition-opacity hover:opacity-80 ${STATUS_CLASS[displayStatus(t)] ?? ''}`}>
+              {STATUS_HE[displayStatus(t)] ?? t.status}
+            </Badge>
+          </button>}
+          <select
+            aria-label="שלב הסיור"
+            value={t.lifecycle_stage ?? 'scheduled'}
+            onChange={(e) => setStage.mutate({ id: t.id, stage: e.target.value })}
+            className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+          >
+            {Object.entries(STAGE_HE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {t.google_event_id ? <span className="text-[13px] text-muted-foreground">ביומן Google</span> : null}
+        </div>
+        <div className="mt-1.5 space-y-1 text-[15px] text-muted-foreground">
           <p className="flex items-center gap-1.5">
             <CalendarClock className="h-3.5 w-3.5" />
             {formatWhen(t.scheduled_at)}
@@ -474,15 +461,14 @@ export function ScheduledToursCard({
               {t.client_email}
             </p>
           ) : null}
-          {t.notes ? (
-            <p className="flex items-start gap-1.5 text-[12px]">
+          {notes ? (
+            <p className="flex items-start gap-1.5 text-[14px]">
               <StickyNote className="mt-0.5 h-3.5 w-3.5" />
-              {t.notes}
+              {notes}
             </p>
           ) : null}
         </div>
-        <SignatureStatusStrip leadId={t.lead_id ?? leadIdOf(t.client_phone)} listingId={t.listing_id} />
-        <DigiformAction t={t} />
+        <SignatureStatusStrip leadId={leadId} listingId={t.listing_id} />
       </div>
     );
   }

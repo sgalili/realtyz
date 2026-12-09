@@ -21,6 +21,7 @@ import { Plus,
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   DownloadCloud,
   Loader2,
   RefreshCw,
@@ -55,7 +56,7 @@ import { cn } from "@/lib/utils";
 import { newCampaignSearch, campaignHeroCanCreate } from '@/lib/campaignEntry';
 import { readReturn, type ReturnState } from "@/lib/returnNav";
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
-import { clientPageKindFromPath, clientTypePresentation } from '@/lib/clientTypePresentation';
+import { CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientTypePresentation } from '@/lib/clientTypePresentation';
 import { activityAudience } from '@/lib/activityAudience';
 import VoterAvatar from '@/components/VoterAvatar';
 import { useQuery } from "@tanstack/react-query";
@@ -397,6 +398,7 @@ export function PageHero() {
   void propertySuffix;
   void isPropertyDetail;
   const displayTitle = isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
+  const clientPageKind = clientPageKindFromPath(location.pathname);
   const { data: sidebarCounts } = useSidebarCounts();
   const tasksTotal = useTasksTotal();
   const categoryCountKey = location.pathname.startsWith('/clients/sellers') ? 'sellers'
@@ -525,9 +527,30 @@ export function PageHero() {
             </div>}
           </div>
         ) : !isFaqPage ? (
-          <h1 className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center text-xl font-bold tracking-tight text-white sm:text-2xl">
-            {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : displayTitleWithCount}
-          </h1>
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            {clientPageKind ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
+                    <button type="button" className="inline-flex items-center gap-1 text-xl font-bold sm:text-2xl" aria-label={`מעבר בין סוגי לקוחות, הנוכחי ${displayTitleWithCount}`}>
+                      {displayTitleWithCount}<ChevronDown className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </h1>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center">
+                  {CLIENT_TYPE_NAVIGATION.map(({ kind, label, path }) => (
+                    <DropdownMenuItem key={kind} onSelect={() => navigate(path)} className={cn('text-base', kind === clientPageKind && 'font-bold')}>
+                      {label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">
+                {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : displayTitleWithCount}
+              </h1>
+            )}
+          </div>
         ) : null}
 
         {/* Visual left (RTL flex end): page-specific action button */}

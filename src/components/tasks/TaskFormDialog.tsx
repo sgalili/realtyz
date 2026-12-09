@@ -11,6 +11,7 @@ import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { toast } from 'sonner';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { TASK_WHATSAPP_RECIPIENT_OPTIONS, type TaskWhatsappRecipient } from '@/lib/taskWhatsappReminder';
 
 export type TaskLeadLite = {
   profile_picture_url?: string | null;
@@ -25,7 +26,20 @@ export type TaskFormValues = {
   when: string;
   priority: string;
   text: string;
+  actionType?: string;
+  whatsappRecipient?: TaskWhatsappRecipient;
 };
+
+const TASK_TYPE_OPTIONS = [
+  { value: 'follow_up', label: 'מעקב' },
+  { value: 'call', label: 'שיחת טלפון' },
+  { value: 'meeting', label: 'פגישה' },
+  { value: 'property_search', label: 'איתור נכס' },
+  { value: 'property_matching', label: 'התאמת נכסים' },
+  { value: 'status_check', label: 'בדיקת סטטוס' },
+  { value: 'marketing_followup', label: 'מעקב שיווקי' },
+  { value: 'business_collaboration', label: 'שיתוף פעולה' },
+] as const;
 
 export function localDefaultDue() {
   const d = new Date(Date.now() + 60 * 60 * 1000);
@@ -70,6 +84,8 @@ export default function TaskFormDialog({
   const [searching, setSearching] = useState(false);
   const [when, setWhen] = useState(localDefaultDue());
   const [priority, setPriority] = useState('medium');
+  const [actionType, setActionType] = useState('follow_up');
+  const [whatsappRecipient, setWhatsappRecipient] = useState<TaskWhatsappRecipient>('none');
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
   const [calendarSlots, setCalendarSlots] = useState<Array<{ start: string; end: string }>>([]);
@@ -81,13 +97,15 @@ export default function TaskFormDialog({
     setLead(initial?.lead ?? null);
     setWhen(initial?.when || localDefaultDue());
     setPriority(initial?.priority || 'medium');
+    setActionType(initial?.actionType || 'follow_up');
+    setWhatsappRecipient(initial?.whatsappRecipient || 'none');
     setText(initial?.text ?? '');
     setLeadQuery('');
     setLeadResults([]);
     setCalendarSlots([]);
     setCalendarConnected(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initial?.lead?.id, initial?.when, initial?.priority, initial?.text]);
+  }, [open, initial?.lead?.id, initial?.when, initial?.priority, initial?.text, initial?.actionType, initial?.whatsappRecipient]);
 
   useEffect(() => {
     if (!open || !ownerId || personal) return;
@@ -136,7 +154,7 @@ export default function TaskFormDialog({
     if (!when) { toast.error('בחר מועד'); return; }
     setSaving(true);
     try {
-      await onSubmit({ lead, when, priority, text: text.trim() });
+      await onSubmit({ lead, when, priority, text: text.trim(), actionType, whatsappRecipient });
       onOpenChange(false);
     } catch (e: any) {
       toast.error(e?.message ?? 'שמירת המשימה נכשלה');
@@ -271,6 +289,26 @@ export default function TaskFormDialog({
               })}
             </div>
           )}
+
+          <div className="space-y-2">
+            <Label className="text-sm font-semibold">סוג המטלה</Label>
+            <Select value={actionType} onValueChange={setActionType}>
+              <SelectTrigger aria-label="סוג המטלה"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {TASK_TYPE_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {!personal && <div className="space-y-2">
+            <Label className="text-sm font-semibold">תזכורת וואטסאפ</Label>
+            <Select value={whatsappRecipient} onValueChange={value => setWhatsappRecipient(value as TaskWhatsappRecipient)}>
+              <SelectTrigger aria-label="תזכורת וואטסאפ"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {TASK_WHATSAPP_RECIPIENT_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>}
 
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">

@@ -137,6 +137,7 @@ import { Route as ApiPublicBrokerOutreachReplyRouteImport } from './routes/api/p
 import { Route as ApiPublicBuyerSearchRunRouteImport } from './routes/api/public/buyer-search/run'
 import { Route as ApiPublicCampaignsPersonalWhatsappTickRouteImport } from './routes/api/public/campaigns/personal-whatsapp-tick'
 import { Route as ApiPublicFacebookMonitorCallbackRouteImport } from './routes/api/public/facebook-monitor/callback'
+import { Route as ApiPublicJobsTaskWhatsappRemindersRouteImport } from './routes/api/public/jobs/task-whatsapp-reminders'
 import { Route as ApiPublicRitaAppAssistantRouteImport } from './routes/api/public/rita/app-assistant'
 import { Route as ApiPublicRitaBrokerDispatchRouteImport } from './routes/api/public/rita/broker-dispatch'
 import { Route as ApiPublicRitaConversationInitiationRouteImport } from './routes/api/public/rita/conversation-initiation'
@@ -794,6 +795,12 @@ const ApiPublicFacebookMonitorCallbackRoute =
     path: '/api/public/facebook-monitor/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsTaskWhatsappRemindersRoute =
+  ApiPublicJobsTaskWhatsappRemindersRouteImport.update({
+    id: '/api/public/jobs/task-whatsapp-reminders',
+    path: '/api/public/jobs/task-whatsapp-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRitaAppAssistantRoute =
   ApiPublicRitaAppAssistantRouteImport.update({
     id: '/api/public/rita/app-assistant',
@@ -970,6 +977,7 @@ export interface FileRoutesByFullPath {
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
+  '/api/public/jobs/task-whatsapp-reminders': typeof ApiPublicJobsTaskWhatsappRemindersRoute
   '/api/public/rita/app-assistant': typeof ApiPublicRitaAppAssistantRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1108,6 +1116,7 @@ export interface FileRoutesByTo {
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
+  '/api/public/jobs/task-whatsapp-reminders': typeof ApiPublicJobsTaskWhatsappRemindersRoute
   '/api/public/rita/app-assistant': typeof ApiPublicRitaAppAssistantRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1247,6 +1256,7 @@ export interface FileRoutesById {
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
+  '/api/public/jobs/task-whatsapp-reminders': typeof ApiPublicJobsTaskWhatsappRemindersRoute
   '/api/public/rita/app-assistant': typeof ApiPublicRitaAppAssistantRoute
   '/api/public/rita/broker-dispatch': typeof ApiPublicRitaBrokerDispatchRoute
   '/api/public/rita/conversation-initiation': typeof ApiPublicRitaConversationInitiationRoute
@@ -1387,6 +1397,7 @@ export interface FileRouteTypes {
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/facebook-monitor/callback'
+    | '/api/public/jobs/task-whatsapp-reminders'
     | '/api/public/rita/app-assistant'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1525,6 +1536,7 @@ export interface FileRouteTypes {
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/facebook-monitor/callback'
+    | '/api/public/jobs/task-whatsapp-reminders'
     | '/api/public/rita/app-assistant'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1663,6 +1675,7 @@ export interface FileRouteTypes {
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/facebook-monitor/callback'
+    | '/api/public/jobs/task-whatsapp-reminders'
     | '/api/public/rita/app-assistant'
     | '/api/public/rita/broker-dispatch'
     | '/api/public/rita/conversation-initiation'
@@ -1802,6 +1815,7 @@ export interface RootRouteChildren {
   ApiPublicBuyerSearchRunRoute: typeof ApiPublicBuyerSearchRunRoute
   ApiPublicCampaignsPersonalWhatsappTickRoute: typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   ApiPublicFacebookMonitorCallbackRoute: typeof ApiPublicFacebookMonitorCallbackRoute
+  ApiPublicJobsTaskWhatsappRemindersRoute: typeof ApiPublicJobsTaskWhatsappRemindersRoute
   ApiPublicRitaAppAssistantRoute: typeof ApiPublicRitaAppAssistantRoute
   ApiPublicRitaBrokerDispatchRoute: typeof ApiPublicRitaBrokerDispatchRoute
   ApiPublicRitaConversationInitiationRoute: typeof ApiPublicRitaConversationInitiationRoute
@@ -2710,6 +2724,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicFacebookMonitorCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/task-whatsapp-reminders': {
+      id: '/api/public/jobs/task-whatsapp-reminders'
+      path: '/api/public/jobs/task-whatsapp-reminders'
+      fullPath: '/api/public/jobs/task-whatsapp-reminders'
+      preLoaderRoute: typeof ApiPublicJobsTaskWhatsappRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/rita/app-assistant': {
       id: '/api/public/rita/app-assistant'
       path: '/api/public/rita/app-assistant'
@@ -2901,6 +2922,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCampaignsPersonalWhatsappTickRoute:
     ApiPublicCampaignsPersonalWhatsappTickRoute,
   ApiPublicFacebookMonitorCallbackRoute: ApiPublicFacebookMonitorCallbackRoute,
+  ApiPublicJobsTaskWhatsappRemindersRoute:
+    ApiPublicJobsTaskWhatsappRemindersRoute,
   ApiPublicRitaAppAssistantRoute: ApiPublicRitaAppAssistantRoute,
   ApiPublicRitaBrokerDispatchRoute: ApiPublicRitaBrokerDispatchRoute,
   ApiPublicRitaConversationInitiationRoute:

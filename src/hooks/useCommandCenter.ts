@@ -57,7 +57,7 @@ export function listingPropertyTypeOf(listing: any): string | null {
 }
 
 export const ACTION_TYPE_LABEL: Record<string, string> = {
-  follow_up: '\n',
+  follow_up: 'מעקב',
   property_search: 'איתור נכס',
   property_matching: 'התאמת נכסים',
   status_check: 'בדיקת סטטוס',
@@ -209,7 +209,7 @@ export function useCommandCenterTasks() {
           id: r.id,
           source: 'task',
           title: lead?.full_name
-            ? `${ACTION_TYPE_LABEL[followup.action_type] ?? 'משימה'} · ${lead.full_name}`
+            ? `${ACTION_TYPE_LABEL[followup.action_type ?? m.action_type] ?? 'משימה'} · ${lead.full_name}`
             : String(r.title ?? 'משימה'),
           description: followup.description ?? r.content ?? null,
           priority: (PRIORITY_WEIGHT[rawPriority] !== undefined ? rawPriority : 'medium') as CommandTask['priority'],

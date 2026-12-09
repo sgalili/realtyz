@@ -1,5 +1,5 @@
-export const TIMELINE_PANEL_DEFAULT_HEIGHT = 360; // Room for the heading, filters and four to five message lines.
-export const TIMELINE_PANEL_MIN_HEIGHT = 280;
+export const TIMELINE_PANEL_DEFAULT_HEIGHT = 208; // Three text lines beside the activity heading and date.
+export const TIMELINE_PANEL_MIN_HEIGHT = 160;
 export const TIMELINE_PANEL_MAX_HEIGHT = 720;
 export const TIMELINE_PANEL_COLLAPSE_BELOW = 120;
 
@@ -17,5 +17,5 @@ export function normalizeTimelinePanelHeight(value: number) {
 }
 
 export function timelinePanelStorageKey(userId: string | null | undefined, workspaceOwnerId: string | null | undefined) {
-  return `client-timeline-height:v1:${userId ?? 'anonymous'}:${workspaceOwnerId ?? userId ?? 'none'}`;
+  return `client-timeline-height:v2:${userId ?? 'anonymous'}:${workspaceOwnerId ?? userId ?? 'none'}`;
 }

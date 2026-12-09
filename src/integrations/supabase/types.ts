@@ -14254,6 +14254,10 @@ export type Database = {
         Args: { _key: string; _ttl_seconds: number }
         Returns: Json
       }
+      claim_task_whatsapp_reminder: {
+        Args: { _task: string; _worker: string }
+        Returns: Json
+      }
       claim_visitor_whatsapp_message: {
         Args: {
           _introduction: boolean
@@ -14928,6 +14932,10 @@ export type Database = {
       finish_social_draft: {
         Args: { _content?: string; _request: string }
         Returns: Json
+      }
+      finish_task_whatsapp_reminder: {
+        Args: { _message_id?: string; _status: string; _task: string }
+        Returns: undefined
       }
       gdpr_delete_lead: { Args: { _lead_id: string }; Returns: Json }
       gen_referral_code: { Args: Record<PropertyKey, never>; Returns: string }

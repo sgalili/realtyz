@@ -56,6 +56,7 @@ export default function QuickActionDrawer() {
   const [leadQuery, setLeadQuery] = useState('');
   const [leadResults, setLeadResults] = useState<LeadLite[]>([]);
   const [lead, setLead] = useState<LeadLite | null>(null);
+  const [taskLead, setTaskLead] = useState<LeadLite | null>(null);
   const [searching, setSearching] = useState(false);
 
   // forms
@@ -72,7 +73,10 @@ export default function QuickActionDrawer() {
 
   useEffect(() => {
     const openHandler = (e: Event) => {
-      const requested = (e as CustomEvent<{ tab?: string }>).detail?.tab;
+      const detail = (e as CustomEvent<{ tab?: string; lead?: LeadLite }>).detail;
+      const requested = detail?.tab;
+      setTaskLead(requested === 'interaction' ? null : detail?.lead ?? null);
+      if (requested === 'interaction' && detail?.lead) setLead(detail.lead);
       setFlow(requested === 'interaction' ? 'interaction' : 'reminder');
     };
     const keyHandler = (e: KeyboardEvent) => {
@@ -171,7 +175,8 @@ export default function QuickActionDrawer() {
         lead_id: values.lead?.id ?? null,
         lead_name: values.lead?.full_name ?? null,
         priority: values.priority,
-        action_type: 'follow_up',
+        action_type: values.actionType ?? 'follow_up',
+        whatsapp_reminder_recipient: values.whatsappRecipient ?? 'none',
         source: 'quick_action_drawer',
       },
     });
@@ -255,6 +260,7 @@ export default function QuickActionDrawer() {
         onOpenChange={(v) => setFlow(v ? 'reminder' : null)}
         title="משימה חדשה"
         submitLabel="שמור משימה"
+        initial={{ lead: taskLead }}
         onSubmit={saveTask}
       />
 

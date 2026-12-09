@@ -1,3 +1,13 @@
+## Client cards, tours and buyer restoration December 9
+- [x] Restore Noa Emanuel Azarzar as the buyer linked to her existing tour and remove only the unrelated appended notes.
+- [x] Add lead-specific task creation from CRM activity actions with timeline, activity and reminder integration.
+- [x] Add an explicit per-task WhatsApp reminder choice for client or broker, with no send without opt-in.
+- [x] Simplify activity history, freeze table headers and add client-type title navigation.
+- [x] Refine tour client cards and open the authorized CRM card from the client identity.
+- [x] Prevent client records from being overwritten or disappearing during updates and activity coordination.
+- [x] Run focused tests and signed-in mobile and desktop verification without sending messages.
+- [ ] Verify live WhatsApp delivery after publication with an explicitly authorized test task; no live message was sent during these checks.
+
 ## Tour backfill and full synchronization December 9
 - [x] Audited existing tour, task, timeline, signature and calendar paths; only Noa's confirmed tour evidence qualified, while suggestions and cancelled tasks were excluded.
 - [x] Backfilled Noa's two-address tour for December 10 at 13:24 with two internal reminders and one reused timeline event, without duplicates.

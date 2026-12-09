@@ -61,7 +61,7 @@ import {
   Heart, MessageCircle, UserPlus, Map, Smile, Meh, Frown,
   Wallet, Compass, Radio, Target, Home as HomeIcon, Phone as PhoneIcon, Mail,
   Loader2, Pencil, Check, Send, SlidersHorizontal, Snowflake, Sun, Flame, Handshake, PenLine, Mountain,
-  Square, SquareCheckBig,
+  Square, SquareCheckBig, ListTodo,
 } from 'lucide-react';
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -2033,7 +2033,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         <CardContent className="p-0">
           <div
             ref={tableContainerRef}
-            className="scrollbar-none h-[calc(100dvh-11rem)] min-h-[240px] overflow-auto overscroll-contain touch-pan-x touch-pan-y [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-background"
+            className="scrollbar-none h-[calc(100dvh-11rem)] min-h-[240px] overflow-auto overscroll-contain touch-pan-x touch-pan-y [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && hasNextPage && !isFetchingNextPage) {
@@ -2041,7 +2041,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               }
             }}
           >
-            <Table className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
+            <Table scrollMode="page" className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
               <TableHeader>
                 <TableRow className="hover:bg-transparent bg-muted/30">
                   <TableHead data-locked-column className="w-20 min-w-20 text-center">
@@ -2522,6 +2522,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>}
                         {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} />}
+                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" onClick={() => window.dispatchEvent(new CustomEvent('open-quick-actions', { detail: { tab: 'reminder', lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } } }))} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
+                          <ListTodo className="h-[23px] w-[23px]" strokeWidth={1.8} />
+                        </button>
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
@@ -2531,7 +2534,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   })()}
                 </div>
 
-                <div id="lead-full-timeline" className="scroll-mt-24"><SmartTimelineCard leadId={selectedVoter.id} title="ציר זמן מלא" collapsible resizable forceOpenKey={timelineOpenKey} className="mt-4" /></div>
+                <div id="lead-full-timeline" className="scroll-mt-24"><SmartTimelineCard leadId={selectedVoter.id} title="היסטוריית פעילות" collapsible resizable forceOpenKey={timelineOpenKey} className="mt-4" /></div>
 
                 <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
 
@@ -2623,8 +2626,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['incoming-leads-count'] });
                     };
 
-                    const savePref = (pref: Record<string, any>) =>
-                      saveLead({ preferences: { ...prefs, ...pref } });
+                    const savePref = async (pref: Record<string, any>) => {
+                      const { data: current, error } = await supabase.from('leads').select('preferences').eq('id', selectedVoter.id).eq('workspace_owner_id', activeWorkspaceId ?? selectedVoter.workspace_owner_id).single();
+                      if (error) { toast.error('שגיאה בעדכון'); return; }
+                      await saveLead({ preferences: { ...((current?.preferences ?? {}) as Record<string, unknown>), ...pref } });
+                    };
 
                     const SelectCell = ({
                       icon, label, value, options, onChange,

@@ -1,6 +1,13 @@
 export const CLIENT_PAGE_KINDS = ['seller', 'buyer', 'landlord', 'renter'] as const;
 export type ClientPageKind = typeof CLIENT_PAGE_KINDS[number];
 
+export const CLIENT_TYPE_NAVIGATION = [
+  { kind: 'seller', label: 'מוכרים', path: '/clients/sellers' },
+  { kind: 'buyer', label: 'קונים', path: '/clients/buyers' },
+  { kind: 'landlord', label: 'משכירים', path: '/clients/landlords' },
+  { kind: 'renter', label: 'שוכרים', path: '/clients/renters' },
+] as const;
+
 const PRESENTATION = {
   seller: {
     singular: 'מוכר', plural: 'מוכרים', addLabel: 'הוספת מוכר', importLabel: 'ייבוא מוכרים',

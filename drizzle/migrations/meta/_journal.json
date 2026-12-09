@@ -3123,6 +3123,20 @@
       "when": 1796819059841,
       "tag": "0445_link_tour_agreements_and_client_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 446,
+      "version": "7",
+      "when": 1796820195986,
+      "tag": "0446_protect_clients_from_incidental_merges",
+      "breakpoints": true
+    },
+    {
+      "idx": 447,
+      "version": "7",
+      "when": 1796820816413,
+      "tag": "0447_claim_task_whatsapp_reminders",
+      "breakpoints": true
     }
   ]
 }
