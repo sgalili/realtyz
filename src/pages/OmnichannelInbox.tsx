@@ -1285,7 +1285,7 @@ const OmnichannelInbox = () => {
     .filter(task => !isClosedTaskStatus(importedTaskStatus(task)))
     .sort((a, b) => String(importedTaskDueAt(a) ?? '').localeCompare(String(importedTaskDueAt(b) ?? '')))[0];
   const selectedNextAction = (selectedLatestCrmActivity ? importedActivityNextAction(selectedLatestCrmActivity) : null)
-    ?? (selectedNextTask ? `${importedTaskTitle(selectedNextTask)} · ${importedTaskDueAt(selectedNextTask) ? new Date(importedTaskDueAt(selectedNextTask)!).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ללא תאריך יעד במקור'}` : null);
+    ?? (selectedNextTask ? `${importedTaskTitle(selectedNextTask)} · ${importedTaskDueAt(selectedNextTask) ? new Date(importedTaskDueAt(selectedNextTask)!).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ללא תאריך יעד'}` : null);
   const selectedRelatedProperty = (selectedLatestCrmActivity ? crmText(crmImportData(selectedLatestCrmActivity)['נכס קשור']) : null)
     ?? (selectedNextTask ? importedTaskProperty(selectedNextTask) : null);
   const selectedNeedsReview = [...selectedCrmActivities, ...selectedCrmTasks].some(row => crmImportMetadata(row).verified === false);
@@ -1494,9 +1494,8 @@ const OmnichannelInbox = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     {selectedConversationFlag && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{selectedConversationFlag.label}</span>}
                     {(selectedVoter as any)?.lead_stage && <span className="text-muted-foreground">שלב: {statusHebrew[String((selectedVoter as any).lead_stage)] ?? String((selectedVoter as any).lead_stage)}</span>}
-                    {selectedNeedsReview && <span className="rounded-full bg-warning/10 px-2 py-0.5 text-warning">רשומת מקור טעונה אימות</span>}
                   </div>
-                  {selectedRelatedProperty && <p className="text-muted-foreground">נכס קשור במקור: {selectedRelatedProperty}</p>}
+                  {selectedRelatedProperty && <p className="text-muted-foreground">נכס קשור: {selectedRelatedProperty}</p>}
                   {selectedNextAction && <p className="text-foreground"><span className="font-semibold">פעולה הבאה:</span> {selectedNextAction}</p>}
                 </div>
               )}
@@ -1525,13 +1524,12 @@ const OmnichannelInbox = () => {
                           {shouldShowChatDateDivider(msg.created_at, prevMsg?.created_at) && <ChatDateDivider date={msg.created_at} />}
                           <article className="mx-auto my-3 max-w-xl rounded-lg border border-primary/20 bg-card px-3 py-2.5 text-right shadow-xs">
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                              <span className="font-semibold text-primary">{row.action_type === CRM_IMPORT_TASK ? 'משימה מיובאת' : `${CRM_PLATFORM_LABEL[row.platform ?? 'crm'] ?? row.platform ?? 'CRM'} · היסטוריה מיובאת`}</span>
+                              <span className="font-semibold text-primary">{row.action_type === CRM_IMPORT_TASK ? 'משימה' : (CRM_PLATFORM_LABEL[row.platform ?? 'crm'] ?? row.platform ?? 'CRM')}</span>
                               <time className="text-muted-foreground" dir="ltr">{format(new Date(row.created_at), 'dd/MM/yyyy HH:mm')}</time>
                             </div>
                             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{row.content}</p>
-                            {property && <p className="mt-2 text-xs text-muted-foreground">נכס קשור במקור: {property}</p>}
+                            {property && <p className="mt-2 text-xs text-muted-foreground">נכס קשור: {property}</p>}
                             {nextAction && !row.content?.includes('פעולה הבאה:') && <p className="mt-2 text-xs font-medium text-foreground">פעולה הבאה: {nextAction}</p>}
-                            {crmImportMetadata(row).verified === false && <p className="mt-2 text-[11px] text-warning">רשומת מקור שטרם אומתה</p>}
                           </article>
                         </div>
                       );

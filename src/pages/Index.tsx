@@ -282,8 +282,8 @@ const RealEstateDashboard = () => {
         items.push({
           id: `crm-${row.id}`,
           type: 'reply',
-          title: `${CRM_PLATFORM_LABEL[row.platform ?? 'crm'] ?? 'CRM'} · פעילות מיובאת`,
-          detail: (row.content ?? '').split('\n')[0]?.slice(0, 100) || 'פעילות מיובאת',
+          title: `${CRM_PLATFORM_LABEL[row.platform ?? 'crm'] ?? 'CRM'}`,
+          detail: (row.content ?? '').split('\n')[0]?.slice(0, 100) || 'פעילות',
           at: row.created_at,
           leadId: typeof metadata.lead_id === 'string' ? metadata.lead_id : null,
         });
@@ -410,7 +410,7 @@ const RealEstateDashboard = () => {
       <CollapsibleSection
         id="workspace-task-summary"
         title="מטלות ומעקבים"
-        description="סיכום חי של המשימות הרגילות ומשימות הייבוא באותו מרחב עבודה"
+        description="סיכום חי של המשימות באותו מרחב עבודה"
         icon={<ClipboardList />}
         tone="nav-tasks"
         badge={taskSummary?.open}
@@ -420,7 +420,7 @@ const RealEstateDashboard = () => {
             ['today', 'משימות להיום', 'המשימות שמועד היעד שלהן הוא היום.'],
             ['upcoming', '7 הימים הקרובים', 'משימות פתוחות מהיום ועד שבוע קדימה.'],
             ['overdue', 'משימות באיחור', 'משימות פתוחות שתאריך היעד שלהן עבר.'],
-            ['missing_date', 'ללא תאריך', 'משימות פתוחות שבהן תאריך היעד במקור חסר ודורש השלמה.'],
+            ['missing_date', 'ללא תאריך', 'משימות פתוחות שבהן תאריך היעד חסר ודורש השלמה.'],
             ['completed', 'הושלמו וסגורו', 'משימות שסומנו כבוצעו, הושלמו, סגורו או בוטלו.'],
           ] as const).map(([filter, label, tooltip]) => (
             <KpiCard

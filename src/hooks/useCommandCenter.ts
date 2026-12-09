@@ -266,7 +266,7 @@ export function useCommandCenterTasks() {
         tasks.push({
           id: row.id,
           source: 'imported_activity',
-          title: lead?.full_name ?? crmText(data['שם איש קשר']) ?? row.content?.split('\n')[0] ?? 'שיחה מיובאת',
+          title: lead?.full_name ?? crmText(data['שם איש קשר']) ?? row.content?.split('\n')[0] ?? 'שיחה',
           description: row.content,
           priority: 'low',
           status: 'note',
@@ -533,7 +533,7 @@ export function useCommandCenterPosts() {
 
 /** Permanently remove a task card (reminder, note, call summary or meeting). */
 export async function deleteCommandTask(task: CommandTask) {
-  if (task.source === 'imported_task' || task.source === 'imported_activity') throw new Error('רשומת ייבוא נשמרת לתיעוד ולא נמחקת ממסך המטלות');
+  if (task.source === 'imported_task' || task.source === 'imported_activity') throw new Error('הרשומה נשמרת לתיעוד ולא נמחקת ממסך המטלות');
   if (task.source === 'task') {
     const { error } = await (supabase as any).from('scheduled_items').delete().eq('id', task.id);
     if (error) throw error;

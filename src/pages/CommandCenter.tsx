@@ -274,12 +274,12 @@ function ProfessionalCommandCenter() {
   const completeTask = async (task: CommandTask) => {
     if (task.source === 'imported_task') {
       const { data: current, error: readError } = await supabase.from('interaction_activity_log').select('metadata').eq('id', task.id).maybeSingle();
-      if (readError) { toast.error('לא הצלחנו לקרוא את משימת הייבוא'); return; }
+      if (readError) { toast.error('לא הצלחנו לקרוא את המשימה'); return; }
       const metadata = { ...((current?.metadata ?? {}) as Record<string, unknown>) };
       const data = { ...((metadata.data ?? {}) as Record<string, unknown>), 'סטטוס': 'בוצע' };
       const { error } = await supabase.from('interaction_activity_log').update({ metadata: { ...metadata, data, completed_at: new Date().toISOString() } }).eq('id', task.id).eq('workspace_owner_id', ownerId ?? '').eq('action_type', 'crm_import_task');
-      if (error) { toast.error('לא הצלחנו לעדכן את משימת הייבוא'); return; }
-      toast.success('משימת הייבוא סומנה כבוצעה');
+      if (error) { toast.error('לא הצלחנו לעדכן את המשימה'); return; }
+      toast.success('המשימה סומנה כבוצעה');
       await qc.invalidateQueries({ queryKey: ['command-center-tasks'] });
       return;
     }
@@ -375,7 +375,7 @@ function ProfessionalCommandCenter() {
                       {due.overdue ? `באיחור · ${due.text}` : due.text}
                     </span>
                     {task.relatedProperty && !task.listingId && (
-                      <span className="mt-1 block break-words text-[13px] text-muted-foreground">נכס קשור במקור: {task.relatedProperty}</span>
+                      <span className="mt-1 block break-words text-[13px] text-muted-foreground">נכס קשור: {task.relatedProperty}</span>
                     )}
                     {task.listingId && listingsEnabled && access.properties && (
                       <Button

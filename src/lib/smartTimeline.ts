@@ -17,9 +17,9 @@ export type TimelineEvent = {
 export type DatedTimelineEvent = TimelineEvent & { at: string };
 export type TimelineFilter = { channel?: string; kind?: string; channels?: string[]; kinds?: string[] };
 
-const CHANNEL_HE: Record<string, string> = { whatsapp:'וואטסאפ',facebook:'פייסבוק',messenger:'מסנג׳ר',instagram:'אינסטגרם',email:'אימייל',telegram:'טלגרם',sms:'מסרון',phone:'טלפון',internal:'פנימי',crm:'ייבוא',manual:'ידנית',yad2:'יד2',homely:'הומלי',form:'טופס',import:'ייבוא' };
+const CHANNEL_HE: Record<string, string> = { whatsapp:'וואטסאפ',facebook:'פייסבוק',messenger:'מסנג׳ר',instagram:'אינסטגרם',email:'אימייל',telegram:'טלגרם',sms:'מסרון',phone:'טלפון',internal:'פנימי',crm:'CRM',manual:'ידנית',yad2:'יד2',homely:'הומלי',form:'טופס',import:'פעילות' };
 const STATUS_HE: Record<string, string> = { pending:'ממתין',open:'פתוח',in_progress:'בטיפול',completed:'הושלם',complete:'הושלם',done:'הושלם',cancelled:'בוטל',canceled:'בוטל',sent:'נשלח',scheduled:'מתוזמן',confirmed:'מאושר',signed:'נחתם',viewed:'נצפה',failed:'נכשל',active:'פעיל',archived:'בארכיון',new:'חדש',no_answer:'אין מענה',busy:'תפוס',missed:'לא נענה',planned:'מתוכנן' };
-const ACTIVITY_HE: Record<string, string> = { inbound_call:'שיחה נכנסת',outbound_call:'שיחה יוצאת',inbound:'נכנס',outbound:'יוצא',task:'משימה',note:'הערה',call:'שיחה',message:'הודעה',meeting:'פגישה',interaction:'אינטראקציה',system:'מערכת',signature:'חתימה',signature_request:'בקשת חתימה',signature_signed:'חתימה דיגיטלית',follow_up:'מעקב',tour:'סיור',tour_scheduled:'תיאום סיור',tour_stage_changed:'עדכון סיור',tour_rescheduled:'שינוי מועד סיור',tour_cancelled:'ביטול סיור',viewing:'סיור',created:'נוצר',updated:'עודכן',import:'ייבוא' };
+const ACTIVITY_HE: Record<string, string> = { inbound_call:'שיחה נכנסת',outbound_call:'שיחה יוצאת',inbound:'נכנס',outbound:'יוצא',task:'משימה',note:'הערה',call:'שיחה',message:'הודעה',meeting:'פגישה',interaction:'אינטראקציה',system:'מערכת',signature:'חתימה',signature_request:'בקשת חתימה',signature_signed:'חתימה דיגיטלית',follow_up:'מעקב',tour:'סיור',tour_scheduled:'נקבע סיור',tour_stage_changed:'עדכון סיור',tour_rescheduled:'שינוי מועד סיור',tour_cancelled:'ביטול סיור',viewing:'סיור',created:'נוצר',updated:'עודכן',import:'ייבוא' };
 export function timelineHebrew(value: unknown, fallback = 'לא צוין'): string {
   const raw = String(value ?? '').trim();
   if (!raw) return fallback;

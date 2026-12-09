@@ -1,6 +1,6 @@
 ## Unified chats, inline tasks and source cleanup December 9
 - [ ] Translate tour scheduling status and link it directly to the tour with clear return navigation.
-- [ ] Remove source/import attribution labels and alerts without changing data or workflows.
+- [x] Remove source/import attribution labels and alerts without changing data or workflows.
 - [ ] Suggest lead-linked tasks, reminders and call summaries from actionable text.
 - [ ] Unify client chats with the WhatsApp-style composer, Rita status, emoji and relevant menus.
 - [ ] Replace the CRM task popup with an inline client-aware task page and task calendar.
@@ -1988,3 +1988,6 @@ Recent AI routing:
 - [x] בדיקות תצוגה וסדר השלבים במחשב ובטלפון ללא שליחה עם רשימות שמורות לבדיקה; 51 בדיקות עברו
 
 - [x] Rita tour workflow: structured tour, timeline, reminders, lifecycle stages, signature prefill, Google sync fields
+
+## Rita connected chat December 9
+- [ ] Give Rita chat scoped access to the signed-in user's clients, properties, tours, tasks, reminders and timeline, with actionable reply buttons.

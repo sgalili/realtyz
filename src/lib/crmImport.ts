@@ -65,7 +65,7 @@ export function importedTaskPriority(row: Pick<CrmImportRow, 'metadata'>): 'high
 
 export function importedTaskTitle(row: Pick<CrmImportRow, 'metadata' | 'content'>): string {
   const data = crmImportData(row);
-  return crmText(data['תיאור']) ?? crmText(data['כותרת']) ?? crmText(row.content)?.split('\n')[0] ?? 'משימה מיובאת';
+  return crmText(data['תיאור']) ?? crmText(data['כותרת']) ?? crmText(row.content)?.split('\n')[0] ?? 'משימה';
 }
 
 export function importedTaskAction(row: Pick<CrmImportRow, 'metadata'>): string | null {
