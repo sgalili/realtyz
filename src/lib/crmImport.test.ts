@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   conversationFlag,
+  conversationFlagNeedsAction,
   importedTaskDueAt,
   importedTaskPriority,
   importedTaskStatus,
@@ -72,5 +73,14 @@ describe('imported conversation flags', () => {
   it('does not mark a closed contact as waiting', () => {
     const activity = { ...row('פתוח'), content: 'לא נראית תשובה' };
     expect(conversationFlag({ status: 'סגור – ללא המשך טיפול' }, [activity], [])?.tone).toBe('closed');
+  });
+
+  it('opens the red-corner action only for a concrete open follow-up', () => {
+    const activity = { ...row('פתוח'), content: 'לא נראית תשובה' };
+    const openFlag = conversationFlag({ status: 'active' }, [activity], []);
+    const closedFlag = conversationFlag({ status: 'סגור – ללא המשך טיפול' }, [activity], []);
+    expect(conversationFlagNeedsAction(openFlag)).toBe(true);
+    expect(conversationFlagNeedsAction(closedFlag)).toBe(false);
+    expect(conversationFlagNeedsAction(null)).toBe(false);
   });
 });

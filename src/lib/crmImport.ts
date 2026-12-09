@@ -123,6 +123,10 @@ export type ConversationFlag = {
   tone: 'warning' | 'info' | 'handoff' | 'closed';
 };
 
+export function conversationFlagNeedsAction(flag: ConversationFlag | null): flag is ConversationFlag {
+  return !!flag && flag.tone !== 'closed';
+}
+
 /** Uses only explicit imported wording; it never infers consent or delivery. */
 export function conversationFlag(
   lead: { status?: string | null; lead_stage?: string | null; preferences?: unknown } | null | undefined,

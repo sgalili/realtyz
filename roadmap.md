@@ -1,8 +1,8 @@
 ## Client chat layout cleanup December 9
-- [ ] Remove the open client chat status and next-action blocks while preserving concrete red-corner actions.
-- [ ] Remove the duplicate Rita mode strip below messages and retain the Rita button control.
-- [ ] Align the shared composer spacing and empty microphone versus typed send behavior without a WhatsApp icon inside the editor.
-- [ ] Verify the signed-in client chat on mobile and desktop without sending messages or changing live settings.
+- [x] Remove the open client chat status and next-action blocks while preserving concrete red-corner actions.
+- [x] Remove the duplicate Rita mode strip below messages and retain the Rita button control.
+- [x] Align the shared composer spacing and empty microphone versus typed send behavior without a WhatsApp icon inside the editor.
+- [x] Fifteen focused tests passed. Signed-in mobile and desktop checks verified the clean message area, concrete red-corner action menu, emoji insertion, typed send versus empty microphone, no overflow and no page errors. No messages were sent and no live client settings were changed; isolated test records were removed.
 
 ## Client WhatsApp history scan December 9
 - [x] Add an inline client action with time-range selection and an active-action caret.

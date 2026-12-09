@@ -25,7 +25,7 @@ export function InboxVoiceRecorder({ onRecorded }: { onRecorded: (file: File) =>
   };
   const label = recording ? 'עצירת הקלטה' : 'צירוף הקלטה';
   return <button type="button" onClick={() => recording ? recorderRef.current?.stop() : void start()} title={label} aria-label={label}
-    className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full shadow-xs transition-colors ${recording ? 'bg-destructive text-destructive-foreground' : 'bg-whatsapp-bubble-in text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+    className={`inline-flex h-[53px] w-[53px] shrink-0 items-center justify-center rounded-full shadow-xs transition-colors ${recording ? 'bg-destructive text-destructive-foreground' : 'bg-whatsapp-bubble-in text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
     {recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
   </button>;
 }

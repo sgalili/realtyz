@@ -7,8 +7,7 @@ import { SmsIcon } from '@/components/icons/SmsIcon';
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
 import { SwipeChatCard } from '@/components/inbox/SwipeChatCard';
 import { activeChatAutopilot } from '@/lib/chatAutopilot';
-import { resolveRitaMode, workspaceRitaMode, leadModePatch, type RitaMode } from '@/lib/ritaMode';
-import { RitaModeSelector } from '@/components/RitaModeSelector';
+import { leadModePatch } from '@/lib/ritaMode';
 import { useRitaDrafts, markRitaDraftSent } from '@/hooks/useRitaDrafts';
 import { InboxVoiceRecorder } from '@/components/inbox/InboxVoiceRecorder';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
@@ -29,16 +28,14 @@ import { InboxFavoritesDialog } from '@/components/inbox/InboxFavoritesDialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useState, useRef, useEffect, useMemo, cloneElement, type ReactElement } from 'react';
 import { useLocation, useSearchParams } from '@/lib/router-compat';
-import { VoiceInputButton } from '@/components/voice/VoiceInputButton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CheckCheck, FolderInput } from 'lucide-react';
-import { Search, X, SlidersHorizontal, Send, Bot, MessageSquare, MessageCircle, AlertTriangle, Instagram, AtSign, MoreVertical, Paperclip, Mic, Facebook, Clock, Star, Trash2, Mail, Plug, Inbox as InboxIcon, RefreshCw } from 'lucide-react';
+import { Search, X, SlidersHorizontal, Send, Bot, MessageSquare, MessageCircle, Instagram, AtSign, MoreVertical, Paperclip, Mic, Facebook, Clock, Star, Trash2, Mail, Plug, Inbox as InboxIcon, RefreshCw, Smile } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -61,6 +58,7 @@ import {
   CRM_IMPORT_TASK,
   CRM_PLATFORM_LABEL,
   conversationFlag,
+  conversationFlagNeedsAction,
   crmImportData,
   crmImportMetadata,
   crmLeadId,
@@ -110,25 +108,7 @@ const attachmentSchema = z.instanceof(File)
   .refine((file) => ACCEPTED_ATTACHMENT_TYPES.includes(file.type as typeof ACCEPTED_ATTACHMENT_TYPES[number]), 'סוג הקובץ לא נתמך');
 
 const attachmentAccept = ACCEPTED_ATTACHMENT_TYPES.join(',');
-
-const statusHebrew: Record<string, string> = {
-  lead: 'מתעניין חדש',
-  new: 'חדש',
-  closed: 'סגור',
-  frozen: 'מוקפא',
-  supporter: 'תומך',
-  active: 'פעיל',
-  inactive: 'לא פעיל',
-  contacted: 'נוצר קשר',
-};
-
-const statusLed: Record<string, { dot: string; ring: string; note: string }> = {
-  supporter: { dot: 'bg-success', ring: 'ring-success/20', note: 'מתעניין עם תמיכה חיובית גבוהה' },
-  active: { dot: 'bg-primary', ring: 'ring-primary/20', note: 'מעורב ופעיל בשיחה' },
-  contacted: { dot: 'bg-warning', ring: 'ring-warning/20', note: 'נוצר קשר, ממתין להמשך טיפול' },
-  lead: { dot: 'bg-warning', ring: 'ring-warning/20', note: 'מתעניין חדש שדורש טיפוח' },
-  inactive: { dot: 'bg-muted-foreground', ring: 'ring-muted', note: 'פעילות נמוכה או ללא תגובה לאחרונה' },
-};
+const CHAT_EMOJIS = ['🙂', '😊', '🙏', '👍', '❤️', '🎉', '👌', '💪', '🏠', '🔑', '📅', '📍'];
 
 const channelConfig: Record<string, { brand?: string; icon?: ReactElement; label: string; bgClass: string; textClass: string }> = {
   whatsapp: { brand: 'whatsapp', label: 'וואטסאפ', bgClass: 'bg-social-whatsapp', textClass: 'text-social-whatsapp' },
@@ -245,6 +225,7 @@ const OmnichannelInbox = () => {
   const hasSearchFilter = !!(search.trim() || dateFrom || dateTo || categoryFilter.size || unreadOnly || channelFilter.size);
   const clearSearch = () => { setSearch(''); setDateFrom(''); setDateTo(''); setCategoryFilter(new Set()); setUnreadOnly(false); setChannelFilter(new Set()); };
   const [newMessage, setNewMessage] = useState('');
+  const [emojiOpen, setEmojiOpen] = useState(false);
   // Tracks the last AI-generated draft (e.g. from Undo & Regenerate) so manual
   // edits before send can be shipped to learn-from-edit. Cleared on send/switch.
   const [originalAiDraft, setOriginalAiDraft] = useState('');
@@ -261,7 +242,6 @@ const OmnichannelInbox = () => {
   const [sendWindowEnd, setSendWindowEnd] = useState('20:00');
   const [delayMin, setDelayMin] = useState(7);
   const [delayMax, setDelayMax] = useState(23);
-  const [manualTakeoverWarning, setManualTakeoverWarning] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const refreshInbox = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['inbox-leads'] }),
@@ -828,9 +808,6 @@ const OmnichannelInbox = () => {
   const selectedVoter =
     voters?.find((v) => v.id === selectedVoterId) ??
     (dbVoters as any[] | undefined)?.find((v: any) => v.id === selectedVoterId);
-  // Per-contact autopilot: independent from the global hero switch.
-  // Defaults ON when the column is null/undefined (matches backend behavior).
-  const leadAutopilot = (selectedVoter as any)?.ai_autopilot !== false;
   const [autopilotBusy, setAutopilotBusy] = useState<string | null>(null);
   const updateCardAutopilot = async (id: string, value: boolean) => {
     if (autopilotBusy || id.startsWith('phone:')) return;
@@ -844,37 +821,9 @@ const OmnichannelInbox = () => {
     } catch { toast.error('שמירת מצב ריטה נכשלה'); }
     finally { setAutopilotBusy(null); }
   };
-  const setLeadAutopilot = async (value: boolean) => { if (selectedVoterId) await updateCardAutopilot(selectedVoterId, value); };
-
-  // Effective autopilot for the open chat: the AI only answers when BOTH the
-  // global hero switch and the per-lead flag are on. The pill switch below is
-  // bi-directional with the global switch: turning it ON also turns the global
-  // one on, so the broker never flips a dead toggle.
-  const chatAutopilotOn = aiAutopilot && leadAutopilot;
-  const chatRitaMode: RitaMode = resolveRitaMode((selectedVoter as any)?.rita_mode, (selectedVoter as any)?.ai_autopilot, workspaceRitaMode(_platformSettings as any));
-  const setChatRitaMode = async (mode: RitaMode) => {
-    const id = selectedVoterId;
-    if (!id || id.startsWith('phone:') || autopilotBusy) return;
-    setAutopilotBusy(id);
-    try {
-      const patch = leadModePatch(mode);
-      const { data, error } = await supabase.from('leads').update(patch as any).eq('id', id).select('id,rita_mode').single();
-      if (error || (data as any)?.rita_mode !== mode) throw error ?? new Error('העדכון לא נשמר');
-      queryClient.setQueriesData<any[]>({ queryKey: ['inbox-leads'] }, previous => Array.isArray(previous) ? previous.map(lead => lead.id === id ? { ...lead, ...patch } : lead) : previous);
-      if (mode !== 'off') setManualTakeoverWarning(false);
-    } catch { toast.error('שמירת מצב ריטה נכשלה'); }
-    finally { setAutopilotBusy(null); }
-  };
   const { drafts: ritaDrafts } = useRitaDrafts();
   const chatDraft = selectedVoterId ? ritaDrafts.find(d => d.target_lead_id === selectedVoterId) : undefined;
   const [usingDraftId, setUsingDraftId] = useState<string | null>(null);
-  const setChatAutopilot = async (value: boolean) => {
-    if (value && !aiAutopilot) {
-      try { await _updatePlatformSettings({ enable_ai_autopilot: true }); } catch { /* surfaced below */ }
-    }
-    if (leadAutopilot !== value) await setLeadAutopilot(value);
-  };
-
   const leadActions = (id: string) => {
     const lead = voters?.find(v => v.id === id);
     const enabled = lead ? activeChatAutopilot(lead, aiAutopilot) : false;
@@ -883,7 +832,7 @@ const OmnichannelInbox = () => {
       <ChatFavoriteButton label kind={id.startsWith('phone:') ? 'message' : 'lead'} id={id.startsWith('phone:') ? lastMessages.get(id)?.id ?? '' : id} />
       {realId && <RitaChatButton kind="lead" target={realId} label />}
       <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><UserRound className="h-5 w-5" />פרטי ליד ועריכה</Button>
-      <Button variant="ghost" disabled={!realId} onClick={() => { setSelectedVoterId(id); setManualTakeoverWarning(true); if (realId) void updateCardAutopilot(realId, false); }}><UserRoundCheck className="h-5 w-5" />העברה לנציג</Button>
+      <Button variant="ghost" disabled={!realId} onClick={() => { setSelectedVoterId(id); if (realId) void updateCardAutopilot(realId, false); }}><UserRoundCheck className="h-5 w-5" />העברה לנציג</Button>
       <Button variant="ghost" disabled={!realId || !!autopilotBusy} onClick={() => { if (realId) void updateCardAutopilot(realId, !enabled); }}><Power className="h-5 w-5" />{enabled ? 'כיבוי ריטה לשיחה זו' : 'הפעלת ריטה לשיחה זו'}</Button>
       {realId && <Button variant="ghost" disabled={!!autopilotBusy} onClick={() => { void (async () => { setAutopilotBusy(realId); try { const { error } = await supabase.from('leads').update(leadModePatch('semi') as any).eq('id', realId); if (error) throw error; await queryClient.invalidateQueries({ queryKey: ['inbox-leads'] }); toast.success('חצי אוטומט הופעל: ריטה תכין תשובות לאישורך'); } catch { toast.error('שמירת מצב ריטה נכשלה'); } finally { setAutopilotBusy(null); } })(); }}><Bot className="h-5 w-5" />חצי אוטומט לשיחה זו</Button>}
       <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><Flag className="h-5 w-5" />מעקב ותזכורות</Button>
@@ -1280,18 +1229,6 @@ const OmnichannelInbox = () => {
     };
   }, [selectedVoterId, inboxSection]);
 
-  const selectedCrmActivities = selectedThread.ids.flatMap(id => crmActivitiesByLead.get(id) ?? []);
-  const selectedCrmTasks = selectedThread.ids.flatMap(id => crmTasksByLead.get(id) ?? []);
-  const selectedConversationFlag = conversationFlag(selectedVoter, selectedCrmActivities, selectedCrmTasks);
-  const selectedLatestCrmActivity = [...selectedCrmActivities].sort((a, b) => a.created_at.localeCompare(b.created_at)).at(-1);
-  const selectedNextTask = [...selectedCrmTasks]
-    .filter(task => !isClosedTaskStatus(importedTaskStatus(task)))
-    .sort((a, b) => String(importedTaskDueAt(a) ?? '').localeCompare(String(importedTaskDueAt(b) ?? '')))[0];
-  const selectedNextAction = (selectedLatestCrmActivity ? importedActivityNextAction(selectedLatestCrmActivity) : null)
-    ?? (selectedNextTask ? `${importedTaskTitle(selectedNextTask)} · ${importedTaskDueAt(selectedNextTask) ? new Date(importedTaskDueAt(selectedNextTask)!).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ללא תאריך יעד'}` : null);
-  const selectedRelatedProperty = (selectedLatestCrmActivity ? crmText(crmImportData(selectedLatestCrmActivity)['נכס קשור']) : null)
-    ?? (selectedNextTask ? importedTaskProperty(selectedNextTask) : null);
-  const selectedNeedsReview = [...selectedCrmActivities, ...selectedCrmTasks].some(row => crmImportMetadata(row).verified === false);
   const avatarIssues = avatarReport.filter(result => result.status !== 'updated');
   const avatarUpdatedCount = avatarReport.length - avatarIssues.length;
 
@@ -1426,9 +1363,8 @@ const OmnichannelInbox = () => {
                       </div>
                       {(() => {
                         const flag = conversationFlag(voter, crmActivitiesByLead.get(voter.id) ?? [], crmTasksByLead.get(voter.id) ?? []);
-                        if (!flag) return null;
-                        const tone = flag.tone === 'warning' ? 'bg-warning/10 text-warning' : flag.tone === 'info' ? 'bg-primary/10 text-primary' : flag.tone === 'handoff' ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground';
-                        return <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`}>{flag.label}</span>;
+                        if (!conversationFlagNeedsAction(flag)) return null;
+                        return <span className="absolute bottom-1 left-1"><ChatHeaderActions label={`פעולות מול ${voter.full_name || 'הלקוח'}: ${flag.label}`} triggerClassName="h-6 w-6 rounded-full hover:bg-destructive/10" trigger={<span className="block h-2.5 w-2.5 rounded-full bg-destructive" aria-hidden="true" />}>{leadActions(voter.id)}</ChatHeaderActions></span>;
                       })()}
                     </div>
                   </motion.div></SwipeChatCard>
@@ -1483,25 +1419,6 @@ const OmnichannelInbox = () => {
                 {!clientChat && <ChatHeaderActions>{leadActions(selectedVoterId)}</ChatHeaderActions>}
 
               </div>
-
-              {/* Manual takeover warning */}
-              {manualTakeoverWarning && (
-                <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 border-b border-primary/20 text-primary">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span className="text-xs font-medium">ריטה הושתקה לצורך שיחה ידנית</span>
-                </div>
-              )}
-
-              {(selectedConversationFlag || selectedNextAction || selectedRelatedProperty || selectedNeedsReview) && (
-                <div className="shrink-0 space-y-1 border-b border-border bg-muted/30 px-3 py-2 text-right text-xs sm:px-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {selectedConversationFlag && <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{selectedConversationFlag.label}</span>}
-                    {(selectedVoter as any)?.lead_stage && <span className="text-muted-foreground">שלב: {statusHebrew[String((selectedVoter as any).lead_stage)] ?? String((selectedVoter as any).lead_stage)}</span>}
-                  </div>
-                  {selectedRelatedProperty && <p className="text-muted-foreground">נכס קשור: {selectedRelatedProperty}</p>}
-                  {selectedNextAction && <p className="text-foreground"><span className="font-semibold">פעולה הבאה:</span> {selectedNextAction}</p>}
-                </div>
-              )}
 
               {/* Messages */}
               <ScrollArea className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-2 sm:p-4">
@@ -1631,18 +1548,6 @@ const OmnichannelInbox = () => {
 
               {/* Input Area */}
               <div data-chat-composer className="shrink-0 border-t border-border/50 bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
-                {/* Autopilot pill — the switch sits on the right (RTL start) and
-                    carries the robot icon inside its knob. */}
-                <div className="mb-2 flex items-center gap-2 text-muted-foreground">
-                  <RitaModeSelector size="sm" value={chatRitaMode} disabled={!selectedVoterId || selectedVoterId.startsWith('phone:') || !!autopilotBusy} label="מצב ריטה לשיחה זו" onChange={mode => void setChatRitaMode(mode)} />
-                  <span className="min-w-0 truncate text-xs font-medium">
-                    {manualTakeoverWarning && chatRitaMode === 'off'
-                      ? 'מצב ידני - ריטה מושהית לשיחה זו'
-                      : chatRitaMode === 'autopilot' && chatAutopilotOn
-                        ? 'ריטה עונה באופן אוטומטי'
-                        : chatRitaMode === 'semi' ? 'ריטה מכינה תשובה לאישורך' : 'ריטה כבויה - המענה ידני'}
-                  </span>
-                </div>
                 {chatDraft && usingDraftId !== chatDraft.id && <div className="mb-2 rounded-lg border border-primary/30 bg-primary/5 p-2 text-sm" role="status">
                   <div className="mb-1 font-semibold text-primary">ריטה הכינה תשובה שממתינה לאישורך</div>
                   <p className="line-clamp-3 whitespace-pre-wrap text-foreground/80">{chatDraft.edited_content || chatDraft.proposed_content}</p>
@@ -1653,86 +1558,57 @@ const OmnichannelInbox = () => {
                 </div>}
                 {chatDraft && usingDraftId === chatDraft.id && <p className="mb-2 text-xs text-primary">התשובה של ריטה בתיבת הכתיבה. אפשר לערוך, לצרף קובץ או הקלטה, ולשלוח ידנית.</p>}
                 <div className="flex items-center gap-2">
-
-                    <input
-                      ref={attachmentInputRef}
-                      type="file"
-                      accept={attachmentAccept}
-                      className="hidden"
-                      onChange={(e) => handleAttachmentSelect(e.target.files?.[0])}
+                  <input
+                    ref={attachmentInputRef}
+                    type="file"
+                    accept={attachmentAccept}
+                    className="hidden"
+                    onChange={(e) => handleAttachmentSelect(e.target.files?.[0])}
+                  />
+                  <div className="flex min-h-[53px] min-w-0 flex-1 items-center gap-0.5 rounded-[26px] bg-whatsapp-bubble-in px-1.5 shadow-xs">
+                    <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
+                      <PopoverTrigger asChild>
+                        <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" title="בחירת אימוג׳י" aria-label="בחירת אימוג׳י">
+                          <Smile className="h-5 w-5" />
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent side="top" align="start" dir="rtl" className="w-64 p-2">
+                        <div className="grid grid-cols-6 gap-1" aria-label="אימוג׳ים">
+                          {CHAT_EMOJIS.map(emoji => <button key={emoji} type="button" className="flex h-9 w-9 items-center justify-center rounded-lg text-xl hover:bg-muted" aria-label={`הוספת ${emoji}`} onClick={() => { setNewMessage(current => `${current}${emoji}`); setEmojiOpen(false); }}>{emoji}</button>)}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                    <Input
+                      aria-label="תוכן ההודעה"
+                      placeholder={attachment ? `מצורף: ${attachment.name}` : 'הקלד הודעה...'}
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                      className="h-11 min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus-visible:ring-0"
                     />
+                    {attachment && <button
+                      type="button"
+                      onClick={() => {
+                        setAttachment(null);
+                        if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+                      }}
+                      className="shrink-0 px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      {attachment.type.startsWith('audio/') ? 'הסר הקלטה' : 'הסר קובץ'}
+                    </button>}
                     {sendChannel !== 'sms' && <button
                       type="button"
                       onClick={() => attachmentInputRef.current?.click()}
-                      className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-whatsapp-bubble-in text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground"
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       title="צירוף קובץ"
                       aria-label="צירוף קובץ"
                     >
                       <Paperclip className="h-5 w-5" />
                     </button>}
-                    {(sendChannel === 'whatsapp' || sendChannel === 'telegram') && <InboxVoiceRecorder onRecorded={handleAttachmentSelect} />}
-                    <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-whatsapp-bubble-in ps-2 pe-3 shadow-xs">
-                      <Select value={sendChannel} onValueChange={setSendChannel}>
-                        <SelectTrigger
-                          className="h-11 w-11 shrink-0 justify-center rounded-md border border-border bg-transparent p-0 shadow-none hover:bg-muted/60 focus:ring-0 [&>svg:last-child]:hidden"
-                          title="ערוץ שליחה"
-                          aria-label="ערוץ שליחה"
-                        >
-                          {(() => {
-                            const cfg = channelConfig[sendChannel] || channelConfig.whatsapp;
-                            return cfg.brand ? (
-                              <BrandIcon name={cfg.brand} className={`h-5 w-5 ${cfg.textClass}`} />
-                            ) : (
-                              <span className={cfg.textClass}>{cloneElement(cfg.icon as ReactElement<{ className?: string }>, { className: 'h-5 w-5' })}</span>
-                            );
-                          })()}
-                        </SelectTrigger>
-                        <SelectContent align="end" className="min-w-[12rem]">
-                          {(() => {
-                            const entries = Object.entries(channelConfig);
-                            const available = entries.filter(([k]) => availableChannels[k]);
-                            const rest = entries.filter(([k]) => !availableChannels[k]);
-                            const ordered = [...available, ...rest];
-                            return ordered.map(([key, cfg], idx) => {
-                              const disabled = !availableChannels[key];
-                              const showDivider = idx === available.length && available.length > 0 && rest.length > 0;
-                              return (
-                                <div key={key}>
-                                  {showDivider && <div className="my-1 border-t border-border/60" />}
-                                  <SelectItem value={key} disabled={disabled} title={cfg.label}>
-                                    <div className={`flex items-center gap-2 ${disabled ? 'opacity-40' : ''}`}>
-                                      <ChannelIcon channel={key} />
-                                      <span className="text-xs">{cfg.label}</span>
-                                      {!disabled && <span className="ms-auto h-1.5 w-1.5 rounded-full bg-emerald-500" />}
-                                    </div>
-                                  </SelectItem>
-                                </div>
-                              );
-                            });
-                          })()}
-                        </SelectContent>
-                      </Select>
-                      <Input
-                        placeholder={attachment ? `מצורף: ${attachment.name}` : 'הקלד הודעה...'}
-                        value={newMessage}
-                        onChange={(e) => setNewMessage(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                        className="h-11 flex-1 border-0 bg-transparent px-2 shadow-none focus-visible:ring-0"
-                      />
-                      {attachment && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAttachment(null);
-                            if (attachmentInputRef.current) attachmentInputRef.current.value = '';
-                          }}
-                          className="shrink-0 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-                        >
-                          הסר
-                        </button>
-                      )}
-                    </div>
-                    <ChatSendButton onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} pending={sendMessage.isPending} />
+                  </div>
+                  {!newMessage.trim() && !attachment && (sendChannel === 'whatsapp' || sendChannel === 'telegram')
+                    ? <InboxVoiceRecorder onRecorded={handleAttachmentSelect} />
+                    : <ChatSendButton onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} pending={sendMessage.isPending} />}
                 </div>
               </div>
             </>
