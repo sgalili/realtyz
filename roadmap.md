@@ -1,3 +1,12 @@
+## Unified chats, inline tasks and source cleanup December 9
+- [ ] Translate tour scheduling status and link it directly to the tour with clear return navigation.
+- [ ] Remove source/import attribution labels and alerts without changing data or workflows.
+- [ ] Suggest lead-linked tasks, reminders and call summaries from actionable text.
+- [ ] Unify client chats with the WhatsApp-style composer, Rita status, emoji and relevant menus.
+- [ ] Replace the CRM task popup with an inline client-aware task page and task calendar.
+- [ ] Connect time-based tasks to Google Calendar by default with per-task opt-out.
+- [ ] Run focused tests and signed-in mobile and desktop checks without sending or publishing.
+
 ## Client cards, tours and buyer restoration December 9
 - [x] Restore Noa Emanuel Azarzar as the buyer linked to her existing tour and remove only the unrelated appended notes.
 - [x] Add lead-specific task creation from CRM activity actions with timeline, activity and reminder integration.
