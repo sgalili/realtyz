@@ -31,6 +31,7 @@ import { WaTemplatePicker, type WaTemplateSelection } from '@/components/whatsap
 import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { BrandLogo } from '@/components/social/BrandLogo';
+import { personalWaOutcomes } from '@/lib/personalWaOutcome';
 import { personalWaDraftKey, readPersonalWaLocalDraft, personalWaDraftSent, type PersonalWaLocalDraft } from '@/lib/personalWaLocalDraft';
 import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
@@ -170,6 +171,17 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   const paused = limits.some(limit => limit.paused);
   const jobs = queue.data?.jobs ?? [];
   const pending = jobs.filter(job => job.status === 'pending' || job.status === 'processing').sort((a, b) => a.scheduled.localeCompare(b.scheduled));
+  const launchedRef = useRef<string[]>([]);
+  const notifiedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const batches = [...launchedRef.current, ...(submitted?.batches ?? [])];
+    if (!batches.length) return;
+    for (const row of personalWaOutcomes(jobs, batches, notifiedRef.current)) {
+      notifiedRef.current.add(row.id);
+      if (row.outcome === 'sent') toast.success(`ההודעה נשלחה בפועל אל ${row.target}. וואטסאפ אישר את השליחה`);
+      else toast.error(`השליחה אל ${row.target} נכשלה: ${row.reason}`, { duration: 15000 });
+    }
+  }, [queue.data, submitted]);
   useEffect(() => {
     if (!submitted || !personalWaDraftSent(submitted, jobs)) return;
     if (submitted.fingerprint === fingerprint) {
@@ -195,10 +207,11 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       const targets = kind === 'status' ? [{ id: 'status', name: 'סטורי' }] : (kind === 'contact' ? contactList : (groups.data ?? [])).filter(target => selected.includes(target.id));
       const repeat = repeatOn && kind !== 'contact' ? { engine: kind, everyHours: Math.max(1, Math.round(repeatEvery)) * (repeatUnit === 'days' ? 24 : 1), batches: Array.from({ length: Math.min(9, Math.max(1, repeatTimes - 1)) }, () => crypto.randomUUID()) } : undefined;
       await launch({ data: { workspace, batch: launchId, kind, targets, message, campaignName, acknowledged: true, ...(media ? { media } : {}), ...(repeat ? { repeat } : {}) } });
+      launchedRef.current = [...launchedRef.current, launchId, ...(repeat?.batches ?? [])];
       setSummary(targets.length); setSubmitted({ batches: [launchId, ...(repeat?.batches ?? [])], expected: targets.length * (1 + (repeat?.batches.length ?? 0)), fingerprint });
       setConfirm(null);
       await client.invalidateQueries({ queryKey: key });
-      toast.success('הקמפיין נוסף לתור המדורג');
+      toast.info('נוסף לתור. ההודעה עדיין לא נשלחה. תקבלו עדכון כשוואטסאפ יאשר את השליחה או אם תיכשל');
     } catch (error) { toast.error(error instanceof Error ? error.message : 'השליחה נעצרה. בדקו את החיבור ואת תור הוואטסאפ'); }
     finally { setBusy(false); }
   }
@@ -290,7 +303,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
     </div>}
 
 
-    <Dialog open={summary !== null} onOpenChange={open => { if (!open) setSummary(null); }}><DialogContent dir="rtl" className="flex max-h-[85dvh] flex-col overflow-y-auto text-right"><DialogHeader className="text-right"><DialogTitle>הקמפיין נוסף לתור</DialogTitle><DialogDescription>{summary} יעדים · הודעה יוצאת</DialogDescription></DialogHeader><p className="leading-relaxed">ההודעות יישלחו מהמספר האישי בקצב של 2 עד 5 דקות בין שליחות, בהתאם למכסה ולמצב החיבור. המועד הבא מופיע בתור. ריטה לא תתחיל שיחה או שיחת טלפון אוטומטית; לא נשלחת הקלטה. הוספה לתור אינה אישור מסירה.</p><DialogFooter className="sticky bottom-0 -mb-6 bg-background pb-6 pt-3"><Button variant="outline" onClick={() => setSummary(null)}>סגירה</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={summary !== null} onOpenChange={open => { if (!open) setSummary(null); }}><DialogContent dir="rtl" className="flex max-h-[85dvh] flex-col overflow-y-auto text-right"><DialogHeader className="text-right"><DialogTitle>הקמפיין נוסף לתור וממתין לשליחה</DialogTitle><DialogDescription>{summary} יעדים · הודעה יוצאת</DialogDescription></DialogHeader><p className="leading-relaxed">ההודעות יישלחו מהמספר האישי בקצב של 2 עד 5 דקות בין שליחות, בהתאם למכסה ולמצב החיבור. המועד הבא מופיע בתור. ריטה לא תתחיל שיחה או שיחת טלפון אוטומטית; לא נשלחת הקלטה. הוספה לתור אינה אישור מסירה.</p><DialogFooter className="sticky bottom-0 -mb-6 bg-background pb-6 pt-3"><Button variant="outline" onClick={() => setSummary(null)}>סגירה</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={confirm !== null} onOpenChange={open => { if (!open && !busy) setConfirm(null); }}>
       <DialogContent dir="rtl" className="flex max-h-[85dvh] max-w-xl flex-col gap-0 overflow-hidden p-0 text-right"><div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 pb-3"><DialogHeader className="text-right"><DialogTitle>אישור סיכון למספר הוואטסאפ האישי</DialogTitle><DialogDescription className="text-right">{confirm === 'resume' ? 'חידוש שליחות ממתינות' : kind === 'status' ? 'פרסום סטורי לכל אנשי הקשר בהתאם להגדרות WhatsApp' : kind === 'contact' ? `שליחה אל ${selected.length} אנשי קשר מהמספר האישי שלך` : `שליחה אל ${selected.length} קבוצות בחיבור האישי שלך`}</DialogDescription></DialogHeader>
         <p className="leading-relaxed">האישור מוסיף לתור רק את התוכן והיעדים שבחרת. השליחות ממשיכות לפי המועדים והמגבלות גם לאחר יציאה מהעמוד. אפשר לעצור בכל רגע בלי לנתק את החשבון. ריטה לא תענה להודעות חדשות בלי הסכמה נפרדת.</p>

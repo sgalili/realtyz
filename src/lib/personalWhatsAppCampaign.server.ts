@@ -87,7 +87,11 @@ export async function dispatchPersonalCampaigns(admin: Client) {
       const { requireMonitoringRunning } = await import('./monitoringActivity.server');
       await requireMonitoringRunning(admin, job['workspace_owner_id']);
       providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], message, fetch, signed);
-    } catch (error) { failure = error instanceof Error ? error.message : 'uncertain_delivery_review'; }
+    } catch (error) {
+      const reason = error && typeof error === 'object' && 'reason' in error ? String((error as { reason: unknown }).reason) : '';
+      failure = error instanceof Error ? `${error.message}${reason ? ` (${reason})` : ''}` : 'uncertain_delivery_review';
+      console.error('[personal-wa-campaign] send_failed', { job: job['id'], target: job['target_ref'], reason: reason || failure });
+    }
     const { error: finishError } = await admin.rpc('finish_personal_wa_job', { _job: job['id'], _claim: job['claimed_by'], _provider_id: providerId, _error: failure });
     if (finishError) throw new Error('Delivery outcome could not be recorded');
     processed++;
