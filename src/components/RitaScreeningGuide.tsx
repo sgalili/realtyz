@@ -99,7 +99,7 @@ export function RitaVoiceGuide({ open, onOpenChange }: { open: boolean; onOpenCh
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent dir="rtl" className="flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col overflow-hidden p-0">
       <DialogHeader className="shrink-0 border-b border-border px-5 pb-4 pt-12 text-right">
-        <DialogTitle className="flex items-center gap-2 text-xl"><CircleHelp className="h-6 w-6 shrink-0 text-primary" />איך עובד המענה הקולי של ריטה?</DialogTitle>
+        <DialogTitle className="flex items-center gap-2 text-xl"><CircleHelp className="h-6 w-6 shrink-0 text-primary" />איך עובדות השיחות עם ריטה?</DialogTitle>
         <DialogDescription className="text-base leading-7">שיחה בקול עם ריטה, שמקשיבה ומשיבה לפי תוכן השיחה והמידע שהוגדר עבורה.</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 space-y-5 overflow-y-auto px-5 py-5 text-base leading-7">
@@ -109,8 +109,7 @@ export function RitaVoiceGuide({ open, onOpenChange }: { open: boolean; onOpenCh
         </section>
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">איפה ומתי זה זמין?</h2>
-          <p>שיחות טלפון עם ריטה זמינות דרך פעולות החיוג וקמפיין שיחת ריטה, לאחר אישור ובהתאם לחיבור שירות השיחות ולזכאות החשבון. מענה לשיחות נכנסות דורש מספר שמחובר ומוגדר למענה של ריטה.</p>
-          <p>הפעלת המתג לבדה אינה מפנה שיחות מהטלפון האישי כשאין מענה. הודעות בוואטסאפ, בפייסבוק ובצ׳אט הן ערוצים נפרדים ואינן הופכות לשיחות טלפון או לשיחות קוליות בתוך האפליקציות האלה.</p>
+          <p>ריטה מחייגת רק מתוך פעולת חיוג או קמפיין שיחה, אחרי שאישרת. היא לא עונה לשיחות לטלפון האישי שלך.</p>
         </section>
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">אישור ושליטה</h2>

@@ -534,12 +534,12 @@ export function PageHero() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
-                    <button type="button" className="inline-flex items-center gap-1 text-xl font-bold sm:text-2xl" aria-label={`מעבר בין סוגי לקוחות, הנוכחי ${displayTitleWithCount}`}>
+                    <button type="button" className="inline-flex items-center gap-1 rounded-md text-xl font-bold outline-hidden focus:outline-hidden focus-visible:outline-hidden focus-visible:ring-0 sm:text-2xl" aria-label={`מעבר בין סוגי לקוחות, הנוכחי ${displayTitleWithCount}`}>
                       {displayTitleWithCount}<ChevronDown className="h-5 w-5" aria-hidden="true" />
                     </button>
                   </h1>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="center">
+                <DropdownMenuContent align="center" className="border-0 shadow-lg">
                   {CLIENT_TYPE_NAVIGATION.map(({ kind, label, path }) => (
                     <DropdownMenuItem key={kind} onSelect={() => navigate(path)} className={cn('text-base', kind === clientPageKind && 'font-bold')}>
                       <span>{label}</span>

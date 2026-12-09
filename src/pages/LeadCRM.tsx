@@ -108,7 +108,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useAffiliateLicense } from '@/hooks/useAffiliateLicense';
 import { activeLeadSide, leadCategoryOrFilter, leadKindsForSide, parseLeadSide, resolveLeadKind, visibleLeadKinds, type LeadKind, type LeadSide } from '@/lib/leadCategoryFilters';
 import { leadCategoryRoute } from '@/lib/leadCategoryRoutes';
-import { ALL_CLIENTS_PRESENTATION, clientTypePresentation, isClientPageKind, type ClientPageKind } from '@/lib/clientTypePresentation';
+import { ALL_CLIENTS_PRESENTATION, CLIENT_TYPE_NAVIGATION, clientTypePresentation, isClientPageKind, type ClientPageKind } from '@/lib/clientTypePresentation';
 import { applyRealLeadFilters, isBlankPlaceholderLead } from '@/lib/realLeads';
 
 /**
@@ -1916,7 +1916,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           <div className="flex flex-col gap-3">
             {/* Category filters stay here; search opens from the blue hero. */}
             {!lockedKind && <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label={`סינון ${typeCopy.plural}`}>
-              <div className="scrollbar-none flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto">
+              <div className="scrollbar-none flex min-w-0 flex-1 flex-nowrap justify-center gap-1.5 overflow-x-auto">
                 {(lockedKind ? [] : leadKindOptions).map((t) => {
                   const on = leadKinds.includes(t.v);
                   return (
@@ -1925,6 +1925,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       type="button"
                       aria-pressed={on}
                       onClick={() => {
+                        const typePath = allClients ? CLIENT_TYPE_NAVIGATION.find((item) => item.kind === t.v)?.path : undefined;
+                        if (typePath) { navigate(typePath); return; }
                         if (urlSide) { const params = new URLSearchParams(routeLocation.search); params.delete('side'); const q = params.toString(); navigate({ pathname: routeLocation.pathname, search: q ? `?${q}` : '' }, { replace: true, state: routeLocation.state }); }
                         setLeadKinds((cur) => on ? cur.filter((k) => k !== t.v) : [...cur, t.v]);
                       }}
