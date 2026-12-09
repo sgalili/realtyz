@@ -33,6 +33,7 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { BrandLogo } from '@/components/social/BrandLogo';
 import { personalWaDraftKey, readPersonalWaLocalDraft, personalWaDraftSent, type PersonalWaLocalDraft } from '@/lib/personalWaLocalDraft';
 import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
+import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
 
 export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void }) {
   const [channel, setChannel] = useState('personal');
@@ -75,7 +76,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   const personalSetup = usePersonalWhatsAppSetup();
   const connected = personalSetup.data?.stage === 'connected';
   const instanceId = personalSetup.data?.instanceId;
-  const groups = useQuery({ queryKey: personalWaRecipientKey('groups', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readGroups({ data: { workspace } }); writeRecipientCache('groups', workspace, instanceId, rows); return rows; }, initialData: () => readRecipientCache('groups', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && kind === 'group' && connected && !!instanceId, retry: 1, retryDelay: 3000, staleTime: 300000 });
+  const groups = usePersonalWaGroups({ workspace, user: user?.id, instance: instanceId, enabled: channel === 'personal' && kind === 'group' && connected, read: () => readGroups({ data: { workspace } }) });
   const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace } }); writeRecipientCache('contacts', workspace, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && kind === 'contact' && source === 'whatsapp' && connected && !!instanceId, retry: false, staleTime: 300000 });
 
   const contactIds = (contactSource === 'excel' ? [] : (waContacts.data ?? [])).map(row => row.id.split('@')[0] ?? '').filter(Boolean).slice(0, 2000);
