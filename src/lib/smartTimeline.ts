@@ -33,7 +33,12 @@ export function timelineStatusHebrew(value: unknown): string {
 }
 export function timelineStatusInLabel(label: unknown, status: unknown): boolean {
   const translated = timelineStatusHebrew(status);
-  return uniqueTimelineText(label).split(' · ').includes(translated);
+  const finals: Record<string, string> = { 'ן':'נ','ם':'מ','ך':'כ','ף':'פ','ץ':'צ' };
+  const root = (text: string) => text.trim().replace(/[הת]$/, '').replace(/[ןםךףץ]/g, c => finals[c] ?? c);
+  const wanted = root(translated);
+  if (!wanted) return false;
+  // Matches "פתוח" against "פתוחה" or "משימה פתוחה" so a status never shows twice.
+  return uniqueTimelineText(label).split(/\s*·\s*|\s+/).some(part => root(part) === wanted);
 }
 export function uniqueTimelineText(...values: unknown[]): string {
   const seen = new Set<string>();
