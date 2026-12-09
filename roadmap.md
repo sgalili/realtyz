@@ -1,3 +1,10 @@
+## Client WhatsApp history scan December 9
+- [ ] Add an inline client action with time-range selection and an active-action caret.
+- [ ] Import and persist the authorized personal WhatsApp conversation, then generate a readable summary, actionable tasks and one practical next-step tip.
+- [ ] Let the owner approve or complete suggested tasks and navigate to the relevant existing action with an exact return.
+- [ ] Add per-client Rita off, semi-automatic and automatic controls inside the panel.
+- [ ] Add focused rule tests and verify the signed-in mobile and desktop flow without sending messages.
+
 ## Client matching and monitoring layout December 9
 - [x] Keep the three-line client description toggle and place every expanded action panel directly below the sticky action row.
 - [x] Move monitoring return into the blue hero, keep channel tabs sticky with an exact 15px initial gap and add immediate cached group lists with quiet background refresh.
