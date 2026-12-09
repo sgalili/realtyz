@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { dialogParts } from '@/components/ui/inline-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -70,6 +70,8 @@ export default function TaskFormDialog({
   onSubmit,
   footerNote,
   personal = false,
+  inline = false,
+  lockLead = false,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -79,7 +81,12 @@ export default function TaskFormDialog({
   onSubmit: (values: TaskFormValues) => Promise<void>;
   footerNote?: string;
   personal?: boolean;
+  /** Render inside the page instead of a popup. */
+  inline?: boolean;
+  /** Lead is fixed by the page; hide the separate lead picker. */
+  lockLead?: boolean;
 }) {
+  const D = dialogParts(inline, () => onOpenChange(false));
   const ownerId = useActiveWorkspaceOwnerId();
   const [lead, setLead] = useState<TaskLeadLite | null>(null);
   const [leadQuery, setLeadQuery] = useState('');
@@ -169,17 +176,17 @@ export default function TaskFormDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto text-right sm:max-w-md">
-        <DialogHeader className="text-right">
-          <DialogTitle className="flex items-center gap-2 text-lg font-extrabold">
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      <D.Content dir="rtl" className="max-h-[90vh] overflow-y-auto text-right sm:max-w-md">
+        <D.Header className="text-right">
+          <D.Title className="flex items-center gap-2 text-lg font-extrabold">
             <BellRing className="h-5 w-5 text-primary" />
             {title}
-          </DialogTitle>
-        </DialogHeader>
+          </D.Title>
+        </D.Header>
 
         <div className="space-y-3">
-          {!personal && <div className="space-y-2">
+          {!personal && !(lockLead && lead) && <div className="space-y-2">
             <Label className="text-sm font-semibold">ליד</Label>
             {lead ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2">
@@ -332,7 +339,7 @@ export default function TaskFormDialog({
             {submitLabel}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </D.Content>
+    </D.Root>
   );
 }

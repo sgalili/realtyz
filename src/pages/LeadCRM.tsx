@@ -93,7 +93,9 @@ import {
 } from 'recharts';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import LinkedPropertiesField from '@/components/leads/LinkedPropertiesField';
-import { DigitalSignatureButton } from '@/components/signature/DigitalSignatureButton';
+import { ClosingRoomDialog } from '@/components/dealroom/ClosingRoomDialog';
+import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskFormDialog';
+import { FileSignature } from 'lucide-react';
 import { LeadSignatureStatusSelect } from '@/components/signature/LeadSignatureStatusSelect';
 import LeadEnrichmentPanel, { LeadEnrichmentButton, LeadEnrichmentIconButton } from '@/components/leads/LeadEnrichmentPanel';
 import { ExcelIcon } from '@/components/icons/ExcelIcon';
@@ -1103,6 +1105,20 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     staleTime: 60_000,
   });
   const selectedVoter = (listedVoter ?? fetchedVoter ?? undefined) as any;
+  const [cardPanel, setCardPanel] = useState<'task' | 'signature' | null>(null);
+  useEffect(() => { setCardPanel(null); }, [selectedVoter?.id]);
+  const saveCardTask = async (values: TaskFormValues) => {
+    const text = values.text.trim();
+    const { error } = await (supabase as any).from('scheduled_items').insert({
+      user_id: user!.id, title: text.slice(0, 120), content: text, item_type: 'task', channel: 'internal', status: 'pending',
+      scheduled_for: new Date(values.when).toISOString(),
+      metadata: { lead_id: values.lead?.id ?? null, lead_name: values.lead?.full_name ?? null, priority: values.priority, action_type: values.actionType ?? 'follow_up', whatsapp_reminder_recipient: values.whatsappRecipient ?? 'none', calendar_sync: values.calendarSync !== false, source: 'client_card' },
+    });
+    if (error) throw error;
+    toast.success('המשימה נשמרה');
+    queryClient.invalidateQueries({ queryKey: ['command-center-tasks'] });
+    queryClient.invalidateQueries({ queryKey: ['smart-timeline'] });
+  };
   // Auto-import the WhatsApp profile photo (Green API helper) once per lead+phone
   // whenever a card with a phone but no photo is opened or its phone changes.
   const autoAvatarTried = useRef(new Set<string>());
@@ -2522,13 +2538,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
                         {listingsEnabled && (
-                          <DigitalSignatureButton lead={selectedVoter as any} iconOnly variant="ghost" label="חתימה דיגיטלית" className="h-10 w-10 shrink-0 rounded-md bg-transparent p-0 text-orange-500 shadow-none hover:bg-transparent focus-visible:bg-transparent active:bg-transparent data-[state=open]:bg-transparent [&_svg]:h-[23px] [&_svg]:w-[23px] [&_svg]:stroke-[1.8]" />
+                          <button type="button" aria-label="חתימה דיגיטלית" title="חתימה דיגיטלית" aria-expanded={cardPanel === 'signature'} onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-orange-500 transition-colors hover:bg-muted"><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} /></button>
                         )}
                         {selectedMatchKind && <button type="button" aria-label="התאמת נכסים מדויקת" title="התאמת נכסים מדויקת: יד2 ואז המאגר הפנימי" onClick={() => window.dispatchEvent(new CustomEvent('client-requirements:review', { detail: selectedVoter.id }))} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
                           <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>}
                         {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} />}
-                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" onClick={() => window.dispatchEvent(new CustomEvent('open-quick-actions', { detail: { tab: 'reminder', lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } } }))} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
+                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" aria-expanded={cardPanel === 'task'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-primary transition-colors hover:bg-primary/10">
                           <ListTodo className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
@@ -2542,6 +2558,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     );
                   })()}
                 </div>
+
+                {cardPanel === 'task' && <div className="mt-4"><TaskFormDialog inline lockLead open onOpenChange={(v) => { if (!v) setCardPanel(null); }} title={`משימה חדשה: ${selectedVoter.full_name || 'ללא שם'}`} submitLabel="שמור משימה" initial={{ lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } as any }} onSubmit={saveCardTask} /></div>}
+                {cardPanel === 'signature' && listingsEnabled && <div className="mt-4"><ClosingRoomDialog inline lead={selectedVoter as any} open onOpenChange={(v) => { if (!v) setCardPanel(null); }} defaultTemplate="tour_agreement" /></div>}
 
                 <div id="lead-full-timeline" className="scroll-mt-24"><SmartTimelineCard leadId={selectedVoter.id} title="היסטוריית פעילות" collapsible resizable forceOpenKey={timelineOpenKey} className="mt-4" /></div>
 

@@ -2,14 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { dialogParts } from '@/components/ui/inline-dialog';
 import {
   Select,
   SelectContent,
@@ -75,6 +68,7 @@ export function ClosingRoomDialog({
   defaultTourId,
   defaultTourDate,
   defaultTerms,
+  inline = false,
 }: {
   lead: Lead | null;
   open: boolean;
@@ -88,7 +82,10 @@ export function ClosingRoomDialog({
   defaultTourDate?: string;
   /** Extra terms pre-filled from a booked tour, such as the visited addresses. */
   defaultTerms?: string;
+  /** Render inside the page instead of a popup. */
+  inline?: boolean;
 }) {
+  const D = dialogParts(inline, () => onOpenChange(false));
   const demo = usePublicWorkspace();
   const queryClient = useQueryClient();
   const [template, setTemplate] = useState<TemplateKey>(defaultTemplate);
@@ -294,17 +291,17 @@ export function ClosingRoomDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden" dir="rtl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      <D.Content className="flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden" dir="rtl">
+        <D.Header>
+          <D.Title className="flex items-center gap-2">
             <FileSignature className="h-5 w-5 text-orange-500" />
             {template === 'tour_agreement' ? 'חתימה דיגיטלית לפני סיור' : 'חדר סגירה דיגיטלי'}
-          </DialogTitle>
-          <DialogDescription>
+          </D.Title>
+          <D.Description>
             הפיקו מסמך מוכן עבור {lead?.full_name || 'הליד'} ושלחו אותו לחתימה מאובטחת ב-WhatsApp.
-          </DialogDescription>
-        </DialogHeader>
+          </D.Description>
+        </D.Header>
 
         {prepared ? (
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
@@ -524,7 +521,7 @@ export function ClosingRoomDialog({
         </div>
         )}
 
-        <DialogFooter className="shrink-0 flex-row justify-between gap-2 border-t border-border pt-3">
+        <D.Footer className="shrink-0 flex-row justify-between gap-2 border-t border-border pt-3">
           <Button variant="outline" onClick={() => (prepared ? setPrepared(null) : onOpenChange(false))} disabled={busy}>
             {prepared ? 'חזרה' : 'ביטול'}
           </Button>
@@ -539,8 +536,8 @@ export function ClosingRoomDialog({
               {busy ? 'מפיק…' : 'הפקה וסיכום'}
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </D.Footer>
+      </D.Content>
+    </D.Root>
   );
 }

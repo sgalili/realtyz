@@ -1,6 +1,5 @@
 import { BrandLogo } from '@/components/social/BrandLogo';
 import { BrandIcon } from '@/components/BrandIcon';
-import greenApiLogo from '@/assets/brands/green-api.svg';
 import logo019 from '@/assets/brands/019-mobile.png';
 
 /* TORAFF landing — infinite auto-scrolling logo tickers.
@@ -23,7 +22,6 @@ const STACK: { label: string; color: string; icon?: string; img?: string; chip?:
   { label: 'AWS', color: '#FF9900', icon: 'amazonaws' },
   { label: 'Supabase', color: '#3ECF8E', icon: 'supabase' },
   { label: 'GitHub', color: '#000000', icon: 'github', chip: true },
-  { label: 'GreenAPI', color: '#25D366', img: greenApiLogo },
   { label: '019', color: '#E4002B', img: logo019, hideLabel: true },
 ];
 
