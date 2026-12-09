@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
-import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn, restartPersonalWaPairingFn } from '@/lib/personalWhatsAppSetup.functions';
+import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn, restartPersonalWaPairingFn, diagnosePersonalWaFn } from '@/lib/personalWhatsAppSetup.functions';
 import { classifyPersonalWaFailure, PERSONAL_WA_CONFIRM_TIMEOUT_MS, isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAuth } from '@/hooks/useAuth';
+import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { personalWaTrialSecondsLeft, PERSONAL_WA_TRIAL_MESSAGES, showPersonalWaSubscriptionOffer } from '@/lib/personalWhatsAppTrialPolicy';
 import { openOfficialWhatsApp } from '@/lib/officialWa';
 import { personalWaSetupRequest } from '../../../supabase/functions/_shared/personalWaOnboarding';
@@ -199,6 +200,42 @@ function OtpBoxes({ value, onChange, disabled }: { value: string; onChange: (v: 
   </div>;
 }
 
+/** Super Admin only: live provider answer for this account's instance, refreshed on demand. */
+function PersonalWaDiagnostics({ workspace }: { workspace: string }) {
+  const diagnose = useServerFn(diagnosePersonalWaFn);
+  const [data, setData] = useState<Awaited<ReturnType<typeof diagnose>> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const runCheck = async () => {
+    setBusy(true); setErr(null);
+    try { const r = await diagnose({ data: { workspace } }); setData(r); console.info('[personal-wa] diagnostic', r); }
+    catch (e) { const m = e instanceof Error ? e.message : String(e); setErr(m); console.error('[personal-wa] diagnostic failed', m); }
+    finally { setBusy(false); }
+  };
+  return <details className="rounded-xl border-2 border-destructive p-3 text-start text-sm">
+    <summary className="cursor-pointer font-semibold">אבחון מופע (סופר אדמין)</summary>
+    <div className="mt-2 space-y-1">
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void runCheck()}>{busy ? 'בודקים…' : 'בדיקת סטטוס חיה'}</Button>
+      {err && <p className="text-destructive">{err}</p>}
+      {data && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+        <dt>מסקנה</dt><dd className="font-semibold">{data.verdict}</dd>
+        <dt>מזהה מופע</dt><dd dir="ltr">{data.instanceId ?? 'אין'}</dd>
+        <dt>סטטוס שמור</dt><dd dir="ltr">{data.savedStatus ?? 'אין'}</dd>
+        <dt>גיל הקוד</dt><dd>{data.codeAgeSec === null ? 'אין קוד' : `${data.codeAgeSec} שניות`}</dd>
+        <dt>תשובת הספק</dt><dd dir="ltr" className="break-all font-mono text-xs">{data.provider}</dd>
+      </dl>}
+    </div>
+  </details>;
+}
+
+function WhatsAppLinkErrorHelp({ onNewCode, busy }: { onNewCode: () => void; busy: boolean }) {
+  return <div role="note" className="space-y-2 rounded-xl border border-border bg-muted/40 p-3 text-center text-sm">
+    <p className="font-semibold text-foreground">הופיעה בוואטסאפ ההודעה "לא ניתן לקשר את המכשיר"?</p>
+    <p className="text-muted-foreground">השגיאה מגיעה מאפליקציית WhatsApp עצמה, לא מהמערכת. בדרך כלל הסיבה היא קוד שפג תוקפו, הגבלת ניסיונות זמנית של וואטסאפ או בעיית חיבור רגעית. הפיקו קוד חדש והקלידו אותו מיד.</p>
+    <Button type="button" variant="outline" className="mx-auto flex min-h-11 w-full max-w-sm gap-2" disabled={busy} onClick={onNewCode}><RefreshCw className="h-4 w-4" />הפק קוד חדש</Button>
+  </div>;
+}
+
 function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onConnected, onLinked, showIdentity, onRequirePayment, openRequest, initiallyPending, progress }: { provisioningReady: boolean; paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; onLinked: () => void; showIdentity: boolean; onRequirePayment: () => void; openRequest: number; initiallyPending: boolean; progress: PersonalWaProgress }) {
   const { user } = useAuth();
   const workspace = user?.id ?? null;
@@ -208,6 +245,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const recordOtp = useServerFn(recordPersonalWaOtpSent);
   const resetLink = useServerFn(resetPersonalWaLinkFn);
   const restartPairing = useServerFn(restartPersonalWaPairingFn);
+  const superAdmin = useSuperAdminGate().enabled;
   const [linkState, setLinkState] = useState<string | null>(null);
   const [confirmStartedAt, setConfirmStartedAt] = useState<number | null>(null);
   const startRef = useRef<() => void>(() => {});
@@ -496,7 +534,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}
-        {!done && !busy && (result?.kind === 'code' || (error && !!result && result.kind !== 'expired')) && <Button type="button" variant="outline" className="mx-auto flex min-h-11 w-full max-w-sm gap-2" onClick={() => void newCode()}><RefreshCw className="h-4 w-4" />נסה שוב / הפק קוד חדש</Button>}
+        {!done && (result?.kind === 'code' || result?.kind === 'expired' || (error && !!result)) && <WhatsAppLinkErrorHelp busy={busy} onNewCode={() => void newCode()} />}
+        {superAdmin && workspace && !done && <PersonalWaDiagnostics workspace={workspace} />}
         {!done && !busy && !error && (result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 600)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}
       {/* Trial transparency at the bottom of the connection area: the price after the free trial and the benefits. */}

@@ -65,6 +65,16 @@ export const restartPersonalWaPairingFn = createServerFn({ method: 'POST' }).mid
   return restartPersonalWaPairing(supabaseAdmin, context.userId, data.workspace, data.phone);
 });
 
+export const diagnosePersonalWaFn = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.parse(input)).handler(async ({ data, context }) => {
+  const { data: isAdmin, error } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'super_admin' });
+  if (error || !isAdmin) throw new Error('אין הרשאה');
+  const { authorizeOwnPersonalWa } = await import('./personalWhatsAppCampaign.server');
+  authorizeOwnPersonalWa(context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { diagnosePersonalWa } = await import('./personalWhatsAppSetup.server');
+  return diagnosePersonalWa(supabaseAdmin, data.workspace);
+});
+
 export const disconnectPersonalWa = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.parse(input)).handler(async ({ data, context }) => {
   const { authorizeOwnPersonalWa } = await import('./personalWhatsAppCampaign.server');
   authorizeOwnPersonalWa(context.userId, data.workspace);

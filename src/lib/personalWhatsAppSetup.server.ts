@@ -287,6 +287,11 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
     const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
     await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);
   }
+  // Live pre-check: an instance left in a stale session is logged out first so it cannot block the new link.
+  const before = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch((e: unknown) => ({ stateInstance: 'unreachable', error: e instanceof Error ? e.message : String(e) }));
+  console.info('[personal-wa] instance state before code', { instance, state: before['stateInstance'] });
+  if (before['stateInstance'] === 'authorized') return { kind: 'linked', value: '' };
+  if (before['stateInstance'] === 'blocked' || before['stateInstance'] === 'suspended') throw new Error('המופע אינו זמין לחיבור כרגע');
   let result: Record<string, unknown>;
   try { result = await green(`waInstance${instance}/getAuthorizationCode/${token}`, { body: { phoneNumber: Number(intl(phone)) } }); }
   catch (error) {
@@ -307,7 +312,27 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
   console.info('[personal-wa] pairing code issued', { instance, phoneLast4: intl(phone).slice(-4) });
   const issued = new Date().toISOString();
   await savePersonalWaProgress(admin, userId, workspace, { phone: intl(phone), pairing_code: result['code'], code_issued_at: issued, phase_started_at: issued });
+  const after = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch(() => ({ stateInstance: 'unreachable' }));
+  console.info('[personal-wa] instance state after code', { instance, state: after['stateInstance'] });
   return { kind: 'code', value: result['code'] };
+}
+
+/** Super Admin diagnostics: live provider answer for the caller's own personal instance, never the token. */
+export async function diagnosePersonalWa(admin: Client, workspace: string) {
+  const { data, error } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token,qr_status,qr_phone,last_checked_at').eq('workspace_owner_id', workspace).maybeSingle();
+  if (error) throw new Error('קריאת המופע נכשלה');
+  const { data: progress } = await admin.from('personal_wa_link_progress').select('pairing_code,code_issued_at').eq('workspace_owner_id', workspace).maybeSingle();
+  const codeAgeSec = progress?.code_issued_at ? Math.round((Date.now() - Date.parse(progress.code_issued_at)) / 1000) : null;
+  let provider: string = 'אין מופע';
+  if (data?.green_api_instance_id && data.green_api_token) {
+    try { provider = JSON.stringify(await greenStateWithRetry(`waInstance${data.green_api_instance_id}/getStateInstance/${data.green_api_token}`)); }
+    catch (e) { provider = `שגיאה: ${e instanceof Error ? e.message : String(e)}`; }
+  }
+  const state = /"stateInstance":"(\w+)"/.exec(provider)?.[1] ?? null;
+  const verdict = state === 'authorized' ? 'מחובר' : state === 'notAuthorized' ? (codeAgeSec !== null && codeAgeSec < 150 ? 'ממתין לקישור עם קוד בתוקף' : 'ממתין לקישור, אין קוד בתוקף') : state === 'starting' ? 'המופע עולה' : state ? `חריג: ${state}` : 'נכשל או לא נגיש';
+  const result = { instanceId: data?.green_api_instance_id ?? null, savedStatus: data?.qr_status ?? null, phoneLast4: data?.qr_phone?.slice(-4) ?? null, lastCheckedAt: data?.last_checked_at ?? null, codeAgeSec, provider, state, verdict, checkedAt: new Date().toISOString() };
+  console.info('[personal-wa] diagnostic', result);
+  return result;
 }
 
 export async function startPersonalWaLink(admin: Client, userId: string, workspace: string, phone: string): Promise<PersonalWaLinkResult> {
