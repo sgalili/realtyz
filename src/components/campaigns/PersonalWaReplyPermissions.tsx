@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Loader2, Save } from 'lucide-react';
+import { Loader2, Save, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 export function PersonalWaReplyPermissions({ workspace, instance, user, onClose }: { workspace: string; instance: string; user: string; onClose: () => void }) {
   if (workspace !== user) return null;
   return <section dir="rtl" aria-label="הרשאות וכללי מענה" className="space-y-5 border-y border-border py-5">
-    <h3 className="text-xl font-bold">הרשאות וכללי מענה</h3>
+    <div className="flex items-center justify-between gap-3"><h3 className="text-xl font-bold">הרשאות וכללי מענה</h3><Button type="button" variant="ghost" size="icon" aria-label="סגירת הרשאות וכללי מענה" title="סגירה" onClick={onClose}><X className="h-6 w-6" /></Button></div>
     <PermissionsForm key={`${user}:${workspace}:${instance}`} workspace={workspace} instance={instance} onClose={onClose} />
   </section>;
 }

@@ -30,4 +30,12 @@ describe('personal WhatsApp repeat posting', () => {
   it('caps repeats at ten posts in total', () => {
     expect(personalWaCampaignInput.safeParse({ ...b, repeat: { everyHours: 1, batches: Array.from({ length: 10 }, (_, i) => `00000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`) } }).success).toBe(false);
   });
+  it('rejects using the group repeat process for story targets and vice versa', () => {
+    const repeat = { engine: 'group', everyHours: 24, batches: ['00000000-0000-4000-8000-000000000003'] };
+    expect(personalWaCampaignInput.safeParse({ ...b, repeat }).success).toBe(true);
+    const story = { ...b, kind: 'status', targets: [{ id: 'status', name: 'סטורי' }] };
+    expect(personalWaCampaignInput.safeParse({ ...story, repeat }).success).toBe(false);
+    expect(personalWaCampaignInput.safeParse({ ...story, repeat: { ...repeat, engine: 'status' } }).success).toBe(true);
+    expect(personalWaCampaignInput.safeParse({ ...b, repeat: { ...repeat, engine: 'status' } }).success).toBe(false);
+  });
 });

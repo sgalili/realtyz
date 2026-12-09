@@ -18,6 +18,12 @@ describe('personal campaign draft lifetime', () => {
     expect(personalWaDraftKey('u', 'w', 'i')).not.toBe(personalWaDraftKey('u', 'w', 'new'));
   });
   it('rejects invalid local data instead of restoring it', () => expect(readPersonalWaLocalDraft({ getItem: () => '{"selected":true}' }, 'draft')).toBeNull());
+  it('restores group and story settings independently after refreshing', () => {
+    const repeatEngines = { group: { enabled: true, every: 2, unit: 'days', times: 5 }, status: { enabled: false, every: 6, unit: 'hours', times: 3 } };
+    const draft = { source: 'group', kind: 'group', message: 'תוכן שמור', selected: ['123@g.us'], contactSource: 'whatsapp', excelContacts: [], systemContacts: [], filter: '', paste: '', repeatOn: true, repeatEvery: 2, repeatUnit: 'days', repeatTimes: 5, repeatEngines, template: null, property: null, actions: { call: false, chat: false, ivr: false, topic: '' }, activeConversation: false, batch: null, submitted: null };
+    const restored = readPersonalWaLocalDraft({ getItem: () => JSON.stringify(draft) }, 'draft');
+    expect(restored?.repeatEngines).toEqual(repeatEngines);
+  });
   it('restores recipient choices, text and repeat settings without a sending approval', () => {
     const draft = { source: 'group', kind: 'group', message: 'תוכן שמור', selected: ['123@g.us'], contactSource: 'whatsapp', excelContacts: [], systemContacts: [], filter: 'קבוצה', paste: '', repeatOn: true, repeatEvery: 2, repeatUnit: 'days', repeatTimes: 3, template: null, property: null, actions: { call: false, chat: false, ivr: false, topic: '' }, activeConversation: true, batch: null, submitted: null };
     const restored = readPersonalWaLocalDraft({ getItem: () => JSON.stringify({ ...draft, acknowledged: true }) }, 'draft');

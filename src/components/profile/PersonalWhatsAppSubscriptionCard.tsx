@@ -42,7 +42,7 @@ export function usePersonalWhatsAppSetup() {
 export const PERSONAL_WA_RULES_EVENT = 'toraff:personal-wa-rules';
 
 /** Every personal sending entry uses the same account-bound trial and subscription. */
-export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = true, openRequest = 0, connectedSlot, hideCapabilities = false }: { hideCapabilities?: boolean; onConnected?: () => void; showIdentity?: boolean; openRequest?: number; connectedSlot?: ReactNode }) {
+export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = true, openRequest = 0, connectedSlot, hideCapabilities = false, disconnectHostId }: { disconnectHostId?: string; hideCapabilities?: boolean; onConnected?: () => void; showIdentity?: boolean; openRequest?: number; connectedSlot?: ReactNode }) {
   const setup = usePersonalWhatsAppSetup();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -57,6 +57,8 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   const [quotaOpen, setQuotaOpen] = useState(false);
   const [trialExpanded, setTrialExpanded] = useState(false);
   const [trialHost, setTrialHost] = useState<HTMLElement | null>(null);
+  const [disconnectHost, setDisconnectHost] = useState<HTMLElement | null>(null);
+  useEffect(() => { setDisconnectHost(disconnectHostId ? document.getElementById(disconnectHostId) : null); }, [disconnectHostId]);
   useEffect(() => { setTrialHost(document.getElementById('personal-wa-trial-bar')); }, []);
   useEffect(() => { const open = () => setRulesOpen(true); window.addEventListener(PERSONAL_WA_RULES_EVENT, open); return () => window.removeEventListener(PERSONAL_WA_RULES_EVENT, open); }, []);
   // Linked in this session: keep the link step mounted so step 4 (finish) shows instead of jumping to the summary.
@@ -94,6 +96,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
     } catch (error) { toast.error(error instanceof Error ? error.message : 'הניתוק נכשל'); }
     finally { setDisconnectBusy(false); }
   }
+  const disconnectButton = <Button type="button" variant="ghost" size="icon" aria-label="ניתוק הוואטסאפ האישי" title="ניתוק הוואטסאפ האישי" className="wa-bare-icon h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-5 w-5" /></Button>;
   return <div className="space-y-3">
     {showIdentity && !showLink && !startTrial && <PersonalWhatsAppIdentityCard phone={setup.data.phone ?? trial?.phone} />}
     {trial?.activatedAt && trial.active && stage === 'connected' && (() => {
@@ -106,7 +109,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
       </div>;
       return trialHost ? createPortal(bar, trialHost) : bar;
     })()}
-    {showLink ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="space-y-3"><div className="flex justify-start gap-1"><Button type="button" variant="ghost" size="icon" aria-label="ניתוק הוואטסאפ האישי" className="wa-bare-icon h-9 w-9 text-destructive hover:text-destructive" onClick={() => setDisconnectOpen(true)}><Unplug className="h-5 w-5" /></Button></div>{connectedSlot}{!hideCapabilities && <PersonalWaConnectedActions />}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
+    {showLink ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="space-y-3">{disconnectHost ? createPortal(disconnectButton, disconnectHost) : <div className="flex justify-start gap-1">{disconnectButton}</div>}{connectedSlot}{!hideCapabilities && <PersonalWaConnectedActions />}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
     <Dialog open={subscribe && !paid} onOpenChange={setSubscribe}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>מנוי וואטסאפ אישי</DialogTitle></DialogHeader>{payment}</DialogContent></Dialog>
     {trial && <Dialog open={quotaOpen} onOpenChange={setQuotaOpen}><DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>מכסת הודעות הניסיון</DialogTitle></DialogHeader><div className="space-y-3 text-[17px] leading-relaxed"><p>בתקופת הניסיון החינמית אפשר לשלוח עד {PERSONAL_WA_TRIAL_MESSAGES} הודעות מהמספר האישי שלך. כל הודעה שנשלחת לאיש קשר, לקבוצה או לסטורי נספרת במכסה.</p><p>נוצלו <b className="tabular-nums">{Math.min(PERSONAL_WA_TRIAL_MESSAGES, trial.used)}</b> הודעות ונותרו <b className="tabular-nums">{Math.max(0, PERSONAL_WA_TRIAL_MESSAGES - trial.used)}</b>.</p><p className="text-muted-foreground">כשהמכסה או זמן הניסיון מסתיימים, אפשר להמשיך במנוי של 59 ש"ח לחודש.</p></div></DialogContent></Dialog>}
     <Dialog open={rulesOpen} onOpenChange={setRulesOpen}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>כללי שימוש בטוח</DialogTitle></DialogHeader>{setup.data.phone ? <SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /> : null}</DialogContent></Dialog>

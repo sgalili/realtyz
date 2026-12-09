@@ -6,6 +6,7 @@ export const personalWaLocalDraftSchema = z.object({
   source: z.string(), kind: z.enum(['contact', 'group', 'status']), message: z.string(), selected: z.array(z.string()),
   contactSource: z.enum(['whatsapp', 'excel']), excelContacts: z.array(recipient), systemContacts: z.array(recipient),
   filter: z.string(), paste: z.string(), repeatOn: z.boolean(), repeatEvery: z.number(), repeatUnit: z.enum(['hours', 'days']), repeatTimes: z.number(),
+  repeatEngines: z.object({ group: z.object({ enabled: z.boolean(), every: z.number(), unit: z.enum(['hours', 'days']), times: z.number() }), status: z.object({ enabled: z.boolean(), every: z.number(), unit: z.enum(['hours', 'days']), times: z.number() }) }).optional(),
   template: z.object({ name: z.string(), language: z.string(), body_params: z.array(z.string()) }).nullable(),
   property: z.object({ id: z.string(), property_title: z.string().nullable(), address: z.string().nullable(), city: z.string().nullable(), rooms: z.number().nullable().optional(), sqm: z.number().nullable().optional(), asking_price: z.number().nullable().optional(), deal_type: z.string().nullable().optional() }).nullable(),
   actions: whatsappActionsSchema, media: waMediaSchema.optional(), activeConversation: z.boolean(), batch: z.string().nullable(),
