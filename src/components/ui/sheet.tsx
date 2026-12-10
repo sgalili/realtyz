@@ -64,17 +64,19 @@ interface SheetContentProps
   closeClassName?: string;
   closeStyle?: React.CSSProperties;
   closeAriaLabel?: string;
+  handleOnly?: boolean;
+  showClose?: boolean;
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, children, overlayClassName, overlayStyle, closeClassName, closeStyle, closeAriaLabel = "סגירה", ...props }, ref) => {
+  ({ side = "right", className, children, overlayClassName, overlayStyle, closeClassName, closeStyle, closeAriaLabel = "סגירה", handleOnly = false, showClose = true, ...props }, ref) => {
     const dismiss = React.useContext(DismissLayer);
     return (
     <SheetPortal>
-      <SheetOverlay className={overlayClassName} style={overlayStyle} onPointerDown={event => { if (event.target === event.currentTarget) dismiss(); }} />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} onPointerDownOutside={event => { if (isPortalledOverlayTarget(event.target)) { event.preventDefault(); return; } dismiss(); }} onInteractOutside={event => { if (isPortalledOverlayTarget(event.target)) event.preventDefault(); }} onEscapeKeyDown={dismiss} data-site-dialog>
+      <SheetOverlay className={overlayClassName} style={overlayStyle} onPointerDown={event => { if (!handleOnly && event.target === event.currentTarget) dismiss(); }} />
+      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} onPointerDownOutside={event => { if (handleOnly) { event.preventDefault(); return; } if (isPortalledOverlayTarget(event.target)) { event.preventDefault(); return; } dismiss(); }} onInteractOutside={event => { if (handleOnly) { event.preventDefault(); return; } if (isPortalledOverlayTarget(event.target)) event.preventDefault(); }} onEscapeKeyDown={event => { if (handleOnly) event.preventDefault(); else dismiss(); }} data-site-dialog>
         {children}
-        <SheetPrimitive.Close
+        {showClose && <SheetPrimitive.Close
           onClick={dismiss}
           aria-label={closeAriaLabel}
           style={closeStyle}
@@ -82,7 +84,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         >
           <X className="h-4 w-4" />
           <span className="sr-only">{closeAriaLabel}</span>
-        </SheetPrimitive.Close>
+        </SheetPrimitive.Close>}
       </SheetPrimitive.Content>
     </SheetPortal>
   );

@@ -12,6 +12,7 @@ const UNIT_LABELS: Record<DelayUnit, string> = { sec: 'שניות', min: 'דקו
 
 type DeliverySettingsProps = {
   locked?: boolean;
+  campaignSettings?: boolean;
   defaultCollapsed?: boolean;
   unframed?: boolean;
   /** Rendered inside an external opener (the send-dock gear): no own header. */
@@ -35,21 +36,21 @@ type DeliverySettingsProps = {
   onTestSend?: () => void;
 };
 
-export function DeliverySettings({ enabled, locked = false, defaultCollapsed = false, unframed = false, headless = false, hideSummary = false, onEnabledChange, dailyLimit, onDailyLimitChange, windowStart, onWindowStartChange, windowEnd, onWindowEndChange, delayMin, onDelayMinChange, delayMax, onDelayMaxChange, testPhone, onTestPhoneChange, onTestSend }: DeliverySettingsProps) {
-  const [expanded, setExpanded] = useState(headless || !defaultCollapsed);
+export function DeliverySettings({ enabled, campaignSettings = false, locked = false, defaultCollapsed = false, unframed = false, headless = false, hideSummary = false, onEnabledChange, dailyLimit, onDailyLimitChange, windowStart, onWindowStartChange, windowEnd, onWindowEndChange, delayMin, onDelayMinChange, delayMax, onDelayMaxChange, testPhone, onTestPhoneChange, onTestSend }: DeliverySettingsProps) {
+  const [expanded, setExpanded] = useState(campaignSettings ? false : headless || !defaultCollapsed);
   const [confirming, setConfirming] = useState(false);
   const [delayUnit, setDelayUnit] = useState<DelayUnit>('min');
   const safeDelay = Math.max(delayMin, Math.min(delayMax, 240));
   return <div className="space-y-3" dir="rtl">
-    {!headless && <button type="button" className={`wa-settings-trigger flex w-full items-center justify-between gap-3 py-2 text-sm font-semibold ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`} aria-expanded={expanded} aria-label="הגדרות שליחה" onClick={() => setExpanded(open => !open)}>
-      <span className="flex items-center gap-2"><ChevronDown className={`h-4 w-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" /><span>הגדרות שליחה</span></span>
+    {(!headless || campaignSettings) && <button type="button" className={`wa-settings-trigger flex w-full items-center justify-between gap-3 py-2 text-sm font-semibold ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`} aria-expanded={expanded} aria-label={campaignSettings ? "שליחה מדורגת" : "הגדרות שליחה"} onClick={() => setExpanded(open => !open)}>
+      <span className="flex items-center gap-2"><ChevronDown className={`h-4 w-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" /><span>{campaignSettings ? "שליחה מדורגת" : "הגדרות שליחה"}</span></span>
       <span className="flex items-center gap-2"><span className="sr-only">{enabled ? 'פעיל' : 'כבוי'}</span><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${enabled ? 'bg-success' : 'bg-muted-foreground/40'}`} /></span>
     </button>}
     <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
       <div className="min-h-0 overflow-hidden">
         <div className="space-y-3 pt-1">
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="delivery-settings-switch" className="text-sm">{enabled ? 'שליחה מדורגת פעילה' : 'שליחה מדורגת כבויה'}</Label>
+            <Label htmlFor="delivery-settings-switch" className="text-sm">{campaignSettings ? 'שליחה מדורגת' : enabled ? 'שליחה מדורגת פעילה' : 'שליחה מדורגת כבויה'}</Label>
             <Switch id="delivery-settings-switch" checked={enabled} disabled={locked} onCheckedChange={() => setConfirming(true)} aria-label="שליחה מדורגת" />
           </div>
           <div className="flex flex-wrap gap-3">

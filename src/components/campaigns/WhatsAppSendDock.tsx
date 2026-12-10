@@ -36,7 +36,7 @@ export function WhatsAppSendDock({ children, summary, settings, settingsEnabled,
   }, [bounds !== null]);
   return <div ref={anchor} style={{ minHeight: dockHeight }} aria-hidden="true">{bounds && createPortal(<div ref={dock} dir="rtl" className="whatsapp-campaign-glass wa-campaign-send-dock" style={bounds}>
     {settings && !settingsSheet && <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} aria-hidden={!open}><div className="min-h-0 overflow-hidden"><div className="max-h-[50dvh] overflow-y-auto pb-2">{settings}</div></div></div>}
-    {settings && settingsSheet && <BottomActionSheet open={open} onOpenChange={setOpen} title={settingsTitle}>{settings}</BottomActionSheet>}
+    {settings && settingsSheet && <BottomActionSheet handleOnly={settingsIcon === 'gear'} open={open} onOpenChange={setOpen} title={settingsTitle}>{settings}</BottomActionSheet>}
     {summary}
     <div className="flex items-center justify-between gap-2">
       <div className="order-last shrink-0">{children}</div>

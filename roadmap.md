@@ -1,3 +1,8 @@
+## WhatsApp settings polish December 10
+- [x] Restrict campaign settings dismissal to the handle and collapse hours and delivery above response selectors.
+- [x] Simplify selector headings and rules; center the gender-aware subscription action.
+- [x] Five focused tests passed; signed-in mobile and desktop checks verified handle-only dismissal, blocked Escape/outside close, collapsed hours with all fourteen time fields on expansion, delivery before title-default selectors, rules icons and centered subscription action. No settings were saved and no subscription or messages were submitted.
+
 ## WhatsApp slide navigation December 10
 - [x] Replace reset and next/back text with freely selectable stages, horizontal swipes and a bottom arrow.
 - [x] Open content modules directly, reorder tiles and improve saved recording rows.

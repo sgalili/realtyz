@@ -1,9 +1,10 @@
+import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
+import { CheckCircle2, TriangleAlert, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn, restartPersonalWaPairingFn, diagnosePersonalWaFn } from '@/lib/personalWhatsAppSetup.functions';
 import { classifyPersonalWaFailure, PERSONAL_WA_CONFIRM_TIMEOUT_MS, isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
@@ -46,6 +47,7 @@ export const PERSONAL_WA_RULES_EVENT = 'toraff:personal-wa-rules';
 
 /** Every personal sending entry uses the same account-bound trial and subscription. */
 export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = true, openRequest = 0, connectedSlot, hideCapabilities = false, disconnectHostId }: { disconnectHostId?: string; hideCapabilities?: boolean; onConnected?: () => void; showIdentity?: boolean; openRequest?: number; connectedSlot?: ReactNode }) {
+  const { text } = usePersonalLanguage();
   const setup = usePersonalWhatsAppSetup();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -105,8 +107,8 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
     {trial?.activatedAt && trial.active && stage === 'connected' && (() => {
       const bar = <div dir="rtl" className="mb-2 w-full border-b border-border bg-muted/40" aria-label="ניסיון וואטסאפ אישי">
         <Button type="button" variant="ghost" aria-expanded={trialExpanded} aria-label="הזמן שנותר לניסיון" onClick={() => setTrialExpanded(value => !value)} className="flex h-8 w-full justify-center gap-3 rounded-none px-3 text-sm"><span>ניסיון</span><span className="font-bold tabular-nums">{countdown.days} ימים</span><span dir="ltr" className="font-bold tabular-nums">{countdown.clock}</span></Button>
-        {trialExpanded && <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 pb-3 pt-2">
-          {showPersonalWaSubscriptionOffer(paid, trial.active, true) && <Button variant="success" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />המשך למנוי · 59 ש״ח לחודש</Button>}
+        {trialExpanded && <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 px-4 pb-3 pt-2">
+          {showPersonalWaSubscriptionOffer(paid, trial.active, true) && <Button variant="success" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />{text({ male: 'שדרג למנוי', female: 'שדרגי למנוי', neutral: 'שדרג למנוי' })} · 59 ש״ח לחודש</Button>}
         </div>}
       </div>;
       return trialHost ? createPortal(bar, trialHost) : bar;
@@ -114,7 +116,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
     {showLink ? <PersonalWhatsAppLinkStep provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={onConnected} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="space-y-3">{disconnectHost ? createPortal(disconnectButton, disconnectHost) : <div className="flex justify-start gap-1">{disconnectButton}</div>}{connectedSlot}{!hideCapabilities && <PersonalWaConnectedActions />}</div> : trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
     <Dialog open={subscribe && !paid} onOpenChange={setSubscribe}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>מנוי וואטסאפ אישי</DialogTitle></DialogHeader>{payment}</DialogContent></Dialog>
     {trial && <Dialog open={quotaOpen} onOpenChange={setQuotaOpen}><DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>מכסת הודעות הניסיון</DialogTitle></DialogHeader><div className="space-y-3 text-[17px] leading-relaxed"><p>בתקופת הניסיון החינמית אפשר לשלוח עד {PERSONAL_WA_TRIAL_MESSAGES} הודעות מהמספר האישי שלך. כל הודעה שנשלחת לאיש קשר, לקבוצה או לסטורי נספרת במכסה.</p><p>נוצלו <b className="tabular-nums">{Math.min(PERSONAL_WA_TRIAL_MESSAGES, trial.used)}</b> הודעות ונותרו <b className="tabular-nums">{Math.max(0, PERSONAL_WA_TRIAL_MESSAGES - trial.used)}</b>.</p><p className="text-muted-foreground">כשהמכסה או זמן הניסיון מסתיימים, אפשר להמשיך במנוי של 59 ש"ח לחודש.</p></div></DialogContent></Dialog>}
-    <BottomActionSheet open={rulesOpen} onOpenChange={setRulesOpen} title="כללי שימוש בטוח">{setup.data.phone ? <SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /> : null}</BottomActionSheet>
+    <BottomActionSheet open={rulesOpen} onOpenChange={setRulesOpen} hideTitle title="כללי שימוש בטוח">{setup.data.phone ? <SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /> : null}</BottomActionSheet>
     <AlertDialog open={disconnectOpen} onOpenChange={open => { if (!disconnectBusy) setDisconnectOpen(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>ניתוק הוואטסאפ האישי</AlertDialogTitle><AlertDialogDescription>הניתוק ימחק לצמיתות את כל ההיסטוריה, אנשי הקשר וההתקשרות עם הוואטסאפ האישי, ומשימות שטרם נשלחו יבוטלו. לא תישלח שום הודעה. אם תחזרו בעתיד, יהיה צורך לחדש את ההתקשרות ולחבר את המספר מחדש. ניסיון שכבר נוצל לא יתחדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={disconnectBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={disconnectBusy} onClick={event => { event.preventDefault(); void confirmDisconnect(); }}>{disconnectBusy ? 'מנתק…' : 'ניתוק ומחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
@@ -568,7 +570,7 @@ function SafeUsageRules({ workspace, phone }: { workspace?: string | null; phone
     <section className="space-y-3 rounded-xl border p-4 text-start" aria-labelledby="wa-rules-title">
       <h3 id="wa-rules-title" className="text-lg font-bold">כללים לשימוש בטוח ונכון בוואטסאפ אישי</h3>
       <div>
-        <p className="font-semibold text-social-whatsapp">מותר ומומלץ</p>
+        <p className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="h-5 w-5" aria-hidden="true" />מותר ומומלץ</p>
         <ul className="list-disc space-y-1 ps-5">
           <li>לשלוח רק למי שפנה אליך או ביקש מידע</li>
           <li>לשמור על קצב שליחה טבעי, עם הפסקות בין הודעות</li>
@@ -577,11 +579,11 @@ function SafeUsageRules({ workspace, phone }: { workspace?: string | null; phone
         </ul>
       </div>
       <div>
-        <p className="font-semibold text-destructive">אסור ומסכן בחסימה</p>
+        <p className="flex items-center gap-2 font-semibold text-destructive"><TriangleAlert className="h-5 w-5" aria-hidden="true" />אסור ומסוכן בחסימה</p>
         <ul className="list-disc space-y-1 ps-5">
           <li>ספאם או שליחה למי שלא ביקש</li>
           <li>הצפה של הודעות זהות או קישורים בזמן קצר</li>
-          <li>כל הפרה של כללי השימוש של WhatsApp</li>
+          <li>כל הפרה של כללי השימוש של וואטסאפ</li>
         </ul>
       </div>
       {acceptedAt ? (

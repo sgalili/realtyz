@@ -10,10 +10,12 @@ type BottomActionSheetProps = {
   title: string;
   children: ReactNode;
   className?: string;
+  handleOnly?: boolean;
+  hideTitle?: boolean;
 };
 
 /** Shared bottom action card: tap the handle or drag it down to dismiss. */
-export function BottomActionSheet({ open, onOpenChange, title, children, className }: BottomActionSheetProps) {
+export function BottomActionSheet({ open, onOpenChange, title, children, className, handleOnly = false, hideTitle = false }: BottomActionSheetProps) {
   const drag = useRef<{ startY: number; moved: boolean } | null>(null);
   const ignoreClick = useRef(false);
   const [offset, setOffset] = useState(0);
@@ -35,6 +37,7 @@ export function BottomActionSheet({ open, onOpenChange, title, children, classNa
     onOpenChange(false);
   };
   const startDrag = (event: PointerEvent<HTMLElement>) => {
+    if (handleOnly) return;
     drag.current = { startY: event.clientY, moved: false };
     ignoreClick.current = false;
     setDragging(true);
@@ -59,6 +62,8 @@ export function BottomActionSheet({ open, onOpenChange, title, children, classNa
   return <Sheet open={open} onOpenChange={next => { if (next) onOpenChange(true); else close(); }}>
     <SheetContent
       side="bottom"
+      handleOnly={handleOnly}
+      showClose={!handleOnly}
       dir="rtl"
       closeAriaLabel={`סגירת ${title}`}
       className={cn('mx-auto flex max-h-[85dvh] w-full max-w-3xl flex-col gap-0 overflow-hidden rounded-t-2xl border-x-0 border-b-0 p-0', className)}
@@ -69,8 +74,8 @@ export function BottomActionSheet({ open, onOpenChange, title, children, classNa
     >
       <button
         type="button"
-        aria-label={`סגירת ${title} בלחיצה או בגרירה מטה`}
-        title="לחיצה או גרירה מטה לסגירה"
+        aria-label={handleOnly ? `סגירת ${title} בלחיצה על הידית` : `סגירת ${title} בלחיצה או בגרירה מטה`}
+        title={handleOnly ? "לחיצה לסגירה" : "לחיצה או גרירה מטה לסגירה"}
         className="flex h-9 w-full shrink-0 cursor-grab touch-none items-center justify-center bg-transparent active:cursor-grabbing"
         onPointerDown={startDrag}
         onPointerMove={moveDrag}
@@ -83,7 +88,7 @@ export function BottomActionSheet({ open, onOpenChange, title, children, classNa
       >
         <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-muted-foreground/40" />
       </button>
-      <SheetHeader className="shrink-0 px-6 pb-4 pt-1 text-right">
+      <SheetHeader className={hideTitle ? "sr-only" : "shrink-0 px-6 pb-4 pt-1 text-right"}>
         <SheetTitle className="text-xl">{title}</SheetTitle>
       </SheetHeader>
       <div className="min-h-0 overflow-y-auto px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">

@@ -27,3 +27,12 @@ describe('BottomActionSheet dismissal', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
+
+it('keeps handle-only settings open on Escape and closes on handle click', () => {
+  const onOpenChange = vi.fn();
+  render(<BottomActionSheet open handleOnly onOpenChange={onOpenChange} title="הגדרות"><div>תוכן</div></BottomActionSheet>);
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' });
+  expect(onOpenChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'סגירת הגדרות בלחיצה על הידית' }));
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+});
