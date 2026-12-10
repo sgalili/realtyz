@@ -73,6 +73,24 @@ export async function personalGreenContacts(connection: PersonalGreenConnection,
   return contacts.map(record).filter(contact => /^972\d{8,9}@c\.us$/.test(String(contact['id'] ?? '')))
     .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']).slice(0, 200) })).slice(0, 2000);
 }
+/** WhatsApp-owned display names and photos for the visible contacts only. */
+export async function personalGreenContactDetails(connection: PersonalGreenConnection, ids: string[], request: typeof fetch = fetch) {
+  const out: { id: string; name: string | null; photo: string | null }[] = [];
+  const queue = [...ids];
+  const worker = async () => { for (let id = queue.shift(); id; id = queue.shift()) {
+    const [data, avatar] = await Promise.all([
+      personalGreenRequest(connection, 'getContactInfo', { chatId: id }, request).catch(() => null),
+      personalGreenRequest(connection, 'getAvatar', { chatId: id }, request).catch(() => null),
+    ]);
+    const info = record(data);
+    const image = record(avatar);
+    const name = String(info['name'] || info['contactName'] || '').trim().slice(0, 200);
+    const candidate = String(image['urlAvatar'] || info['avatar'] || info['urlAvatar'] || '').trim();
+    out.push({ id, name: name || null, photo: /^https:\/\//i.test(candidate) ? candidate : null });
+  } };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return out;
+}
 /** Read the provider's available direct-chat journal. History depth is limited by what the personal connection retained. */
 export async function personalGreenChatHistory(connection: PersonalGreenConnection, chatId: string, count = 1000, request: typeof fetch = fetch) {
   if (!/^972\d{8,9}@c\.us$/.test(chatId)) throw new PersonalGreenError('invalid_direct_chat');

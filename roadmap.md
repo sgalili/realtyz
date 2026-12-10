@@ -1,3 +1,10 @@
+## Campaign channel cards and contact selection December 10
+- [x] Halve the personal and official channel cards to 48px, keep only the requested identities and enforce the measured 8px top gap.
+- [x] Restyle and sticky-pin the four stage circles with silver, green and light gray states.
+- [x] Synchronize the hero back arrow with campaign stages.
+- [x] Keep contact multi-select open, load exact-contact WhatsApp names and photos with CRM fallback, and add the selected-count continuation button.
+- [x] Thirty-three focused tests and typecheck passed. Signed-in mobile verified multi-select, stage back and sticky scrolling; both viewports measured 48px cards, an 8px gap and no horizontal overflow. No messages were sent. A later live contact sync attempt timed out, so fresh provider names and photos were verified by provider tests rather than a second live read.
+
 ## WhatsApp settings polish December 10
 - [x] Restrict campaign settings dismissal to the handle and collapse hours and delivery above response selectors.
 - [x] Simplify selector headings and rules; center the gender-aware subscription action.

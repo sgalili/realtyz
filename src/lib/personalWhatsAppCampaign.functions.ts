@@ -35,6 +35,14 @@ export const getPersonalWaContacts = createServerFn({ method: 'POST' }).middlewa
   await checkPersonalGreenReadable(connection);
   return personalGreenContacts(connection);
 });
+export const getPersonalWaContactDetails = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.extend({ ids: z.array(z.string().regex(/^972\d{8,9}@c\.us$/)).min(1).max(40) }).parse(input)).handler(async ({ data, context }) => {
+  const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const connection = await loadPersonalConnection(supabaseAdmin, data.workspace);
+  const { personalGreenContactDetails } = await import('./personalWhatsAppProvider.server');
+  return personalGreenContactDetails(connection, data.ids);
+});
 export const launchPersonalWaCampaign = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => personalWaCampaignInput.parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, enqueuePersonalCampaign } = await import('./personalWhatsAppCampaign.server');
   await authorizePersonalWa(context.supabase, context.userId, data.workspace);

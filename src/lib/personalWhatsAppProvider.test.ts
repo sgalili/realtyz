@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { personalGreenLinkedPhone, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
+import { personalGreenContactDetails, personalGreenLinkedPhone, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
 const connection = { instance: '123456', token: 'test-token', phone: '972501111111' };
 function provider(state = 'authorized', backlog: unknown[] = [], phone = connection.phone) {
   return vi.fn<typeof fetch>(async (url) => {
@@ -51,6 +51,17 @@ describe('personal Green API campaign dispatch', () => {
     const request = vi.fn<typeof fetch>(async (url, init) => String(url).includes('/sendTextStatus/') ? Response.json({}) : fallback(url, init));
     await expect(sendPersonalGreenCampaign(connection, 'status', 'status', 'תוכן', request)).rejects.toThrow();
     expect(request.mock.calls.filter(([url]) => String(url).includes('/sendTextStatus/'))).toHaveLength(1);
+  }, 15000);
+});
+describe('personal contact presentation', () => {
+  it('reads the WhatsApp display name and secure profile photo for the exact contact', async () => {
+    const request = vi.fn<typeof fetch>(async (url) => {
+      const method = String(url).split('/')[4];
+      return Response.json(method === 'getContactInfo' ? { name: 'דני כהן' } : { urlAvatar: 'https://images.example/dani.jpg' });
+    });
+    const rows = await personalGreenContactDetails(connection, ['972501111111@c.us'], request);
+    expect(rows).toEqual([{ id: '972501111111@c.us', name: 'דני כהן', photo: 'https://images.example/dani.jpg' }]);
+    expect(request.mock.calls.map(([url]) => String(url).split('/')[4]).sort()).toEqual(['getAvatar', 'getContactInfo']);
   });
 });
  describe('linked-number verification', () => {

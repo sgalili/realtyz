@@ -36,20 +36,6 @@ function mount(selected: 'facebook' | 'sms' | null) {
 
 afterEach(() => { cleanup(); mocks.state.mockReset(); mocks.pricing = []; });
 
-it('shows the free trial tag while the personal WhatsApp tab is open', () => {
-  mocks.pricing = [{ action_key: 'whatsapp_marketing', label_he: 'הודעת וואטסאפ שיווקית', unit_he: 'הודעה', price_agorot: 25 }];
-  const { container } = render(<CampaignChannelPicker selected="whatsapp" onSelect={() => {}} onBack={() => {}} whatsappSource="personal" />);
-  expect(container.textContent).toContain('7 ימי ניסיון חינם');
-  expect(container.textContent).not.toContain('קרדיט');
-});
-
-it('shows the price-list message price while the official WhatsApp tab is open', () => {
-  mocks.pricing = [{ action_key: 'whatsapp_marketing', label_he: 'הודעת וואטסאפ שיווקית', unit_he: 'הודעה', price_agorot: 25 }];
-  const { container } = render(<CampaignChannelPicker selected="whatsapp" onSelect={() => {}} onBack={() => {}} whatsappSource="official" />);
-  expect(container.textContent).toContain('1 קרדיט להודעה');
-  expect(container.textContent).not.toContain('59 ש"ח');
-});
-
 it.each(DISTRIBUTION_CHANNELS)('selects only the requested $id channel', ({ id, label }) => {
   mocks.state.mockResolvedValue(ACTIVE);
   const onSelect = vi.fn();
@@ -63,14 +49,14 @@ it.each(DISTRIBUTION_CHANNELS)('selects only the requested $id channel', ({ id, 
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(id);
 });
 
-it.each(['Facebook', 'Instagram'])('opens the available %s channel without a preparation warning', label => {
+it.each([{ id: 'facebook', label: 'פייסבוק' }, { id: 'instagram', label: 'אינסטגרם' }])('opens the available $id channel without a preparation warning', ({ id, label }) => {
   const listener = vi.fn();
   window.addEventListener(INVENTORY_TOOL_EVENT, listener);
   const onSelect = vi.fn();
   render(<CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: `בחירת ${label}` }));
   expect(listener).not.toHaveBeenCalled();
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(label.toLowerCase());
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(id);
   window.removeEventListener(INVENTORY_TOOL_EVENT, listener);
 });
 

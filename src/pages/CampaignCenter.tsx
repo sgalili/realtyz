@@ -7595,6 +7595,8 @@ const CampaignCenter = () => {
   // Which WhatsApp source tab is open; the hero price tag follows it (personal =
   // monthly subscription, official = per-message price from the price list).
   const [whatsappSource, setWhatsappSource] = useState<'personal' | 'official'>('personal');
+  const [whatsappCampaignStep, setWhatsappCampaignStep] = useState(0);
+  const [whatsappBackRequest, setWhatsappBackRequest] = useState(0);
   // Facebook two-step flow: the publishing composer mounts only after the
   // connection screen is completed (or explicitly skipped).
   const [fbReady, setFbReady] = useState(false);
@@ -8490,6 +8492,8 @@ const CampaignCenter = () => {
     if (showInventoryComingSoon(channel)) return;
     setWizardChannel(channel);
     setWhatsappSource('personal');
+    setWhatsappCampaignStep(0);
+    setWhatsappBackRequest(0);
     setPendingEdit(null);
     setFbReady(false);
     const next = new URLSearchParams(searchParams);
@@ -8770,7 +8774,7 @@ const CampaignCenter = () => {
   }
 
   return (
-    <div className="-mt-[25px] space-y-6" dir="rtl">
+    <div className={`-mt-[25px] ${wizardChannel === 'whatsapp' ? 'space-y-0' : 'space-y-6'}`} dir="rtl">
       {isTargetedMode && (
         <div className="relative -mx-3 sm:-mx-6 -mt-6 mb-2 overflow-hidden text-primary-foreground"
              style={{ backgroundColor: 'hsl(var(--header-bg))' }} data-no-hero-wave>
@@ -8798,7 +8802,21 @@ const CampaignCenter = () => {
       {(active === 'create' || active === 'broadcast') && <CampaignChannelPicker
         selected={wizardChannel} onSelect={selectWizardChannel}
         whatsappSource={whatsappSource}
-        onBack={() => { const next = new URLSearchParams(searchParams); next.delete('channel'); next.set('tab', 'create'); setSearchParams(next, { replace: true }); setWizardChannel(null); setWhatsappSource('personal'); }}
+        backLabel={wizardChannel === 'whatsapp' && whatsappSource === 'personal' && whatsappCampaignStep > 0 ? 'חזרה לשלב הקודם' : 'חזרה לבחירת ערוץ'}
+        onBack={() => {
+          if (wizardChannel === 'whatsapp' && whatsappSource === 'personal' && whatsappCampaignStep > 0) {
+            setWhatsappBackRequest(value => value + 1);
+            return;
+          }
+          const next = new URLSearchParams(searchParams);
+          next.delete('channel');
+          next.set('tab', 'create');
+          setSearchParams(next, { replace: true });
+          setWizardChannel(null);
+          setWhatsappSource('personal');
+          setWhatsappCampaignStep(0);
+          setWhatsappBackRequest(0);
+        }}
       />}
       <Tabs value={active} onValueChange={handleChange} className="w-full">
         {/* Sub-tabs intentionally hidden — primary view is the published feed,
@@ -8811,7 +8829,7 @@ const CampaignCenter = () => {
 
 
         <TabsContent value="broadcast" className={wizardChannel === 'whatsapp' ? 'mt-0' : 'mt-6'}>
-          {wizardChannel && wizardChannel !== 'facebook' && wizardChannel !== 'instagram' && <div className="motion-safe:animate-in motion-safe:fade-in duration-200">{wizardChannel === 'ai-call' ? <AiCallCampaignPanel key={`${user?.id}:${workspaceOwnerId}`} /> : wizardChannel === 'ivr' ? <IvrBroadcastPanel /> : wizardChannel === 'whatsapp' && workspaceOwnerId ? <PersonalWhatsAppCampaign key={`${user?.id}:${workspaceOwnerId}`} workspace={workspaceOwnerId} onSourceChange={setWhatsappSource} direct={<SmsBlastSimulator dedicatedChannel="whatsapp" />} /> : <SmsBlastSimulator dedicatedChannel={wizardChannel} />}</div>}
+          {wizardChannel && wizardChannel !== 'facebook' && wizardChannel !== 'instagram' && <div className="motion-safe:animate-in motion-safe:fade-in duration-200">{wizardChannel === 'ai-call' ? <AiCallCampaignPanel key={`${user?.id}:${workspaceOwnerId}`} /> : wizardChannel === 'ivr' ? <IvrBroadcastPanel /> : wizardChannel === 'whatsapp' && workspaceOwnerId ? <PersonalWhatsAppCampaign key={`${user?.id}:${workspaceOwnerId}`} workspace={workspaceOwnerId} onSourceChange={setWhatsappSource} backRequest={whatsappBackRequest} onStepChange={setWhatsappCampaignStep} direct={<SmsBlastSimulator dedicatedChannel="whatsapp" />} /> : <SmsBlastSimulator dedicatedChannel={wizardChannel} />}</div>}
         </TabsContent>
         <TabsContent value="create" className={`${wizardChannel === 'whatsapp' ? 'mt-0' : 'mt-6'} space-y-4`}>
           <InventoryToolSoftLock tool={wizardChannel ?? ''}>
