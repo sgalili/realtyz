@@ -45,8 +45,11 @@ export async function checkPersonalGreenReadable(connection: PersonalGreenConnec
 export async function personalGreenGroups(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
   const contacts = await personalGreenRequest(connection, 'getContacts', undefined, request);
   if (!Array.isArray(contacts)) throw new PersonalGreenError('group_list_unavailable');
+  // Archive state comes from the chat list; when it is unavailable every group stays in the main list.
+  const chats = await personalGreenRequest(connection, 'getChats', undefined, request).catch(() => null);
+  const archived = new Set(Array.isArray(chats) ? chats.map(record).filter(chat => chat['archive'] === true || chat['archived'] === true || chat['isArchived'] === true).map(chat => String(chat['id'] ?? '')) : []);
   return contacts.map(record).filter(contact => /^[\d-]+@g\.us$/.test(String(contact['id'] ?? '')))
-    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']) })).slice(0, 500);
+    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']), archived: archived.has(String(contact['id'])) || contact['archive'] === true })).slice(0, 500);
 }
 /** Photo and member count for a few groups; each failure simply leaves the field empty. */
 export async function personalGreenGroupDetails(connection: PersonalGreenConnection, ids: string[], request: typeof fetch = fetch) {

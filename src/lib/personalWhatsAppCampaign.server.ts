@@ -48,15 +48,16 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
   if (limitError) console.error('[personal-wa-campaign] limits_row_failed', limitError.message);
   // Voice or file without typed text: an invisible caption keeps the database text rule satisfied.
   const body = input.message.trim() ? input.message : '\u200f';
-  const enqueueOne = async (batch: string) => {
-    const call = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _kind: input.kind, _targets: input.targets, _message: body, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
+  const enqueueOne = async (batch: string, text: string = body) => {
+    const call = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _kind: input.kind, _targets: input.targets, _message: text, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
     return call;
   };
   const { data, error } = await enqueueOne(input.batch);
   if (error) { console.error('[personal-wa-campaign] enqueue_failed', error.message); throw new Error(personalEnqueueErrorText(error.message)); }
   if (input.repeat) {
     for (const [index, batch] of input.repeat.batches.entries()) {
-      const next = await enqueueOne(batch);
+      // Each repeat may carry its own AI wording so a group never receives the exact same text twice.
+      const next = await enqueueOne(batch, input.repeat.variations?.[index] ?? body);
       if (next.error) throw new Error(`נוספו לתור ${index + 1} פרסומים מתוך ${input.repeat.batches.length + 1}. התור מלא או שהמכסה הושגה`);
       const shifted = await admin.rpc('shift_personal_wa_batch', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _offset_minutes: input.repeat.everyHours * 60 * (index + 1) });
       if (shifted.error) throw new Error('תזמון החזרה נכשל');

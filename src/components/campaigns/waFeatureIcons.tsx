@@ -1,0 +1,31 @@
+import { AudioLines, Building2, CircleDashed, Contact, MessageSquareText, NotebookPen, PhoneCall, Send, Sparkles, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
+
+/** One line icon and one color per WhatsApp campaign feature, shared by every screen that shows the same feature. */
+export const WA_FEATURES = {
+  contacts: { label: 'אנשי קשר', icon: UserRound, token: '--wa-contacts' },
+  groups: { label: 'קבוצות', icon: UsersRound, token: '--wa-groups' },
+  story: { label: 'סטורי', icon: CircleDashed, token: '--wa-story' },
+  clients: { label: 'לקוחות', icon: Contact, token: '--wa-clients' },
+  free: { label: 'הודעה חופשית', icon: MessageSquareText, token: '--wa-free' },
+  property: { label: 'קידום נכס מהמאגר', icon: Building2, token: '--wa-property' },
+  deal_update: { label: 'עדכון עסקה או נכס חדש', icon: Sparkles, token: '--wa-update' },
+  precall: { label: 'הזמנה לשיחה עם ריטה', icon: PhoneCall, token: '--wa-call' },
+  recorded: { label: 'הודעה מוקלטת', icon: AudioLines, token: '--wa-recorded' },
+  drafts: { label: 'טיוטות', icon: NotebookPen, token: '--wa-drafts' },
+  sent: { label: 'הודעות שנשלחו', icon: Send, token: '--wa-sent' },
+} satisfies Record<string, { label: string; icon: LucideIcon; token: string }>;
+export type WaFeature = keyof typeof WA_FEATURES;
+
+export function WaFeatureIcon({ feature, className = 'h-6 w-6' }: { feature: WaFeature; className?: string }) {
+  const { icon: Icon, token } = WA_FEATURES[feature];
+  return <Icon aria-hidden className={`shrink-0 ${className}`} strokeWidth={1.8} style={{ color: `hsl(var(${token}))` }} />;
+}
+
+/** Large clean tile with a colored line icon; used for audience and content choices. */
+export function WaFeatureTile({ feature, label, active, onClick, suffix }: { feature: WaFeature; label?: string; active?: boolean; onClick: () => void; suffix?: string }) {
+  return <button type="button" onClick={onClick} aria-pressed={active}
+    className={`flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-xl border bg-background px-2 py-3 text-center text-[16px] font-bold text-foreground transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring ${active ? 'border-success ring-2 ring-success/40' : 'border-border'}`}>
+    <WaFeatureIcon feature={feature} className="h-8 w-8" />
+    <span className="leading-tight">{label ?? WA_FEATURES[feature].label}{suffix}</span>
+  </button>;
+}

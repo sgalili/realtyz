@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalWaRecipientKey } from '@/lib/personalWhatsAppEntryPolicy';
 
-export type PersonalWaGroup = { id: string; name: string };
+export type PersonalWaGroup = { id: string; name: string; archived?: boolean };
 export function personalWaGroupsStorageKey(workspace: string, user: string, instance: string) {
   return `toraff:personal-wa-groups:${user}:${workspace}:${instance}`;
 }

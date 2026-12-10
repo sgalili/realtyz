@@ -37,3 +37,5 @@
 - Monitoring uses a guarded content route, workspace-persisted activity controls and exact-instance HMAC forwarding; activated rule events and serialized conversation turns never fall through to general Rita. Why: isolated monitoring without duplicate or unapproved replies.
 
 - Personal WhatsApp drafts are validated and scoped by user, workspace and instance; only completed matching queue batches clear an unchanged draft, never enqueue or uncertain results. Reply schedules persist per weekday with legacy shared-hour fallback. Why: prevent draft loss, tenant leaks and unintended out-of-hours replies.
+
+- Personal WhatsApp campaigns run as a four-step wizard (audience tiles, recipients, content tiles, send) with WaCampaignStepper; feature icons/colors come only from waFeatureIcons.tsx (--wa-* tokens). Repeats may carry per-batch AI wordings (repeat.variations, one per batch); archived groups come from Green getChats and are listed separately. Why: one consistent look and no identical reposts.

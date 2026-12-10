@@ -3,9 +3,12 @@ import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown } from 'lucide-react';
+import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
+import { WaFeatureTile } from './waFeatureIcons';
+import { WaCampaignStepper } from './WaCampaignStepper';
+import { generatePersonalWaVariations } from '@/lib/personalWaVariations.functions';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -109,6 +112,11 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   const [activeConversation, setActiveConversation] = useState(false);
   const [systemContacts, setSystemContacts] = useState<{ id: string; name: string }[]>([]);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const [step, setStep] = useState(0);
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  const [variationStyle, setVariationStyle] = useState<'wording' | 'angle' | 'detail'>('wording');
+  const [variations, setVariations] = useState<{ base: string; texts: string[] }>({ base: '', texts: [] });
+  const [variationsBusy, setVariationsBusy] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const [draftReady, setDraftReady] = useState<string | null>(null);
   const [pickerReset, setPickerReset] = useState(0);
@@ -120,7 +128,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
     setDraftReady(null); setPermissionsOpen(false);
     if (!draftKey) return;
     const saved = readPersonalWaLocalDraft(window.localStorage, draftKey);
-    setSource(saved?.source ?? ''); setKind(saved?.kind ?? 'contact'); setMessage(saved?.message ?? ''); setSelected(saved?.selected ?? []);
+    setSource(saved?.source ?? ''); setStep(saved?.source ? (saved.kind === 'status' || saved.selected.length ? 2 : 1) : 0); setKind(saved?.kind ?? 'contact'); setMessage(saved?.message ?? ''); setSelected(saved?.selected ?? []);
     setContactSource(saved?.contactSource ?? 'whatsapp'); setExcelContacts(saved?.excelContacts ?? []); setSystemContacts(saved?.systemContacts ?? []);
     setFilter(saved?.filter ?? ''); setPaste(saved?.paste ?? ''); setRepeatEngines(saved?.repeatEngines ?? { ...defaultPersonalWaRepeatEngines(), ...(saved && (saved.kind === 'group' || saved.kind === 'status') ? { [saved.kind]: { enabled: saved.repeatOn, every: saved.repeatEvery, unit: saved.repeatUnit, times: saved.repeatTimes } } : {}) });
     setTemplate(saved?.template ?? null); setProperty(saved?.property ?? null); setActions(saved?.actions ?? { ...emptyWhatsAppActions }); setMedia(saved?.media); setActiveConversation(saved?.activeConversation ?? false); setBatch(saved?.batch ?? null); setSubmitted(saved?.submitted ?? null);
@@ -136,7 +144,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
     void supabase.storage.from('personal-wa-media').createSignedUrl(media.path, 3600).then(({ data }) => { if (active && data?.signedUrl) setMediaPreview(data.signedUrl); });
     return () => { active = false; };
   }, [media?.path, user?.id]);
-  function revealContent() { requestAnimationFrame(() => contentRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })); }
+  function revealContent() { setStep(2); }
 
   const pickProperty = useCallback((value: CampaignMessageProperty | null) => { setProperty(value); setBatch(null); if (!value) setMessage(''); }, []);
   async function uploadMedia(input: File) {
@@ -173,6 +181,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   const paused = limits.some(limit => limit.paused);
   const jobs = queue.data?.jobs ?? [];
   const pending = jobs.filter(job => job.status === 'pending' || job.status === 'processing').sort((a, b) => a.scheduled.localeCompare(b.scheduled));
+  function clearComposer() { setSource(''); setKind('contact'); setMessage(''); setContentTouched(false); setSelected([]); setSystemContacts([]); setExcelContacts([]); setContactSource('whatsapp'); setFilter(''); setPaste(''); setMedia(undefined); setMediaPreview(null); setTemplate(null); setProperty(null); setActions({ ...emptyWhatsAppActions }); setActiveConversation(false); setRepeatEngines(defaultPersonalWaRepeatEngines()); setBatch(null); setPickerReset(value => value + 1); }
   const launchedRef = useRef<string[]>([]);
   const notifiedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
@@ -187,12 +196,28 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   useEffect(() => {
     if (!submitted || !personalWaDraftSent(submitted, jobs)) return;
     if (submitted.fingerprint === fingerprint) {
-      setSource(''); setKind('contact'); setMessage(''); setContentTouched(false); setSelected([]); setSystemContacts([]); setExcelContacts([]); setContactSource('whatsapp'); setFilter(''); setPaste(''); setMedia(undefined); setMediaPreview(null); setTemplate(null); setProperty(null); setActions({ ...emptyWhatsAppActions }); setActiveConversation(false); setRepeatEngines(defaultPersonalWaRepeatEngines()); setBatch(null); setPickerReset(value => value + 1);
+      clearComposer(); setStep(0); setVariations({ base: '', texts: [] });
       if (draftKey) { try { localStorage.removeItem(`${draftKey}:composer`); } catch { /* optional storage */ } }
     }
     setSubmitted(null);
   }, [queue.data, submitted, fingerprint]);
   const maxLength = kind === 'status' ? 500 : 4000;
+  const generateVariations = useServerFn(generatePersonalWaVariations);
+  const variationsValid = variations.base === message && variations.texts.length === repeatTimes - 1 && variations.texts.every(text => text.trim());
+  async function makeVariations() {
+    if (kind !== 'group' && kind !== 'status') return;
+    setVariationsBusy(true);
+    try { const result = await generateVariations({ data: { workspace, message, count: Math.min(9, Math.max(1, repeatTimes - 1)), kind, style: variationStyle } }); setVariations({ base: message, texts: result.variations }); }
+    catch (error) { toast.error(error instanceof Error ? error.message : 'הפקת הניסוחים נכשלה'); }
+    finally { setVariationsBusy(false); }
+  }
+  const stepLabels = ['יעד', 'נמענים', 'תוכן', 'שליחה'];
+  const stepDone = [!!source, !!source && (kind === 'status' || selected.length > 0), !!(message.trim() || media), false];
+  const canOpenStep = (index: number) => index === 0 || stepDone.slice(0, Math.min(index, 3)).every((done, i) => done || (i === 1 && kind === 'status'));
+  function resetCampaign() {
+    clearComposer(); setStep(0); setVariations({ base: '', texts: [] }); setArchivedOpen(false); setRecipientsOpen(false);
+    if (draftKey) { try { localStorage.removeItem(`${draftKey}:composer`); } catch { /* optional storage */ } }
+  }
   const openConfirmation = (action: 'launch' | 'resume') => { setAcknowledged(true); setConfirm(action); };
   async function setControl(action: 'pause' | 'resume' | 'cancel') {
     setBusy(true);
@@ -207,7 +232,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
     setBatch(launchId);
     try {
       const targets = kind === 'status' ? [{ id: 'status', name: 'סטורי' }] : (kind === 'contact' ? contactList : (groups.data ?? [])).filter(target => selected.includes(target.id));
-      const repeat = repeatOn && kind !== 'contact' ? { engine: kind, everyHours: Math.max(1, Math.round(repeatEvery)) * (repeatUnit === 'days' ? 24 : 1), batches: Array.from({ length: Math.min(9, Math.max(1, repeatTimes - 1)) }, () => crypto.randomUUID()) } : undefined;
+      const repeat = repeatOn && kind !== 'contact' ? { engine: kind, everyHours: Math.max(1, Math.round(repeatEvery)) * (repeatUnit === 'days' ? 24 : 1), batches: Array.from({ length: Math.min(9, Math.max(1, repeatTimes - 1)) }, () => crypto.randomUUID()), ...(variationsValid ? { variations: variations.texts } : {}) } : undefined;
       await launch({ data: { workspace, batch: launchId, kind, targets, message, campaignName, acknowledged: true, ...(media ? { media } : {}), ...(repeat ? { repeat } : {}) } });
       launchedRef.current = [...launchedRef.current, launchId, ...(repeat?.batches ?? [])];
       setSubmitted({ batches: [launchId, ...(repeat?.batches ?? [])], expected: targets.length * (1 + (repeat?.batches.length ?? 0)), fingerprint });
@@ -226,40 +251,42 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
     window.addEventListener(RITA_ACTION_EVENT, onAction); window.addEventListener('toraff:wa-ivr-ready', onReady);
     return () => { window.removeEventListener(RITA_ACTION_EVENT, onAction); window.removeEventListener('toraff:wa-ivr-ready', onReady); };
   }, []);
-  const recipientsUi = <>
-      <>
-      <Select value={source || undefined} onValueChange={value => {
-        if (value === '__reset') { setSource(''); setSelected([]); setBatch(null); setFilter(''); setRecipientsOpen(false); return; }
-        setSource(value); setSelected([]); setMedia(undefined); setBatch(null); setContactSource(value === 'excel' || value === 'paste' ? 'excel' : 'whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setFilter(''); setRecipientsOpen(value === 'group' || value === 'whatsapp'); if (value === 'status') revealContent();
-      }}>
-        <SelectTrigger className="h-11 text-[17px] font-bold" aria-label="למי שולחים וואטסאפ?"><SelectValue placeholder="למי שולחים וואטסאפ?" /></SelectTrigger>
-        <SelectContent dir="rtl">
-          <SelectItem value="__reset">למי שולחים וואטסאפ?</SelectItem>
-          <SelectItem value="whatsapp">אנשי קשר</SelectItem>
-          <SelectItem value="group">קבוצות</SelectItem>
-          <SelectItem value="status">סטורי</SelectItem>
-          <SelectItem value="system">בחירה מהמערכת</SelectItem>
-        </SelectContent>
-      </Select>
-      {source === 'system' && <div className="rounded-md border border-border p-3"><WaAudiencePanel key={workspace} onApply={targets => { setSystemContacts(targets); setSelected(targets.map(target => target.id)); setBatch(null); if (targets.length) revealContent(); }} /></div>}
-      {source === 'paste' && <div className="space-y-2"><Textarea aria-label="הדבקת מספרים" value={paste} onChange={event => setPaste(event.target.value)} placeholder="הדביקו מספרי וואטסאפ" /><Button variant="outline" onClick={() => { const list = extractWhatsAppNumbers(paste).map(phone => ({ id: `${phone}@c.us`, name: phone })); setExcelContacts(list); setSelected(list.slice(0, PERSONAL_WA_LIMITS.batch).map(row => row.id)); setBatch(null); }}>חילוץ מספרים</Button></div>}
-      </>
-      <>
+  const allGroups = groups.data ?? [];
+  const mainGroups = allGroups.filter(row => !row.archived);
+  const archivedGroups = allGroups.filter(row => row.archived);
+  const listRows = kind === 'group' ? mainGroups : contactList;
+  const matches = (row: { id: string; name: string }) => !filter.trim() || row.name.includes(filter.trim()) || row.id.includes(filter.trim());
+  const renderRow = (row: { id: string; name: string }) => <label key={row.id} className="flex min-w-0 items-center gap-3 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { setSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} /> : <PersonalGroupRow name={row.name} detail={groupDetails.data?.get(row.id)} />}</label>;
+  const pickAudience = (feature: 'contacts' | 'groups' | 'story' | 'clients') => {
+    const value = feature === 'contacts' ? 'whatsapp' : feature === 'groups' ? 'group' : feature === 'story' ? 'status' : 'system';
+    setSource(value); setSelected([]); setMedia(undefined); setBatch(null); setContactSource('whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setFilter(''); setRecipientsOpen(true); setArchivedOpen(false);
+    setStep(value === 'status' ? 2 : 1);
+  };
+  const audienceFeature = source === 'whatsapp' || source === 'excel' || source === 'paste' ? 'contacts' : source === 'group' ? 'groups' : source === 'status' ? 'story' : source === 'system' ? 'clients' : null;
+  const audienceUi = <div role="group" aria-label="למי שולחים וואטסאפ?" className="space-y-3">
+    <p className="text-[17px] font-bold">למי שולחים וואטסאפ?</p>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {(['contacts', 'groups', 'story', 'clients'] as const).map(feature => <WaFeatureTile key={feature} feature={feature} active={audienceFeature === feature} onClick={() => pickAudience(feature)} />)}
+    </div>
+  </div>;
+  const recipientsUi = <div id="personal-wa-recipients" role="region" aria-label={kind === 'group' ? 'בחירת קבוצות' : 'בחירת נמענים'} className="space-y-3">
       {source === 'excel' && <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border p-3 text-sm"><FileSpreadsheet className="h-5 w-5" />העלאת Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void loadExcel(file).then(() => setRecipientsOpen(true)); event.target.value = ''; }} /></label>}
-      {source && source !== 'system' && kind !== 'status' && <Button type="button" variant="outline" aria-expanded={recipientsOpen} aria-controls="personal-wa-recipients" className="h-11 w-full justify-between text-base" onClick={() => setRecipientsOpen(value => !value)}><span>{kind === 'group' ? 'בחירת קבוצות' : 'בחירת נמענים'}{selected.length > 0 ? ` (${selected.length})` : ''}</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${recipientsOpen ? 'rotate-180' : ''}`} /></Button>}
-      </>
-      {recipientsOpen && <div id="personal-wa-recipients" role="region" aria-label={kind === 'group' ? 'בחירת קבוצות' : 'בחירת נמענים'} className="space-y-3 border-x border-b border-border p-3">
-        {source === 'system' ? <WaAudiencePanel key={workspace} onApply={targets => { setSystemContacts(targets); setSelected(targets.map(target => target.id)); setBatch(null); setRecipientsOpen(false); }} /> : <>
+      {source === 'paste' && <div className="space-y-2"><Textarea aria-label="הדבקת מספרים" value={paste} onChange={event => setPaste(event.target.value)} placeholder="הדביקו מספרי וואטסאפ" /><Button variant="outline" onClick={() => { const list = extractWhatsAppNumbers(paste).map(phone => ({ id: `${phone}@c.us`, name: phone })); setExcelContacts(list); setSelected(list.slice(0, PERSONAL_WA_LIMITS.batch).map(row => row.id)); setBatch(null); }}>חילוץ מספרים</Button></div>}
+        {source === 'system' ? <WaAudiencePanel key={workspace} onApply={targets => { setSystemContacts(targets); setSelected(targets.map(target => target.id)); setBatch(null); if (targets.length) setStep(2); }} /> : <>
+        {kind === 'group' && groups.isSuccess && <p className="text-[17px] font-bold" role="status">{mainGroups.length.toLocaleString('he-IL')} קבוצות{selected.length > 0 ? ` · ${selected.length} נבחרו` : ''}</p>}
         <Input value={filter} onChange={event => setFilter(event.target.value)} placeholder="חיפוש לפי שם או מספר" />
         {((kind === 'group' ? groups : waContacts).isLoading && !(kind === 'group' ? groups : waContacts).data?.length && source !== 'excel' && source !== 'paste') && <p role="status">טוען את הרשימה…</p>}
         {((kind === 'group' ? groups : waContacts).isError && source !== 'excel' && source !== 'paste') && <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive"><span className="min-w-0 flex-1">לא ניתן לטעון את הרשימה כרגע. ייתכן שהחשבון עדיין מסתנכרן.</span><Button type="button" variant="outline" size="sm" onClick={() => void (kind === 'group' ? groups : waContacts).refetch()}>נסו שוב</Button></div>}
         {kind === 'group' && groups.isSuccess && !groups.isFetching && groups.data.length === 0 && <div role="status" className="flex flex-wrap items-center gap-2 text-muted-foreground"><span className="min-w-0 flex-1">עדיין לא נמצאו קבוצות. הסנכרון של החשבון עשוי להימשך כמה דקות.</span><Button type="button" variant="outline" size="sm" onClick={() => void groups.refetch()}>נסו שוב</Button></div>}
-        <label className="flex items-center gap-3"><Checkbox checked={selected.length > 0 && selected.length === (kind === 'group' ? groups.data ?? [] : contactList).length} onCheckedChange={checked => { setSelected(checked === true ? (kind === 'group' ? groups.data ?? [] : contactList).map(row => row.id) : []); setBatch(null); }} />בחירת הכול</label>
-        <div className="max-h-[45dvh] overflow-y-auto">{(kind === 'group' ? groups.data ?? [] : contactList).filter(row => !filter.trim() || row.name.includes(filter.trim()) || row.id.includes(filter.trim())).map(row => <label key={row.id} className="flex min-w-0 items-center gap-3 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { setSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} /> : <PersonalGroupRow name={row.name} detail={groupDetails.data?.get(row.id)} />}</label>)}</div>
-        <div className="flex flex-row items-center justify-between gap-2"><Button disabled={!selected.length} onClick={() => { setRecipientsOpen(false); revealContent(); }} variant="success" className="font-bold">אישור · {selected.length}</Button><Button type="button" variant="ghost" size="sm" className="gap-1" disabled={(kind === 'group' ? groups : waContacts).isFetching} onClick={() => void (kind === 'group' ? groups : waContacts).refetch()}><RefreshCw className="h-4 w-4" />רענון</Button></div>
+        <label className="flex items-center gap-3"><Checkbox checked={listRows.length > 0 && listRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { setSelected(values => checked === true ? [...new Set([...values, ...listRows.map(row => row.id)])] : values.filter(id => !listRows.some(row => row.id === id))); setBatch(null); }} />בחירת הכול</label>
+        <div className="max-h-[45dvh] overflow-y-auto">{listRows.filter(matches).map(renderRow)}</div>
+        {kind === 'group' && archivedGroups.length > 0 && <div className="rounded-md border border-dashed border-border">
+          <button type="button" aria-expanded={archivedOpen} className="flex w-full items-center justify-between gap-2 p-3 text-right font-semibold text-muted-foreground" onClick={() => setArchivedOpen(value => !value)}><span>קבוצות בארכיון ({archivedGroups.length.toLocaleString('he-IL')})</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${archivedOpen ? 'rotate-180' : ''}`} /></button>
+          {archivedOpen && <div className="max-h-[35dvh] overflow-y-auto px-3 pb-2">{archivedGroups.filter(matches).map(renderRow)}</div>}
+        </div>}
+        <div className="flex justify-start"><Button type="button" variant="ghost" size="sm" className="gap-1" disabled={(kind === 'group' ? groups : waContacts).isFetching} onClick={() => void (kind === 'group' ? groups : waContacts).refetch()}><RefreshCw className="h-4 w-4" />רענון</Button></div>
         </>}
-      </div>}
-  </>;
+  </div>;
 
   const progressPanel = connected && jobs.length > 0 ? <div className="space-y-2 border-t border-border pt-3 text-sm" aria-label="התקדמות השליחה">
     <div className="flex flex-wrap items-center gap-2"><span className="flex-1 font-semibold text-foreground">התקדמות השליחה{pending.length > 0 && <> · {pending.length} ממתינים</>}</span>
@@ -280,12 +307,29 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard disconnectHostId="personal-wa-tab-disconnect" hideCapabilities={!!source} showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-5">
 {permissionsOpen && instanceId && user && <BottomActionSheet open={permissionsOpen} onOpenChange={setPermissionsOpen} title="הרשאות וכללי מענה"><PersonalWaReplyPermissions embedded workspace={workspace} instance={instanceId} user={user.id} onClose={() => setPermissionsOpen(false)} /></BottomActionSheet>}
-{recipientsUi}
-      {source && (kind === 'status' || selected.length > 0) && draftReady === draftKey && <div ref={contentRef} className="scroll-mt-6"><WaTemplatePicker key={`${draftKey}:${pickerReset}`} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>}
-      {source && (kind === 'status' || (kind === 'group' && selected.length > 0)) && <div className="space-y-2 rounded-md border border-border p-3">
+<WaCampaignStepper steps={stepLabels} current={step} done={stepDone} canOpen={canOpenStep} onOpen={setStep} onReset={resetCampaign} />
+      <div key={step} className="wa-slide-in space-y-4">
+      {step === 0 && audienceUi}
+      {step === 1 && source && kind !== 'status' && recipientsUi}
+      {step === 3 && (kind === 'group' || kind === 'status') && <div className="space-y-2 rounded-md border border-border p-3">
         <label className="flex items-center justify-between gap-3 font-semibold"><span className="inline-flex items-center gap-2"><Repeat className="h-5 w-5" />{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><Switch checked={repeatOn} onCheckedChange={setRepeatOn} aria-label={kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'} /></label>
         {repeatOn && <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-[15px]"><span className="shrink-0">כל</span><Input type="number" min={1} max={repeatUnit === 'days' ? 30 : 720} value={repeatEvery} onChange={event => setRepeatEvery(Math.max(1, Number(event.target.value) || 1))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="תדירות" /><Select value={repeatUnit} onValueChange={value => setRepeatUnit(value as 'hours' | 'days')}><SelectTrigger className="h-10 w-[4.5rem] min-w-0 px-2" aria-label="יחידת זמן"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="hours">שעות</SelectItem><SelectItem value="days">ימים</SelectItem></SelectContent></Select><span className="shrink-0">סה״כ</span><Input type="number" min={2} max={10} value={repeatTimes} onChange={event => setRepeatTimes(Math.min(10, Math.max(2, Number(event.target.value) || 2)))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="מספר פרסומים" /><span className="shrink-0">פרסומים</span></div>}
+              {repeatOn && <div className="space-y-2 border-t border-border pt-3">
+          <p className="font-semibold">ניסוח שונה בכל פרסום חוזר</p>
+          <div className="flex flex-wrap gap-2">{([['wording', 'ניסוח אחר'], ['angle', 'זווית שיווקית אחרת'], ['detail', 'הדגשת פרט אחר']] as const).map(([value, label]) => <Button key={value} type="button" size="sm" variant={variationStyle === value ? 'default' : 'outline'} onClick={() => setVariationStyle(value)}>{label}</Button>)}</div>
+          <Button type="button" variant="outline" className="gap-2" disabled={variationsBusy || !message.trim()} onClick={() => void makeVariations()}>{variationsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{variationsValid ? 'הפקת ניסוחים חדשים' : `הפקת ${repeatTimes - 1} ניסוחים לפרסומים החוזרים`}</Button>
+          {!message.trim() && <p className="text-sm text-muted-foreground">כדי להפיק ניסוחים יש לכתוב תחילה את ההודעה.</p>}
+          {variationsValid && variations.texts.map((text, index) => <div key={index} className="space-y-1"><span className="text-sm text-muted-foreground">פרסום {index + 2}</span><Textarea className="wa-message-content" value={text} maxLength={maxLength} onChange={event => setVariations(current => ({ ...current, texts: current.texts.map((row, i) => i === index ? event.target.value : row) }))} aria-label={`ניסוח לפרסום ${index + 2}`} /></div>)}
+          {!variationsValid && <p className="text-sm text-muted-foreground">ללא הפקת ניסוחים, כל פרסום חוזר ישלח באותו נוסח.</p>}
+        </div>}
       </div>}
+      {step === 3 && kind === 'contact' && <p className="text-muted-foreground">הכול מוכן. בדקו את התוכן ולחצו על שליחה.</p>}
+      </div>
+      {source && (kind === 'status' || selected.length > 0) && draftReady === draftKey && <div ref={contentRef} className={step === 2 ? "wa-slide-in scroll-mt-6" : "hidden"}><WaTemplatePicker key={`${draftKey}:${pickerReset}`} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>}
+      <div className="flex items-center justify-between gap-2">
+        <Button type="button" variant="outline" className="gap-1" disabled={step === 0} onClick={() => setStep(previous => previous === 2 && kind === 'status' ? 0 : Math.max(0, previous - 1))}><ChevronRight className="h-4 w-4" />הקודם</Button>
+        {step < 3 && <Button type="button" variant="outline" className="gap-1" disabled={!canOpenStep(step + 1)} onClick={() => setStep(previous => previous === 0 && kind === 'status' ? 2 : previous + 1)}>הבא<ChevronLeft className="h-4 w-4" /></Button>}
+      </div>
       </div> : undefined} />
       {connected && <>
       {queue.isError && <p role="alert" className="text-destructive">{queue.error.message}</p>}
@@ -294,7 +338,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
       <input ref={filesRef} type="file" className="sr-only" accept={kind === 'status' ? 'image/jpeg,image/png,image/webp,video/mp4,video/3gpp' : WA_MEDIA_TYPES.join(',')} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadMedia(file); event.target.value = ''; }} />
       {uploading && <p role="status" className="text-muted-foreground">מעלה קובץ…</p>}
       {media && <div className="space-y-3 rounded-md border border-border p-3" aria-label="תצוגה מקדימה של הקובץ">{mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="max-h-72 w-full rounded-md object-contain" />}{mediaPreview && media.mime.startsWith('video/') && <video src={mediaPreview} controls className="max-h-72 w-full rounded-md" />}{mediaPreview && media.mime === 'application/pdf' && <iframe src={mediaPreview} title="תצוגה מקדימה של המסמך" className="h-64 w-full rounded-md border border-border" />}<div className="flex items-center gap-2 text-sm"><Paperclip className="h-4 w-4" /><span className="min-w-0 flex-1 truncate">{media.name}</span><Button variant="ghost" size="icon" aria-label="הסרת קובץ" onClick={() => { setMedia(undefined); setMediaPreview(null); }}><X className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label="החלפת קובץ" title="החלפת קובץ" onClick={() => filesRef.current?.click()}><RefreshCw className="h-4 w-4" /></Button></div></div>}
-      <WhatsAppRitaActions beforeSettings={<>{user?.id === workspace && <Button type="button" variant="ghost" size="icon" aria-label="הרשאות וכללי מענה" title="הרשאות וכללי מענה" aria-expanded={permissionsOpen} className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => setPermissionsOpen(value => !value)}><Settings className="h-6 w-6" /></Button>}<Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => window.dispatchEvent(new Event(PERSONAL_WA_RULES_EVENT))}><ShieldCheck className="h-6 w-6" /></Button></>} ivrFooter={null} value={actions} onChange={setActions} settingsEnabled settingsTitle="תזמון שליחות" settings={<><DeliverySettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />{progressPanel}</>} validationErrors={[...(callReady === false ? ['יש לבחור בקשת הסכמה מאושרת ולהשלים את נושא השיחה לריטה.'] : []), ...(!message.trim() && !media && contentTouched ? ['יש להשלים את תוכן ההודעה או לצרף הקלטה.'] : []), ...(!selected.length && kind !== 'status' ? ['יש לבחור נמענים לשליחה.'] : []), ...(!connected ? ['יש להשלים את חיבור הוואטסאפ האישי.'] : []), ...(uploading ? ['יש להמתין לסיום העלאת הקובץ.'] : []), ...(paused ? ['התור מושהה. יש לבדוק את החיבור לפני חידוש.'] : []), ...(queue.isError || queue.isPending ? ['תור השליחה אינו זמין עדיין.'] : [])]} sendAction={<Button onClick={() => openConfirmation('launch')} disabled={(!!submitted && submitted.fingerprint === fingerprint) || callReady === false || uploading || busy || paused || (!message.trim() && !media) || message.length > maxLength || (kind !== 'status' && (!selected.length || selected.length > PERSONAL_WA_LIMITS.batch)) || !connected || queue.isError || queue.isPending} variant="success" className="gap-2 px-3 font-bold "><Send className="h-4 w-4" />הוספה לתור{selected.length > 0 && kind !== 'status' && <span className="tabular-nums">({selected.length})</span>}</Button>} />
+      <WhatsAppRitaActions beforeSettings={<>{user?.id === workspace && <Button type="button" variant="ghost" size="icon" aria-label="הרשאות וכללי מענה" title="הרשאות וכללי מענה" aria-expanded={permissionsOpen} className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => setPermissionsOpen(value => !value)}><Settings className="h-6 w-6" /></Button>}<Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => window.dispatchEvent(new Event(PERSONAL_WA_RULES_EVENT))}><ShieldCheck className="h-6 w-6" /></Button></>} ivrFooter={null} value={actions} onChange={setActions} settingsEnabled settingsTitle="תזמון שליחות" settings={<><DeliverySettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />{progressPanel}</>} validationErrors={[...(!source ? ['יש לבחור למי שולחים.'] : []), ...(callReady === false ? ['יש לבחור בקשת הסכמה מאושרת ולהשלים את נושא השיחה לריטה.'] : []), ...(!message.trim() && !media && contentTouched ? ['יש להשלים את תוכן ההודעה או לצרף הקלטה.'] : []), ...(!selected.length && kind !== 'status' ? ['יש לבחור נמענים לשליחה.'] : []), ...(!connected ? ['יש להשלים את חיבור הוואטסאפ האישי.'] : []), ...(uploading ? ['יש להמתין לסיום העלאת הקובץ.'] : []), ...(paused ? ['התור מושהה. יש לבדוק את החיבור לפני חידוש.'] : []), ...(queue.isError || queue.isPending ? ['תור השליחה אינו זמין עדיין.'] : [])]} sendAction={<Button onClick={() => openConfirmation('launch')} disabled={(!!submitted && submitted.fingerprint === fingerprint) || callReady === false || uploading || busy || paused || (!message.trim() && !media) || message.length > maxLength || (kind !== 'status' && (!selected.length || selected.length > PERSONAL_WA_LIMITS.batch)) || !connected || queue.isError || queue.isPending} variant="success" className="gap-2 px-3 font-bold "><Send className="h-4 w-4" />הוספה לתור{selected.length > 0 && kind !== 'status' && <span className="tabular-nums">({selected.length})</span>}</Button>} />
       </>}
 
     </>}

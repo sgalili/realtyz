@@ -11,6 +11,11 @@ describe('personal WhatsApp campaign fixes', () => {
     expect(personalWaCampaignInput.safeParse({ ...base, message: '', media: { path: `${base.workspace}/33333333-3333-4333-8333-333333333333.webm`, name: 'r.webm', mime: 'audio/webm', size: 10 } }).success).toBe(true);
     expect(personalWaCampaignInput.safeParse({ ...base, message: '' }).success).toBe(false);
   });
+  it('accepts one AI wording per repeat and rejects a mismatched count', () => {
+    const repeat = { engine: 'group' as const, everyHours: 24, batches: ['44444444-4444-4444-8444-444444444444', '55555555-5555-4555-8555-555555555555'] };
+    expect(personalWaCampaignInput.safeParse({ ...base, message: 'דירה', repeat: { ...repeat, variations: ['נוסח א', 'נוסח ב'] } }).success).toBe(true);
+    expect(personalWaCampaignInput.safeParse({ ...base, message: 'דירה', repeat: { ...repeat, variations: ['נוסח א'] } }).success).toBe(false);
+  });
   it('names the exact queue failure reason', () => {
     expect(personalEnqueueErrorText('Use your own connected personal WhatsApp')).toContain('מנותק');
     expect(personalEnqueueErrorText('Personal WhatsApp campaigns are paused')).toContain('מושהית');

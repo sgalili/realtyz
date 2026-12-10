@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { WaFeatureTile } from '@/components/campaigns/waFeatureIcons';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AudioLines, Building2, Sparkles, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
 import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
@@ -276,8 +277,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
   </div>;
 
-  return <div className="space-y-3">
-    <Select dir="rtl" value={rootMode || undefined} onValueChange={v => {
+  const pickRoot = (v: string) => {
       if (v === '__reset') {
         setRootMode(''); setShowValidation(false); setCreatorOpen(false); setDraftComposer(false); setVoiceOpen(false); setActiveAvailable(false);
         openRitaAction('close'); chooseMode('template'); onPropertyChange?.(null); onCallReadinessChange?.(null);
@@ -295,22 +295,29 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       if (mode === 'property') chooseMode('property');
       else if (mode === 'active') chooseMode('active');
       else chooseMode('template');
-    }}>
+  };
+  return <div className="space-y-3">
+    {account === 'personal' ? <div role="group" aria-label="מה שולחים?" className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${showValidation && !rootMode ? 'rounded-xl outline outline-2 outline-destructive/50' : ''}`}>
+      <WaFeatureTile feature="property" active={rootMode === 'property'} suffix={withCount(propertyCount.data)} onClick={() => pickRoot('property')} />
+      <WaFeatureTile feature="recorded" active={rootMode === 'recorded'} onClick={() => pickRoot('recorded')} />
+      <WaFeatureTile feature="free" active={rootMode === 'free'} onClick={() => pickRoot('free')} />
+      <WaFeatureTile feature="deal_update" active={rootMode === 'deal_update'} onClick={() => pickRoot('deal_update')} />
+      {destination !== 'status' && <WaFeatureTile feature="precall" active={rootMode === 'precall'} onClick={() => pickRoot('precall')} />}
+      <WaFeatureTile feature="drafts" active={rootMode === 'drafts'} suffix={withCount(drafts.length)} onClick={() => pickRoot('drafts')} />
+      <WaFeatureTile feature="sent" active={rootMode === 'sent'} suffix={withCount(sent.length)} onClick={() => pickRoot('sent')} />
+    </div> : <Select dir="rtl" value={rootMode || undefined} onValueChange={pickRoot}>
       <SelectTrigger aria-label="מה שולחים?" className={`${fieldClass} ${showValidation && (!rootMode || (rootMode === 'active' && !activeAvailable) || (rootMode === 'property' && !property)) ? 'border-destructive/50' : 'border-border'}`}><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
       <SelectContent dir="rtl" className={menuClass}>
         <SelectItem value="__reset">מה שולחים?</SelectItem>
-        {account === 'personal' && <SelectItem value="free"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />כתיבת הודעה חופשית</span></SelectItem>}
         <SelectItem value="property"><span className="inline-flex items-center gap-2"><Building2 className={iconClass} />קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</span></SelectItem>
-        {account !== 'personal' && <><SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
-        <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem></>}
-        {account === 'personal' && <><SelectItem value="deal_update"><span className="inline-flex items-center gap-2"><Sparkles className={iconClass} />עדכון עסקה או נכס חדש</span></SelectItem>
-</>}
+        <><SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
+        <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem></>
         {destination !== 'status' && <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />הזמנה בוואטסאפ לשיחת טלפון עם ריטה</span></SelectItem>}
         <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
         <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><NotebookPen className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
         <SelectItem value="sent"><span className="inline-flex items-center gap-2"><Send className={iconClass} />הודעות שנשלחו{withCount(sent.length)}</span></SelectItem>
       </SelectContent>
-    </Select>
+    </Select>}
 
 
     {rootMode === 'precall' && <div className="space-y-3" aria-label="הכנת שיחת טלפון עם ריטה">
