@@ -1,3 +1,10 @@
+## Campaign final approval, Rita content and repeat controls December 10
+- [x] Keep summary, estimated credits and immediate or queued delivery choices only at final approval, with a concise confirmation for each mode change.
+- [x] Remove superseded consent and draft-save UI, align recordings, and make the Rita invitation a compact inline action.
+- [x] Refine collapsed settings and safe-rules dismissal; independently expand repeat settings, confirm switch changes and clearly present selected variations.
+- [x] Verify final actions and other visible campaign buttons retain readable green and foreground contrast.
+- [x] Twenty-four focused tests and typecheck passed. Signed-in mobile checks verified final summary and zero credits, mode approval, independent repeat expansion after on and off, selected variation styling, no free-message draft button, inline Rita links, green settings save and handle-only rules. Local-only recording data verified 8px padding and 12px corners. No messages, calls, settings or payments were submitted.
+
 ## Campaign channel cards and contact selection December 10
 - [x] Halve the personal and official channel cards to 48px, keep only the requested identities and enforce the measured 8px top gap.
 - [x] Restyle and sticky-pin the four stage circles with silver, green and light gray states.

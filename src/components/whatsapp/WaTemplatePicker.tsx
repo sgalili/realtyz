@@ -32,12 +32,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { deleteOfficialSentItems, deletePersonalSentItems } from '@/lib/sentItems.functions';
 import { canDeleteOfficialSentStatus, canDeletePersonalSentStatus } from '@/lib/sentItemsPolicy';
 
-// Ready consent wording for new Meta submissions; never treated as approved until Meta confirms.
-const CONSENT_STARTERS = [
-  { key: 'property', title: 'עדכון על נכס', body: 'שלום, כאן ריטה מ-TORAFF. יש לי עדכון קצר על נכס שיכול להתאים לך. האם אפשר להתקשר אליך לשיחה קצרה? השב כן לאישור.' },
-  { key: 'needs', title: 'היכרות וצרכים', body: 'היי, כאן ריטה מ-TORAFF. אשמח לשיחת טלפון קצרה כדי להבין מה אתה מחפש ולהציע נכסים מתאימים. מתאים לך שנתקשר? השב כן לאישור.' },
-] as const;
-
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
 type OfficialDraft = { id: string; name: string; body: string; template: WaTemplateSelection | null };
 type HistoryRow = { id: string; ids: string[]; name: string; body: string; status: string };
@@ -87,8 +81,6 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   useEffect(() => { if (destination === 'status' && (rootMode === 'precall' || rootMode === 'rita_chat' || rootMode === 'active')) { setRootMode(''); onCallReadinessChange?.(null); } }, [destination]);
   const [activeAvailable, setActiveAvailable] = useState(false);
   const [callTopic, setCallTopic] = useState('');
-  const [consentDraft, setConsentDraft] = useState<string | null>(null);
-  const [demoConfirm, setDemoConfirm] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const demoCall = useServerFn(startRitaCall);
   async function runDemoCall() {
@@ -119,7 +111,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const consentTemplates = (allTemplates ?? []).filter(t => /call|phone|precall/i.test(t.name) && /הסכמ|להתקשר|שיחה.*טלפון|לחייג/.test(t.body_text));
   const consentTemplate = consentTemplates.find(t => t.name === value?.name && t.language === value?.language);
   const consentBody = consentTemplate ? renderTemplateBody(consentTemplate.body_text, value?.body_params ?? []) : '';
-  const callReady = waCallPreparationReady(callTopic, !!consentTemplate && templateVariableKeys(consentTemplate.body_text).every((_, index) => !!value?.body_params[index]?.trim()));
+  const callReady = waCallPreparationReady(callTopic, !!consentTemplate && templateVariableKeys(consentTemplate.body_text).every((_, index) => !!value?.body_params[index]?.trim()), account);
   useEffect(() => { onCallReadinessChange?.(rootMode === 'precall' ? callReady : null); }, [rootMode, callReady, onCallReadinessChange]);
   const officialHistory = useQuery({
     queryKey: ['official-wa-message-history', ownerId, user?.id],
@@ -179,15 +171,14 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         if (row['contentMode'] === 'template' || row['contentMode'] === 'property' || row['contentMode'] === 'active') setContentMode(row['contentMode']);
         setDraftComposer(row['draftComposer'] === true);
         if (typeof row['callTopic'] === 'string') setCallTopic(row['callTopic']);
-        if (typeof row['consentDraft'] === 'string') setConsentDraft(row['consentDraft']);
       }
     } catch { /* optional local draft */ }
     setComposerReady(localDraftKey);
   }, [localDraftKey]);
   useEffect(() => {
     if (!localDraftKey || composerReady !== localDraftKey) return;
-    try { localStorage.setItem(localDraftKey, JSON.stringify({ rootMode, contentMode, draftComposer, callTopic, consentDraft })); } catch { /* optional local draft */ }
-  }, [localDraftKey, composerReady, rootMode, contentMode, draftComposer, callTopic, consentDraft]);
+    try { localStorage.setItem(localDraftKey, JSON.stringify({ rootMode, contentMode, draftComposer, callTopic })); } catch { /* optional local draft */ }
+  }, [localDraftKey, composerReady, rootMode, contentMode, draftComposer, callTopic]);
   const [showValidation, setShowValidation] = useState(false);
   useEffect(() => { const validate = () => setShowValidation(true); window.addEventListener('toraff:wa-validate', validate); return () => window.removeEventListener('toraff:wa-validate', validate); }, []);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -290,7 +281,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       setRootMode(mode); setShowValidation(false); setCreatorOpen(false);
       setDraftComposer(false);
       setVoiceOpen(false); setActiveAvailable(false); openRitaAction('close');
-      if (mode === 'precall') { chooseMode('template'); setCallTopic(''); onCallReadinessChange?.(false); openRitaAction('call'); return; }
+      if (mode === 'precall') { chooseMode('template'); setCallTopic(''); onBodyChange?.(''); onActiveBodyChange?.(''); onCallReadinessChange?.(false); openRitaAction('call'); return; }
       if (mode === 'recorded' && account === 'personal' && onAttachAudio) { chooseMode('active'); setRootMode(mode); setDraftComposer(false); setVoiceOpen(true); onActiveBodyChange?.(''); onBodyChange?.(''); return; }
       if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
       if (mode === 'rita_chat') { chooseMode('active'); openRitaAction('chat'); return; }
@@ -308,8 +299,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {!rootMode && slideView === 'details' && <div className="grid grid-cols-2 gap-3">{(['free', 'property', 'recorded', 'precall', 'drafts', 'sent'] as const).filter(feature => destination !== 'status' || feature !== 'precall').map(feature => <WaFeatureTile key={feature} feature={feature} onClick={() => pickRoot(feature)} />)}</div>}
 
     {rootMode === 'precall' && <div className="space-y-3" aria-label="הכנת שיחת טלפון עם ריטה">
-      <div className="space-y-2 rounded-md border border-border p-3">
-        <p className="font-semibold">בקשת הסכמה לשיחה בוואטסאפ הרשמי</p>
+      {account === 'official' && <div className="space-y-2 rounded-md border border-border p-3">
+        <p className="font-semibold">תבנית הזמנה לשיחה</p>
         <Select dir="rtl" value={consentTemplate ? `${consentTemplate.name}|${consentTemplate.language}` : undefined} onValueChange={key => {
           const row = consentTemplates.find(t => `${t.name}|${t.language}` === key);
           if (!row) return;
@@ -317,29 +308,21 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
           onChange({ name: row.name, language: row.language, body_params: params });
           onBodyChange?.(renderTemplateBody(row.body_text, params));
         }}>
-          <SelectTrigger aria-label="בקשת הסכמה מאושרת" className="h-11 font-bold"><SelectValue placeholder="בחירת בקשת הסכמה מאושרת" /></SelectTrigger>
-          <SelectContent dir="rtl">{consentTemplates.map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>בקשת הסכמה לשיחת טלפון</SelectItem>)}</SelectContent>
+          <SelectTrigger aria-label="תבנית הזמנה לשיחה" className="h-11 font-bold"><SelectValue placeholder="בחירת תבנית הזמנה" /></SelectTrigger>
+          <SelectContent dir="rtl">{consentTemplates.map(t => <SelectItem key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>הזמנה לשיחת טלפון</SelectItem>)}</SelectContent>
         </Select>
-        {consentTemplate && templateVariableKeys(consentTemplate.body_text).map((key, index) => templateParamDefault(key) ? null : <Input key={key} className="wa-message-content" aria-label={`פרט בבקשת ההסכמה: ${key}`} placeholder={`פרט להשלמה: ${key}`} value={value?.body_params[index] ?? ''} onChange={event => {
+        {consentTemplate && templateVariableKeys(consentTemplate.body_text).map((key, index) => templateParamDefault(key) ? null : <Input key={key} className="wa-message-content" aria-label={`פרט בהזמנה: ${key}`} placeholder={`פרט להשלמה: ${key}`} value={value?.body_params[index] ?? ''} onChange={event => {
           const params = [...(value?.body_params ?? [])]; params[index] = event.target.value;
           onChange({ name: consentTemplate.name, language: consentTemplate.language, body_params: params });
           onBodyChange?.(renderTemplateBody(consentTemplate.body_text, params));
         }} />)}
-        {consentBody ? <p className="whitespace-pre-wrap wa-message-content" aria-label="בקשת ההסכמה שתישלח">{consentBody}</p> : <p className="text-sm text-muted-foreground">{consentTemplates.length ? 'יש לבחור את הודעת בקשת ההסכמה שתישלח לנמענים ללא שיחה פעילה של 24 שעות.' : 'עדיין אין בקשת הסכמה מאושרת. אפשר לבחור נוסח מוכן למטה ולהגיש אותו לאישור Meta.'}</p>}
-        {account === 'official' && <div className="space-y-2 border-t border-border pt-2" aria-label="נוסחי הסכמה מוכנים">
-          <p className="text-sm font-semibold">נוסחים מוכנים להגשה לאישור</p>
-          {CONSENT_STARTERS.map(row => <button key={row.key} type="button" aria-pressed={consentDraft === row.body} onClick={() => setConsentDraft(row.body)} className={`block w-full rounded-md border p-2 text-right ${consentDraft === row.body ? 'border-primary bg-primary/5' : 'border-border'}`}><span className="block text-sm font-semibold">{row.title}</span><span className="block whitespace-pre-wrap wa-message-content">{row.body}</span></button>)}
-          <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={() => setConsentDraft('')}><FilePlus2 className="h-4 w-4" />נוסח חדש משלי</Button>
-          {consentDraft !== null && <BrokerTemplateCreator key={consentDraft} initiallyOpen initialBody={consentDraft} />}
-        </div>}
-      </div>
+        {consentBody ? <p className="whitespace-pre-wrap wa-message-content" aria-label="תוכן ההזמנה שתישלח">{consentBody}</p> : <p className="text-sm text-muted-foreground">{consentTemplates.length ? 'יש לבחור את תבנית ההזמנה שתישלח לנמענים.' : 'אין תבנית הזמנה זמינה כרגע.'}</p>}
+      </div>}
       <div className="space-y-2 rounded-md border border-border p-3">
         <label htmlFor={`rita-call-topic-${account}`} className="font-semibold">נושא השיחה והתוכן לריטה</label>
-        <Textarea id={`rita-call-topic-${account}`} value={callTopic} onChange={event => setCallTopic(event.target.value)} rows={5} maxLength={1000} className={`wa-message-content ${showValidation && !callTopic.trim() ? 'border-destructive/50' : ''}`} placeholder="למשל: לתאם ביקור בדירה, לברר את התקציב והאזור הרצוי ולענות על שאלות הלקוח." />
-        <p className="text-sm text-muted-foreground">זהו ההקשר לשיחה לאחר הסכמה נפרדת של הנמען. שיחה פעילה בוואטסאפ אינה אישור לחייג, ושליחת בקשת ההסכמה אינה מתחילה שיחה.</p>
-        <Button type="button" variant="outline" className="gap-2" disabled={!callTopic.trim() || demoBusy} onClick={() => setDemoConfirm(true)}>{demoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PhoneCall className="h-4 w-4" />}ריטה תתקשר אליי להדגמה</Button>
+        <Textarea id={`rita-call-topic-${account}`} value={callTopic} onChange={event => { setCallTopic(event.target.value); if (account === 'personal') { onBodyChange?.(event.target.value); onActiveBodyChange?.(event.target.value); } }} rows={4} maxLength={1000} className={`wa-message-content ${showValidation && !callTopic.trim() ? 'border-destructive/50' : ''}`} placeholder="למשל: לתאם ביקור בדירה, לברר את התקציב והאזור הרצוי ולענות על שאלות הלקוח." />
+        <Button type="button" variant="outline" className="gap-2" disabled={!callTopic.trim() || demoBusy} onClick={() => void runDemoCall()}>{demoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PhoneCall className="h-4 w-4" />}ריטה תתקשר אליי להדגמה</Button>
       </div>
-      <AlertDialog open={demoConfirm} onOpenChange={setDemoConfirm}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>שיחת הדגמה אליך</AlertDialogTitle><AlertDialogDescription>ריטה תחייג כעת למספר המאומת בפרופיל שלך, לפי נושא השיחה וההנחיות שכתבת. לא תתבצע שום שיחה או שליחה לנמענים.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0">ביטול</AlertDialogCancel><AlertDialogAction onClick={() => { setDemoConfirm(false); void runDemoCall(); }}>אישור וחיוג</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>}
 
     {rootMode === 'templates' && <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {
@@ -382,8 +365,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
           {!(account === 'personal' && rootMode === 'free') && <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף הודעה מוקלטת או קובץ אודיו" title="צירוף הודעה מוקלטת או קובץ אודיו" aria-pressed={voiceOpen} onClick={() => { if (contentMode === 'property') { activeFilesRef.current?.setAttribute('accept', 'audio/*'); activeFilesRef.current?.click(); } else setVoiceOpen(open => !open); }}><AudioLines className="h-5 w-5" /></Button>}
         </div>
       </div>
-      {(draftComposer || activeFiles.length > 0) && <div className="flex flex-wrap items-center gap-2">
-        {draftComposer && <Button type="button" variant="outline" data-primary-action="false" className="ms-auto h-10 gap-2 text-foreground" disabled={!activeBody.trim()} onClick={() => void saveDraft()}><Save className="h-4 w-4" />שמירת טיוטה</Button>}
+      {((draftComposer && !(account === 'personal' && rootMode === 'free')) || activeFiles.length > 0) && <div className="flex flex-wrap items-center gap-2">
+        {draftComposer && !(account === 'personal' && rootMode === 'free') && <Button type="button" variant="outline" data-primary-action="false" className="ms-auto h-10 gap-2 text-foreground" disabled={!activeBody.trim()} onClick={() => void saveDraft()}><Save className="h-4 w-4" />שמירת טיוטה</Button>}
         {activeFiles.length > 0 && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.map(file => file.name).join(', ')}</span>}
         {activeFiles.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="הסרת הקבצים" onClick={() => setActiveFiles([])}><X className="h-4 w-4" /></Button>}
       </div>}

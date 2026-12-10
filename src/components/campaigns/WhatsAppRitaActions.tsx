@@ -19,9 +19,9 @@ import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { canShowCampaignCallTechnicalDetails } from '@/lib/waCallPreparation';
 
 const features = [
-  { key: 'call', label: 'הזמנה לשיחת טלפון עם ריטה', shortLabel: 'שיחה', icon: PhoneCall, description: 'מכינים בקשת הסכמה בוואטסאפ ואת נושא השיחה לריטה. חיוג דורש הסכמה מפורשת ונפרדת של הנמען; בחירה כאן אינה אישור לחייג.' },
+  { key: 'call', label: 'הזמנה לשיחת טלפון עם ריטה', shortLabel: 'שיחה', icon: PhoneCall, description: 'מכינים את ההזמנה ואת נושא השיחה לריטה.' },
   { key: 'ivr', label: 'הודעה מוקלטת של ריטה', shortLabel: 'IVR', icon: AudioLines, description: 'בחירת קול של ריטה, העלאת קובץ אודיו או הקלטה מהמיקרופון. אפשר לשלב כמה אפשרויות.' },
-  { key: 'chat', label: 'שיחת וואטסאפ עם ריטה', shortLabel: 'וואטסאפ', icon: MessageCircle, description: 'ריטה משיבה לנמען שמתחיל שיחה בערוץ המקורי. מחוץ לחלון השירות של Meta נדרשת תבנית מאושרת. לא נשלחים קישור או הקלטה ללא הסכמה נפרדת.' },
+  { key: 'chat', label: 'שיחת וואטסאפ עם ריטה', shortLabel: 'וואטסאפ', icon: MessageCircle, description: 'ריטה משיבה לנמען שמתחיל שיחה בערוץ המקורי. מחוץ לחלון השירות של Meta נדרשת תבנית מאושרת.' },
 ] as const;
 type Feature = typeof features[number];
 
@@ -46,6 +46,7 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
     onChange({ ...value, call: false, chat: false, ivr: false });
     const action = features.find(item => item.key === key);
     if (!action) return;
+    if (key === 'call') { setPending(null); setExpanded('call'); return; }
     if (accepted.has(key)) { setExpanded(key); return; }
     setConsent(false); setLegal(null); setPending(action);
   };
@@ -74,7 +75,13 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
     },
   }) : sendAction;
   const rate = pending ? whatsappActionPrice(pending.key, prices) : null;
+  const callRate = whatsappActionPrice('call', prices);
   return <>
+    {expanded === 'call' && <section aria-label="הזמנה לשיחת טלפון עם ריטה" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      <span className="font-semibold">{callRate && !isError ? `${formatCampaignCredits(callRate.credits)} ל${callRate.unit}` : 'המחיר אינו זמין כרגע'}</span>
+      <nav aria-label="מידע ותנאים" className="flex flex-wrap items-center gap-2 text-foreground"><a href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-4">תנאי שימוש</a><a href="/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-4">מדיניות פרטיות</a><a href="/pricing" target="_blank" rel="noreferrer" className="underline underline-offset-4">מחירים</a></nav>
+      <Button type="button" variant="success" disabled={!callRate || isError} onClick={() => { setAccepted(keys => new Set(keys).add('call')); setExpanded(null); }}>אישור והמשך</Button>
+    </section>}
     {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip validationAttempt={validationAttempt} />{ivrFooter}</div> : expanded === 'call' && showTechnical && <section className="space-y-3 rounded-md border-2 border-destructive p-3" aria-label="הגדרות שיחה טכניות למנהל על">
       <p className="font-semibold text-destructive">הגדרות שיחה טכניות · מנהל על בלבד</p>
       <VoiceAgentPanel />
@@ -87,7 +94,7 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
       </> : <>
       <DialogHeader><DialogTitle className="inline-flex items-center gap-2">{pending && <pending.icon className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />}{pending?.label}</DialogTitle><DialogDescription>{pending?.description}</DialogDescription></DialogHeader>
       <p className="text-sm">{rate && !isError ? `${formatCampaignCredits(rate.credits)} ל${rate.unit} לפי שימוש בפועל.` : 'מחיר השירות אינו זמין כרגע; הפעלה חסומה עד לטעינת המחיר.'}</p>
-      <label className="flex items-start gap-2 text-sm"><Checkbox checked={consent} onCheckedChange={checked => setConsent(checked === true)} /><span>{text({ male: 'קראתי את ההסבר ואני מסכים ל', female: 'קראתי את ההסבר ואני מסכימה ל', neutral: 'קראתי את ההסבר ואני מסכים ל' })}<button type="button" className="font-semibold text-primary underline decoration-2 underline-offset-4 hover:text-primary/80" onClick={event => { event.preventDefault(); setLegal('terms'); }}>תנאי השימוש</button> ול<button type="button" className="font-semibold text-primary underline decoration-2 underline-offset-4 hover:text-primary/80" onClick={event => { event.preventDefault(); setLegal('privacy'); }}>מדיניות הפרטיות</button>, כולל העלות והצורך בהסכמת הנמען.</span></label>
+      <label className="flex items-start gap-2 text-sm"><Checkbox checked={consent} onCheckedChange={checked => setConsent(checked === true)} /><span>{text({ male: 'קראתי את ההסבר ואני מסכים ל', female: 'קראתי את ההסבר ואני מסכימה ל', neutral: 'קראתי את ההסבר ואני מסכים ל' })}<button type="button" className="font-semibold text-primary underline decoration-2 underline-offset-4 hover:text-primary/80" onClick={event => { event.preventDefault(); setLegal('terms'); }}>תנאי השימוש</button> ול<button type="button" className="font-semibold text-primary underline decoration-2 underline-offset-4 hover:text-primary/80" onClick={event => { event.preventDefault(); setLegal('privacy'); }}>מדיניות הפרטיות</button>, כולל העלות המוצגת.</span></label>
       <DialogFooter className="flex-row justify-between"><Button variant="outline" onClick={() => { setPending(null); setExpanded(null); }}>ביטול</Button><Button disabled={!canEnableWhatsAppAction(consent, rate, isError)} onClick={() => { if (!pending || !canEnableWhatsAppAction(consent, rate, isError)) return; const key = pending.key; setAccepted(keys => new Set(keys).add(key)); setExpanded(key); setPending(null); }}>אישור והמשך</Button></DialogFooter>
       </>}
     </DialogContent></Dialog>

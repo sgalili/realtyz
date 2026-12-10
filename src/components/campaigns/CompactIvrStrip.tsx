@@ -252,7 +252,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
     </div>}
 
     {hideScript && voice && mode === 'voice' && <Button type="button" size="sm" disabled={generating || !spokenScript.trim()} onClick={() => void generate()}><Wand2 className="h-4 w-4" />יצירת הקלטה</Button>}
-    {generated.length > 0 && <ul className="space-y-1" aria-label="הקלטות שנוצרו">
+    {generated.length > 0 && <ul className="space-y-1 rounded-xl border border-border p-2" aria-label="הקלטות שנוצרו">
       {generated.map((row, index) => <li key={row.id} className={`min-h-16 rounded-lg border px-3 py-3 ${chosen === row.id ? 'border-success bg-success/10' : index === 0 && row.id === latest ? 'border-primary bg-primary/5' : 'border-transparent'}`}><div className="flex min-w-0 flex-wrap items-center gap-2">
         <button type="button" className="flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-2 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { if (chosen === row.id) { setChosen(null); return; } setChosen(row.id); setVoice(''); onAudio?.(row.file); }}>
           <span className={`h-3 w-3 shrink-0 rounded-full border ${chosen === row.id ? 'border-success bg-success' : 'border-muted-foreground/50'}`} aria-hidden />

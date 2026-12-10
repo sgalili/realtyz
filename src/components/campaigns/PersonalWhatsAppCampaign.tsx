@@ -39,6 +39,7 @@ import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
 import { defaultPersonalWaRepeatEngines, updatePersonalWaRepeat, type PersonalWaRepeatEngines, type PersonalWaRepeatSettings } from '@/lib/personalWaRepeatSettings';
 import { BottomActionSheet } from '@/components/ui/bottom-action-sheet';
+import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible } from '@/lib/personalWaApproval';
 
 export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, backRequest = 0, onStepChange }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void; backRequest?: number; onStepChange?: (step: number) => void }) {
   const [channel, setChannel] = useState('personal');
@@ -68,7 +69,6 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   useEffect(() => () => { if (mediaPreview) URL.revokeObjectURL(mediaPreview); }, [mediaPreview]);
   const [uploading, setUploading] = useState(false);
-  const [summary, setSummary] = useState<number | null>(null);
   const filesRef = useRef<HTMLInputElement>(null);
   const { user } = useAuth();
   const { isSuperAdmin } = useUserRole();
@@ -93,6 +93,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const detailIds = (groups.data ?? []).filter(row => !filter.trim() || row.name.includes(filter.trim())).slice(0, 40).map(row => row.id);
   const groupDetails = useQuery({ queryKey: ['personal-wa-group-details', workspace, instanceId, detailIds.join(',')], enabled: recipientsOpen && kind === 'group' && detailIds.length > 0, staleTime: 600000, retry: false, queryFn: async () => new Map((await readGroupDetails({ data: { workspace, ids: detailIds } })).map(row => [row.id, row])) });
   const [repeatEngines, setRepeatEngines] = useState<PersonalWaRepeatEngines>(defaultPersonalWaRepeatEngines);
+  const [repeatOpen, setRepeatOpen] = useState(false);
+  const [repeatConfirmation, setRepeatConfirmation] = useState<boolean | null>(null);
   const repeatDestination = kind === 'status' ? 'status' : 'group';
   const repeatSettings = repeatEngines[repeatDestination];
   const { enabled: repeatOn, every: repeatEvery, unit: repeatUnit, times: repeatTimes } = repeatSettings;
@@ -100,7 +102,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const setRepeatOn = (enabled: boolean) => updateRepeat({ enabled });
   const setRepeatEvery = (every: number) => updateRepeat({ every });
   const setRepeatUnit = (unit: 'hours' | 'days') => updateRepeat({ unit });
-  const setRepeatTimes = (times: number) => updateRepeat({ times });
+  const setRepeatTimes = (times: number) => { updateRepeat({ times }); setVariationsAccepted(false); };
 
   function openEntry(intent: Exclude<PersonalWaEntryIntent, 'personal'>) {
     setKind(intent);
@@ -111,6 +113,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const [activeConversation, setActiveConversation] = useState(false);
   const [systemContacts, setSystemContacts] = useState<{ id: string; name: string }[]>([]);
   const [sendNow, setSendNow] = useState(false);
+  const [pendingSendNow, setPendingSendNow] = useState<boolean | null>(null);
   const [step, setStep] = useState(0);
   const previousBackRequest = useRef(backRequest);
   useEffect(() => { onStepChange?.(step); }, [step, onStepChange]);
@@ -126,6 +129,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const [variationStyle, setVariationStyle] = useState<'wording' | 'angle' | 'detail'>('wording');
   const [variations, setVariations] = useState<{ base: string; texts: string[] }>({ base: '', texts: [] });
   const [variationsBusy, setVariationsBusy] = useState(false);
+  const [variationsAccepted, setVariationsAccepted] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -222,11 +226,14 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   async function makeVariations() {
     if (kind !== 'group' && kind !== 'status') return;
     setVariationsBusy(true);
-    try { const result = await generateVariations({ data: { workspace, message, count: Math.min(9, Math.max(1, repeatTimes - 1)), kind, style: variationStyle } }); setVariations({ base: message, texts: result.variations }); }
+    try { const result = await generateVariations({ data: { workspace, message, count: Math.min(9, Math.max(1, repeatTimes - 1)), kind, style: variationStyle } }); setVariations({ base: message, texts: result.variations }); setVariationsAccepted(false); }
     catch (error) { toast.error(error instanceof Error ? error.message : 'הפקת הניסוחים נכשלה'); }
     finally { setVariationsBusy(false); }
   }
   const stepLabels = ['יעד', 'נמענים', 'תוכן', 'שליחה'];
+  const summaryVisible = personalWaSummaryVisible(step);
+  const totalMessages = (kind === 'status' ? 1 : selected.length) * (repeatOn && kind !== 'contact' ? repeatTimes : 1);
+  const estimatedCredits = personalWaEstimatedCredits(totalMessages);
   const stepDone = [!!source, !!source && (kind === 'status' || selected.length > 0), !!(message.trim() || media), false];
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const requiredReady = waCampaignRequiredReady(source, selected.length, kind === 'status', message, !!media);
@@ -320,25 +327,35 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
       {step === 0 && audienceUi}
       {step === 1 && source && kind !== 'status' && recipientsUi}
       <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker key={`${draftKey}:${pickerReset}`} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={() => setStep(3)} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
-      {step === 3 && <dl aria-label="סיכום השליחה" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-border p-4 text-[16px]">
+      {summaryVisible && <dl aria-label="סיכום השליחה" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-border p-4 text-[16px]">
         <dt className="text-muted-foreground">למי</dt><dd className="min-w-0 font-semibold">{audienceFeature ? WA_FEATURES[audienceFeature].label : ''}{kind !== 'status' ? ` · ${selected.length}` : ''}</dd>
         <dt className="text-muted-foreground">מה</dt><dd className="min-w-0 truncate font-semibold">{message.trim() ? message.trim().split('\n')[0] : media?.name ?? ''}{media && message.trim() ? ' · קובץ מצורף' : ''}</dd>
-        <dt className="text-muted-foreground">כמה</dt><dd className="font-semibold tabular-nums">{(kind === 'status' ? 1 : selected.length) * (repeatOn && kind !== 'contact' ? repeatTimes : 1)} הודעות</dd>
+        <dt className="text-muted-foreground">כמה</dt><dd className="font-semibold tabular-nums">{totalMessages} הודעות</dd>
         <dt className="text-muted-foreground">מתי</dt><dd className="font-semibold">{sendNow ? 'מיד' : 'לפי התור'}{repeatOn && kind !== 'contact' ? ` · חזרה כל ${repeatEvery} ${repeatUnit === 'days' ? 'ימים' : 'שעות'}` : ''}</dd>
         <dt className="text-muted-foreground">קצב</dt><dd className="font-semibold">הודעה כל 20 עד 60 שניות</dd>
-        <label className="col-span-2 flex items-center justify-between gap-3 border-t border-border pt-3 font-semibold"><span>שליחה מיידית</span><Switch checked={sendNow} onCheckedChange={setSendNow} aria-label="שליחה מיידית" /></label>
+        <dt className="text-muted-foreground">תקציב משוער</dt><dd className="font-semibold tabular-nums">{estimatedCredits} קרדיטים · כלול בחשבון האישי</dd>
+        <div className="col-span-2 grid grid-cols-2 gap-2 border-t border-border pt-3" role="group" aria-label="אופן השליחה">
+          <Button type="button" variant={!sendNow ? 'success' : 'outline'} aria-pressed={!sendNow} onClick={() => { if (sendNow) setPendingSendNow(false); }}>הוספה לתור</Button>
+          <Button type="button" variant={sendNow ? 'success' : 'outline'} aria-pressed={sendNow} onClick={() => { if (!sendNow) setPendingSendNow(true); }}>שליחה מיידית</Button>
+        </div>
       </dl>}
-      {step === 3 && (kind === 'group' || kind === 'status') && <div className="space-y-2 rounded-md border border-border p-3">
-        <label className="flex items-center justify-between gap-3 font-semibold"><span className="inline-flex items-center gap-2"><Repeat className="h-5 w-5" />{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><Switch checked={repeatOn} onCheckedChange={setRepeatOn} aria-label={kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'} /></label>
-        {repeatOn && <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-[15px]"><span className="shrink-0">כל</span><Input type="number" min={1} max={repeatUnit === 'days' ? 30 : 720} value={repeatEvery} onChange={event => setRepeatEvery(Math.max(1, Number(event.target.value) || 1))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="תדירות" /><Select value={repeatUnit} onValueChange={value => setRepeatUnit(value as 'hours' | 'days')}><SelectTrigger className="h-10 w-[4.5rem] min-w-0 px-2" aria-label="יחידת זמן"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="hours">שעות</SelectItem><SelectItem value="days">ימים</SelectItem></SelectContent></Select><span className="shrink-0">סה״כ</span><Input type="number" min={2} max={10} value={repeatTimes} onChange={event => setRepeatTimes(Math.min(10, Math.max(2, Number(event.target.value) || 2)))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="מספר פרסומים" /><span className="shrink-0">פרסומים</span></div>}
-              {repeatOn && <div className="space-y-2 border-t border-border pt-3">
-          <p className="font-semibold">ניסוח שונה בכל פרסום חוזר</p>
-          <div className="flex flex-wrap gap-2">{([['wording', 'ניסוח אחר'], ['angle', 'זווית שיווקית אחרת'], ['detail', 'הדגשת פרט אחר']] as const).map(([value, label]) => <Button key={value} type="button" size="sm" variant={variationStyle === value ? 'default' : 'outline'} onClick={() => setVariationStyle(value)}>{label}</Button>)}</div>
-          <Button type="button" variant="outline" className="gap-2" disabled={variationsBusy || !message.trim()} onClick={() => void makeVariations()}>{variationsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{variationsValid ? 'הפקת ניסוחים חדשים' : `הפקת ${repeatTimes - 1} ניסוחים לפרסומים החוזרים`}</Button>
-          {!message.trim() && <p className="text-sm text-muted-foreground">כדי להפיק ניסוחים יש לכתוב תחילה את ההודעה.</p>}
-          {variationsValid && variations.texts.map((text, index) => <div key={index} className="space-y-1"><span className="text-sm text-muted-foreground">פרסום {index + 2}</span><Textarea className="wa-message-content" value={text} maxLength={maxLength} onChange={event => setVariations(current => ({ ...current, texts: current.texts.map((row, i) => i === index ? event.target.value : row) }))} aria-label={`ניסוח לפרסום ${index + 2}`} /></div>)}
-          {!variationsValid && <p className="text-sm text-muted-foreground">ללא הפקת ניסוחים, כל פרסום חוזר ישלח באותו נוסח.</p>}
-        </div>}
+      {summaryVisible && (kind === 'group' || kind === 'status') && <div className="space-y-3 rounded-md border border-border p-3">
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right font-semibold" aria-expanded={repeatOpen} aria-label={kind === 'group' ? 'פתיחת פרסום חוזר לקבוצות' : 'פתיחת פרסום חוזר לסטורי'} onClick={() => setRepeatOpen(value => !value)}><Repeat className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1">{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${repeatOpen ? 'rotate-180' : ''}`} /></button>
+          <Switch checked={repeatOn} onCheckedChange={setRepeatConfirmation} aria-label={kind === 'group' ? 'הפעלת פרסום חוזר לקבוצות' : 'הפעלת פרסום חוזר לסטורי'} />
+        </div>
+        {repeatOpen && <fieldset disabled={!repeatOn} className="space-y-3 border-t border-border pt-3">
+          <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-[15px]"><span className="shrink-0">כל</span><Input type="number" min={1} max={repeatUnit === 'days' ? 30 : 720} value={repeatEvery} onChange={event => setRepeatEvery(Math.max(1, Number(event.target.value) || 1))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="תדירות" /><Select value={repeatUnit} onValueChange={value => setRepeatUnit(value as 'hours' | 'days')}><SelectTrigger className="h-10 w-[4.5rem] min-w-0 px-2" aria-label="יחידת זמן"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="hours">שעות</SelectItem><SelectItem value="days">ימים</SelectItem></SelectContent></Select><span className="shrink-0">סה״כ</span><Input type="number" min={2} max={10} value={repeatTimes} onChange={event => setRepeatTimes(Math.min(10, Math.max(2, Number(event.target.value) || 2)))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="מספר פרסומים" /><span className="shrink-0">פרסומים</span></div>
+          <div className="space-y-3 border-t border-border pt-3">
+            <p className="font-semibold">ניסוח שונה בכל פרסום חוזר</p>
+            <div className="flex flex-wrap gap-2">{([['wording', 'ניסוח אחר'], ['angle', 'זווית שיווקית אחרת'], ['detail', 'הדגשת פרט אחר']] as const).map(([value, label]) => <Button key={value} type="button" size="sm" variant={variationStyle === value ? 'default' : 'outline'} data-style={value} data-selected={variationStyle === value} className="wa-repeat-style" aria-pressed={variationStyle === value} onClick={() => { setVariationStyle(value); setVariationsAccepted(false); }}>{label}</Button>)}</div>
+            <Button type="button" variant="outline" className="gap-2" disabled={variationsBusy || !message.trim()} onClick={() => void makeVariations()}>{variationsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{variationsValid ? 'הפקת ניסוחים חדשים' : `הפקת ${repeatTimes - 1} ניסוחים לפרסומים החוזרים`}</Button>
+            {!message.trim() && <p className="text-sm text-muted-foreground">כדי להפיק ניסוחים יש לכתוב תחילה את ההודעה.</p>}
+            {variationsValid && variations.texts.map((text, index) => <div key={index} className="space-y-1"><span className="text-sm text-muted-foreground">פרסום {index + 2}</span><Textarea className="wa-message-content" value={text} maxLength={maxLength} onChange={event => { setVariations(current => ({ ...current, texts: current.texts.map((row, i) => i === index ? event.target.value : row) })); setVariationsAccepted(false); }} aria-label={`ניסוח לפרסום ${index + 2}`} /></div>)}
+            {variationsValid && <Button type="button" variant="success" className="gap-2" aria-pressed={variationsAccepted} onClick={() => setVariationsAccepted(value => !value)}><Check className="h-4 w-4" />{variationsAccepted ? 'הניסוחים אושרו' : 'אישור הניסוחים'}</Button>}
+            {!variationsValid && <p className="text-sm text-muted-foreground">ללא הפקת ניסוחים, כל פרסום חוזר ישלח באותו נוסח.</p>}
+          </div>
+        </fieldset>}
       </div>}
       </div>
       </div> : undefined} />
@@ -349,7 +366,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
       <input ref={filesRef} type="file" className="sr-only" accept={kind === 'status' ? 'image/jpeg,image/png,image/webp,video/mp4,video/3gpp' : WA_MEDIA_TYPES.join(',')} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadMedia(file); event.target.value = ''; }} />
       {uploading && <p role="status" className="text-muted-foreground">מעלה קובץ…</p>}
       {media && <div className="space-y-3 rounded-md border border-border p-3" aria-label="תצוגה מקדימה של הקובץ">{mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="max-h-72 w-full rounded-md object-contain" />}{mediaPreview && media.mime.startsWith('video/') && <video src={mediaPreview} controls className="max-h-72 w-full rounded-md" />}{mediaPreview && media.mime === 'application/pdf' && <iframe src={mediaPreview} title="תצוגה מקדימה של המסמך" className="h-64 w-full rounded-md border border-border" />}<div className="flex items-center gap-2 text-sm"><Paperclip className="h-4 w-4" /><span className="min-w-0 flex-1 truncate">{media.name}</span><Button variant="ghost" size="icon" aria-label="הסרת קובץ" onClick={() => { setMedia(undefined); setMediaPreview(null); }}><X className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label="החלפת קובץ" title="החלפת קובץ" onClick={() => filesRef.current?.click()}><RefreshCw className="h-4 w-4" /></Button></div></div>}
-      <WhatsAppRitaActions beforeSettings={<><Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => window.dispatchEvent(new Event(PERSONAL_WA_RULES_EVENT))}><ShieldCheck className="h-6 w-6" /></Button></>} ivrFooter={null} value={actions} onChange={setActions} settingsEnabled settingsSheet settingsIcon="gear" settingsTitle="הגדרות" settings={user?.id === workspace && instanceId && user ? <PersonalWaReplyPermissions embedded workspace={workspace} instance={instanceId} user={user.id} onClose={() => {}} deliverySettings={<DeliverySettings campaignSettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />} /> : <DeliverySettings campaignSettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />} validationErrors={[...(!source ? ['יש לבחור למי שולחים.'] : []), ...(callReady === false ? ['יש לבחור בקשת הסכמה מאושרת ולהשלים את נושא השיחה לריטה.'] : []), ...(!message.trim() && !media && contentTouched ? ['יש להשלים את תוכן ההודעה או לצרף הקלטה.'] : []), ...(!selected.length && kind !== 'status' ? ['יש לבחור נמענים לשליחה.'] : []), ...(!connected ? ['יש להשלים את חיבור הוואטסאפ האישי.'] : []), ...(uploading ? ['יש להמתין לסיום העלאת הקובץ.'] : []), ...(paused ? ['התור מושהה. יש לבדוק את החיבור לפני חידוש.'] : []), ...(queue.isError || queue.isPending ? ['תור השליחה אינו זמין עדיין.'] : [])]} sendAction={step < 3 ? slideAction : <Button onClick={() => openConfirmation('launch')} disabled={!requiredReady || (!!submitted && submitted.fingerprint === fingerprint) || callReady === false || uploading || busy || paused || (!message.trim() && !media) || message.length > maxLength || (kind !== 'status' && (!selected.length || selected.length > PERSONAL_WA_LIMITS.batch)) || !connected || queue.isError || queue.isPending} variant="success" className="h-12 gap-2 px-5 text-base font-bold"><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selected.length > 0 && kind !== 'status' && <span className="tabular-nums">({selected.length})</span>}</Button>} />
+      <WhatsAppRitaActions beforeSettings={<><Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => window.dispatchEvent(new Event(PERSONAL_WA_RULES_EVENT))}><ShieldCheck className="h-6 w-6" /></Button></>} ivrFooter={null} value={actions} onChange={setActions} settingsEnabled settingsSheet settingsIcon="gear" settingsTitle="הגדרות" settings={user?.id === workspace && instanceId && user ? <PersonalWaReplyPermissions embedded workspace={workspace} instance={instanceId} user={user.id} onClose={() => {}} deliverySettings={<DeliverySettings campaignSettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />} /> : <DeliverySettings campaignSettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />} validationErrors={[...(!source ? ['יש לבחור למי שולחים.'] : []), ...(callReady === false ? ['יש להשלים את נושא השיחה והתוכן לריטה.'] : []), ...(!message.trim() && !media && contentTouched ? ['יש להשלים את תוכן ההודעה או לצרף הקלטה.'] : []), ...(!selected.length && kind !== 'status' ? ['יש לבחור נמענים לשליחה.'] : []), ...(!connected ? ['יש להשלים את חיבור הוואטסאפ האישי.'] : []), ...(uploading ? ['יש להמתין לסיום העלאת הקובץ.'] : []), ...(paused ? ['התור מושהה. יש לבדוק את החיבור לפני חידוש.'] : []), ...(queue.isError || queue.isPending ? ['תור השליחה אינו זמין עדיין.'] : [])]} sendAction={step < 3 ? slideAction : <Button onClick={() => openConfirmation('launch')} disabled={!requiredReady || (!!submitted && submitted.fingerprint === fingerprint) || callReady === false || uploading || busy || paused || (!message.trim() && !media) || message.length > maxLength || (kind !== 'status' && (!selected.length || selected.length > PERSONAL_WA_LIMITS.batch)) || !connected || queue.isError || queue.isPending} variant="success" className="h-12 gap-2 px-5 text-base font-bold"><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selected.length > 0 && kind !== 'status' && <span className="tabular-nums">({selected.length})</span>}</Button>} />
       </>}
 
     </>}
@@ -358,10 +375,20 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
 
 
 
-    <Dialog open={summary !== null} onOpenChange={open => { if (!open) setSummary(null); }}><DialogContent dir="rtl" className="flex max-h-[85dvh] flex-col overflow-y-auto text-right"><DialogHeader className="text-right"><DialogTitle>נוסף לתור</DialogTitle><DialogDescription>{summary} יעדים · הודעה יוצאת</DialogDescription></DialogHeader><DialogFooter className="sticky bottom-0 -mb-6 bg-background pb-6 pt-3"><Button variant="outline" onClick={() => setSummary(null)}>סגירה</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={pendingSendNow !== null} onOpenChange={open => { if (!open) setPendingSendNow(null); }}>
+      <DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>{pendingSendNow ? 'מעבר לשליחה מיידית' : 'מעבר להוספה לתור'}</DialogTitle><DialogDescription>יש לאשר את אופן השליחה לפני השינוי.</DialogDescription></DialogHeader>
+        <div className="space-y-2 text-base">{pendingSendNow ? <><p><b>יתרון:</b> ההודעות יוצאות בלי להמתין לתור.</p><p><b>חיסרון:</b> אין שליטה בקצב בין הנמענים.</p><p><b>סיכון:</b> שליחה מרובה ומהירה עלולה לגרום לחסימת המספר.</p></> : <><p><b>יתרון:</b> השליחה מתבצעת בהדרגה לפי התור.</p><p><b>חיסרון:</b> ההמתנה עד תחילת השליחה ארוכה יותר.</p><p><b>סיכון:</b> גם שליחה מדורגת עלולה לגרום לחסימה.</p></>}</div>
+        <DialogFooter className="flex-row justify-between gap-3"><Button variant="outline" onClick={() => setPendingSendNow(null)}>ביטול</Button><Button variant="destructive" data-primary-action="false" className="!bg-destructive !text-destructive-foreground" onClick={() => { const requested = pendingSendNow; setSendNow(current => confirmedPersonalWaChoice(current, requested === true, true)); setPendingSendNow(null); }}>אישור</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={repeatConfirmation !== null} onOpenChange={open => { if (!open) setRepeatConfirmation(null); }}>
+      <DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>{repeatConfirmation ? 'הפעלת פרסום חוזר?' : 'כיבוי פרסום חוזר?'}</DialogTitle><DialogDescription>{repeatConfirmation ? 'ההודעה תישלח שוב לפי התדירות ומספר הפרסומים. ניסוחים חוזרים עלולים להיות מסוננים או לגרום לחסימה.' : 'הפרסום החוזר לא ייכלל בשליחה הזו. הכרטיסייה תישאר פתוחה לעריכה.'}</DialogDescription></DialogHeader>
+        <DialogFooter className="flex-row justify-between gap-3"><Button variant="outline" onClick={() => setRepeatConfirmation(null)}>ביטול</Button><Button variant="destructive" data-primary-action="false" className="!bg-destructive !text-destructive-foreground" onClick={() => { const requested = repeatConfirmation; setRepeatOn(confirmedPersonalWaChoice(repeatOn, requested === true, true)); setRepeatConfirmation(null); }}>אישור</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
     <Dialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}>
       <DialogContent dir="rtl" className="flex max-h-[85dvh] max-w-xl flex-col gap-0 overflow-hidden p-0 text-right"><div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 pb-3"><DialogHeader className="text-right"><DialogTitle>לאשר שליחה?</DialogTitle><DialogDescription className="text-right">שליחה מרובה ממספר אישי עלולה לגרום לחסימה.</DialogDescription></DialogHeader></div>
-        <DialogFooter className="shrink-0 flex-row justify-between gap-3 border-t border-border bg-background p-4"><Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>ביטול</Button><Button variant="destructive" disabled={busy} onClick={() => { const action = confirm; setConfirm(null); if (action === 'resume') void setControl('resume'); else void submit(); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}אישור</Button></DialogFooter>
+        <DialogFooter className="shrink-0 flex-row justify-between gap-3 border-t border-border bg-background p-4"><Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>ביטול</Button><Button variant="destructive" data-primary-action="false" className="!bg-destructive !text-destructive-foreground" disabled={busy} onClick={() => { const action = confirm; setConfirm(null); if (action === 'resume') void setControl('resume'); else void submit(); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}אישור</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   </section>;
