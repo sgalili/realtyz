@@ -1,3 +1,8 @@
+## WhatsApp slide navigation December 10
+- [x] Replace reset and next/back text with freely selectable stages, horizontal swipes and a bottom arrow.
+- [x] Open content modules directly, reorder tiles and improve saved recording rows.
+- [x] Thirteen focused tests passed; signed-in mobile and desktop checks verified direct inventory, voice selection, sent grids, preserved editing state and disabled sending with missing requirements, with no overflow or page errors. No messages were sent. The meaning of certificates awaits the user; drafts are shown as tiles meanwhile.
+
 ## Task types, compact Google Calendar and WhatsApp scan controls December 10
 - [x] Replace the task bell and visible heading with a concise task-type menu and remove the bell from saving.
 - [x] Reuse the complete Google Calendar connection flow, show connection on demand and collapse the connected Gmail address.

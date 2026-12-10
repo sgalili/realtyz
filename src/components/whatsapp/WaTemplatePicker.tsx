@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { WaFeatureTile } from '@/components/campaigns/waFeatureIcons';
+import { WA_FEATURES, WaFeatureTile, WaFeatureIcon, type WaFeature } from '@/components/campaigns/waFeatureIcons';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AudioLines, Building2, Sparkles, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
 import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
@@ -41,9 +41,11 @@ const CONSENT_STARTERS = [
 export type WaTemplateSelection = { name: string; language: string; body_params: string[] };
 type OfficialDraft = { id: string; name: string; body: string; template: WaTemplateSelection | null };
 type HistoryRow = { id: string; ids: string[]; name: string; body: string; status: string };
-type RootMode = '' | 'free' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat' | 'deal_update' | 'brand';
+type RootMode = '' | 'free' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat' | 'brand';
 
 type Props = {
+  slideView?: 'choices' | 'details';
+  onContentChoice?: () => void;
   localDraftKey?: string | undefined;
   onAttachFile?: () => void;
   onAttachAudio?: (file: File) => void;
@@ -69,7 +71,7 @@ type Props = {
 const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /** One campaign content menu: property, immutable built-ins, drafts, history and active-session text. */
-export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onAttachFile, onAttachAudio, attachmentDisabled = false, onCallReadinessChange, localDraftKey }: Props) => {
+export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onAttachFile, onAttachAudio, attachmentDisabled = false, onCallReadinessChange, localDraftKey, slideView, onContentChoice }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -173,7 +175,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
         const row = saved as Record<string, unknown>;
         const mode = row['rootMode'];
-        if (typeof mode === 'string' && ['', 'free', 'property', 'templates', 'active', 'drafts', 'sent', 'precall', 'recorded', 'rita_chat', 'deal_update'].includes(mode)) setRootMode(mode as RootMode);
+        if (typeof mode === 'string' && ['', 'free', 'property', 'templates', 'active', 'drafts', 'sent', 'precall', 'recorded', 'rita_chat'].includes(mode)) setRootMode(mode as RootMode);
         if (row['contentMode'] === 'template' || row['contentMode'] === 'property' || row['contentMode'] === 'active') setContentMode(row['contentMode']);
         setDraftComposer(row['draftComposer'] === true);
         if (typeof row['callTopic'] === 'string') setCallTopic(row['callTopic']);
@@ -230,7 +232,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     } catch { toast.error('שמירת הטיוטה נכשלה'); }
   }
 
-  if (isLoading) return <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />טוען תבניות מאושרות...</div>;
+  if (isLoading && !campaignOnly) return <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />טוען תבניות מאושרות...</div>;
 
   const drafts = account === 'personal' ? personalHistory.data?.drafts ?? [] : officialDrafts;
   const sent = account === 'personal' ? personalHistory.data?.sent ?? [] : officialHistory.data ?? [];
@@ -283,6 +285,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         openRitaAction('close'); chooseMode('template'); onPropertyChange?.(null); onCallReadinessChange?.(null);
         return;
       }
+      onContentChoice?.();
       const mode = v as RootMode;
       setRootMode(mode); setShowValidation(false); setCreatorOpen(false);
       setDraftComposer(false);
@@ -291,34 +294,18 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       if (mode === 'recorded' && account === 'personal' && onAttachAudio) { chooseMode('active'); setRootMode(mode); setDraftComposer(false); setVoiceOpen(true); onActiveBodyChange?.(''); onBodyChange?.(''); return; }
       if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
       if (mode === 'rita_chat') { chooseMode('active'); openRitaAction('chat'); return; }
-      if (mode === 'free' || mode === 'deal_update' || mode === 'brand') { chooseMode('active'); setRootMode(mode); setDraftComposer(true); const starter = mode === 'deal_update' ? 'עדכון חם: ' : ''; onActiveBodyChange?.(starter); onBodyChange?.(starter); return; }
+      if (mode === 'free' || mode === 'brand') { chooseMode('active'); setRootMode(mode); setDraftComposer(true); const starter = '';  onActiveBodyChange?.(starter); onBodyChange?.(starter); return; }
       if (mode === 'property') chooseMode('property');
       else if (mode === 'active') chooseMode('active');
       else chooseMode('template');
   };
   return <div className="space-y-3">
-    {account === 'personal' ? <div role="group" aria-label="מה שולחים?" className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${showValidation && !rootMode ? 'rounded-xl outline outline-2 outline-destructive/50' : ''}`}>
-      <WaFeatureTile feature="property" active={rootMode === 'property'} suffix={withCount(propertyCount.data)} onClick={() => pickRoot('property')} />
-      <WaFeatureTile feature="recorded" active={rootMode === 'recorded'} onClick={() => pickRoot('recorded')} />
-      <WaFeatureTile feature="free" active={rootMode === 'free'} onClick={() => pickRoot('free')} />
-      <WaFeatureTile feature="deal_update" active={rootMode === 'deal_update'} onClick={() => pickRoot('deal_update')} />
-      {destination !== 'status' && <WaFeatureTile feature="precall" active={rootMode === 'precall'} onClick={() => pickRoot('precall')} />}
-      <WaFeatureTile feature="drafts" active={rootMode === 'drafts'} suffix={withCount(drafts.length)} onClick={() => pickRoot('drafts')} />
-      <WaFeatureTile feature="sent" active={rootMode === 'sent'} suffix={withCount(sent.length)} onClick={() => pickRoot('sent')} />
-    </div> : <Select dir="rtl" value={rootMode || undefined} onValueChange={pickRoot}>
-      <SelectTrigger aria-label="מה שולחים?" className={`${fieldClass} ${showValidation && (!rootMode || (rootMode === 'active' && !activeAvailable) || (rootMode === 'property' && !property)) ? 'border-destructive/50' : 'border-border'}`}><SelectValue placeholder="מה שולחים?" /></SelectTrigger>
-      <SelectContent dir="rtl" className={menuClass}>
-        <SelectItem value="__reset">מה שולחים?</SelectItem>
-        <SelectItem value="property"><span className="inline-flex items-center gap-2"><Building2 className={iconClass} />קידום נכס מהמאגר שלי{withCount(propertyCount.data)}</span></SelectItem>
-        <><SelectItem value="templates"><span className="inline-flex items-center gap-2"><MessageSquareText className={iconClass} />הודעה ראשונית מתבנית</span></SelectItem>
-        <SelectItem value="active"><span className="inline-flex items-center gap-2"><MessagesSquare className={iconClass} />הודעה לנמענים בשיחה פעילה</span></SelectItem></>
-        {destination !== 'status' && <SelectItem value="precall"><span className="inline-flex items-center gap-2"><PhoneCall className={iconClass} />הזמנה בוואטסאפ לשיחת טלפון עם ריטה</span></SelectItem>}
-        <SelectItem value="recorded"><span className="inline-flex items-center gap-2"><AudioLines className={iconClass} />הודעה מוקלטת</span></SelectItem>
-        <SelectItem value="drafts"><span className="inline-flex items-center gap-2"><NotebookPen className={iconClass} />טיוטות{withCount(drafts.length)}</span></SelectItem>
-        <SelectItem value="sent"><span className="inline-flex items-center gap-2"><Send className={iconClass} />הודעות שנשלחו{withCount(sent.length)}</span></SelectItem>
-      </SelectContent>
-    </Select>}
-
+    {slideView !== 'details' && <div role="group" aria-label="מה שולחים?" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {(['free', 'property', 'recorded', 'precall', 'drafts', 'sent'] as const).filter(feature => destination !== 'status' || feature !== 'precall').map(feature => <WaFeatureTile key={feature} feature={feature} active={rootMode === feature} suffix={feature === 'property' ? withCount(propertyCount.data) : feature === 'drafts' ? withCount(drafts.length) : feature === 'sent' ? withCount(sent.length) : ''} onClick={() => pickRoot(feature)} />)}
+    </div>}
+    <div key={rootMode} className={`wa-slide-in space-y-3 ${slideView === 'choices' ? 'hidden' : ''}`}>
+    {rootMode && rootMode in WA_FEATURES && <h2 className="flex items-center gap-2 text-lg font-bold text-foreground"><WaFeatureIcon feature={rootMode as WaFeature} />{WA_FEATURES[rootMode as WaFeature].label}</h2>}
+    {!rootMode && slideView === 'details' && <div className="grid grid-cols-2 gap-3">{(['free', 'property', 'recorded', 'precall', 'drafts', 'sent'] as const).filter(feature => destination !== 'status' || feature !== 'precall').map(feature => <WaFeatureTile key={feature} feature={feature} onClick={() => pickRoot(feature)} />)}</div>}
 
     {rootMode === 'precall' && <div className="space-y-3" aria-label="הכנת שיחת טלפון עם ריטה">
       <div className="space-y-2 rounded-md border border-border p-3">
@@ -373,26 +360,16 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       </SelectContent>
     </Select>}
 
-    {rootMode === 'drafts' && <Select dir="rtl" onValueChange={v => { if (v === '__save_draft') { void saveDraft(); return; } if (v === '__new_draft') { chooseMode('active'); setRootMode('drafts'); setDraftComposer(true); onActiveBodyChange?.(''); onBodyChange?.(''); return; } pickDraft(v); }}>
-      <SelectTrigger aria-label="בחירת טיוטה" className={`${fieldClass} border-border`}><SelectValue placeholder="בחירת טיוטה" /></SelectTrigger>
-      <SelectContent dir="rtl" className={menuClass}>
-        {drafts.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}
-        {drafts.length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין טיוטות שמורות</div>}
-        {(activeBody.trim() || preview.trim()) && <SelectItem value="__save_draft">שמירת הטיוטה הנוכחית</SelectItem>}
-        <SelectItem value="__new_draft"><span className="inline-flex items-center gap-2"><FilePlus2 className={iconClass} />+ יצירת טיוטה חדשה</span></SelectItem>
-      </SelectContent>
-    </Select>}
-
-    {rootMode === 'sent' && <Select dir="rtl" disabled={sent.length === 0} onValueChange={v => { const row = sent.find(item => item.id === v); if (row) setOpened(row); }}>
-      <SelectTrigger aria-label="בחירת הודעה שנשלחה" className={`${fieldClass} border-border disabled:pointer-events-none`}><SelectValue placeholder={sent.length === 0 ? 'עדיין לא נשלחו הודעות' : 'בחירת הודעה שנשלחה'} /></SelectTrigger>
-      <SelectContent dir="rtl" className={menuClass}>
-        {sent.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}
-        {sent.length === 0 && <div className="px-3 py-2 text-[15px] text-muted-foreground">אין עדיין הודעות שנשלחו</div>}
-      </SelectContent>
-    </Select>}
-
-    {rootMode === 'recorded' && account === 'personal' && onAttachAudio && <div className="space-y-2"><p className="text-sm text-muted-foreground">הקליטו או צרפו קובץ אודיו. ההקלטה תישלח כקובץ קולי גם בלי טקסט.</p><CompactIvrStrip hideScript scriptValue="" onAudio={onAttachAudio} /></div>}
-    {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker value={property ?? null} onChange={pickInventoryProperty} />}
+    {rootMode === 'drafts' && <div aria-label="טיוטות שמורות" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {drafts.map(row => <Button key={row.id} type="button" variant="outline" className="h-auto min-h-24 whitespace-normal rounded-lg p-3 text-foreground" onClick={() => pickDraft(row.id)}>{row.name}</Button>)}
+      <Button type="button" variant="ghost" className="h-auto min-h-24 flex-col gap-2 rounded-lg text-foreground" onClick={() => { chooseMode('active'); setRootMode('drafts'); setDraftComposer(true); onActiveBodyChange?.(''); onBodyChange?.(''); }}><FilePlus2 className="h-7 w-7" />יצירת טיוטה</Button>
+    </div>}
+    {rootMode === 'sent' && <div aria-label="הודעות שנשלחו" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {sent.map(row => <Button key={row.id} type="button" variant="outline" className="h-auto min-h-24 flex-col items-start gap-2 whitespace-normal rounded-lg p-3 text-right text-foreground" onClick={() => { setOpened(row); }}><span className="line-clamp-2 font-bold">{row.name}</span><span className="line-clamp-3 text-sm font-normal">{row.body}</span></Button>)}
+      {sent.length === 0 && <Button type="button" variant="ghost" size="icon" className="h-24 w-full text-foreground" aria-label="יצירת הודעה" title="יצירת הודעה" onClick={() => pickRoot('free')}><MessageSquareText className="h-8 w-8" /></Button>}
+    </div>}
+    {rootMode === 'recorded' && account === 'personal' && onAttachAudio && <CompactIvrStrip onAudio={onAttachAudio} />}
+    {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker inline value={property ?? null} onChange={pickInventoryProperty} />}
     {(contentMode === 'active' || (contentMode === 'property' && property)) && <div className="space-y-2">
       {rootMode === 'active' && <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} onAvailabilityChange={setActiveAvailable} />}
       {canShowWaContentEditor(rootMode, activeAvailable, !!property) && <>
@@ -410,7 +387,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         {activeFiles.length > 0 && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{activeFiles.map(file => file.name).join(', ')}</span>}
         {activeFiles.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="הסרת הקבצים" onClick={() => setActiveFiles([])}><X className="h-4 w-4" /></Button>}
       </div>}
-      {voiceOpen && <CompactIvrStrip hideScript scriptValue={activeBody} onAudio={file => { if (onAttachAudio) onAttachAudio(file); else setActiveFiles(rows => [...rows, file].slice(0, 10)); }} />}
+      {voiceOpen && rootMode !== 'recorded' && <CompactIvrStrip hideScript scriptValue={activeBody} onAudio={file => { if (onAttachAudio) onAttachAudio(file); else setActiveFiles(rows => [...rows, file].slice(0, 10)); }} />}
       {showApprovedFallback && <div className="space-y-2 pt-1">
         <Select dir="rtl" value={value ? `${value.name}|${value.language}` : undefined} onValueChange={v => {
           const [name, language] = v.split('|');
@@ -435,6 +412,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
     {(officialHistory.isError || personalHistory.isError) && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון את כל ההיסטוריה כרגע</p>}
     {campaignOnly && creatorOpen && <section aria-label="תבנית חדשה לאישור Meta" className="space-y-3"><BrokerTemplateCreator initiallyOpen /></section>}
+    </div>
     {!deleteConfirm && <Dialog open={!!opened} onOpenChange={open => { if (!open && !deleteBusy) { setOpened(null); setDeleteConfirm(false); } }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה לשליחה; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p>{opened && (account === 'personal' ? canDeletePersonalSentStatus(opened.status) : canDeleteOfficialSentStatus(opened.status)) && <div className="flex justify-start border-t border-border pt-3"><Button type="button" variant="destructive" className="gap-2" onClick={() => setDeleteConfirm(true)}><Trash2 className="h-4 w-4" />מחיקה לצמיתות</Button></div>}</DialogContent></Dialog>}
     <AlertDialog open={deleteConfirm} onOpenChange={open => { if (!deleteBusy) setDeleteConfirm(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>מחיקה לצמיתות מההיסטוריה</AlertDialogTitle><AlertDialogDescription>{opened?.ids.length === 1 ? 'הרשומה תוסר לצמיתות מהרשימה ומהמונה. אי אפשר לשחזר אותה.' : `${opened?.ids.length ?? 0} רשומות זהות שמיוצגות בפריט הזה יימחקו לצמיתות. אי אפשר לשחזר אותן.`}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={deleteBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleteBusy} onClick={event => { event.preventDefault(); void deleteOpened(); }}>{deleteBusy ? 'מוחק…' : 'מחיקה לצמיתות'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;

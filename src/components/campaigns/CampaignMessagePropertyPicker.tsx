@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-export function CampaignMessagePropertyPicker({ value, onChange }: {
+export function CampaignMessagePropertyPicker({ value, onChange, inline = false }: {
+  inline?: boolean;
   value: CampaignMessageProperty | null;
   onChange: (property: CampaignMessageProperty | null) => void;
 }) {
@@ -29,7 +30,7 @@ export function CampaignMessagePropertyPicker({ value, onChange }: {
   }, [workspaceId, isPartnerMode, level4Unlocked, onChange]);
 
   useEffect(() => {
-    if (!open || !workspaceId) return;
+    if ((!open && !inline) || !workspaceId) return;
     let cancelled = false;
     setLoading(true); setFailed(false); setProperties([]);
     void (async () => {
@@ -66,18 +67,10 @@ export function CampaignMessagePropertyPicker({ value, onChange }: {
       }
     })();
     return () => { cancelled = true; };
-  }, [open, workspaceId, isPartnerMode, level4Unlocked]);
+  }, [open, inline, workspaceId, isPartnerMode, level4Unlocked]);
 
   const visible = properties.filter(property => campaignMessagePropertyLabel(property).toLowerCase().includes(query.trim().toLowerCase()));
-  return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild>
-      <Button type="button" variant="outline" role="combobox" aria-expanded={open}
-        aria-label="בחירת נכס לקמפיין" className="w-full justify-between gap-2 text-right text-[17px] font-bold">
-        <span className="min-w-0 truncate">{value ? campaignMessagePropertyLabel(value) : 'בחירת נכס מהמאגר'}</span>
-        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-      </Button>
-    </PopoverTrigger>
-    <PopoverContent align="start" dir="rtl" className="w-[var(--radix-popover-trigger-width)] p-2">
+  const inventory = <div className="space-y-2">
       <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="חפש לפי כותרת, עיר או כתובת…" className="mb-2 text-right" />
       <div className="max-h-64 overflow-y-auto">
         <Button type="button" variant="ghost" className="w-full justify-start text-right" onClick={() => { onChange(null); setOpen(false); }}>ללא נכס · הודעה כללית</Button>
@@ -90,6 +83,18 @@ export function CampaignMessagePropertyPicker({ value, onChange }: {
             {value?.id === property.id && <Check className="h-4 w-4 shrink-0" />}
           </Button>)}
       </div>
+  </div>;
+  if (inline) return <section aria-label="נכסים לקמפיין">{inventory}</section>;
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger asChild>
+      <Button type="button" variant="outline" role="combobox" aria-expanded={open}
+        aria-label="בחירת נכס לקמפיין" className="w-full justify-between gap-2 text-right text-[17px] font-bold">
+        <span className="min-w-0 truncate">{value ? campaignMessagePropertyLabel(value) : 'בחירת נכס מהמאגר'}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </Button>
+    </PopoverTrigger>
+    <PopoverContent align="start" dir="rtl" className="w-[var(--radix-popover-trigger-width)] p-2">
+      {inventory}
     </PopoverContent>
   </Popover>;
 }
