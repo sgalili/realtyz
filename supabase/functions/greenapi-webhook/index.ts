@@ -29,13 +29,16 @@ async function handleStateChange(admin: any, payload: any) {
   // state from Green API using the stored instance token instead.
   const { data: ws } = await admin.from("workspace_whatsapp_settings")
     .select("green_api_token").eq("green_api_instance_id", instanceId).limit(1).maybeSingle();
-  if (!ws?.green_api_token) return { ok: true, ignored: "unknown_instance" };
-  const live = await getStateInstance({ instance_id: instanceId, token: String(ws.green_api_token) }).catch(() => null);
+  const { data: secondary } = ws?.green_api_token ? { data: null } : await admin.from("personal_whatsapp_accounts")
+    .select("green_api_token").eq("green_api_instance_id", instanceId).limit(1).maybeSingle();
+  const token = ws?.green_api_token ?? secondary?.green_api_token;
+  if (!token) return { ok: true, ignored: "unknown_instance" };
+  const live = await getStateInstance({ instance_id: instanceId, token: String(token) }).catch(() => null);
   if (!live) return { ok: true, ignored: "state_unavailable" };
   // Only a definite answer changes the saved status; transient or failed reads never drop a live connection.
   if (!live.ok || !["authorized", "notAuthorized", "blocked"].includes(String(live.state))) return { ok: true, ignored: "state_transient" };
   await admin
-    .from("workspace_whatsapp_settings")
+    .from(ws?.green_api_token ? "workspace_whatsapp_settings" : "personal_whatsapp_accounts")
     .update({ qr_status: live.status, last_checked_at: new Date().toISOString() })
     .eq("green_api_instance_id", instanceId)
     .then(() => {}, () => {});
@@ -178,7 +181,10 @@ Deno.serve(async (req) => {
 async function logPersonalMessage(admin: any, instance: string, type: string, payload: any): Promise<'stored' | 'skipped' | 'failed'> {
   const owner = await admin.from('workspace_whatsapp_settings').select('workspace_owner_id').eq('green_api_instance_id', instance).eq('connection_type', 'qr_session').maybeSingle();
   if (owner.error) return 'failed';
-  if (!owner.data?.workspace_owner_id) return 'skipped';
+  const secondary = owner.data?.workspace_owner_id ? { data: null, error: null } : await admin.from('personal_whatsapp_accounts').select('workspace_owner_id').eq('green_api_instance_id', instance).eq('qr_status', 'connected').maybeSingle();
+  if (secondary.error) return 'failed';
+  const workspaceOwner = owner.data?.workspace_owner_id ?? secondary.data?.workspace_owner_id;
+  if (!workspaceOwner) return 'skipped';
   const externalId = String(payload?.idMessage ?? '');
   if (!externalId) return 'skipped';
   const direction = type === 'incomingMessageReceived' ? 'in' : type === 'outgoingMessageStatus' ? 'status' : 'out';
@@ -186,7 +192,7 @@ async function logPersonalMessage(admin: any, instance: string, type: string, pa
   const body = String(data?.textMessageData?.textMessage ?? data?.extendedTextMessageData?.text ?? data?.fileMessageData?.caption ?? '').slice(0, 4000) || null;
   const ts = Number(payload?.timestamp);
   const row = {
-    workspace_owner_id: owner.data.workspace_owner_id, instance_id: instance, event_type: type, direction, external_id: externalId,
+    workspace_owner_id: workspaceOwner, instance_id: instance, event_type: type, direction, external_id: externalId,
     chat_id: String(payload?.senderData?.chatId ?? payload?.chatId ?? '') || null,
     sender: String(payload?.senderData?.sender ?? '') || null,
     body, delivery_status: direction === 'status' ? String(payload?.status ?? '') : '',

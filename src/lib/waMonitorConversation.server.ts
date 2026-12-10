@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { matchKeywords } from './waGroupMonitorPolicy';
 import { waMonitorConversationEnded } from './waMonitorConversationPolicy';
 import { requireWaActivityRunning, sendWaReply } from './waGroupMonitor.server';
-import { loadPersonalConnection } from './personalWhatsAppCampaign.server';
+import { loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
 import { sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
 import { requirePersonalReplyWindow } from './personalWaReplyPermissions.server';
 import { personalWaEffectiveReplyMode } from './personalWaReplyPolicy';
@@ -14,7 +14,7 @@ type Conversation = Database['public']['Tables']['wa_monitor_conversations']['Ro
 type Turn = Database['public']['Tables']['wa_monitor_conversation_turns']['Row'];
 
 export async function sendInitialMonitorReply(admin: Client, finding: Database['public']['Tables']['wa_group_monitor_findings']['Row'], text: string, actor: string, approved = false) {
-  const connection = await loadPersonalConnection(admin, finding.workspace_owner_id);
+  const connection = await loadPersonalConnectionByInstance(admin, finding.workspace_owner_id, finding.instance_id);
   const permissions = await requirePersonalReplyWindow(admin, finding.workspace_owner_id, connection.instance);
   if (permissions?.mode === 'notify') throw new Error('הרשאות החשבון מאפשרות הצפת הודעות בלבד');
   if (!approved && permissions?.mode === 'copilot') return;
@@ -33,7 +33,7 @@ export async function sendInitialMonitorReply(admin: Client, finding: Database['
 }
 
 export async function sendConversationTurn(admin: Client, conversation: Conversation, turn: Turn, text: string, approved = false) {
-  await requireWaActivityRunning(admin, conversation.workspace_owner_id);
+  await requireWaActivityRunning(admin, conversation.workspace_owner_id, conversation.instance_id);
   const permissions = await requirePersonalReplyWindow(admin, conversation.workspace_owner_id, conversation.instance_id);
   if (permissions?.mode === 'notify' || (!approved && personalWaEffectiveReplyMode(permissions, conversation.mode) !== 'autopilot')) throw new Error('נדרש אישור לפני שליחה לפי הרשאות המענה');
   const current = await admin.from('wa_monitor_conversations').select('*').eq('id', conversation.id).eq('workspace_owner_id', conversation.workspace_owner_id).single();
@@ -44,9 +44,9 @@ export async function sendConversationTurn(admin: Client, conversation: Conversa
   if (claim.error || !claim.data) throw new Error('ההודעה כבר בטיפול');
   let attempted = false;
   try {
-    const connection = await loadPersonalConnection(admin, conversation.workspace_owner_id);
+    const connection = await loadPersonalConnectionByInstance(admin, conversation.workspace_owner_id, conversation.instance_id);
     if (connection.instance !== conversation.instance_id) throw new Error('החיבור השתנה');
-    await requireWaActivityRunning(admin, conversation.workspace_owner_id);
+    await requireWaActivityRunning(admin, conversation.workspace_owner_id, conversation.instance_id);
     const fresh = await admin.from('wa_monitor_conversations').select('status,mode').eq('id', conversation.id).single();
     if (fresh.data?.status !== 'active' || fresh.data.mode !== conversation.mode) throw new Error('מצב השיחה השתנה');
     const latestPermissions = await requirePersonalReplyWindow(admin, conversation.workspace_owner_id, conversation.instance_id);
@@ -70,18 +70,21 @@ export async function handleWaMonitorConversation(request: Request) {
   const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
   const input = parsed.data;
   if (input.group) {
-    const setting = await admin.from('workspace_whatsapp_settings').select('workspace_owner_id,qr_status').eq('green_api_instance_id', input.instance).maybeSingle();
-    if (!setting.data || setting.data.qr_status !== 'connected') return Response.json({ ok: true, managed: false });
-    const workspace = setting.data.workspace_owner_id;
+    const [primary, secondary] = await Promise.all([
+      admin.from('workspace_whatsapp_settings').select('workspace_owner_id').eq('green_api_instance_id', input.instance).eq('qr_status', 'connected').maybeSingle(),
+      admin.from('personal_whatsapp_accounts').select('workspace_owner_id').eq('green_api_instance_id', input.instance).eq('qr_status', 'connected').maybeSingle(),
+    ]);
+    const workspace = primary.data?.workspace_owner_id ?? secondary.data?.workspace_owner_id;
+    if (!workspace) return Response.json({ ok: true, managed: false });
     try {
-      await requireWaActivityRunning(admin, workspace);
-      const connection = await loadPersonalConnection(admin, workspace);
+      await requireWaActivityRunning(admin, workspace, input.instance);
+      const connection = await loadPersonalConnectionByInstance(admin, workspace, input.instance);
       if (connection.instance !== input.instance) return Response.json({ ok: true, managed: false });
-      const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('enabled', true).not('event_activation_at', 'is', null);
+      const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('instance_id', input.instance).eq('enabled', true).not('event_activation_at', 'is', null);
       if (rules.error) throw new Error('טעינת הניטור נכשלה');
       const matched = rules.data.filter(r => r.event_activation_at && input.timestamp * 1000 >= Date.parse(r.event_activation_at)).filter(r => !r.group_ids.length || r.group_ids.includes(input.group ?? '')).map(r => ({ rule: r, keywords: matchKeywords(input.text, r.keywords) })).filter(r => r.keywords.length);
       if (matched.length) {
-        const saved = await admin.from('wa_group_monitor_findings').upsert({ workspace_owner_id: workspace, message_id: input.externalId, group_id: input.group, group_name: input.groupName ?? null, sender_chat_id: input.sender, content: input.text, message_at: new Date(input.timestamp * 1000).toISOString(), rule_ids: matched.map(m => m.rule.id), matched_keywords: [...new Set(matched.flatMap(m => m.keywords))] }, { onConflict: 'workspace_owner_id,message_id', ignoreDuplicates: true });
+        const saved = await admin.from('wa_group_monitor_findings').upsert({ workspace_owner_id: workspace, instance_id: input.instance, message_id: input.externalId, group_id: input.group, group_name: input.groupName ?? null, sender_chat_id: input.sender, content: input.text, message_at: new Date(input.timestamp * 1000).toISOString(), rule_ids: matched.map(m => m.rule.id), matched_keywords: [...new Set(matched.flatMap(m => m.keywords))] }, { onConflict: 'workspace_owner_id,instance_id,message_id', ignoreDuplicates: true });
         if (saved.error) throw new Error('שמירת הממצא נכשלה');
       }
       return Response.json({ ok: true });
@@ -91,8 +94,11 @@ export async function handleWaMonitorConversation(request: Request) {
   if (found.error || !found.data) return Response.json({ ok: true, managed: false });
   const conversation = found.data;
   if (input.timestamp * 1000 < Date.parse(conversation.consent_at)) return Response.json({ ok: true, ignored: true });
-  const settings = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status').eq('workspace_owner_id', conversation.workspace_owner_id).single();
-  if (settings.data?.green_api_instance_id !== input.instance || settings.data.qr_status !== 'connected') return Response.json({ ok: true, managed: false });
+  const [primary, secondary] = await Promise.all([
+    admin.from('workspace_whatsapp_settings').select('id').eq('workspace_owner_id', conversation.workspace_owner_id).eq('green_api_instance_id', input.instance).eq('qr_status', 'connected').maybeSingle(),
+    admin.from('personal_whatsapp_accounts').select('id').eq('workspace_owner_id', conversation.workspace_owner_id).eq('green_api_instance_id', input.instance).eq('qr_status', 'connected').maybeSingle(),
+  ]);
+  if (!primary.data && !secondary.data) return Response.json({ ok: true, managed: false });
   const insert = await admin.from('wa_monitor_conversation_turns').insert({ workspace_owner_id: conversation.workspace_owner_id, conversation_id: conversation.id, external_id: input.externalId, content: input.text }).select('*').single();
   if (insert.error?.code === '23505') return Response.json({ ok: true, duplicate: true });
   if (insert.error) return Response.json({ ok: false }, { status: 500 });
@@ -104,7 +110,7 @@ export async function handleWaMonitorConversation(request: Request) {
   }
   if (conversation.mode === 'manual') return Response.json({ ok: true });
   try {
-    await requireWaActivityRunning(admin, conversation.workspace_owner_id);
+    await requireWaActivityRunning(admin, conversation.workspace_owner_id, conversation.instance_id);
     const permissions = await requirePersonalReplyWindow(admin, conversation.workspace_owner_id, conversation.instance_id);
     const effectiveMode = personalWaEffectiveReplyMode(permissions, conversation.mode);
     if (effectiveMode === 'manual') return Response.json({ ok: true, review: true });

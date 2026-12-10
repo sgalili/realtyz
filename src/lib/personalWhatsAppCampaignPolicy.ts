@@ -3,7 +3,7 @@ import { campaignNameFromContent, waMediaSchema } from './whatsappCampaignOption
 
 export const PERSONAL_WA_LIMITS = { batch: 25, daily: 100, statusDaily: 3, minGapSeconds: 20, maxGapSeconds: 60, campaignGapMinutes: 5 } as const;
 export const personalWaCampaignInput = z.object({
-  workspace: z.string().uuid(), batch: z.string().uuid(), kind: z.enum(['group', 'status', 'contact']),
+  workspace: z.string().uuid(), accountId: z.string().uuid().optional(), batch: z.string().uuid(), kind: z.enum(['group', 'status', 'contact']),
   targets: z.array(z.object({ id: z.string().max(100), name: z.string().max(200) })).min(1).max(PERSONAL_WA_LIMITS.batch),
   campaignName: z.string().trim().max(100).optional(),
   message: z.string().trim().max(4000), acknowledged: z.literal(true), immediate: z.boolean().optional(), media: waMediaSchema.optional(),

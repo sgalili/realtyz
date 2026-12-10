@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { waRuleInput } from './waGroupMonitorPolicy';
-const scope = z.object({ workspace: z.string().uuid() });
+const scope = z.object({ workspace: z.string().uuid(), accountId: z.string().uuid().optional() });
 const identity = scope.extend({ id: z.string().uuid() });
 async function guard(supabase: Parameters<typeof import('./personalWhatsAppCampaign.server').authorizePersonalWa>[0], userId: string, workspace: string) {
   const { authorizePersonalWa } = await import('./personalWhatsAppCampaign.server');
@@ -12,11 +12,16 @@ export const readWaGroupMonitor = createServerFn({ method: 'POST' }).middleware(
   await guard(context.supabase, context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { readWaConnectionStatus } = await import('./waGroupMonitor.server');
-  const [connection, rules, findings, activity] = await Promise.all([
-    readWaConnectionStatus(supabaseAdmin, context.userId, data.workspace).catch(() => ({ status: 'disconnected' as const, stage: 'unpaid' as const, phone: null })),
-    context.supabase.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', data.workspace).order('created_at'),
-    context.supabase.from('wa_group_monitor_findings').select('*').eq('workspace_owner_id', data.workspace).neq('status', 'dismissed').order('message_at', { ascending: false, nullsFirst: false }).limit(200),
-    context.supabase.from('personal_whatsapp_campaign_limits').select('paused').eq('workspace_owner_id', data.workspace),
+  const connection = await readWaConnectionStatus(supabaseAdmin, context.userId, data.workspace, data.accountId).catch(() => ({ status: 'disconnected' as const, stage: 'unpaid' as const, phone: null, instanceId: null }));
+  const instance = connection.instanceId;
+  let rulesQuery = context.supabase.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', data.workspace);
+  let findingsQuery = context.supabase.from('wa_group_monitor_findings').select('*').eq('workspace_owner_id', data.workspace).neq('status', 'dismissed');
+  let activityQuery = context.supabase.from('personal_whatsapp_campaign_limits').select('paused').eq('workspace_owner_id', data.workspace);
+  if (data.accountId) { const accountInstance = instance ?? '__not_connected__'; rulesQuery = rulesQuery.eq('instance_id', accountInstance); findingsQuery = findingsQuery.eq('instance_id', accountInstance); activityQuery = activityQuery.eq('instance_id', accountInstance); }
+  const [rules, findings, activity] = await Promise.all([
+    rulesQuery.order('created_at'),
+    findingsQuery.order('message_at', { ascending: false, nullsFirst: false }).limit(200),
+    activityQuery,
   ]);
   if (rules.error || findings.error || activity.error) throw new Error('טעינת הניטור נכשלה');
   const phones = [...new Set((findings.data ?? []).map(f => f.sender_chat_id?.split('@')[0]).filter((p): p is string => !!p))];
@@ -26,9 +31,12 @@ export const readWaGroupMonitor = createServerFn({ method: 'POST' }).middleware(
 });
 export const saveWaGroupRule = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => scope.extend({ id: z.string().uuid().optional(), rule: waRuleInput }).parse(input)).handler(async ({ data, context }) => {
   await guard(context.supabase, context.userId, data.workspace);
-  const row = { ...data.rule, event_activation_at: data.rule.enabled ? new Date().toISOString() : null, keywords: [...new Set(data.rule.keywords)], updated_at: new Date().toISOString() };
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
+  const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
+  const row = { ...data.rule, instance_id: connection.instance, event_activation_at: data.rule.enabled ? new Date().toISOString() : null, keywords: [...new Set(data.rule.keywords)], updated_at: new Date().toISOString() };
   const saved = data.id
-    ? await context.supabase.from('wa_group_monitor_rules').update(row).eq('id', data.id).eq('workspace_owner_id', data.workspace).select('id').single()
+    ? await context.supabase.from('wa_group_monitor_rules').update(row).eq('id', data.id).eq('workspace_owner_id', data.workspace).eq('instance_id', connection.instance).select('id').single()
     : await context.supabase.from('wa_group_monitor_rules').insert({ ...row, workspace_owner_id: data.workspace, created_by: context.userId }).select('id').single();
   if (saved.error) throw new Error('שמירת החיפוש נכשלה');
   return { id: saved.data.id };
@@ -45,7 +53,7 @@ export const runWaGroupRules = createServerFn({ method: 'POST' }).middleware([re
   await guard(context.supabase, context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { runWaRules } = await import('./waGroupMonitor.server');
-  return runWaRules(supabaseAdmin, context.userId, data.workspace, data.ids);
+  return runWaRules(supabaseAdmin, context.userId, data.workspace, data.ids, data.accountId);
 });
 export const actOnWaGroupFinding = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => identity.extend({ action: z.enum(['mode', 'draft', 'send', 'dismiss']), mode: z.enum(['manual', 'autopilot', 'copilot']).optional(), confirmed: z.boolean().default(false), text: z.string().trim().max(2000).optional() }).parse(input)).handler(async ({ data, context }) => {
   await guard(context.supabase, context.userId, data.workspace);
@@ -56,7 +64,7 @@ export const actOnWaGroupFinding = createServerFn({ method: 'POST' }).middleware
   if (found.error || !found.data) throw new Error('הממצא אינו זמין');
   const finding = found.data;
   if (data.action === 'dismiss') { await supabaseAdmin.from('wa_group_monitor_findings').update({ status: 'dismissed', mode: 'manual' }).eq('id', data.id); return { ok: true }; }
-  await requireWaActivityRunning(supabaseAdmin, data.workspace);
+  await requireWaActivityRunning(supabaseAdmin, data.workspace, finding.instance_id);
   if (data.action === 'draft') { await draftWaReply(supabaseAdmin, finding); return { ok: true }; }
   if (data.action === 'mode') {
     if (!data.mode) throw new Error('יש לבחור מצב');

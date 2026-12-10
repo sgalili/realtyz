@@ -14,6 +14,7 @@ import {
 const scanInput = z.object({
   leadId: z.string().uuid(),
   workspaceId: z.string().uuid(),
+  accountId: z.string().uuid().optional(),
   range: z.enum(['1', '2', '3', '4', '7', 'all']),
   requestId: z.string().uuid(),
 }).strict();
@@ -34,7 +35,7 @@ export const startClientWhatsAppScan = createServerFn({ method: 'POST' })
     if (!chatId) throw new Error('ללקוח חסר מספר וואטסאפ תקין. יש לעדכן את המספר לפני הסריקה');
 
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const connection = await loadPersonalConnection(supabaseAdmin, data.workspaceId);
+    const connection = await loadPersonalConnection(supabaseAdmin, data.workspaceId, data.accountId);
     const { checkPersonalGreenReadable, personalGreenChatHistory } = await import('./personalWhatsAppProvider.server');
     await checkPersonalGreenReadable(connection);
 

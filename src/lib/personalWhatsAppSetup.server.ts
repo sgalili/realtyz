@@ -15,7 +15,7 @@ export function greenHostFor(path: string) {
   return id ? `https://${id.slice(0, 4)}.api.greenapi.com` : GREEN;
 }
 
-async function green(path: string, init?: { method?: string; body?: unknown; timeoutMs?: number }) {
+export async function green(path: string, init?: { method?: string; body?: unknown; timeoutMs?: number }) {
   const send = (host: string) => fetch(`${host}/${path}`, {
     method: init?.method ?? (init?.body ? 'POST' : 'GET'),
     headers: { 'Content-Type': 'application/json' },
@@ -57,7 +57,7 @@ export function greenErrorText(error: unknown, action: string) {
 }
 
 /** Frees a stuck pairing session on the same instance (logout, then reboot); never creates a new instance. */
-async function releasePairingSession(instance: string, token: string): Promise<'released' | 'missing'> {
+export async function releasePairingSession(instance: string, token: string): Promise<'released' | 'missing'> {
   let missing = false;
   await green(`waInstance${instance}/logout/${token}`).catch(error => { if (instanceMissing(error)) missing = true; });
   if (missing) return 'missing';
@@ -66,7 +66,7 @@ async function releasePairingSession(instance: string, token: string): Promise<'
 }
 
 /** State checks wait up to 18 seconds and retry once after a short pause on slowness, 502 or temporary overload. */
-async function greenStateWithRetry(path: string) {
+export async function greenStateWithRetry(path: string) {
   try { return await green(path, { timeoutMs: 18000 }); }
   catch (error) {
     if (!isPersonalWaTemporaryStateError(error)) throw error;
@@ -107,21 +107,21 @@ async function reprovisionPersonalWa(admin: Client, userId: string, workspace: s
   return { connected: false, kind: 'provisioning', value: '' };
 }
 
-async function webhookToken(instance: string) {
+export async function webhookToken(instance: string) {
   const secret = process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? '';
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`greenapi-webhook:${instance}`));
   return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 48);
 }
 
-function webhookFlags() {
+export function webhookFlags() {
   return {
     webhookUrl: `${process.env['SUPABASE_URL']}/functions/v1/greenapi-webhook`,
     incomingWebhook: 'yes', outgoingWebhook: 'yes', outgoingMessageWebhook: 'yes', outgoingAPIMessageWebhook: 'yes', stateWebhook: 'yes',
   };
 }
 
-function webhookSettings(instance: string, token: string) {
+export function webhookSettings(instance: string, token: string) {
   return { ...webhookFlags(), webhookUrlToken: token, instance };
 }
 
@@ -150,7 +150,7 @@ async function readPersonalWaProgress(admin: Client, userId: string, workspace: 
 
 /** Paid = an active personal WhatsApp subscription for this user in this workspace. */
 export async function personalWaPaid(admin: Client, userId: string, workspace: string) {
-  const { data, error } = await admin.from('grow_subscription_entitlements').select('order_id').eq('user_id', userId).eq('workspace_owner_id', workspace).eq('plan_code', 'personal_whatsapp_monthly').gt('expires_at', new Date().toISOString()).limit(1);
+  const { data, error } = await admin.from('grow_subscription_entitlements').select('order_id').eq('user_id', userId).eq('workspace_owner_id', workspace).eq('plan_code', 'personal_whatsapp_monthly').is('personal_account_id', null).gt('expires_at', new Date().toISOString()).limit(1);
   if (error) throw new Error('בדיקת המנוי נכשלה');
   return (data?.length ?? 0) > 0;
 }
@@ -247,14 +247,17 @@ export async function findPhoneInstanceConflict(admin: Client, workspace: string
   return null;
 }
 
-async function instanceAssigned(admin: Client, instance: string) {
-  const { count, error } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', instance);
-  if (error) throw new Error('בדיקת כפילות המספר נכשלה');
-  return !!count;
+export async function instanceAssigned(admin: Client, instance: string) {
+  const [primary, secondary] = await Promise.all([
+    admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', instance),
+    admin.from('personal_whatsapp_accounts').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', instance),
+  ]);
+  if (primary.error || secondary.error) throw new Error('בדיקת כפילות המספר נכשלה');
+  return Boolean(primary.count || secondary.count);
 }
 
 /** A live, unassigned provider instance already named for this number, so linking reuses it instead of creating another. */
-async function findReusablePhoneInstance(admin: Client, partner: string, phoneIntl: string): Promise<{ instance: string; token: string } | null> {
+export async function findReusablePhoneInstance(admin: Client, partner: string, phoneIntl: string): Promise<{ instance: string; token: string } | null> {
   let list: unknown;
   try {
     const response = await fetch(`${GREEN}/partner/getInstances/${encodeURIComponent(partner)}`, { signal: AbortSignal.timeout(20000), redirect: 'manual' });

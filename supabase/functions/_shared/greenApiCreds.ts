@@ -131,6 +131,15 @@ export async function ownerForInstance(admin: any, instanceId: string): Promise<
   } catch { /* silent */ }
   try {
     const { data } = await admin
+      .from("personal_whatsapp_accounts")
+      .select("workspace_owner_id")
+      .eq("green_api_instance_id", id)
+      .eq("qr_status", "connected")
+      .maybeSingle();
+    if ((data as any)?.workspace_owner_id) return String((data as any).workspace_owner_id);
+  } catch { /* silent */ }
+  try {
+    const { data } = await admin
       .from("api_configs")
       .select("api_key")
       .eq("service_name", "Green API")

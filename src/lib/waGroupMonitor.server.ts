@@ -2,24 +2,27 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { z } from 'zod';
 import { assertWaActivityRunning, matchKeywords, parseGroupMessages } from './waGroupMonitorPolicy';
-import { loadPersonalConnection } from './personalWhatsAppCampaign.server';
+import { loadPersonalConnection, loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
 import { personalGreenGroups, PersonalGreenError, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
 type Client = SupabaseClient<Database>;
 type Finding = Database['public']['Tables']['wa_group_monitor_findings']['Row'];
 
-export async function requireWaActivityRunning(admin: Client, workspace: string) {
+export async function requireWaActivityRunning(admin: Client, workspace: string, instance?: string) {
   const { requireMonitoringRunning } = await import('./monitoringActivity.server');
   await requireMonitoringRunning(admin, workspace);
-  const result = await admin.from('personal_whatsapp_campaign_limits').select('paused').eq('workspace_owner_id', workspace);
+  let query = admin.from('personal_whatsapp_campaign_limits').select('paused').eq('workspace_owner_id', workspace);
+  if (instance) query = query.eq('instance_id', instance);
+  const result = await query;
   if (result.error) throw new Error('לא ניתן לבדוק את מצב הפעילות כרגע');
   assertWaActivityRunning((result.data ?? []).some(row => row.paused));
 }
 
-export async function readWaConnectionStatus(admin: Client, userId: string, workspace: string) {
-  const { readPersonalWaSetup } = await import('./personalWhatsAppSetup.server');
-  const setup = await readPersonalWaSetup(admin, userId, workspace);
+export async function readWaConnectionStatus(admin: Client, userId: string, workspace: string, accountId?: string) {
+  const setup = accountId && (await admin.from('personal_whatsapp_accounts').select('id').eq('id', accountId).eq('workspace_owner_id', workspace).maybeSingle()).data
+    ? await (await import('./personalWhatsAppAdditional.server')).readAdditionalPersonalWaSetup(admin, userId, accountId)
+    : await (await import('./personalWhatsAppSetup.server')).readPersonalWaSetup(admin, userId, workspace);
   const status: 'connected' | 'pending' | 'disconnected' = setup.stage === 'connected' ? 'connected' : setup.connectionPending ? 'pending' : 'disconnected';
-  return { status, stage: setup.stage, phone: setup.phone };
+  return { status, stage: setup.stage, phone: setup.phone, instanceId: setup.instanceId };
 }
 
 /** Pulls recent incoming messages (last 24h) from the user's own personal line; read-only. */
@@ -29,16 +32,14 @@ async function recentGroupMessages(connection: PersonalGreenConnection) {
   return parseGroupMessages(await response.json());
 }
 
-export async function runWaRules(admin: Client, userId: string, workspace: string, ruleIds: string[]) {
-  await requireWaActivityRunning(admin, workspace);
-  const status = await readWaConnectionStatus(admin, userId, workspace);
-  if (status.status !== 'connected') throw new Error('הוואטסאפ האישי אינו מחובר. יש להשלים את החיבור תחת חיבורים');
-  const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).in('id', ruleIds).eq('enabled', true);
+export async function runWaRules(admin: Client, userId: string, workspace: string, ruleIds: string[], accountId?: string) {
+  const connection = await loadPersonalConnection(admin, workspace, accountId);
+  await requireWaActivityRunning(admin, workspace, connection.instance);
+  const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).in('id', ruleIds).eq('enabled', true);
   if (rules.error) throw new Error('טעינת החיפושים נכשלה');
   if (!rules.data.length) throw new Error('אין חיפושים פעילים להרצה');
-  const connection = await loadPersonalConnection(admin, workspace);
   const [messages, groups] = await Promise.all([recentGroupMessages(connection), personalGreenGroups(connection).catch(() => [])]);
-  await requireWaActivityRunning(admin, workspace);
+  await requireWaActivityRunning(admin, workspace, connection.instance);
   const groupName = new Map(groups.map(g => [g.id, g.name]));
   const hits = new Map<string, { message: (typeof messages)[number]; rules: Set<string>; keywords: Set<string> }>();
   const perRule = new Map<string, number>();
@@ -51,7 +52,7 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
     perRule.set(rule.id, (perRule.get(rule.id) ?? 0) + 1);
   }
   const ids = [...hits.keys()];
-  const existing = ids.length ? await admin.from('wa_group_monitor_findings').select('id,message_id,rule_ids,matched_keywords').eq('workspace_owner_id', workspace).in('message_id', ids) : { data: [], error: null };
+  const existing = ids.length ? await admin.from('wa_group_monitor_findings').select('id,message_id,rule_ids,matched_keywords').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).in('message_id', ids) : { data: [], error: null };
   if (existing.error) throw new Error('שמירת הממצאים נכשלה');
   const known = new Map((existing.data ?? []).map(row => [row.message_id, row]));
   let created = 0;
@@ -63,7 +64,7 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
       continue;
     }
     const m = hit.message;
-    const saved = await admin.from('wa_group_monitor_findings').upsert({ workspace_owner_id: workspace, message_id: id, group_id: m.groupId, group_name: m.groupName ?? groupName.get(m.groupId) ?? null, sender_chat_id: m.senderChatId, sender_name: m.senderName, content: m.content, message_at: m.messageAt, rule_ids: [...hit.rules], matched_keywords: [...hit.keywords] }, { onConflict: 'workspace_owner_id,message_id', ignoreDuplicates: true });
+    const saved = await admin.from('wa_group_monitor_findings').upsert({ workspace_owner_id: workspace, instance_id: connection.instance, message_id: id, group_id: m.groupId, group_name: m.groupName ?? groupName.get(m.groupId) ?? null, sender_chat_id: m.senderChatId, sender_name: m.senderName, content: m.content, message_at: m.messageAt, rule_ids: [...hit.rules], matched_keywords: [...hit.keywords] }, { onConflict: 'workspace_owner_id,instance_id,message_id', ignoreDuplicates: true });
     if (saved.error) throw new Error('שמירת הממצאים נכשלה');
     created++;
   }
@@ -89,14 +90,14 @@ export async function draftWaReply(admin: Client, finding: Finding) {
 
 /** Sends one private message to the group member from the user's own line; claims first so it never sends twice. */
 export async function sendWaReply(admin: Client, finding: Finding, text: string, actor: string) {
-  await requireWaActivityRunning(admin, finding.workspace_owner_id);
+  await requireWaActivityRunning(admin, finding.workspace_owner_id, finding.instance_id);
   if (!finding.sender_chat_id) throw new Error('לא זוהה מספר השולח, אפשר לפנות רק ידנית מהקבוצה');
   const claim = await admin.from('wa_group_monitor_findings').update({ status: 'sending', last_error: null, updated_at: new Date().toISOString() }).eq('id', finding.id).eq('status', 'new').select('id').maybeSingle();
   if (claim.error || !claim.data) throw new Error('ההודעה כבר נשלחה או בתהליך שליחה');
   let sendAttempted = false;
   try {
-    const connection = await loadPersonalConnection(admin, finding.workspace_owner_id);
-    await requireWaActivityRunning(admin, finding.workspace_owner_id);
+    const connection = await loadPersonalConnectionByInstance(admin, finding.workspace_owner_id, finding.instance_id);
+    await requireWaActivityRunning(admin, finding.workspace_owner_id, finding.instance_id);
     sendAttempted = true;
     const providerId = await sendPersonalGreenCampaign(connection, 'contact', finding.sender_chat_id, text);
     await admin.from('wa_group_monitor_findings').update({ status: 'replied', sent_at: new Date().toISOString(), sent_by: actor, sent_message_id: providerId, draft_message: text }).eq('id', finding.id);

@@ -5,8 +5,11 @@ type Client = SupabaseClient<Database>;
 
 export async function requirePersonalReplyAccount(client: Client, user: string, workspace: string, instance: string) {
   if (user !== workspace) throw new Error('רק בעל חשבון הוואטסאפ יכול לעדכן את הרשאות המענה');
-  const result = await client.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status').eq('workspace_owner_id', workspace).single();
-  if (result.error || result.data.green_api_instance_id !== instance || result.data.qr_status !== 'connected') throw new Error('חשבון הוואטסאפ השתנה או אינו מחובר');
+  const result = await client.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status').eq('workspace_owner_id', workspace).maybeSingle();
+  if (!result.error && result.data?.green_api_instance_id === instance && result.data.qr_status === 'connected') return;
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const secondary = await supabaseAdmin.from('personal_whatsapp_accounts').select('id').eq('workspace_owner_id', workspace).eq('green_api_instance_id', instance).eq('qr_status', 'connected').maybeSingle();
+  if (secondary.error || !secondary.data) throw new Error('חשבון הוואטסאפ השתנה או אינו מחובר');
 }
 
 export async function readPersonalReplyPermissions(client: Client, workspace: string, instance: string) {

@@ -31,7 +31,7 @@ describe('saved-number connection readback', () => {
     };
     const admin = { from: (table: string) => {
       const result = Promise.resolve(tables[table] ?? { data: null, error: null });
-      const chain = { select: () => chain, eq: () => chain, neq: () => chain, gt: () => chain, order: () => chain, limit: () => chain, maybeSingle: () => result, then: result.then.bind(result) };
+      const chain = { select: () => chain, eq: () => chain, neq: () => chain, gt: () => chain, is: () => chain, order: () => chain, limit: () => chain, maybeSingle: () => result, then: result.then.bind(result) };
       return chain;
     } } as unknown as Parameters<typeof readPersonalWaSetup>[0];
     return readPersonalWaSetup(admin, 'owner', 'owner');

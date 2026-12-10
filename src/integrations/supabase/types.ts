@@ -6581,9 +6581,12 @@ export type Database = {
           id: string
           mandate_at: string | null
           paid_at: string | null
+          parent_order_id: string | null
           payment_method: string | null
           payment_url: string | null
+          personal_account_id: string | null
           plan_code: string | null
+          provider_subscription_id: string | null
           purpose: string
           status: string
           terms_accepted_at: string | null
@@ -6609,9 +6612,12 @@ export type Database = {
           id?: string
           mandate_at?: string | null
           paid_at?: string | null
+          parent_order_id?: string | null
           payment_method?: string | null
           payment_url?: string | null
+          personal_account_id?: string | null
           plan_code?: string | null
+          provider_subscription_id?: string | null
           purpose?: string
           status?: string
           terms_accepted_at?: string | null
@@ -6636,9 +6642,12 @@ export type Database = {
           id?: string
           mandate_at?: string | null
           paid_at?: string | null
+          parent_order_id?: string | null
           payment_method?: string | null
           payment_url?: string | null
+          personal_account_id?: string | null
           plan_code?: string | null
+          provider_subscription_id?: string | null
           purpose?: string
           status?: string
           terms_accepted_at?: string | null
@@ -6651,7 +6660,22 @@ export type Database = {
           wallet_credit_rate?: number | null
           workspace_owner_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "grow_payment_orders_parent_order_id_fkey"
+            columns: ["parent_order_id"]
+            isOneToOne: false
+            referencedRelation: "grow_payment_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grow_payment_orders_personal_account_id_fkey"
+            columns: ["personal_account_id"]
+            isOneToOne: false
+            referencedRelation: "personal_whatsapp_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       grow_payment_settings: {
         Row: {
@@ -6753,9 +6777,12 @@ export type Database = {
       }
       grow_subscription_entitlements: {
         Row: {
+          auto_renew: boolean
           benefits: string
+          cancelled_at: string | null
           expires_at: string
           order_id: string
+          personal_account_id: string | null
           plan_code: string | null
           starts_at: string
           title: string
@@ -6764,9 +6791,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auto_renew?: boolean
           benefits: string
+          cancelled_at?: string | null
           expires_at: string
           order_id: string
+          personal_account_id?: string | null
           plan_code?: string | null
           starts_at: string
           title: string
@@ -6774,9 +6804,12 @@ export type Database = {
           workspace_owner_id?: string | null
         }
         Update: {
+          auto_renew?: boolean
           benefits?: string
+          cancelled_at?: string | null
           expires_at?: string
           order_id?: string
+          personal_account_id?: string | null
           plan_code?: string | null
           starts_at?: string
           title?: string
@@ -6789,6 +6822,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: true
             referencedRelation: "grow_payment_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grow_subscription_entitlements_personal_account_id_fkey"
+            columns: ["personal_account_id"]
+            isOneToOne: false
+            referencedRelation: "personal_whatsapp_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -10066,6 +10106,76 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_whatsapp_accounts: {
+        Row: {
+          billing_cancelled_at: string | null
+          created_at: string
+          green_api_instance_id: string | null
+          green_api_token: string | null
+          id: string
+          last_checked_at: string | null
+          link_progress: Json | null
+          personal_provision_claim: string | null
+          personal_provision_until: string | null
+          provider_subscription_id: string | null
+          qr_phone: string | null
+          qr_status: string
+          updated_at: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_cancelled_at?: string | null
+          created_at?: string
+          green_api_instance_id?: string | null
+          green_api_token?: string | null
+          id?: string
+          last_checked_at?: string | null
+          link_progress?: Json | null
+          personal_provision_claim?: string | null
+          personal_provision_until?: string | null
+          provider_subscription_id?: string | null
+          qr_phone?: string | null
+          qr_status?: string
+          updated_at?: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        Update: {
+          billing_cancelled_at?: string | null
+          created_at?: string
+          green_api_instance_id?: string | null
+          green_api_token?: string | null
+          id?: string
+          last_checked_at?: string | null
+          link_progress?: Json | null
+          personal_provision_claim?: string | null
+          personal_provision_until?: string | null
+          provider_subscription_id?: string | null
+          qr_phone?: string | null
+          qr_status?: string
+          updated_at?: string
+          user_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "personal_whatsapp_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personal_whatsapp_accounts_workspace_owner_id_fkey"
+            columns: ["workspace_owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       personal_whatsapp_campaign_drafts: {
         Row: {
           body: string
@@ -10263,6 +10373,7 @@ export type Database = {
           created_at: string
           id: string
           order_id: string | null
+          personal_account_id: string | null
           phone: string
           status: string
           updated_at: string
@@ -10276,6 +10387,7 @@ export type Database = {
           created_at?: string
           id?: string
           order_id?: string | null
+          personal_account_id?: string | null
           phone: string
           status?: string
           updated_at?: string
@@ -10288,6 +10400,7 @@ export type Database = {
           created_at?: string
           id?: string
           order_id?: string | null
+          personal_account_id?: string | null
           phone?: string
           status?: string
           updated_at?: string
@@ -10300,6 +10413,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: true
             referencedRelation: "grow_payment_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personal_whatsapp_requests_personal_account_id_fkey"
+            columns: ["personal_account_id"]
+            isOneToOne: false
+            referencedRelation: "personal_whatsapp_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -13076,6 +13196,7 @@ export type Database = {
           group_id: string
           group_name: string | null
           id: string
+          instance_id: string
           last_error: string | null
           matched_keywords: string[]
           message_at: string | null
@@ -13102,6 +13223,7 @@ export type Database = {
           group_id: string
           group_name?: string | null
           id?: string
+          instance_id?: string
           last_error?: string | null
           matched_keywords?: string[]
           message_at?: string | null
@@ -13127,6 +13249,7 @@ export type Database = {
           group_id?: string
           group_name?: string | null
           id?: string
+          instance_id?: string
           last_error?: string | null
           matched_keywords?: string[]
           message_at?: string | null
@@ -13152,6 +13275,7 @@ export type Database = {
           event_activation_at: string | null
           group_ids: string[]
           id: string
+          instance_id: string
           keywords: string[]
           last_found_count: number
           last_run_at: string | null
@@ -13168,6 +13292,7 @@ export type Database = {
           event_activation_at?: string | null
           group_ids?: string[]
           id?: string
+          instance_id?: string
           keywords?: string[]
           last_found_count?: number
           last_run_at?: string | null
@@ -13183,6 +13308,7 @@ export type Database = {
           event_activation_at?: string | null
           group_ids?: string[]
           id?: string
+          instance_id?: string
           keywords?: string[]
           last_found_count?: number
           last_run_at?: string | null
@@ -14018,6 +14144,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      cancel_personal_wa_additional_billing: {
+        Args: { _account: string; _owner: string }
+        Returns: boolean
+      }
       cancel_rita_broker_demo: { Args: { _broker: string }; Returns: boolean }
       charge_action: {
         Args: {
@@ -14397,6 +14527,10 @@ export type Database = {
         Returns: number
       }
       claim_payment_sms: { Args: { _order_id: string }; Returns: boolean }
+      claim_personal_wa_additional_provision: {
+        Args: { _account: string; _owner: string }
+        Returns: string
+      }
       claim_personal_wa_job: { Args: { _instance: string }; Returns: Json }
       claim_personal_wa_provision: { Args: { _owner: string }; Returns: string }
       claim_personal_wa_trial_cleanup: {
@@ -14615,6 +14749,15 @@ export type Database = {
         Returns: Json
       }
       complete_grow_payment: {
+        Args: {
+          _amount_ils: number
+          _environment: string
+          _order_id: string
+          _transaction_id: string
+        }
+        Returns: Json
+      }
+      complete_grow_renewal: {
         Args: {
           _amount_ils: number
           _environment: string
@@ -15027,6 +15170,10 @@ export type Database = {
           _whatsapp: string
         }
         Returns: undefined
+      }
+      finalize_personal_wa_additional_disconnect: {
+        Args: { _account: string; _instance: string; _owner: string }
+        Returns: boolean
       }
       finalize_queued_broker_setup: {
         Args: {
@@ -16075,6 +16222,10 @@ export type Database = {
       prepare_invited_broker_reply:
         | { Args: { _phone: string }; Returns: Json }
         | { Args: { _message: string; _phone: string }; Returns: Json }
+      prepare_personal_wa_additional_account: {
+        Args: { _owner: string }
+        Returns: string
+      }
       profile_management_access: { Args: { _user: string }; Returns: boolean }
       promote_broker_wa_scanner_job: {
         Args: { _actor: string; _job: string }
@@ -16223,6 +16374,10 @@ export type Database = {
       }
       release_fb_group_post_slot: {
         Args: { _group: string; _owner: string }
+        Returns: undefined
+      }
+      release_personal_wa_additional_provision: {
+        Args: { _account: string; _claim: string; _owner: string }
         Returns: undefined
       }
       release_personal_wa_provision: {
@@ -16398,6 +16553,16 @@ export type Database = {
       save_pending_broker_gender: {
         Args: { _broker: string; _gender: string }
         Returns: undefined
+      }
+      save_personal_wa_additional_provision: {
+        Args: {
+          _account: string
+          _claim: string
+          _instance: string
+          _owner: string
+          _token: string
+        }
+        Returns: boolean
       }
       save_personal_wa_provision: {
         Args: {

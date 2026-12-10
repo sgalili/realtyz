@@ -1,6 +1,6 @@
 import { useServerFn } from '@tanstack/react-start';
 import { inspectRitaVoiceInfrastructure } from '@/lib/ritaVoice.functions';
-import { PersonalWhatsAppSubscriptionCard } from './PersonalWhatsAppSubscriptionCard';
+import { PersonalWhatsAppAccountsManager } from './PersonalWhatsAppAccountsManager';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { InventoryToolSoftLock } from '@/components/InventoryCollection';
 import { useLocation } from '@/lib/router-compat';
@@ -532,7 +532,7 @@ export function ConnectionsTab() {
                   </span>
                 )}
               </h4>
-              <PersonalWhatsAppSubscriptionCard />
+              <PersonalWhatsAppAccountsManager />
             </section>
           )}
         </div>

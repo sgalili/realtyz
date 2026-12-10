@@ -3186,6 +3186,27 @@
       "when": 1796868524008,
       "tag": "0454_personal_wa_trial_days_and_send_now",
       "breakpoints": true
+    },
+    {
+      "idx": 455,
+      "version": "7",
+      "when": 1796875157005,
+      "tag": "0455_multiple_personal_whatsapp_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 456,
+      "version": "7",
+      "when": 1796875546816,
+      "tag": "0456_personal_account_monitoring_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 457,
+      "version": "7",
+      "when": 1796875586910,
+      "tag": "0457_secondary_reply_permissions_policy",
+      "breakpoints": true
     }
   ]
 }

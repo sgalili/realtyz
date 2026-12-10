@@ -1,3 +1,11 @@
+## Multiple personal WhatsApp accounts December 10
+- [ ] Add paid additional-account connection with verified pairing, no trial, 59 ILS monthly billing and clear 59/30 daily equivalent.
+- [ ] Add single and multi-account selection, preserving per-account pacing and policies across campaigns.
+- [ ] Make connected accounts available to monitoring, personal chats, stories and automatic or semi-automatic replies.
+- [ ] Allow secondary-account disconnection and subscription cancellation any day with a red confirmation.
+- [ ] Add focused authorization, billing and multi-account tests; verify the signed-in flows without sending messages or charging a real card.
+- [x] Multi-account campaigns use each account's own associated contacts or groups, never duplicating a target to another account.
+
 ## Campaign final approval, Rita content and repeat controls December 10
 - [x] Keep summary, estimated credits and immediate or queued delivery choices only at final approval, with a concise confirmation for each mode change.
 - [x] Remove superseded consent and draft-save UI, align recordings, and make the Rita invitation a compact inline action.

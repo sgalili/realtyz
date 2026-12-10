@@ -9,7 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { readPersonalWaReplyPermissions, savePersonalWaReplyIdentity } from '@/lib/personalWaReplyPermissions.functions';
 
 /** The same reply identity used by personal WhatsApp automation, without changing its mode or consent. */
-export function PersonalWaReplyIdentityField({ workspaceId }: { workspaceId: string }) {
+export function PersonalWaReplyIdentityField({ workspaceId, instance: selectedInstance }: { workspaceId: string; instance?: string }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const read = useServerFn(readPersonalWaReplyPermissions);
@@ -17,14 +17,14 @@ export function PersonalWaReplyIdentityField({ workspaceId }: { workspaceId: str
   const ownWorkspace = !!user?.id && user.id === workspaceId;
   const connection = useQuery({
     queryKey: ['personal-wa-reply-connection', workspaceId],
-    enabled: ownWorkspace,
+    enabled: ownWorkspace && !selectedInstance,
     queryFn: async () => {
       const { data, error } = await supabase.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status').eq('workspace_owner_id', workspaceId).maybeSingle();
       if (error) throw error;
       return data;
     },
   });
-  const instance = connection.data?.qr_status === 'connected' ? connection.data.green_api_instance_id : null;
+  const instance = selectedInstance ?? (connection.data?.qr_status === 'connected' ? connection.data.green_api_instance_id : null);
   const permissionsKey = ['personal-wa-reply-permissions', workspaceId, instance];
   const permissions = useQuery({
     queryKey: permissionsKey,

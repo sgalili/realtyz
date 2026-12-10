@@ -20,6 +20,8 @@ import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppS
 import { useAuth } from '@/hooks/useAuth';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
 import { MONITORING_TREATMENTS, readMonitoringTreatment, saveMonitoringTreatment } from '@/lib/monitoringPresentation';
+import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
+import { PersonalWaAccountSelector } from '@/components/campaigns/PersonalWaAccountSelector';
 
 type Data = Awaited<ReturnType<typeof readWaGroupMonitor>>;
 type Rule = Data['rules'][number];
@@ -34,14 +36,21 @@ export function WaGroupKeywordMonitor({ paused = false }: { paused?: boolean; on
   const change = useServerFn(changeWaGroupRule);
   const run = useServerFn(runWaGroupRules);
   const readGroups = useServerFn(getPersonalWaGroups);
-  const setup = usePersonalWhatsAppSetup();
+  const readAccounts = useServerFn(getPersonalWaAccounts);
+  const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', user?.id], enabled: !!user, queryFn: () => readAccounts() });
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const accounts = accountsQuery.data ?? [];
+  const primary = accounts.find(account => !account.secondary);
+  const resolvedAccountId = accountId ?? primary?.id ?? null;
+  const selectedAccount = accounts.find(account => account.id === resolvedAccountId);
+  const setup = usePersonalWhatsAppSetup(selectedAccount?.secondary ? selectedAccount.id : undefined);
   const instance = setup.data?.instanceId;
   const [editor, setEditor] = useState<Rule | null>(null);
   const [formVersion, setFormVersion] = useState(0);
   const [remove, setRemove] = useState<Rule | null>(null);
   const [busy, setBusy] = useState(false);
-  const q = useQuery({ queryKey: ['wa-group-monitor', workspace], enabled: !!workspace, refetchInterval: 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return read({ data: { workspace } }); } });
-  const groups = usePersonalWaGroups({ workspace: workspace ?? '', user: user?.id, instance, enabled: !!workspace && setup.data?.stage === 'connected', backgroundSync: true, read: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return readGroups({ data: { workspace } }); } });
+  const q = useQuery({ queryKey: ['wa-group-monitor', workspace, resolvedAccountId], enabled: !!workspace && !!resolvedAccountId, refetchInterval: 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return read({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
+  const groups = usePersonalWaGroups({ workspace: workspace ?? '', user: user?.id, instance, enabled: !!workspace && setup.data?.stage === 'connected', backgroundSync: true, read: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
   const seen = useRef<Set<string> | null>(null);
   useEffect(() => { if (!q.data) return; const ids = q.data.findings.filter(f => f.status === 'new').map(f => f.id); if (seen.current && ids.some(id => !seen.current?.has(id))) toast.info('התקבלו הודעות חדשות התואמות לניטור'); seen.current = new Set(ids); }, [q.data]);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['wa-group-monitor', workspace] }); };
@@ -50,14 +59,15 @@ export function WaGroupKeywordMonitor({ paused = false }: { paused?: boolean; on
   const treatmentKey = (id: string) => `toraff:monitor-treatment:wa:${user?.id}:${workspace}:${id}`;
   async function submit(value: MonitoringFormValue) {
     if (!workspace) return;
-    const result = await save({ data: { workspace, ...(editor ? { id: editor.id } : {}), rule: { name: value.keywords.join(' · ').slice(0, 120), keywords: value.keywords, enabled: true, group_ids: value.groupIds } } });
+    const result = await save({ data: { workspace, ...(editor ? { id: editor.id } : {}), accountId: resolvedAccountId ?? undefined, rule: { name: value.keywords.join(' · ').slice(0, 120), keywords: value.keywords, enabled: true, group_ids: value.groupIds } } });
     saveMonitoringTreatment(treatmentKey(result.id), value.treatment);
     toast.success('הניטור נשמר והופעל'); reset(); refresh();
   }
-  const launch = async (id: string) => { if (paused || q.data?.paused) return; setBusy(true); try { await run({ data: { workspace, ids: [id] } }); refresh(); toast.success('הסריקה הושלמה'); } catch (e) { toast.error(e instanceof Error ? e.message : 'הסריקה נכשלה'); } finally { setBusy(false); } };
+  const launch = async (id: string) => { if (paused || q.data?.paused) return; setBusy(true); try { await run({ data: { workspace, ids: [id], accountId: resolvedAccountId ?? undefined } }); refresh(); toast.success('הסריקה הושלמה'); } catch (e) { toast.error(e instanceof Error ? e.message : 'הסריקה נכשלה'); } finally { setBusy(false); } };
   const rules = (q.data?.rules ?? []).filter(rule => !!rule.event_activation_at || rule.enabled === false);
   const findings = q.data?.findings ?? [];
   return <section dir="rtl" className="space-y-10">
+    <PersonalWaAccountSelector accounts={accounts} selectedIds={resolvedAccountId ? [resolvedAccountId] : []} activeId={resolvedAccountId} onActive={setAccountId} onChange={ids => { if (ids[0]) setAccountId(ids[0]); }} adding={false} />
     <MonitoringRuleForm key={`${editor?.id ?? 'new'}:${formVersion}`} {...(editor ? { initial: { keywords: editor.keywords, groupIds: editor.group_ids, treatment: readMonitoringTreatment(treatmentKey(editor.id)) } } : {})} groups={groups.data ?? []} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
     {q.isError && <p role="alert" className="text-base text-destructive">טעינת הניטורים נכשלה. <Button variant="link" onClick={refresh}>נסו שוב</Button></p>}
     {rules.length > 0 && <section className="space-y-4"><h2 className="text-xl font-semibold">הניטורים שלי</h2><div className="grid gap-4 sm:grid-cols-2">{rules.map(rule => <article key={rule.id} className="space-y-4 rounded-lg border border-border bg-card p-5"><div className="flex items-start justify-between gap-3"><h3 className="min-w-0 break-words text-lg font-semibold">{rule.keywords.join(' · ')}</h3><Switch checked={rule.enabled && !!rule.event_activation_at} aria-label={`הפעלת ${rule.name}`} onCheckedChange={enabled => void change({ data: { workspace, id: rule.id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} /></div><p className="text-base text-muted-foreground">{MONITORING_TREATMENTS[readMonitoringTreatment(treatmentKey(rule.id))]}</p><div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={busy || paused || q.data?.paused || !rule.enabled || q.data?.connection.status !== 'connected'} onClick={() => void launch(rule.id)}><Play />סריקה עכשיו</Button><div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`עריכת ${rule.name}`} onClick={() => setEditor(rule)}><Pencil /></Button><Button variant="ghost" size="icon" aria-label={`מחיקת ${rule.name}`} onClick={() => setRemove(rule)}><Trash2 /></Button></div></div></article>)}</div></section>}

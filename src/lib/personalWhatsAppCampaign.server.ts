@@ -16,19 +16,35 @@ export async function authorizePersonalWa(client: Client, userId: string, worksp
 export function authorizeOwnPersonalWa(userId: string, workspace: string) {
   if (workspace !== userId) throw new Error('החיבור האישי שייך לחשבון שלך בלבד');
 }
-export async function loadPersonalConnection(admin: Client, owner: string): Promise<PersonalGreenConnection> {
+export async function loadPersonalConnection(admin: Client, owner: string, accountId?: string): Promise<PersonalGreenConnection> {
+  const { data, error } = await admin.from('workspace_whatsapp_settings').select('id,green_api_instance_id,green_api_token,qr_phone,qr_status,connection_type').eq('workspace_owner_id', owner).maybeSingle();
+  if (error) throw new Error('יש לחבר את הוואטסאפ האישי שלך תחת חיבורים');
+  if (accountId && data?.id !== accountId) {
+    const { loadAdditionalPersonalConnection } = await import('./personalWhatsAppAccounts.server');
+    return loadAdditionalPersonalConnection(admin, owner, accountId);
+  }
   if (!(await personalWaAccess(admin,owner))) throw new Error('הניסיון הסתיים. יש להפעיל מנוי של 59 ש״ח לחודש');
-  const { data, error } = await admin.from('workspace_whatsapp_settings').select('green_api_instance_id,green_api_token,qr_phone,qr_status,connection_type').eq('workspace_owner_id', owner).maybeSingle();
-  if (error || data?.connection_type !== 'qr_session' || data.qr_status !== 'connected' || !data.green_api_instance_id || !data.green_api_token || !data.qr_phone) throw new Error('יש לחבר את הוואטסאפ האישי שלך תחת חיבורים');
+  if (data?.connection_type !== 'qr_session' || data.qr_status !== 'connected' || !data.green_api_instance_id || !data.green_api_token || !data.qr_phone) throw new Error('יש לחבר את הוואטסאפ האישי שלך תחת חיבורים');
   if (data.green_api_instance_id === process.env['GREEN_SCANNER_INSTANCE_ID']) throw new Error('מספר הסריקה אינו זמין לקמפיינים אישיים');
-  const { count, error: duplicateError } = await admin.from('workspace_whatsapp_settings').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id).neq('workspace_owner_id', owner);
+  const { count, error: duplicateError } = await admin.from('personal_whatsapp_accounts').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id);
   if (duplicateError || count) throw new Error('החיבור האישי אינו ייחודי לחשבון שלך');
   if (!(await personalWaAccess(admin,owner,data.green_api_instance_id))) throw new Error('החיבור אינו כלול בניסיון או במנוי שלך');
   return { instance: data.green_api_instance_id, token: data.green_api_token, phone: data.qr_phone };
 }
-export async function readPersonalQueue(client: Client, workspace: string) {
-  const { data: limits, error: limitsError } = await client.from('personal_whatsapp_campaign_limits').select('instance_id,next_send_at,paused,pause_reason,attempts,status_attempts,day').eq('workspace_owner_id', workspace).order('updated_at', { ascending: false }).limit(10);
-  const { data: jobs, error } = await client.from('campaign_activity_queue').select('id,wa_instance_id,target_label,status,scheduled_for,last_error,payload').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null).order('created_at', { ascending: false }).limit(100);
+
+export async function loadPersonalConnectionByInstance(admin: Client, owner: string, instance: string): Promise<PersonalGreenConnection> {
+  const { data: primary } = await admin.from('workspace_whatsapp_settings').select('id').eq('workspace_owner_id', owner).eq('green_api_instance_id', instance).maybeSingle();
+  if (primary?.id) return loadPersonalConnection(admin, owner, primary.id);
+  const { data: secondary, error } = await admin.from('personal_whatsapp_accounts').select('id').eq('workspace_owner_id', owner).eq('green_api_instance_id', instance).maybeSingle();
+  if (error || !secondary) throw new Error('connection_changed');
+  return loadPersonalConnection(admin, owner, secondary.id);
+}
+export async function readPersonalQueue(client: Client, workspace: string, instance?: string) {
+  let limitsQuery = client.from('personal_whatsapp_campaign_limits').select('instance_id,next_send_at,paused,pause_reason,attempts,status_attempts,day').eq('workspace_owner_id', workspace);
+  let jobsQuery = client.from('campaign_activity_queue').select('id,wa_instance_id,target_label,status,scheduled_for,last_error,payload').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null);
+  if (instance) { limitsQuery = limitsQuery.eq('instance_id', instance); jobsQuery = jobsQuery.eq('wa_instance_id', instance); }
+  const { data: limits, error: limitsError } = await limitsQuery.order('updated_at', { ascending: false }).limit(10);
+  const { data: jobs, error } = await jobsQuery.order('created_at', { ascending: false }).limit(100);
   if (error || limitsError) throw new Error('טעינת תור הוואטסאפ נכשלה');
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   return { limits: (limits ?? []).map(limit => ({ ...limit, attempts: limit.day === today ? limit.attempts : 0, status_attempts: limit.day === today ? limit.status_attempts : 0 })), jobs: (jobs ?? []).map(job => ({ id: job.id, batch: job.payload && typeof job.payload === 'object' && !Array.isArray(job.payload) && typeof job.payload['wa_batch'] === 'string' ? job.payload['wa_batch'] : null, target: job.target_label ?? 'סטורי', status: job.status, scheduled: personalWaNextTime(job.scheduled_for, limits?.find(limit => limit.instance_id === job.wa_instance_id)?.next_send_at ?? null), error: job.last_error })) };
@@ -36,7 +52,7 @@ export async function readPersonalQueue(client: Client, workspace: string) {
 export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCampaignInput) {
   const { requireMonitoringRunning } = await import('./monitoringActivity.server');
   await requireMonitoringRunning(admin, input.workspace);
-  const connection = await loadPersonalConnection(admin, input.workspace);
+  const connection = await loadPersonalConnection(admin, input.workspace, input.accountId);
   await checkPersonalGreen(connection);
   if (input.kind === 'group') {
     const groups = await personalGreenGroups(connection);
@@ -85,7 +101,7 @@ export async function dispatchPersonalCampaigns(admin: Client) {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || typeof job['id'] !== 'string' || typeof job['claimed_by'] !== 'string' || typeof job['workspace_owner_id'] !== 'string') throw new Error('Invalid claimed job');
     let providerId = ''; let failure = '';
     try {
-      const connection = await loadPersonalConnection(admin, job['workspace_owner_id']);
+      const connection = await loadPersonalConnectionByInstance(admin, job['workspace_owner_id'], instance);
       if (connection.instance !== instance) throw new Error('connection_changed');
       const kind = payload['wa_kind']; const message = payload['body'];
       if ((kind !== 'group' && kind !== 'status' && kind !== 'contact') || typeof message !== 'string' || typeof job['target_ref'] !== 'string') throw new Error('invalid_campaign');

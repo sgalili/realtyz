@@ -13,6 +13,9 @@ import { PersonalWaReplyIdentityField } from '@/components/leads/PersonalWaReply
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
+import { PersonalWaAccountSelector } from '@/components/campaigns/PersonalWaAccountSelector';
+import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 
 export type ClientWhatsAppScan = {
   id: string;
@@ -81,6 +84,14 @@ export function ClientWhatsAppScanPanel({
   const queryClient = useQueryClient();
   const startScan = useServerFn(startClientWhatsAppScan);
   const approveTask = useServerFn(approveClientWhatsAppScanTask);
+  const readAccounts = useServerFn(getPersonalWaAccounts);
+  const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', workspaceId], queryFn: () => readAccounts() });
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const accounts = accountsQuery.data ?? [];
+  const primary = accounts.find(account => !account.secondary);
+  const resolvedAccountId = accountId ?? primary?.id ?? null;
+  const selectedAccount = accounts.find(account => account.id === resolvedAccountId);
+  const setup = usePersonalWhatsAppSetup(selectedAccount?.secondary ? selectedAccount.id : undefined);
   const navigate = useNavigate();
   const location = useLocation();
   const queryKey = ['lead-whatsapp-scans', leadId, workspaceId];
@@ -103,7 +114,7 @@ export function ClientWhatsAppScanPanel({
     }
     setRunning(true);
     try {
-      const result = await startScan({ data: { leadId, workspaceId, range, requestId: crypto.randomUUID() } });
+      const result = await startScan({ data: { leadId, workspaceId, accountId: resolvedAccountId ?? undefined, range, requestId: crypto.randomUUID() } });
       const parsed = parseScan(result as unknown as Record<string, unknown>);
       setSelectedScanId(parsed.id);
       await queryClient.invalidateQueries({ queryKey });
@@ -159,6 +170,7 @@ export function ClientWhatsAppScanPanel({
           </div>
         </div>
 
+        <PersonalWaAccountSelector accounts={accounts} selectedIds={resolvedAccountId ? [resolvedAccountId] : []} activeId={resolvedAccountId} onActive={setAccountId} onChange={ids => { if (ids[0]) setAccountId(ids[0]); }} adding={false} />
         <section aria-labelledby="scan-range-title" className="space-y-3">
           <h3 id="scan-range-title" className="text-base font-semibold">טווח זמן לסריקה</h3>
           <div role="radiogroup" aria-label="טווח זמן לסריקת וואטסאפ" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -177,7 +189,7 @@ export function ClientWhatsAppScanPanel({
         <section aria-labelledby="scan-rita-title" className="rounded-xl border border-border bg-muted/20 p-3">
           <h3 id="scan-rita-title" className="mb-3 text-base font-semibold">מצב ריטה מול הלקוח הזה</h3>
           <RitaModeSelector size="lg" showCurrent hints={SCAN_RITA_HINTS} className="w-full [&_[role=radiogroup]]:grid [&_[role=radiogroup]]:grid-cols-3" label="מצב ריטה ללקוח בסריקת וואטסאפ" value={ritaMode} onChange={mode => void onRitaModeChange(mode)} />
-          <PersonalWaReplyIdentityField workspaceId={workspaceId} />
+          <PersonalWaReplyIdentityField workspaceId={workspaceId} instance={setup.data?.instanceId ?? undefined} />
         </section>
 
         {scansQuery.isLoading && <div className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />טוען סריקות שמורות</div>}

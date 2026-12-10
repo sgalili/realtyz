@@ -41,7 +41,8 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('topup_create'), amount_ils: z.number().refine(validWalletPackage), payment_method: z.enum(GROW_PAYMENT_METHODS), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
   z.object({ action: z.literal('create'), payment_method: z.enum(GROW_PAYMENT_METHODS), card_mandate: z.boolean().default(false), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
   z.object({ action: z.literal('personal_wa_offer') }),
-  z.object({ action: z.literal('personal_wa_create'), terms_accepted: z.literal(true), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
+  z.object({ action: z.literal('personal_wa_create'), terms_accepted: z.literal(true), connection_id: z.string().uuid().optional(), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
+  z.object({ action: z.literal('personal_wa_cancel'), connection_id: z.string().uuid() }),
   z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128) }),
 ]);
 
@@ -88,9 +89,10 @@ Deno.serve(async req => {
       // Independent provider readback through Make, never trust notification amounts.
       const verified = z.object({ paid: z.literal(true), order_id: z.string().uuid(), transaction_id: z.string(), amount_ils: z.number(), currency: z.literal('ILS'), environment: z.enum(['live','sandbox']) }).safeParse(await callMake(order.environment, { action: 'verify', order_id: order.id, transaction_id: body.transaction_id }));
       if (!verified.success || verified.data.order_id !== order.id || verified.data.transaction_id !== body.transaction_id || verified.data.amount_ils !== Number(order.amount_ils) || verified.data.environment !== order.environment) return json({ error: 'payment_not_verified' }, 409);
-      const { data: completed, error: completeError } = await admin.rpc('complete_grow_payment', { _order_id: order.id, _transaction_id: body.transaction_id, _amount_ils: verified.data.amount_ils, _environment: order.environment });
-      if (completeError) return json({ error: 'payment_completion_failed' }, 409);
-      if (canSaveGrowCard({ ...order, status: 'paid' })) {
+      const renewal = order.purpose === 'personal_whatsapp' && order.status === 'paid' && order.transaction_id !== body.transaction_id;
+      const { data: completed, error: completeError } = await admin.rpc(renewal ? 'complete_grow_renewal' : 'complete_grow_payment', { _order_id: order.id, _transaction_id: body.transaction_id, _amount_ils: verified.data.amount_ils, _environment: order.environment });
+      if (completeError) return json({ error: renewal ? 'renewal_completion_failed' : 'payment_completion_failed' }, 409);
+      if (!renewal && canSaveGrowCard({ ...order, status: 'paid' })) {
         stage = 'save_card_reference';
         // The actual card token remains in Grow/Make's vault. Only a scoped
         // opaque lookup reference and display metadata enter TORAFF.
@@ -99,12 +101,11 @@ Deno.serve(async req => {
         const { error: cardError } = await admin.rpc('save_grow_card_reference', { _order_id: order.id, _reference: card.data.vault_reference, _last4: card.data.last4, _brand: card.data.brand });
         if (cardError) return json({ error: 'card_reference_save_failed', recorded: true }, 502);
       }
-      if (order.purpose === 'personal_whatsapp') {
+      if (!renewal && order.purpose === 'personal_whatsapp') {
         stage = 'personal_whatsapp_request';
-        // Runs silently: the customer only sees that the request was received.
         await notifyPersonalWhatsAppRequest(admin, order.id).catch(e => console.error('[grow-payments] personal_wa_notify', e instanceof Error ? e.message : 'unknown'));
       }
-      await deliverPaymentSms(admin, order.id);
+      await deliverPaymentSms(admin, typeof completed?.order_id === 'string' ? completed.order_id : order.id);
       stage = 'acknowledge';
       const acknowledged = await callMake(order.environment, { action: 'approve', order_id: order.id, transaction_id: body.transaction_id });
       if (acknowledged?.approved !== true) return json({ error: 'notification_acknowledgment_failed', recorded: true }, 502);
@@ -145,25 +146,49 @@ Deno.serve(async req => {
         const value = (body as Record<string, string | undefined>)[field];
         if (!value?.trim() || (field === 'email' && !z.string().email().safeParse(value).success) || (field === 'national_id' && !/^\d{9}$/.test(value)) || (field === 'full_name' && value.trim().split(/\s+/).length < 2)) return json({ error: 'invalid_customer_field', field }, 400);
       }
-      const scoped = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: `Bearer ${caller.token}` } } });
-      const ws = await scoped.rpc('current_workspace_owner');
-      if (ws.error || !ws.data) return json({ error: 'workspace_required' }, 403);
-      const owner = ws.data as string;
-      const { data: active } = await admin.from('grow_subscription_entitlements').select('order_id').eq('user_id', caller.userId).eq('workspace_owner_id', owner).eq('plan_code', 'personal_whatsapp_monthly').gt('expires_at', new Date().toISOString()).limit(1);
+      const owner = caller.userId;
+      let additional: { id: string } | null = null;
+      if (body.connection_id) {
+        const { data, error } = await admin.from('personal_whatsapp_accounts').select('id').eq('id', body.connection_id).eq('workspace_owner_id', owner).maybeSingle();
+        if (error || !data) return json({ error: 'personal_account_not_found' }, 404);
+        additional = data;
+      }
+      let activeQuery = admin.from('grow_subscription_entitlements').select('order_id').eq('user_id', caller.userId).eq('workspace_owner_id', owner).eq('plan_code', 'personal_whatsapp_monthly').gt('expires_at', new Date().toISOString()).limit(1);
+      activeQuery = additional ? activeQuery.eq('personal_account_id', additional.id) : activeQuery.is('personal_account_id', null);
+      const { data: active } = await activeQuery;
       if (active?.length) return json({ error: 'subscription_already_active' }, 409);
       stage = 'create_order';
-      const title = 'וואטסאפ אישי ב־TORAFF, מנוי חודשי';
-      const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: caller.userId, workspace_owner_id: owner, purpose: 'personal_whatsapp', environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, duration_days: 30, title, benefits: 'שליחת הודעות מהמספר האישי', customer_phone: body.phone, payment_method: 'card', card_mandate: true, mandate_at: new Date().toISOString(), plan_code: 'personal_whatsapp_monthly', terms_accepted_at: new Date().toISOString() }).select('id').single();
+      const title = additional ? 'חשבון וואטסאפ אישי נוסף ב־TORAFF, מנוי חודשי' : 'וואטסאפ אישי ב־TORAFF, מנוי חודשי';
+      const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: caller.userId, workspace_owner_id: owner, purpose: 'personal_whatsapp', environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, duration_days: 30, title, benefits: additional ? 'חשבון וואטסאפ אישי נוסף ללא תקופת ניסיון' : 'שליחת הודעות מהמספר האישי', customer_phone: body.phone, payment_method: 'card', card_mandate: true, mandate_at: new Date().toISOString(), plan_code: 'personal_whatsapp_monthly', terms_accepted_at: new Date().toISOString(), personal_account_id: additional?.id ?? null }).select('id').single();
       if (error || !order) return json({ error: 'order_creation_failed' }, 503);
-      const { error: reqError } = await admin.from('personal_whatsapp_requests').insert({ user_id: caller.userId, workspace_owner_id: owner, phone: '', order_id: order.id });
+      const { error: reqError } = await admin.from('personal_whatsapp_requests').insert({ user_id: caller.userId, workspace_owner_id: owner, phone: '', order_id: order.id, personal_account_id: additional?.id ?? null });
       if (reqError) return json({ error: 'request_creation_failed' }, 503);
       stage = 'create_link';
       const customer = Object.fromEntries(method.fields.map(field => [field, (body as Record<string, string | undefined>)[field]]));
-      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'personal_whatsapp', environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, vat_included: true, currency: 'ILS', title, ...customer, phone: body.phone, payment_method: 'card', save_card_token: true, recurring: { interval: 'month', interval_count: 1, amount_ils: PERSONAL_WA_AMOUNT_ILS }, sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'recurring', plan_code: 'personal_whatsapp_monthly', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/profile?tab=connections&personal_wa=1` });
+      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'personal_whatsapp', personal_account_id: additional?.id ?? null, environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, vat_included: true, currency: 'ILS', title, ...customer, phone: body.phone, payment_method: 'card', save_card_token: true, recurring: { interval: 'month', interval_count: 1, amount_ils: PERSONAL_WA_AMOUNT_ILS }, sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'recurring', plan_code: 'personal_whatsapp_monthly', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/profile?tab=connections&personal_wa=1${additional ? `&account=${additional.id}` : ''}` });
       result.payment_url = extractGrowPaymentUrl(result);
       if (!result.payment_url) { console.error('[grow-payments] no payment url', describeMakeResponse(result)); throw new Error('invalid_payment_url'); }
-      await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: result.payment_url }).eq('id', order.id).eq('status', 'pending');
+      const providerSubscriptionId = typeof result.recurring_id === 'string' ? result.recurring_id.slice(0, 200) : typeof result.subscription_id === 'string' ? result.subscription_id.slice(0, 200) : null;
+      await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: result.payment_url, provider_subscription_id: providerSubscriptionId }).eq('id', order.id).eq('status', 'pending');
+      if (additional && providerSubscriptionId) await admin.from('personal_whatsapp_accounts').update({ provider_subscription_id: providerSubscriptionId, updated_at: new Date().toISOString() }).eq('id', additional.id).eq('workspace_owner_id', owner);
       return json({ order_id: order.id, payment_url: result.payment_url });
+    }
+    if (body.action === 'personal_wa_cancel') {
+      if (environment !== 'live' || !makeReady) return json({ error: 'personal_whatsapp_payment_not_configured' }, 409);
+      const { data: account, error: accountError } = await admin.from('personal_whatsapp_accounts').select('id,provider_subscription_id,billing_cancelled_at').eq('id', body.connection_id).eq('workspace_owner_id', caller.userId).maybeSingle();
+      if (accountError || !account) return json({ error: 'personal_account_not_found' }, 404);
+      if (account.billing_cancelled_at) return json({ ok: true, cancelled: true, duplicate: true });
+      const { data: entitlement, error: entitlementError } = await admin.from('grow_subscription_entitlements').select('order_id,auto_renew,cancelled_at').eq('personal_account_id', account.id).eq('user_id', caller.userId).order('expires_at', { ascending: false }).limit(1).maybeSingle();
+      if (entitlementError || !entitlement) return json({ error: 'subscription_not_found' }, 404);
+      if (entitlement.cancelled_at || !entitlement.auto_renew) return json({ ok: true, cancelled: true, duplicate: true });
+      const { data: paidOrder, error: orderError } = await admin.from('grow_payment_orders').select('id,parent_order_id,environment,provider_subscription_id').eq('id', entitlement.order_id).single();
+      if (orderError || !paidOrder) return json({ error: 'subscription_not_found' }, 404);
+      const rootId = paidOrder.parent_order_id ?? paidOrder.id;
+      const cancellation = await callMake(paidOrder.environment, { action: 'cancel_recurring', order_id: rootId, personal_account_id: account.id, provider_subscription_id: account.provider_subscription_id ?? paidOrder.provider_subscription_id });
+      if (cancellation?.cancelled !== true || cancellation?.order_id !== rootId) return json({ error: 'recurring_cancellation_not_confirmed' }, 502);
+      const { data: cancelled, error: cancelError } = await admin.rpc('cancel_personal_wa_additional_billing', { _owner: caller.userId, _account: account.id });
+      if (cancelError || !cancelled) return json({ error: 'cancellation_save_failed' }, 503);
+      return json({ ok: true, cancelled: true });
     }
     if (body.action === 'status') return json({ configured: Boolean((await growMakeTarget(environment)).url), notify_ready: Boolean(Deno.env.get('GROW_MAKE_NOTIFY_SECRET')), environment, terms_ready: growConfigurationReady(settings ?? {}) });
     if (body.action === 'test') {
