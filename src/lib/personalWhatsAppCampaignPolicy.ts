@@ -6,7 +6,7 @@ export const personalWaCampaignInput = z.object({
   workspace: z.string().uuid(), batch: z.string().uuid(), kind: z.enum(['group', 'status', 'contact']),
   targets: z.array(z.object({ id: z.string().max(100), name: z.string().max(200) })).min(1).max(PERSONAL_WA_LIMITS.batch),
   campaignName: z.string().trim().max(100).optional(),
-  message: z.string().trim().max(4000), acknowledged: z.literal(true), media: waMediaSchema.optional(),
+  message: z.string().trim().max(4000), acknowledged: z.literal(true), immediate: z.boolean().optional(), media: waMediaSchema.optional(),
   repeat: z.object({ engine: z.enum(['group', 'status']).optional(), everyHours: z.number().int().min(1).max(24 * 30), batches: z.array(z.string().uuid()).min(1).max(9), variations: z.array(z.string().trim().min(1).max(4000)).max(9).optional() }).optional(),
 }).superRefine((value, context) => {
   if (value.kind === 'status' && (value.targets.length !== 1 || value.targets[0]?.id !== 'status' || value.message.length > 500)) context.addIssue({ code: 'custom', message: 'סטורי מוגבל ל-500 תווים ולפרסום אחד' });

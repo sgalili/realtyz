@@ -63,6 +63,12 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
       if (shifted.error) throw new Error('תזמון החזרה נכשל');
     }
   }
+  // Send now: move this launch's first batch to the front and dispatch immediately; the per-number gap between messages stays.
+  if (input.immediate) {
+    const started = await admin.rpc('start_personal_wa_batch_now', { _owner: input.workspace, _instance: connection.instance, _batch: input.batch });
+    if (started.error) console.error('[personal-wa-campaign] send_now_failed', started.error.message);
+    else { try { await dispatchPersonalCampaigns(admin); } catch (error) { console.error('[personal-wa-campaign] send_now_dispatch_failed', error instanceof Error ? error.message : 'unknown'); } }
+  }
   return data;
 }
 export async function dispatchPersonalCampaigns(admin: Client) {

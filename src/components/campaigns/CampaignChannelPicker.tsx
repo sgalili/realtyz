@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
 import { createPortal } from 'react-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -40,13 +41,14 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, whatsappSour
   onBack: () => void;
   whatsappSource?: WhatsAppCampaignSource;
 }) {
+  const trialDays = usePersonalWaTrialDays().data ?? 7;
   const { data: prices = [], isLoading, isError, refetch } = useCampaignPricing();
   const channel = DISTRIBUTION_CHANNELS.find((item) => item.id === selected);
   const price = channel ? campaignServicePrice(channel.id, prices) : null;
   // The WhatsApp screen has two sources: the personal account opens with a free trial,
   // the official Meta account is priced per message from the system price list.
   const priceLabel = channel?.id === 'whatsapp' && whatsappSource === 'personal'
-    ? <><span className="text-base font-bold text-foreground">3 ימי</span> ניסיון חינם</>
+    ? <><span className="text-base font-bold text-foreground">{trialDays} ימי</span> ניסיון חינם</>
     : price ? <><span className="text-base font-bold text-foreground">{formatCampaignCredits(price.credits)}</span> ל{price.unit}</> : 'המחירון אינו זמין';
   const [heroHost, setHeroHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHeroHost(document.getElementById('campaign-hero-back')); }, []);

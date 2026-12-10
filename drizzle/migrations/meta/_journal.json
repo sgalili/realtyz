@@ -3179,6 +3179,13 @@
       "when": 1796849993354,
       "tag": "0453_approve_client_whatsapp_scan_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 454,
+      "version": "7",
+      "when": 1796868524008,
+      "tag": "0454_personal_wa_trial_days_and_send_now",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -13,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAuth } from '@/hooks/useAuth';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
-import { personalWaTrialSecondsLeft, PERSONAL_WA_TRIAL_MESSAGES, showPersonalWaSubscriptionOffer } from '@/lib/personalWhatsAppTrialPolicy';
+import { personalWaTrialCountdown, personalWaTrialSecondsLeft, PERSONAL_WA_TRIAL_MESSAGES, showPersonalWaSubscriptionOffer } from '@/lib/personalWhatsAppTrialPolicy';
 import { openOfficialWhatsApp } from '@/lib/officialWa';
 import { personalWaSetupRequest } from '../../../supabase/functions/_shared/personalWaOnboarding';
 import { PersonalWhatsAppIdentityCard } from './PersonalWhatsAppIdentityCard';
@@ -81,8 +82,8 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
     else sticky.connected = false;
   }
   const stage = sticky.connected ? 'connected' as const : setup.data.stage;
-  const seconds = personalWaTrialSecondsLeft(trial?.activatedAt, now);
-  const countdown = [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
+  const seconds = personalWaTrialSecondsLeft(trial, now);
+  const countdown = personalWaTrialCountdown(seconds);
   const refresh = () => { void setup.refetch(); };
   const showLink = stage === 'link' || stage === 'trial_offer' || (stage === 'connected' && linkedHere);
   const payment = <PersonalWhatsAppPaymentStep pending={stage === 'payment_pending' || !!link} link={link} onLink={setLink} onRefresh={refresh} />;
@@ -102,8 +103,8 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   return <div className="space-y-3">
     {showIdentity && !showLink && !startTrial && <PersonalWhatsAppIdentityCard phone={setup.data.phone ?? trial?.phone} />}
     {trial?.activatedAt && trial.active && stage === 'connected' && (() => {
-      const bar = <div dir="rtl" className="w-full border-b border-border bg-muted/40" aria-label="ניסיון וואטסאפ אישי">
-        <Button type="button" variant="ghost" aria-expanded={trialExpanded} aria-label="הזמן שנותר לניסיון" onClick={() => setTrialExpanded(value => !value)} className="flex h-8 w-full justify-center gap-3 rounded-none px-3 text-sm"><span>הזמן שנותר לניסיון</span><span dir="ltr" className="font-bold tabular-nums">{countdown}</span></Button>
+      const bar = <div dir="rtl" className="mb-2 w-full border-b border-border bg-muted/40" aria-label="ניסיון וואטסאפ אישי">
+        <Button type="button" variant="ghost" aria-expanded={trialExpanded} aria-label="הזמן שנותר לניסיון" onClick={() => setTrialExpanded(value => !value)} className="flex h-8 w-full justify-center gap-3 rounded-none px-3 text-sm"><span>ניסיון</span><span className="font-bold tabular-nums">{countdown.days} ימים</span><span dir="ltr" className="font-bold tabular-nums">{countdown.clock}</span></Button>
         {trialExpanded && <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 pb-3 pt-2">
           {showPersonalWaSubscriptionOffer(paid, trial.active, true) && <Button variant="success" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />המשך למנוי · 59 ש״ח לחודש</Button>}
         </div>}
@@ -598,6 +599,7 @@ function SafeUsageRules({ workspace, phone }: { workspace?: string | null; phone
 
 /** Step 4: value first, then the free trial and the 59 ILS monthly plan. */
 function TrialValueCard() {
+  const trialDays = usePersonalWaTrialDays().data ?? 7;
   const perks = ['פרסום ללא הגבלה בקבוצות ובסטטוס (סטורי)', 'מענה אוטומטי להודעות וטיפול בלקוחות', 'ריטה, סוכנת AI שמתחברת לוואטסאפ שלך ועובדת בשבילך'];
   return (
     <section className="space-y-3 rounded-2xl border border-social-whatsapp/30 bg-gradient-to-b from-social-whatsapp/10 to-background p-5 text-start">
@@ -606,7 +608,7 @@ function TrialValueCard() {
         {perks.map(p => <li key={p} className="flex items-start gap-2 text-base"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-social-whatsapp" />{p}</li>)}
       </ul>
       <div className="rounded-xl bg-background p-3 text-center shadow-sm">
-        <p className="text-lg font-bold text-social-whatsapp">3 ימי ניסיון חינם, להתנסות בכל הכלים</p>
+        <p className="text-lg font-bold text-social-whatsapp">{trialDays} ימי ניסיון חינם</p>
         <p className="text-base">ואחר כך מסלול בעלות של <b>59 ש"ח לחודש</b>, ללא הגבלה על הכלים המרכזיים</p>
       </div>
     </section>

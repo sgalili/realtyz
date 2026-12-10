@@ -10589,6 +10589,7 @@ export type Database = {
           broker_nonresponse_template_name: string | null
           id: boolean
           monthly_free_credits: number
+          personal_wa_trial_days: number
           platform_mode: string
           updated_at: string
           updated_by: string | null
@@ -10598,6 +10599,7 @@ export type Database = {
           broker_nonresponse_template_name?: string | null
           id?: boolean
           monthly_free_credits?: number
+          personal_wa_trial_days?: number
           platform_mode?: string
           updated_at?: string
           updated_by?: string | null
@@ -10606,6 +10608,7 @@ export type Database = {
           broker_nonresponse_template_name?: string | null
           id?: boolean
           monthly_free_credits?: number
+          personal_wa_trial_days?: number
           platform_mode?: string
           updated_at?: string
           updated_by?: string | null
@@ -15608,6 +15611,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           monthly_free_credits: number
+          personal_wa_trial_days: number
           platform_mode: string
         }[]
       }
@@ -16053,6 +16057,10 @@ export type Database = {
       personal_wa_subscription_active: {
         Args: { _owner: string }
         Returns: boolean
+      }
+      personal_wa_trial_interval: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       post_media_source_key: { Args: { _url: string }; Returns: string }
       prepare_account_self_deletion: {
@@ -16540,6 +16548,10 @@ export type Database = {
           _target: number
         }
         Returns: string
+      }
+      start_personal_wa_batch_now: {
+        Args: { _batch: string; _instance: string; _owner: string }
+        Returns: number
       }
       start_selected_broker_whatsapp_batch: {
         Args: { _actor: string; _brokers: string[] }

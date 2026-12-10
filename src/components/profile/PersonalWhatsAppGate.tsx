@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
 import { CheckCircle2, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -25,12 +26,13 @@ export function PersonalWhatsAppConnectionDialog({ source, open, onOpenChange, o
 
 /** Every personal sending entry opens the same account-bound setup and pairing flow. */
 export function PersonalWhatsAppGate({ source, compact = false }: { source: string; compact?: boolean }) {
+  const trialDays = usePersonalWaTrialDays().data ?? 7;
   const setup = usePersonalWhatsAppSetup();
   const [open, setOpen] = useState(false);
   const connected = setup.data?.stage === 'connected';
   return (
     <>
-      <Button type="button" variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon' : 'sm'} className={compact ? 'h-8 w-8 text-muted-foreground' : 'min-h-9 gap-1.5'} onClick={() => setOpen(true)} aria-label={`וואטסאפ אישי · ${source}`} title={connected ? 'וואטסאפ אישי מחובר' : setup.data?.stage === 'trial_offer' ? 'התחל 3 ימי ניסיון חינם בוואטסאפ האישי' : 'שליחה מהוואטסאפ האישי'}>
+      <Button type="button" variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon' : 'sm'} className={compact ? 'h-8 w-8 text-muted-foreground' : 'min-h-9 gap-1.5'} onClick={() => setOpen(true)} aria-label={`וואטסאפ אישי · ${source}`} title={connected ? 'וואטסאפ אישי מחובר' : setup.data?.stage === 'trial_offer' ? `התחל ${trialDays} ימי ניסיון חינם` : 'שליחה מהוואטסאפ האישי'}>
         {connected ? <CheckCircle2 className="h-4 w-4 text-success" /> : <MessageCircle className="h-4 w-4" />}
         {!compact && (connected ? 'וואטסאפ אישי מחובר' : setup.data?.stage === 'trial_offer' ? 'התחל 3 ימי ניסיון חינם בוואטסאפ האישי' : 'שליחה מהוואטסאפ האישי')}
       </Button>

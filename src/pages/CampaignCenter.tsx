@@ -8810,10 +8810,10 @@ const CampaignCenter = () => {
         </TabsList>
 
 
-        <TabsContent value="broadcast" className="mt-6">
+        <TabsContent value="broadcast" className={wizardChannel === 'whatsapp' ? 'mt-0' : 'mt-6'}>
           {wizardChannel && wizardChannel !== 'facebook' && wizardChannel !== 'instagram' && <div className="motion-safe:animate-in motion-safe:fade-in duration-200">{wizardChannel === 'ai-call' ? <AiCallCampaignPanel key={`${user?.id}:${workspaceOwnerId}`} /> : wizardChannel === 'ivr' ? <IvrBroadcastPanel /> : wizardChannel === 'whatsapp' && workspaceOwnerId ? <PersonalWhatsAppCampaign key={`${user?.id}:${workspaceOwnerId}`} workspace={workspaceOwnerId} onSourceChange={setWhatsappSource} direct={<SmsBlastSimulator dedicatedChannel="whatsapp" />} /> : <SmsBlastSimulator dedicatedChannel={wizardChannel} />}</div>}
         </TabsContent>
-        <TabsContent value="create" className="mt-6 space-y-4">
+        <TabsContent value="create" className={`${wizardChannel === 'whatsapp' ? 'mt-0' : 'mt-6'} space-y-4`}>
           <InventoryToolSoftLock tool={wizardChannel ?? ''}>
           {wizardChannel === 'facebook' && <FacebookCloudConnectGate connectionOnly onStatusChange={setFbReady} />}
           {wizardChannel === 'facebook' && isOwnSuperAdmin && <FacebookE2ETestPanel />}
