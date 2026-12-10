@@ -10,6 +10,7 @@ vi.mock('@tanstack/react-router', () => ({ Link: ({ to, children, ...props }: { 
 
 vi.mock('@/lib/router-compat', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('@/hooks/useCampaignPricing', () => ({ useCampaignPricing: () => ({ data: mocks.pricing, isLoading: false, isError: false }) }));
+vi.mock('@/hooks/usePersonalWaTrialDays', () => ({ usePersonalWaTrialDays: () => ({ data: 7 }) }));
 vi.mock('@/components/profile/PersonalWhatsAppSubscriptionCard', () => ({ usePersonalWhatsAppSetup: () => ({ data: { trial: null } }) }));
 vi.mock('./CampaignServiceIcon', () => ({ CampaignServiceIcon: () => null }));
 vi.mock('@/hooks/useMetaPageBinding', () => ({ useMetaPageBinding: () => ({ data: null }), useRefreshMetaPageBinding: () => () => {} }));
@@ -38,7 +39,7 @@ afterEach(() => { cleanup(); mocks.state.mockReset(); mocks.pricing = []; });
 it('shows the free trial tag while the personal WhatsApp tab is open', () => {
   mocks.pricing = [{ action_key: 'whatsapp_marketing', label_he: 'הודעת וואטסאפ שיווקית', unit_he: 'הודעה', price_agorot: 25 }];
   const { container } = render(<CampaignChannelPicker selected="whatsapp" onSelect={() => {}} onBack={() => {}} whatsappSource="personal" />);
-  expect(container.textContent).toContain('3 ימי ניסיון חינם');
+  expect(container.textContent).toContain('7 ימי ניסיון חינם');
   expect(container.textContent).not.toContain('קרדיט');
 });
 

@@ -1,6 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { PersonalWaTrialNotice } from './PersonalWaTrialNotice';
+vi.mock('@/hooks/usePersonalWaTrialDays', () => ({ usePersonalWaTrialDays: () => ({ data: 7 }) }));
 
 afterEach(cleanup);
 
@@ -15,7 +16,7 @@ const BENEFITS = [
 
 it('states the 59 ILS monthly rate that follows the three free trial days', () => {
   const { container } = render(<PersonalWaTrialNotice />);
-  expect(container.textContent).toContain('בתום 3 ימי הניסיון חינם התעריף הוא 59 ש"ח לחודש');
+  expect(container.textContent).toContain('בתום 7 ימי הניסיון התעריף הוא 59 ש"ח לחודש');
 });
 
 it('shows the rate line below the benefit list', () => {

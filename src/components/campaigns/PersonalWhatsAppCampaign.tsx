@@ -125,7 +125,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange }: 
   const draft: PersonalWaLocalDraft = { source, kind: kind === 'group' || kind === 'status' ? kind : 'contact', message, selected, contactSource, excelContacts, systemContacts, filter, paste, repeatOn, repeatEvery, repeatUnit, repeatTimes, repeatEngines, template, property, actions, ...(media ? { media } : {}), activeConversation, batch, submitted };
   const fingerprint = JSON.stringify({ ...draft, submitted: null, batch: null });
   useEffect(() => {
-    setDraftReady(null); setPermissionsOpen(false);
+    setDraftReady(null);
     if (!draftKey) return;
     const saved = readPersonalWaLocalDraft(window.localStorage, draftKey);
     setSource(saved?.source ?? ''); setStep(saved?.source ? (saved.kind === 'status' || saved.selected.length ? 2 : 1) : 0); setKind(saved?.kind ?? 'contact'); setMessage(saved?.message ?? ''); setSelected(saved?.selected ?? []);

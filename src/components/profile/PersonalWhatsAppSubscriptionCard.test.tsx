@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PersonalWhatsAppSubscriptionCard } from './PersonalWhatsAppSubscriptionCard';
+vi.mock('@/hooks/usePersonalWaTrialDays', () => ({ usePersonalWaTrialDays: () => ({ data: 7 }) }));
 
 const mocks = vi.hoisted(() => ({
   setup: vi.fn(),
@@ -62,7 +63,7 @@ it('keeps completed steps, the code and benefits stable through 502 retries and 
   expect(steps[1]).toHaveTextContent('✓');
   expect(steps[2]).toHaveAttribute('aria-current', 'step');
   expect(screen.getByText('עבודה ישירה מהמספר האישי והמוכר שלך מול לקוחות')).toBeInTheDocument();
-  expect(screen.getByText('בתום 3 ימי הניסיון חינם התעריף הוא 59 ש"ח לחודש')).toBeInTheDocument();
+  expect(screen.getByText('בתום 7 ימי הניסיון התעריף הוא 59 ש"ח לחודש')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'בדיקה חוזרת' }));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
