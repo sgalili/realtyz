@@ -1,7 +1,7 @@
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery } from '@tanstack/react-query';
 import { getOfficialWaCampaignAvatar, getPersonalWaProfile } from '@/lib/personalWhatsAppSetup.functions';
-import { getOfficialWaNumber } from '@/lib/officialWa';
+import { getOfficialWaNumber, OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import { formatPhoneDisplay, normalizePhoneForStorage } from '@/lib/formatPhone';
 import { useAuth } from '@/hooks/useAuth';
 import ritaAvatar from '@/assets/rita-avatar.jpg';
@@ -17,7 +17,7 @@ export function WhatsAppAccountIdentity({ workspace, phone, official = false, hi
   const number = useQuery({ queryKey: ['official-wa-number'], enabled: official, staleTime: 300000, queryFn: getOfficialWaNumber });
   const name = official ? 'ריטה' : profile.data?.fullName || 'הפרופיל שלי';
   const image = official ? officialAvatar.data?.avatarUrl || ritaAvatar : profile.data?.avatarUrl;
-  const shownPhone = official ? number.data : phone;
+  const shownPhone = official ? number.data ?? OFFICIAL_WABA_PHONE : phone;
   return <span className="flex w-full min-w-0 items-center justify-start gap-2 text-right">
     {image ? <img src={image} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{(profile.data?.fullName || '').split(/\s+/).map(part => part[0] ?? '').join('').slice(0, 2)}</span>}
     <span className="min-w-0">{!hideName && <span className="block truncate text-sm font-semibold">{name}</span>}<span dir="ltr" className="block text-xs font-normal text-muted-foreground">{shownPhone ? formatPhoneDisplay(shownPhone) : 'מספר לא נשמר'}</span></span>

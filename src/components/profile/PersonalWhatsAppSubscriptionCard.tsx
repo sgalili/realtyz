@@ -460,14 +460,28 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const step = done ? 4 : result && result.kind !== 'verify' && result.kind !== 'unavailable' && result.kind !== 'duplicate' ? 3 : verified ? 3 : otpSent ? 2 : 1;
   const steps = ['טלפון', 'אימות', 'קישור', 'סיום'];
   const greenBtn = 'mx-auto flex min-h-12 w-full max-w-sm gap-2 bg-emerald-600 text-base text-white hover:bg-emerald-700';
+  // Steps 2 to 4 scroll the page so only the four circles stay pinned under the hero; step 1 shows the tabs above them.
+  const stepsRef = useRef<HTMLOListElement>(null);
+  const shownStep = useRef<number | null>(null);
+  useEffect(() => {
+    const previous = shownStep.current; shownStep.current = step;
+    if (previous === step) return;
+    const el = stepsRef.current; const main = el?.closest('main');
+    if (!el || !main) return;
+    if (step === 1) { if (previous !== null) main.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    window.requestAnimationFrame(() => {
+      const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      main.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    });
+  }, [step]);
 
   return (
-    <div className="space-y-4 text-base">
+    <div className={`space-y-4 text-base ${step > 1 && !done ? 'min-h-[100dvh]' : ''}`}>
       {showIdentity && <PersonalWhatsAppIdentityCard phone={/^05\d{8}$/.test(phone) ? phone : null} />}
       {!verified && !formOpen && !result ? (
         <Button className={greenBtn} onClick={() => setFormOpen(true)}><WhatsAppIcon className="h-5 w-5" />התחבר לוואטסאפ</Button>
       ) : <>
-        <ol className="grid grid-cols-4 gap-1 text-center text-sm" aria-label="שלבי החיבור">
+        <ol ref={stepsRef} className="sticky top-0 z-30 -mx-1 grid grid-cols-4 gap-1 bg-background px-1 py-2 text-center text-sm" aria-label="שלבי החיבור">
           {steps.map((label, i) => { const complete = step > i + 1 || (done && i === 3); return <li key={label} aria-current={step === i + 1 ? 'step' : undefined} className="flex flex-col items-center gap-1">
             <span className={`flex h-8 w-8 items-center justify-center rounded-full text-base font-bold ${complete ? 'bg-social-whatsapp text-social-foreground' : step === i + 1 ? 'border-2 border-social-whatsapp bg-background text-foreground' : 'border border-border bg-background text-muted-foreground'}`}>{complete ? '✓' : i + 1}</span>
             <span className={step === i + 1 ? 'font-semibold text-foreground' : 'text-muted-foreground'}>{label}</span>
@@ -514,11 +528,10 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         ) : (
           <div className="space-y-3 text-center">
             {result.kind === 'code' && <>
-              <p className="font-semibold">קוד הקישור שלך:</p>
+              <div className="flex items-center justify-between gap-2"><p className="font-semibold">קוד הקישור שלך:</p><p className="shrink-0 text-sm text-muted-foreground tabular-nums">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p></div>
               <p dir="ltr" className="w-full rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-4xl font-bold tracking-widest select-all">{result.value || '...'}</p>
               {result.value && <p className="text-base font-semibold">הקלידו את הקוד ידנית בוואטסאפ, אי אפשר להדביק אותו שם</p>}
               {!result.value && <p role="status" className="text-sm text-muted-foreground">הקוד עדיין לא התקבל מהמופע. ממתינים, זה מתעדכן לבד</p>}
-              <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
               <WhatsAppLinkSlider />
               {/* No manual confirmation: the background check detects the linked device on its own. */}
               {confirmStartedAt && !error && <div role="status" className="space-y-1 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3">

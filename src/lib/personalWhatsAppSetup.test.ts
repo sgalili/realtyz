@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePersonalWaStage } from './personalWhatsAppSetup.server';
+import { personalWaSettingsDiffer, resolvePersonalWaStage } from './personalWhatsAppSetup.server';
 
 describe('personal WhatsApp setup order', () => {
   it('requires payment when the account already used its trial', () => {
@@ -50,5 +50,19 @@ describe('saved-number connection readback', () => {
     const setup = await readFixture(null, false);
     expect(setup.phone).toBe('972546811841');
     expect(setup.stage).toBe('link');
+  });
+});
+
+describe('personal WhatsApp settings before a linking code', () => {
+  const wanted = { webhookUrl: 'https://x/hook', webhookUrlToken: 'abc', stateWebhook: 'yes' };
+  it('skips the restarting settings call when the instance already has the same settings', () => {
+    expect(personalWaSettingsDiffer({ webhookUrl: 'https://x/hook', webhookUrlToken: 'abc', stateWebhook: 'yes', extra: 1 }, wanted)).toBe(false);
+  });
+  it('ignores settings the provider does not report back', () => {
+    expect(personalWaSettingsDiffer({ webhookUrl: 'https://x/hook', stateWebhook: 'yes' }, wanted)).toBe(false);
+  });
+  it('applies settings when they changed or cannot be read', () => {
+    expect(personalWaSettingsDiffer({ webhookUrl: 'https://old/hook', webhookUrlToken: 'abc', stateWebhook: 'yes' }, wanted)).toBe(true);
+    expect(personalWaSettingsDiffer(null, wanted)).toBe(true);
   });
 });

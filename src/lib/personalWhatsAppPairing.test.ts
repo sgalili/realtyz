@@ -90,8 +90,10 @@ describe('single personal phone-code flow', () => {
   it('retries a temporary 502 on the same instance and continues to the saved pairing code', async () => {
     const f = fixture(false, true, [], false, [502]);
     expect(await pollPersonalWaPairing(f.admin, 'owner', 'owner', '0546811841')).toEqual({ connected: false, kind: 'code', value: '12345678' });
-    // One retry in the poll check, then live checks before and after issuing the code.
-    expect(f.request.mock.calls.filter(([url]) => String(url).includes('/getStateInstance/'))).toHaveLength(3);
+    // One retry in the poll check, then two settled notAuthorized reads before issuing the code.
+    expect(f.request.mock.calls.filter(([url]) => String(url).includes('/getStateInstance/'))).toHaveLength(4);
+    // Unchanged webhook settings never trigger the restarting setSettings call.
+    expect(f.request.mock.calls.some(([url]) => String(url).includes('/setSettings/'))).toBe(false);
     expect(f.request.mock.calls.some(([url]) => String(url).includes('/createInstance/'))).toBe(false);
   }, 10000);
 });

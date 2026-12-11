@@ -63,7 +63,53 @@ export async function releasePairingSession(instance: string, token: string): Pr
   await green(`waInstance${instance}/logout/${token}`).catch(error => { if (instanceMissing(error)) missing = true; });
   if (missing) return 'missing';
   await green(`waInstance${instance}/reboot/${token}`).catch(error => { if (instanceMissing(error)) missing = true; });
-  return missing ? 'missing' : 'released';
+  if (missing) return 'missing';
+  // The reboot starts a moment later; until it is seen the old notAuthorized answer is stale and a code issued now is rejected.
+  await waitForRebootStart(instance, token);
+  return 'released';
+}
+
+async function waitForRebootStart(instance: string, token: string, maxMs = 12000) {
+  const until = Date.now() + maxMs;
+  while (Date.now() < until) {
+    await new Promise(r => setTimeout(r, 3000));
+    const state = await green(`waInstance${instance}/getStateInstance/${token}`, { timeoutMs: 8000 }).catch(() => null);
+    if (state && state['stateInstance'] !== 'notAuthorized') return;
+  }
+}
+
+/** True when the instance's saved webhook settings differ from the wanted ones (only then a setSettings call, which restarts it, is needed). */
+export function personalWaSettingsDiffer(current: Record<string, unknown> | null | undefined, wanted: Record<string, unknown>) {
+  if (!current) return true;
+  // Keys the provider does not echo back (such as a hidden token) cannot be compared and never force a restart.
+  return Object.entries(wanted).some(([key, value]) => key in current && String(current[key] ?? '') !== String(value ?? ''));
+}
+
+/**
+ * Readies an instance for a linking code: applies webhook settings only when they changed, because a change restarts the
+ * instance and voids any code issued before the restart; then waits for two notAuthorized answers in a row so the code is
+ * issued to a settled session that WhatsApp accepts.
+ */
+export async function readyInstanceForPairing(instance: string, token: string, maxMs = 30000): Promise<string> {
+  const { instance: ignored, ...wanted } = webhookSettings(instance, await webhookToken(instance));
+  const current = await green(`waInstance${instance}/getSettings/${token}`, { timeoutMs: 8000 }).catch(() => null);
+  if (personalWaSettingsDiffer(current, wanted)) {
+    await green(`waInstance${instance}/setSettings/${token}`, { body: wanted }).catch(() => null);
+    console.info('[personal-wa] webhook settings updated before code', { instance });
+    await waitForRebootStart(instance, token, 9000);
+  }
+  const until = Date.now() + maxMs;
+  let settled = 0;
+  let state = 'unknown';
+  while (Date.now() < until) {
+    const read: Record<string, unknown> = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch(() => ({ stateInstance: 'unreachable' }));
+    state = String(read['stateInstance'] ?? 'unknown');
+    if (state === 'authorized' || state === 'blocked' || state === 'suspended') return state;
+    settled = state === 'notAuthorized' ? settled + 1 : 0;
+    if (settled >= 2) return state;
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  return settled ? 'notAuthorized' : state;
 }
 
 /** State checks wait up to 18 seconds and retry once after a short pause on slowness, 502 or temporary overload. */
@@ -287,22 +333,13 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
   // A code already shown stays the only valid one for its full 150 seconds; never swap it while the user types it.
   const { data: shown } = await admin.from('personal_wa_link_progress').select('pairing_code,code_issued_at,phone').eq('user_id', userId).eq('workspace_owner_id', workspace).maybeSingle();
   if (shown?.pairing_code && shown.phone === intl(phone) && shown.code_issued_at && Date.now() - Date.parse(shown.code_issued_at) < CODE_TTL_MS) return { kind: 'code', value: shown.pairing_code };
-  if (configure) {
-    const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
-    await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);
-    // A settings change can restart the instance; let that begin before checking readiness for a code.
-    await new Promise(r => setTimeout(r, 4000));
-  }
-  // Live pre-check: an instance left in a stale session is logged out first so it cannot block the new link.
-  let before: Record<string, unknown> = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch((e: unknown) => ({ stateInstance: 'unreachable', error: e instanceof Error ? e.message : String(e) }));
-  // After a restart the instance reboots; a code issued before it reports notAuthorized is rejected by WhatsApp.
-  for (let i = 0; i < 8 && before['stateInstance'] !== 'notAuthorized' && before['stateInstance'] !== 'authorized' && before['stateInstance'] !== 'blocked' && before['stateInstance'] !== 'suspended'; i++) {
-    await new Promise(r => setTimeout(r, 3000));
-    before = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch(() => ({ stateInstance: 'unreachable' }));
-  }
+  // Settings only when changed, then a settled notAuthorized session: a restart after the code is issued makes WhatsApp reject it.
+  const state = configure ? await readyInstanceForPairing(instance, token) : String((await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch(() => ({ stateInstance: 'unreachable' })))['stateInstance']);
+  const before = { stateInstance: state };
   console.info('[personal-wa] instance state before code', { instance, state: before['stateInstance'] });
   if (before['stateInstance'] === 'authorized') return { kind: 'linked', value: '' };
   if (before['stateInstance'] === 'blocked' || before['stateInstance'] === 'suspended') throw new Error('המופע אינו זמין לחיבור כרגע');
+  if (before['stateInstance'] !== 'notAuthorized') throw new Error('לא התקבל קוד חיבור עדיין, החיבור עדיין עולה');
   let result: Record<string, unknown>;
   try { result = await green(`waInstance${instance}/getAuthorizationCode/${token}`, { body: { phoneNumber: Number(intl(phone)) } }); }
   catch (error) {
