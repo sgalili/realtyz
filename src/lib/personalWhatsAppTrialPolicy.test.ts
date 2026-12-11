@@ -24,6 +24,17 @@ describe('personal WhatsApp trial rules', () => {
     expect(personalWaTrialCountdown(7 * 86400 - 1)).toEqual({ days: 6, clock: '23:59:59' });
   });
   it('uses 59 ILS for the monthly subscription', () => { expect(PERSONAL_WA_MONTHLY_ILS).toBe(59); });
+  it('reflects an additional 100 trial days in both the day total and countdown', () => {
+    const originalEnd = '2026-12-11T20:52:47.256Z';
+    const extendedEnd = '2027-03-21T20:52:47.256Z';
+    const start = Date.parse(originalEnd);
+    const trial = { active: true, activatedAt: '2026-12-08T20:52:47.256Z', expiresAt: extendedEnd };
+    expect(Date.parse(extendedEnd) - start).toBe(100 * 86400000);
+    expect(personalWaTrialDaysLeft(extendedEnd, start)).toBe(100);
+    expect(personalWaTrialSecondsLeft(trial, start)).toBe(100 * 86400);
+    expect(personalWaTrialCountdown(personalWaTrialSecondsLeft(trial, start))).toEqual({ days: 100, clock: '00:00:00' });
+    expect(isPersonalWaTrialPeriod(trial, start)).toBe(true);
+  });
   it('counts down to the saved trial end only after real activation', () => {
     expect(personalWaTrialSecondsLeft(null, now)).toBe(0);
     expect(personalWaTrialSecondsLeft({ activatedAt: '2026-12-01T00:00:00Z', expiresAt: '2026-12-08T02:24:00Z' }, now)).toBe(259200);

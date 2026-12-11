@@ -3,7 +3,7 @@ export const PERSONAL_WA_TRIAL_MESSAGES = 25;
 export const PERSONAL_WA_MONTHLY_ILS = 59;
 export function personalWaTrialDaysLeft(expires: string, now = Date.now()) {
   const timestamp = Date.parse(expires);
-  return Number.isFinite(timestamp) ? Math.max(0, Math.min(90, Math.ceil((timestamp-now)/86400000))) : 0;
+  return Number.isFinite(timestamp) ? Math.max(0, Math.ceil((timestamp-now)/86400000)) : 0;
 }
 
 export function showPersonalWaSubscriptionOffer(paid: boolean, trialActive: boolean, connected = false): boolean {

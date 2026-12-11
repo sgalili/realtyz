@@ -1,3 +1,7 @@
+## Personal WhatsApp trial extension December 11
+- [x] Remove daily-equivalent payment text and support saved trial durations above ninety days.
+- [x] Extended only Shay Galili Super Admin trial by exactly 100 days to March 21, 2027 at 20:52:47 UTC; preserved usage and removed the deleted instance reference. Nine focused tests passed. Signed-in mobile showed reconnection setup without daily-equivalent copy or page errors; the live timer remains hidden until the user reconnects.
+
 ## Multiple personal WhatsApp accounts December 10
 - [ ] Add paid additional-account connection with verified pairing, no trial, 59 ILS monthly billing and clear 59/30 daily equivalent.
 - [ ] Add single and multi-account selection, preserving per-account pacing and policies across campaigns.

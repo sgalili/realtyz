@@ -163,8 +163,6 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh, account
         <span className="text-sm">{accountId ? 'חשבון וואטסאפ אישי נוסף ללא תקופת ניסיון' : 'שליחת הודעות מהמספר האישי שלך'}</span>
         <span className="whitespace-nowrap text-lg font-semibold">59 ₪ לחודש</span>
       </div>
-      <div className="text-sm text-muted-foreground">כ־1.97 ₪ ליום, בחישוב של 59 חלקי 30. החיוב בכרטיס הוא חודשי ולא יומי.
-      </div>
       {pending ? (
         <div role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
           <p className="flex items-center gap-2"><Hourglass className="h-4 w-4 animate-[pulse_3s_ease-in-out_infinite]" aria-hidden="true" />ממתינים לאישור התשלום. חיבור המספר ייפתח מיד לאחר האישור.</p>
