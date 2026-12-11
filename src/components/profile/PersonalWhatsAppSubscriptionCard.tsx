@@ -459,7 +459,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
   const done = result?.kind === 'linked' && result.value === 'done';
   const step = done ? 4 : result && result.kind !== 'verify' && result.kind !== 'unavailable' && result.kind !== 'duplicate' ? 3 : verified ? 3 : otpSent ? 2 : 1;
   const steps = ['טלפון', 'אימות', 'קישור', 'סיום'];
-  const greenBtn = 'mx-auto flex min-h-12 w-full max-w-sm gap-2 bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90';
+  const greenBtn = 'mx-auto flex min-h-12 w-full max-w-sm gap-2 bg-emerald-600 text-base text-white hover:bg-emerald-700';
 
   return (
     <div className="space-y-4 text-base">
@@ -591,7 +591,7 @@ function SafeUsageRules({ workspace, phone }: { workspace?: string | null; phone
           <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--social-whatsapp))]" checked={checked} onChange={e => setChecked(e.target.checked)} />
           <span>קראתי והבנתי את הכללים. האחריות לשימוש תקין במספר חלה עליי, ושימוש החורג מההנחיות עלול לגרום לחסימת המספר על ידי WhatsApp.</span>
         </label>
-        <Button type="button" className="mx-auto flex min-h-12 w-full max-w-sm bg-social-whatsapp text-base text-social-foreground hover:bg-social-whatsapp/90" disabled={!checked || saving || !workspace || !intlPhone} onClick={() => void accept()}>{saving ? 'שומרים…' : 'אישור הכללים'}</Button>
+        <Button type="button" className="mx-auto flex min-h-12 w-full max-w-sm bg-emerald-600 text-base text-white hover:bg-emerald-700" disabled={!checked || saving || !workspace || !intlPhone} onClick={() => void accept()}>{saving ? 'שומרים…' : 'אישור הכללים'}</Button>
       </>}
     </section>
   );
