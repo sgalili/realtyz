@@ -28,7 +28,7 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
   const [search, setSearch] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
-  const [selection, setSelection] = useState<string[] | null>(null);
+  const [selection, setSelection] = useState<string[] | null>([]);
   const leads = useQuery({
     queryKey: ['wa-full-system-audiences', workspace, user?.id], enabled: !!workspace && !!user,
     queryFn: async () => {
@@ -58,7 +58,12 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
     }
     onApply([...targets.values()]);
   };
+  const categoryCount = (value: string) => rows.filter(row => row.lead_category === value).length;
   return <div className="space-y-3">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <h2 className="shrink-0 text-lg font-bold">לקוחות <span className="tabular-nums">({rows.length.toLocaleString('he-IL')})</span></h2>
+      {(['seller', 'buyer', 'landlord', 'renter'] as const).map(value => <button key={value} type="button" aria-pressed={filters.lead_category === value} onClick={() => { setFilters(previous => ({ ...previous, lead_category: previous.lead_category === value ? 'all' : value })); setSelection([]); }} className={`rounded-full border px-2.5 py-1 text-sm font-semibold ${filters.lead_category === value ? 'border-success bg-success/10 text-foreground' : 'border-border text-muted-foreground'}`}>{labels[value]} <span className="tabular-nums">({categoryCount(value)})</span></button>)}
+    </div>
     <div className="relative">
       <Input aria-label="חיפוש נמענים" value={search} onChange={event => { setSearch(event.target.value); setSelection(null); }} placeholder="חיפוש לפי שם או מספר" className="pe-11" />
       <button type="button" aria-label="סינון" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)} className={`absolute end-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md ${filtersOpen || activeFilters > 0 ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-muted'}`}><Filter className="h-4 w-4" />{activeFilters > 0 && <span className="sr-only">{activeFilters} סינונים פעילים</span>}</button>
@@ -95,6 +100,6 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
         </label>;
       })}</div>
     </>}
-    <div className="flex justify-end"><Button disabled={leads.isPending || leads.isError || selected.length === 0} onClick={apply}>בחירת נמענים ({new Set(selected.map(row => personalWaContactId(row.phone_number))).size})</Button></div>
+    {selected.length > 0 && <div className="flex justify-end"><Button variant="success" className="h-12 px-4 text-base font-bold" onClick={apply}>נבחרו {new Set(selected.map(row => personalWaContactId(row.phone_number))).size} והמשך</Button></div>}
   </div>;
 }

@@ -8,7 +8,9 @@ export function WaCampaignStepper({ steps, current, done, onOpen }: { steps: str
       {steps.map((label, index) => {
         const complete = done[index] === true;
         const active = index === current;
-        const circleTone = complete && !active
+        const circleTone = complete && active
+          ? '!border-success !bg-success !text-success-foreground ring-2 ring-foreground/70 ring-offset-2 ring-offset-background'
+          : complete
           ? '!border-success !bg-success !text-success-foreground'
           : active
             ? '!border-success !bg-[hsl(var(--inquiry-silver-top))] !text-foreground'

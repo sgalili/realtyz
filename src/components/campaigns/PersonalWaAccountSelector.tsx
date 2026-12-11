@@ -14,7 +14,8 @@ export function PersonalWaAccountSelector({ accounts, selectedIds, activeId, onA
   onAdd?: () => void;
   adding: boolean;
 }) {
-  const usable = accounts.filter(account => isPersonalWaAccountUsable(account));
+  const shown = accounts.filter(account => !!account.phone && isPersonalWaAccountUsable(account));
+  const usable = shown;
   if (!usable.length) return null;
   const toggle = (accountId: string, checked: boolean) => {
     if (checked) onChange([...new Set([...selectedIds, accountId])]);
@@ -24,13 +25,9 @@ export function PersonalWaAccountSelector({ accounts, selectedIds, activeId, onA
       if (activeId === accountId) onActive(next[0]!);
     }
   };
-  return <section aria-label="חשבונות וואטסאפ אישיים" className="space-y-2 rounded-xl border border-border bg-background p-2">
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-sm font-semibold">חשבונות לשליחה</span>
-      {onAdd && <Button type="button" variant="ghost" size="icon" aria-label="הוספת חשבון וואטסאפ אישי" title="הוספת חשבון וואטסאפ אישי" className="h-9 w-9" disabled={adding} onClick={onAdd}>{adding ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}</Button>}
-    </div>
-    {accounts.length > 1 && <div className="space-y-1">
-      {accounts.map(account => {
+  return <section aria-label="חשבונות וואטסאפ אישיים" className="space-y-1">
+    {<div className="space-y-1">
+      {shown.map(account => {
         const available = isPersonalWaAccountUsable(account);
         const selected = selectedIds.includes(account.id);
         const active = activeId === account.id;
@@ -43,7 +40,8 @@ export function PersonalWaAccountSelector({ accounts, selectedIds, activeId, onA
           </Button>
         </div>;
       })}
-      {selectedIds.length > 1 && <p className="px-2 text-xs text-muted-foreground">בוחרים נמענים בנפרד לכל חשבון. אותו נמען לא יישלח משני חשבונות.</p>}
+      {selectedIds.length > 1 && <p className="px-2 text-xs text-muted-foreground">נמענים נבחרים בנפרד לכל חשבון.</p>}
     </div>}
+    {onAdd && <Button type="button" variant="ghost" className="h-10 w-full justify-start gap-2 text-sm font-semibold" disabled={adding} onClick={onAdd}>{adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}הוספת חשבון וואטסאפ</Button>}
   </section>;
 }

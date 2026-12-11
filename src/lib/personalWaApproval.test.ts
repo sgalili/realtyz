@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible } from './personalWaApproval';
+import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible, personalWaMissing } from './personalWaApproval';
 
 it('shows the sending summary only at the fourth stage', () => {
   expect([0, 1, 2, 3].map(personalWaSummaryVisible)).toEqual([false, false, false, true]);
@@ -13,4 +13,13 @@ it('changes immediate or queued delivery only after confirmation', () => {
 
 it('keeps personal WhatsApp sending at zero credits per message', () => {
   expect(personalWaEstimatedCredits(12)).toBe(0);
+});
+
+it('names only the first missing detail and its slide', () => {
+  const ready = { connected: true, source: true, story: false, recipientsReady: true, ownSources: true, content: true, uploading: false, callReady: null, paused: false };
+  expect(personalWaMissing(ready)).toBeNull();
+  expect(personalWaMissing({ ...ready, recipientsReady: false, content: false })).toEqual({ text: 'יש לבחור לפחות נמען אחד', step: 1 });
+  expect(personalWaMissing({ ...ready, content: false })?.step).toBe(2);
+  expect(personalWaMissing({ ...ready, story: true, recipientsReady: false })).toBeNull();
+  expect(personalWaMissing({ ...ready, source: false })?.step).toBe(0);
 });
