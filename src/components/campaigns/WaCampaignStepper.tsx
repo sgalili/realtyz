@@ -16,7 +16,7 @@ export function WaCampaignStepper({ steps, current, done, onOpen }: { steps: str
             ? '!border-success !bg-[hsl(var(--inquiry-silver-top))] !text-foreground'
             : '!border-border !bg-[hsl(var(--inquiry-silver-bottom))] !text-foreground';
         return <li key={label} className="relative flex min-w-0 flex-1 flex-col items-center gap-1">
-          {index > 0 && <span aria-hidden className={`absolute top-[15px] h-0.5 w-full ${done[index - 1] ? 'bg-success' : 'bg-border'}`} style={{ insetInlineStart: '-50%' }} />}
+          {index > 0 && <span aria-hidden className={`pointer-events-none absolute top-[15px] z-0 h-[2px] w-full ${done[index - 1] ? 'bg-success' : 'bg-muted-foreground/40'}`} style={{ insetInlineStart: '-50%' }} />}
           <Button variant="ghost" type="button" onClick={() => onOpen(index)} aria-current={active ? 'step' : undefined} aria-label={`${label}${complete ? ' הושלם' : ''}`}
             className={`relative z-10 flex !h-8 !w-8 !min-h-8 !p-0 !shadow-none !bg-none items-center justify-center !rounded-full !border-2 text-sm font-bold disabled:cursor-not-allowed ${circleTone}`}>
             {complete ? <Check className="h-4 w-4" /> : index + 1}

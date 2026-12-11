@@ -514,7 +514,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
           !otpSent ? <div className="space-y-3">
             <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
             <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={phone} onChange={e => setPhone(digits(e.target.value))} />
-            {!error && <Button className={greenBtn} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
+            {!error && <Button className={`${greenBtn} ${validPhone ? '!bg-social-whatsapp !text-white !opacity-100' : '!bg-muted !text-muted-foreground'}`} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
           </div> : <div className="space-y-4">
             <p className="text-center text-base">שלחנו לך קוד ב{otpChannel} למספר <button type="button" dir="ltr" title="עריכת המספר" className="font-semibold text-primary underline" onClick={changeNumber}>{phone}</button>. אנא הזן אותו כאן: </p>
             <OtpBoxes value={otp} onChange={setOtp} disabled={busy} />
