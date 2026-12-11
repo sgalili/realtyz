@@ -53,7 +53,7 @@ it('keeps completed steps, the code and benefits stable through 502 retries and 
   expect(screen.getByText('ABCD1234')).toBeInTheDocument();
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
   }
 
   const alert = screen.getByRole('alert');
@@ -69,7 +69,7 @@ it('keeps completed steps, the code and benefits stable through 502 retries and 
 
   fireEvent.click(screen.getByRole('button', { name: 'בדיקה חוזרת' }));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
   expect(mocks.poll).toHaveBeenCalledTimes(4);
   expect(screen.getByText('ABCD1234')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();

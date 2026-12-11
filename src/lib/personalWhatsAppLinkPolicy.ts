@@ -6,8 +6,9 @@ export type PersonalWaLinkResult = {
   value: string;
 };
 
-export function personalWaPollDelay(_kind: PersonalWaLinkResult['kind']) {
-  return GREEN_PROVISION_POLL_MS;
+// While a code is on screen, check every 10 seconds: denser state checks hit provider limits (429) during pairing.
+export function personalWaPollDelay(kind: PersonalWaLinkResult['kind']) {
+  return kind === 'code' ? 10000 : GREEN_PROVISION_POLL_MS;
 }
 
 /** Temporary provider slowness or overload must keep the saved pairing flow alive and retry quietly. */

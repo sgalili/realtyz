@@ -4,7 +4,7 @@ import { GREEN_PROVISION_TIMEOUT_MS, isPersonalWaTemporaryStateError, personalWa
 describe('Green API partner pairing cadence', () => {
   it('polls provisioning every five seconds and QR every two seconds', () => {
     expect(personalWaPollDelay('provisioning')).toBe(5000);
-    expect(personalWaPollDelay('code')).toBe(5000);
+    expect(personalWaPollDelay('code')).toBe(10000);
     
   });
 

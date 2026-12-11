@@ -504,8 +504,8 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
         ) : !result || result.kind === 'verify' ? (
           !otpSent ? <div className="space-y-3">
             <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
-            <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={phone} onChange={e => setPhone(digits(e.target.value))} />
-            {!error && <Button className={`${greenBtn} ${validPhone ? '!bg-social-whatsapp !text-white !opacity-100' : '!bg-muted !text-muted-foreground'}`} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
+            <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={phone} onChange={e => { const d = digits(e.target.value); setPhone(d.startsWith('9725') ? `0${d.slice(3)}` : d); }} />
+            {!error && <Button className={`${greenBtn} ${validPhone ? '!bg-emerald-600 !text-white !opacity-100 hover:!bg-emerald-700' : '!bg-muted !text-muted-foreground'}`} style={validPhone ? { backgroundColor: '#059669', color: '#ffffff', opacity: 1 } : undefined} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
           </div> : <div className="space-y-4">
             <p className="text-center text-base">שלחנו לך קוד ב{otpChannel} למספר <button type="button" dir="ltr" title="עריכת המספר" className="font-semibold text-primary underline" onClick={changeNumber}>{phone}</button>. אנא הזן אותו כאן: </p>
             <OtpBoxes value={otp} onChange={setOtp} disabled={busy} />
@@ -520,7 +520,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
               {!result.value && <p role="status" className="text-sm text-muted-foreground">הקוד עדיין לא התקבל מהמופע. ממתינים, זה מתעדכן לבד</p>}
               <p className="text-sm text-muted-foreground">בתוקף עוד {Math.max(0, CODE_TTL_S - secs(phaseStart))} שניות</p>
               <WhatsAppLinkSlider />
-              {result.value && !confirmStartedAt && !error && <Button type="button" className={greenBtn} onClick={() => { console.info('[personal-wa] user confirmed device, live status check started'); setConfirmStartedAt(Date.now()); setPollRound(n => n + 1); }}><CheckCircle2 className="h-5 w-5" />הזנתי ואישרתי את הקוד</Button>}
+              {/* No manual confirmation: the background check detects the linked device on its own. */}
               {confirmStartedAt && !error && <div role="status" className="space-y-1 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3">
                 <p className="flex items-center justify-center gap-2 font-semibold"><Loader2 className="h-5 w-5 animate-spin" />ממתין לאישור חיבור...</p>
                 <p className="text-sm text-muted-foreground"><span dir="ltr" className="tabular-nums">{secs(confirmStartedAt)}</span> מתוך {PERSONAL_WA_CONFIRM_TIMEOUT_MS / 1000} שניות · מצב נוכחי: {linkState === 'notAuthorized' ? 'המכשיר טרם אושר' : linkState === 'starting' ? 'המופע עולה' : linkState === 'authorized' ? 'אושר, מאמתים מספר' : linkState ? linkState : 'בודקים'}</p>

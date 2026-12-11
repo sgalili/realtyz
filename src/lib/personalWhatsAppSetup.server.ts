@@ -173,8 +173,8 @@ export async function readPersonalWaSetup(admin: Client, userId: string, workspa
   const trial = trialRead.data;
   const trialActive = trial?.status === 'active' && (!trial.activated_at || Date.parse(trial.expires_at) > Date.now());
   let row = settings.data;
-  // Self-heal: a trial number that was linked on this instance but whose saved status drifted (error/pending) is re-verified live once; only an authorized answer restores it.
-  if (row?.green_api_instance_id && row.qr_phone && row.qr_status !== 'connected' && row.qr_status !== 'disconnected' && row.connection_type === 'qr_session' && trial?.activated_at && trial.instance_id === row.green_api_instance_id && trial.phone === row.qr_phone) {
+  // Self-heal: a trial number that was linked on this instance but whose saved status drifted (error/pending) is re-verified live once (never while pending, so a code being typed gets no extra provider calls); only an authorized answer restores it.
+  if (row?.green_api_instance_id && row.qr_phone && row.qr_status === 'error' && row.connection_type === 'qr_session' && trial?.activated_at && trial.instance_id === row.green_api_instance_id && trial.phone === row.qr_phone) {
     try {
       const live = await checkPersonalWaLink(admin, userId, workspace, `0${row.qr_phone.slice(3)}`);
       if (live.connected) row = { ...row, qr_status: 'connected' };
@@ -323,8 +323,7 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
   console.info('[personal-wa] pairing code issued', { instance, phoneLast4: intl(phone).slice(-4) });
   const issued = new Date().toISOString();
   await savePersonalWaProgress(admin, userId, workspace, { phone: intl(phone), pairing_code: result['code'], code_issued_at: issued, phase_started_at: issued });
-  const after = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch(() => ({ stateInstance: 'unreachable' }));
-  console.info('[personal-wa] instance state after code', { instance, state: after['stateInstance'] });
+  // No extra state call right after issuing: the pairing session must stay untouched while the user types the code.
   return { kind: 'code', value: result['code'] };
 }
 

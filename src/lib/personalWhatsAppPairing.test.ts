@@ -91,7 +91,7 @@ describe('single personal phone-code flow', () => {
     const f = fixture(false, true, [], false, [502]);
     expect(await pollPersonalWaPairing(f.admin, 'owner', 'owner', '0546811841')).toEqual({ connected: false, kind: 'code', value: '12345678' });
     // One retry in the poll check, then live checks before and after issuing the code.
-    expect(f.request.mock.calls.filter(([url]) => String(url).includes('/getStateInstance/'))).toHaveLength(4);
+    expect(f.request.mock.calls.filter(([url]) => String(url).includes('/getStateInstance/'))).toHaveLength(3);
     expect(f.request.mock.calls.some(([url]) => String(url).includes('/createInstance/'))).toBe(false);
   }, 10000);
 });
