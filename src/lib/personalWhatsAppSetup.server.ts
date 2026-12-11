@@ -7,7 +7,8 @@ import { isPersonalWaTemporaryStateError, personalWaProvisioningExpired, type Pe
 type Client = SupabaseClient<Database>;
 export type PersonalWaStage = 'trial_offer' | 'unpaid' | 'payment_pending' | 'link' | 'connected';
 const GREEN = 'https://api.green-api.com';
-const intl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
+// Accepts 05X local, 5X without the zero, or an already international 972 number; always returns 9725XXXXXXXX.
+const intl = (local: string) => { const d = local.replace(/\D/g, ''); return d.startsWith('972') ? `972${d.slice(3).replace(/^0/, '')}` : `972${d.replace(/^0/, '')}`; };
 
 /** Instance calls go to the instance's own host (first four digits of its id); partner calls use the shared host. */
 export function greenHostFor(path: string) {
@@ -289,6 +290,8 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
   if (configure) {
     const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
     await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);
+    // A settings change can restart the instance; let that begin before checking readiness for a code.
+    await new Promise(r => setTimeout(r, 4000));
   }
   // Live pre-check: an instance left in a stale session is logged out first so it cannot block the new link.
   let before: Record<string, unknown> = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch((e: unknown) => ({ stateInstance: 'unreachable', error: e instanceof Error ? e.message : String(e) }));

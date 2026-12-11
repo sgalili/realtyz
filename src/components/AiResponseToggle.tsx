@@ -137,7 +137,8 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName,
   const [guideOpen, setGuideOpen] = useState(false);
   const [selectedModule, setSelectedModule] = useState<RitaAutomationModule>(module);
   const active = settings.enable_ai_autopilot === true;
-  const callsActive = settings.enable_voice_calls === true;
+  // No phone answering service exists, so the avatar never shows a red calls ring.
+  const callRing = false;
   void active;
   const ritaMode = clientKind ? clientKindRitaMode(settings, clientKind) : workspaceRitaMode(settings);
 
@@ -159,11 +160,11 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName,
       className={cn('h-11 w-11 rounded-md text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40', className)}
       onClick={() => setOpen(true)}
     >
-      <span data-rita-avatar-state={ritaMode === 'off' ? (callsActive ? 'calls' : 'inactive') : callsActive ? `${ritaMode}-and-calls` : ritaMode} className="inline-flex p-[10px] -m-[10px]">
+      <span data-rita-avatar-state={ritaMode === 'off' ? (callRing ? 'calls' : 'inactive') : callRing ? `${ritaMode}-and-calls` : ritaMode} className="inline-flex p-[10px] -m-[10px]">
         {/* Rings are bordered wrappers with 1px transparent padding, so the gap shows the hero behind it, not white. */}
         {/* Concentric radii: each 2px border + 1px gap adds exactly 3px to the 6px photo corner. */}
-        <span className={cn('inline-flex', callsActive ? (ritaMode === 'off' ? 'rounded-[9px] border-2 border-call p-px' : 'rounded-[12px] border-2 border-call p-px') : '')}>
-          <span className={cn('inline-flex', ritaMode === 'off' ? (callsActive ? 'rounded-[6px]' : 'rounded-[8px] border-2 border-muted-foreground/60') : cn('rounded-[9px] border-2 p-px', ritaMode === 'autopilot' ? 'border-success' : 'border-[#f97316]'))}>
+        <span className={cn('inline-flex', callRing ? (ritaMode === 'off' ? 'rounded-[9px] border-2 border-call p-px' : 'rounded-[12px] border-2 border-call p-px') : '')}>
+          <span className={cn('inline-flex', ritaMode === 'off' ? (callRing ? 'rounded-[6px]' : 'rounded-[8px] border-2 border-muted-foreground/60') : cn('rounded-[9px] border-2 p-px', ritaMode === 'autopilot' ? 'border-success' : 'border-[#f97316]'))}>
             <RitaAvatar className={cn('h-[24px] w-[24px] !rounded-[6px] ring-0', avatarClassName)} imageClassName={cn(ritaMode === 'off' && 'grayscale')} />
           </span>
         </span>

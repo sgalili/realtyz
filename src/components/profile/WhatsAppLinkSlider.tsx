@@ -37,11 +37,16 @@ const slides: SlideData[] = [
 export function WhatsAppLinkSlider() {
   const [open, setOpen] = useState<number | null>(null);
   return (
-    <section aria-label="מה אפשר לעשות עם הוואטסאפ האישי" className="min-w-0 space-y-3 rounded-lg border bg-muted/40 p-3 text-right">
-      <p className="text-lg font-bold">מה אפשר לעשות עם הוואטסאפ האישי</p>
-      <p className="rounded-md bg-background p-3 text-base leading-relaxed">אחרי החיבור תוכלו לשלוח קמפיינים לאנשי קשר ולקבוצות, לפרסם סטורי ולתת לריטה לענות מהמספר שלכם. לחיבור: בוואטסאפ פותחים את התפריט, בוחרים מכשירים מקושרים, לוחצים קישור מכשיר, בוחרים קישור באמצעות מספר הטלפון ומקלידים ידנית את הקוד שמופיע כאן.</p>
+    <section aria-label="איך מקלידים את קוד הקישור" className="min-w-0 space-y-3 rounded-lg border bg-muted/40 p-3 text-right">
+      <ol className="list-inside list-decimal space-y-1 rounded-md bg-background p-3 text-base leading-relaxed">
+        <li>פתח את אפליקציית וואטסאפ אצלך במכשיר הטלפון</li>
+        <li>פתח את התפריט ובחר מכשירים מקושרים</li>
+        <li>לחץ על קישור מכשיר</li>
+        <li>בחר למטה קישור באמצעות מספר הטלפון</li>
+        <li>הקלד ידנית את הקוד שמופיע כאן</li>
+      </ol>
       <div className="grid grid-cols-5 gap-2">
-        {slides.map((slide, i) => <button key={i} type="button" aria-label={`פתיחת תמונה ${i + 1} במסך מלא`} onClick={() => setOpen(i)} className="relative min-w-0">
+        {slides.map((slide, i) => ({ slide, i })).reverse().map(({ slide, i }) => <button key={i} type="button" aria-label={`פתיחת תמונה ${i + 1} במסך מלא`} onClick={() => setOpen(i)} className="relative min-w-0">
           <Shot src={slide.src} alt={slide.alt} mark={slide.mark} compact />
           <span className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-foreground text-xs font-bold text-background">{i + 1}</span>
         </button>)}

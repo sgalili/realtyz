@@ -17,6 +17,7 @@ export function PersonalWaTrialNotice() {
   ];
   return (
     <section className="shrink-0 space-y-3 overflow-visible break-words rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4 text-start" aria-label="יתרונות הוואטסאפ האישי ותנאי הניסיון">
+      <h3 className="text-lg font-bold">מה אפשר לעשות עם הוואטסאפ האישי?</h3>
       <ul className="space-y-2">
         {benefits.map(benefit => <li key={benefit} className="flex items-start gap-2 text-base"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-social-whatsapp" aria-hidden="true" />{benefit}</li>)}
       </ul>

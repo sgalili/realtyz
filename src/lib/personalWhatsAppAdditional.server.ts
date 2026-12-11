@@ -6,7 +6,7 @@ import { personalGreenLinkedPhone } from './personalWhatsAppProvider.server';
 
 type Client = SupabaseClient<Database>;
 type Progress = { phone: string; otp_sent_at?: string | null; otp_channel?: string | null; pairing_code?: string | null; code_issued_at?: string | null; phase_started_at?: string | null; updated_at: string };
-const intl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
+const intl = (local: string) => { const d = local.replace(/\D/g, ''); return d.startsWith('972') ? `972${d.slice(3).replace(/^0/, '')}` : `972${d.replace(/^0/, '')}`; };
 const CODE_TTL_MS = 150_000;
 const PROGRESS_TTL_MS = 30 * 60_000;
 
@@ -140,6 +140,10 @@ async function requestAdditionalCode(admin: Client, owner: string, accountId: st
   if (!account.green_api_instance_id || !account.green_api_token) throw new Error('provisioning_unavailable');
   const instance = account.green_api_instance_id;
   const token = account.green_api_token;
+  // Settings first: applying them can restart the instance, which would void a code issued just before.
+  const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
+  await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);
+  await new Promise(r => setTimeout(r, 4000));
   let state = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`);
   // Wait for a rebooted instance to be ready, otherwise WhatsApp rejects the new code.
   for (let i = 0; i < 8 && !['notAuthorized', 'authorized', 'blocked', 'suspended'].includes(String(state['stateInstance'])); i++) {
@@ -148,8 +152,6 @@ async function requestAdditionalCode(admin: Client, owner: string, accountId: st
   }
   if (state['stateInstance'] === 'authorized') return { kind: 'linked' as const, value: '' };
   if (state['stateInstance'] === 'blocked' || state['stateInstance'] === 'suspended') throw new Error('המופע אינו זמין לחיבור כרגע');
-  const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
-  await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);
   const result = await green(`waInstance${instance}/getAuthorizationCode/${token}`, { body: { phoneNumber: Number(phone) } });
   if (result['status'] !== true || typeof result['code'] !== 'string' || !result['code'].trim()) throw new Error('לא התקבל קוד חיבור. אפשר לבקש קוד חדש');
   const now = new Date().toISOString();
