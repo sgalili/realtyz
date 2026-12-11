@@ -291,7 +291,12 @@ async function requestPairing(admin: Client, userId: string, workspace: string, 
     await green(`waInstance${instance}/setSettings/${token}`, { body: settings }).catch(() => null);
   }
   // Live pre-check: an instance left in a stale session is logged out first so it cannot block the new link.
-  const before = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch((e: unknown) => ({ stateInstance: 'unreachable', error: e instanceof Error ? e.message : String(e) }));
+  let before: Record<string, unknown> = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch((e: unknown) => ({ stateInstance: 'unreachable', error: e instanceof Error ? e.message : String(e) }));
+  // After a restart the instance reboots; a code issued before it reports notAuthorized is rejected by WhatsApp.
+  for (let i = 0; i < 8 && before['stateInstance'] !== 'notAuthorized' && before['stateInstance'] !== 'authorized' && before['stateInstance'] !== 'blocked' && before['stateInstance'] !== 'suspended'; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    before = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch(() => ({ stateInstance: 'unreachable' }));
+  }
   console.info('[personal-wa] instance state before code', { instance, state: before['stateInstance'] });
   if (before['stateInstance'] === 'authorized') return { kind: 'linked', value: '' };
   if (before['stateInstance'] === 'blocked' || before['stateInstance'] === 'suspended') throw new Error('המופע אינו זמין לחיבור כרגע');

@@ -237,14 +237,6 @@ function PersonalWaDiagnostics({ workspace }: { workspace: string }) {
   </details>;
 }
 
-function WhatsAppLinkErrorHelp({ onNewCode, busy }: { onNewCode: () => void; busy: boolean }) {
-  return <div role="note" className="space-y-2 rounded-xl border border-border bg-muted/40 p-3 text-center text-sm">
-    <p className="font-semibold text-foreground">הופיעה בוואטסאפ ההודעה "לא ניתן לקשר את המכשיר"?</p>
-    <p className="text-muted-foreground">השגיאה מגיעה מאפליקציית WhatsApp עצמה, לא מהמערכת. בדרך כלל הסיבה היא קוד שפג תוקפו, הגבלת ניסיונות זמנית של וואטסאפ או בעיית חיבור רגעית. הפיקו קוד חדש והקלידו אותו מיד.</p>
-    <Button type="button" variant="outline" className="mx-auto flex min-h-11 w-full max-w-sm gap-2" disabled={busy} onClick={onNewCode}><RefreshCw className="h-4 w-4" />הפק קוד חדש</Button>
-  </div>;
-}
-
 function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onConnected, onLinked, showIdentity, onRequirePayment, openRequest, initiallyPending, progress, accountId }: { provisioningReady: boolean; paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; onLinked: () => void; showIdentity: boolean; onRequirePayment: () => void; openRequest: number; initiallyPending: boolean; progress: PersonalWaProgress; accountId?: string }) {
   const { user } = useAuth();
   const workspace = user?.id ?? null;
@@ -309,8 +301,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
     if (err && !reason) { const ctx = (err as { context?: Response }).context; const body = ctx ? await ctx.clone().json().catch(() => null) as { error?: string } | null : null; reason = body?.error ?? ''; }
     if (err || !data?.verified) throw new Error(reason || 'הקוד שגוי');
     setVerified(true);
-    // A verified number continues straight to instance preparation; no extra click and no step bouncing.
-    if (provisioningReady) window.setTimeout(() => startRef.current(), 0);
+    // The linking code is requested only when the user presses the button.
   }, () => void verifyOtp());
 
   const triedOtp = useRef('');
@@ -544,7 +535,6 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
             {result.kind === 'linked' && <p role="status" className="flex items-center justify-center gap-2 text-success"><Loader2 className="h-5 w-5 animate-spin" />המכשיר קושר, מאשרים…</p>}
           </div>
         )}
-        {!done && (result?.kind === 'code' || result?.kind === 'expired' || (error && !!result)) && <WhatsAppLinkErrorHelp busy={busy} onNewCode={() => void newCode()} />}
         {superAdmin && workspace && !done && <PersonalWaDiagnostics workspace={workspace} />}
         {!done && !busy && !error && (result?.kind === 'unavailable' || (result?.kind === 'provisioning' && secs(phaseStart) > 600)) && <p className="text-center text-sm text-muted-foreground">נתקעתם? <button type="button" className="font-semibold text-primary underline" disabled={busy} onClick={() => void resetFlow()}>התחלה מחדש למספר הזה</button></p>}
       </>}

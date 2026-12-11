@@ -140,7 +140,12 @@ async function requestAdditionalCode(admin: Client, owner: string, accountId: st
   if (!account.green_api_instance_id || !account.green_api_token) throw new Error('provisioning_unavailable');
   const instance = account.green_api_instance_id;
   const token = account.green_api_token;
-  const state = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`);
+  let state = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`);
+  // Wait for a rebooted instance to be ready, otherwise WhatsApp rejects the new code.
+  for (let i = 0; i < 8 && !['notAuthorized', 'authorized', 'blocked', 'suspended'].includes(String(state['stateInstance'])); i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    state = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`).catch(() => ({ stateInstance: 'unreachable' }));
+  }
   if (state['stateInstance'] === 'authorized') return { kind: 'linked' as const, value: '' };
   if (state['stateInstance'] === 'blocked' || state['stateInstance'] === 'suspended') throw new Error('המופע אינו זמין לחיבור כרגע');
   const { instance: ignored, ...settings } = webhookSettings(instance, await webhookToken(instance));
