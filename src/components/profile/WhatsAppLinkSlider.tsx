@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
 import shot1 from '@/assets/wa-link-1.jpg.asset.json';
@@ -9,53 +10,65 @@ import shot4 from '@/assets/wa-link-4.jpg.asset.json';
 import shot5 from '@/assets/wa-link-5.jpg.asset.json';
 
 type Mark = { left: number; top: number; width: number; height: number };
-function Shot({ src, mark, alt }: { src: string; mark: Mark; alt: string }) {
+function Shot({ src, mark, alt, compact }: { src: string; mark: Mark; alt: string; compact?: boolean }) {
+  const below = mark.top < 15;
+  const arrowSize = compact ? 'h-5 w-5' : 'h-10 w-10';
   return (
-    <div className="relative mx-auto aspect-[480/1120] w-full max-w-[480px] overflow-hidden rounded-lg border-2 border-foreground/80 bg-background">
+    <div className={`relative mx-auto aspect-[480/1120] w-full max-w-[480px] overflow-hidden bg-background ${compact ? 'rounded-md border' : 'rounded-lg border-2 border-foreground/80'}`}>
       <img src={src} alt={alt} width={480} height={1120} draggable={false} className="h-full w-full object-cover" />
-      <span aria-hidden="true" className="pointer-events-none absolute rounded-lg border-4 border-destructive" style={{ left: `${mark.left}%`, top: `${mark.top}%`, width: `${mark.width}%`, height: `${mark.height}%` }} />
+      <span aria-hidden="true" className={`pointer-events-none absolute border-destructive ${compact ? 'rounded border-2' : 'rounded-lg border-4'}`} style={{ left: `${mark.left}%`, top: `${mark.top}%`, width: `${mark.width}%`, height: `${mark.height}%` }} />
+      <span aria-hidden="true" className="pointer-events-none absolute -translate-x-1/2 text-destructive drop-shadow" style={{ left: `${mark.left + mark.width / 2}%`, top: below ? `${mark.top + mark.height}%` : undefined, bottom: below ? undefined : `${100 - mark.top}%` }}>
+        {below ? <ArrowUp className={arrowSize} strokeWidth={3} /> : <ArrowDown className={arrowSize} strokeWidth={3} />}
+      </span>
     </div>
   );
 }
 
-const slides: { title: string; screen: ReactNode }[] = [
-  { title: 'פותחים את התפריט (שלוש הנקודות למעלה) ובוחרים "מכשירים מקושרים"', screen: <Shot src={shot1.url} alt="תפריט WhatsApp עם מכשירים מקושרים" mark={{ left: 15, top: 20.8, width: 42, height: 6 }} /> },
-  { title: 'לוחצים על הכפתור הירוק "קישור מכשיר"', screen: <Shot src={shot2.url} alt="מסך מכשירים מקושרים" mark={{ left: 4, top: 35, width: 92, height: 5.5 }} /> },
-  { title: 'בוחרים למטה "קישור באמצעות מספר הטלפון"', screen: <Shot src={shot3.url} alt="מסך סריקת קוד" mark={{ left: 16, top: 89, width: 68, height: 6.5 }} /> },
-  { title: 'מקלידים ידנית את 8 התווים שמופיעים כאן (אי אפשר להדביק)', screen: <Shot src={shot4.url} alt="מסך הזנת הקוד" mark={{ left: 3.5, top: 25, width: 93, height: 6.5 }} /> },
-  { title: 'ממתינים ל"מתבצעת התחברות", חוזרים לכאן והמסך עובר לשלב הסיום', screen: <Shot src={shot5.url} alt="התחברות מתבצעת" mark={{ left: 7, top: 44, width: 86, height: 11 }} /> },
+type SlideData = { title: string; src: string; alt: string; mark: Mark };
+const slides: SlideData[] = [
+  { title: 'פותחים את התפריט (שלוש הנקודות למעלה) ובוחרים "מכשירים מקושרים"', src: shot1.url, alt: 'תפריט WhatsApp עם מכשירים מקושרים', mark: { left: 15, top: 20.8, width: 42, height: 6 } },
+  { title: 'לוחצים על הכפתור הירוק "קישור מכשיר"', src: shot2.url, alt: 'מסך מכשירים מקושרים', mark: { left: 4, top: 35, width: 92, height: 5.5 } },
+  { title: 'בוחרים למטה "קישור באמצעות מספר הטלפון"', src: shot3.url, alt: 'מסך סריקת קוד', mark: { left: 16, top: 89, width: 68, height: 6.5 } },
+  { title: 'מקלידים ידנית את 8 התווים שמופיעים כאן (אי אפשר להדביק)', src: shot4.url, alt: 'מסך הזנת הקוד', mark: { left: 3.5, top: 25, width: 93, height: 6.5 } },
+  { title: 'ממתינים ל"מתבצעת התחברות", חוזרים לכאן והמסך עובר לשלב הסיום', src: shot5.url, alt: 'התחברות מתבצעת', mark: { left: 7, top: 44, width: 86, height: 11 } },
 ];
 
-/** Linking guide: advances every 4 seconds, holds while pressed, and offers pause and manual paging. */
+/** Linking guide: one short explanation, numbered thumbnails, and a manual full screen slider opened only by a click. */
 export function WhatsAppLinkSlider() {
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [held, setHeld] = useState(false);
-  useEffect(() => { setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches); }, []);
-  useEffect(() => {
-    if (!playing || held) return;
-    const id = window.setTimeout(() => setIndex(i => (i + 1) % slides.length), 4000);
-    return () => window.clearTimeout(id);
-  }, [playing, held, index]);
-  const go = (d: number) => { setPlaying(false); setIndex(i => (i + d + slides.length) % slides.length); };
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <section aria-label="מה אפשר לעשות עם הוואטסאפ האישי" className="min-w-0 space-y-3 rounded-lg border bg-muted/40 p-3 text-right">
+      <p className="text-lg font-bold">מה אפשר לעשות עם הוואטסאפ האישי</p>
+      <p className="rounded-md bg-background p-3 text-base leading-relaxed">אחרי החיבור תוכלו לשלוח קמפיינים לאנשי קשר ולקבוצות, לפרסם סטורי ולתת לריטה לענות מהמספר שלכם. לחיבור: בוואטסאפ פותחים את התפריט, בוחרים מכשירים מקושרים, לוחצים קישור מכשיר, בוחרים קישור באמצעות מספר הטלפון ומקלידים ידנית את הקוד שמופיע כאן.</p>
+      <div className="grid grid-cols-5 gap-2">
+        {slides.map((slide, i) => <button key={i} type="button" aria-label={`פתיחת תמונה ${i + 1} במסך מלא`} onClick={() => setOpen(i)} className="relative min-w-0">
+          <Shot src={slide.src} alt={slide.alt} mark={slide.mark} compact />
+          <span className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-foreground text-xs font-bold text-background">{i + 1}</span>
+        </button>)}
+      </div>
+      <Dialog open={open !== null} onOpenChange={value => { if (!value) setOpen(null); }}>
+        <DialogContent dir="rtl" className="max-h-[100dvh] w-full max-w-lg overflow-y-auto text-right">
+          <DialogHeader><DialogTitle>איך מחברים את הוואטסאפ האישי</DialogTitle></DialogHeader>
+          {open !== null && <FullSlider index={open} onIndex={setOpen} />}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+function FullSlider({ index, onIndex }: { index: number; onIndex: (i: number) => void }) {
   const slide = slides[index] ?? slides[0];
   if (!slide) return null;
-  const release = () => setHeld(false);
+  const go = (d: number) => onIndex((index + d + slides.length) % slides.length);
   return (
-    <section aria-roledescription="carousel" aria-label="איך מקשרים בטלפון" className="min-w-0 space-y-3 rounded-lg border bg-muted/40 p-2 text-center sm:p-4">
-      <p className="text-lg font-semibold">איך מקשרים בטלפון</p>
-      <div className="select-none touch-pan-y" onPointerDown={() => setHeld(true)} onPointerUp={release} onPointerLeave={release} onPointerCancel={release} onContextMenu={e => e.preventDefault()}>
-        <div aria-live={playing ? 'off' : 'polite'} className="space-y-3">
-          <p className="flex min-h-24 items-center justify-center text-lg leading-snug sm:min-h-20"><span><b>שלב {index + 1}:</b> {slide.title}</span></p>
-          {slide.screen}
-        </div>
-      </div>
+    <div className="space-y-3 text-center">
+      <p className="flex min-h-16 items-center justify-center text-lg leading-snug"><span><b>{index + 1}.</b> {slide.title}</span></p>
+      <Shot src={slide.src} alt={slide.alt} mark={slide.mark} />
       <div className="flex items-center justify-center gap-3">
-        <Button type="button" variant="outline" size="icon" aria-label="השלב הקודם" className="rounded-full" onClick={() => go(-1)}><ChevronRight /></Button>
-        <div className="flex gap-1.5">{slides.map((_, i) => <Button key={i} type="button" variant="ghost" aria-label={`שלב ${i + 1}`} aria-current={i === index ? 'step' : undefined} onClick={() => { setPlaying(false); setIndex(i); }} className="h-8 w-5 p-0 hover:bg-transparent"><span className={`h-2.5 w-full rounded-full ${i === index ? 'bg-social-whatsapp' : 'bg-border'}`} /></Button>)}</div>
-        <Button type="button" variant="outline" size="icon" aria-label="השלב הבא" className="rounded-full" onClick={() => go(1)}><ChevronLeft /></Button>
-        <Button type="button" variant="outline" size="icon" aria-label={playing ? 'עצירת ההסבר' : 'הפעלת ההסבר'} className="rounded-full" onClick={() => setPlaying(p => !p)}>{playing ? <Pause /> : <Play />}</Button>
+        <Button type="button" variant="outline" size="icon" aria-label="התמונה הקודמת" className="rounded-full" onClick={() => go(-1)}><ChevronRight /></Button>
+        <span className="tabular-nums font-semibold">{index + 1} / {slides.length}</span>
+        <Button type="button" variant="outline" size="icon" aria-label="התמונה הבאה" className="rounded-full" onClick={() => go(1)}><ChevronLeft /></Button>
       </div>
-    </section>
+    </div>
   );
 }
