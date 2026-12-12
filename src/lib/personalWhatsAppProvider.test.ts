@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { personalGreenRequest, personalGreenContacts, personalGreenContactDetails, personalGreenGroupDetails, personalGreenLinkedPhone, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
+import { personalGreenRequest, personalGreenGroups, personalGreenContacts, personalGreenContactDetails, personalGreenGroupDetails, personalGreenLinkedPhone, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
 const connection = { instance: '123456', token: 'test-token', phone: '972501111111' };
 it('retains a real group photo and uses a clean empty value when unavailable', async () => {
   const request = vi.fn<typeof fetch>(async url => String(url).includes('/getAvatar/') ? Response.json({urlAvatar:'https://images.example/group.jpg'}) : Response.json({participants:[]}));
@@ -71,6 +71,18 @@ describe('personal Green API campaign dispatch', () => {
   });
 });
 describe('personal contact presentation', () => {
+  it('retains all 11831 synced contacts and their available names/photos', async () => {
+    const rows = Array.from({ length: 11831 }, (_, index) => ({ id: `97250${String(index).padStart(7, '0')}@c.us`, contactName: `איש קשר ${index}`, avatar: 'https://images.example/profile.jpg' }));
+    const result = await personalGreenContacts(connection, async () => Response.json(rows));
+    expect(result).toHaveLength(11831);
+    expect(result[11830]).toEqual({ id: rows[11830]?.id, name: 'איש קשר 11830', photo: 'https://images.example/profile.jpg' });
+  });
+  it('retains all synced groups beyond 500, including archive status and photos', async () => {
+    const rows = Array.from({ length: 700 }, (_, index) => ({ id: `${120001 + index}@g.us`, contactName: `קבוצה ${index}`, avatar: 'https://images.example/group.jpg', archived: index === 699 }));
+    const result = await personalGreenGroups(connection, async () => Response.json(rows));
+    expect(result).toHaveLength(700);
+    expect(result[699]).toEqual({ id: '120700@g.us', name: 'קבוצה 699', photo: 'https://images.example/group.jpg', archived: true });
+  });
   it('loads contact choices from the actual address book on the instance host', async () => {
     const request = vi.fn<typeof fetch>(async () => Response.json([{ id: '972501111111@c.us', name: 'דני כהן' }, { id: '120001@g.us', name: 'קבוצה' }]));
     expect(await personalGreenContacts(connection, request)).toEqual([{ id: '972501111111@c.us', name: 'דני כהן' }]);

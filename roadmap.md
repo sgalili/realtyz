@@ -1,3 +1,9 @@
+## Full personal WhatsApp recipient lists December 12
+- [x] Full virtual scroll and normalized name/phone/fact search over every saved contact/group, with no 300/500/20000 presentation caps.
+- [x] Preserve available full names/photos through refresh and cloud/device snapshots; bounded visible-row enrichment with stable query placeholder Maps fixes deep-scroll render loops.
+- [x] 56 tests passed; signed-in desktop/mobile verified all 11831 contacts, 226 active and 29 archived groups, deepest scroll, name/phone/group search and single-selection removal without sending. Group profile photos visibly loaded; build OK.
+- [ ] Populate names/photos not returned by WhatsApp: no fabricated names; unavailable/private profile data uses a clean fallback. Provider readbacks cannot guarantee a full name or photo for every number.
+
 ## Contact menu, feedback and campaign follow-up December 12
 - [x] Shared expandable contact menu with Rita photo, native WhatsApp logo for human contact and inline topic-first feedback.
 - [x] Feedback immutable preview and explicit send confirmation, atomic service-only feedback/account-wide Super Admin incoming notifications and one official WhatsApp attempt with actual acceptance state; duplicate ids never resend. Applied migrations 0463 and 0464.

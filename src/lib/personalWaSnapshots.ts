@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 
-export type PersonalWaSnapshotRow = { id: string; name: string };
+export type PersonalWaSnapshotRow = { id: string; name: string; photo?: string | null; archived?: boolean };
 type Kind = 'contacts' | 'groups';
 
 /** Saved list for the signed-in owner's own instance; empty or unavailable returns undefined so the live read still runs. */
@@ -13,7 +13,7 @@ export async function readPersonalWaSnapshot(kind: Kind, workspace: string, user
 }
 
 /** Saves a non-empty live list in the background; failures never affect the screen. */
-export function writePersonalWaSnapshot(kind: Kind, workspace: string, user: string | undefined, instance: string | null | undefined, rows: { id: string; name: string }[]) {
+export function writePersonalWaSnapshot(kind: Kind, workspace: string, user: string | undefined, instance: string | null | undefined, rows: PersonalWaSnapshotRow[]) {
   if (!user || !instance || workspace !== user || !rows.length) return;
-  void supabase.from('personal_wa_recipient_snapshots').upsert({ user_id: user, workspace_owner_id: workspace, instance_id: instance, kind, rows: rows.slice(0, 20000).map(row => ({ id: row.id, name: row.name })), updated_at: new Date().toISOString() }).then(() => undefined, () => undefined);
+  void supabase.from('personal_wa_recipient_snapshots').upsert({ user_id: user, workspace_owner_id: workspace, instance_id: instance, kind, rows: rows.map(row => ({ id: row.id, name: row.name, photo: row.photo ?? null, archived: row.archived ?? false })), updated_at: new Date().toISOString() }).then(() => undefined, () => undefined);
 }

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalWaRecipientKey } from '@/lib/personalWhatsAppEntryPolicy';
 import { readPersonalWaSnapshot, writePersonalWaSnapshot } from '@/lib/personalWaSnapshots';
+import { mergePersonalWaRecipients } from '@/lib/personalWaRecipients';
 
-export type PersonalWaGroup = { id: string; name: string; archived?: boolean };
+export type PersonalWaGroup = { id: string; name: string; archived?: boolean; photo?: string | null };
 export function personalWaGroupsStorageKey(workspace: string, user: string, instance: string) {
   return `toraff:personal-wa-groups:${user}:${workspace}:${instance}`;
 }
@@ -11,7 +12,7 @@ export function readSavedPersonalWaGroups(storage: Pick<Storage, 'getItem'>, key
   try {
     const rows: unknown = JSON.parse(storage.getItem(key) ?? 'null');
     if (!Array.isArray(rows) || !rows.every(row => row && typeof row.id === 'string' && typeof row.name === 'string')) return undefined;
-    return rows.map(row => ({ id: row.id, name: row.name }));
+    return rows.map(row => ({ id: row.id, name: row.name, ...(typeof row.photo === 'string' ? { photo: row.photo } : {}), ...(typeof row.archived === 'boolean' ? { archived: row.archived } : {}) }));
   } catch { return undefined; }
 }
 
@@ -45,10 +46,10 @@ export function usePersonalWaGroups({ workspace, user, instance, enabled, read, 
   const query = useQuery({
     queryKey,
     queryFn: async () => {
-      const rows = await read();
+      const rows = mergePersonalWaRecipients(await read(), client.getQueryData<PersonalWaGroup[]>(queryKey));
       writePersonalWaSnapshot('groups', workspace, user, instance, rows);
       if (storageKey) {
-        try { const value = JSON.stringify(rows.map(row => ({ id: row.id, name: row.name }))); if (localStorage.getItem(storageKey) !== value) localStorage.setItem(storageKey, value); } catch { /* The displayed query remains available if device storage is full. */ }
+        try { const value = JSON.stringify(rows); if (localStorage.getItem(storageKey) !== value) localStorage.setItem(storageKey, value); } catch { /* The displayed query remains available if device storage is full. */ }
       }
       return rows;
     },

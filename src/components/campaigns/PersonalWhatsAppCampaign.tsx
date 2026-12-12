@@ -1,9 +1,10 @@
+import { mergePersonalWaRecipients, personalWaRecipientMatches, personalWaRecipientName, type PersonalWaRecipient } from '@/lib/personalWaRecipients';
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
 import { CampaignFollowupControls, CampaignFollowupSummary } from './CampaignFollowupControls';
 import { RITA_ACTION_EVENT } from '@/lib/whatsappRitaActionEvents';
 import { WaRecipientList } from '@/components/whatsapp/WaRecipientList';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus } from 'lucide-react';
@@ -81,6 +82,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [contactSource, setContactSource] = useState<'whatsapp' | 'excel'>('whatsapp');
   const [excelContacts, setExcelContacts] = useState<{ id: string; name: string }[]>([]);
   const [filter, setFilter] = useState('');
+  const [visibleRecipientIds, setVisibleRecipientIds] = useState<string[]>([]);
+  const onVisibleRecipientIds = useCallback((ids: string[]) => setVisibleRecipientIds(previous => previous.join(',') === ids.join(',') ? previous : ids), []);
   const [source, setSource] = useState('');
   const [contentChoice, setContentChoice] = useState('');
   const [storyAll, setStoryAll] = useState(true);
@@ -162,11 +165,11 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     void readPersonalWaSnapshot('contacts', workspace, user.id, instanceId).then(rows => { if (!rows) return; const current = client.getQueryData<unknown[]>(key); if (!current || current.length === 0) { client.setQueryData(key, rows, { updatedAt: 0 }); writeRecipientCache('contacts', workspace, instanceId, rows); } });
   }, [workspace, user?.id, instanceId]);
   const groups = usePersonalWaGroups({ workspace, user: user?.id, instance: instanceId, enabled: channel === 'personal' && (kind === 'group' || kind === 'status') && connected, read: () => readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }), backgroundSync: true });
-  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && ((kind === 'contact' && source === 'whatsapp') || kind === 'status') && connected && !!instanceId, retry: 1, retryDelay: 3000, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
+  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = mergePersonalWaRecipients(await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }), client.getQueryData<RecipientRow[]>(personalWaRecipientKey('contacts', workspace, user?.id, instanceId))); writeRecipientCache('contacts', workspace, instanceId, rows); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && ((kind === 'contact' && source === 'whatsapp') || kind === 'status') && connected && !!instanceId, retry: 1, retryDelay: 3000, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
 
-  const contactIds = (contactSource === 'excel' ? [] : (waContacts.data ?? [])).map(row => row.id.split('@')[0] ?? '').filter(Boolean).slice(0, 2000);
-  const contactInfo = useQuery({ queryKey: ['personal-wa-contact-info', workspace, user?.id, contactIds.length, contactIds[0]], enabled: recipientsOpen && kind === 'contact' && contactIds.length > 0, staleTime: 60000, queryFn: () => loadPersonalContactInfo(workspace, contactIds) });
-  const detailIds = (groups.data ?? []).filter(row => selected.includes(row.id)).slice(0, 1).map(row => row.id);
+  const contactIds = contactSource === 'excel' ? [] : visibleRecipientIds.filter(id => id.endsWith('@c.us')).map(id => id.split('@')[0] ?? '').filter(Boolean);
+  const contactInfo = useQuery({ queryKey: ['personal-wa-contact-info', workspace, user?.id, instanceId, contactIds.join(',')], enabled: recipientsOpen && kind === 'contact' && contactIds.length > 0, staleTime: 60000, queryFn: () => loadPersonalContactInfo(workspace, contactIds) });
+  const detailIds = kind === 'group' ? visibleRecipientIds.filter(id => id.endsWith('@g.us')) : [];
   const groupDetails = useQuery({ queryKey: ['personal-wa-group-details', workspace, instanceId, detailIds.join(',')], enabled: !showResult && recipientsOpen && kind === 'group' && detailIds.length > 0, staleTime: 600000, retry: false, queryFn: async () => new Map((await readGroupDetails({ data: { workspace, ids: detailIds, accountId: resolvedAccountId ?? undefined } })).map(row => [row.id, row])) });
   const [repeatEngines, setRepeatEngines] = useState<PersonalWaRepeatEngines>(defaultPersonalWaRepeatEngines);
   const [repeatOpen, setRepeatOpen] = useState(false);
@@ -292,9 +295,34 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     try { const extension = file.name.split('.').pop()?.toLowerCase(); if (!extension || !/^[a-z0-9]{1,8}$/.test(extension)) throw new Error('שם הקובץ אינו תקין'); const path = `${user.id}/${crypto.randomUUID()}.${extension}`; const { error } = await supabase.storage.from('personal-wa-media').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error; setMediaPreview(URL.createObjectURL(file)); setMedia({ path, name: file.name.slice(0,200), mime: file.type as WaCampaignMedia['mime'], size: file.size }); setBatch(null); } catch { toast.error('העלאת הקובץ נכשלה'); } finally { setUploading(false); }
   }
   const contactList = source === 'system' ? systemContacts : contactSource === 'excel' ? excelContacts : (waContacts.data ?? []);
-  const shownContacts = contactList.filter(c => !filter.trim() || c.name.includes(filter.trim()) || c.id.includes(filter.replace(/\D/g, '') || '§')).slice(0, 300);
-  const contactDetailIds = shownContacts.filter(row => selected.includes(row.id)).slice(0, 1).map(row => row.id);
-  const contactDetails = useQuery({ queryKey: ['personal-wa-contact-details', workspace, instanceId, contactDetailIds.join(',')], enabled: step === 1 && source === 'whatsapp' && kind === 'contact' && contactDetailIds.length > 0, staleTime: 300000, retry: false, placeholderData: () => readDetailCache(workspace, instanceId), queryFn: async () => { const rows = await readContactDetails({ data: { workspace, ids: contactDetailIds, accountId: resolvedAccountId ?? undefined } }); writeDetailCache(workspace, instanceId, rows); return new Map([...(readDetailCache(workspace, instanceId) ?? new Map()), ...rows.map(row => [row.id, row] as const)]); } });
+  const contactDetailIds = kind === 'contact' ? visibleRecipientIds.filter(id => id.endsWith('@c.us')) : [];
+  const cachedContactDetails = useMemo(() => readDetailCache(workspace, instanceId), [workspace, instanceId]);
+  const contactDetails = useQuery({ queryKey: ['personal-wa-contact-details', workspace, instanceId, contactDetailIds.join(',')], enabled: step === 1 && source === 'whatsapp' && kind === 'contact' && contactDetailIds.length > 0, staleTime: 300000, retry: false, placeholderData: cachedContactDetails, queryFn: async () => { const cached = readDetailCache(workspace, instanceId) ?? new Map<string, DetailRow>(); const missing = contactDetailIds.filter(id => !cached.has(id)); const rows = missing.length ? await readContactDetails({ data: { workspace, ids: missing, accountId: resolvedAccountId ?? undefined } }) : []; writeDetailCache(workspace, instanceId, rows); return new Map([...cached, ...rows.map(row => [row.id, row] as const)]); } });
+  useEffect(() => {
+    if (!contactDetails.data || !instanceId || source !== 'whatsapp') return;
+    const key = personalWaRecipientKey('contacts', workspace, user?.id, instanceId);
+    const current = client.getQueryData<RecipientRow[]>(key);
+    if (!current) return;
+    let changed = false;
+    const next = current.map(row => {
+      const detail = contactDetails.data?.get(row.id);
+      if (!detail) return row;
+      const name = personalWaRecipientName({ name: row.name, id: row.id }) ? row.name : detail.name || row.name;
+      const photo = detail.photo || row.photo || null;
+      if (name === row.name && photo === (row.photo ?? null)) return row;
+      changed = true; return { ...row, name, photo };
+    });
+    if (changed) { client.setQueryData(key, next); writeRecipientCache('contacts', workspace, instanceId, next); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, next); }
+  }, [contactDetails.data, instanceId, source, workspace, user?.id, client]);
+  useEffect(() => {
+    if (!groupDetails.data || !instanceId) return;
+    const key = personalWaRecipientKey('groups', workspace, user?.id, instanceId);
+    const current = client.getQueryData<RecipientRow[]>(key);
+    if (!current) return;
+    let changed = false;
+    const next = current.map(row => { const photo = groupDetails.data?.get(row.id)?.photo; if (!photo || photo === row.photo) return row; changed = true; return { ...row, photo }; });
+    if (changed) { client.setQueryData(key, next); writePersonalWaSnapshot('groups', workspace, user?.id, instanceId, next); try { localStorage.setItem(`toraff:personal-wa-groups:${user?.id}:${workspace}:${instanceId}`, JSON.stringify(next)); } catch { /* optional device cache */ } }
+  }, [groupDetails.data, instanceId, workspace, user?.id, client]);
   async function loadExcel(file: File) {
     try {
       const XLSX = await import('xlsx');
@@ -452,8 +480,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const mainGroups = allGroups.filter(row => !row.archived);
   const archivedGroups = allGroups.filter(row => row.archived);
   const listRows = kind === 'group' ? mainGroups : contactList;
-  const matches = (row: { id: string; name: string }) => !filter.trim() || row.name.includes(filter.trim()) || row.id.includes(filter.trim());
-  const renderRow = (row: { id: string; name: string }) => <label key={row.id} className="flex min-w-0 items-center gap-3 min-h-16 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} details={contactDetails.data?.get(row.id)} /> : <PersonalGroupRow name={row.name} detail={groupDetails.data?.get(row.id)} />}</label>;
+  const matches = (row: RecipientRow) => { const info = contactInfo.data?.get(row.id.split('@')[0] ?? ''); const detail = contactDetails.data?.get(row.id); return personalWaRecipientMatches(row, filter, [info?.name, info?.detail, detail?.name].filter(Boolean).join(' ')); };
+  const renderRow = (row: RecipientRow) => <label key={row.id} className="flex min-w-0 items-center gap-3 min-h-16 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} photo={row.photo ?? null} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} details={contactDetails.data?.get(row.id)} /> : <PersonalGroupRow name={row.name} photo={row.photo ?? null} detail={groupDetails.data?.get(row.id)} />}</label>;
   const pickAudience = (feature: 'contacts' | 'groups' | 'story' | 'clients') => {
     const value = feature === 'contacts' ? 'whatsapp' : feature === 'groups' ? 'group' : feature === 'story' ? 'status' : 'system';
     setSource(value); setContentValidationAttempted(false); setSelected([]); setMedia(undefined); setBatch(null); setContactSource('whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setFilter(''); setRecipientsOpen(true); setArchivedOpen(false);
@@ -468,7 +496,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   </div>;
   const storyRows = [...(groups.data ?? []).filter(group => !group.archived).map(group => ({ id: group.id, name: group.name, group: true })), ...(waContacts.data ?? []).map(contact => ({ id: contact.id, name: contact.name, group: false }))];
   const storyQuery = storySearch.trim().toLowerCase();
-  const storyVisible = storyQuery ? storyRows.filter(row => row.name.toLowerCase().includes(storyQuery) || row.id.includes(storyQuery)) : storyRows;
+  const storyVisible = storyRows.filter(row => personalWaRecipientMatches(row, storyQuery));
   const storyAudienceUi = <div role="region" aria-label="מי יראה את הסטורי" className="space-y-3 pt-[15px]">
     <h2 className="text-center text-lg font-bold">מי יראה את הסטורי?</h2>
     <div className="grid grid-cols-2 gap-2">
@@ -492,9 +520,9 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
         {((kind === 'group' ? groups : waContacts).isFetching && source !== 'excel' && source !== 'paste') && <p role="status" className="text-sm text-muted-foreground">{kind === 'group' ? 'טעינת קבוצות' : 'טעינת אנשי קשר'}</p>}
         {kind === 'group' && archivedGroups.length > 0 && <div className="rounded-md border border-dashed border-border">
           <Button type="button" variant="ghost" aria-expanded={archivedOpen} className="flex h-12 w-full items-center justify-between gap-2 p-3 text-right font-semibold text-muted-foreground" onClick={() => { setArchivedOpen(value => !value); scrollToSteps(); }}><span>קבוצות בארכיון ({archivedGroups.length.toLocaleString('he-IL')})</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${archivedOpen ? 'rotate-180' : ''}`} /></Button>
-          {archivedOpen && <div className="px-3 pb-2">{<WaRecipientList rows={archivedGroups.filter(matches)} renderRow={renderRow} label="קבוצות בארכיון" />}</div>}
+          {archivedOpen && <div className="px-3 pb-2">{<WaRecipientList rows={archivedGroups.filter(matches)} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label="קבוצות בארכיון" />}</div>}
         </div>}
-        {!archivedOpen && <div><WaRecipientList rows={listRows.filter(matches)} renderRow={renderRow} label={kind === 'group' ? 'רשימת קבוצות' : 'רשימת אנשי קשר'} /></div>}
+        {!archivedOpen && <div><WaRecipientList rows={listRows.filter(matches)} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label={kind === 'group' ? 'רשימת קבוצות' : 'רשימת אנשי קשר'} /></div>}
         </>}
   </div>;
 
@@ -632,29 +660,31 @@ function personalDisplayPhone(id: string) {
   const local = digits.startsWith('972') ? `0${digits.slice(3)}` : digits;
   return local.length === 10 ? `${local.slice(0, 3)} ${local.slice(3)}` : local;
 }
-function PersonalContactRow({ name, id, info, details }: { name: string; id: string; info?: PersonalContactInfo; details?: { name: string | null; photo: string | null } }) {
+function PersonalContactRow({ name, id, photo: savedPhoto, info, details }: { name: string; id: string; photo: string | null; info?: PersonalContactInfo; details?: { name: string | null; photo: string | null } }) {
   const phone = personalDisplayPhone(id);
-  const whatsappName = details?.name || info?.name || name;
-  const label = whatsappName && !/^\d/.test(whatsappName) && !whatsappName.includes('@') ? whatsappName : phone;
-  const photo = details?.photo || info?.photo || null;
+  const label = personalWaRecipientName({ name, contactName: details?.name, fullName: info?.name, id }) || 'איש קשר ללא שם שמור';
+  const photo = details?.photo || savedPhoto || info?.photo || null;
   const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [photo]);
   const initials = label.split(/\s+/).map(part => part[0] ?? '').join('').slice(0, 2);
   return <span className="flex min-w-0 flex-1 items-center gap-3">
     {photo && !broken ? <img src={photo} alt="" onError={() => setBroken(true)} className="h-10 w-10 shrink-0 rounded-full object-cover" loading="lazy" /> : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground">{initials}</span>}
-    <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{label}</span><span className="block truncate text-sm text-muted-foreground"><span dir="ltr">{phone}</span>{info?.detail ? ` · ${info.detail}` : ''}</span></span>
+    <span className="min-w-0 flex-1"><span title={label} className="block truncate font-semibold">{label}</span><span className="block truncate text-sm text-muted-foreground"><span dir="ltr">{phone}</span>{info?.detail ? ` · ${info.detail}` : ''}</span></span>
   </span>;
 }
 
-function PersonalGroupRow({ name, detail }: { name: string; detail?: { photo: string | null; members: number | null } }) {
+function PersonalGroupRow({ name, photo: savedPhoto, detail }: { name: string; photo: string | null; detail?: { photo: string | null; members: number | null } }) {
+  const photo = detail?.photo || savedPhoto;
   const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [photo]);
   return <span className="flex min-w-0 flex-1 items-center gap-3">
-    {detail?.photo && !broken ? <img src={detail.photo} alt="" loading="lazy" onError={() => setBroken(true)} className="h-10 w-10 shrink-0 rounded-full object-cover" /> : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><Users className="h-5 w-5" /></span>}
+    {photo && !broken ? <img src={photo} alt="" loading="lazy" onError={() => setBroken(true)} className="h-10 w-10 shrink-0 rounded-full object-cover" /> : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><Users className="h-5 w-5" /></span>}
     <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
     {typeof detail?.members === 'number' && <span className="inline-flex shrink-0 items-center gap-1 text-sm tabular-nums text-muted-foreground" aria-label={`${detail.members} חברים`}><Users className="h-4 w-4" />{detail.members}</span>}
   </span>;
 }
 
-type RecipientRow = { id: string; name: string };
+type RecipientRow = PersonalWaRecipient;
 function recipientCacheKey(kind: string, workspace: string, instance?: string | null) { return `toraff:personal-wa-${kind}:${workspace}:${instance ?? ''}`; }
 function readRecipientCache(kind: string, workspace: string, instance?: string | null): RecipientRow[] | undefined {
   if (typeof window === 'undefined' || !instance) return undefined;
@@ -662,7 +692,7 @@ function readRecipientCache(kind: string, workspace: string, instance?: string |
 }
 function writeRecipientCache(kind: string, workspace: string, instance: string | null | undefined, rows: RecipientRow[]) {
   if (typeof window === 'undefined' || !instance || !rows.length) return;
-  try { window.localStorage.setItem(recipientCacheKey(kind, workspace, instance), JSON.stringify(rows.map(row => ({ id: row.id, name: row.name })))); } catch { /* storage full */ }
+  try { window.localStorage.setItem(recipientCacheKey(kind, workspace, instance), JSON.stringify(rows)); } catch { /* storage full */ }
 }
 
 type DetailRow = { id: string; name: string | null; photo: string | null };

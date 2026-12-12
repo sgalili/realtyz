@@ -15,6 +15,11 @@ function setup(read = vi.fn(async () => rows), backgroundSync = false) {
 }
 beforeEach(() => localStorage.clear());
 describe('persistent personal WhatsApp group list', () => {
+  it('preserves synced group images and archive state in device storage', () => {
+    const complete = [{ id: '123@g.us', name: 'קבוצה שמורה', photo: 'https://images.example/group.jpg', archived: true }];
+    localStorage.setItem(key, JSON.stringify(complete));
+    expect(readSavedPersonalWaGroups(localStorage, key)).toEqual(complete);
+  });
   it('hydrates a pre-existing empty query without fetching again', async () => {
     localStorage.setItem(key, JSON.stringify(rows));
     const { client, mount, read } = setup();

@@ -1,4 +1,5 @@
 import { personalWaAvatar } from './personalWaAvatar';
+import { personalWaRecipientName, personalWaRecipientPhoto } from './personalWaRecipients';
 
 export function personalGreenLinkedPhone(settings: Record<string, unknown>): string {
   return String(settings['phone'] || settings['wid'] || '').split(/[:@]/)[0]?.replace(/\D/g, '') ?? '';
@@ -70,7 +71,7 @@ export async function personalGreenGroups(connection: PersonalGreenConnection, r
   if (!Array.isArray(rows) || !rows.some(row => /@g\.us$/.test(String(record(row)['id'] ?? '')))) rows = await personalGreenRequest(connection, 'getContacts', undefined, request, 25000);
   if (!Array.isArray(rows)) throw new PersonalGreenError('group_list_unavailable');
   return rows.map(record).filter(row => /^[\d-]+@g\.us$/.test(String(row['id'] ?? '')))
-    .map(row => ({ id: String(row['id']), name: String(row['name'] || row['contactName'] || row['id']), archived: row['archive'] === true || row['archived'] === true || row['isArchived'] === true })).slice(0, 500);
+    .map(row => ({ id: String(row['id']), name: personalWaRecipientName(row) || String(row['id']), photo: personalWaRecipientPhoto(row), archived: row['archive'] === true || row['archived'] === true || row['isArchived'] === true }));
 }
 /** Photo and member count for a few groups; each failure simply leaves the field empty. */
 export async function personalGreenGroupDetails(connection: PersonalGreenConnection, ids: string[], request: typeof fetch = fetch) {
@@ -78,14 +79,14 @@ export async function personalGreenGroupDetails(connection: PersonalGreenConnect
   const queue = [...ids];
   const worker = async () => { for (let id = queue.shift(); id; id = queue.shift()) {
     const [data, avatar] = await Promise.all([
-      personalGreenRequest(connection, 'getGroupData', { groupId: id }, request).catch(() => null),
-      personalGreenRequest(connection, 'getAvatar', { chatId: id }, request).catch(() => null),
+      personalGreenRequest(connection, 'getGroupData', { groupId: id }, request, 4000).catch(() => null),
+      personalGreenRequest(connection, 'getAvatar', { chatId: id }, request, 4000).catch(() => null),
     ]);
     const participants = record(data)['participants'];
     const url = record(avatar)['urlAvatar'];
     out.push({ id, photo: personalWaAvatar(url) ?? personalWaAvatar(record(data)['avatar']), members: Array.isArray(participants) ? participants.length : null });
   } };
-  await worker();
+  await Promise.all([worker(), worker()]);
   return out;
 }
 export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
@@ -95,7 +96,7 @@ export async function personalGreenContacts(connection: PersonalGreenConnection,
   // Read the actual address book, retaining large saved lists rather than only recent chats.
   const sorted: unknown[] = [...contacts].sort((a, b) => Number(!!(record(b)['name'] || record(b)['contactName'])) - Number(!!(record(a)['name'] || record(a)['contactName'])));
   return sorted.map(record).filter(contact => /^972\d{8,9}@c\.us$/.test(String(contact['id'] ?? '')))
-    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']).slice(0, 200) })).slice(0, 20000);
+    .map(contact => ({ id: String(contact['id']), name: personalWaRecipientName(contact) || String(contact['id']), ...(personalWaRecipientPhoto(contact) ? { photo: personalWaRecipientPhoto(contact) } : {}) }));
 }
 /** WhatsApp-owned display names and photos for the visible contacts only. */
 export async function personalGreenContactDetails(connection: PersonalGreenConnection, ids: string[], request: typeof fetch = fetch) {
@@ -103,16 +104,16 @@ export async function personalGreenContactDetails(connection: PersonalGreenConne
   const queue = [...ids];
   const worker = async () => { for (let id = queue.shift(); id; id = queue.shift()) {
     const [data, avatar] = await Promise.all([
-      personalGreenRequest(connection, 'getContactInfo', { chatId: id }, request).catch(() => null),
-      personalGreenRequest(connection, 'getAvatar', { chatId: id }, request).catch(() => null),
+      personalGreenRequest(connection, 'getContactInfo', { chatId: id }, request, 4000).catch(() => null),
+      personalGreenRequest(connection, 'getAvatar', { chatId: id }, request, 4000).catch(() => null),
     ]);
     const info = record(data);
     const image = record(avatar);
-    const name = String(info['name'] || info['contactName'] || '').trim().slice(0, 200);
+    const name = personalWaRecipientName(info);
     const candidate = String(image['urlAvatar'] || info['avatar'] || info['urlAvatar'] || '').trim();
     out.push({ id, name: name || null, photo: personalWaAvatar(candidate) });
   } };
-  await worker();
+  await Promise.all([worker(), worker()]);
   return out;
 }
 /** Read the provider's available direct-chat journal. History depth is limited by what the personal connection retained. */
