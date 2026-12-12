@@ -42,7 +42,7 @@ import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
 import { defaultPersonalWaRepeatEngines, updatePersonalWaRepeat, type PersonalWaRepeatEngines, type PersonalWaRepeatSettings } from '@/lib/personalWaRepeatSettings';
 import { BottomActionSheet } from '@/components/ui/bottom-action-sheet';
-import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible, personalWaMissing } from '@/lib/personalWaApproval';
+import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible, personalWaMissing, personalWaContentWarningVisible } from '@/lib/personalWaApproval';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { MetaLogo } from './MetaLogo';
 import { getPersonalWaAccounts, preparePersonalWaAdditionalAccount } from '@/lib/personalWhatsAppAccounts.functions';
@@ -61,6 +61,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [kind, setKind] = useState('contact');
   const [message, setMessage] = useState('');
   const [contentTouched, setContentTouched] = useState(false);
+  const [contentValidationAttempted, setContentValidationAttempted] = useState(false);
   useEffect(() => { if (message.trim()) setContentTouched(true); }, [message]);
   const [selected, setSelected] = useState<string[]>([]);
   const [selectedByAccount, setSelectedByAccount] = useState<Record<string, string[]>>({});
@@ -194,11 +195,12 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   useEffect(() => {
     const requests = backRequest - previousBackRequest.current;
     if (requests > 0) {
+      if (step === 3 && !message.trim() && !media) setContentValidationAttempted(true);
       setStep(current => waCampaignStep(current, -requests));
       setRecipientsOpen(true);
     }
     previousBackRequest.current = backRequest;
-  }, [backRequest]);
+  }, [backRequest, step, message, media]);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [variationStyle, setVariationStyle] = useState<'wording' | 'angle' | 'detail'>('wording');
   const [variations, setVariations] = useState<{ base: string; texts: string[] }>({ base: '', texts: [] });
@@ -244,22 +246,26 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [submitted, setSubmitted] = useState<PersonalWaLocalDraft['submitted']>(null);
   const submittedQueue = useQuery({ queryKey: ['personal-wa-campaign', workspace, user?.id, 'all-accounts'], queryFn: () => readQueue({ data: { workspace } }), enabled: !!submitted, refetchInterval: submitted ? 5000 : false });
   const draftKey = user && instanceId ? personalWaDraftKey(user.id, workspace, instanceId) : null;
-  const draft: PersonalWaLocalDraft = { source, kind: kind === 'group' || kind === 'status' ? kind : 'contact', message, selected, contactSource, excelContacts, systemContacts, filter, paste, repeatOn, repeatEvery, repeatUnit, repeatTimes, repeatEngines, template, property, actions, ...(media ? { media } : {}), activeConversation, batch, submitted };
-  const fingerprint = JSON.stringify({ ...draft, submitted: null, batch: null });
+  const draft: PersonalWaLocalDraft = { source, kind: kind === 'group' || kind === 'status' ? kind : 'contact', message, selected, contactSource, excelContacts, systemContacts, filter, paste, repeatOn, repeatEvery, repeatUnit, repeatTimes, repeatEngines, template, property, actions, ...(media ? { media } : {}), activeConversation, batch, submitted, session: { step, reachedStep, contentChoice, contentValidationAttempted, storyAll, storyPicked, storySearch, sendNow, recipientsOpen, selectedByAccount, selectedAccountIds } };
+  const fingerprint = JSON.stringify({ ...draft, session: null, submitted: null, batch: null });
+  const sessionFingerprint = JSON.stringify(draft.session);
   useEffect(() => {
     setDraftReady(null);
     if (!draftKey) return;
     const saved = readPersonalWaLocalDraft(window.localStorage, draftKey);
-    setSource(saved?.source ?? ''); setStep(saved?.submitted ? 3 : saved?.source ? (saved.kind === 'status' || saved.selected.length ? 2 : 1) : 0); setShowResult(!!saved?.submitted); setResultError(null); setKind(saved?.kind ?? 'contact'); setMessage(saved?.message ?? ''); setSelected(saved?.selected ?? []);
+    setSource(saved?.source ?? ''); setStep(saved?.submitted ? 3 : saved?.session?.step ?? (saved?.source ? (saved.kind === 'status' || saved.selected.length ? 2 : 1) : 0)); setShowResult(!!saved?.submitted); setResultError(null); setKind(saved?.kind ?? 'contact'); setMessage(saved?.message ?? ''); setSelected(saved?.selected ?? []);
     setContactSource(saved?.contactSource ?? 'whatsapp'); setExcelContacts(saved?.excelContacts ?? []); setSystemContacts(saved?.systemContacts ?? []);
     setFilter(saved?.filter ?? ''); setPaste(saved?.paste ?? ''); setRepeatEngines(saved?.repeatEngines ?? { ...defaultPersonalWaRepeatEngines(), ...(saved && (saved.kind === 'group' || saved.kind === 'status') ? { [saved.kind]: { enabled: saved.repeatOn, every: saved.repeatEvery, unit: saved.repeatUnit, times: saved.repeatTimes } } : {}) });
     setTemplate(saved?.template ?? null); setProperty(saved?.property ?? null); setActions(saved?.actions ?? { ...emptyWhatsAppActions }); setMedia(saved?.media); setActiveConversation(saved?.activeConversation ?? false); setBatch(saved?.batch ?? null); setSubmitted(saved?.submitted ?? null);
-    setConfirm(null); setAcknowledged(false); setRecipientsOpen(false); setMediaPreview(null); setDraftReady(draftKey);
+    setReachedStep(saved?.session?.reachedStep ?? saved?.session?.step ?? 0); setContentChoice(saved?.session?.contentChoice ?? ''); setContentValidationAttempted(saved?.session?.contentValidationAttempted ?? false); setStoryAll(saved?.session?.storyAll ?? true); setStoryPicked(saved?.session?.storyPicked ?? []); setStorySearch(saved?.session?.storySearch ?? ''); setSendNow(saved?.session?.sendNow ?? false);
+    if (saved?.session?.selectedByAccount) setSelectedByAccount(saved.session.selectedByAccount);
+    if (saved?.session?.selectedAccountIds) setSelectedAccountIds(saved.session.selectedAccountIds);
+    setConfirm(null); setAcknowledged(false); setRecipientsOpen(saved?.session?.recipientsOpen ?? false); setMediaPreview(null); setDraftReady(draftKey);
   }, [draftKey]);
   useEffect(() => {
     if (!draftKey || draftReady !== draftKey) return;
     try { window.localStorage.setItem(draftKey, JSON.stringify(draft)); } catch { /* retain in-memory draft when storage is unavailable */ }
-  }, [draftKey, draftReady, fingerprint, submitted, batch]);
+  }, [draftKey, draftReady, fingerprint, sessionFingerprint, submitted, batch]);
   useEffect(() => {
     if (!media || !user || !media.path.startsWith(`${user.id}/`)) return;
     let active = true;
@@ -418,7 +424,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const renderRow = (row: { id: string; name: string }) => <label key={row.id} className="flex min-w-0 items-center gap-3 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { setSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} details={contactDetails.data?.get(row.id)} /> : <PersonalGroupRow name={row.name} detail={groupDetails.data?.get(row.id)} />}</label>;
   const pickAudience = (feature: 'contacts' | 'groups' | 'story' | 'clients') => {
     const value = feature === 'contacts' ? 'whatsapp' : feature === 'groups' ? 'group' : feature === 'story' ? 'status' : 'system';
-    setSource(value); setSelected([]); setMedia(undefined); setBatch(null); setContactSource('whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setFilter(''); setRecipientsOpen(true); setArchivedOpen(false);
+    setSource(value); setContentValidationAttempted(false); setSelected([]); setMedia(undefined); setBatch(null); setContactSource('whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setFilter(''); setRecipientsOpen(true); setArchivedOpen(false);
     setStep(1); setStoryAll(true); setStoryPicked([]); setStorySearch('');
   };
   const audienceFeature = source === 'whatsapp' || source === 'excel' || source === 'paste' ? 'contacts' : source === 'group' ? 'groups' : source === 'status' ? 'story' : source === 'system' ? 'clients' : null;
@@ -481,7 +487,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const backButton = step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="לשלב הקודם" title="לשלב הקודם" className="h-12 w-12 !border-0 !bg-transparent !bg-none !shadow-none text-foreground" onClick={() => setStep(current => waCampaignStep(current, -1))}><ChevronRight className="h-7 w-7" /></Button> : null;
   const continueButton = step === 1 && allAccountRecipientsReady && !!source ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={advance}>{kind === 'status' ? 'המשך לתוכן' : `נבחרו ${selectedTotal} והמשך`}</Button> : null;
   const finalAction = !showResult && step >= 2 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-12 gap-2 px-4 text-base font-bold" onClick={() => openConfirmation('launch')}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
-  const missingNote = connected && !continueButton && !finalAction && missing && source ? <button type="button" className="flex max-w-[15rem] items-center gap-1 !border-0 !bg-transparent !bg-none p-0 text-right text-sm font-semibold !text-destructive !shadow-none" onClick={() => { if (paused) { openConfirmation('resume'); return; } setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></button> : null;
+  const showMissing = missing?.text !== 'יש להשלים את תוכן ההודעה' || personalWaContentWarningVisible(contentValidationAttempted, !!(message.trim() || media));
+  const missingNote = showMissing && connected && !continueButton && !finalAction && missing && source ? <button type="button" className="flex max-w-[15rem] items-center gap-1 !border-0 !bg-transparent !bg-none p-0 text-right text-sm font-semibold !text-destructive !shadow-none" onClick={() => { if (paused) { openConfirmation('resume'); return; } setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></button> : null;
   const startButton = connected && !continueButton && !finalAction && !!missing && !source ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={() => { setRecipientsOpen(true); leftFirstStep.current = true; setStep(0); const el = stepperRef.current; const main = el?.closest('main'); if (el && main) main.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop), behavior: 'smooth' }); }}>{genderText({ male: 'בוא נתחיל', female: 'בואי נתחיל', neutral: 'בואו נתחיל' })}</Button> : null;
   void backButton;
   const slideAction = showResult ? <Button type="button" variant="ghost" className="gap-2" onClick={() => void submittedQueue.refetch()}><RefreshCw className="h-4 w-4" />רענון תוצאה</Button> : <div className="flex items-center gap-2">{continueButton ?? finalAction ?? missingNote ?? startButton}</div>;
@@ -498,8 +505,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <TabsContent value="personal" className="pt-2">
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
-<div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-1">{showResult ? <h2 className="py-3 text-center font-bold">שלב 4 · תוצאת הפעולה</h2> : <WaCampaignStepper steps={stepLabels} current={step} done={stepDone} hints={stepHints} onOpen={index => { if (index > step && !stepDone.slice(0, index).every(Boolean)) return; setRecipientsOpen(true); setStep(index); }} />}</div>
-      <div ref={contentRef} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } }}>
+<div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-1">{showResult ? <h2 className="py-3 text-center font-bold">שלב 4 · תוצאת הפעולה</h2> : <WaCampaignStepper steps={stepLabels} current={step} done={stepDone} hints={stepHints} onOpen={index => { if (index > step && !stepDone.slice(0, index).every(Boolean)) { if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
+      <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } } }}>
       {showResult && <PersonalWaSendResult jobs={completionJobs.filter(job => submitted?.batches.includes(job.batch ?? '') || job.batch === batch)} busy={busy} error={resultError} fallbackBody={message} onRefresh={() => void submittedQueue.refetch()} onNew={() => { setShowResult(false); setResultError(null); setSubmitted(null); setBatch(null); setStep(3); }} />}
       <div className={showResult ? 'hidden' : 'contents'}>
       {step === 1 && !source && audienceUi}

@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible, personalWaMissing } from './personalWaApproval';
+import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible, personalWaMissing, personalWaContentWarningVisible } from './personalWaApproval';
+
+it('does not warn before an incomplete content step is skipped or left', () => {
+  expect(personalWaContentWarningVisible(false, false)).toBe(false);
+  expect(personalWaContentWarningVisible(true, false)).toBe(true);
+  expect(personalWaContentWarningVisible(true, true)).toBe(false);
+});
 
 it('shows the sending summary only at the fourth stage', () => {
   expect([0, 1, 2, 3].map(personalWaSummaryVisible)).toEqual([false, false, false, true]);

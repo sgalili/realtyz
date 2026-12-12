@@ -30,4 +30,10 @@ describe('personal campaign draft lifetime', () => {
     expect(restored).toEqual(draft);
     expect(restored).not.toHaveProperty('acknowledged');
   });
+  it('restores the exact stage, selected audience and typed content with session choices', () => {
+    const session = { step: 3, reachedStep: 3, contentChoice: 'free', contentValidationAttempted: false, storyAll: false, storyPicked: ['972501111111@c.us'], storySearch: 'דני', sendNow: true, recipientsOpen: true };
+    const draft = { source: 'group', kind: 'group', message: 'התוכן האחרון שהוקלד', selected: ['123@g.us'], contactSource: 'whatsapp', excelContacts: [], systemContacts: [], filter: '', paste: '', repeatOn: false, repeatEvery: 1, repeatUnit: 'days', repeatTimes: 2, template: null, property: null, actions: { call: false, chat: false, ivr: false, topic: '' }, activeConversation: true, batch: null, submitted: null, session };
+    const restored = readPersonalWaLocalDraft({ getItem: () => JSON.stringify(draft) }, 'draft');
+    expect(restored?.session).toEqual(session); expect(restored?.message).toBe('התוכן האחרון שהוקלד'); expect(restored?.selected).toEqual(['123@g.us']); expect(restored?.source).toBe('group');
+  });
 });

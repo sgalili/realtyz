@@ -1,5 +1,10 @@
 export const PERSONAL_WA_MESSAGE_CREDITS = 0;
 
+/** Content validation is visible only after an attempted skip or an incomplete return. */
+export function personalWaContentWarningVisible(attempted: boolean, hasContent: boolean) {
+  return attempted && !hasContent;
+}
+
 export function personalWaSummaryVisible(step: number) {
   return step === 3;
 }

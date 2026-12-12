@@ -11,6 +11,7 @@ export const personalWaLocalDraftSchema = z.object({
   property: z.object({ id: z.string(), property_title: z.string().nullable(), address: z.string().nullable(), city: z.string().nullable(), rooms: z.number().nullable().optional(), sqm: z.number().nullable().optional(), asking_price: z.number().nullable().optional(), deal_type: z.string().nullable().optional() }).nullable(),
   actions: whatsappActionsSchema, media: waMediaSchema.optional(), activeConversation: z.boolean(), batch: z.string().nullable(),
   submitted: z.object({ batches: z.array(z.string()), expected: z.number(), fingerprint: z.string() }).nullable(),
+  session: z.object({ step: z.number().int().min(0).max(3), reachedStep: z.number().int().min(0).max(3), contentChoice: z.string(), contentValidationAttempted: z.boolean(), storyAll: z.boolean(), storyPicked: z.array(z.string()), storySearch: z.string(), sendNow: z.boolean(), recipientsOpen: z.boolean(), selectedByAccount: z.record(z.string(), z.array(z.string())).optional(), selectedAccountIds: z.array(z.string()).optional() }).optional(),
 });
 export type PersonalWaLocalDraft = z.infer<typeof personalWaLocalDraftSchema>;
 export function personalWaDraftKey(user: string, workspace: string, instance: string) {

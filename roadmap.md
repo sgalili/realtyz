@@ -1,3 +1,9 @@
+## Campaign content validation and exact session return December 12
+- [x] Defer content warning until an incomplete skip or return.
+- [x] Persist and restore exact stage, audience, typed content and story/delivery choices.
+- [x] Fit the free-message editor within mobile and desktop bounds.
+- [x] Run focused tests and connected navigation checks without sending: fourteen tests passed; mobile and desktop restored stage four, exact typed text and selected group after navigating away. Initial choice/editor showed no warning; returning with empty content showed one. Editor stayed within both viewports with no browser errors.
+
 ## Personal WhatsApp sending, cooldown and final outcome December 12
 - [x] Diagnose exact failed group job, provider throttling and paused queue.
 - [x] Recover explicit rejected requests with bounded cooldown while preserving uncertain-send and connection safeguards.
