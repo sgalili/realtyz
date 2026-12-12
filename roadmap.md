@@ -1,3 +1,10 @@
+## Unified chat cards and composer December 12
+- [x] Unified existing CRM/campaign conversations and authorized community entries in one visible list; removed category tabs and hid add in open chats.
+- [x] Shared exact 48-hour relative-time boundary and campaign card/open-thread action menu.
+- [x] Shared dictation-to-draft, original-account authorized attachments and 1,923 Unicode emoji entries with skin tones in swipeable categories.
+- [x] Twenty-two focused tests and connected desktop/mobile checks passed without sending: main-only add, card menu, campaign and CRM composers, mocked speech transcription, emoji/flag selection, file preview/removal, and return navigation; no runtime errors or horizontal overflow. Build OK.
+- Exact proprietary WhatsApp emoji artwork/order is not verified; native device glyphs use Unicode ordering in familiar categories. Real transcription service and attachment delivery were not called. No authorized community conversations were present in this account for end-to-end checking; existing channel permissions remain unchanged.
+
 ## Rita WhatsApp December 10 incident and explicit approval
 - [x] Reconstruct December 10 Israel-time activity for Yehuda Weitman, Rita and WhatsApp from stored evidence.
 - [x] Produce a detailed Hebrew report separating user intent, tool parameters, API requests, acceptance and delivery evidence.

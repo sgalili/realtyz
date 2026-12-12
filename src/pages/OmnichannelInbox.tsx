@@ -1,3 +1,6 @@
+import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
+import { chatPreviewTime } from '@/lib/chatPreviewTime';
+import { CommunityChatThreads } from '@/components/inbox/CommunityChatThreads';
 import { PersonalWhatsAppInbox, PersonalWhatsAppThreads } from '@/components/inbox/PersonalWhatsAppInbox';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { createPortal } from 'react-dom';
@@ -41,7 +44,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format } from 'date-fns';
 import { he } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -109,7 +112,7 @@ const attachmentSchema = z.instanceof(File)
   .refine((file) => ACCEPTED_ATTACHMENT_TYPES.includes(file.type as typeof ACCEPTED_ATTACHMENT_TYPES[number]), 'סוג הקובץ לא נתמך');
 
 const attachmentAccept = ACCEPTED_ATTACHMENT_TYPES.join(',');
-const CHAT_EMOJIS = ['🙂', '😊', '🙏', '👍', '❤️', '🎉', '👌', '💪', '🏠', '🔑', '📅', '📍'];
+
 
 const channelConfig: Record<string, { brand?: string; icon?: ReactElement; label: string; bgClass: string; textClass: string }> = {
   whatsapp: { brand: 'whatsapp', label: 'וואטסאפ', bgClass: 'bg-social-whatsapp', textClass: 'text-social-whatsapp' },
@@ -181,12 +184,15 @@ const OmnichannelInbox = () => {
   const brokersOnly = useBrokersOnly();
   const [rawInboxSection, setInboxSection] = useState(searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
   // Brokers-only mode hides the community section; chats always stay available.
-  const inboxSection = brokersOnly && rawInboxSection === 'community' ? 'leads' : rawInboxSection;
+  const inboxSection = 'leads';
+  const communityChatOpen = !brokersOnly && (searchParams.has('community') || searchParams.has('group'));
+
   // `chat` is the deep-link parameter used by the notification center; `lead`
   // stays supported for existing links.
   const [selectedVoterId, setSelectedVoterId] = useState<string | null>(
     searchParams.get('chat') || searchParams.get('lead'),
   );
+  const anyChatOpen = !!selectedVoterId || searchParams.has('waChat') || communityChatOpen;
   // Message to scroll to / highlight when arriving from a notification.
   const [highlightMessageId, setHighlightMessageId] = useState<string | null>(searchParams.get('message'));
   useEffect(() => {
@@ -227,7 +233,7 @@ const OmnichannelInbox = () => {
   const hasSearchFilter = !!(search.trim() || dateFrom || dateTo || categoryFilter.size || unreadOnly || channelFilter.size);
   const clearSearch = () => { setSearch(''); setDateFrom(''); setDateTo(''); setCategoryFilter(new Set()); setUnreadOnly(false); setChannelFilter(new Set()); };
   const [newMessage, setNewMessage] = useState('');
-  const [emojiOpen, setEmojiOpen] = useState(false);
+
   // Tracks the last AI-generated draft (e.g. from Undo & Regenerate) so manual
   // edits before send can be shipped to learn-from-edit. Cleared on send/switch.
   const [originalAiDraft, setOriginalAiDraft] = useState('');
@@ -1227,11 +1233,11 @@ const OmnichannelInbox = () => {
   }, [inboxSection]);
 
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('realtyz:inbox-chat-state', { detail: { open: inboxSection === 'leads' && !!selectedVoterId } }));
+    window.dispatchEvent(new CustomEvent('realtyz:inbox-chat-state', { detail: { open: anyChatOpen } }));
     return () => {
       window.dispatchEvent(new CustomEvent('realtyz:inbox-chat-state', { detail: { open: false } }));
     };
-  }, [selectedVoterId, inboxSection]);
+  }, [anyChatOpen, inboxSection]);
 
   const avatarIssues = avatarReport.filter(result => result.status !== 'updated');
   const avatarUpdatedCount = avatarReport.length - avatarIssues.length;
@@ -1256,18 +1262,15 @@ const OmnichannelInbox = () => {
         }).catch(() => toast.error('הליד נשמר, אך לא ניתן לאשר את שליחת הודעת הפתיחה'));
       }} />
       {contactDetailsId && <InboxLeadDetails leadId={contactDetailsId} onClose={() => setContactDetailsId(null)} />}
-      {!brokersOnly && <TabsContent value="community" forceMount className="m-0 min-h-0 flex-1 data-[state=inactive]:hidden">
-        <CommunityInbox key={`${user?.id}:${workspaceScope}`} active={inboxSection === 'community'} />
-      </TabsContent>}
       <TabsContent value="leads" forceMount className="m-0 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden data-[state=inactive]:hidden">
       {favoritesOpen && <InboxFavoritesDialog open onOpenChange={setFavoritesOpen} renderLeadActions={leadActions} />}
       <div className={`${favoritesOpen ? "hidden" : "grid"} min-h-0 flex-1 w-full grid-cols-1 overflow-hidden bg-card lg:grid-cols-[20rem_minmax(0,1fr)]`}>
         {/* Right panel - Contact List */}
-        <div className={`${selectedVoterId || searchParams.has('waChat') ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-card`}>
+        <div className={`${anyChatOpen ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-card`}>
           <div className="shrink-0 border-b">
             <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1" data-chat-list-toolbar dir="rtl">
               <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={searchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={searchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => setSearchOpen(v => !v)}>{searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}</Button>
-              <Tabs dir="rtl" value={activeTab} onValueChange={value => { setActiveTab(value === 'handling' ? 'handling' : 'all'); setSelectedVoterId(null); }} className="min-w-0 flex-1"><TabsList className="grid w-full min-w-0 grid-cols-2"><TabsTrigger value="all" className="px-1 text-sm">כל הצ'אטים</TabsTrigger><TabsTrigger value="handling" className="gap-1 px-1 text-sm"><RitaAvatar className="h-5 w-5 shrink-0 border-0 ring-0" />ריטה ({handlingCount})</TabsTrigger></TabsList></Tabs>{ritaDrafts.length > 0 && <button type="button" onClick={() => { const first = ritaDrafts[0]?.target_lead_id; if (first) setSelectedVoterId(first); }} className="shrink-0 rounded-full bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground" aria-label={`${ritaDrafts.length} תשובות של ריטה ממתינות לאישור`} title="תשובות של ריטה ממתינות לאישור">{ritaDrafts.length} לאישור</button>}
+              <span />
               <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="מועדפי שיחות" title="מועדפים" onClick={() => setFavoritesOpen(true)}><Star className="h-5 w-5" /></Button>
 
             </div>
@@ -1327,7 +1330,8 @@ const OmnichannelInbox = () => {
               </button>
             )}
             <>
-              {!clientChat && activeTab === 'all' && <PersonalWhatsAppThreads active={inboxSection === 'leads'} search={search} onSelect={() => setSelectedVoterId(null)} />}
+              {!clientChat && !brokersOnly && <CommunityChatThreads search={search} onSelect={() => setSelectedVoterId(null)} />}
+              {!clientChat && <PersonalWhatsAppThreads active={inboxSection === 'leads'} search={search} onSelect={() => setSelectedVoterId(null)} />}
               {filteredVoters?.map((voter) => {
                 const lastMsg = lastMessages?.get(voter.id);
                 const isActive = voter.id === selectedVoterId;
@@ -1341,7 +1345,7 @@ const OmnichannelInbox = () => {
                     transition={{ type: 'spring', stiffness: 420, damping: 36, mass: 0.7 }}
                     dir="rtl"
                     data-chat-preview
-                    onClick={() => { setSelectedVoterId(voter.id); if (searchParams.has('waChat')) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('waChat'); next.delete('instance'); return next; }, { replace: true }); }}
+                    onClick={() => { setSelectedVoterId(voter.id); if (searchParams.has('waChat') || communityChatOpen) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('waChat'); next.delete('instance'); next.delete('community'); next.delete('group'); return next; }, { replace: true }); }}
                     className={`relative flex min-w-0 items-start gap-3 overflow-hidden px-3 py-3 cursor-pointer border-b border-border/30 transition-colors ${isActive ? 'bg-accent' : 'hover:bg-muted/50'}`}
                   >
                     <button
@@ -1357,7 +1361,7 @@ const OmnichannelInbox = () => {
                       <div className="flex min-w-0 items-center justify-between gap-2">
                         <span data-chat-title className="min-w-0 truncate">{voter.full_name || formatPhoneDisplay(voter.phone_number)}</span>
                         <span data-chat-timestamp className="text-[10px] text-muted-foreground shrink-0 whitespace-nowrap">
-                          {voter.last_interaction_at ? formatDistanceToNow(new Date(voter.last_interaction_at), { addSuffix: true, locale: he }) : ''}
+                          {chatPreviewTime(voter.last_interaction_at)}
                         </span>
                       </div>
                       <div className="flex items-start gap-1 mt-0.5">
@@ -1385,8 +1389,8 @@ const OmnichannelInbox = () => {
         </div>
 
         {/* Center panel - Chat Window */}
-        <div className={`${selectedVoterId || searchParams.has('waChat') ? 'flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-background lg:flex`}>
-          {searchParams.has('waChat') ? <PersonalWhatsAppInbox key={user?.id} paneOnly active={inboxSection === 'leads'} /> : !selectedVoterId ? (
+        <div className={`${anyChatOpen ? 'flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-background lg:flex`}>
+          {communityChatOpen ? <CommunityInbox key={`${user?.id}:${workspaceScope}`} paneOnly active /> : searchParams.has('waChat') ? <PersonalWhatsAppInbox key={user?.id} paneOnly active={inboxSection === 'leads'} /> : !selectedVoterId ? (
             <div className="flex-1 flex items-center justify-center text-muted-foreground">
               <div className="text-center">
                 <MessageSquare className="h-12 w-12 mx-auto mb-3 opacity-20" />
@@ -1561,7 +1565,7 @@ const OmnichannelInbox = () => {
                     <Button size="sm" onClick={() => { const text = chatDraft.edited_content || chatDraft.proposed_content; setNewMessage(text); setOriginalAiDraft(text); setUsingDraftId(chatDraft.id); }}>עריכה ושליחה</Button>
                   </div>
                 </div>}
-                {chatDraft && usingDraftId === chatDraft.id && <p className="mb-2 text-xs text-primary">התשובה של ריטה בתיבת הכתיבה. אפשר לערוך, לצרף קובץ או הקלטה, ולשלוח ידנית.</p>}
+                {chatDraft && usingDraftId === chatDraft.id && <p className="mb-2 text-xs text-primary">התשובה של ריטה בתיבת הכתיבה. אפשר לערוך, לצרף קובץ ולשלוח לאחר אישור.</p>}
                 <div className="flex items-center gap-2">
                   <input
                     ref={attachmentInputRef}
@@ -1571,18 +1575,7 @@ const OmnichannelInbox = () => {
                     onChange={(e) => handleAttachmentSelect(e.target.files?.[0])}
                   />
                   <div className="flex min-h-[53px] min-w-0 flex-1 items-center gap-0.5 rounded-[26px] bg-whatsapp-bubble-in px-1.5 shadow-xs">
-                    <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
-                      <PopoverTrigger asChild>
-                        <button type="button" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" title="בחירת אימוג׳י" aria-label="בחירת אימוג׳י">
-                          <Smile className="h-5 w-5" />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent side="top" align="start" dir="rtl" className="w-64 p-2">
-                        <div className="grid grid-cols-6 gap-1" aria-label="אימוג׳ים">
-                          {CHAT_EMOJIS.map(emoji => <button key={emoji} type="button" className="flex h-9 w-9 items-center justify-center rounded-lg text-xl hover:bg-muted" aria-label={`הוספת ${emoji}`} onClick={() => { setNewMessage(current => `${current}${emoji}`); setEmojiOpen(false); }}>{emoji}</button>)}
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                    <ChatEmojiPicker onSelect={emoji => setNewMessage(current => current + emoji)} />
                     <Input
                       aria-label="תוכן ההודעה"
                       placeholder={attachment ? `מצורף: ${attachment.name}` : 'הקלד הודעה...'}
@@ -1610,10 +1603,9 @@ const OmnichannelInbox = () => {
                     >
                       <Paperclip className="h-5 w-5" />
                     </button>}
+                    <InboxVoiceRecorder key={selectedVoterId} onText={text => setNewMessage(current => current ? `${current} ${text}` : text)} />
                   </div>
-                  {!newMessage.trim() && !attachment && (sendChannel === 'whatsapp' || sendChannel === 'telegram')
-                    ? <InboxVoiceRecorder onRecorded={handleAttachmentSelect} />
-                    : <ChatSendButton onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} pending={sendMessage.isPending} />}
+                  <ChatSendButton variant="success" onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} pending={sendMessage.isPending} />
                 </div>
               </div>
             </>

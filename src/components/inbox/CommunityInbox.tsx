@@ -1,3 +1,6 @@
+import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
+import { InboxVoiceRecorder } from './InboxVoiceRecorder';
+import { chatPreviewTime } from '@/lib/chatPreviewTime';
 import { SwipeChatCard } from './SwipeChatCard';
 import { ChatDateDivider } from './ChatDateDivider';
 import { ChatComposerField, ChatComposerForm, ChatSendButton, chatComposerInputClass } from '@/components/chat/ChatComposer';
@@ -47,13 +50,14 @@ import { AgencyIdentity } from '@/components/community/AgencyIdentity';
 
 type Peer = { id: string; full_name: string | null; avatar_url: string | null };
 
-export function CommunityInbox({ active }: { active: boolean }) {
+export function CommunityInbox({ active, paneOnly = false }: { active: boolean; paneOnly?: boolean }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const workspace = useActiveWorkspaceOwnerId();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const closeChat = () => { setPeer(null); setParams(current => { const next = new URLSearchParams(current); next.delete('community'); next.delete('group'); next.set('section','leads'); return next; }, { replace:true }); };
   const [view, setView] = useState(params.has('group') ? 'groups' : 'private');
   useEffect(() => { if (params.has('group')) setView('groups'); }, [params]);
   const [peer, setPeer] = useState<Peer | null>(null);
@@ -216,17 +220,17 @@ export function CommunityInbox({ active }: { active: boolean }) {
     </span>;
   };
   return <Tabs dir="rtl" value={view} onValueChange={setView} className="flex h-full min-h-0 flex-col gap-2">
-    <div className={`${favoritesOpen ? "hidden" : "grid"} shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1`} data-community-tab-toolbar>
+    <div className={`${paneOnly || favoritesOpen ? "hidden" : "grid"} shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1`} data-community-tab-toolbar>
       <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={searchOpen ? 'סגירת חיפוש בקהילה' : 'חיפוש בקהילה'} title={searchOpen ? 'סגירת חיפוש' : 'חיפוש בקהילה'} onClick={() => setSearchOpen(v => !v)}>{searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}</Button>
       <TabsList className="grid w-full min-w-0 grid-cols-2"><TabsTrigger value="private" className="px-1 text-base">שיחות פרטיות</TabsTrigger><TabsTrigger value="groups" className="px-1 text-base">קבוצות</TabsTrigger></TabsList>
       <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="מועדפי הקהילה" title="מועדפים" onClick={() => setFavoritesOpen(true)}><Star className="h-5 w-5" /></Button>
     </div>
       <AnimatePresence initial={false}>{searchOpen && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="shrink-0 overflow-hidden border-b"><div className="space-y-2 p-3"><ClearFilterButton active={!!search.trim() || category !== 'all'} onClear={() => { setSearch(''); setCategory('all'); }} /><div className="flex gap-2"><Input aria-label="חיפוש בקהילה" placeholder="שם חבר קהילה..." value={search} onChange={e => setSearch(e.target.value)} /><Button variant={filtersOpen ? 'default' : 'outline'} size="icon" className="shrink-0" aria-label="סינון חברי קהילה" title="סינון חברי קהילה" onClick={() => setFiltersOpen(v => !v)}><SlidersHorizontal className="h-4 w-4" /></Button></div>{filtersOpen && <div className="flex flex-wrap gap-1">{DIRECTORY_CATEGORIES.map(c => <Button key={c.value} size="sm" variant={category === c.value ? 'default' : 'outline'} onClick={() => setCategory(c.value)}>{c.label}</Button>)}</div>}</div></motion.div>}</AnimatePresence>
       <InboxFavoritesDialog open={favoritesOpen} onOpenChange={setFavoritesOpen} community />
-    <TabsContent value="groups" forceMount className={`${favoritesOpen ? "hidden" : ""} m-0 min-h-0 flex-1 data-[state=inactive]:hidden`}><CommunityGroups key={user?.id} eligible={eligibility.data === true} active={active && view === 'groups'} blockedIds={blocks.data} /></TabsContent>
+    <TabsContent value="groups" forceMount className={`${favoritesOpen ? "hidden" : ""} m-0 min-h-0 flex-1 data-[state=inactive]:hidden`}><CommunityGroups key={user?.id} eligible={eligibility.data === true} active={active && view === 'groups'} paneOnly={paneOnly} blockedIds={blocks.data} /></TabsContent>
     <TabsContent value="private" forceMount className={`${favoritesOpen ? "hidden" : ""} m-0 min-h-0 flex-1 data-[state=inactive]:hidden`}>
-    <div className="grid h-full min-h-0 grid-cols-1 overflow-hidden bg-card lg:grid-cols-[20rem_minmax(0,1fr)]">
-    <aside className={`${peer ? 'hidden lg:flex' : 'flex'} min-h-0 flex-col`}>
+    <div className={`grid h-full min-h-0 grid-cols-1 overflow-hidden bg-card ${paneOnly ? '' : 'lg:grid-cols-[20rem_minmax(0,1fr)]'}`}>
+    <aside className={`${paneOnly ? 'hidden' : peer ? 'hidden lg:flex' : 'flex'} min-h-0 flex-col`}>
 
 
       <div data-route-scroll className="min-h-0 flex-1 overflow-y-auto">
@@ -239,16 +243,16 @@ export function CommunityInbox({ active }: { active: boolean }) {
           const latest = previews.data?.find(m => (m.sender_id === contact.id || m.recipient_id === contact.id));
           return <SwipeChatCard actions={<ChatHeaderActions label="פעולות כרטיס"><CommunityPeerActions id={contact.id} name={contact.full_name} onHide={() => { if (peer?.id === contact.id) setPeer(null); }} /></ChatHeaderActions>} key={contact.id} kind="peer" id={contact.id} onDelete={() => setDeleteTarget(contact.id)} autopilot={settings.enabled(contact.id)} onAutopilot={() => void settings.change(contact.id, 'autopilot', !settings.enabled(contact.id))} busy={settings.busy === contact.id}><div role="button" tabIndex={0} aria-label={`פתיחת שיחה עם ${contact.full_name ?? 'חבר קהילה'}`} onClick={() => setPeer(contact)} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPeer(contact); } }} className={`flex min-h-16 w-full items-center gap-3 border-b border-border px-3 py-3 ${peer?.id === contact.id ? 'bg-muted' : ''}`}>
             <button type="button" className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label={`פתיחת הפרופיל הציבורי של ${contact.full_name ?? 'חבר קהילה'}`} onClick={e => { e.stopPropagation(); navigate(`/broker/${contact.id}`, { state: { returnTo: window.location.pathname + window.location.search } }); }}><Avatar className="h-10 w-10"><AvatarImage src={contact.avatar_url ?? undefined} /><AvatarFallback><Users className="h-4 w-4" /></AvatarFallback></Avatar></button>
-            <Identity id={contact.id} name={contact.full_name} fallback={last?.content ?? undefined} messageId={latest?.id} outgoing={latest?.sender_id === user?.id} unread={!!latest && unreadIncoming(latest.recipient_id === user?.id, previewReceipts.isRead(latest.id))} />
+            <span data-chat-timestamp className="shrink-0 text-[10px] text-muted-foreground">{chatPreviewTime(last?.created_at)}</span><Identity id={contact.id} name={contact.full_name} fallback={last?.content ?? undefined} messageId={latest?.id} outgoing={latest?.sender_id === user?.id} unread={!!latest && unreadIncoming(latest.recipient_id === user?.id, previewReceipts.isRead(latest.id))} />
 
           </div></SwipeChatCard>;
         })}
       </div>
     </aside>
-    <section className={`${peer ? 'flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-col`}>
+    <section className={`${paneOnly || peer ? 'flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-col`}>
       {!peer ? <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground"><MessageCircle className="h-10 w-10" /><span>מועדון הקהילה</span></div> : <>
         <header data-chat-header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-border px-3">
-          <Button size="icon" variant="ghost" aria-label="חזרה לשיחות הקהילה" className="lg:hidden" onClick={() => setPeer(null)}><ArrowRight className="h-5 w-5" /></Button>
+          <Button size="icon" variant="ghost" aria-label="חזרה לשיחות הקהילה" className={paneOnly ? '' : 'lg:hidden'} onClick={closeChat}><ArrowRight className="h-5 w-5" /></Button>
           <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full p-0" aria-label="פתיחת פרופיל ציבורי" onClick={() => navigate(`/broker/${peer.id}`, { state: { returnTo: window.location.pathname + window.location.search } })}><Avatar className="h-10 w-10"><AvatarImage src={peer.avatar_url ?? undefined} /><AvatarFallback><Users className="h-5 w-5" /></AvatarFallback></Avatar></Button>
           <div className="min-w-0 flex-1 text-start"><span data-chat-title className="block truncate">{cards.data?.get(peer.id)?.full_name ?? peer.full_name}</span><span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><AgencyIdentity name={cards.data?.get(peer.id)?.office_name} logoUrl={cards.data?.get(peer.id)?.logo_url} className="min-w-0 flex-1" logoClassName="h-6 w-6" />{cards.data?.get(peer.id)?.license_number && <span className="shrink-0">{cards.data.get(peer.id)?.license_number}</span>}</span></div>
           <ChatHeaderActions><CommunityPeerActions id={peer.id} name={cards.data?.get(peer.id)?.full_name ?? peer.full_name} onHide={() => setPeer(null)} /></ChatHeaderActions>
@@ -263,8 +267,8 @@ export function CommunityInbox({ active }: { active: boolean }) {
           <CommunityAutopilotReplies kind="peer" target={peer.id} /><div ref={endRef} />
         </div>
         <ChatComposerForm onSubmit={submit}>
-          <ChatComposerField><Input aria-label="הודעה לקהילה" placeholder="הקלד הודעה..." maxLength={4000} value={draft} disabled={!eligibility.data} onChange={event => setDrafts(previous => ({ ...previous, [peer.id]: event.target.value }))} className={chatComposerInputClass} /></ChatComposerField>
-          <ChatSendButton type="submit" aria-label="שלח הודעה לקהילה" disabled={!eligibility.data || !communityMessageContent(draft) || send.isPending} pending={send.isPending} />
+          <ChatComposerField><ChatEmojiPicker onSelect={emoji => setDrafts(previous => ({ ...previous, [peer.id]: (previous[peer.id] ?? '') + emoji }))} /><Input aria-label="הודעה לקהילה" placeholder="הקלד הודעה..." maxLength={4000} value={draft} disabled={!eligibility.data} onChange={event => setDrafts(previous => ({ ...previous, [peer.id]: event.target.value }))} className={chatComposerInputClass} /><InboxVoiceRecorder key={peer.id} onText={text => setDrafts(previous => ({ ...previous, [peer.id]: [previous[peer.id], text].filter(Boolean).join(' ') }))} /></ChatComposerField>
+          <ChatSendButton type="submit" variant="success" aria-label="שלח הודעה לקהילה" disabled={!eligibility.data || !communityMessageContent(draft) || send.isPending} pending={send.isPending} />
         </ChatComposerForm>
       </>}
     </section>

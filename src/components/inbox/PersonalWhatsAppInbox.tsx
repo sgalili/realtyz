@@ -14,11 +14,22 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { ChatComposerForm, ChatComposerField, ChatSendButton, chatComposerInputClass } from '@/components/chat/ChatComposer';
 import { ArrowRight, MessageCircle, Send, Loader2, Search } from 'lucide-react';
+import { Paperclip } from 'lucide-react';
+import { PersonalWaChatActions } from './PersonalWaChatActions';
+import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
+import { InboxVoiceRecorder } from './InboxVoiceRecorder';
+import { ChatHeaderActions } from './ChatHeaderActions';
+import { chatPreviewTime } from '@/lib/chatPreviewTime';
+import { supabase } from '@/integrations/supabase/client';
+import { waMediaSchema, type WaCampaignMedia } from '@/lib/whatsappCampaignOptions';
+import { toast } from 'sonner';
 
 export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: boolean; paneOnly?: boolean }) {
   const {user}=useAuth();const [params,setParams]=useSearchParams();const client=useQueryClient();
   const read=useServerFn(getPersonalWaChats);const readAccounts=useServerFn(getPersonalWaAccounts);const launch=useServerFn(launchPersonalWaCampaign);
   const [limit,setLimit]=useState(0);const [count,setCount]=useState(100);const [messagePage,setMessagePage]=useState(0);const [search,setSearch]=useState('');const [body,setBody]=useState('');const [busy,setBusy]=useState(false);const [confirm,setConfirm]=useState(false);const [origin,setOrigin]=useState(false);const [sendError,setSendError]=useState<string|null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const attachmentInput = useRef<HTMLInputElement>(null);
   const instance=params.get('instance');const chat=params.get('waChat');
   const accounts=useQuery({queryKey:['personal-wa-accounts',user?.id],queryFn:()=>readAccounts(),enabled:active&&!!user,staleTime:30000});
   const list=useQuery({queryKey:['personal-wa-chats',user?.id,limit],queryFn:()=>read({data:{page:limit}}),enabled:active&&!!user,refetchInterval:active?5000:false});
@@ -35,10 +46,20 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
   const scroll=useRef<HTMLDivElement>(null);const nearBottom=useRef(true);
   useEffect(()=>{if(nearBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[messages.length,messages.at(-1)?.id]);
   const open=(nextInstance:string|null,nextChat:string|null)=>setParams(current=>{const next=new URLSearchParams(current);next.set('section','leads');if(nextInstance&&nextChat){next.set('instance',nextInstance);next.set('waChat',nextChat);next.delete('chat');next.delete('lead');}else{next.delete('instance');next.delete('waChat');}return next;},{replace:true});
-  useEffect(()=>{setBody('');setSendError(null);setCount(100);setMessagePage(0);setOlderMessages([]);nearBottom.current=true;},[instance,chat,user?.id]);
+  useEffect(()=>{setBody('');setFile(null);setConfirm(false);setSendError(null);setCount(100);setMessagePage(0);setOlderMessages([]);nearBottom.current=true;},[instance,chat,user?.id]);
   async function send(){
-    if(!user||!account||!chat||!body.trim()||busy)return;setBusy(true);setConfirm(false);setSendError(null);
-    try{await launch({data:{workspace:user.id,accountId:account.id,batch:crypto.randomUUID(),kind:/@g\.us$/.test(chat)?'group':'contact',targets:[{id:chat,name:selected?.name??chat}],message:body.trim(),acknowledged:true,immediate:true}});setBody('');await client.invalidateQueries({queryKey:['personal-wa-chats',user.id]});await client.invalidateQueries({queryKey:['personal-wa-chat',user.id]});}
+    if(!user||!account||!chat||(!body.trim()&&!file)||busy)return;setBusy(true);setConfirm(false);setSendError(null);
+    try{
+      let media: WaCampaignMedia | undefined;
+      if (file) {
+        const extension = file.name.split('.').pop()?.toLowerCase();
+        if (!extension || !/^[a-z0-9]{1,8}$/.test(extension)) throw new Error('invalid_file');
+        const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+        media = waMediaSchema.parse({ path, name: file.name.slice(0, 200), mime: file.type, size: file.size });
+        const { error } = await supabase.storage.from('personal-wa-media').upload(path, file, { contentType: file.type, upsert: false });
+        if (error) throw error;
+      }
+      await launch({data:{workspace:user.id,accountId:account.id,batch:crypto.randomUUID(),kind:/@g\.us$/.test(chat)?'group':'contact',targets:[{id:chat,name:selected?.name??chat}],message:body.trim(),acknowledged:true,immediate:true,...(media ? {media} : {})}});setBody('');setFile(null);await client.invalidateQueries({queryKey:['personal-wa-chats',user.id]});await client.invalidateQueries({queryKey:['personal-wa-chat',user.id]});}
     catch{setSendError('ההודעה לא הושלמה. יש לבדוק את תוצאת השליחה בחשבון לפני ניסיון נוסף.');}
     finally{setBusy(false);}
   }
@@ -57,7 +78,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
       </div>
     </div>}
     <div className={`${chat?'flex':'hidden lg:flex'} min-h-0 min-w-0 flex-col overflow-hidden border-s border-border`}>
-      {chat?<><header className="flex shrink-0 items-center gap-2 border-b border-border p-3"><Button variant="ghost" size="icon" aria-label="חזרה ללקוחות" onClick={()=>open(null,null)}><ArrowRight className="h-5 w-5"/></Button><h2 className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2></header>
+      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><Button variant="ghost" size="icon" aria-label="חזרה ללקוחות" onClick={()=>open(null,null)}><ArrowRight className="h-5 w-5"/></Button><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2><ChatHeaderActions><PersonalWaChatActions body={selected?.body ?? ''} onOrigin={() => setOrigin(true)} /></ChatHeaderActions></header>
         <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
           {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>הודעות קודמות</Button>}
@@ -66,11 +87,15 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
           </article></div>)}
           {sendError&&<p role="alert" className="text-sm text-destructive">{sendError}</p>}
         </div>
-        <ChatComposerForm onSubmit={()=>{if(body.trim()&&!busy)setConfirm(true);}}><ChatComposerField><Input value={body} onChange={e=>setBody(e.target.value)} placeholder="הודעה" aria-label="הודעה מהוואטסאפ האישי" className={chatComposerInputClass} disabled={!account||account.status!=='connected'||busy}/></ChatComposerField><ChatSendButton type="submit" variant="success" disabled={!body.trim()||!account||account.status!=='connected'||busy} pending={busy}/></ChatComposerForm>
+        {file && <div className="flex items-center justify-between gap-2 px-3 text-sm"><span className="truncate">{file.name}</span><Button variant="ghost" size="sm" disabled={busy} onClick={() => setFile(null)}>הסר קובץ</Button></div>}
+        <ChatComposerForm onSubmit={()=>{if((body.trim()||file)&&!busy)setConfirm(true);}}>
+          <input ref={attachmentInput} type="file" className="hidden" onChange={event => { const next = event.target.files?.[0]; if (next) { const result = waMediaSchema.safeParse({ path: `${user?.id}/${crypto.randomUUID()}.${next.name.split('.').pop()?.toLowerCase()}`, name: next.name.slice(0,200), mime: next.type, size: next.size }); if (result.success) setFile(next); else toast.error('סוג הקובץ או גודלו אינם נתמכים'); } event.target.value = ''; }} />
+          <ChatComposerField><ChatEmojiPicker onSelect={emoji => setBody(current => current + emoji)} /><Input value={body} onChange={e=>setBody(e.target.value)} placeholder="הקלד הודעה..." aria-label="תוכן ההודעה" className={chatComposerInputClass} disabled={!account||account.status!=='connected'||busy}/><Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" aria-label="צירוף קובץ" title="צירוף קובץ" disabled={busy} onClick={() => attachmentInput.current?.click()}><Paperclip className="h-5 w-5" /></Button><InboxVoiceRecorder key={`${instance}:${chat}`} onText={text => setBody(current => current ? `${current} ${text}` : text)} /></ChatComposerField><ChatSendButton type="submit" variant="success" disabled={(!body.trim()&&!file)||!account||account.status!=='connected'||busy} pending={busy}/>
+        </ChatComposerForm>
       </>:<div className="m-auto text-muted-foreground"><MessageCircle className="h-8 w-8"/></div>}
     </div>
     <Dialog open={origin} onOpenChange={setOrigin}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחה יזומה מהחשבון האישי</DialogTitle><DialogDescription>ההודעה נשלחה בקמפיין מהוואטסאפ האישי שלך. ההיסטוריה והתשובות נשארות בשיחה הזו וניתן להשיב מהחשבון המקורי.</DialogDescription></DialogHeader></DialogContent></Dialog>
-    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחת הודעה אישית</DialogTitle><DialogDescription>ההודעה תישלח מהחשבון האישי לשיחה הזו לפי קצב השליחה וההגבלות של החשבון. שליחה מרובה עלולה לגרום להגבלה בוואטסאפ.</DialogDescription></DialogHeader><p className="whitespace-pre-wrap break-words">{body}</p><DialogFooter><Button variant="destructive" onClick={()=>void send()} disabled={busy}>אישור ושליחה</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחת הודעה אישית</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {selected?.name ?? chat}?</DialogDescription></DialogHeader><p className="whitespace-pre-wrap break-words">{body}</p>{file && <p className="break-words">{file.name}</p>}<DialogFooter><Button variant="outline" onClick={() => setConfirm(false)}>ביטול</Button><Button variant="destructive" onClick={()=>void send()} disabled={busy}>אישור ושליחה</Button></DialogFooter></DialogContent></Dialog>
   </section>;
 }
 
@@ -90,12 +115,12 @@ export function PersonalWhatsAppThreads({ active, search, onSelect }: { active: 
   }); }, [list.data, page]);
   useEffect(() => { setThreads([]); setPage(0); }, [user?.id]);
   return <>
-    {threads.filter(row => !search || row.name.includes(search) || row.body.includes(search)).map(row => <div key={row.key} data-chat-preview className="flex items-center gap-2 border-b border-border px-3 py-3">
+    {threads.filter(row => !search || row.name.includes(search) || row.body.includes(search)).map(row => <div key={row.key} data-chat-preview className="relative flex items-start gap-2 border-b border-border/30 py-3 pl-14 pr-3">
       <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start gap-3 px-0 text-right font-normal" onClick={() => {
         onSelect();
-        setParams(current => { const next = new URLSearchParams(current); next.set('section', 'leads'); next.set('instance', row.instance); next.set('waChat', row.chat); next.delete('chat'); next.delete('lead'); return next; }, { replace: true });
-      }}><Avatar><AvatarFallback>{row.name.slice(0, 1)}</AvatarFallback></Avatar><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{row.name}</span><span className="block truncate text-sm text-muted-foreground">{row.body}</span><span className="block text-xs text-muted-foreground">{new Date(row.time).toLocaleString('he-IL')}</span></span></Button>
-      <Button variant="ghost" size="icon" className="shrink-0 text-social-whatsapp" aria-label="שליחה יזומה מהוואטסאפ האישי" onClick={() => setOrigin(true)}><Send className="h-4 w-4" /></Button>
+        setParams(current => { const next = new URLSearchParams(current); next.set('section', 'leads'); next.set('instance', row.instance); next.set('waChat', row.chat); next.delete('chat'); next.delete('lead'); next.delete('community'); next.delete('group'); return next; }, { replace: true });
+      }}><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{row.name.slice(0, 1)}</AvatarFallback></Avatar><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span data-chat-title className="min-w-0 truncate">{row.name}</span><span data-chat-timestamp className="shrink-0 whitespace-nowrap text-[10px] text-muted-foreground">{chatPreviewTime(row.time)}</span></span><span data-chat-preview-text className="mt-0.5 flex items-start gap-1 text-sm text-muted-foreground"><Send className="mt-1 h-3 w-3 shrink-0 text-social-whatsapp" aria-label="נשלח בקמפיין וואטסאפ" /><span className="line-clamp-2 min-w-0 break-all whitespace-pre-wrap text-right">{row.body}</span></span></span></Button>
+      <div className="absolute left-1 top-1"><ChatHeaderActions label="פעולות כרטיס"><PersonalWaChatActions body={row.body} onOrigin={() => setOrigin(true)} onOpen={() => { onSelect(); setParams(current => { const next = new URLSearchParams(current); for (const key of ['chat','lead','community','group']) next.delete(key); next.set('section','leads'); next.set('instance',row.instance); next.set('waChat',row.chat); return next; }, {replace:true}); }} /></ChatHeaderActions></div>
     </div>)}
     {list.data?.hasMore && <Button variant="ghost" className="w-full" onClick={() => setPage(value => Math.min(20, value + 1))}>שיחות נוספות</Button>}
     <Dialog open={origin} onOpenChange={setOrigin}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחה יזומה מהחשבון האישי</DialogTitle><DialogDescription>השיחה התחילה בהודעה שנשלחה מהמערכת דרך חשבון הוואטסאפ האישי שלך. התשובות וההתערבות נשארות באותה שיחה.</DialogDescription></DialogHeader></DialogContent></Dialog>

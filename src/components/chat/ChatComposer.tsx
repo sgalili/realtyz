@@ -19,7 +19,7 @@ export function ChatComposerForm({ onSubmit, children, className }: { onSubmit: 
 }
 
 export function ChatComposerField({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex min-w-0 flex-1 items-center gap-1 rounded-full bg-whatsapp-bubble-in ps-2 pe-3 shadow-xs', className)}>{children}</div>;
+  return <div className={cn('flex min-h-[53px] min-w-0 flex-1 items-center gap-0.5 rounded-[26px] bg-whatsapp-bubble-in px-1.5 shadow-xs', className)}>{children}</div>;
 }
 
 export function ChatSendButton({ pending = false, className, ...props }: Omit<ComponentProps<typeof Button>, 'children' | 'size'> & { pending?: boolean }) {

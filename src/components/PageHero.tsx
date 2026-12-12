@@ -462,7 +462,7 @@ export function PageHero() {
     return () => window.removeEventListener('inbox:search-state', update);
   }, [inboxSection]);
   const [inboxChatOpen, setInboxChatOpen] = React.useState(
-    location.pathname.startsWith('/inbox') && !!(searchParams.get('chat') || searchParams.get('lead')),
+    location.pathname.startsWith('/inbox') && !!(searchParams.get('chat') || searchParams.get('lead') || searchParams.get('waChat') || searchParams.get('community') || searchParams.get('group')),
   );
 
   React.useEffect(() => {
@@ -470,7 +470,7 @@ export function PageHero() {
       setInboxChatOpen(false);
       return;
     }
-    setInboxChatOpen(!!(searchParams.get('chat') || searchParams.get('lead')));
+    setInboxChatOpen(!!(searchParams.get('chat') || searchParams.get('lead') || searchParams.get('waChat') || searchParams.get('community') || searchParams.get('group')));
     const update = (event: Event) => {
       const detail = (event as CustomEvent<{ open?: boolean }>).detail;
       setInboxChatOpen(detail?.open === true);
@@ -558,12 +558,7 @@ export function PageHero() {
           </div>
         ) : location.pathname.startsWith('/inbox') ? (
           <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
-            {clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : brokersOnly ? <h1 className="whitespace-nowrap text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">{displayTitleWithCount}</h1> : <div role="tablist" aria-label="צ׳אטים וקהילה" className="flex items-center gap-1">
-            {([['leads', 'צ׳אטים'], ['community', 'קהילה']] as const).map(([value, label]) => {
-              const selected = value === (searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
-              return <Button key={value} role="tab" aria-selected={selected} variant="ghost" className={cn('h-9 px-2 text-base font-bold text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground', selected && 'bg-primary-foreground/15')} onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); next.delete('lead'); next.delete('chat'); return next; }, { replace: true })}>{label}</Button>;
-            })}
-            </div>}
+            {clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : <h1 className="whitespace-nowrap text-xl font-bold text-primary-foreground sm:text-2xl">{displayTitleWithCount}</h1>}
           </div>
         ) : !isFaqPage ? (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
@@ -603,7 +598,7 @@ export function PageHero() {
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}
           {isAdminUsers && <Button size="icon" variant="ghost" aria-label="הוסף משתמש" title="הוסף משתמש" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-users:add'))}><UserPlus className="h-5 w-5" /></Button>}
           {isAdminImport && <Button size="icon" variant="ghost" aria-label="איתור וייבוא" title="איתור וייבוא" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-broker-import:new'))}><ScanSearch className="h-5 w-5" /></Button>}
-          {location.pathname.startsWith('/inbox') && !clientChatMode && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label="הוסף משתמש" title="הוסף משתמש" onClick={() => window.dispatchEvent(new Event('inbox:add-user'))}><UserPlus className="!h-[26px] !w-[26px]" /></Button>}
+          {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label="הוסף צ׳אט" title="הוסף צ׳אט" onClick={() => window.dispatchEvent(new Event('inbox:add-user'))}><UserPlus className="!h-[26px] !w-[26px]" /></Button>}
           {location.pathname.startsWith('/wallet') && <Button variant="ghost" onClick={() => window.dispatchEvent(new Event('wallet:toggle-topup'))} aria-label="טעינת ארנק" title="טעינת ארנק" className="h-9 gap-1 border-0 px-2 text-sm font-semibold text-primary-foreground shadow-none hover:bg-primary-foreground/15 hover:text-primary-foreground"><Plus className="!h-5 !w-5" strokeWidth={2.5} />טעינת ארנק</Button>}
           {isPublicBoard && !user && (
             <Button
