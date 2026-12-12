@@ -1,3 +1,9 @@
+## Controlled broker contact discovery December 12
+- [x] Audited the 641 missing-WhatsApp cards: 559 already have a valid mobile, 639 have their own saved Yad2 item, two lack sources. Existing inquiry transport is Yad2 WhatsApp, not native site chat.
+- [x] Added read-only Super Admin preflight with exact source/previous-result evidence, twenty-card pages, mobile formatting and explicit separation of absent HTML contact from absent reply number.
+- [x] Thirteen focused tests passed. Real signed-in mobile/desktop preflight verified 641 cards, 639 sources, 559 valid mobile numbers, twenty-card pagination, search and no runtime errors. Current-source history reports 84 numberless HTML checks and three numberless inquiry replies; latest preview build OK. No messages or contact updates were made.
+- [ ] Run new inquiry batches and save new results: blocked on the user's channel choice and explicit exact-recipient/full-text approval. No new messages or automatic retries are authorized yet; native Yad2 chat integration is absent.
+
 ## Sent message reuse and Rita invitation December 12
 - [x] Previous successful sent items appear below the editable composer; selecting copies exact body, editing works and only current campaign confirmation can dispatch. Personal history reads exact signed-in owner without active-office send gate.
 - [x] Removed invitation price/legal footer; demo uses opposite-side placement, disabled empty state and semantic success green with content. Ready content selection offers Continue; send remains final-stage only.

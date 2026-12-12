@@ -14214,6 +14214,10 @@ export type Database = {
         }
         Returns: Json
       }
+      broker_contact_discovery_preflight: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       broker_gender_dictionary: { Args: { _full: string }; Returns: string }
       broker_gender_name_key: { Args: { _full: string }; Returns: string }
       broker_license_approved_for: {

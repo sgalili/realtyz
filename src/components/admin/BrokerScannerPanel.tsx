@@ -5,6 +5,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { readSuperAdminViewState, saveSuperAdminViewState } from '@/lib/superAdminViewState';
 import { BulkBrokerWhatsAppScan } from './BulkBrokerWhatsAppScan';
 import { BulkBrokerRegistryRecheck } from './BulkBrokerRegistryRecheck';
+import { BrokerContactPreflight } from './BrokerContactPreflight';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -79,6 +80,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
       <ManualPendingOffice />
       <BrokerInviteBatchMenu />
       <BrokerGenderSort />
+      <BrokerContactPreflight />
       <div className="ms-auto flex shrink-0 items-center gap-1">
         <span className="inline-flex items-center gap-1 [&>button:first-child]:h-8 [&>button:first-child]:w-7"><BulkBrokerWhatsAppScan scanActive={active} disconnected={!ready || !active} connectionPending={act.isPending} onReconnect={() => act.mutate({ action: 'resume' })} /><button type="button" className="shrink-0 tabular-nums text-xs text-muted-foreground hover:text-foreground" dir="ltr" aria-expanded={open} aria-label={`וואטסאפ שהושלמו מתוך התור, ${open ? 'כיווץ' : 'הרחבה'}`} title="וואטסאפ שהושלמו מתוך התור. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{status.data?.overview?.done ?? 0}/{status.data?.overview?.total ?? 0}</button></span>
         <span className="inline-flex items-center gap-0 [&>button]:h-8 [&>button]:w-7"><BulkBrokerRegistryRecheck onProgress={() => undefined} /><span role="status" className="tabular-nums text-xs text-muted-foreground" dir="ltr" title="ממתינים לאימות רישיון, מגן אדום">{redCount ?? '…'}</span></span>
