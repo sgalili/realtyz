@@ -1,3 +1,5 @@
+import { OfficialWaCampaignFlow } from '@/components/campaigns/OfficialWaCampaignFlow';
+import { officialWaCampaignSession, officialWaSessionKey, officialWaSendReady, isOfficialCampaign } from '@/lib/officialWaCampaignFlow';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
 import { campaignNameFromContent, emptyWhatsAppActions } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppRitaActions } from '@/components/campaigns/WhatsAppRitaActions';
@@ -388,7 +390,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [waCallReady, setWaCallReady] = useState<boolean | null>(null);
   const [waActions, setWaActions] = useState({ ...emptyWhatsAppActions });
   const [waSummary, setWaSummary] = useState<{ accepted: number; failed: number; pending: number } | null>(null);
-  useEffect(() => { if (dedicatedChannel === 'whatsapp') setBlastName(campaignNameFromContent(waTemplateBody)); }, [dedicatedChannel, waTemplateBody]);
+  useEffect(() => { if (dedicatedChannel === 'whatsapp') setBlastName(campaignNameFromContent(waActiveConversation ? messageBody : waTemplateBody)); }, [dedicatedChannel, waTemplateBody, waActiveConversation, messageBody]);
   // Per-channel message overrides — when set, overrides the master messageBody for that channel
   const [channelMessages, setChannelMessages] = useState<Partial<Record<ChannelId, string>>>({});
   const getChannelText = useCallback((channel: ChannelId) => channelMessages[channel] ?? messageBody, [channelMessages, messageBody]);
@@ -1218,22 +1220,33 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     }
   }, [aliasPrefix, aliasSaving]);
 
+  const officialSession = user?.id && workspaceId ? officialWaSessionKey(user.id, workspaceId) : null;
+  const [officialReady, setOfficialReady] = useState<string | null>(null);
+  useEffect(() => {
+    if (dedicatedChannel !== 'whatsapp' || !officialSession) return;
+    setOfficialReady(null);
+    try {
+      const saved = officialWaCampaignSession.safeParse(JSON.parse(sessionStorage.getItem(officialSession) ?? 'null'));
+      if (saved.success) {
+        const row = saved.data;
+        setRecipientMode(row.recipientMode); setPasteText(row.pasteText); setPastedNumbers(row.pastedNumbers);
+        setWaTemplate(row.waTemplate); setMessageBody(row.messageBody); setWaTemplateBody(row.waTemplateBody); setWaActiveConversation(row.waActiveConversation);
+        setWaAudienceTargets(row.waAudienceTargets); setRecipientSource(row.recipientSource); setTotalRecipients(row.totalRecipients);
+        if (row.delivery) { setDripEnabled(row.delivery.enabled); setDailyLimit(row.delivery.dailyLimit); setSendWindowStart(row.delivery.start); setSendWindowEnd(row.delivery.end); setDelayMin(row.delivery.delayMin); setDelayMax(row.delivery.delayMax); }
+      }
+    } catch { /* optional storage */ }
+    setOfficialReady(officialSession);
+  }, [dedicatedChannel, officialSession]);
+  useEffect(() => {
+    if (!officialSession || officialReady !== officialSession || dedicatedChannel !== 'whatsapp') return;
+    try {
+      if (phase === 'done') { sessionStorage.removeItem(officialSession); sessionStorage.removeItem(`${officialSession}:steps`); localStorage.removeItem(`${officialSession}:composer`); return; }
+      sessionStorage.setItem(officialSession, JSON.stringify({ recipientMode, pasteText, pastedNumbers, waTemplate, messageBody, waTemplateBody, waActiveConversation, waAudienceTargets, recipientSource, totalRecipients, delivery: { enabled: dripEnabled, dailyLimit, start: sendWindowStart, end: sendWindowEnd, delayMin, delayMax } }));
+    } catch { /* optional storage */ }
+  }, [officialSession, officialReady, dedicatedChannel, phase, recipientMode, pasteText, pastedNumbers, waTemplate, messageBody, waTemplateBody, waActiveConversation, waAudienceTargets, recipientSource, totalRecipients, dripEnabled, dailyLimit, sendWindowStart, sendWindowEnd, delayMin, delayMax]);
+
   const senderReady = dedicatedChannel !== 'email' || (connectionsLoaded && aliasLoaded && (emailSenderChosen === 'alias' ? !!emailAlias : emailSenderChosen === 'gmail' && emailAccountInfo.count > 0));
   if (dedicatedChannel === 'email' && phase === 'compose' && (!connectionsLoaded || !aliasLoaded)) return <p role="status" className="py-8 text-center text-muted-foreground">טוען פרטי שולח…</p>;
-
-  // Two-step flow for the dedicated WhatsApp window: a clean connection screen
-  // first, with an "I'll connect later" link to proceed straight to setup.
-  if (dedicatedChannel === 'whatsapp' && phase === 'compose' && connectionsLoaded && !connectedChannels.whatsapp && !waConnectSkipped) {
-    return (
-      <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-4 text-right">
-        <Button type="button" variant="success" className="h-12 w-full gap-2 text-base font-semibold" onClick={() => handleConnectChannel('whatsapp')}>
-          <MessageCircle className="h-5 w-5" />
-          חיבור באמצעות וואטסאפ
-        </Button>
-        <Button type="button" variant="link" className="w-full" onClick={() => setWaConnectSkipped(true)}>אתחבר יותר מאוחר</Button>
-      </section>
-    );
-  }
 
   // Two-step flow for the dedicated email window: sender configuration must be
   // completed before recipient selection is reachable.
@@ -1327,6 +1340,20 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                     )}
     </>
   );
+
+  if (isOfficialCampaign(dedicatedChannel)) {
+    const ready = officialWaSendReady(connectedChannels.whatsapp, totalRecipients, sendMessageBody, !!waTemplate, waActiveConversation, !broadcastCost.hasPending) && waCallReady !== false;
+    const applyClients = (targets: { id: string; name: string; leadId: string; city: string | null }[]) => {
+      setWaAudienceTargets(targets.map(target => ({ id: target.leadId, full_name: target.name, phone_number: target.id.replace('@c.us', ''), city: target.city, email: null })));
+      setTotalRecipients(targets.length); setRecipientSource('picker'); setListFileName(null);
+    };
+    return <OfficialWaCampaignFlow key={officialSession ?? 'official'} sessionKey={officialSession ?? 'official'} destination={recipientMode} onDestination={mode => { if (mode !== recipientMode) { setTotalRecipients(0); setWaAudienceTargets([]); setPastedNumbers([]); setRecipientSource(null); } setRecipientMode(mode); }} count={totalRecipients} body={sendMessageBody} ready={ready} connected={connectedChannels.whatsapp} onConnect={() => handleConnectChannel('whatsapp')}
+      recipients={recipientMode === 'contacts' ? <WaAudiencePanel key={workspaceId} continuousScroll selectionOnly initialSelection={waAudienceTargets.flatMap(row => row.id ? [row.id] : [])} onApply={applyClients} /> : <div className="space-y-3"><h2 className="text-center text-lg font-bold">אנשי קשר</h2><Textarea value={pasteText} onChange={event => setPasteText(event.target.value)} placeholder="הזנת מספרי וואטסאפ" aria-label="מספרי אנשי קשר" /><Button variant="success" onClick={() => { const numbers = extractWhatsAppNumbers(pasteText); setPastedNumbers(numbers); setTotalRecipients(numbers.length); setRecipientSource('paste'); }}>בחירת אנשי קשר</Button>{totalRecipients > 0 && <p className="text-sm text-muted-foreground">נבחרו {totalRecipients} אנשי קשר</p>}</div>}
+      content={(step, onChoice) => <WaTemplatePicker officialRecipientsReady={totalRecipients > 0} localDraftKey={officialSession ? `${officialSession}:composer` : undefined} slideView={step === 2 ? 'choices' : 'details'} onContentChoice={onChoice} value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly onCallReadinessChange={setWaCallReady} account="official" audience={templateAudience} property={messageProperty} onPropertyChange={selectMessageProperty} activeConversation={waActiveConversation} onActiveConversationChange={setWaActiveConversation} activeBody={messageBody} onActiveBodyChange={setMessageBody} />}
+      settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />}
+      cost={costSummary} onSend={() => { if (ready) void startSend(); }} phase={phase}
+      result={<div role="region" aria-label="תוצאת השליחה הרשמית" className="space-y-3"><h2 className="text-center text-lg font-bold">{phase === 'sending' ? 'השליחה מתבצעת' : 'תוצאת השליחה'}</h2><p className="whitespace-pre-wrap">{sendMessageBody}</p>{phase === 'sending' ? <p role="status">{progress}%</p> : <p>{waSummary?.accepted ?? logStats.sent} התקבלו אצל הספק · {waSummary?.failed ?? logStats.failed} נכשלו · {waSummary?.pending ?? logStats.pending} ממתינים</p>}<p className="text-sm text-muted-foreground">אישור הספק אינו אישור מסירה. מצב המסירה מתעדכן בשיחות.</p>{detailedLog.map(row => <div key={row.id} className="flex items-center justify-between gap-2 border-b border-border py-2 text-sm"><span dir="ltr">{formatPhoneDisplay(row.phone)}</span><span>{row.status === 'sent' ? 'התקבל אצל הספק' : row.status === 'failed' ? 'נכשל' : 'ממתין'}</span><time>{row.timestamp}</time></div>)}<Button variant="success" onClick={() => navigate('/inbox')}>מעבר לצ׳אטים</Button></div>} />;
+  }
 
   return (
     <div className={`space-y-6 [&_[role=combobox]]:font-bold ${dedicatedChannel === 'whatsapp' ? 'wa-campaign-controls pb-28' : dedicatedChannel ? 'pb-6' : ''}`} dir="rtl">

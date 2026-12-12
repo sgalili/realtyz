@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -30,14 +30,14 @@ function israeliMobile(phone: string | null) {
   return /^05\d{8}$/.test(local) ? `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}` : null;
 }
 
-export function WaAudiencePanel({ onApply, continuousScroll = false }: { continuousScroll?: boolean; onApply: (targets: { id: string; name: string; leadId: string; city: string | null }[]) => void }) {
+export function WaAudiencePanel({ onApply, continuousScroll = false, selectionOnly = false, initialSelection = [] }: { selectionOnly?: boolean; initialSelection?: string[]; continuousScroll?: boolean; onApply: (targets: { id: string; name: string; leadId: string; city: string | null }[]) => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const [filters, setFilters] = useState({ ...emptyWaAudienceFilters });
   const [search, setSearch] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
-  const [selection, setSelection] = useState<string[] | null>([]);
+  const [selection, setSelection] = useState<string[] | null>(initialSelection);
   const leads = useQuery({
     queryKey: ['wa-full-system-audiences', workspace, user?.id], enabled: !!workspace && !!user,
     queryFn: async () => {
@@ -69,6 +69,10 @@ export function WaAudiencePanel({ onApply, continuousScroll = false }: { continu
     }
     onApply([...targets.values()]);
   };
+  const applyRef = useRef(apply);
+  applyRef.current = apply;
+  const selectedKey = selected.map(row => row.id).join(',');
+  useEffect(() => { if (selectionOnly && leads.isSuccess) applyRef.current(); }, [selectionOnly, selectedKey, leads.isSuccess]);
   const categoryCount = (value: string) => rows.filter(row => row.lead_category === value).length;
   return <div className="space-y-3">
     <div className="flex min-w-0 items-center gap-2">
@@ -113,6 +117,6 @@ export function WaAudiencePanel({ onApply, continuousScroll = false }: { continu
         </label>;
       })}</div>
     </>}
-    {selected.length > 0 && <div className="flex justify-end"><Button variant="success" className="h-12 px-4 text-base font-bold" onClick={apply}>נבחרו {new Set(selected.map(row => personalWaContactId(row.phone_number))).size} והמשך</Button></div>}
+    {!selectionOnly && selected.length > 0 && <div className="flex justify-end"><Button variant="success" className="h-12 px-4 text-base font-bold" onClick={apply}>נבחרו {new Set(selected.map(row => personalWaContactId(row.phone_number))).size} והמשך</Button></div>}
   </div>;
 }

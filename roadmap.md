@@ -1,3 +1,9 @@
+## Official WhatsApp four-stage experience December 12
+- [x] Match personal destination, recipient, content and final-send navigation and pinned circles.
+- [x] Expose official approved templates, active-conversation text, property content and saved history only.
+- [x] Preserve scoped unfinished drafts and existing official dispatch, pricing and approval safeguards.
+- [x] Verify focused tests and signed-in mobile and desktop without sending. Nineteen focused tests passed. Connected official flow selected a real client, an approved template and final confirmation with configured credits; settings and active text restored after reentry, no personal group/story/recording tools, no duplicate audience, no overflow or runtime errors. No messages were sent.
+
 ## Recipient selection and pinned campaign stages December 12
 - [x] Raise archived groups above the list and scroll their menu to the top.
 - [x] Use destination-specific selection guidance and double shared feature icons, with green story.

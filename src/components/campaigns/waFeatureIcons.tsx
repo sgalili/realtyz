@@ -12,6 +12,9 @@ export const WA_FEATURES = {
   precall: { label: 'הזמנה לשיחה עם ריטה', icon: PhoneCall, token: '--wa-call' },
   recorded: { label: 'הודעה מוקלטת', icon: AudioLines, token: '--wa-recorded' },
   drafts: { label: 'טיוטות', icon: NotebookPen, token: '--wa-drafts' },
+  templates: { label: 'הודעה ראשונית מתבנית', icon: MessageSquareText, token: '--wa-free' },
+  active: { label: 'שיחה פעילה', icon: Contact, token: '--wa-contacts' },
+  create: { label: 'יצירת תבנית חדשה', icon: NotebookPen, token: '--wa-drafts' },
   sent: { label: 'הודעות שנשלחו', icon: Send, token: '--wa-sent' },
 } satisfies Record<string, { label: string; icon: LucideIcon; token: string }>;
 export type WaFeature = keyof typeof WA_FEATURES;
