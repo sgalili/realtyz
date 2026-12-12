@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { personalGreenRequest, personalGreenContacts, personalGreenContactDetails, personalGreenLinkedPhone, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
+import { personalGreenRequest, personalGreenContacts, personalGreenContactDetails, personalGreenGroupDetails, personalGreenLinkedPhone, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
 const connection = { instance: '123456', token: 'test-token', phone: '972501111111' };
+it('retains a real group photo and uses a clean empty value when unavailable', async () => {
+  const request = vi.fn<typeof fetch>(async url => String(url).includes('/getAvatar/') ? Response.json({urlAvatar:'https://images.example/group.jpg'}) : Response.json({participants:[]}));
+  expect((await personalGreenGroupDetails(connection,['120001@g.us'],request))[0]?.photo).toBe('https://images.example/group.jpg');
+  expect((await personalGreenGroupDetails(connection,['120001@g.us'],async()=>Response.json({})))[0]?.photo).toBeNull();
+});
 function provider(state = 'authorized', backlog: unknown[] = [], phone = connection.phone) {
   return vi.fn<typeof fetch>(async (url) => {
     const method = String(url).split('/')[4];
@@ -103,4 +108,38 @@ describe('personal contact presentation', () => {
   it('uses the returned phone when present', () => {
     expect(personalGreenLinkedPhone({ phone: '+972 54-6811841', wid: '972501111111@c.us' })).toBe('972546811841');
   });
+});
+
+describe('uncertain sending reconciliation', () => {
+  it('recovers a transport failure only from one current exact outgoing message without another send', async () => {
+    const normal = provider();
+    const request = vi.fn<typeof fetch>(async (url, init) => {
+      if (String(url).includes('/sendMessage/')) throw new Error('connection closed after acceptance');
+      if (String(url).includes('/lastOutgoingMessages/')) return Response.json([{ chatId: '120001@g.us', textMessage: 'שלום לכולם', idMessage: 'verified-current', timestamp: Math.floor(Date.now()/1000) }]);
+      return normal(url, init);
+    });
+    expect(await sendPersonalGreenCampaign(connection,'group','120001@g.us','שלום לכולם',request)).toBe('verified-current');
+    expect(request.mock.calls.filter(([url])=>String(url).includes('/sendMessage/'))).toHaveLength(1);
+  });
+  it('does not claim an older identical outgoing message confirms this send', async () => {
+    vi.useFakeTimers();
+    try {
+      const normal=provider();const request=vi.fn<typeof fetch>(async(url,init)=>String(url).includes('/sendMessage/')?Response.json({}):String(url).includes('/lastOutgoingMessages/')?Response.json([{chatId:'120001@g.us',textMessage:'היי',idMessage:'old',timestamp:Math.floor(Date.now()/1000)-60}]):normal(url,init));
+      const sending=sendPersonalGreenCampaign(connection,'group','120001@g.us','היי',request);
+      const assertion=expect(sending).rejects.toMatchObject({reason:'uncertain_delivery_review'});
+      await vi.runAllTimersAsync();await assertion;
+      expect(request.mock.calls.filter(([url])=>String(url).includes('/sendMessage/'))).toHaveLength(1);
+    } finally { vi.useRealTimers(); }
+  });
+  it('labels a failed connection read separately and never sends on its failure', async()=>{
+    const request=vi.fn<typeof fetch>(async()=>{throw new Error('read timeout');});
+    await expect(sendPersonalGreenCampaign(connection,'group','120001@g.us','היי',request)).rejects.toMatchObject({reason:'provider_read_unavailable'});
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('accepts a fresh outgoing ID after an ambiguous server error without repeating the message', async()=>{
+  const normal=provider();const request=vi.fn<typeof fetch>(async(url,init)=>String(url).includes('/sendMessage/')?Response.json({error:'temporary'},{status:502}):String(url).includes('/lastOutgoingMessages/')?Response.json([{chatId:'120001@g.us',textMessage:'היי',idMessage:'fresh',timestamp:Math.floor(Date.now()/1000)}]):normal(url,init));
+  expect(await sendPersonalGreenCampaign(connection,'group','120001@g.us','היי',request)).toBe('fresh');
+  expect(request.mock.calls.filter(([url])=>String(url).includes('/sendMessage/'))).toHaveLength(1);
 });

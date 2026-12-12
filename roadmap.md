@@ -1,3 +1,10 @@
+## Send result photos and uncertain response December 12
+- [x] Remove all refresh and return controls from the result.
+- [x] Load exact-account recipient photos with clean fallbacks; missing/private photos do not block the report.
+- [x] Reconcile transport failures with current outgoing evidence without resending; reject old identical messages and separate failed pre-send reads.
+- [x] Verify focused tests and signed-in result on mobile and desktop. The real failed job displayed an unverified outcome and no result buttons; its group photo was unavailable and the clean initial fallback rendered. No message was sent during this task. Production scheduler needs publication to use the repaired handler.
+- [ ] Verify a new live send after publication: requires explicit approval of a target and message. The earlier failed send has no stored confirmation and remains unverified; it was not resent.
+
 ## Facebook saved profile and mobile connection December 12
 - [x] Map Page visibility, profile recovery, status checks and tab lifecycle.
 - [x] Preserve and reuse saved profiles, serialize launches and stop quota retries.

@@ -1,9 +1,9 @@
-import { Button } from '@/components/ui/button';
-import { Check, Clock, Loader2, RefreshCw } from 'lucide-react';
-import { personalWaResultState, personalWaResultTime, type PersonalWaSendResultJob } from '@/lib/personalWaSendResult';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Check, Clock, Loader2 } from 'lucide-react';
+import { personalWaResultState, personalWaResultTime, personalWaResultError, type PersonalWaSendResultJob } from '@/lib/personalWaSendResult';
 
-export function PersonalWaSendResult({ jobs, busy, error, fallbackBody, onNew, onRefresh }: {
-  jobs: PersonalWaSendResultJob[]; busy: boolean; error: string | null; fallbackBody: string; onNew: () => void; onRefresh: () => void;
+export function PersonalWaSendResult({ jobs, busy, error, fallbackBody }: {
+  jobs: PersonalWaSendResultJob[]; busy: boolean; error: string | null; fallbackBody: string;
 }) {
   return <section aria-label="תוצאת השליחה" className="space-y-4">
     <h2 className="text-center text-lg font-bold">תוצאת הפעולה</h2>
@@ -11,11 +11,10 @@ export function PersonalWaSendResult({ jobs, busy, error, fallbackBody, onNew, o
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {!jobs.length && !busy && <p className="whitespace-pre-wrap wa-message-content">{fallbackBody}</p>}
     {jobs.map(job => <article key={job.id} className="space-y-2 border-b border-border py-3">
-      <div className="flex items-center justify-between gap-2"><h3 className="min-w-0 break-words font-semibold">{job.target}</h3><span className={`flex shrink-0 items-center gap-1 text-sm ${job.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}>{job.providerId ? <Check className="h-4 w-4" /> : <Clock className="h-4 w-4" />}{personalWaResultState(job)}</span></div>
+      <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-3"><Avatar className="h-12 w-12"><AvatarImage src={job.photo ?? undefined} alt={job.target} referrerPolicy="no-referrer" className="object-cover" /><AvatarFallback>{job.target.trim().slice(0, 1)}</AvatarFallback></Avatar><h3 className="min-w-0 break-words font-semibold">{job.target}</h3></div><span className={`flex shrink-0 items-center gap-1 text-sm ${job.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}>{job.providerId ? <Check className="h-4 w-4" /> : <Clock className="h-4 w-4" />}{personalWaResultState(job)}</span></div>
       <p className="whitespace-pre-wrap break-words wa-message-content">{job.body}</p>
       <p className="text-sm text-muted-foreground">{job.providerId ? 'מועד קבלת ההודעה בוואטסאפ' : job.status === 'failed' ? 'מועד הניסיון' : 'מועד שליחה צפוי'}: {new Date(personalWaResultTime(job)).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}</p>
-      {job.error && <p className="break-words text-sm text-destructive">{job.error.replace(/\s*\([^)]*provider[^)]*\)/g, '')}</p>}
+      {job.error && <p className="break-words text-sm text-destructive">{personalWaResultError(job.error)}</p>}
     </article>)}
-    <div className="flex items-center justify-between gap-3"><Button type="button" variant="outline" onClick={onNew} disabled={busy}>חזרה לעריכה</Button><Button type="button" variant="ghost" size="icon" aria-label="רענון תוצאת השליחה" onClick={onRefresh}><RefreshCw className="h-5 w-5" /></Button></div>
   </section>;
 }

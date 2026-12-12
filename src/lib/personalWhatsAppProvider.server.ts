@@ -1,3 +1,5 @@
+import { personalWaAvatar } from './personalWaAvatar';
+
 export function personalGreenLinkedPhone(settings: Record<string, unknown>): string {
   return String(settings['phone'] || settings['wid'] || '').split(/[:@]/)[0]?.replace(/\D/g, '') ?? '';
 }
@@ -6,6 +8,7 @@ export class PersonalGreenError extends Error {
   constructor(public readonly reason: string) { super(PERSONAL_GREEN_REASONS[reason] ?? (reason === 'provider_permission_or_restriction' ? 'הפעולה נדחתה בשל הרשאה או הגבלה בחיבור. נדרשת בדיקה לפני חידוש.' : reason === 'provider_rate_limit' ? 'וואטסאפ ביקש להאט. ההודעה ממתינה בתור לניסיון מבוקר נוסף.' : reason === 'provider_backlog_stop' ? 'יש הודעות ממתינות בוואטסאפ. התור נעצר כדי למנוע כפילות.' : 'לא התקבל אישור שליחה. נדרשת בדיקה לפני ניסיון נוסף.')); }
 }
 const PERSONAL_GREEN_REASONS: Record<string, string> = {
+  provider_read_unavailable: 'בדיקת החיבור לוואטסאפ לא הושלמה. לא בוצעה בקשת שליחה. יש לבדוק את החיבור לפני ניסיון נוסף.',
   uncertain_delivery_review: 'וואטסאפ לא החזיר אישור שליחה וההודעה גם לא נמצאה בהודעות היוצאות לאחר שלוש בדיקות. ייתכן שלא נשלחה. היא סומנה לבדיקה ולא תישלח שוב אוטומטית כדי למנוע כפילות.',
   group_no_longer_available: 'הקבוצה כבר לא נמצאת בחיבור האישי. ייתכן שיצאת ממנה או שהיא נמחקה.',
   whatsapp_not_authorized_or_warning: 'החיבור האישי מנותק או שוואטסאפ הציג אזהרה. חברו מחדש בחלונית חיבורים.',
@@ -33,7 +36,7 @@ export async function personalGreenRequest(connection: PersonalGreenConnection, 
     const code = typeof provider['code'] === 'number' ? provider['code'] : response.status;
     if (!response.ok || code >= 400) {
       console.warn('[personal-wa-read] provider failure', { method, status: response.status, code, message: String(provider['message'] ?? provider['description'] ?? '').slice(0, 200) });
-      throw new PersonalGreenError(code === 429 ? 'provider_rate_limit' : code === 403 ? 'provider_permission_or_restriction' : `provider_http_${code}`);
+      throw new PersonalGreenError(code === 429 ? 'provider_rate_limit' : code === 403 ? 'provider_permission_or_restriction' : body && /^send/.test(method) && code >= 500 ? 'uncertain_provider_response' : `provider_http_${code}`);
     }
     if (cache && data && typeof data === 'object' && !Array.isArray(data)) {
       const { error } = await cache.from('personal_wa_connection_read_cache').upsert({ instance_id: connection.instance, method, response: data as NonNullable<import('@/integrations/supabase/types').Json>, expires_at: new Date(Date.now() + (method === 'getWaSettings' ? 65000 : 2000)).toISOString() });
@@ -42,7 +45,7 @@ export async function personalGreenRequest(connection: PersonalGreenConnection, 
     return data;
   } catch (error) {
     if (error instanceof PersonalGreenError) throw error;
-    throw new PersonalGreenError('uncertain_provider_response');
+    throw new PersonalGreenError(body && /^send/.test(method) ? 'uncertain_provider_response' : 'provider_read_unavailable');
   }
 }
 function record(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
@@ -80,7 +83,7 @@ export async function personalGreenGroupDetails(connection: PersonalGreenConnect
     ]);
     const participants = record(data)['participants'];
     const url = record(avatar)['urlAvatar'];
-    out.push({ id, photo: typeof url === 'string' && /^https:\/\//.test(url) ? url : null, members: Array.isArray(participants) ? participants.length : null });
+    out.push({ id, photo: personalWaAvatar(url) ?? personalWaAvatar(record(data)['avatar']), members: Array.isArray(participants) ? participants.length : null });
   } };
   await worker();
   return out;
@@ -107,7 +110,7 @@ export async function personalGreenContactDetails(connection: PersonalGreenConne
     const image = record(avatar);
     const name = String(info['name'] || info['contactName'] || '').trim().slice(0, 200);
     const candidate = String(image['urlAvatar'] || info['avatar'] || info['urlAvatar'] || '').trim();
-    out.push({ id, name: name || null, photo: /^https:\/\//i.test(candidate) ? candidate : null });
+    out.push({ id, name: name || null, photo: personalWaAvatar(candidate) });
   } };
   await worker();
   return out;
@@ -127,16 +130,22 @@ export async function sendPersonalGreenCampaign(connection: PersonalGreenConnect
   }
   const method = media ? kind === 'status' ? 'sendMediaStatus' : 'sendFileByUrl' : kind === 'status' ? 'sendTextStatus' : 'sendMessage';
   const body = media ? kind === 'status' ? { ...media, caption: message, participants } : { ...media, chatId: target, caption: message } : kind === 'status' ? { message, participants } : { chatId: target, message, linkPreview: false };
-  const result = record(await personalGreenRequest(connection, method, body, request));
+  const startedAt = Math.floor(Date.now() / 1000);
+  let result: Record<string, unknown> = {};
+  try { result = record(await personalGreenRequest(connection, method, body, request, 25000)); }
+  catch (error) {
+    // Transport failures can follow acceptance: verify, never resend.
+    if (!(error instanceof PersonalGreenError) || error.reason !== 'uncertain_provider_response') throw error;
+  }
   if (typeof result['idMessage'] === 'string' && result['idMessage']) return result['idMessage'];
   // No message ID: never resend (that could duplicate). Look the message up in the recent outgoing list a few times instead.
-  const verified = await findRecentPersonalOutgoing(connection, kind === 'status' ? 'status@broadcast' : target, message, request);
+  const verified = media ? null : await findRecentPersonalOutgoing(connection, kind === 'status' ? 'status@broadcast' : target, message, request, 3, 2500, startedAt);
   if (verified) return verified;
   console.error('[personal-wa-campaign] uncertain_delivery', { instance: connection.instance, target, method });
   throw new PersonalGreenError('uncertain_delivery_review');
 }
 
-export async function findRecentPersonalOutgoing(connection: PersonalGreenConnection, chatId: string, message: string, request: typeof fetch = fetch, attempts = 3, delayMs = 2500): Promise<string | null> {
+export async function findRecentPersonalOutgoing(connection: PersonalGreenConnection, chatId: string, message: string, request: typeof fetch = fetch, attempts = 3, delayMs = 2500, startedAt?: number): Promise<string | null> {
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0 && delayMs > 0) await new Promise(resolve => setTimeout(resolve, delayMs));
     try {
@@ -145,7 +154,8 @@ export async function findRecentPersonalOutgoing(connection: PersonalGreenConnec
       const rows: unknown = await response.json();
       if (!Array.isArray(rows)) continue;
       const text = message.trim();
-      const hit = rows.map(record).find(row => String(row['chatId'] ?? '') === chatId && (!text || String(row['textMessage'] ?? row['caption'] ?? '').trim() === text));
+      const matches = rows.map(record).filter(row => String(row['chatId'] ?? '') === chatId && !!text && String(row['textMessage'] ?? row['caption'] ?? '').trim() === text && (startedAt === undefined || (Number(row['timestamp']) >= startedAt && Number(row['timestamp']) <= Math.floor(Date.now() / 1000) + 5)));
+      const hit = matches.length === 1 ? matches[0] : undefined;
       if (hit && typeof hit['idMessage'] === 'string' && hit['idMessage']) return hit['idMessage'];
     } catch { /* keep checking up to the limit */ }
   }

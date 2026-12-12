@@ -43,7 +43,7 @@ export async function loadPersonalConnectionByInstance(admin: Client, owner: str
 }
 export async function readPersonalQueue(client: Client, workspace: string, instance?: string) {
   let limitsQuery = client.from('personal_whatsapp_campaign_limits').select('instance_id,next_send_at,paused,pause_reason,attempts,status_attempts,day').eq('workspace_owner_id', workspace);
-  let jobsQuery = client.from('campaign_activity_queue').select('id,wa_instance_id,target_label,status,scheduled_for,last_error,payload,completed_at,processed_at').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null);
+  let jobsQuery = client.from('campaign_activity_queue').select('id,wa_instance_id,target_ref,target_label,status,scheduled_for,last_error,payload,completed_at,processed_at').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null);
   if (instance) { limitsQuery = limitsQuery.eq('instance_id', instance); jobsQuery = jobsQuery.eq('wa_instance_id', instance); }
   const { data: limits, error: limitsError } = await limitsQuery.order('updated_at', { ascending: false }).limit(10);
   const { data: jobs, error } = await jobsQuery.order('created_at', { ascending: false }).limit(100);
@@ -55,7 +55,7 @@ export async function readPersonalQueue(client: Client, workspace: string, insta
   return { limits: (limits ?? []).map(limit => ({ ...limit, attempts: limit.day === today ? limit.attempts : 0, status_attempts: limit.day === today ? limit.status_attempts : 0 })), jobs: (jobs ?? []).map(job => {
     const p = job.payload && typeof job.payload === 'object' && !Array.isArray(job.payload) ? job.payload : {};
     const providerId = typeof p['provider_message_id'] === 'string' ? p['provider_message_id'] : null;
-    return { id: job.id, batch: typeof p['wa_batch'] === 'string' ? p['wa_batch'] : null, target: job.target_label ?? 'סטורי', status: job.status, scheduled: job.status === 'pending' ? personalWaNextTime(job.scheduled_for, limits?.find(limit => limit.instance_id === job.wa_instance_id)?.next_send_at ?? null) : job.processed_at ?? job.scheduled_for, error: job.last_error, body: typeof p['body'] === 'string' ? p['body'] : '', acceptedAt: job.completed_at, providerId, deliveryStatus: callbacks?.find(row => row.external_id === providerId)?.delivery_status ?? null };
+    return { id: job.id, targetRef: job.target_ref, instanceId: job.wa_instance_id, batch: typeof p['wa_batch'] === 'string' ? p['wa_batch'] : null, target: job.target_label ?? 'סטורי', status: job.status, scheduled: job.status === 'pending' ? personalWaNextTime(job.scheduled_for, limits?.find(limit => limit.instance_id === job.wa_instance_id)?.next_send_at ?? null) : job.processed_at ?? job.scheduled_for, error: job.last_error, body: typeof p['body'] === 'string' ? p['body'] : '', acceptedAt: job.completed_at, providerId, deliveryStatus: callbacks?.find(row => row.external_id === providerId)?.delivery_status ?? null };
   }) };
 }
 export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCampaignInput) {

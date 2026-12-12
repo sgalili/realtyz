@@ -311,6 +311,22 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const paused = limits.some(limit => limit.paused);
   const jobs = queue.data?.jobs ?? [];
   const completionJobs = submitted ? (submittedQueue.data?.jobs ?? []) : jobs;
+  const resultJobs = completionJobs.filter(job => submitted?.batches.includes(job.batch ?? '') || job.batch === batch);
+  const resultPhotos = useQuery({ queryKey: ['personal-wa-result-photos', workspace, resultJobs.map(job => `${job.instanceId}:${job.targetRef}`).join(',')], enabled: showResult && resultJobs.length > 0 && accounts.length > 0, staleTime: 600000, retry: false, queryFn: async () => {
+    const photos = new Map<string, string | null>();
+    for (const account of accounts) {
+      const targets = [...new Set(resultJobs.filter(job => job.instanceId === account.instanceId).map(job => job.targetRef).filter((id): id is string => !!id))];
+      for (const id of targets.slice(0, 25)) {
+        const cached = account.instanceId === instanceId ? groupDetails.data?.get(id)?.photo ?? contactDetails.data?.get(id)?.photo : null;
+        if (cached) { photos.set(`${account.instanceId}:${id}`, cached); continue; }
+        try {
+          const rows = /@g\.us$/.test(id) ? await readGroupDetails({ data: { workspace, ids: [id], accountId: account.id } }) : /@c\.us$/.test(id) ? await readContactDetails({ data: { workspace, ids: [id], accountId: account.id } }) : [];
+          photos.set(`${account.instanceId}:${id}`, rows[0]?.photo ?? null);
+        } catch { /* Missing/private photos never block the result. */ }
+      }
+    }
+    return photos;
+  } });
   const pending = jobs.filter(job => job.status === 'pending' || job.status === 'processing').sort((a, b) => a.scheduled.localeCompare(b.scheduled));
   function clearComposer() { setSource(''); setKind('contact'); setMessage(''); setContentTouched(false); setSelected([]); setSystemContacts([]); setExcelContacts([]); setContactSource('whatsapp'); setFilter(''); setPaste(''); setMedia(undefined); setMediaPreview(null); setTemplate(null); setProperty(null); setActions({ ...emptyWhatsAppActions }); setActiveConversation(false); setRepeatEngines(defaultPersonalWaRepeatEngines()); setBatch(null); setPickerReset(value => value + 1); }
   const launchedRef = useRef<string[]>([]);
@@ -491,7 +507,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const missingNote = showMissing && connected && !continueButton && !finalAction && missing && source ? <button type="button" className="flex max-w-[15rem] items-center gap-1 !border-0 !bg-transparent !bg-none p-0 text-right text-sm font-semibold !text-destructive !shadow-none" onClick={() => { if (paused) { openConfirmation('resume'); return; } setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></button> : null;
   const startButton = connected && !continueButton && !finalAction && !!missing && !source ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={() => { setRecipientsOpen(true); leftFirstStep.current = true; setStep(0); const el = stepperRef.current; const main = el?.closest('main'); if (el && main) main.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop), behavior: 'smooth' }); }}>{genderText({ male: 'בוא נתחיל', female: 'בואי נתחיל', neutral: 'בואו נתחיל' })}</Button> : null;
   void backButton;
-  const slideAction = showResult ? <Button type="button" variant="ghost" className="gap-2" onClick={() => void submittedQueue.refetch()}><RefreshCw className="h-4 w-4" />רענון תוצאה</Button> : <div className="flex items-center gap-2">{continueButton ?? finalAction ?? missingNote ?? startButton}</div>;
+  const slideAction = showResult ? null : <div className="flex items-center gap-2">{continueButton ?? finalAction ?? missingNote ?? startButton}</div>;
   const missingHint = undefined;
 
   return <section dir="rtl" className="whatsapp-campaign-glass wa-campaign-controls mx-auto w-full max-w-3xl space-y-5">
@@ -507,7 +523,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <PersonalWhatsAppSubscriptionCard key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
 <div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-1">{showResult ? <h2 className="py-3 text-center font-bold">שלב 4 · תוצאת הפעולה</h2> : <WaCampaignStepper steps={stepLabels} current={step} done={stepDone} hints={stepHints} onOpen={index => { if (index > step && !stepDone.slice(0, index).every(Boolean)) { if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
       <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } } }}>
-      {showResult && <PersonalWaSendResult jobs={completionJobs.filter(job => submitted?.batches.includes(job.batch ?? '') || job.batch === batch)} busy={busy} error={resultError} fallbackBody={message} onRefresh={() => void submittedQueue.refetch()} onNew={() => { setShowResult(false); setResultError(null); setSubmitted(null); setBatch(null); setStep(3); }} />}
+      {showResult && <PersonalWaSendResult jobs={resultJobs.map(job => ({ ...job, photo: resultPhotos.data?.get(`${job.instanceId}:${job.targetRef}`) ?? null }))} busy={busy} error={resultError} fallbackBody={message} />}
       <div className={showResult ? 'hidden' : 'contents'}>
       {step === 1 && !source && audienceUi}
       {step === 0 && audienceUi}
