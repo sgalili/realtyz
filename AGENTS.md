@@ -40,6 +40,7 @@
 - Roles come only from user_roles; partner reads use server-redacted RPCs and verified-license guards.
 
 <!-- LOVABLE:BEGIN -->
+- Feedback uses the shared shell hero; contact submenus remount on sidebar visibility changes, and manual human-support links stay separate from the automated sender identity. Why: consistent page chrome, collapsed reentry and no sender changes.
 - WhatsApp follow-up controls appear only in content-option details; the shared picker retains free-message text verbatim in its scoped composer draft across option navigation. Why: no root-menu clutter or unsent draft loss; sending safeguards remain unchanged.
 - Personal WhatsApp settings compare normalized saved values before showing Save and reset only on nonempty saved readback; expander state is not a settings change. Why: no spurious save actions or false save confirmation.
 - Contact feedback opens a dedicated page with caller-authorized paginated history; private immutable uploads are validated before atomic feedback/files/notifications and one approved WhatsApp attempt per message/file. Campaign follow-up configuration never grants send consent. Why: support attachments without public files, tenant leaks or duplicate sends.

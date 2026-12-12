@@ -20,9 +20,8 @@ export function FeedbackPage() {
   const all=history.data?.pages.flat()??[];
   const rows=[...(targeted.data??[]),...all.filter(row=>!targeted.data?.some(item=>item.id===row.id))];
   return <main dir="rtl" className="mx-auto w-full max-w-3xl space-y-8 px-5 py-6">
-    <header><h1 className="text-2xl font-bold">פידבק</h1></header>
     <AppFeedback key={user?.id??'guest'} onSent={()=>{void qc.invalidateQueries({queryKey:['feedback-history',user?.id]});}}/>
-    {user&&<section className="space-y-3" aria-label="היסטוריית פידבקים"><h2 className="text-lg font-semibold">פידבקים שנשלחו</h2>
+    {user&&<section className="space-y-3" aria-label="היסטוריית פידבקים">
       {history.isPending&&<p role="status">טעינת הפידבקים</p>}
       {(history.isError||targeted.isError)&&<p role="alert" className="text-destructive">לא ניתן לטעון את הפידבקים כרגע</p>}
       {!history.isPending&&!history.isError&&!rows.length&&<p className="text-muted-foreground">עדיין לא נשלחו פידבקים</p>}

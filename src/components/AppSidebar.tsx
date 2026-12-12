@@ -491,7 +491,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                   </SidebarMenuItem>
                 );
               })}
-              <SidebarMenuItem key="contact"><ContactMenu onRita={() => { closeSidebar(); window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: true } })); }} onHuman={closeSidebar} onFeedback={closeSidebar} /></SidebarMenuItem>
+              <SidebarMenuItem key="contact"><ContactMenu key={state} onRita={() => { closeSidebar(); window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: true } })); }} onHuman={closeSidebar} onFeedback={closeSidebar} /></SidebarMenuItem>
               <SidebarMenuItem key="accessibility">
                 <AccessibilityMenu trigger={
                   <SidebarMenuButton

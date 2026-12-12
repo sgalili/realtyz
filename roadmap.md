@@ -1,3 +1,8 @@
+## Feedback presentation and contact menu December 12
+- [x] Shared blue feedback hero, no redundant headings or file-limit caption, left-side continuation.
+- [x] Feedback nested under contact; reset on sidebar openings; manual human representative WhatsApp link with prepared Hebrew text.
+- [x] Seven focused tests passed. Authenticated mobile and desktop verified blue hero, removed captions/headings, left-side continuation, collapsed contact reentry, exact human-support link and feedback navigation closing the sidebar. No messages sent; latest build OK.
+
 ## General WhatsApp campaign settings presentation December 12
 - [x] Explicit general WhatsApp title and short future-campaign/override description; remove requested trial/cancellation copy from the additional-account explanation.
 - [x] Match activity hours, reply identity and operation mode to the staggered-send expanders; show left-aligned green save only for actual changed settings, reset after saved readback.

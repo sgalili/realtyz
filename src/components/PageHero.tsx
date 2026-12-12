@@ -264,6 +264,7 @@ function CampaignsHeroAddButton() {
 }
 
 const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
+  { match: /^\/feedback(?:\/|$)/, title: "פידבק" },
   { match: /^\/$/, title: "לוח שיווק שותפים" },
   { match: /^\/public-listings/, title: "לוח שיווק שותפים" },
   { match: /^\/my-ads/, title: "המודעות שלי" },
