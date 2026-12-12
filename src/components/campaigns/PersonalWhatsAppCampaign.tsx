@@ -152,10 +152,10 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   useEffect(() => {
     if (!user?.id || !instanceId || readRecipientCache('contacts', workspace, instanceId)) return;
     const key = personalWaRecipientKey('contacts', workspace, user.id, instanceId);
-    void readPersonalWaSnapshot('contacts', workspace, user.id, instanceId).then(rows => { if (!rows) return; const current = client.getQueryData<unknown[]>(key); if (!current || current.length === 0) { client.setQueryData(key, rows); writeRecipientCache('contacts', workspace, instanceId, rows); } });
+    void readPersonalWaSnapshot('contacts', workspace, user.id, instanceId).then(rows => { if (!rows) return; const current = client.getQueryData<unknown[]>(key); if (!current || current.length === 0) { client.setQueryData(key, rows, { updatedAt: 0 }); writeRecipientCache('contacts', workspace, instanceId, rows); } });
   }, [workspace, user?.id, instanceId]);
   const groups = usePersonalWaGroups({ workspace, user: user?.id, instance: instanceId, enabled: channel === 'personal' && (kind === 'group' || kind === 'status') && connected, read: () => readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }), backgroundSync: true });
-  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && ((kind === 'contact' && source === 'whatsapp') || kind === 'status') && connected && !!instanceId, retry: false, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
+  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && ((kind === 'contact' && source === 'whatsapp') || kind === 'status') && connected && !!instanceId, retry: 1, retryDelay: 3000, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
 
   const contactIds = (contactSource === 'excel' ? [] : (waContacts.data ?? [])).map(row => row.id.split('@')[0] ?? '').filter(Boolean).slice(0, 2000);
   const contactInfo = useQuery({ queryKey: ['personal-wa-contact-info', workspace, user?.id, contactIds.length, contactIds[0]], enabled: recipientsOpen && kind === 'contact' && contactIds.length > 0, staleTime: 60000, queryFn: () => loadPersonalContactInfo(workspace, contactIds) });
@@ -221,10 +221,16 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     leftFirstStep.current = true;
     // Measured from the slide content, so a pinned stepper never covers the slide title after a long previous slide.
     const content = contentRef.current;
-    // Just enough height to pin the circles, never an empty white area to scroll into.
-    if (content) content.style.minHeight = `${Math.max(0, main.clientHeight - el.offsetHeight)}px`;
-    const top = content ? content.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - el.offsetHeight - 16 : el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
-    main.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    const resize = () => {
+      if (!content) return;
+      const dock = document.querySelector('.wa-campaign-send-dock')?.getBoundingClientRect().height ?? 80;
+      content.style.height = `${Math.max(120, main.clientHeight - el.offsetHeight - dock - 40)}px`;
+      content.scrollTop = 0;
+      const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      main.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+    };
+    resize(); window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
   }, [step]);
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -498,7 +504,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
 <div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-1"><WaCampaignStepper steps={stepLabels} current={step} done={stepDone} hints={stepHints} onOpen={index => { if (index > step && !stepDone.slice(0, index).every(Boolean)) return; setRecipientsOpen(true); setStep(index); }} /></div>
-      <div ref={contentRef} className="space-y-4 pt-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } }}>
+      <div ref={contentRef} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } }}>
       {step === 1 && !source && audienceUi}
       {step === 0 && audienceUi}
       {step === 1 && source && (kind === 'status' ? storyAudienceUi : recipientsUi)}

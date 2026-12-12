@@ -15,5 +15,5 @@ export async function readPersonalWaSnapshot(kind: Kind, workspace: string, user
 /** Saves a non-empty live list in the background; failures never affect the screen. */
 export function writePersonalWaSnapshot(kind: Kind, workspace: string, user: string | undefined, instance: string | null | undefined, rows: { id: string; name: string }[]) {
   if (!user || !instance || workspace !== user || !rows.length) return;
-  void supabase.from('personal_wa_recipient_snapshots').upsert({ user_id: user, workspace_owner_id: workspace, instance_id: instance, kind, rows: rows.slice(0, 5000).map(row => ({ id: row.id, name: row.name })), updated_at: new Date().toISOString() }).then(() => undefined, () => undefined);
+  void supabase.from('personal_wa_recipient_snapshots').upsert({ user_id: user, workspace_owner_id: workspace, instance_id: instance, kind, rows: rows.slice(0, 20000).map(row => ({ id: row.id, name: row.name })), updated_at: new Date().toISOString() }).then(() => undefined, () => undefined);
 }

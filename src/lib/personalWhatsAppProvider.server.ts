@@ -16,12 +16,18 @@ const PERSONAL_GREEN_REASONS: Record<string, string> = {
 export async function personalGreenRequest(connection: PersonalGreenConnection, method: string, body?: Record<string, unknown>, request: typeof fetch = fetch, timeoutMs = 15000): Promise<unknown> {
   if (!/^\d+$/.test(connection.instance) || !connection.token) throw new PersonalGreenError('connection_unavailable');
   try {
-    const response = await request(`https://api.green-api.com/waInstance${connection.instance}/${method}/${encodeURIComponent(connection.token)}`, {
+    const response = await request(`https://${connection.instance.slice(0, 4)}.api.greenapi.com/waInstance${connection.instance}/${method}/${encodeURIComponent(connection.token)}`, {
       method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok) throw new PersonalGreenError(response.status === 429 ? 'provider_rate_limit' : response.status === 403 ? 'provider_permission_or_restriction' : `provider_http_${response.status}`);
-    return await response.json();
+    const data: unknown = await response.json().catch(() => null);
+    const provider = record(data);
+    const code = typeof provider['code'] === 'number' ? provider['code'] : response.status;
+    if (!response.ok || code >= 400) {
+      console.warn('[personal-wa-read] provider failure', { method, status: response.status, code, message: String(provider['message'] ?? provider['description'] ?? '').slice(0, 200) });
+      throw new PersonalGreenError(code === 429 ? 'provider_rate_limit' : code === 403 ? 'provider_permission_or_restriction' : `provider_http_${code}`);
+    }
+    return data;
   } catch (error) {
     if (error instanceof PersonalGreenError) throw error;
     throw new PersonalGreenError('uncertain_provider_response');
@@ -64,17 +70,17 @@ export async function personalGreenGroupDetails(connection: PersonalGreenConnect
     const url = record(avatar)['urlAvatar'];
     out.push({ id, photo: typeof url === 'string' && /^https:\/\//.test(url) ? url : null, members: Array.isArray(participants) ? participants.length : null });
   } };
-  await Promise.all(Array.from({ length: 4 }, worker));
+  await Promise.all(Array.from({ length: 3 }, worker));
   return out;
 }
 export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
-  let contacts = await personalGreenRequest(connection, 'getChats', undefined, request, 20000).catch(() => null);
-  if (!Array.isArray(contacts) || !contacts.some(row => /^972\d{8,9}@c\.us$/.test(String(record(row)['id'] ?? '')))) contacts = await personalGreenRequest(connection, 'getContacts', undefined, request, 25000);
+  let contacts = await personalGreenRequest(connection, 'getContacts', undefined, request, 20000).catch(() => null);
+  if (!Array.isArray(contacts) || !contacts.some(row => /^972\d{8,9}@c\.us$/.test(String(record(row)['id'] ?? '')))) contacts = await personalGreenRequest(connection, 'getChats', undefined, request, 20000);
   if (!Array.isArray(contacts)) throw new PersonalGreenError('contact_list_unavailable');
-  // Named contacts first so the 2000 row cap keeps the people the user actually saved.
+  // Read the actual address book, retaining large saved lists rather than only recent chats.
   const sorted: unknown[] = [...contacts].sort((a, b) => Number(!!(record(b)['name'] || record(b)['contactName'])) - Number(!!(record(a)['name'] || record(a)['contactName'])));
   return sorted.map(record).filter(contact => /^972\d{8,9}@c\.us$/.test(String(contact['id'] ?? '')))
-    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']).slice(0, 200) })).slice(0, 2000);
+    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']).slice(0, 200) })).slice(0, 20000);
 }
 /** WhatsApp-owned display names and photos for the visible contacts only. */
 export async function personalGreenContactDetails(connection: PersonalGreenConnection, ids: string[], request: typeof fetch = fetch) {
@@ -91,7 +97,7 @@ export async function personalGreenContactDetails(connection: PersonalGreenConne
     const candidate = String(image['urlAvatar'] || info['avatar'] || info['urlAvatar'] || '').trim();
     out.push({ id, name: name || null, photo: /^https:\/\//i.test(candidate) ? candidate : null });
   } };
-  await Promise.all(Array.from({ length: 4 }, worker));
+  await Promise.all(Array.from({ length: 3 }, worker));
   return out;
 }
 /** Read the provider's available direct-chat journal. History depth is limited by what the personal connection retained. */

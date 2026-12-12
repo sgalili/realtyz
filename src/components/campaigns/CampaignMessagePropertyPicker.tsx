@@ -11,6 +11,7 @@ import { campaignMessagePropertyLabel, type CampaignMessageProperty } from '@/li
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { CampaignPropertyIntake } from './CampaignPropertyIntake';
 
 export function CampaignMessagePropertyPicker({ value, onChange, inline = false, title }: {
   inline?: boolean;
@@ -26,6 +27,8 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
   const [properties, setProperties] = useState<CampaignMessageProperty[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [intakeOpen, setIntakeOpen] = useState(false);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     setOpen(false); setQuery(''); setProperties([]); onChange(null);
@@ -34,7 +37,7 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
   useEffect(() => {
     if ((!open && !inline) || !workspaceId) return;
     let cancelled = false;
-    setLoading(true); setFailed(false); setProperties([]);
+    setLoading(true); setFailed(false);
     void (async () => {
       try {
         const rows: CampaignMessageProperty[] = [];
@@ -69,11 +72,10 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
       }
     })();
     return () => { cancelled = true; };
-  }, [open, inline, workspaceId, isPartnerMode, level4Unlocked]);
+  }, [open, inline, workspaceId, isPartnerMode, level4Unlocked, refresh]);
 
   const visible = properties.filter(property => campaignMessagePropertyLabel(property).toLowerCase().includes(query.trim().toLowerCase()));
   const inventory = <div className="space-y-2">
-      <div className="mb-2 flex min-w-0 items-center gap-2">{title}<Input value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש נכס" aria-label="חיפוש נכס" className="min-w-0 flex-1 text-right" /></div>
       <div className="max-h-64 overflow-y-auto">
         {loading ? <p className="p-3 text-sm text-muted-foreground">טוען נכסים…</p>
           : failed ? <p className="p-3 text-sm text-destructive">טעינת המאגר נכשלה. סגרו ופתחו שוב כדי לנסות מחדש.</p>
@@ -84,9 +86,16 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
             {value?.id === property.id && <Check className="h-4 w-4 shrink-0" />}
           </Button>)}
       </div>
+      <div className="border-t border-border pt-2"><Button type="button" variant="ghost" className="w-full" onClick={() => { setOpen(false); setIntakeOpen(true); }}>הוספת נכס</Button></div>
   </div>;
-  if (inline) return <section aria-label="נכסים לקמפיין">{inventory}</section>;
-  return <Popover open={open} onOpenChange={setOpen}>
+  const intake = <CampaignPropertyIntake open={intakeOpen} onOpenChange={setIntakeOpen} onCreated={() => { setRefresh(value => value + 1); setQuery(''); setOpen(true); }} />;
+  if (inline) return <section aria-label="נכסים לקמפיין" className="space-y-2">
+    <div className="flex min-w-0 items-center gap-2">{title}<Input value={query} onChange={event => { setQuery(event.target.value); setOpen(true); }} placeholder="חיפוש נכס" aria-label="חיפוש נכס" className="min-w-0 flex-1 text-right" />
+      <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label="פתיחת רשימת הנכסים" className="shrink-0"><ChevronDown className="h-5 w-5" /></Button></PopoverTrigger><PopoverContent dir="rtl" align="end" className="w-[min(28rem,calc(100vw-2rem))] p-2">{inventory}</PopoverContent></Popover>
+    </div>
+    {value && <p className="text-sm text-muted-foreground">{campaignMessagePropertyLabel(value)}</p>}{intake}
+  </section>;
+  return <><Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <Button type="button" variant="outline" role="combobox" aria-expanded={open}
         aria-label="בחירת נכס לקמפיין" className="w-full justify-between gap-2 text-right text-[17px] font-bold">
@@ -95,7 +104,8 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
       </Button>
     </PopoverTrigger>
     <PopoverContent align="start" dir="rtl" className="w-[var(--radix-popover-trigger-width)] p-2">
+      <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש נכס" aria-label="חיפוש נכס" className="mb-2" />
       {inventory}
     </PopoverContent>
-  </Popover>;
+  </Popover>{intake}</>;
 }

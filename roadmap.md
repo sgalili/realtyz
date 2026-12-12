@@ -1,10 +1,16 @@
+## Property promotion, slide layout and live WhatsApp sync December 12
+- [x] Add inventory dropdown and existing new-property intake with return to the campaign.
+- [x] Center content titles and bound slide scrolling below the pinned circles and above the dock.
+- [x] Diagnose provider hosts, list payloads and profile retrieval; preserve scoped cloud and device copies.
+- [x] Run focused tests and verify real connected account data on mobile and desktop.
+
 ## Personal WhatsApp settings, recording and story audience December 12
 - [x] Enable outside dismissal, connected-account photo and green add control; retain per-day hours.
 - [x] Keep recording gray until text, green when ready, and show inline personal cloning as the selected tool.
 - [x] Refresh story audience lists, distinguish all contacts selection and use only the bottom continuation action.
 - [x] Run focused tests and signed-in mobile and desktop checks without sending or charging.
 
-- [ ] Verify live WhatsApp contact rows: provider contact read remains unavailable during the signed-in check; live groups and profile loaded, with no sends or charges.
+- [x] Verify live WhatsApp contact rows: own-instance host returned 11,831 eligible contacts and 255 groups; signed-in mobile and desktop showed the profile and real rows, and cloud/device readback confirmed the full contact copy. No sends or charges.
 
 ## Personal WhatsApp trial extension December 11
 - [x] Remove daily-equivalent payment text and support saved trial durations above ninety days.
