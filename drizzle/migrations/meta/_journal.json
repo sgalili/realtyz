@@ -3207,6 +3207,13 @@
       "when": 1796875586910,
       "tag": "0457_secondary_reply_permissions_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 458,
+      "version": "7",
+      "when": 1797035928453,
+      "tag": "0458_personal_wa_recipient_snapshots",
+      "breakpoints": true
     }
   ]
 }

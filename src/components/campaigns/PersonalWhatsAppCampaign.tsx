@@ -3,7 +3,7 @@ import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { waCampaignStep, waCampaignRequiredReady, waCampaignSwipe } from '@/lib/waCampaignNavigation';
@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
+import { readPersonalWaSnapshot, writePersonalWaSnapshot } from '@/lib/personalWaSnapshots';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaGroupDetails, getPersonalWaContacts, getPersonalWaContactDetails, launchPersonalWaCampaign, controlPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
 import { PERSONAL_WA_LIMITS, personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
@@ -61,6 +62,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
   const [addingAccount, setAddingAccount] = useState(false);
   const [addInfoOpen, setAddInfoOpen] = useState(false);
+  const [addInline, setAddInline] = useState(false);
   const [accountsMenuOpen, setAccountsMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState<'launch' | 'resume' | null>(null);
   const [acknowledged, setAcknowledged] = useState(true);
@@ -140,8 +142,14 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const [savedInstance] = useState(() => { try { return typeof window === 'undefined' ? null : window.localStorage.getItem(instanceKey); } catch { return null; } });
   useEffect(() => { if (liveInstance) try { window.localStorage.setItem(instanceKey, liveInstance); } catch { /* storage full */ } }, [liveInstance, instanceKey]);
   const instanceId = liveInstance ?? (personalSetup.isPending ? savedInstance : null) ?? undefined;
+  // No device copy yet: show the saved cloud copy of the contacts right away while the live list refreshes.
+  useEffect(() => {
+    if (!user?.id || !instanceId || readRecipientCache('contacts', workspace, instanceId)) return;
+    const key = personalWaRecipientKey('contacts', workspace, user.id, instanceId);
+    void readPersonalWaSnapshot('contacts', workspace, user.id, instanceId).then(rows => { if (!rows) return; const current = client.getQueryData<unknown[]>(key); if (!current || current.length === 0) { client.setQueryData(key, rows); writeRecipientCache('contacts', workspace, instanceId, rows); } });
+  }, [workspace, user?.id, instanceId]);
   const groups = usePersonalWaGroups({ workspace, user: user?.id, instance: instanceId, enabled: channel === 'personal' && kind === 'group' && connected, read: () => readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }) });
-  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && kind === 'contact' && source === 'whatsapp' && connected && !!instanceId, retry: false, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
+  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && kind === 'contact' && source === 'whatsapp' && connected && !!instanceId, retry: false, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
 
   const contactIds = (contactSource === 'excel' ? [] : (waContacts.data ?? [])).map(row => row.id.split('@')[0] ?? '').filter(Boolean).slice(0, 2000);
   const contactInfo = useQuery({ queryKey: ['personal-wa-contact-info', workspace, user?.id, contactIds.length, contactIds[0]], enabled: recipientsOpen && kind === 'contact' && contactIds.length > 0, staleTime: 60000, queryFn: () => loadPersonalContactInfo(workspace, contactIds) });
@@ -427,7 +435,22 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
         </>}
   </div>;
 
-  const addAccountCard = accounts.length > 0 ? <button type="button" className="mb-3 flex w-full items-center justify-between gap-2 rounded-xl border border-border p-3 text-right font-semibold" disabled={addingAccount} onClick={() => setAddInfoOpen(true)}><span className="flex items-center gap-2"><WhatsAppIcon className="h-5 w-5" />הוספת חשבון וואטסאפ</span>{addingAccount ? <Loader2 className="h-5 w-5 animate-spin" /> : <ChevronLeft className="h-5 w-5" />}</button> : null;
+  const addInfoBody = <div className="space-y-3 text-base">
+    <p>חשבון נוסף הוא מספר וואטסאפ אישי נוסף שמחובר ל TORAFF, למשל מספר של עובד או קו נפרד לשכירות.</p>
+    <p className="font-semibold">איך משתמשים</p>
+    <ul className="list-disc space-y-1 pr-5"><li>באופן עצמאי: בוחרים חשבון אחד ושולחים ממנו בלבד.</li><li>במקביל: מסמנים כמה חשבונות, וכל אחד שולח לפי הקצב והמכסות שלו.</li></ul>
+    <p className="font-semibold">היתרונות</p>
+    <ul className="list-disc space-y-1 pr-5"><li>יותר שליחות ביום בלי להעמיס על מספר אחד.</li><li>ניטור, שיחות, סטורי ומענה של ריטה בכל החשבונות.</li><li>הפרדה בין קהלים, צוותים או סוגי עסקאות.</li></ul>
+    <p className="rounded-lg bg-muted p-3 font-semibold">59 ₪ לחודש בכרטיס אשראי, ללא ימי ניסיון. אפשר לנתק בכל יום.</p>
+  </div>;
+  const addAccountCard = connected ? <div className="mb-3 space-y-3 border-b border-border pb-3">
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1"><WhatsAppAccountIdentity workspace={workspace} phone={activeAccount?.secondary ? activeAccount.phone : personalSetup.data?.phone ?? personalSetup.data?.trial?.phone} /></div>
+      <span id="personal-wa-settings-disconnect" className="flex shrink-0" />
+      <Button type="button" variant="ghost" size="icon" aria-label="הוספת חשבון וואטסאפ" title="הוספת חשבון וואטסאפ" aria-expanded={addInline} className="wa-bare-icon h-9 w-9 shrink-0" onClick={() => setAddInline(value => !value)}><Plus className={`h-5 w-5 transition-transform ${addInline ? 'rotate-45' : ''}`} /></Button>
+    </div>
+    {addInline && <div className="space-y-3 rounded-xl border border-border p-3">{addInfoBody}<div className="flex justify-end"><Button type="button" variant="destructive" disabled={addingAccount} onClick={() => { setAddInline(false); void addAccount(); }}>{addingAccount && <Loader2 className="h-4 w-4 animate-spin" />}המשך לתשלום</Button></div></div>}
+  </div> : null;
   const missing = personalWaMissing({ connected, source: !!source, story: kind === 'status', recipientsReady: allAccountRecipientsReady, ownSources: ownAccountSources, content: !!(message.trim() || media), uploading, callReady, paused });
   const sendReady = !missing && !queue.isError && !queue.isPending && message.length <= maxLength && !(submitted && submitted.fingerprint === fingerprint) && !busy;
   const backButton = step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="לשלב הקודם" title="לשלב הקודם" className="h-12 w-12 !border-0 !bg-transparent !bg-none !shadow-none text-foreground" onClick={() => setStep(current => waCampaignStep(current, -1))}><ChevronRight className="h-7 w-7" /></Button> : null;
@@ -449,7 +472,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
       <TabsContent value="official">{direct}</TabsContent>
       <TabsContent value="personal" className="pt-2">
     {channel === 'personal' && <>
-      <PersonalWhatsAppSubscriptionCard key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} hideDisconnect={!activeAccount?.secondary} hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
+      <PersonalWhatsAppSubscriptionCard key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
 <div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-1"><WaCampaignStepper steps={stepLabels} current={step} done={stepDone} onOpen={index => { if (index > step && !stepDone.slice(0, index).every(Boolean)) return; setRecipientsOpen(true); setStep(index); }} /></div>
       <div ref={contentRef} className="space-y-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } }}>
       {step === 1 && !source && audienceUi}
@@ -517,21 +540,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
     <Dialog open={addInfoOpen} onOpenChange={setAddInfoOpen}>
       <DialogContent dir="rtl" className="max-w-md text-right">
         <DialogHeader><DialogTitle>חשבון וואטסאפ נוסף</DialogTitle><DialogDescription className="sr-only">הסבר על חשבון נוסף והמחיר</DialogDescription></DialogHeader>
-        <div className="space-y-3 text-base">
-          <p>חשבון נוסף הוא מספר וואטסאפ אישי נוסף שמחובר ל TORAFF, למשל מספר של עובד או קו נפרד לשכירות.</p>
-          <p className="font-semibold">איך משתמשים</p>
-          <ul className="list-disc space-y-1 pr-5">
-            <li>באופן עצמאי: בוחרים חשבון אחד ושולחים ממנו בלבד.</li>
-            <li>במקביל: מסמנים כמה חשבונות, וכל אחד שולח לפי הקצב והמכסות שלו.</li>
-          </ul>
-          <p className="font-semibold">היתרונות</p>
-          <ul className="list-disc space-y-1 pr-5">
-            <li>יותר שליחות ביום בלי להעמיס על מספר אחד.</li>
-            <li>ניטור, שיחות, סטורי ומענה של ריטה בכל החשבונות.</li>
-            <li>הפרדה בין קהלים, צוותים או סוגי עסקאות.</li>
-          </ul>
-          <p className="rounded-lg bg-muted p-3 font-semibold">59 ₪ לחודש בכרטיס אשראי, ללא ימי ניסיון. אפשר לנתק בכל יום.</p>
-        </div>
+        {addInfoBody}
         <DialogFooter className="flex flex-row justify-between gap-2 sm:justify-between"><Button type="button" variant="outline" onClick={() => setAddInfoOpen(false)}>ביטול</Button><Button type="button" variant="destructive" disabled={addingAccount} onClick={() => { setAddInfoOpen(false); void addAccount(); }}>{addingAccount && <Loader2 className="h-4 w-4 animate-spin" />}המשך לתשלום</Button></DialogFooter>
       </DialogContent>
     </Dialog>

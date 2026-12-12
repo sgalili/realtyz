@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalWaRecipientKey } from '@/lib/personalWhatsAppEntryPolicy';
+import { readPersonalWaSnapshot, writePersonalWaSnapshot } from '@/lib/personalWaSnapshots';
 
 export type PersonalWaGroup = { id: string; name: string; archived?: boolean };
 export function personalWaGroupsStorageKey(workspace: string, user: string, instance: string) {
@@ -30,6 +31,8 @@ export function usePersonalWaGroups({ workspace, user, instance, enabled, read, 
     try { storage = window.localStorage; } catch { setHydrated(storageKey); return; }
     const saved = readSavedPersonalWaGroups(storage, storageKey) ?? (workspace === user ? readSavedPersonalWaGroups(storage, `toraff:personal-wa-groups:${workspace}:${instance}`) : undefined);
     if (client.getQueryData(queryKey) === undefined && saved !== undefined) client.setQueryData(queryKey, saved);
+    // Nothing on this device yet: the saved cloud copy shows right away while the live list refreshes.
+    if (saved === undefined) void readPersonalWaSnapshot('groups', workspace, user, instance).then(rows => { if (rows && client.getQueryData(queryKey) === undefined) client.setQueryData(queryKey, rows); });
     setHydrated(storageKey);
     const changed = (event: StorageEvent) => {
       if (event.storageArea !== storage || event.key !== storageKey) return;
@@ -43,6 +46,7 @@ export function usePersonalWaGroups({ workspace, user, instance, enabled, read, 
     queryKey,
     queryFn: async () => {
       const rows = await read();
+      writePersonalWaSnapshot('groups', workspace, user, instance, rows);
       if (storageKey) {
         try { const value = JSON.stringify(rows.map(row => ({ id: row.id, name: row.name }))); if (localStorage.getItem(storageKey) !== value) localStorage.setItem(storageKey, value); } catch { /* The displayed query remains available if device storage is full. */ }
       }

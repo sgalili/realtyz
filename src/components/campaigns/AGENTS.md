@@ -43,3 +43,4 @@
 
 - Personal campaign settings embed collapsed per-day reply hours followed by collapsed DeliverySettings and title-default identity/mode selectors; title selection never changes persisted permissions. The gear sheet uses handle-only dismissal. Why: compact presentation must preserve saved schedules, consent and response identity.
 - Personal campaign slides advance automatically, keep only a back arrow and swipe within reached stages; one red missing-detail hint (personalWaMissing) links to its slide, and the queue/immediate switch, summary and send appear only when the final stage is complete. Extra accounts live in the personal tab dropdown and a settings card. Why: one focused path to sending.
+- Personal WhatsApp contacts/groups lists are mirrored to personal_wa_recipient_snapshots (owner-only RLS) plus device storage; snapshots only seed empty views, live reads always refresh. Why: instant lists on any device.

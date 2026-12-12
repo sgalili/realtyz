@@ -10041,6 +10041,34 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_wa_recipient_snapshots: {
+        Row: {
+          instance_id: string
+          kind: string
+          rows: NonNullable<Json>
+          updated_at: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          instance_id: string
+          kind: string
+          rows?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          instance_id?: string
+          kind?: string
+          rows?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_wa_reply_permissions: {
         Row: {
           daily_hours: Json | null

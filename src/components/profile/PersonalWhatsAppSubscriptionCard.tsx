@@ -63,7 +63,8 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   const [trialExpanded, setTrialExpanded] = useState(false);
   const [trialHost, setTrialHost] = useState<HTMLElement | null>(null);
   const [disconnectHost, setDisconnectHost] = useState<HTMLElement | null>(null);
-  useEffect(() => { setDisconnectHost(disconnectHostId ? document.getElementById(disconnectHostId) : null); }, [disconnectHostId]);
+  // The host can mount later (for example inside the settings sheet), so it is looked up again until the card unmounts.
+  useEffect(() => { if (!disconnectHostId) { setDisconnectHost(null); return; } const find = () => setDisconnectHost(current => { const next = document.getElementById(disconnectHostId); return next === current ? current : next; }); find(); const t = window.setInterval(find, 500); return () => window.clearInterval(t); }, [disconnectHostId]);
   useEffect(() => { setTrialHost(document.getElementById('personal-wa-trial-bar')); }, []);
   useEffect(() => { const open = () => setRulesOpen(true); window.addEventListener(PERSONAL_WA_RULES_EVENT, open); return () => window.removeEventListener(PERSONAL_WA_RULES_EVENT, open); }, []);
   // Linked in this session: keep the link step mounted so step 4 (finish) shows instead of jumping to the summary.

@@ -29,7 +29,7 @@ function PermissionsForm({ workspace, instance, onClose, deliverySettings }: { w
 }
 
 function PermissionsEditor({ workspace, instance, initial, onClose, deliverySettings }: { workspace: string; instance: string; initial: PersonalWaReplySettings; onClose: () => void; deliverySettings?: ReactNode }) {
-  const [hoursExpanded, setHoursExpanded] = useState(false);
+  const [hoursExpanded, setHoursExpanded] = useState(true);
   const [uniform, setUniform] = useState(() => (initial.dailyHours ?? []).every(row => row.start === initial.start && row.end === initial.end));
   const [identityChosen, setIdentityChosen] = useState(false);
   const [modeChosen, setModeChosen] = useState(false);
@@ -49,8 +49,8 @@ function PermissionsEditor({ workspace, instance, initial, onClose, deliverySett
     finally { setBusy(false); }
   }
   return <div className="space-y-5 text-base" dir="rtl">
-    <section className="space-y-2" aria-label="זמינות לפי ימים ושעות">
-      <Button type="button" variant="ghost" className="w-full justify-between !bg-transparent !bg-none !border-0 !shadow-none px-0 font-semibold" aria-expanded={hoursExpanded} onClick={() => setHoursExpanded(value => !value)}>זמינות לפי ימים ושעות<ChevronDown className={`h-5 w-5 transition-transform ${hoursExpanded ? 'rotate-180' : ''}`} /></Button>
+    <section className="space-y-2 rounded-xl border border-border p-3" aria-label="ימים ושעות לפעילות אוטומטית">
+      <Button type="button" variant="ghost" className="w-full justify-between !bg-transparent !bg-none !border-0 !shadow-none px-0 font-semibold" aria-expanded={hoursExpanded} onClick={() => setHoursExpanded(value => !value)}>ימים ושעות לפעילות אוטומטית<ChevronDown className={`h-5 w-5 transition-transform ${hoursExpanded ? 'rotate-180' : ''}`} /></Button>
     {hoursExpanded && <fieldset disabled={busy} className="space-y-3">
       <div role="radiogroup" aria-label="אופן הגדרת השעות" className="grid grid-cols-2 gap-2">
         {([[true, 'שעות כלליות לכל השבוע'], [false, 'שעות לכל יום בנפרד']] as const).map(([value, label]) => <Button key={label} type="button" role="radio" aria-checked={uniform === value} variant={uniform === value ? 'success' : 'outline'} className="min-h-10 text-sm" onClick={() => { setUniform(value); if (value) update({ dailyHours: settings.days.map(day => ({ day, start: settings.start, end: settings.end })) }); }}>{label}</Button>)}
