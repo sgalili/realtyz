@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { configuration, retryAfterSeconds, sourceAllowed } from './policy.js';
+import { configuration, retryAfterSeconds, sourceAllowed, sourceAccessDenied } from './policy.js';
 import { runScanner, scannerConfiguration } from './scanner.js';
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -16,7 +16,7 @@ export function createCloudApi(config, fetcher = fetch) {
   };
 }
 
-export async function processJob(job, { api, source }) {
+export async function processJob(job, { api, source, onSourceBlocked }) {
   const scope = { job_id: job.id, lease_token: job.lease_token };
   if (job.status !== 'running') throw new Error('invalid_discovery_state');
   let html;
@@ -34,6 +34,8 @@ export async function processJob(job, { api, source }) {
     if (!sourceAllowed(job.source_url)) throw Object.assign(new Error('invalid_source_url'), { status: 400 });
     html = await source(job.source_url);
   } catch (error) {
+    // Stop claiming other cards even when recording this failure itself fails.
+    if (sourceAccessDenied(error.status)) onSourceBlocked?.(error.status);
     await api({ action: 'failure', ...scope, status: error.status ?? 504, error: String(error.message).slice(0, 2000), retry_after: error.retryAfter ?? 0 });
     return;
   }
@@ -79,8 +81,8 @@ export async function startBrokerWhatsAppWorker() {
     const retryAfter = retryAfterSeconds(response.headers.get('retry-after'));
     if (response.status === 429) nextRequest = Math.max(nextRequest, Date.now() + Math.max(15000, retryAfter * 1000));
     console.log(JSON.stringify({ event: 'broker_wa_source', status: response.status, bytes: size, zone: config.zone }));
-    if (/client_10020|account.*suspend/i.test(providerError + html.slice(0,500)) || response.status === 407) suspended = true;
-    if (!response.ok || providerError.trim()) throw Object.assign(new Error(`source_http_${response.status}; ${providerError.replaceAll(config.token,'[redacted]').slice(0,300)}`), { status: suspended ? 407 : response.ok ? 502 : response.status, retryAfter });
+    if (/client_10020|account.*suspend/i.test(providerError + html.slice(0,500)) || sourceAccessDenied(response.status)) suspended = true;
+    if (!response.ok || providerError.trim()) throw Object.assign(new Error(`source_http_${response.status}; ${providerError.replaceAll(config.token,'[redacted]').slice(0,300)}`), { status: sourceAccessDenied(response.status) ? response.status : suspended ? 407 : response.ok ? 502 : response.status, retryAfter });
     return html;
   };
   const lane = async () => {
@@ -88,7 +90,7 @@ export async function startBrokerWhatsAppWorker() {
     while (!stopping && !suspended) {
       try {
         const { job } = await api({ action: 'claim' });
-        if (job) { idle = 0; await processJob(job, { api, source }); } else { await delay(Math.min(config.poll * 2 ** idle, Math.max(config.poll, 60000))); idle = Math.min(idle + 1, 6); }
+        if (job) { idle = 0; await processJob(job, { api, source, onSourceBlocked: () => { suspended = true; } }); } else { await delay(Math.min(config.poll * 2 ** idle, Math.max(config.poll, 60000))); idle = Math.min(idle + 1, 6); }
       } catch (error) {
         console.error(JSON.stringify({ event: 'broker_wa_error', status: error.status ?? null, error: String(error.message).replaceAll(config.secret,'[redacted]').replaceAll(config.token,'[redacted]').slice(0,500) }));
         if ([401,403].includes(error.status)) { stopping = true; break; }

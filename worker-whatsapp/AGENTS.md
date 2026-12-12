@@ -1,4 +1,5 @@
 # Broker WhatsApp execution
+- Source account/auth denials stop both source-reading lanes before another claim and preserve the original HTTP status; send/reply safeguards stay unchanged. Why: one invalid source credential must not exhaust the broker backlog.
 - Wake scanner sending before source reads and skip idle delay only after source completion; retain quota, jitter, reply deadlines and uncertain-send safeguards. Why: faster backlog handling without duplicate or premature sends.
 - This independent Node service claims only broker WhatsApp jobs through a dedicated machine credential; it never writes import jobs or holds database credentials. Why: isolate discovery failures and prevent import interference.
 - Source pages come only from Cloud-authorized saved broker listings; Cloud validates extracted contact evidence and preserves the primary phone. Why: avoid unrelated contact attribution.

@@ -10,7 +10,11 @@
 - [x] Audited the 641 missing-WhatsApp cards: 559 already have a valid mobile, 639 have their own saved Yad2 item, two lack sources. Existing inquiry transport is Yad2 WhatsApp, not native site chat.
 - [x] Added read-only Super Admin preflight with exact source/previous-result evidence, twenty-card pages, mobile formatting and explicit separation of absent HTML contact from absent reply number.
 - [x] Thirteen focused tests passed. Real signed-in mobile/desktop preflight verified 641 cards, 639 sources, 559 valid mobile numbers, twenty-card pagination, search and no runtime errors. Current-source history reports 84 numberless HTML checks and three numberless inquiry replies; latest preview build OK. No messages or contact updates were made.
-- [ ] Run new inquiry batches and save new results: blocked on the user's channel choice and explicit exact-recipient/full-text approval. No new messages or automatic retries are authorized yet; native Yad2 chat integration is absent.
+- [x] User authorized the existing Yad2 WhatsApp inquiry process for this discovery run without a per-inquiry approval. Verified the already-started 639-card batch and live scanner connection; no duplicate batch was created.
+- [x] Independently verified the saved source-reading credentials return HTTP 401, "Customer not found". Stopped exact batch 93fc26c7-3661-48ac-96a6-dd95b2132a41 through the authenticated existing app action: 107 source failures, 532 remaining source jobs cancelled, no new inquiry jobs/sends or saved-number changes.
+- [x] Twenty worker/scanner regression tests passed, including immediate source-auth stop before failure persistence and unchanged throttle/uncertain-result behavior; latest preview build OK.
+- [ ] Run new inquiry batches and save new results: blocked on valid source-reading credentials in Cloud and the separate discovery service. Existing stored source content is unavailable; do not invent inquiry text, treat an access failure as a numberless reply, or replay uncertain sends.
+- [ ] Deploy the source-denial stop safeguard to the separate discovery service: source code and regression tests are included, but this sandbox has no access to deploy that external service. The live failing batch is already stopped.
 
 ## Sent message reuse and Rita invitation December 12
 - [x] Previous successful sent items appear below the editable composer; selecting copies exact body, editing works and only current campaign confirmation can dispatch. Personal history reads exact signed-in owner without active-office send gate.

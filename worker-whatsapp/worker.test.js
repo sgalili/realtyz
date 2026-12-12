@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { processJob, createCloudApi } from './index.js';
-import { sourceAllowed, retryAfterSeconds, configuration } from './policy.js';
+import { sourceAllowed, sourceAccessDenied, retryAfterSeconds, configuration } from './policy.js';
 test('only reads exact Yad2 listing URLs', () => {
   assert.equal(sourceAllowed('https://www.yad2.co.il/realestate/item/abc123'), true);
   assert.equal(sourceAllowed('https://www.yad2.co.il.evil.test/realestate/item/abc123'), false);
@@ -48,6 +48,30 @@ test('source failure is persisted once, without a local retry loop', async () =>
   const calls = [];
   await processJob({ id: 'job', lease_token: 'lease', status: 'running', source_url: 'https://www.yad2.co.il/realestate/item/abc123' }, { api: async body => calls.push(body), source: async () => { throw Object.assign(new Error('rate limited'), { status: 429, retryAfter: 180 }); } });
   assert.deepEqual(calls, [{ action: 'failure', job_id: 'job', lease_token: 'lease', status: 429, error: 'rate limited', retry_after: 180 }]);
+});
+for (const status of [401, 403, 407]) {
+  test(`source access denial ${status} stops source work before persisting the failure`, async () => {
+    const calls = [];
+    await processJob({ id: 'job', lease_token: 'lease', status: 'running', source_url: 'https://www.yad2.co.il/realestate/item/abc123' }, {
+      source: async () => { throw Object.assign(new Error('source denied'), { status }); },
+      onSourceBlocked: code => calls.push({ blocked: code }),
+      api: async body => calls.push(body),
+    });
+    assert.deepEqual(calls, [{ blocked: status }, { action: 'failure', job_id: 'job', lease_token: 'lease', status, error: 'source denied', retry_after: 0 }]);
+  });
+}
+test('ordinary throttling does not get classified as invalid account credentials', () => {
+  assert.equal(sourceAccessDenied(429), false);
+  assert.equal(sourceAccessDenied(504), false);
+});
+test('source denial still stops the worker when failure persistence is unavailable', async () => {
+  const blocked = [];
+  await assert.rejects(processJob({ id: 'job', lease_token: 'lease', status: 'running', source_url: 'https://www.yad2.co.il/realestate/item/abc123' }, {
+    source: async () => { throw Object.assign(new Error('source denied'), { status: 401 }); },
+    onSourceBlocked: status => blocked.push(status),
+    api: async () => { throw new Error('cloud unavailable'); },
+  }), /cloud unavailable/);
+  assert.deepEqual(blocked, [401]);
 });
 test('running source work renews its exact lease every 25 seconds', async context => {
   context.mock.timers.enable({ apis: ['setInterval'] });

@@ -22,6 +22,10 @@ export function sourceAllowed(value) {
     return url.protocol === 'https:' && url.hostname === 'www.yad2.co.il' && !url.username && !url.password && /^\/realestate\/item\/[a-zA-Z0-9]+$/.test(url.pathname);
   } catch { return false; }
 }
+/** Account/auth denial affects every source, not the individual listing. */
+export function sourceAccessDenied(status) {
+  return [401, 403, 407].includes(status);
+}
 export function retryAfterSeconds(value, now = Date.now()) {
   const seconds = /^\d+$/.test(value ?? '') ? Number(value) : (Date.parse(value ?? '') - now) / 1000;
   return Number.isFinite(seconds) ? Math.max(0, Math.min(180, Math.ceil(seconds))) : 0;
