@@ -113,8 +113,8 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
   return <div className="space-y-3">
     {showIdentity && !showLink && !startTrial && <PersonalWhatsAppIdentityCard phone={setup.data.phone ?? trial?.phone} />}
     {trial?.activatedAt && trial.active && stage === 'connected' && (() => {
-      const bar = <div dir="rtl" className="mb-2 w-full border-b border-border bg-muted/40" aria-label="ניסיון וואטסאפ אישי">
-        <Button type="button" variant="ghost" aria-expanded={trialExpanded} aria-label="הזמן שנותר לניסיון" onClick={() => setTrialExpanded(value => !value)} className="flex h-8 w-full justify-center gap-3 rounded-none px-3 text-sm"><span>ניסיון</span><span className="font-bold tabular-nums">{countdown.days} ימים</span><span dir="ltr" className="font-bold tabular-nums">{countdown.clock}</span></Button>
+      const bar = <div dir="rtl" className="mb-2 w-full border-b border-border bg-muted/40" aria-label="וואטסאפ אישי תקופת ניסיון">
+        <Button type="button" variant="ghost" aria-expanded={trialExpanded} aria-label="וואטסאפ אישי תקופת ניסיון" onClick={() => setTrialExpanded(value => !value)} className="flex h-8 w-full justify-center gap-3 rounded-none px-3 text-sm"><span className="shrink-0 font-semibold">וואטסאפ אישי תקופת ניסיון</span><span className="font-bold tabular-nums">{countdown.days} ימים</span><span dir="ltr" className="font-bold tabular-nums">{countdown.clock}</span></Button>
         {trialExpanded && <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 px-4 pb-3 pt-2">
           {showPersonalWaSubscriptionOffer(paid, trial.active, true) && <Button variant="success" onClick={() => setSubscribe(true)}><LockKeyhole className="h-4 w-4" />{text({ male: 'שדרג למנוי', female: 'שדרגי למנוי', neutral: 'שדרג למנוי' })} · 59 ש״ח לחודש</Button>}
         </div>}
