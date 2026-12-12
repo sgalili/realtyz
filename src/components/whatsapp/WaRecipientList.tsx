@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 /** Only visible recipient rows mount; the heading and search remain outside this scroll owner. */
@@ -6,6 +6,35 @@ export function WaRecipientList<T extends { id: string }>({ rows, renderRow, lab
   rows: T[]; renderRow: (row: T, index: number) => ReactNode; label: string; onVisibleIds?: (ids: string[]) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
+  const [availableHeight, setAvailableHeight] = useState(360);
+  useLayoutEffect(() => {
+    const element = scroll.current;
+    if (!element) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const top = element.getBoundingClientRect().top;
+        const dock = document.querySelector('.wa-campaign-send-dock');
+        const footer = document.querySelector('.auth-page-footer');
+        const boundary = dock?.getBoundingClientRect().top ?? footer?.getBoundingClientRect().top ?? window.innerHeight;
+        setAvailableHeight(Math.max(0, boundary - top - 10));
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) observer.observe(parent);
+    // Loading notices and filters can move the list without changing its immediate parent's size.
+    const mutations = new MutationObserver(measure);
+    const main = element.closest('main');
+    if (main) mutations.observe(main, { childList: true, subtree: true });
+    const dock = document.querySelector('.wa-campaign-send-dock');
+    if (dock) observer.observe(dock);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    window.visualViewport?.addEventListener('resize', measure);
+    measure();
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); mutations.disconnect(); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); window.visualViewport?.removeEventListener('resize', measure); };
+  }, []);
   const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroll.current,
     initialRect: { width: 320, height: 360 }, estimateSize: () => 64, getItemKey: index => rows[index]?.id ?? index, overscan: 6 });
   const items = virtual.getVirtualItems();
@@ -14,8 +43,8 @@ export function WaRecipientList<T extends { id: string }>({ rows, renderRow, lab
   useEffect(() => { const timer = setTimeout(() => onVisibleIds?.(ids ? ids.split(',') : []), 350); return () => clearTimeout(timer); }, [ids, onVisibleIds]);
   const first = rows[0]?.id;
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [first]);
-  return <div ref={scroll} role="region" aria-label={label} data-total-rows={rows.length} className="max-h-[45dvh] overflow-y-auto overscroll-contain"
-    style={{ height: Math.min(rows.length * 64, 420) }}>
+  return <div ref={scroll} role="region" aria-label={label} data-total-rows={rows.length} className="overflow-y-auto overscroll-contain"
+    style={{ height: availableHeight }}>
     <div className="relative w-full" style={{ height: virtual.getTotalSize() }}>
       {items.map(item => {
         const row = rows[item.index];

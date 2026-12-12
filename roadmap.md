@@ -1,3 +1,8 @@
+## Recipient list spacing December 12
+- [x] Shared contacts/groups/clients/story list fills the measured space to exactly 10px above the fixed action row; reacts to loading/filter/viewport changes.
+- [x] Reduced shared personal and official recipient heading inset by 10px (15px to 5px), including story.
+- [x] Authenticated mobile and desktop contacts/groups measured exactly 10px bottom gap; search remains fixed during end scrolling, no runtime errors, screenshots inspected, latest build OK.
+
 ## Personal WhatsApp full contact sync December 12
 - [x] Durable owner/instance contact sync on primary and additional connections, event wake and bounded leased batches.
 - [x] Saved-first lists and background contact/photo comparison without scroll requests. Provider has no reliable photo-change token; full photo comparisons save only actual snapshot changes.

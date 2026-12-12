@@ -81,7 +81,7 @@ export function OfficialWaCampaignFlow(props: Props) {
       {report ? props.result : <>
         {!props.connected && <Button type="button" variant="success" className="w-full" onClick={props.onConnect}>חיבור וואטסאפ רשמי</Button>}
         {step === 0 && <><h2 className="text-center text-[17px] font-bold">למי שולחים?</h2><div className="grid grid-cols-2 gap-3"><WaFeatureTile feature="clients" active={props.destination === 'contacts'} onClick={() => { props.onDestination('contacts'); setStep(1); }} /><WaFeatureTile feature="contacts" active={props.destination === 'paste'} onClick={() => { props.onDestination('paste'); setStep(1); }} /></div></>}
-        {step === 1 && <div className="space-y-3 pt-[15px]">{props.recipients}</div>}
+        {step === 1 && <div className="space-y-3 pt-[5px]">{props.recipients}</div>}
         <div className={step >= 2 ? '' : 'hidden'}>{props.content(step, mode => { setChoice(mode); setStep(3); })}</div>
         {step >= 2 && <CampaignFollowupControls value={props.followup} onChange={props.onFollowup} />}
         {step === 3 && <CampaignFollowupSummary value={props.followup} />}
