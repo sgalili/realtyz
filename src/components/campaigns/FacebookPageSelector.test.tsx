@@ -22,8 +22,8 @@ it('closes selection immediately even while saving stalls', async () => {
   expect(screen.queryByRole('button', { name: /^Two$/ })).not.toBeInTheDocument();
   expect(mocks.call).toHaveBeenCalledWith({ action: 'set_default', page_id: 'two', owner_id: 'workspace-a' });
 });
-it('disconnects only the chosen workspace Page even without a cloud profile', async () => {
-  mocks.connected = false;
+it('disconnects only the chosen workspace Page when the cloud profile is active', async () => {
+  mocks.connected = true;
   mocks.call.mockImplementation(async input => input.action === 'bindings' ? { bindings: [{ id: 'two', name: 'Two', picture: null }] } : { ok: true });
   mount(); fireEvent.click(await screen.findByRole('button', { name: 'בחירת עמוד פייסבוק' }));
   fireEvent.click(await screen.findByRole('button', { name: 'נתק את העמוד Two' }));
@@ -49,4 +49,10 @@ it('clears cloud identity and old workspace grants only after profile confirmati
   fireEvent.click(screen.getByRole('button', { name: 'נתק פרופיל' }));
   await waitFor(() => expect(mocks.call).toHaveBeenCalledWith({ action: 'disconnect', owner_id: 'workspace-a' }));
   expect(mocks.invoke).toHaveBeenCalledWith('fb-session-vault', { body: { action: 'clear' } });
+});
+it('never exposes persisted Pages while the Facebook connection is inactive', async () => {
+  mocks.connected = false; mount();
+  await waitFor(() => expect(mocks.call).toHaveBeenCalled());
+  expect(screen.queryByRole('button', { name: 'בחירת עמוד פייסבוק' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'התחברות לפייסבוק' })).toBeEnabled();
 });

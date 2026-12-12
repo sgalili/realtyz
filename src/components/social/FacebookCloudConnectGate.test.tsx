@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/inventoryCollection', () => ({ inventoryToolLocked: () => false, showInventoryComingSoon: () => false }));
 
 const mocks = vi.hoisted(() => ({ owner: 'workspace-a', state: vi.fn(), invoke: vi.fn(), sync: vi.fn(), navigate: vi.fn() }));
+vi.mock('@/hooks/useSuperAdminGate', () => ({ useSuperAdminGate: () => ({ enabled: false }) }));
 vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => mocks.owner }));
 vi.mock('@/hooks/useMetaPageBinding', () => ({ useMetaPageBinding: () => ({ data: null }) }));
 vi.mock('@/lib/cloudSession', () => ({ getCloudSessionState: mocks.state }));
@@ -56,7 +57,7 @@ describe('Facebook cloud connection', () => {
     render(<FacebookCloudConnectGate alwaysVisible onStatusChange={onStatusChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'אתחבר יותר מאוחר' }));
     await act(async () => { resolveState({ active: false }); });
-    expect(onStatusChange.mock.calls).toEqual([[true]]);
+    expect(onStatusChange.mock.calls).toEqual([[false]]);
     expect(mocks.sync).not.toHaveBeenCalled();
   });
 
@@ -117,7 +118,7 @@ describe('Facebook cloud connection', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'פתח חיבור לפייסבוק בלשונית חדשה' })); });
     expect(mocks.sync).not.toHaveBeenCalled();
     mocks.state.mockResolvedValue({ active: true });
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
     expect(mocks.sync).toHaveBeenCalledOnce();
   });
 

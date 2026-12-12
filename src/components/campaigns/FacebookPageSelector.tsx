@@ -110,7 +110,7 @@ export function FacebookPageSelector({ hideConnectButton = false }: { hideConnec
   return (
     <div dir="rtl" className="mt-2 flex min-w-0 flex-col gap-1 text-sm" aria-label="עמוד הפייסבוק לפרסום">
       {!cloudConnected && !hideConnectButton && <Button type="button" onClick={addPage} className="h-12 w-full gap-2 bg-social-facebook text-base font-semibold text-social-foreground hover:bg-social-facebook/90 sm:w-72"><Facebook className="!h-[30px] !w-[30px]" />התחברות לפייסבוק</Button>}
-      {(cloudConnected || pages.length > 0) && <Popover open={open} onOpenChange={setOpen}>
+      {cloudConnected && <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button variant="outline" className="h-10 w-full justify-between gap-2 px-3 sm:w-72" aria-label="בחירת עמוד פייסבוק" disabled={saving}>
             <span className="flex min-w-0 items-center gap-2">
@@ -148,7 +148,7 @@ export function FacebookPageSelector({ hideConnectButton = false }: { hideConnec
           </div>
         </PopoverContent>
       </Popover>}
-      {pagesError && <span role="alert" className="text-xs text-destructive">{pagesError.message}</span>}
+      {cloudConnected && pagesError && <span role="alert" className="text-xs text-destructive">{pagesError.message}</span>}
 
       <AlertDialog open={!!removing} onOpenChange={(v) => !v && !removingBusy && setRemoving(null)}>
         <AlertDialogContent dir="rtl" className="text-right">

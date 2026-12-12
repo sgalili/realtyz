@@ -6,7 +6,7 @@ const options = { token: 'test-only-token', profileId: '123456789012345678901234
 
 it('uses verified live CDP cookies without stopping the cloud window', async () => {
   const fetcher = vi.fn<typeof fetch>()
-    .mockResolvedValueOnce(new Response(JSON.stringify({ gologin_session_sync: true })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ gologin_session_sync: true, gologin_non_disruptive_sync: true })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ verified: true, cookies })));
   const result = await pullGoLoginSession({ ...options, fetcher });
   expect(result.active).toBe(true);
@@ -14,20 +14,17 @@ it('uses verified live CDP cookies without stopping the cloud window', async () 
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
-it('flushes the legacy profile before reading cookies even when old c_user/xs exist', async () => {
-  const fetcher = vi.fn<typeof fetch>()
-    .mockResolvedValueOnce(new Response('{}'))
-    .mockResolvedValueOnce(new Response(null, { status: 204 }))
-    .mockResolvedValueOnce(new Response(JSON.stringify(cookies)));
+it('reads legacy stored cookies without stopping the live login window even on explicit sync', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(new Response(JSON.stringify(cookies)));
   const result = await pullGoLoginSession({ ...options, fetcher });
   expect(result.active).toBe(true);
-  expect(fetcher.mock.calls[1]?.[1]?.method).toBe('DELETE');
-  expect(String(fetcher.mock.calls[2]?.[0])).toContain('/cookies');
+  expect(fetcher.mock.calls.every(call => call[1]?.method !== 'DELETE')).toBe(true);
+  expect(String(fetcher.mock.calls[1]?.[0])).toContain('/cookies');
 });
 
 it('does not revive a Facebook checkpoint with saved stale cookies', async () => {
   const fetcher = vi.fn<typeof fetch>()
-    .mockResolvedValueOnce(new Response(JSON.stringify({ gologin_session_sync: true })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ gologin_session_sync: true, gologin_non_disruptive_sync: true })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ verified: false, error: 'facebook_sign_in_required' })));
   expect((await pullGoLoginSession({ ...options, fetcher })).active).toBe(false);
   expect(fetcher).toHaveBeenCalledTimes(2);
@@ -41,4 +38,9 @@ it('rejects expired auth cookies and cookies from unrelated domains', () => {
   ], now);
   expect(filtered).toEqual(cookies);
   expect(hasFacebookAuth(facebookAuthCookies([{ domain: '.facebook.com', name: 'c_user', value: 'valid' }]))).toBe(false);
+});
+it('never calls a legacy runner that opens tabs during sync', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({gologin_session_sync:true}))).mockResolvedValueOnce(new Response(JSON.stringify(cookies)));
+  expect((await pullGoLoginSession({...options,fetcher})).active).toBe(true);
+  expect(fetcher.mock.calls.every(call=>!String(call[0]).includes('/session-sync'))).toBe(true);
 });

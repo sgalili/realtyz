@@ -9,6 +9,7 @@
 // it touches the database and is NEVER returned to the client.
 
 import { attachIsraeliProxy as attachIsraeliProxy_, diagnoseGoLogin403, ensureToraffProfile, goLoginToken, toraffProfileName } from "../_shared/gologin.ts";
+import { findSavedGoLoginProfile } from "../_shared/goLoginProfileRecovery.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -127,18 +128,6 @@ Deno.serve(async (req) => {
     });
   }
 
-  if (action === "status") {
-    const { data } = await admin
-      .from("fb_cloud_sessions")
-      .select("status, last_verified_at, expires_at, user_agent, updated_at, last_error")
-      .eq("workspace_owner_id", owner)
-      .maybeSingle();
-    let ready = false;
-    const workerUrl = Deno.env.get('CLOUD_BROWSER_WORKER_URL');
-    if (workerUrl) { try { const response = await fetch(new URL('/health', workerUrl), { signal: AbortSignal.timeout(5000), redirect: 'error' }); ready = response.ok && (await response.text()).trim() === 'realtyz cloud runner ok'; } catch { /* unavailable */ } }
-    return json({ success: true, session: data ?? null, worker_ready: ready });
-  }
-
   if (action === "summary") {
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const base = () => admin.from("campaign_activity_queue").select("id", { count: "exact", head: true })
@@ -169,36 +158,40 @@ Deno.serve(async (req) => {
     const { token } = await goLoginToken(admin);
     if (!token) return json({ error: "not_configured", message: "שירות החיבור לפייסבוק עדיין לא הוגדר. פנו למנהל המערכת" }, 200);
     const h = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-    const { data: row } = await admin.from("fb_cloud_sessions")
-      .select("remote_profile_id").eq("workspace_owner_id", owner).maybeSingle();
+    const lockName = `facebook-profile:${owner}`;
+    const { data: locked, error: lockError } = await admin.rpc("acquire_scheduler_lock", { _job: lockName, _lease_seconds: 300, _worker: user.id });
+    if (lockError || !locked) return json({ error: "connection_busy", message: "חלון החיבור כבר בהכנה. המתינו לסיום לפני ניסיון נוסף." });
+    const { data: row, error: rowError } = await admin.from("fb_cloud_sessions")
+      .select("remote_profile_id,status").eq("workspace_owner_id", owner).maybeSingle();
     let profileId = row?.remote_profile_id as string | undefined;
     const createProfile = async () => {
       const r = await fetch("https://api.gologin.com/browser/quick", {
-        method: "POST", headers: h, body: JSON.stringify({ os: "lin", name: toraffProfileName(owner) }),
+        method: "POST", headers: h, signal: AbortSignal.timeout(12000), body: JSON.stringify({ os: "lin", name: toraffProfileName(owner) }),
       });
       if (r.status === 401 || r.status === 403) throw Object.assign(new Error(`profile_${r.status}`), { gologin: { step: "profile", body: await r.text().catch(() => "") } });
       if (r.status === 402) throw Object.assign(new Error("profile_402"), { billing: { step: "profile", body: (await r.text().catch(() => "")).slice(0, 300) } });
       if (!r.ok) throw new Error(`profile_${r.status}`);
       const id = (await r.json())?.id;
       if (!id) throw new Error("profile_missing");
-      await attachIsraeliProxy(id);
+      // Save identity before proxy/launch: a later provider error must not orphan it.
+      const { error } = await admin.from("fb_cloud_sessions").upsert({ workspace_owner_id: owner, remote_profile_id: id, status: "connecting", cookies_encrypted: null, expires_at: null, last_verified_at: null }, { onConflict: "workspace_owner_id" });
+      if (error) throw new Error("profile_save_failed");
+      await attachIsraeliProxy_(token, id);
       return id as string;
     };
-    const attachIsraeliProxy = async (id: string) => {
-      try { await attachIsraeliProxy_(token, id); }
-      catch (e) { await fetch("https://api.gologin.com/browser", { method: "DELETE", headers: h, body: JSON.stringify({ profilesToDelete: [id] }) }).catch(() => {}); throw e; }
-    };
-    const launch = (id: string) => fetch(`https://api.gologin.com/browser/${id}/web`, { method: "POST", headers: h });
+    const launch = (id: string) => fetch(`https://api.gologin.com/browser/${id}/web`, { method: "POST", headers: h, signal: AbortSignal.timeout(15000) });
     try {
+      if (rowError) throw new Error("session_read_failed");
+      if (profileId && await ensureToraffProfile(token, profileId, owner) === "missing") profileId = undefined;
+      if (!profileId) profileId = await findSavedGoLoginProfile(token, toraffProfileName(owner)) ?? undefined;
       if (!profileId) profileId = await createProfile();
-      // Older profiles are renamed and moved to the Israeli proxy before launch.
-      else if (await ensureToraffProfile(token, profileId, owner) === "missing") profileId = await createProfile();
-      let w = await launch(profileId);
-      // A stored profile may be stale (deleted / from another GoLogin account): recreate once.
-      if ((w.status === 403 || w.status === 404) && row?.remote_profile_id) {
-        profileId = await createProfile();
-        w = await launch(profileId);
-      }
+      else await ensureToraffProfile(token, profileId, owner);
+      const { error: profileSaveError } = await admin.from("fb_cloud_sessions").upsert({
+        workspace_owner_id: owner, remote_profile_id: profileId, status: row?.status === "active" && profileId === row.remote_profile_id ? "active" : "connecting",
+        ...(profileId !== row?.remote_profile_id ? { cookies_encrypted: null, expires_at: null, last_verified_at: null } : {}),
+      }, { onConflict: "workspace_owner_id" });
+      if (profileSaveError) throw new Error("profile_save_failed");
+      const w = await launch(profileId);
       if (!w.ok) {
         console.error("gologin web launch failed", w.status);
         if (w.status === 402) throw Object.assign(new Error("web_402"), { billing: { step: "launch", body: (await w.text().catch(() => "")).slice(0, 300) } });
@@ -208,19 +201,15 @@ Deno.serve(async (req) => {
           await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorCode: w.status, errorMessage: `GoLogin ${d.status}: ${d.message}`, context: { step: "launch", workspace_owner_id: owner } });
           return json({ error: "remote_forbidden", reason: d.status, message: d.message }, 200);
         }
-        if (false) {
-          return json({
-            error: "remote_forbidden",
-            message: "חשבון החיבור אינו מאפשר פתיחת חיבור מרוחק (נדרש מפתח תקף ומנוי מתאים)",
-          }, 200);
-        }
         throw new Error(`web_${w.status}`);
       }
       const url = (await w.json())?.remoteOrbitaUrl;
       if (!url || !String(url).startsWith("https://")) throw new Error("no_url");
-      await admin.from("fb_cloud_sessions").upsert({
-        workspace_owner_id: owner, remote_profile_id: profileId, status: "connecting", last_error: null,
+      const { error: urlSaveError } = await admin.from("fb_cloud_sessions").upsert({
+        workspace_owner_id: owner, remote_profile_id: profileId, status: row?.status === "active" && profileId === row.remote_profile_id ? "active" : "connecting",
+        ...(profileId !== row?.remote_profile_id ? { cookies_encrypted: null, expires_at: null, last_verified_at: null } : {}), last_error: null,
       }, { onConflict: "workspace_owner_id" });
+      if (urlSaveError) throw new Error("profile_save_failed");
       return json({ success: true, url });
     } catch (e) {
       const g = (e as any)?.gologin;
@@ -241,14 +230,20 @@ Deno.serve(async (req) => {
         await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorMessage: `GoLogin Israeli proxy could not be attached: ${(e as Error).message}`, context: { workspace_owner_id: owner } });
         return json({ error: "remote_forbidden", reason: "proxy_il", message: "לא ניתן היה להקצות כתובת IP ישראלית לחלון החיבור. ייתכן שחבילת GoLogin אינה כוללת פרוקסי ישראלי. נסו שוב מאוחר יותר." }, 200);
       }
-      return json({ error: "remote_failed", message: `פתיחת החיבור לפייסבוק נכשלה (${(e as Error).message})` }, 200);
-    }
+      const code = (e as Error).message;
+      const message = code === "profile_recovery_ambiguous" ? "נמצאו כמה פרופילים שמורים לחשבון. מנהל המערכת צריך לבחור את הפרופיל הקיים לפני חיבור נוסף."
+        : code.startsWith("profile_list_") || code.startsWith("profile_read_") ? "לא ניתן לבדוק את הפרופיל השמור כרגע. לא נוצר פרופיל נוסף. מנהל המערכת צריך לבדוק את הרשאות השירות והמכסה."
+        : "פתיחת החיבור לפייסבוק נכשלה. החיבור והפרופיל השמורים לא נמחקו.";
+      return json({ error: "remote_failed", message }, 200);
+    } finally { await admin.rpc("release_scheduler_lock", { _job: lockName, _error: null }); }
   }
 
   const refreshLinkedSession = async (flush: boolean) => {
     const { data: row, error: readError } = await admin.from("fb_cloud_sessions")
-      .select("remote_profile_id").eq("workspace_owner_id", owner).maybeSingle();
+      .select("remote_profile_id,status,last_verified_at").eq("workspace_owner_id", owner).maybeSingle();
     if (readError) return { active: false, error: "session_read_failed" };
+    if (row?.status === "disconnected") return { active: false, error: "manually_disconnected" };
+    if (!flush && row?.status === "active" && row.last_verified_at && Date.now() - new Date(row.last_verified_at).getTime() < 60_000) return { active: true, source: "saved" };
     if (!row?.remote_profile_id) return { active: false, error: "no_linked_profile" };
     const { token } = await goLoginToken(admin);
     if (!token || !ENC_KEY) return { active: false, error: "not_configured" };
@@ -262,7 +257,7 @@ Deno.serve(async (req) => {
       const { data: saved, error } = await admin.from("fb_cloud_sessions").update({
         cookies_encrypted, status: "active", last_verified_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + 25 * 86400_000).toISOString(), last_error: null,
-      }).eq("workspace_owner_id", owner).eq("remote_profile_id", row.remote_profile_id).select("status").maybeSingle();
+      }).eq("workspace_owner_id", owner).eq("remote_profile_id", row.remote_profile_id).neq("status", "disconnected").select("status").maybeSingle();
       if (error || !saved) return { active: false, error: "save_failed" };
       return { active: true, source: result.source };
     } catch {
@@ -270,19 +265,44 @@ Deno.serve(async (req) => {
     }
   };
 
+  if (action === "status") {
+    let { data } = await admin
+      .from("fb_cloud_sessions")
+      .select("status, last_verified_at, expires_at, user_agent, updated_at, last_error")
+      .eq("workspace_owner_id", owner)
+      .maybeSingle();
+    // Renew the app-side freshness horizon from the linked profile, not by logging out.
+    if (data?.status === "active" && data.expires_at && new Date(data.expires_at).getTime() < Date.now() + 86400_000) {
+      const renewed = await refreshLinkedSession(false);
+      if (renewed.active) {
+        const fresh = await admin.from("fb_cloud_sessions").select("status,last_verified_at,expires_at,user_agent,updated_at,last_error").eq("workspace_owner_id", owner).maybeSingle();
+        if (!fresh.error && fresh.data) data = fresh.data;
+      }
+    }
+    let ready = false;
+    const workerUrl = Deno.env.get('CLOUD_BROWSER_WORKER_URL');
+    if (workerUrl) { try { const response = await fetch(new URL('/health', workerUrl), { signal: AbortSignal.timeout(5000), redirect: 'error' }); ready = response.ok && (await response.text()).trim() === 'realtyz cloud runner ok'; } catch { /* unavailable */ } }
+    return json({ success: true, session: data ?? null, worker_ready: ready });
+  }
+
   if (action === "remote_check" || action === "sync_gologin") {
     const result = await refreshLinkedSession(action === "sync_gologin" || body?.flush === true);
-    const message = result.active ? "הסשן סונכרן מ-GoLogin והחיבור פעיל"
-      : result.error === "facebook_sign_in_required" ? "לא נמצאה כניסה פעילה לפייסבוק בפרופיל GoLogin המקושר. השלימו את ההתחברות ונסו שוב."
-      : result.error === "no_linked_profile" ? "אין פרופיל GoLogin מקושר לחשבון זה. חברו את פייסבוק תחילה."
-      : "סנכרון הסשן מ-GoLogin לא הושלם. נסו שוב או בדקו את הגדרות החיבור.";
+    const message = result.active ? "חיבור הפייסבוק אומת ונשמר"
+      : result.error === "facebook_sign_in_required" ? "לא נמצאה כניסה פעילה לפייסבוק בחלון המקושר. השלימו את ההתחברות ונסו שוב."
+      : result.error === "no_linked_profile" ? "אין חיבור שמור לחשבון זה. חברו את פייסבוק תחילה."
+      : "אימות החיבור לא הושלם. השלימו את הכניסה בחלון הפייסבוק ובדקו שוב.";
     return json({ success: result.active, ...result, message });
   }
 
   if (action === "clear") {
-    const { error } = await admin.from("fb_cloud_sessions").delete().eq("workspace_owner_id", owner);
-    if (error) return json({ error: error.message }, 500);
-    return json({ success: true, session: null });
+    const lockName = `facebook-profile:${owner}`;
+    const { data: locked, error: lockError } = await admin.rpc("acquire_scheduler_lock", { _job: lockName, _lease_seconds: 300, _worker: user.id });
+    if (lockError || !locked) return json({ error: "connection_busy", message: "חלון החיבור בהכנה. המתינו לסיום ואז נתקו." });
+    try {
+      const { error } = await admin.from("fb_cloud_sessions").update({ status: "disconnected", cookies_encrypted: null, expires_at: null, last_verified_at: null, last_error: null }).eq("workspace_owner_id", owner);
+      if (error) return json({ error: "disconnect_failed", message: "ניתוק הפייסבוק לא הושלם. נסו שוב." }, 500);
+      return json({ success: true, session: null });
+    } finally { await admin.rpc("release_scheduler_lock", { _job: lockName, _error: null }); }
   }
 
   /* ── Cloud-first group discovery ─────────────────────────────────────── */

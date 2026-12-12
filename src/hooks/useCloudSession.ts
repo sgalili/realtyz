@@ -19,7 +19,11 @@ export function useCloudSessionState() {
     queryKey: [CLOUD_SESSION_KEY, owner],
     enabled: !!owner,
     staleTime: 30_000,
-    queryFn: () => getCloudSessionState(),
+    queryFn: async () => {
+      const state = await getCloudSessionState();
+      if (state.readFailed) throw new Error('לא ניתן לבדוק את החיבור כרגע');
+      return state;
+    },
   });
 
   // A connect / disconnect anywhere in the app re-reads the vault immediately.

@@ -453,7 +453,7 @@ async function fetchGroups(job) {
 http
   .createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/capabilities') {
-      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({monitor_scan:true,monitor_verified_send:true,gologin_session_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:5,incremental_group_save:true,clean_group_titles:true,group_avatars:true,group_join:true,cloud_posts:true,post_diagnostics:true,gologin_posting:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
+      res.writeHead(200, {'Content-Type':'application/json'}).end(JSON.stringify({monitor_scan:true,monitor_verified_send:true,gologin_session_sync:true,gologin_non_disruptive_sync:true,group_fetch:true,group_page_scan:true,group_scan_version:5,incremental_group_save:true,clean_group_titles:true,group_avatars:true,group_join:true,cloud_posts:true,post_diagnostics:true,gologin_posting:true,inbox_sync:true,messenger_send:true,comments_sync:true,comment_reply:true}));
       return;
     }
     if (req.method !== "POST") {

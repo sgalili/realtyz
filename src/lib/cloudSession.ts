@@ -14,6 +14,7 @@ export type CloudSessionState = {
   /** False when the cloud browser worker is not configured server-side. */
   workerReady: boolean;
   lastError: string | null;
+  readFailed?: boolean;
 };
 
 const EMPTY: CloudSessionState = {
@@ -22,6 +23,7 @@ const EMPTY: CloudSessionState = {
   expiresAt: null,
   workerReady: false,
   lastError: null,
+  readFailed: true,
 };
 
 /** Server-authorized (workspace-scoped) read of the cloud session state. */

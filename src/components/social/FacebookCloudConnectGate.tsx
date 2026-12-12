@@ -83,7 +83,9 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     if (owner) void getCloudSessionState().then(s => {
       if (generation.current !== run) return;
       if (s.active) { setConnected(true); setOpen(false); onStatusChange?.(true); return; }
-      // Quiet background refresh first; only show the connect step if it fails.
+      // A new/manual-disconnected account has no login to refresh.
+      if (!s.status || s.status === 'disconnected') { setOpen(true); onStatusChange?.(false); return; }
+      // Existing profiles can be read without launching or stopping a browser.
       void supabase.functions.invoke('fb-session-vault', { body: { action: 'remote_check' } }).catch(() => null).then(() => getCloudSessionState()).then(again => {
         if (generation.current !== run) return;
         setConnected(again.active); setOpen(!again.active); onStatusChange?.(again.active);
@@ -102,6 +104,7 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
       const run = generation.current;
       void getCloudSessionState().then(s => {
         if (generation.current !== run) return;
+        if (s.readFailed) return;
         setConnected(s.active);
         if (s.active) { setOpen(false); statusRef.current?.(true); }
       });
@@ -152,8 +155,7 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
       const state = await getCloudSessionState();
       if (generation.current !== run) return;
       if (state.active) { await finish(run); return; }
-      if (manual && data?.flushed) { stop(); setPhase('idle'); setManualUrl(''); setErrorMessage('לא נמצאה כניסה פעילה לפייסבוק בחלון המאובטח. פתחו חיבור חדש, התחברו לפייסבוק ולחצו שוב על בדיקת החיבור.'); void prepareUrl(); }
-      else if (manual) setErrorMessage('החיבור עדיין לא זוהה. השלימו את הכניסה לפייסבוק בחלון שנפתח וחזרו לבדיקה.');
+      if (manual) setErrorMessage('החיבור עדיין לא זוהה. השלימו את הכניסה לפייסבוק בחלון שנפתח וחזרו לבדיקה.');
     } catch {
       if (generation.current === run) setErrorMessage('בדיקת החיבור נכשלה. נסו שוב.');
     } finally {
@@ -182,7 +184,6 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     if (!cloudUrl) {
       const msg = prepared.error || 'חלון החיבור המאובטח אינו זמין כרגע. נסו שוב בעוד מספר דקות.';
       setErrorMessage(msg); toast.error(msg, { id: 'fb-cloud-session' });
-      void prepareUrl();
       return;
     }
     setErrorMessage('');
@@ -194,11 +195,12 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     setPhase('waiting');
     if (!tab) toast.warning('הדפדפן חסם פתיחת חלון חדש. לחצו "פתיחת חיבור לפייסבוק" כדי להמשיך.');
     deadline.current = Date.now() + 10 * 60_000;
+    stop();
     timer.current = window.setInterval(() => {
       if (generation.current !== run) return;
       if (Date.now() > deadline.current) { stop(); setPhase('idle'); setErrorMessage('החיבור לא הושלם בזמן. אפשר לבדוק שוב או לפתוח חיבור חדש.'); return; }
-      void checkConnection(run);
-    }, 5000);
+      if (document.visibilityState !== 'hidden') void checkConnection(run);
+    }, 15000);
   };
 
   if (((!open && !alwaysVisible) || skipped) && !discoverOpen) return null;
@@ -208,7 +210,7 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     {showConnectButton && <Button type="button" disabled={phase === 'syncing' || !owner} onClick={() => { if (connected) void finish(generation.current); else setGuidanceOpen(true); }}
       className="h-12 w-full gap-2 bg-social-facebook text-base font-semibold text-social-foreground hover:bg-social-facebook/90">
       {phase !== 'idle' ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : <Facebook className="h-[30px] w-[30px]" />}
-      {phase === 'waiting' ? 'ממתינים להשלמת החיבור…' : phase === 'syncing' ? 'משלימים את החיבור…' : connected ? connectionOnly ? 'פייסבוק מחובר' : 'פייסבוק מחובר · ייבוא הקבוצות' : 'חיבור באמצעות פייסבוק'}
+      {phase === 'waiting' ? 'ממתינים להשלמת החיבור…' : phase === 'syncing' ? 'משלימים את החיבור…' : connected ? connectionOnly ? 'בדיקת החיבור השמור' : 'ייבוא הקבוצות שלי' : 'חיבור באמצעות פייסבוק'}
     </Button>}
     {isSuperAdmin && <div className="rounded-md border-2 border-destructive p-2" aria-label="כלי מנהל־על">
       <Button type="button" variant="outline" className="h-auto min-h-11 w-full gap-2 whitespace-normal" disabled={!owner || checkingStatus || phase === 'syncing'} onClick={() => void checkConnection(generation.current, true)}>
@@ -217,11 +219,11 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
     </div>}
     {phase === 'waiting' && <p role="status" className="text-sm leading-relaxed text-muted-foreground">השלימו את הכניסה לפייסבוק בחלון שנפתח.</p>}
     {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
-    <Button type="button" variant="link" className="h-auto min-h-11 w-full text-base font-medium" disabled={phase === 'syncing'} onClick={() => { generation.current++; stop(); setGuidanceOpen(false); setManualUrl(''); setSkipped(true); onStatusChange?.(true); }}>אתחבר יותר מאוחר</Button>
+    <Button type="button" variant="link" className="h-auto min-h-11 w-full text-base font-medium" disabled={phase === 'syncing'} onClick={() => { generation.current++; stop(); setGuidanceOpen(false); setManualUrl(''); setSkipped(true); onStatusChange?.(false); }}>אתחבר יותר מאוחר</Button>
     <Dialog open={guidanceOpen} onOpenChange={setGuidanceOpen}>
-      <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg text-right">
+      <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-lg text-right">
         <BrandIcon name="facebook" className="mx-auto h-9 w-9 text-social-facebook" />
-        <DialogTitle className="text-center text-xl">חיבור מאובטח לפייסבוק</DialogTitle>
+        <DialogTitle className="text-center text-xl">חיבור מהיר לפייסבוק</DialogTitle>
         <DialogDescription className="text-base leading-relaxed">החיבור מתבצע בסביבה מאובטחת ומבודדת. סיסמת הפייסבוק שלך אינה נאספת או נשמרת במערכת שלנו.</DialogDescription>
         <ol className="list-inside list-decimal space-y-2 text-base leading-relaxed">
           <li>{g('לחצי', 'לחץ')} על הכפתור למטה לפתיחת חלון החיבור.</li>
@@ -232,6 +234,7 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
         {phase !== 'idle' && <p role="status" className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{phase === 'syncing' ? 'מייבאים את הקבוצות…' : 'ממתינים לאישור החיבור מפייסבוק…'}</p>}
         {(errorMessage || (!prepared.loading && prepared.error)) && <p role="alert" className="text-sm text-destructive">{errorMessage || prepared.error}</p>}
         <Button className="h-auto min-h-12 gap-2 whitespace-normal bg-social-facebook text-base text-social-foreground hover:bg-social-facebook/90" disabled={phase !== 'idle' || prepared.loading} onClick={() => void connect()}>{prepared.loading ? <Loader2 className="h-5 w-5 shrink-0 animate-spin motion-reduce:animate-none" /> : <ExternalLink className="h-5 w-5 shrink-0" />}{prepared.loading ? 'מכינים את חלון החיבור…' : manualUrl ? 'פתיחת חיבור חדש לפייסבוק' : 'פתח חיבור לפייסבוק בלשונית חדשה'}</Button>
+        {prepared.error && phase === 'idle' && <Button variant="outline" disabled={prepared.loading} onClick={() => void prepareUrl()}>ניסיון נוסף</Button>}
         {manualUrl && <>
           <a href={manualUrl} target="_blank" rel="noopener noreferrer" className="text-center text-base font-semibold text-primary underline underline-offset-4">פתיחת חיבור לפייסבוק</a>
           <Button variant="outline" disabled={checkingStatus || phase === 'syncing'} onClick={() => void checkConnection(generation.current, true)}><RefreshCw className={`me-2 h-4 w-4 ${checkingStatus ? 'animate-spin motion-reduce:animate-none' : ''}`} />בדיקת החיבור</Button>

@@ -3,6 +3,9 @@
 // GOLOGIN_API_TOKEN environment secret.
 import { decryptSession } from "./sessionCrypto.ts";
 
+// This existing edge helper is also imported by browser-safe regression tests.
+declare const Deno: { env: { get(name: string): string | undefined } };
+
 export const GOLOGIN_KEY = "gologin_api_token";
 const ENC_KEY = () => Deno.env.get("FB_SESSION_ENC_KEY") ?? "";
 
@@ -33,14 +36,14 @@ export async function checkGoLoginToken(token: string): Promise<GoLoginCheck> {
 /** Explains a 403 from profile creation / launch. */
 export async function diagnoseGoLogin403(token: string, step: "profile" | "launch", body: string): Promise<GoLoginCheck> {
   const check = await checkGoLoginToken(token);
-  if (check.status === "invalid_token") return check;
+  if (!check.ok) return check;
   const lower = body.toLowerCase();
   const quota = /limit|quota|plan|subscription|upgrade|maximum|exceed/.test(lower);
   return {
     ok: false, status: "plan_limit",
     message: step === "profile"
       ? (quota ? "המפתח תקין, אך חשבון GoLogin הגיע למכסת הפרופילים בתוכנית. יש לשדרג תוכנית או למחוק פרופילים ישנים." : "המפתח תקין, אך התוכנית ב-GoLogin אינה מאפשרת יצירת פרופילים דרך ה-API. יש לבדוק את התוכנית וההרשאות של המפתח.")
-      : "המפתח תקין, אך התוכנית ב-GoLogin אינה כוללת הפעלת דפדפן בענן (Cloud Browser). יש לשדרג תוכנית.",
+      : /cloud|web browser|cloud browser|subscription|plan|upgrade/.test(lower) ? "חשבון שירות החיבור אינו מאפשר הפעלת דפדפן בענן לפי תשובת השירות. מנהל המערכת צריך לבדוק את המנוי." : "שירות החיבור דחה את פתיחת הפרופיל השמור. מנהל המערכת צריך לבדוק את הרשאות הפרופיל. לא נוצר פרופיל נוסף.",
   };
 }
 
@@ -50,12 +53,12 @@ export const toraffProfileName = (owner: string) => `toraff-${String(owner).repl
 export async function attachIsraeliProxy(token: string, id: string) {
   const h = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const linked = await fetch("https://api.gologin.com/users-proxies/mobile-proxy", {
-    method: "POST", headers: h,
+    method: "POST", headers: h, signal: AbortSignal.timeout(10000),
     body: JSON.stringify({ countryCode: "il", isMobile: false, isDC: false, profileIdToLink: id }),
   });
   if (linked.ok) return;
   const fallback = await fetch("https://api.gologin.com/browser/proxy/many/v2", {
-    method: "PATCH", headers: h,
+    method: "PATCH", headers: h, signal: AbortSignal.timeout(10000),
     body: JSON.stringify({ proxies: [{ profileId: id, proxy: { mode: "geolocation", autoProxyRegion: "il" } }] }),
   });
   if (!fallback.ok) throw new Error(`proxy_il_${linked.status}_${fallback.status}`);
@@ -67,8 +70,8 @@ export async function attachIsraeliProxy(token: string, id: string) {
  */
 export async function ensureToraffProfile(token: string, id: string, owner: string): Promise<"ok" | "missing"> {
   const h = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-  const r = await fetch(`https://api.gologin.com/browser/${id}`, { headers: h });
-  if (r.status === 404 || r.status === 403) return "missing";
+  const r = await fetch(`https://api.gologin.com/browser/${id}`, { headers: h, signal: AbortSignal.timeout(10000) });
+  if (r.status === 404) return "missing";
   if (!r.ok) throw new Error(`profile_read_${r.status}`);
   const p = await r.json().catch(() => ({}));
   const proxy = p?.proxy ?? {};

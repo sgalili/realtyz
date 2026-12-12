@@ -1,3 +1,11 @@
+## Facebook saved profile and mobile connection December 12
+- [x] Map Page visibility, profile recovery, status checks and tab lifecycle.
+- [x] Preserve and reuse saved profiles, serialize launches and stop quota retries.
+- [x] Keep sync read-only and manual disconnect explicit; hide Pages without a verified connection.
+- [x] Verify focused tests, live provider diagnosis and mobile flow; deploy the existing receiver. Thirty-three app tests and five runner tests passed; mobile 411x801 and desktop displayed the provider rejection with one launch request only. The saved profile ID remained unchanged.
+- [ ] Complete a real Facebook login: the provider rejects launching the existing profile with 403; its account/profile permission must be resolved outside the app. No replacement was created and no posts were sent.
+- [ ] Deploy updated external cloud runner for live read-only CDP sync: no external deployment credential is available. Until then the deployed app avoids the old tab-opening runner and reads stored profile cookies without stopping windows. The provider's actual remote browser mobile viewport remains unverified because launch is rejected.
+
 ## Campaign content validation and exact session return December 12
 - [x] Defer content warning until an incomplete skip or return.
 - [x] Persist and restore exact stage, audience, typed content and story/delivery choices.
