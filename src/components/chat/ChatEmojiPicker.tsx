@@ -24,7 +24,7 @@ export function ChatEmojiPicker({ onSelect }: { onSelect: (emoji: string) => voi
   const track = useRef<HTMLDivElement>(null);
   const go = (next: number) => { const value = Math.max(0, Math.min(pages.length - 1, next)); setPage(value); track.current?.scrollTo({ left: value * track.current.clientWidth, behavior: 'instant' }); };
   return <Popover open={open} onOpenChange={value => { setOpen(value); if (value) setPage(0); }}>
-    <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full text-muted-foreground" title="בחירת אימוג׳י" aria-label="בחירת אימוג׳י"><Smile className="h-5 w-5" /></Button></PopoverTrigger>
+    <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="wa-bare-icon h-8 w-8 shrink-0 rounded-none !border-0 !bg-transparent !bg-none !shadow-none focus-visible:!ring-0 focus-visible:!ring-offset-0 focus-visible:text-primary text-muted-foreground hover:!bg-transparent data-[state=open]:!bg-transparent" title="בחירת אימוג׳י" aria-label="בחירת אימוג׳י"><Smile className="h-5 w-5" /></Button></PopoverTrigger>
     <PopoverContent side="top" align="start" dir="rtl" className="w-[min(360px,calc(100vw-24px))] p-2">
       <div className="flex items-center justify-between gap-1">
         <Button type="button" variant="ghost" size="icon-sm" aria-label="קטגוריה קודמת" disabled={page === 0} onClick={() => go(page - 1)}><ChevronRight className="h-4 w-4" /></Button>

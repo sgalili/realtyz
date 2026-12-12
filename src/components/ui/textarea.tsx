@@ -50,7 +50,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ classNa
         "flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-transparent outline-hidden focus:outline-hidden focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50",
         className,
         showMic && '!pl-11',
-        showEmoji && '!pr-12',
+        showEmoji && '!pb-12',
       )}
       ref={setRef}
       {...props}
@@ -62,7 +62,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ classNa
   return <div className="relative w-full min-w-0" data-dictation-field>
     {field}
     {showMic && <DictationMic className="absolute left-1 top-1" onText={insertTranscript} />}
-    {showEmoji && <div className="absolute right-1 top-1"><ChatEmojiPicker onSelect={value => { if (fieldRef.current && !updateMessageField(fieldRef.current, value)) toast.error('אין מספיק מקום בתיבה לאימוג׳י'); }} /></div>}
+    {showEmoji && <div className="absolute right-2 bottom-2"><ChatEmojiPicker onSelect={value => { if (fieldRef.current && !updateMessageField(fieldRef.current, value)) toast.error('אין מספיק מקום בתיבה לאימוג׳י'); }} /></div>}
   </div>;
 });
 Textarea.displayName = "Textarea";

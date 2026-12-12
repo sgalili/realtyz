@@ -1671,9 +1671,9 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   <div className="relative">
                     <Textarea className="pb-12 text-[16px]" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} rows={6} maxLength={1000} placeholder="כתוב כאן את ההודעה שלך" />
                     <span className="pointer-events-none absolute bottom-2 left-3 text-xs text-muted-foreground" dir="ltr">{messageBody.length}/1000</span>
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                    <div className="absolute bottom-2 right-12 flex items-center gap-1">
                       <Select value="" onValueChange={(tag) => insertTag(tag)}>
-                        <SelectTrigger className="h-8 w-8 justify-center border-0 bg-transparent p-0 shadow-none [&>svg:last-child]:hidden" dir="rtl" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></SelectTrigger>
+                        <SelectTrigger className="wa-bare-icon h-8 w-8 justify-center rounded-none !border-0 !bg-transparent !bg-none p-0 !shadow-none focus-visible:!ring-0 focus-visible:!ring-offset-0 focus-visible:text-primary hover:!bg-transparent data-[state=open]:!bg-transparent [&>svg:last-child]:hidden" dir="rtl" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></SelectTrigger>
                         <SelectContent dir="rtl" className="text-[15px] [&_[role=option]]:text-[15px]">
                           {personalizationTags.map((tag) => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}
                         </SelectContent>

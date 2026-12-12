@@ -40,6 +40,7 @@
 - Roles come only from user_roles; partner reads use server-redacted RPCs and verified-license guards.
 
 <!-- LOVABLE:BEGIN -->
+- Shared emoji controls stay bare and bottom-right; composer-specific attachment/tag toolbars host the same picker first, while other textareas reserve its bottom track. Why: no duplicate icons, filled controls or overlap with content/tools.
 - Digital signatures load the full workspace-scoped paginated client picker and filter generated client categories locally; document actions require a selected client. Why: complete categorized choices without unauthorized scope or premature document actions.
 - Feedback uses the shared shell hero; contact submenus remount on sidebar visibility changes, and manual human-support links stay separate from the automated sender identity. Why: consistent page chrome, collapsed reentry and no sender changes.
 - WhatsApp follow-up controls appear only in content-option details; the shared picker retains free-message text verbatim in its scoped composer draft across option navigation. Why: no root-menu clutter or unsent draft loss; sending safeguards remain unchanged.

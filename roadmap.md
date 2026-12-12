@@ -1,3 +1,8 @@
+## Bare composer emoji and tag controls December 12
+- [x] Remove emoji/tag fills and framing in normal, hover and open states; shared emoji sits bottom-right and before attachment/tag controls.
+- [x] Reserve bottom writing space and prevent collisions in WhatsApp, SMS and recording editors.
+- [x] Thirteen focused tests passed. Authenticated mobile and desktop verified WhatsApp icon order, emoji/tag insertion and shared feedback textarea placement without sends; no runtime errors.
+
 ## Digital signature client selection December 12
 - [x] Hide document preparation/upload until a client is selected; improve agreement action contrast.
 - [x] Dropdown arrow opens full workspace clients with seller/buyer/landlord/renter filters and labels; separate composer from status tabs.
