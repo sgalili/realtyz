@@ -972,6 +972,40 @@ export type Database = {
         }
         Relationships: []
       }
+      app_feedback: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          rendered_body: string
+          sender_name: string
+          topic: string
+          user_id: string
+          whatsapp_result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          id: string
+          rendered_body: string
+          sender_name: string
+          topic: string
+          user_id: string
+          whatsapp_result?: NonNullable<Json>
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          rendered_body?: string
+          sender_name?: string
+          topic?: string
+          user_id?: string
+          whatsapp_result?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       approval_queue: {
         Row: {
           approved_at: string | null
@@ -3236,6 +3270,40 @@ export type Database = {
           created_at?: string
           id?: string
           payload?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
+      campaign_followup_preferences: {
+        Row: {
+          campaign_key: string
+          channel: string
+          id: string
+          identity: string
+          mode: string
+          updated_at: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_key: string
+          channel: string
+          id?: string
+          identity?: string
+          mode?: string
+          updated_at?: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        Update: {
+          campaign_key?: string
+          channel?: string
+          id?: string
+          identity?: string
+          mode?: string
           updated_at?: string
           user_id?: string
           workspace_owner_id?: string
@@ -16351,6 +16419,17 @@ export type Database = {
       reconcile_rita_whatsapp_statuses: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      record_app_feedback: {
+        Args: {
+          _body: string
+          _content: string
+          _id: string
+          _sender: string
+          _topic: string
+          _user: string
+        }
+        Returns: Json
       }
       record_broker_outreach_reply:
         | {

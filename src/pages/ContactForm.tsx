@@ -9,9 +9,17 @@ import { CheckCircle2, Send, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { normalizePhoneForStorage } from '@/lib/formatPhone';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
+import { AppFeedback } from '@/components/sidebar/AppFeedback';
+import { useAuth } from '@/hooks/useAuth';
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from '@/lib/router-compat';
 
 const ContactForm = () => {
   const brokersOnly = useBrokersOnly();
+  const {user}=useAuth();
+  const [params]=useSearchParams();
+  const feedbackId=params.get('feedback');
+  const feedback=useQuery({queryKey:['app-feedback',user?.id,feedbackId],enabled:!!user&&!!feedbackId,queryFn:async()=>{const result=await supabase.from('app_feedback').select('topic,content,sender_name,created_at,whatsapp_result').eq('id',feedbackId??'').single();if(result.error)throw result.error;return result.data;}});
   const [form, setForm] = useState({ full_name: '', phone_number: '', email: '', message: '' });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -41,6 +49,8 @@ const ContactForm = () => {
     }
   };
 
+  if(feedbackId)return <section className="mx-auto w-full max-w-2xl space-y-4 px-5 py-8" dir="rtl"><h1 className="text-xl font-bold">פידבק</h1>{!user?<p>יש להתחבר כדי לקרוא את הפידבק.</p>:feedback.isPending?<p role="status">טעינת הפידבק</p>:feedback.isError?<p role="alert">הפידבק אינו זמין או שאין הרשאה לקרוא אותו.</p>:<><h2 className="text-lg font-semibold">{feedback.data.topic}</h2><p>{feedback.data.sender_name}</p><p className="whitespace-pre-wrap break-words">{feedback.data.content}</p><time className="text-sm text-muted-foreground">{new Date(feedback.data.created_at).toLocaleString('he-IL')}</time></>}</section>;
+  if(params.get('mode')==='feedback')return <div className="mx-auto w-full max-w-2xl px-5 py-8"><AppFeedback /></div>;
   if (submitted) {
     return (
       <div className={brokersOnly ? 'mx-auto flex w-full max-w-xl items-center justify-center px-5 py-8' : 'listing-landing-shell min-h-screen flex items-center justify-center p-4'} dir="rtl">

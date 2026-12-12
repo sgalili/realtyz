@@ -1,3 +1,12 @@
+## Contact menu, feedback and campaign follow-up December 12
+- [x] Shared expandable contact menu with Rita photo, native WhatsApp logo for human contact and inline topic-first feedback.
+- [x] Feedback immutable preview and explicit send confirmation, atomic service-only feedback/account-wide Super Admin incoming notifications and one official WhatsApp attempt with actual acceptance state; duplicate ids never resend. Applied migrations 0463 and 0464.
+- [x] Scoped follow-up mode and reply identity controls in personal/official WhatsApp, social, SMS/email, IVR and AI-call content and pre-send summaries. Preferences persist before sending, never change global permissions or bypass exact-message approval.
+- [x] Connected mobile/desktop contact menu and Facebook selections verified; feedback other-topic/full-recipient preview verified without submitting. SMS/IVR controls verified both sizes. No campaigns, feedback, messages or calls were sent.
+- [ ] Verify real feedback WhatsApp acceptance and incoming notification readback after publication: requires an explicitly approved feedback submission; no unsolicited test send.
+- [ ] Connect saved campaign preferences to channel-specific follow-up execution: settings currently persist configuration only; WhatsApp still requires approval per exact message. No autonomous-send bypass was introduced.
+- [ ] Complete live personal/official WhatsApp content checks: channel reentry did not expose the picker in the final check; compilation and focused policy tests passed, no send attempted.
+
 ## Unified chat cards and composer December 12
 - [x] Unified existing CRM/campaign conversations and authorized community entries in one visible list; removed category tabs and hid add in open chats.
 - [x] Shared exact 48-hour relative-time boundary and campaign card/open-thread action menu.

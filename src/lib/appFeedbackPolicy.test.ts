@@ -1,0 +1,6 @@
+import { describe,expect,it } from 'vitest';
+import { FEEDBACK_TOPICS,feedbackDraftSchema,feedbackSendSchema,feedbackTopic,renderAppFeedback } from './appFeedbackPolicy';
+describe('feedback approval rules',()=>{
+ it('requires a named custom topic after choosing other',()=>{expect(FEEDBACK_TOPICS.at(-1)).toBe('נושא אחר');expect(feedbackDraftSchema.safeParse({topic:'נושא אחר',otherTopic:'',content:'תקלה'}).success).toBe(false);const result=feedbackDraftSchema.parse({topic:'נושא אחר',otherTopic:'מפות',content:'תקלה'});expect(feedbackTopic(result)).toBe('מפות');});
+ it('requires exact full text and explicit approval before WhatsApp submission',()=>{const base={topic:'משוב כללי',content:'תודה',id:'11111111-1111-4111-8111-111111111111',renderedBody:renderAppFeedback('דנה','משוב כללי','תודה'),recipients:['22222222-2222-4222-8222-222222222222']};expect(feedbackSendSchema.safeParse({...base,confirmed:false}).success).toBe(false);expect(feedbackSendSchema.safeParse({...base,confirmed:true}).success).toBe(true);expect(base.renderedBody).toBe('פידבק חדש ב TORAFF\nמאת: דנה\nנושא: משוב כללי\n\nתודה');});
+});

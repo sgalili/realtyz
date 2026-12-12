@@ -1,0 +1,6 @@
+import { z } from 'zod';
+export const FEEDBACK_TOPICS = ['תקלה באפליקציה', 'ריטה והשיחות', 'קמפיינים ושליחה', 'נכסים ולקוחות', 'חיבורים וסנכרון', 'חיובים וקרדיטים', 'בקשה לפיתוח', 'משוב כללי', 'נושא אחר'] as const;
+export const feedbackDraftSchema = z.object({ topic: z.enum(FEEDBACK_TOPICS), otherTopic: z.string().trim().max(120).default(''), content: z.string().trim().min(1).max(3000) }).refine(value => value.topic !== 'נושא אחר' || !!value.otherTopic, { message: 'יש להזין את שם הנושא' });
+export const feedbackSendSchema = feedbackDraftSchema.and(z.object({ id: z.string().uuid(), confirmed: z.literal(true), renderedBody: z.string().min(1).max(4000), recipients: z.array(z.string().uuid()).min(1).max(20) }));
+export const feedbackTopic = (value: z.infer<typeof feedbackDraftSchema>) => value.topic === 'נושא אחר' ? value.otherTopic : value.topic;
+export function renderAppFeedback(name: string, topic: string, content: string) { return `פידבק חדש ב TORAFF\nמאת: ${name}\nנושא: ${topic}\n\n${content}`; }

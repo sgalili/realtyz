@@ -1,0 +1,4 @@
+import { expect,it } from 'vitest';
+import { campaignFollowupSchema,campaignFollowupRequiresApproval,DEFAULT_CAMPAIGN_FOLLOWUP } from './campaignFollowup';
+it('offers no follow-up, semi and automatic without treating any selection as send consent',()=>{expect(DEFAULT_CAMPAIGN_FOLLOWUP.mode).toBe('off');expect(campaignFollowupRequiresApproval({mode:'off',identity:'self'})).toBe(false);expect(campaignFollowupRequiresApproval({mode:'semi',identity:'rita'})).toBe(true);expect(campaignFollowupRequiresApproval({mode:'autopilot',identity:'self'})).toBe(true);});
+it('accepts only the two requested reply identities',()=>{expect(campaignFollowupSchema.safeParse({mode:'semi',identity:'self'}).success).toBe(true);expect(campaignFollowupSchema.safeParse({mode:'autopilot',identity:'rita'}).success).toBe(true);expect(campaignFollowupSchema.safeParse({mode:'autopilot',identity:'other-account'}).success).toBe(false);});

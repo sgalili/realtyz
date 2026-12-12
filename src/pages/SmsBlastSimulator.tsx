@@ -1,3 +1,5 @@
+import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
+import { CampaignFollowupControls, CampaignFollowupSummary } from '@/components/campaigns/CampaignFollowupControls';
 import { OfficialWaCampaignFlow } from '@/components/campaigns/OfficialWaCampaignFlow';
 import { officialWaCampaignSession, officialWaSessionKey, officialWaSendReady, isOfficialCampaign } from '@/lib/officialWaCampaignFlow';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
@@ -398,6 +400,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     setChannelMessages((prev) => ({ ...prev, [channel]: value }));
   }, []);
   const workspaceId = useActiveWorkspaceOwnerId();
+  const followup = useCampaignFollowup(workspaceId, `broadcast:${dedicatedChannel ?? 'all'}`, dedicatedChannel ?? 'broadcast');
   const [messageProperty, setMessageProperty] = useState<CampaignMessageProperty | null>(null);
   const [generatingMessage, setGeneratingMessage] = useState(false);
   const messageContext = useRef({ propertyId: null as string | null, workspaceId });
@@ -931,6 +934,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     setProgress(0);
 
     try {
+      await followup.persist();
       // 1) Provider preflight via edge function (uses service-role to read admin-protected api_configs)
       const { data: preflightData, error: preflightErr } = await supabase.functions.invoke('dispatch-campaign', {
         body: { mode: 'preflight' },
@@ -1161,7 +1165,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       toast.error('שגיאה בשיגור: ' + (err?.message ?? 'שגיאה לא ידועה'));
       setPhase('compose');
     }
-  }, [blastName, messageBody, waTemplateBody, sendMessageBody, totalRecipients, selectedChannels, blockDemoAction, dripEnabled, dailyLimit, fireConfetti, estimatedCredits, user, isDemoMode, emailSendRate, preferResend, resendReady, trial.isTrialExpired, waTemplate, connectedChannels.whatsapp, recipientSource, pastedNumbers, dedicatedChannel, emailSenderChosen, connectionsLoaded, aliasLoaded, emailAlias, emailAccountInfo.count, waActions, waActiveConversation, waAudienceTargets]);
+  }, [followup, blastName, messageBody, waTemplateBody, sendMessageBody, totalRecipients, selectedChannels, blockDemoAction, dripEnabled, dailyLimit, fireConfetti, estimatedCredits, user, isDemoMode, emailSendRate, preferResend, resendReady, trial.isTrialExpired, waTemplate, connectedChannels.whatsapp, recipientSource, pastedNumbers, dedicatedChannel, emailSenderChosen, connectionsLoaded, aliasLoaded, emailAlias, emailAccountInfo.count, waActions, waActiveConversation, waAudienceTargets]);
 
 
   useEffect(() => () => cancelAnimationFrame(animRef.current), []);
@@ -1347,7 +1351,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       setWaAudienceTargets(targets.map(target => ({ id: target.leadId, full_name: target.name, phone_number: target.id.replace('@c.us', ''), city: target.city, email: null })));
       setTotalRecipients(targets.length); setRecipientSource('picker'); setListFileName(null);
     };
-    return <OfficialWaCampaignFlow key={officialSession ?? 'official'} sessionKey={officialSession ?? 'official'} destination={recipientMode} onDestination={mode => { if (mode !== recipientMode) { setTotalRecipients(0); setWaAudienceTargets([]); setPastedNumbers([]); setRecipientSource(null); } setRecipientMode(mode); }} count={totalRecipients} body={sendMessageBody} ready={ready} connected={connectedChannels.whatsapp} onConnect={() => handleConnectChannel('whatsapp')}
+    return <OfficialWaCampaignFlow followup={followup.value} onFollowup={followup.change} key={officialSession ?? 'official'} sessionKey={officialSession ?? 'official'} destination={recipientMode} onDestination={mode => { if (mode !== recipientMode) { setTotalRecipients(0); setWaAudienceTargets([]); setPastedNumbers([]); setRecipientSource(null); } setRecipientMode(mode); }} count={totalRecipients} body={sendMessageBody} ready={ready} connected={connectedChannels.whatsapp} onConnect={() => handleConnectChannel('whatsapp')}
       recipients={recipientMode === 'contacts' ? <WaAudiencePanel key={workspaceId} continuousScroll selectionOnly initialSelection={waAudienceTargets.flatMap(row => row.id ? [row.id] : [])} onApply={applyClients} /> : <div className="space-y-3"><h2 className="text-center text-lg font-bold">אנשי קשר</h2><Textarea value={pasteText} onChange={event => setPasteText(event.target.value)} placeholder="הזנת מספרי וואטסאפ" aria-label="מספרי אנשי קשר" /><Button variant="success" onClick={() => { const numbers = extractWhatsAppNumbers(pasteText); setPastedNumbers(numbers); setTotalRecipients(numbers.length); setRecipientSource('paste'); }}>בחירת אנשי קשר</Button>{totalRecipients > 0 && <p className="text-sm text-muted-foreground">נבחרו {totalRecipients} אנשי קשר</p>}</div>}
       content={(step, onChoice) => <WaTemplatePicker officialRecipientsReady={totalRecipients > 0} localDraftKey={officialSession ? `${officialSession}:composer` : undefined} slideView={step === 2 ? 'choices' : 'details'} onContentChoice={onChoice} value={waTemplate} onChange={setWaTemplate} onBodyChange={setWaTemplateBody} campaignOnly onCallReadinessChange={setWaCallReady} account="official" audience={templateAudience} property={messageProperty} onPropertyChange={selectMessageProperty} activeConversation={waActiveConversation} onActiveConversationChange={setWaActiveConversation} activeBody={messageBody} onActiveBodyChange={setMessageBody} />}
       settings={<DeliverySettings unframed headless enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />}
@@ -1662,6 +1666,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   </div>
                 )}
 
+                {dedicatedChannel !== 'whatsapp' && <CampaignFollowupControls value={followup.value} onChange={followup.change} />}
                 {dedicatedChannel !== 'whatsapp' && !templateOnly && <div className="space-y-2">
                   <div className="relative">
                     <Textarea className="pb-12 text-[16px]" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} rows={6} maxLength={1000} placeholder="כתוב כאן את ההודעה שלך" />
@@ -1887,6 +1892,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent dir="rtl">
           <div className="space-y-2">{broadcastCost.rows.map((row) => <div key={row.channel} className="flex items-center justify-between gap-2 text-xs"><span className="inline-flex items-center gap-2"><CampaignServiceIcon channel={row.channel} />{row.label}</span><span>{formatCampaignCredits(row.subtotal)}</span></div>)}</div>
+          <CampaignFollowupSummary value={followup.value} />
           <AlertDialogHeader>
             <AlertDialogTitle>אישור שיגור חי</AlertDialogTitle>
             <AlertDialogDescription>

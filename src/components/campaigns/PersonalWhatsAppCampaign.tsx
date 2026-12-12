@@ -1,3 +1,5 @@
+import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
+import { CampaignFollowupControls, CampaignFollowupSummary } from './CampaignFollowupControls';
 import { RITA_ACTION_EVENT } from '@/lib/whatsappRitaActionEvents';
 import { WaRecipientList } from '@/components/whatsapp/WaRecipientList';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
@@ -251,6 +253,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const submittedQueue = useQuery({ queryKey: ['personal-wa-campaign', workspace, user?.id, 'all-accounts'], queryFn: () => readQueue({ data: { workspace } }), enabled: !!submitted, refetchInterval: submitted ? 5000 : false });
   const draftKey = user && instanceId ? personalWaDraftKey(user.id, workspace, instanceId) : null;
   const draft: PersonalWaLocalDraft = { source, kind: kind === 'group' || kind === 'status' ? kind : 'contact', message, selected, contactSource, excelContacts, systemContacts, filter, paste, repeatOn, repeatEvery, repeatUnit, repeatTimes, repeatEngines, template, property, actions, ...(media ? { media } : {}), activeConversation, batch, submitted, session: { step, reachedStep, contentChoice, contentValidationAttempted, storyAll, storyPicked, storySearch, sendNow, recipientsOpen, selectedByAccount, selectedAccountIds } };
+  const followup = useCampaignFollowup(workspace, draftKey ?? `personal:${resolvedAccountId ?? 'primary'}`, 'personal_whatsapp');
   const fingerprint = JSON.stringify({ ...draft, session: null, submitted: null, batch: null });
   const sessionFingerprint = JSON.stringify(draft.session);
   useEffect(() => {
@@ -392,6 +395,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     }
     setBusy(true); setShowResult(true); setResultError(null); setStep(3);
     try {
+      await followup.persist();
       const allBatches: string[] = [];
       let expected = 0;
       let accepted = 0; let failed = 0; let waiting = 0;
@@ -543,6 +547,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       {step === 0 && audienceUi}
       {step === 1 && source && (kind === 'status' ? storyAudienceUi : recipientsUi)}
       <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker key={`${draftKey}:${pickerReset}`} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={mode => { setContentChoice(mode); setStep(3); }} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
+      {(step === 2 || step === 3) && <CampaignFollowupControls value={followup.value} onChange={followup.change} />}
+      {summaryVisible && <CampaignFollowupSummary value={followup.value} />}
       {summaryVisible && (kind === 'group' || kind === 'status') && !!(message.trim() || media) && <div className="space-y-3 rounded-md border border-border p-3">
         <div className="flex items-center justify-between gap-3">
           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right font-semibold" aria-expanded={repeatOpen} aria-label={kind === 'group' ? 'פתיחת פרסום חוזר לקבוצות' : 'פתיחת פרסום חוזר לסטורי'} onClick={() => setRepeatOpen(value => !value)}><Repeat className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1">{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${repeatOpen ? 'rotate-180' : ''}`} /></button>
@@ -598,7 +604,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
         <dt className="text-muted-foreground">מתי</dt><dd className="font-semibold">{sendNow ? 'מיד' : 'לפי התור'}{repeatOn && kind !== 'contact' ? ` · חזרה כל ${repeatEvery} ${repeatUnit === 'days' ? 'ימים' : 'שעות'}` : ''}</dd>
         <dt className="text-muted-foreground">קצב</dt><dd className="font-semibold">הודעה כל 20 עד 60 שניות</dd>
         <dt className="text-muted-foreground">תקציב משוער</dt><dd className="font-semibold tabular-nums">{estimatedCredits} קרדיטים · כלול בחשבון האישי</dd>
-      </dl></div>
+      </dl><CampaignFollowupSummary value={followup.value} /></div>
         <DialogFooter className="shrink-0 flex-row justify-start gap-3 border-t border-border bg-background p-4 sm:justify-start"><Button variant="success" className="min-w-28 gap-2" disabled={busy} onClick={() => { const action = confirm; setConfirm(null); if (action === 'resume') void setControl('resume'); else void submit(); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{confirm === 'resume' ? 'בדיקת החיבור וחידוש התור' : sendNow ? 'שליחה' : 'הוספה לתור'}</Button></DialogFooter>
       </DialogContent>
     </Dialog>

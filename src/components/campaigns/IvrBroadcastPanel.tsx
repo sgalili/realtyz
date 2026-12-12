@@ -1,3 +1,5 @@
+import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
+import { CampaignFollowupControls, CampaignFollowupSummary } from './CampaignFollowupControls';
 import { formatIvrDuration, ivrMaximumEstimate, readIvrAudioDuration } from '@/lib/ivrAudioDuration';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
@@ -87,6 +89,7 @@ const fmtTs = (iso: string) => {
 
 export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } = {}) => {
   const workspaceId = useActiveWorkspaceOwnerId();
+  const followup = useCampaignFollowup(workspaceId, 'ivr-campaign', 'ivr');
   const { user } = useAuth();
   const historyKey = `${HISTORY_KEY}:${user?.id}:${workspaceId}`;
   const loadScopedHistory = (): HistoryItem[] => { try { return JSON.parse(localStorage.getItem(historyKey) || '[]'); } catch { return []; } };
@@ -515,6 +518,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
     if (targets.length === 0) { toast.error('בחרו רשימת יעד'); return; }
     setDispatching(true);
     try {
+      await followup.persist();
       const payload: Record<string, unknown> = audioUrl
         ? { source: 'tts', audio_url: audioUrl, leads: targets }
         : { ...(fallbackPayload || {}), leads: targets };
@@ -881,6 +885,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
             </div>
           )}
         </div>
+      <CampaignFollowupControls value={followup.value} onChange={followup.change} />
       <AlertDialog open={!!review} onOpenChange={(value) => { if (!value) setReview(null); }}>
         <AlertDialogContent dir="rtl"><AlertDialogHeader>
           <AlertDialogTitle>אישור הפצת הודעה טלפונית מוקלטת</AlertDialogTitle>
@@ -889,7 +894,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
             <span className="block mt-2">משך ההקלטה: <span dir="ltr">{formatIvrDuration(review?.seconds)}</span></span>
             <span className="block mt-2">מחיר מקסימום משוער לקמפיין: {totalLabel}</span>
           </AlertDialogDescription>
-        </AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>ביטול</AlertDialogCancel><AlertDialogAction className="h-auto whitespace-normal" disabled={totalCredits == null} onClick={() => { if (!review) return; const current = review; setReview(null); void dispatchAudio(current.audioUrl, current.payload, true); }}>אישור ושיגור · {totalLabel}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+        </AlertDialogHeader><CampaignFollowupSummary value={followup.value} /><AlertDialogFooter><AlertDialogCancel>ביטול</AlertDialogCancel><AlertDialogAction className="h-auto whitespace-normal" disabled={totalCredits == null} onClick={() => { if (!review) return; const current = review; setReview(null); void dispatchAudio(current.audioUrl, current.payload, true); }}>אישור ושיגור · {totalLabel}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
       <AddVoiceDialog
         open={addVoiceOpen}

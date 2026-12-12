@@ -165,8 +165,8 @@ export default function NotificationCenter() {
     queryKey: ['visitor-whatsapp-alerts', user?.id], enabled: !!user?.id, refetchInterval: 5_000,
     queryFn: async () => {
       if (!user?.id) return [];
-      const { data, error } = await supabase.from('notifications').select('id, title, body, created_at, event_type')
-        .eq('user_id', user.id).in('event_type', ['visitor_whatsapp', 'template_approved', 'human_handoff']).order('created_at', { ascending: false }).limit(30);
+      const { data, error } = await supabase.from('notifications').select('id, title, body, created_at, event_type, deep_link')
+        .eq('user_id', user.id).in('event_type', ['visitor_whatsapp', 'template_approved', 'human_handoff', 'app_feedback']).order('created_at', { ascending: false }).limit(30);
       if (error) throw error;
       return data ?? [];
     },
@@ -279,7 +279,7 @@ export default function NotificationCenter() {
           : `הודעה חדשה מ${g.row.leads?.full_name || 'ליד'}`,
       })),
       ...ritaSmsReplies.map((n: any) => ({ id: `rita-${n.id}`, at: n.created_at, msg: n.title || 'ריטה השיבה ב-SMS' })),
-      ...visitorAlerts.filter(n => n.event_type === 'template_approved').map(n => ({ id: `template-${n.id}`, at: n.created_at, msg: n.title })),
+      ...visitorAlerts.filter(n => n.event_type === 'template_approved' || n.event_type === 'app_feedback').map(n => ({ id: n.event_type === 'app_feedback' ? `visitor-${n.id}` : `template-${n.id}`, at: n.created_at, msg: n.title })),
       ...tours.map((t: any) => ({ id: t.id, at: t.created_at, msg: `סיור חדש נקבע: ${t.client_name || 'לקוח'}` })),
       ...newLeads.map((l: any) => ({ id: `lead-${l.id}`, at: l.created_at, msg: `ליד חדש נכנס: ${l.full_name || 'ליד חדש'}` })),
     ];
@@ -497,7 +497,7 @@ export default function NotificationCenter() {
           {visibleVisitors.map(n => {
             const key = `visitor-${n.id}`;
             return <NotifRow key={key} unread={!viewedIds.has(key)} onDelete={() => deleteOne([key])}>
-              <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(key); if (n.event_type === 'template_approved') { setOpen(false); navigate('/campaigns?tab=broadcast&channel=whatsapp'); } }}>
+              <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(key); if (n.event_type === 'app_feedback' && n.deep_link?.startsWith('/contact?feedback=')) { setOpen(false); navigate(n.deep_link); } else if (n.event_type === 'template_approved') { setOpen(false); navigate('/campaigns?tab=broadcast&channel=whatsapp'); } }}>
                 <span className="text-sm font-semibold">{n.title}</span><span className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{n.body}</span>
               </Button>
             </NotifRow>;

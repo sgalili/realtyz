@@ -65,6 +65,7 @@ import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu'
 import { Accessibility, FileSignature } from 'lucide-react';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { Megaphone as MyAdsIcon, Building2 as ClientsIcon } from 'lucide-react';
+import { ContactMenu } from '@/components/sidebar/ContactMenu';
 
 
 type NavItem = {
@@ -490,6 +491,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                   </SidebarMenuItem>
                 );
               })}
+              <SidebarMenuItem key="contact"><ContactMenu onRita={() => { closeSidebar(); window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: true } })); }} onHuman={closeSidebar} /></SidebarMenuItem>
               <SidebarMenuItem key="accessibility">
                 <AccessibilityMenu trigger={
                   <SidebarMenuButton

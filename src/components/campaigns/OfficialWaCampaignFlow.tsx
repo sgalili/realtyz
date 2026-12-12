@@ -1,3 +1,5 @@
+import { CampaignFollowupControls, CampaignFollowupSummary } from './CampaignFollowupControls';
+import type { CampaignFollowup } from '@/lib/campaignFollowup';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +11,8 @@ import { waCampaignCanOpenStep, waCampaignStep, waCampaignSwipe } from '@/lib/wa
 
 type Props = {
   sessionKey: string;
+  followup: CampaignFollowup;
+  onFollowup: (value: CampaignFollowup) => void;
   destination: string;
   onDestination: (value: 'contacts' | 'paste') => void;
   recipients: ReactNode;
@@ -79,12 +83,14 @@ export function OfficialWaCampaignFlow(props: Props) {
         {step === 0 && <><h2 className="text-center text-[17px] font-bold">למי שולחים?</h2><div className="grid grid-cols-2 gap-3"><WaFeatureTile feature="clients" active={props.destination === 'contacts'} onClick={() => { props.onDestination('contacts'); setStep(1); }} /><WaFeatureTile feature="contacts" active={props.destination === 'paste'} onClick={() => { props.onDestination('paste'); setStep(1); }} /></div></>}
         {step === 1 && <div className="space-y-3 pt-[15px]">{props.recipients}</div>}
         <div className={step >= 2 ? '' : 'hidden'}>{props.content(step, mode => { setChoice(mode); setStep(3); })}</div>
+        {step >= 2 && <CampaignFollowupControls value={props.followup} onChange={props.onFollowup} />}
+        {step === 3 && <CampaignFollowupSummary value={props.followup} />}
         {step === 3 && props.ready && props.cost}
       </>}
     </div>
     <WhatsAppSendDock settings={props.settings} settingsEnabled settingsSheet settingsIcon="gear" settingsTitle="הגדרות">
       {!report && (step === 1 && props.count > 0 ? <Button variant="success" className="h-10 px-3 text-sm font-medium" onClick={() => setStep(2)}>נבחרו {props.count} והמשך</Button> : step === 3 && props.ready ? <Button variant="success" className="h-10 gap-2 px-3 text-sm font-medium" onClick={() => setConfirm(true)}><Send className="h-5 w-5" />שליחת הודעות ({props.count})</Button> : missing ? <Button variant="ghost" className="h-auto max-w-64 whitespace-normal !border-0 !bg-transparent !bg-none p-0 text-right text-sm !text-destructive !shadow-none" onClick={() => open(missing.step)}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></Button> : null)}
     </WhatsAppSendDock>
-    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>סיכום לפני שליחה</DialogTitle><DialogDescription>{props.count} הודעות בוואטסאפ רשמי</DialogDescription></DialogHeader><p className="max-h-48 overflow-y-auto whitespace-pre-wrap">{props.body}</p>{props.cost}<DialogFooter className="flex-row justify-end"><Button variant="destructive" disabled={!props.ready} onClick={() => { setConfirm(false); props.onSend(); }}>אישור ושליחה</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>סיכום לפני שליחה</DialogTitle><DialogDescription>{props.count} הודעות בוואטסאפ רשמי</DialogDescription></DialogHeader><p className="max-h-48 overflow-y-auto whitespace-pre-wrap">{props.body}</p>{props.cost}<CampaignFollowupSummary value={props.followup} /><DialogFooter className="flex-row justify-end"><Button variant="destructive" disabled={!props.ready} onClick={() => { setConfirm(false); props.onSend(); }}>אישור ושליחה</Button></DialogFooter></DialogContent></Dialog>
   </section>;
 }

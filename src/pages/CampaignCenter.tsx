@@ -1,3 +1,7 @@
+import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
+import { CampaignFollowupControls, CampaignFollowupSummary } from '@/components/campaigns/CampaignFollowupControls';
+import { saveCampaignFollowup } from '@/lib/campaignFollowup.functions';
+import { DEFAULT_CAMPAIGN_FOLLOWUP, type CampaignFollowup } from '@/lib/campaignFollowup';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useBrokersOnly as useBrokersOnlyMode } from '@/hooks/usePlatformMode';
@@ -234,6 +238,8 @@ type SocialAccountProfile = {
 };
 
 type ConfirmPayload = {
+  followup?: CampaignFollowup;
+  followupKey?: string;
   body: string;
   original_ai_body: string;
   listing_id: string | null;
@@ -926,6 +932,7 @@ const InlineComposer = ({
   const selectedContextRef = useRef({ listingId: null as string | null, workspace: workspaceOwnerId });
   const wsScope = workspaceOwnerId ?? 'anon';
   const draftKey = `rz-composer-draft:v3:${wsScope}:${channel.id}${instanceId ? `:${instanceId}` : ''}`;
+  const followup = useCampaignFollowup(workspaceOwnerId, draftKey, channel.id);
   const readDraft = (): any => {
     if (initialDraft) return initialDraft;
     if (typeof window === 'undefined') return null;
@@ -2302,6 +2309,7 @@ const InlineComposer = ({
       ? groupIds
       : loadCampaignGroups(workspaceOwnerId);
     (opts?.pending && onPending ? onPending : onConfirm)({
+      followup: followup.value, followupKey: draftKey,
       body,
       original_ai_body: originalAiBody,
       listing_id: isProjectTarget(selectedListingId) ? null : selectedListingId || null,
@@ -2341,7 +2349,7 @@ const InlineComposer = ({
     });
     return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [body, originalAiBody, selectedListingId, mode, attachments, scheduledLocal, groupIds, publishToPage, workspaceOwnerId, selectedProfileIds, attachWaLink, firstComment, firstCommentEnabled, attachMsngrLink, channel.id, platformProfiles.length, ytTitle, ytTags, ytPrivacy, ytCategory, ytMadeForKids, editorMode, groupTextVariation, onPending, onConfirm]);
+  }, [followup.value, draftKey, body, originalAiBody, selectedListingId, mode, attachments, scheduledLocal, groupIds, publishToPage, workspaceOwnerId, selectedProfileIds, attachWaLink, firstComment, firstCommentEnabled, attachMsngrLink, channel.id, platformProfiles.length, ytTitle, ytTags, ytPrivacy, ytCategory, ytMadeForKids, editorMode, groupTextVariation, onPending, onConfirm]);
 
   useEffect(() => {
     onRegisterPublish?.(submitDraft);
@@ -2831,6 +2839,7 @@ const InlineComposer = ({
       {/* Attachments preview moved inline next to the Paperclip button above. */}
 
 
+      <CampaignFollowupControls value={followup.value} onChange={followup.change} />
       {/* Publish button — sticky at the bottom of the viewport so it's
           always reachable no matter how long the composer scrolls. */}
       {(() => {
@@ -3313,6 +3322,7 @@ const ConfirmDispatchDialog = ({
   const { user } = useAuth();
   const workspaceOwnerId = useActiveWorkspaceOwnerId();
   const ritaCall = useServerFn(startRitaCall);
+  const persistFollowup = useServerFn(saveCampaignFollowup);
   const [isBroadcasting, setIsBroadcasting] = useState(false);
   const [pages, setPages] = useState<SocialAccountProfile[]>([]);
   const [pagesLoading, setPagesLoading] = useState(false);
@@ -3516,6 +3526,7 @@ const ConfirmDispatchDialog = ({
     const ownerScope = workspaceOwnerId ?? user.id;
     setIsBroadcasting(true);
     try {
+      if (pendingSettings?.followup && pendingSettings.followupKey) await persistFollowup({ data: { workspace: ownerScope, key: pendingSettings.followupKey, channel: channel.id, settings: pendingSettings.followup } });
       if (onPending && (channel.id === 'facebook' || channel.id === 'instagram')) {
         const state = channel.id === 'facebook' ? await getCloudSessionState() : null;
         const { data: health, error: healthError } = await supabase.functions.invoke('meta-page-connect', { body: { action: 'health', owner_id: ownerScope } });
@@ -3985,6 +3996,7 @@ const ConfirmDispatchDialog = ({
         </DialogHeader>
 
         <div className="space-y-3">
+          <CampaignFollowupSummary value={pendingSettings?.followup ?? DEFAULT_CAMPAIGN_FOLLOWUP} />
           <div className="text-right text-sm font-semibold text-foreground">{useCloudPublishing ? 'פרסום לקבוצות בפייסבוק' : 'פרסום בעמוד / פרופיל'}</div>
           <div className="rounded-xl border border-border bg-background p-3 space-y-3">
             {useCloudPublishing ? (

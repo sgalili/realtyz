@@ -1,0 +1,21 @@
+import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { afterEach,expect,it,vi } from 'vitest';
+import { AppFeedback } from './AppFeedback';
+const mocks=vi.hoisted(()=>({prepare:vi.fn(),send:vi.fn()}));
+vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:'11111111-1111-4111-8111-111111111111'}})}));
+vi.mock('@/lib/appFeedback.functions',()=>({prepareAppFeedback:mocks.prepare,sendAppFeedback:mocks.send}));
+vi.mock('@tanstack/react-start',()=>({useServerFn:(fn:unknown)=>fn}));
+afterEach(cleanup);
+it('prepares full feedback and never sends before the separate human confirmation',async()=>{
+ mocks.prepare.mockResolvedValue({body:'פידבק מלא',recipients:[{id:'22222222-2222-4222-8222-222222222222',name:'שי גלילי'}]});mocks.send.mockResolvedValue({id:'result',inApp:true,whatsapp:'unverified'});
+ render(<AppFeedback/>);
+ expect(screen.queryByRole('textbox',{name:'תוכן הפידבק'})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('combobox',{name:'נושא הפידבק'}));fireEvent.click(screen.getByRole('option',{name:'משוב כללי'}));
+ fireEvent.change(screen.getByRole('textbox',{name:'תוכן הפידבק'}),{target:{value:'משוב לדוגמה'}});
+ fireEvent.click(screen.getByRole('button',{name:'המשך לאישור'}));
+ await screen.findByText('פידבק מלא');expect(mocks.send).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'כן, שליחת הפידבק הזה'}));
+ await waitFor(()=>expect(mocks.send).toHaveBeenCalledOnce());
+ expect(mocks.send.mock.calls[0]?.[0]?.data.confirmed).toBe(true);
+ expect(mocks.send.mock.calls[0]?.[0]?.data.renderedBody).toBe('פידבק מלא');
+});

@@ -1,0 +1,10 @@
+import { beforeEach,expect,it,vi } from 'vitest';
+const state=vi.hoisted(()=>({rpc:vi.fn(),upsert:vi.fn(),single:vi.fn()}));
+vi.mock('@tanstack/react-start',()=>({createServerFn:()=>{let validate=(value:unknown)=>value;const chain={middleware:()=>chain,inputValidator:(fn:typeof validate)=>{validate=fn;return chain;},handler:(fn:(value:unknown)=>unknown)=>(input:{data:unknown;context:unknown})=>fn({...input,data:validate(input.data)})};return chain;}}));
+vi.mock('@/integrations/supabase/auth-middleware',()=>({requireSupabaseAuth:{}}));
+import { saveCampaignFollowup } from './campaignFollowup.functions';
+const user='11111111-1111-4111-8111-111111111111';const workspace='22222222-2222-4222-8222-222222222222';
+beforeEach(()=>{vi.clearAllMocks();state.rpc.mockResolvedValue({data:true,error:null});state.single.mockResolvedValue({data:{mode:'semi',identity:'rita'},error:null});});
+const context=()=>({userId:user,supabase:{rpc:state.rpc,from:()=>({upsert:(value:unknown,options:unknown)=>{state.upsert(value,options);return {select:()=>({single:state.single})};}})}});
+it('saves the requested workspace and server authenticated owner only',async()=>{await expect(saveCampaignFollowup({data:{workspace,key:'campaign-a',channel:'facebook',settings:{mode:'semi',identity:'rita'}},context:context()} as never)).resolves.toEqual({mode:'semi',identity:'rita'});expect(state.upsert).toHaveBeenCalledWith(expect.objectContaining({workspace_owner_id:workspace,user_id:user,campaign_key:'campaign-a',channel:'facebook',mode:'semi',identity:'rita'}),{onConflict:'workspace_owner_id,user_id,campaign_key'});});
+it('rejects an unauthorized workspace before writing settings',async()=>{state.rpc.mockResolvedValue({data:false,error:null});await expect(saveCampaignFollowup({data:{workspace,key:'campaign-a',channel:'facebook',settings:{mode:'autopilot',identity:'self'}},context:context()} as never)).rejects.toThrow('אין הרשאה');expect(state.upsert).not.toHaveBeenCalled();});

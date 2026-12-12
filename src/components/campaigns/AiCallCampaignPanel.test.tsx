@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AiCallCampaignPanel } from './AiCallCampaignPanel';
 
+vi.mock('@/hooks/useCampaignFollowup', () => ({ useCampaignFollowup: () => ({ value: { mode: 'off', identity: 'self' }, change: vi.fn(), persist: vi.fn().mockResolvedValue({ mode: 'off', identity: 'self' }) }) }));
 const mocks = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: () => mocks.call }));
 vi.mock('@/lib/ritaVoice.functions', () => ({ startRitaCall: vi.fn() }));

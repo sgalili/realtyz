@@ -1,3 +1,5 @@
+import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
+import { CampaignFollowupControls, CampaignFollowupSummary } from './CampaignFollowupControls';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -27,6 +29,7 @@ type Target = { id: string; name: string; leadId: string; city: string | null };
 export function AiCallCampaignPanel() {
   const { user } = useAuth();
   const workspace = useActiveWorkspaceOwnerId();
+  const followup = useCampaignFollowup(workspace, 'ai-call-campaign', 'ai-call');
   const call = useServerFn(startRitaCall);
   const { data: prices = [] } = useCampaignPricing();
   const [voice, setVoice] = useState('');
@@ -115,6 +118,7 @@ export function AiCallCampaignPanel() {
     setBusy(true); setConfirm(false); setFailure(''); setResult('');
     let accepted = 0;
     try {
+      await followup.persist();
       for (const target of remaining) {
         if (!mounted.current) break;
         // An uncertain request is never retried automatically or reselected in this launch.
@@ -160,6 +164,7 @@ export function AiCallCampaignPanel() {
       {recipientsChosen && <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in">
         <div className="space-y-2"><label htmlFor="ai-call-topic" className="text-base font-bold">נושא השיחה</label><Input id="ai-call-topic" maxLength={200} value={topic} onChange={event => setTopic(event.target.value)} placeholder="למשל: תיאום ביקור בנכס מתאים" className="h-12 text-base" /></div>
         <div className="space-y-2"><label htmlFor="ai-call-points" className="text-base font-bold">הנקודות המרכזיות</label><Textarea id="ai-call-points" maxLength={800} value={points} onChange={event => setPoints(event.target.value)} placeholder="מה חשוב לברר ולהציג בשיחה?" className="min-h-32 text-base" /></div>
+        <CampaignFollowupControls value={followup.value} onChange={followup.change} />
         <div className="space-y-2"><label htmlFor="ai-call-goal" className="text-base font-bold">מטרת השיחה</label><Input id="ai-call-goal" maxLength={300} value={goal} onChange={event => setGoal(event.target.value)} placeholder="למשל: לקבוע מועד לביקור" className="h-12 text-base" /></div>
       </div>}
       {recipientsChosen && <div className="space-y-2">
@@ -176,6 +181,7 @@ export function AiCallCampaignPanel() {
     {result && <p role="status" className="text-center text-base">{result}</p>}
     {failure && <p role="alert" className="text-center text-destructive">{failure}</p>}
     <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>אישור שיגור שיחות AI</AlertDialogTitle><AlertDialogDescription>{remaining.length} שיחות, עד {minutes} דקות לשיחה. הערכה מרבית: {estimate.total !== null ? formatCampaignCredits(estimate.total) : 'לא זמינה'}.</AlertDialogDescription></AlertDialogHeader>
+      <CampaignFollowupSummary value={followup.value} />
       <label className="flex items-start gap-3 text-base"><Checkbox checked={consent} onCheckedChange={checked => setConsent(checked === true)} />קיבלתי את הסכמת הנמענים לשיחת AI ואני מאשר את החיוג כעת.</label>
       <AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel>ביטול</AlertDialogCancel><Button disabled={!consent || !ready || busy} onClick={() => void dispatch()}>אישור וחיוג</Button></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>

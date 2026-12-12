@@ -1,0 +1,1 @@
+ALTER POLICY "Workspace members view workspace notifications" ON public.notifications TO authenticated USING (can_access_workspace_owner(user_id) OR (event_type = 'app_feedback' AND user_id = (select auth.uid()) AND (select public.has_role((select auth.uid()),'super_admin'))));
