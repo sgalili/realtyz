@@ -1,3 +1,9 @@
+## Requested automatic broker discovery December 12 at 05:01 UTC
+- [x] Existing authenticated import action queued all 639 eligible missing-number cards in batch 6e759c1f-10fa-40df-aaae-3e1188f5f5ac; response reports running, total 639, done 0. Database readback confirms 639 pending jobs, no discovered numbers and no new scanner sends.
+- [x] Current missing-number population confirmed: 641 cards, 639 with their own saved Yad2 source. Existing pacing, duplicate guards and exact reply attribution remain unchanged; this run uses the user's explicit discovery authorization, not a change to Rita's general send-approval rule.
+- [ ] Complete automatic discovery and number attribution: source-reading access still returns HTTP 401 Customer not found; the independent service must regain valid source access and resume before queued jobs can advance.
+- [ ] Queue the remaining two cards: blocked on their own saved Yad2 advertisement; never invent inquiry content or associate another broker's advertisement.
+
 ## Recipient list spacing December 12
 - [x] Shared contacts/groups/clients/story list fills the measured space to exactly 10px above the fixed action row; reacts to loading/filter/viewport changes.
 - [x] Reduced shared personal and official recipient heading inset by 10px (15px to 5px), including story.
