@@ -15,3 +15,6 @@ it('requires an inventory property before showing its editable message', () => {
 it('never adds a message editor beside the recorded voice script', () => {
   expect(canShowWaContentEditor('recorded', true, true)).toBe(false);
 });
+it('allows editing a reused sent message without requiring an active chat', () => {
+  expect(canShowWaContentEditor('sent', false, false)).toBe(true);
+});

@@ -75,13 +75,7 @@ export function WhatsAppRitaActions({ value, onChange, sendAction, settings, set
     },
   }) : sendAction;
   const rate = pending ? whatsappActionPrice(pending.key, prices) : null;
-  const callRate = whatsappActionPrice('call', prices);
   return <>
-    {expanded === 'call' && <section aria-label="הזמנה לשיחת טלפון עם ריטה" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      <span className="font-semibold">{callRate && !isError ? `${formatCampaignCredits(callRate.credits)} ל${callRate.unit}` : 'המחיר אינו זמין כרגע'}</span>
-      <nav aria-label="מידע ותנאים" className="flex flex-wrap items-center gap-2 text-foreground"><a href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-4">תנאי שימוש</a><a href="/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-4">מדיניות פרטיות</a><a href="/pricing" target="_blank" rel="noreferrer" className="underline underline-offset-4">מחירים</a></nav>
-      <Button type="button" variant="success" disabled={!callRate || isError} onClick={() => { setAccepted(keys => new Set(keys).add('call')); setExpanded(null); }}>אישור והמשך</Button>
-    </section>}
     {expanded === 'ivr' ? <div className="space-y-2" aria-label="הודעה מוקלטת"><CompactIvrStrip validationAttempt={validationAttempt} />{ivrFooter}</div> : expanded === 'call' && showTechnical && <section className="space-y-3 rounded-md border-2 border-destructive p-3" aria-label="הגדרות שיחה טכניות למנהל על">
       <p className="font-semibold text-destructive">הגדרות שיחה טכניות · מנהל על בלבד</p>
       <VoiceAgentPanel />

@@ -1,3 +1,8 @@
+## Sent message reuse and Rita invitation December 12
+- [x] Previous successful sent items appear below the editable composer; selecting copies exact body, editing works and only current campaign confirmation can dispatch. Personal history reads exact signed-in owner without active-office send gate.
+- [x] Removed invitation price/legal footer; demo uses opposite-side placement, disabled empty state and semantic success green with content. Ready content selection offers Continue; send remains final-stage only.
+- [x] 16 focused tests and connected mobile/desktop checks passed; two real saved sent messages loaded and exact text copied/edited, demo readiness verified without dialing or sending.
+
 ## Full personal WhatsApp recipient lists December 12
 - [x] Full virtual scroll and normalized name/phone/fact search over every saved contact/group, with no 300/500/20000 presentation caps.
 - [x] Preserve available full names/photos through refresh and cloud/device snapshots; bounded visible-row enrichment with stable query placeholder Maps fixes deep-scroll render loops.
