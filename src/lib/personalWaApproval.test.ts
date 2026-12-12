@@ -21,6 +21,10 @@ it('keeps personal WhatsApp sending at zero credits per message', () => {
   expect(personalWaEstimatedCredits(12)).toBe(0);
 });
 
+it('does not block preparation with a historical queue pause before a send attempt', () => {
+  expect(personalWaMissing({ connected: true, source: true, story: false, recipientsReady: true, ownSources: true, content: true, uploading: false, callReady: null, paused: true })).toBeNull();
+});
+
 it('names only the first missing detail and its slide', () => {
   const ready = { connected: true, source: true, story: false, recipientsReady: true, ownSources: true, content: true, uploading: false, callReady: null, paused: false };
   expect(personalWaMissing(ready)).toBeNull();

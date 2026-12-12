@@ -105,21 +105,29 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
   // Send now: move this launch's first batch to the front and dispatch immediately; the per-number gap between messages stays.
   if (input.immediate) {
     const started = await admin.rpc('start_personal_wa_batch_now', { _owner: input.workspace, _instance: connection.instance, _batch: input.batch });
-    if (started.error) console.error('[personal-wa-campaign] send_now_failed', started.error.message);
-    else { try { await dispatchPersonalCampaigns(admin, connection.instance); } catch (error) { console.error('[personal-wa-campaign] send_now_dispatch_failed', error instanceof Error ? error.message : 'unknown'); } }
+    if (started.error) throw new Error('לא ניתן להתחיל את השליחה המיידית');
+    await dispatchPersonalCampaigns(admin, connection.instance, { owner: input.workspace, batch: input.batch });
   }
-  return data;
+  const outcome = await admin.from('campaign_activity_queue').select('id,status,payload,last_error').eq('workspace_owner_id', input.workspace).eq('wa_instance_id', connection.instance).contains('payload', { wa_batch: input.batch });
+  if (outcome.error) throw new Error('לא ניתן לאמת את תוצאת השליחה. אין לשלוח שוב לפני בדיקת הסיכום');
+  return { launch: data, accepted: (outcome.data ?? []).filter(job => job.payload && typeof job.payload === 'object' && !Array.isArray(job.payload) && typeof job.payload['provider_message_id'] === 'string').length,
+    failed: (outcome.data ?? []).filter(job => job.status === 'failed').length, pending: (outcome.data ?? []).filter(job => job.status === 'pending' || job.status === 'processing').length };
 }
-export async function dispatchPersonalCampaigns(admin: Client, onlyInstance?: string) {
-  let dueQuery = admin.from('campaign_activity_queue').select('wa_instance_id').not('wa_instance_id', 'is', null).in('status', ['pending', 'processing']).lte('scheduled_for', new Date().toISOString());
+export async function dispatchPersonalCampaigns(admin: Client, onlyInstance?: string, immediate?: { owner: string; batch: string }) {
+  let dueQuery = admin.from('campaign_activity_queue').select('wa_instance_id').not('wa_instance_id', 'is', null).in('status', ['pending', 'processing']);
+  // Immediate claims use the database clock after start; a local clock cutoff can miss the just-started job.
+  if (!immediate) dueQuery = dueQuery.lte('scheduled_for', new Date().toISOString());
   if (onlyInstance) dueQuery = dueQuery.eq('wa_instance_id', onlyInstance);
+  if (immediate) dueQuery = dueQuery.eq('workspace_owner_id', immediate.owner).contains('payload', { wa_batch: immediate.batch });
   const { data: due, error } = await dueQuery.order('scheduled_for').limit(100);
   if (error) throw new Error('Queue unavailable');
   const instances = [...new Set((due ?? []).map(job => job.wa_instance_id).filter((id): id is string => Boolean(id)))].slice(0, 5);
   let processed = 0;
   for (const instance of instances) {
-    const { data, error: claimError } = await admin.rpc('claim_personal_wa_job', { _instance: instance });
-    if (claimError) throw new Error('Claim failed');
+    const { data, error: claimError } = immediate
+      ? await admin.rpc('claim_personal_wa_batch_job', { _owner: immediate.owner, _instance: instance, _batch: immediate.batch })
+      : await admin.rpc('claim_personal_wa_job', { _instance: instance });
+    if (claimError) throw new Error(immediate ? 'השליחה לא התחילה. בדקו את החיבור, המכסה ומצב השליחה בחלונית ההגדרות' : 'Claim failed');
     if (!data || typeof data !== 'object' || Array.isArray(data)) continue;
     const job = data as Record<string, Json | undefined>;
     const payload = job['payload'];
@@ -146,8 +154,8 @@ export async function dispatchPersonalCampaigns(admin: Client, onlyInstance?: st
       failure = error instanceof Error ? `${error.message}${reason ? ` (${reason})` : ''}` : 'uncertain_delivery_review';
       console.error('[personal-wa-campaign] send_failed', { job: job['id'], target: job['target_ref'], reason: reason || failure });
     }
-    const { error: finishError } = await admin.rpc('finish_personal_wa_job', { _job: job['id'], _claim: job['claimed_by'], _provider_id: providerId, _error: failure });
-    if (finishError) throw new Error('Delivery outcome could not be recorded');
+    const { data: finished, error: finishError } = await admin.rpc('finish_personal_wa_job', { _job: job['id'], _claim: job['claimed_by'], _provider_id: providerId, _error: failure });
+    if (finishError || finished !== true) throw new Error('לא ניתן לשמור אישור שליחה. יש לבדוק את הסיכום לפני ניסיון נוסף');
     processed++;
   }
   return { processed };

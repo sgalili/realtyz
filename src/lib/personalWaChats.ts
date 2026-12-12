@@ -2,6 +2,11 @@ export type PersonalWaChatMessage = { id: string; instance: string; chat: string
 export type PersonalWaChatThread = { key: string; instance: string; chat: string; name: string; body: string; time: string; initiated: boolean };
 export const personalWaChatKey = (instance: string, chat: string) => `${instance}:${chat}`;
 export const personalWaChatTarget = (chat: string) => /^(?:[\d-]+@g\.us|972\d{8,9}@c\.us)$/.test(chat);
+/** Provider history enriches only conversations with a confirmed system-origin message. */
+export function systemPersonalWaMessages(rows: PersonalWaChatMessage[]) {
+  const allowed = new Set(rows.filter(row => row.initiated).map(row => personalWaChatKey(row.instance, row.chat)));
+  return rows.filter(row => allowed.has(personalWaChatKey(row.instance, row.chat)));
+}
 export function mergePersonalWaChatMessages(rows: PersonalWaChatMessage[]) {
   const unique = new Map<string, PersonalWaChatMessage>();
   for (const row of rows) {

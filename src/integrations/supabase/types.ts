@@ -14603,6 +14603,10 @@ export type Database = {
         Args: { _account: string; _owner: string }
         Returns: string
       }
+      claim_personal_wa_batch_job: {
+        Args: { _batch: string; _instance: string; _owner: string }
+        Returns: Json
+      }
       claim_personal_wa_job: { Args: { _instance: string }; Returns: Json }
       claim_personal_wa_provision: { Args: { _owner: string }; Returns: string }
       claim_personal_wa_trial_cleanup: {

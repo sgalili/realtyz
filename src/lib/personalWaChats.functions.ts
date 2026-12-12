@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { mergePersonalWaChatMessages, personalWaChatTarget, personalWaChatThreads, personalWaHistoryMedia, type PersonalWaChatMessage } from './personalWaChats';
+import { mergePersonalWaChatMessages, personalWaChatTarget, personalWaChatThreads, personalWaHistoryMedia, systemPersonalWaMessages, type PersonalWaChatMessage } from './personalWaChats';
 
 const input = z.object({ page:z.number().int().min(0).max(20).default(0), instance:z.string().regex(/^\d+$/).optional(), chat:z.string().refine(personalWaChatTarget).optional(), accountId:z.string().uuid().optional(), count:z.number().int().min(100).max(1000).default(100) });
 export const getPersonalWaChats = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((value:unknown)=>input.parse(value)).handler(async({data,context})=>{
@@ -14,7 +14,7 @@ export const getPersonalWaChats = createServerFn({method:'POST'}).middleware([re
   for(const job of jobs.data??[]){const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload:{};const id=payload['provider_message_id'];if(typeof id!=='string'||!id||!job.wa_instance_id||!job.target_ref||!personalWaChatTarget(job.target_ref))continue;rows.push({id,instance:job.wa_instance_id,chat:job.target_ref,name:job.target_label??job.target_ref,body:typeof payload['body']==='string'?payload['body']:'',time:job.completed_at??job.created_at,outgoing:true,initiated:true,status:'accepted'});}
   for(const log of logs.data??[]){if(!log.chat_id||!personalWaChatTarget(log.chat_id))continue;const payload=log.payload&&typeof log.payload==='object'&&!Array.isArray(log.payload)?log.payload:{};rows.push({id:log.external_id,instance:log.instance_id,chat:log.chat_id,name:typeof payload['chatName']==='string'?payload['chatName']:log.chat_id,body:log.body??'',time:log.provider_timestamp??log.created_at,outgoing:log.direction==='out',initiated:false,status:log.delivery_status});}
   let liveError:string|null=null;
-  if(data.instance&&data.chat&&data.accountId){
+  if(data.instance&&data.chat&&data.accountId&&rows.some(row=>row.initiated&&row.instance===data.instance&&row.chat===data.chat)){
     try{
       const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
       const {loadPersonalConnection}=await import('./personalWhatsAppCampaign.server');
@@ -25,6 +25,6 @@ export const getPersonalWaChats = createServerFn({method:'POST'}).middleware([re
       if(Array.isArray(history))for(const item of history){if(!item||typeof item!=='object'||Array.isArray(item))continue;const row=item as Record<string,unknown>;if(typeof row['idMessage']!=='string'||!row['idMessage'])continue;const time=Number(row['timestamp']);if(!Number.isFinite(time)||time<=0)continue;const text=row['textMessage']??row['caption'];const media=personalWaHistoryMedia(row);rows.push({id:row['idMessage'],instance:data.instance,chat:data.chat,name:data.chat,body:typeof text==='string'?text:media?'':'הודעת מדיה',time:new Date(time*1000).toISOString(),outgoing:row['type']==='outgoing',initiated:false,status:typeof row['statusMessage']==='string'?row['statusMessage']:'',...(media?{media}:{})});}
     }catch{liveError='ההיסטוריה השמורה מוצגת. ההיסטוריה מוואטסאפ אינה זמינה כרגע.';}
   }
-  const messages=mergePersonalWaChatMessages(rows);
+  const messages=mergePersonalWaChatMessages(systemPersonalWaMessages(rows));
   return {messages,threads:personalWaChatThreads(messages),hasMore:logs.data?.length===500||jobs.data?.length===500,liveError};
 });

@@ -1,3 +1,11 @@
+## Campaign summary, immediate delivery and unified chats December 12
+- [x] Compact summary/buttons and five-pixel stage gap, bounded virtual recipient tables with fixed search.
+- [x] Keep preparation free of historical pause alerts and allow clearing individual selections.
+- [x] Merge confirmed personal campaign conversations into clients and exclude unrelated history.
+- [x] Immediate personal dispatch claims the exact batch, propagates failures and reads back provider outcomes. Durable internal claims remain required; paced overflow is explicitly waiting, never reported as sent.
+- [x] One approved new message בדיקה reached the exact group שי גלילי after user-approved resume; provider ID 3EB062BAC418BD73A00389, persisted sent callback at 03:21:06 UTC and unified clients conversation verified. The previous unknown send was never replayed. The test exposed a local-clock cutoff; immediate claims now use the database clock and regression covers it. No second test message sent.
+- [x] Forty-six focused tests passed. Connected mobile/desktop contact list rendered 12 rows from 11,831 contacts, fixed heading while scrolling, selection clear worked; unified clients and full thread verified with no runtime errors. Build OK.
+
 ## Official WhatsApp four-stage experience December 12
 - [x] Match personal destination, recipient, content and final-send navigation and pinned circles.
 - [x] Expose official approved templates, active-conversation text, property content and saved history only.

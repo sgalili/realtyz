@@ -28,6 +28,5 @@ export function personalWaMissing(state: PersonalWaReadiness): { text: string; s
   if (state.uploading) return { text: 'יש להמתין לסיום העלאת הקובץ', step: 2 };
   if (!state.content) return { text: 'יש להשלים את תוכן ההודעה', step: 2 };
   if (state.callReady === false) return { text: 'יש להשלים את נושא השיחה והתוכן לריטה', step: 3 };
-  if (state.paused) return { text: 'התור מושהה. יש לבדוק את החיבור', step: 3 };
   return null;
 }
