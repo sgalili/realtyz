@@ -1,3 +1,9 @@
+## Recipient selection and pinned campaign stages December 12
+- [x] Raise archived groups above the list and scroll their menu to the top.
+- [x] Use destination-specific selection guidance and double shared feature icons, with green story.
+- [x] Use uninterrupted page scrolling and immediately pin circles on stage clicks.
+- [x] Verify connected mobile and desktop navigation, drafts and existing chats without sending. Thirty-one focused tests passed; live group/archive, contacts, clients and story views pinned circles exactly at the hero boundary; 64px feature icons, channel return and accepted chat history remained intact. No messages sent.
+
 ## Campaign reentry and personal chats December 12
 - [x] Hero always returns to channel picker; submitted reentry starts a new draft, unfinished drafts remain.
 - [x] Automatic destination choice and remove start button and historical failure toasts; live safety checks remain at send time.

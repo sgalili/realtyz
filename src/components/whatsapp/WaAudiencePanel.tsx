@@ -30,7 +30,7 @@ function israeliMobile(phone: string | null) {
   return /^05\d{8}$/.test(local) ? `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}` : null;
 }
 
-export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; name: string; leadId: string; city: string | null }[]) => void }) {
+export function WaAudiencePanel({ onApply, continuousScroll = false }: { continuousScroll?: boolean; onApply: (targets: { id: string; name: string; leadId: string; city: string | null }[]) => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const [filters, setFilters] = useState({ ...emptyWaAudienceFilters });
@@ -74,7 +74,7 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
     <div className="flex min-w-0 items-center gap-2">
       <h2 className="shrink-0 text-lg font-bold">לקוחות <span className="tabular-nums">({rows.length.toLocaleString('he-IL')})</span></h2>
     <div className="relative min-w-0 flex-1">
-        <Input aria-label="חיפוש נמענים" value={search} onChange={event => { setSearch(event.target.value); setSelection(null); }} placeholder="חיפוש לפי שם או מספר" className="pe-11" />
+        <Input aria-label="חיפוש לקוחות" value={search} onChange={event => { setSearch(event.target.value); setSelection(null); }} placeholder="חיפוש לפי שם או מספר" className="pe-11" />
         <button type="button" aria-label="סינון" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)} className={`absolute end-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md ${filtersOpen || activeFilters > 0 ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-muted'}`}><Filter className="h-4 w-4" />{activeFilters > 0 && <span className="sr-only">{activeFilters} סינונים פעילים</span>}</button>
       </div>
     </div>
@@ -100,9 +100,9 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
         </Select>}
       </div>;
     })}</div>}
-    {leads.isPending ? <p role="status">טוען את כל הנמענים…</p> : leads.isError ? <p role="alert" className="text-destructive">לא ניתן לטעון את הרשימה המלאה. <Button variant="ghost" onClick={() => void leads.refetch()}>ניסיון נוסף</Button></p> : <>
+    {leads.isPending ? <p role="status">טוען את הלקוחות…</p> : leads.isError ? <p role="alert" className="text-destructive">לא ניתן לטעון את הרשימה המלאה. <Button variant="ghost" onClick={() => void leads.refetch()}>ניסיון נוסף</Button></p> : <>
       {selected.length > 0 && <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>}
-      <div className="max-h-[30dvh] overflow-y-auto">{visible.length === 0 ? <p className="py-3 text-sm text-muted-foreground">לא נמצאו נמענים לקהל שנבחר</p> : visible.map((row, index) => {
+      <div className={continuousScroll ? undefined : "max-h-[30dvh] overflow-y-auto"}>{visible.length === 0 ? <p className="py-3 text-sm text-muted-foreground">לא נמצאו לקוחות לבחירה שנקבעה</p> : visible.map((row, index) => {
         const available = row.status !== 'opted_out' && !!personalWaContactId(row.phone_number);
         return <label key={row.id} className="flex min-w-0 items-start gap-2 py-2 text-sm">
           <Checkbox disabled={!available} checked={available && selected.some(target => target.id === row.id)} onCheckedChange={checked => setSelection(previous => {

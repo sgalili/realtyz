@@ -5,7 +5,7 @@ import { AudioLines, Building2, CircleDashed, Contact, MessageSquareText, Notebo
 export const WA_FEATURES = {
   contacts: { label: 'אנשי קשר', icon: UserRound, token: '--wa-contacts' },
   groups: { label: 'קבוצות', icon: UsersRound, token: '--wa-groups' },
-  story: { label: 'סטורי', icon: CircleDashed, token: '--wa-story' },
+  story: { label: 'סטורי', icon: CircleDashed, token: '--social-whatsapp' },
   clients: { label: 'לקוחות', icon: Contact, token: '--wa-clients' },
   free: { label: 'הודעה חופשית', icon: MessageSquareText, token: '--wa-free' },
   property: { label: 'קידום נכס', icon: Building2, token: '--wa-property' },
@@ -16,7 +16,7 @@ export const WA_FEATURES = {
 } satisfies Record<string, { label: string; icon: LucideIcon; token: string }>;
 export type WaFeature = keyof typeof WA_FEATURES;
 
-export function WaFeatureIcon({ feature, className = 'h-6 w-6' }: { feature: WaFeature; className?: string }) {
+export function WaFeatureIcon({ feature, className = '!h-12 !w-12' }: { feature: WaFeature; className?: string }) {
   const { icon: Icon, token } = WA_FEATURES[feature];
   return <Icon aria-hidden className={`shrink-0 ${className}`} strokeWidth={1.8} style={{ color: `hsl(var(${token}))` }} />;
 }
@@ -25,7 +25,7 @@ export function WaFeatureIcon({ feature, className = 'h-6 w-6' }: { feature: WaF
 export function WaFeatureTile({ feature, label, active, onClick, suffix }: { feature: WaFeature; label?: string; active?: boolean; onClick: () => void; suffix?: string }) {
   return <Button variant="ghost" type="button" data-primary-action="false" onClick={onClick} aria-pressed={active}
     className={`flex h-auto min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-lg !border-0 !bg-transparent !bg-none !shadow-none px-2 py-3 text-center text-[16px] font-bold text-foreground transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring ${active ? 'ring-2 ring-success/40' : ''}`}>
-    <WaFeatureIcon feature={feature} className="h-8 w-8" />
+    <WaFeatureIcon feature={feature} className="!h-16 !w-16" />
     <span className="whitespace-normal leading-snug !text-foreground">{label ?? WA_FEATURES[feature].label}{suffix}</span>
   </Button>;
 }
