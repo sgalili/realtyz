@@ -974,6 +974,7 @@ export type Database = {
       }
       app_feedback: {
         Row: {
+          attachments: NonNullable<Json>
           content: string
           created_at: string
           id: string
@@ -985,6 +986,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attachments?: NonNullable<Json>
           content: string
           created_at?: string
           id: string
@@ -995,6 +997,7 @@ export type Database = {
           whatsapp_result?: NonNullable<Json>
         }
         Update: {
+          attachments?: NonNullable<Json>
           content?: string
           created_at?: string
           id?: string
@@ -16428,6 +16431,18 @@ export type Database = {
         Args: {
           _body: string
           _content: string
+          _id: string
+          _sender: string
+          _topic: string
+          _user: string
+        }
+        Returns: Json
+      }
+      record_app_feedback_files: {
+        Args: {
+          _body: string
+          _content: string
+          _files: Json
           _id: string
           _sender: string
           _topic: string

@@ -83,7 +83,7 @@ export function VisitorMenu({ onSignup }: { onSignup: () => void }) {
         <Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base" onClick={() => go('/about-toraff')}><Info className="!h-[26px] !w-[26px]" />מה זה TORAFF</Button>
         <Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base" aria-expanded={legal} onClick={() => setLegal(v => !v)}><Scale className="!h-[26px] !w-[26px]" />מידע משפטי<ChevronDown className="ms-auto h-4 w-4" /></Button>
         {legal && <div className="border-s border-border ps-5">{[['תנאי שימוש','/terms'],['מדיניות פרטיות','/privacy-policy'],[brokersOnly ? 'מחירים וקרדיטים' : 'עמלות ותגמולים','/commission-mechanism']].map(([label,path]) => <Button key={path} variant="ghost" className="min-h-11 w-full justify-start text-sm" onClick={() => go(path)}>{label}</Button>)}</div>}
-        <ContactMenu onRita={() => { document.querySelector<HTMLButtonElement>('[aria-label="הגדלת שיחה עם ריטה"]')?.click(); }} onHuman={() => setOpen(false)} />
+        <ContactMenu onRita={() => { document.querySelector<HTMLButtonElement>('[aria-label="הגדלת שיחה עם ריטה"]')?.click(); }} onHuman={() => setOpen(false)} onFeedback={() => setOpen(false)} />
         <AccessibilityMenu trigger={<Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base"><Accessibility className="!h-[26px] !w-[26px]" aria-hidden="true" />נגישות</Button>} />
       </nav>
       {open && <div className="shrink-0"><VisitorRitaChat /></div>}

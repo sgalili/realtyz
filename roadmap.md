@@ -1,3 +1,11 @@
+## Dedicated feedback page and sidebar December 12
+- [x] Match contact typography to sidebar links and use WhatsApp-green contact icon; feedback closes both sidebar variants and opens /feedback.
+- [x] Dedicated topic/other-topic form, private image/PDF/text attachments, exact approved message/file dispatch, atomic stored attachments and Super Admin notifications.
+- [x] Caller-authorized paginated collapsed history, one open card, signed private file links and direct notification targeting.
+- [x] Signed-in mobile/desktop verified equal 17px contact/task text, green icon, sidebar closing, topic/other-topic preview and no runtime errors. Temporary test account uploaded a real private file; a stored test feedback expanded/collapsed in history and the signed file read back byte-for-byte. Test row/file removed; no WhatsApp or notification sent.
+- [x] Fifteen focused approval, ownership, attachment-count/type/size and non-success-on-file-failure tests passed; latest preview build OK.
+- [ ] Verify actual WhatsApp attachment delivery: requires explicit approval of a real feedback and its files; no test send is authorized.
+
 ## Controlled broker contact discovery December 12
 - [x] Audited the 641 missing-WhatsApp cards: 559 already have a valid mobile, 639 have their own saved Yad2 item, two lack sources. Existing inquiry transport is Yad2 WhatsApp, not native site chat.
 - [x] Added read-only Super Admin preflight with exact source/previous-result evidence, twenty-card pages, mobile formatting and explicit separation of absent HTML contact from absent reply number.

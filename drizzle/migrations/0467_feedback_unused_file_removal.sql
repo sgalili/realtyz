@@ -1,0 +1,1 @@
+CREATE POLICY feedback_files_delete ON storage.objects FOR DELETE TO authenticated USING (bucket_id='app-feedback-files' AND (storage.foldername(name))[1]=(select auth.uid())::text AND NOT EXISTS(SELECT 1 FROM public.app_feedback f WHERE f.user_id=(select auth.uid()) AND f.attachments @> jsonb_build_array(jsonb_build_object('path',name))));

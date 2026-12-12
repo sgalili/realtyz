@@ -497,7 +497,7 @@ export default function NotificationCenter() {
           {visibleVisitors.map(n => {
             const key = `visitor-${n.id}`;
             return <NotifRow key={key} unread={!viewedIds.has(key)} onDelete={() => deleteOne([key])}>
-              <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(key); if (n.event_type === 'app_feedback' && n.deep_link?.startsWith('/contact?feedback=')) { setOpen(false); navigate(n.deep_link); } else if (n.event_type === 'template_approved') { setOpen(false); navigate('/campaigns?tab=broadcast&channel=whatsapp'); } }}>
+              <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(key); if (n.event_type === 'app_feedback' && (n.deep_link?.startsWith('/contact?feedback=') || n.deep_link?.startsWith('/feedback?feedback='))) { setOpen(false); navigate(n.deep_link.replace('/contact?', '/feedback?')); } else if (n.event_type === 'template_approved') { setOpen(false); navigate('/campaigns?tab=broadcast&channel=whatsapp'); } }}>
                 <span className="text-sm font-semibold">{n.title}</span><span className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{n.body}</span>
               </Button>
             </NotifRow>;

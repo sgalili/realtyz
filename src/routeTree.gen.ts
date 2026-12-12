@@ -41,6 +41,7 @@ import { Route as DealRoomRouteImport } from './routes/deal-room'
 import { Route as DeveloperDashboardRouteImport } from './routes/developer-dashboard'
 import { Route as DevelopersRouteImport } from './routes/developers'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as HomelyApiRouteImport } from './routes/homely-api'
 import { Route as InboxRouteImport } from './routes/inbox'
@@ -306,6 +307,11 @@ const DevelopersRoute = DevelopersRouteImport.update({
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeedbackRoute = FeedbackRouteImport.update({
+  id: '/feedback',
+  path: '/feedback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FinanceRoute = FinanceRouteImport.update({
@@ -886,6 +892,7 @@ export interface FileRoutesByFullPath {
   '/developer-dashboard': typeof DeveloperDashboardRoute
   '/developers': typeof DevelopersRoute
   '/faq': typeof FaqRoute
+  '/feedback': typeof FeedbackRoute
   '/finance': typeof FinanceRoute
   '/homely-api': typeof HomelyApiRoute
   '/inbox': typeof InboxRoute
@@ -1026,6 +1033,7 @@ export interface FileRoutesByTo {
   '/developer-dashboard': typeof DeveloperDashboardRoute
   '/developers': typeof DevelopersRoute
   '/faq': typeof FaqRoute
+  '/feedback': typeof FeedbackRoute
   '/finance': typeof FinanceRoute
   '/homely-api': typeof HomelyApiRoute
   '/inbox': typeof InboxRoute
@@ -1167,6 +1175,7 @@ export interface FileRoutesById {
   '/developer-dashboard': typeof DeveloperDashboardRoute
   '/developers': typeof DevelopersRoute
   '/faq': typeof FaqRoute
+  '/feedback': typeof FeedbackRoute
   '/finance': typeof FinanceRoute
   '/homely-api': typeof HomelyApiRoute
   '/inbox': typeof InboxRoute
@@ -1309,6 +1318,7 @@ export interface FileRouteTypes {
     | '/developer-dashboard'
     | '/developers'
     | '/faq'
+    | '/feedback'
     | '/finance'
     | '/homely-api'
     | '/inbox'
@@ -1449,6 +1459,7 @@ export interface FileRouteTypes {
     | '/developer-dashboard'
     | '/developers'
     | '/faq'
+    | '/feedback'
     | '/finance'
     | '/homely-api'
     | '/inbox'
@@ -1589,6 +1600,7 @@ export interface FileRouteTypes {
     | '/developer-dashboard'
     | '/developers'
     | '/faq'
+    | '/feedback'
     | '/finance'
     | '/homely-api'
     | '/inbox'
@@ -1730,6 +1742,7 @@ export interface RootRouteChildren {
   DeveloperDashboardRoute: typeof DeveloperDashboardRoute
   DevelopersRoute: typeof DevelopersRoute
   FaqRoute: typeof FaqRoute
+  FeedbackRoute: typeof FeedbackRoute
   FinanceRoute: typeof FinanceRoute
   HomelyApiRoute: typeof HomelyApiRoute
   InboxRoute: typeof InboxRoute
@@ -2063,6 +2076,13 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/feedback': {
+      id: '/feedback'
+      path: '/feedback'
+      fullPath: '/feedback'
+      preLoaderRoute: typeof FeedbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/finance': {
@@ -2842,6 +2862,7 @@ const rootRouteChildren: RootRouteChildren = {
   DeveloperDashboardRoute: DeveloperDashboardRoute,
   DevelopersRoute: DevelopersRoute,
   FaqRoute: FaqRoute,
+  FeedbackRoute: FeedbackRoute,
   FinanceRoute: FinanceRoute,
   HomelyApiRoute: HomelyApiRoute,
   InboxRoute: InboxRoute,

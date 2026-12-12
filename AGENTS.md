@@ -40,7 +40,7 @@
 - Roles come only from user_roles; partner reads use server-redacted RPCs and verified-license guards.
 
 <!-- LOVABLE:BEGIN -->
-- Contact feedback uses authenticated immutable preview confirmation, atomic service-only feedback/recipient notifications and a single official WhatsApp attempt; campaign follow-up settings are scoped configuration, never external-send consent. Why: account-wide support without duplicates, tenant leaks or automatic customer sends.
+- Contact feedback opens a dedicated page with caller-authorized paginated history; private immutable uploads are validated before atomic feedback/files/notifications and one approved WhatsApp attempt per message/file. Campaign follow-up configuration never grants send consent. Why: support attachments without public files, tenant leaks or duplicate sends.
 - Inbox presentation uses the shared typing/emoji controls and thread-bound actions described in src/components/inbox/AGENTS.md. Why: one visible list and consistent tools without merging channel identities.
 - Rita external WhatsApp tools propose immutable actions; only authenticated human confirmation of the exact destination and rendered body enters the one-use executor. Scheduled engagement and voice-only sends remain drafts without that boundary. Why: model flags and reminders must never become contact permission.
 - Campaign recipients use full-list search and fixed-control virtualization, stable query placeholders and cached visible-row name/photo enrichment; immediate sends claim exact batches and read outcomes. Why: no truncation, loops or false success.
