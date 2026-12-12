@@ -1,5 +1,5 @@
 # Shared loading presentation
-- Editable multiline Textarea owns DictationMic and reserved left text space; compact chat inputs keep their existing recorder. Transcript insertion dispatches native input events and never submits. Why: consistent speech input without lost controlled state or duplicate microphones.
+- Editable multiline Textarea owns DictationMic plus a cursor-aware emoji picker, reserving both icon tracks; compact message inputs share ChatMessageInput. Both insert through native input events without submitting. Why: consistent controlled draft updates without lost text or duplicate microphones.
 - Speech capture uses the original AudioContext retained by silentMode with a zero-gain output; ordinary playback remains suspended. Why: quiet-site mode must not disable microphone sampling.
 - Loading providers inherit suppression from the account/route boundary; guests and admin returns never register a splash, and welcome slides suppress nested result loading. Why: loading must not hide onboarding or interrupt cached navigation.
 - FullPageLoading registers page-level and empty-property-results loading with a persistent centered overlay; inline indicators and populated refreshes remain ordinary. Why: fallback handoffs preserve the configured minimum without blocking local actions.

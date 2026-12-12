@@ -1,4 +1,5 @@
-import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
+import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
+import { ChatAudioButton } from '@/components/chat/ChatAudioButton';
 import { chatPreviewTime } from '@/lib/chatPreviewTime';
 import { CommunityChatThreads } from '@/components/inbox/CommunityChatThreads';
 import { PersonalWhatsAppInbox, PersonalWhatsAppThreads } from '@/components/inbox/PersonalWhatsAppInbox';
@@ -13,7 +14,6 @@ import { SwipeChatCard } from '@/components/inbox/SwipeChatCard';
 import { activeChatAutopilot } from '@/lib/chatAutopilot';
 import { leadModePatch } from '@/lib/ritaMode';
 import { useRitaDrafts, markRitaDraftSent } from '@/hooks/useRitaDrafts';
-import { InboxVoiceRecorder } from '@/components/inbox/InboxVoiceRecorder';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { detectActionSuggestion } from '@/lib/actionSuggestions';
 import { CalendarPlus } from 'lucide-react';
@@ -1400,7 +1400,7 @@ const OmnichannelInbox = () => {
           ) : (
             <>
               {/* Chat Header */}
-              <div data-chat-header className="min-h-16 border-b border-border bg-card text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 sm:px-4 shrink-0">
+              {(!clientChat || new Set(selectedThread.ids.flatMap(id => [...(leadChannelCounts.get(id)?.keys() ?? [])])).size > 1) && <div data-chat-header className={`${clientChat ? 'min-h-0 py-1' : 'min-h-16 py-2'} border-b border-border bg-card text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 px-3 sm:px-4 shrink-0`}>
                 {!clientChat && <div className="flex min-w-0 flex-1 items-center gap-2">
                   <Button variant="ghost" size="icon" className="h-9 w-9 lg:hidden" onClick={() => setSelectedVoterId(null)}>
                     <span className="text-xl leading-none scale-x-[-1]">›</span>
@@ -1427,7 +1427,7 @@ const OmnichannelInbox = () => {
                 })()}
                 {!clientChat && <ChatHeaderActions>{leadActions(selectedVoterId)}</ChatHeaderActions>}
 
-              </div>
+              </div>}
 
               {/* Messages */}
               <ScrollArea className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-2 sm:p-4">
@@ -1575,12 +1575,13 @@ const OmnichannelInbox = () => {
                     onChange={(e) => handleAttachmentSelect(e.target.files?.[0])}
                   />
                   <div className="flex min-h-[53px] min-w-0 flex-1 items-center gap-0.5 rounded-[26px] bg-whatsapp-bubble-in px-1.5 shadow-xs">
-                    <ChatEmojiPicker onSelect={emoji => setNewMessage(current => current + emoji)} />
-                    <Input
+                    <ChatMessageInput
+                      key={selectedVoterId}
                       aria-label="תוכן ההודעה"
                       placeholder={attachment ? `מצורף: ${attachment.name}` : 'הקלד הודעה...'}
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
+                      onText={text => setNewMessage(current => current ? `${current} ${text}` : text)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); handleSend(); } }}
                       className="h-11 min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus-visible:ring-0"
                     />
@@ -1603,9 +1604,8 @@ const OmnichannelInbox = () => {
                     >
                       <Paperclip className="h-5 w-5" />
                     </button>}
-                    <InboxVoiceRecorder key={selectedVoterId} onText={text => setNewMessage(current => current ? `${current} ${text}` : text)} />
                   </div>
-                  <ChatSendButton variant="success" onClick={handleSend} disabled={(!newMessage.trim() && !attachment) || sendMessage.isPending} pending={sendMessage.isPending} />
+                  {sendChannel === 'sms' ? <ChatSendButton variant="success" onClick={handleSend} disabled={!newMessage.trim() || sendMessage.isPending} pending={sendMessage.isPending} /> : <ChatAudioButton key={`${selectedVoterId}:${sendChannel}`} hasContent={!!newMessage.trim() || !!attachment} onSend={handleSend} onRecorded={handleAttachmentSelect} pending={sendMessage.isPending} />}
                 </div>
               </div>
             </>

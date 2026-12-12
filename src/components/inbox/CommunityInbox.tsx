@@ -1,9 +1,8 @@
-import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
-import { InboxVoiceRecorder } from './InboxVoiceRecorder';
+import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
 import { chatPreviewTime } from '@/lib/chatPreviewTime';
 import { SwipeChatCard } from './SwipeChatCard';
 import { ChatDateDivider } from './ChatDateDivider';
-import { ChatComposerField, ChatComposerForm, ChatSendButton, chatComposerInputClass } from '@/components/chat/ChatComposer';
+import { ChatComposerField, ChatComposerForm, ChatSendButton } from '@/components/chat/ChatComposer';
 import { shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { CommunityAutopilotReplies } from './CommunityAutopilotReplies';
 import { useCommunityConversationSettings } from '@/hooks/useCommunityConversationSettings';
@@ -267,7 +266,7 @@ export function CommunityInbox({ active, paneOnly = false }: { active: boolean; 
           <CommunityAutopilotReplies kind="peer" target={peer.id} /><div ref={endRef} />
         </div>
         <ChatComposerForm onSubmit={submit}>
-          <ChatComposerField><ChatEmojiPicker onSelect={emoji => setDrafts(previous => ({ ...previous, [peer.id]: (previous[peer.id] ?? '') + emoji }))} /><Input aria-label="הודעה לקהילה" placeholder="הקלד הודעה..." maxLength={4000} value={draft} disabled={!eligibility.data} onChange={event => setDrafts(previous => ({ ...previous, [peer.id]: event.target.value }))} className={chatComposerInputClass} /><InboxVoiceRecorder key={peer.id} onText={text => setDrafts(previous => ({ ...previous, [peer.id]: [previous[peer.id], text].filter(Boolean).join(' ') }))} /></ChatComposerField>
+          <ChatComposerField><ChatMessageInput key={peer.id} aria-label="הודעה לקהילה" placeholder="הקלד הודעה..." maxLength={4000} value={draft} disabled={!eligibility.data} onChange={event => setDrafts(previous => ({ ...previous, [peer.id]: event.target.value }))} onText={text => setDrafts(previous => ({ ...previous, [peer.id]: [previous[peer.id], text].filter(Boolean).join(' ') }))} /></ChatComposerField>
           <ChatSendButton type="submit" variant="success" aria-label="שלח הודעה לקהילה" disabled={!eligibility.data || !communityMessageContent(draft) || send.isPending} pending={send.isPending} />
         </ChatComposerForm>
       </>}

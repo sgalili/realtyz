@@ -1,3 +1,11 @@
+## Chat recording, dictation and outbound emoji fields December 12
+- [x] Removed empty client chat header and inbox top gap. Connected client-card return verified no blank header and zero main top padding on mobile and desktop.
+- [x] External audio records a File only; CRM and personal campaign chats switch to Send for text/attachment. Persistent internal dictation remains separate after first focus. Existing SMS remains text-only; internal community transport remains text-only.
+- [x] Shared editable Textarea and chat message inputs have working cursor-aware emoji insertion; connected Facebook post field verified exact inserted content on mobile/desktop.
+- [x] Connected desktop/mobile real chat checks recorded a local audio File without sending/uploading, switched Send, removed the attachment, inserted emoji and transcribed a stubbed service response without a file. No runtime errors or document overflow. Client header and Facebook field screenshots inspected.
+- [x] Thirteen focused tests passed and latest preview build OK; fresh basic security scan returned no issues (not a deep code scan).
+- [x] Changes are ready for the explicitly requested publication; deployment completion is external and remains unverified. No real outbound audio delivery or live transcription-service result was tested.
+
 ## Dedicated feedback page and sidebar December 12
 - [x] Match contact typography to sidebar links and use WhatsApp-green contact icon; feedback closes both sidebar variants and opens /feedback.
 - [x] Dedicated topic/other-topic form, private image/PDF/text attachments, exact approved message/file dispatch, atomic stored attachments and Super Admin notifications.

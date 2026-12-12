@@ -12,12 +12,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { ChatComposerForm, ChatComposerField, ChatSendButton, chatComposerInputClass } from '@/components/chat/ChatComposer';
+import { ChatComposerForm, ChatComposerField } from '@/components/chat/ChatComposer';
 import { ArrowRight, MessageCircle, Send, Loader2, Search } from 'lucide-react';
 import { Paperclip } from 'lucide-react';
 import { PersonalWaChatActions } from './PersonalWaChatActions';
-import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
-import { InboxVoiceRecorder } from './InboxVoiceRecorder';
+import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
+import { ChatAudioButton } from '@/components/chat/ChatAudioButton';
 import { ChatHeaderActions } from './ChatHeaderActions';
 import { chatPreviewTime } from '@/lib/chatPreviewTime';
 import { supabase } from '@/integrations/supabase/client';
@@ -90,7 +90,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
         {file && <div className="flex items-center justify-between gap-2 px-3 text-sm"><span className="truncate">{file.name}</span><Button variant="ghost" size="sm" disabled={busy} onClick={() => setFile(null)}>הסר קובץ</Button></div>}
         <ChatComposerForm onSubmit={()=>{if((body.trim()||file)&&!busy)setConfirm(true);}}>
           <input ref={attachmentInput} type="file" className="hidden" onChange={event => { const next = event.target.files?.[0]; if (next) { const result = waMediaSchema.safeParse({ path: `${user?.id}/${crypto.randomUUID()}.${next.name.split('.').pop()?.toLowerCase()}`, name: next.name.slice(0,200), mime: next.type, size: next.size }); if (result.success) setFile(next); else toast.error('סוג הקובץ או גודלו אינם נתמכים'); } event.target.value = ''; }} />
-          <ChatComposerField><ChatEmojiPicker onSelect={emoji => setBody(current => current + emoji)} /><Input value={body} onChange={e=>setBody(e.target.value)} placeholder="הקלד הודעה..." aria-label="תוכן ההודעה" className={chatComposerInputClass} disabled={!account||account.status!=='connected'||busy}/><Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" aria-label="צירוף קובץ" title="צירוף קובץ" disabled={busy} onClick={() => attachmentInput.current?.click()}><Paperclip className="h-5 w-5" /></Button><InboxVoiceRecorder key={`${instance}:${chat}`} onText={text => setBody(current => current ? `${current} ${text}` : text)} /></ChatComposerField><ChatSendButton type="submit" variant="success" disabled={(!body.trim()&&!file)||!account||account.status!=='connected'||busy} pending={busy}/>
+          <ChatComposerField><ChatMessageInput key={`${instance}:${chat}`} value={body} onChange={e=>setBody(e.target.value)} onText={text => setBody(current => current ? `${current} ${text}` : text)} placeholder="הקלד הודעה..." aria-label="תוכן ההודעה" disabled={!account||account.status!=='connected'||busy}/><Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" aria-label="צירוף קובץ" title="צירוף קובץ" disabled={busy} onClick={() => attachmentInput.current?.click()}><Paperclip className="h-5 w-5" /></Button></ChatComposerField><ChatAudioButton key={`${instance}:${chat}`} hasContent={!!body.trim()||!!file} disabled={!account||account.status!=='connected'} pending={busy} onRecorded={setFile} onSend={() => setConfirm(true)} />
         </ChatComposerForm>
       </>:<div className="m-auto text-muted-foreground"><MessageCircle className="h-8 w-8"/></div>}
     </div>

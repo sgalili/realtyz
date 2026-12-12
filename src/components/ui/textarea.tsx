@@ -4,10 +4,13 @@ import { cn } from "@/lib/utils";
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { DictationMic } from './dictation-mic';
 import { toast } from 'sonner';
+import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
+import { updateMessageField } from '@/components/chat/messageField';
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   /** Turn off only for compact inputs with their own recording controls. */
   dictation?: boolean;
+  emoji?: boolean;
 }
 
 export function appendDictationText(existing: string, transcript: string): string {
@@ -16,10 +19,11 @@ export function appendDictationText(existing: string, transcript: string): strin
   return existing + (existing && !/\s$/.test(existing) ? ' ' : '') + spoken;
 }
 
-const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ className, dictation = true, ...props }, ref) => {
+const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ className, dictation = true, emoji = true, ...props }, ref) => {
   const { command } = usePersonalLanguage();
   const fieldRef = React.useRef<HTMLTextAreaElement | null>(null);
   const showMic = dictation && !props.disabled && !props.readOnly;
+  const showEmoji = emoji && !props.disabled && !props.readOnly;
   const setRef = React.useCallback((node: HTMLTextAreaElement | null) => {
     fieldRef.current = node;
     if (typeof ref === 'function') ref(node);
@@ -46,6 +50,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ classNa
         "flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-transparent outline-hidden focus:outline-hidden focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50",
         className,
         showMic && '!pl-11',
+        showEmoji && '!pr-12',
       )}
       ref={setRef}
       {...props}
@@ -53,10 +58,11 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ classNa
       aria-label={command(props['aria-label'])}
     />
   );
-  if (!showMic) return field;
+  if (!showMic && !showEmoji) return field;
   return <div className="relative w-full min-w-0" data-dictation-field>
     {field}
-    <DictationMic className="absolute left-1 top-1" onText={insertTranscript} />
+    {showMic && <DictationMic className="absolute left-1 top-1" onText={insertTranscript} />}
+    {showEmoji && <div className="absolute right-1 top-1"><ChatEmojiPicker onSelect={value => { if (fieldRef.current && !updateMessageField(fieldRef.current, value)) toast.error('אין מספיק מקום בתיבה לאימוג׳י'); }} /></div>}
   </div>;
 });
 Textarea.displayName = "Textarea";
