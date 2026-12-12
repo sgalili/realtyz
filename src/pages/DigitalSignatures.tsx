@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronDown, Clock, FileSignature, FileText, Link2, Plus, Search, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Clock, FileSignature, FileText, Link2, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { normalizePhoneForStorage } from '@/lib/formatPhone';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -23,9 +23,11 @@ import { deleteSentClosingDocuments } from '@/lib/sentItems.functions';
 import { canDeleteSentDocument } from '@/lib/sentItemsPolicy';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import VoterAvatar from '@/components/VoterAvatar';
+import { SignatureClientPicker } from '@/components/signature/SignatureClientPicker';
+import { canPrepareSignature, type SignatureClient } from '@/lib/signatureClientSelection';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
-type Lead = { id: string; full_name: string | null; phone_number: string; profile_picture_url?: string | null };
+type Lead = SignatureClient;
 type Doc = {
   id: string; title: string; status: string; template_key: string; lead_id: string | null;
   signer_name: string | null; sign_token: string | null; pdf_path: string | null; signed_pdf_path: string | null;
@@ -124,14 +126,10 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       .eq('workspace_owner_id', owner ?? '').order('created_at', { ascending: false }).range(from, to)),
   });
   const leads = useQuery({
-    queryKey: ['signature-lead-search', owner, leadSearch.trim()], enabled: !!owner && leadSearch.trim().length >= 2,
-    queryFn: async () => {
-      const q = leadSearch.trim().replace(/[%,()]/g, '');
-      const { data, error } = await supabase.from('leads').select('id,full_name,phone_number,profile_picture_url')
-        .eq('workspace_owner_id', owner ?? '').or(`full_name.ilike.%${q}%,phone_number.ilike.%${q}%`).limit(8);
-      if (error) throw error;
-      return (data ?? []) as Lead[];
-    },
+    queryKey: ['signature-client-picker', owner], enabled: !!owner && composerOpen && !lead,
+    queryFn: () => fetchAllPages<Lead>((from, to) => supabase.from('leads')
+      .select('id,full_name,phone_number,profile_picture_url,lead_category')
+      .eq('workspace_owner_id', owner ?? '').order('full_name').order('id').range(from, to)),
   });
 
   const all = docs.data ?? [];
@@ -265,24 +263,17 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
             <div className="flex justify-between gap-2"><Button variant="outline" size="sm" onClick={() => setAddingLead(false)}>ביטול</Button><Button size="sm" disabled={savingLead} onClick={() => void createLead()}>{savingLead ? 'שומר…' : 'הוספה והמשך'}</Button></div>
           </div>
         ) : (
-          <div className="space-y-2">
-            <div className="relative"><Search className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input value={leadSearch} onChange={e => setLeadSearch(e.target.value)} placeholder="חיפוש לקוח לפי שם או טלפון" className="pr-9 pl-10" aria-label="חיפוש לקוח" />
-              <button type="button" onClick={() => { setAddingLead(true); if (leadSearch.trim() && !/\d/.test(leadSearch)) setNewName(leadSearch.trim()); else if (/\d/.test(leadSearch)) setNewPhone(leadSearch.trim()); }} aria-label="הוספת לקוח חדש" className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-success/10 text-success hover:bg-success/20"><Plus className="h-4 w-4" /></button></div>
-            {(leads.data ?? []).map(l => <Button key={l.id} variant="outline" className="w-full justify-between" onClick={() => { setLead(l); setLeadSearch(''); }}>
-              <span className="flex items-center gap-2"><VoterAvatar fullName={l.full_name} profilePictureUrl={l.profile_picture_url} className="h-7 w-7" /><span>{l.full_name || 'ללא שם'}</span></span><span dir="ltr" className="text-muted-foreground">{l.phone_number}</span></Button>)}
-            {leadSearch.trim().length >= 2 && leads.data?.length === 0 && <p className="text-sm text-muted-foreground">לא נמצאו לקוחות. לחצו על + כדי להוסיף לקוח חדש.</p>}
-          </div>
+          <SignatureClientPicker clients={leads.data ?? []} loading={leads.isLoading} error={leads.isError} onRetry={() => void leads.refetch()} search={leadSearch} onSearch={setLeadSearch} onSelect={client => { setLead(client); setLeadSearch(''); }} onAdd={() => { setAddingLead(true); if (leadSearch.trim() && !/\d/.test(leadSearch)) setNewName(leadSearch.trim()); else if (/\d/.test(leadSearch)) setNewPhone(leadSearch.trim()); }} />
         )}
-        <div className="grid grid-cols-2 gap-2">
-          <Button disabled={!lead} onClick={() => setTemplateOpen(true)} className="gap-2 bg-orange-500 text-white hover:bg-orange-600"><FileSignature className="h-4 w-4" />הפקת הסכם מוכן</Button>
+        {canPrepareSignature(lead) && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <Button variant="outline" onClick={() => setTemplateOpen(true)} className="gap-2 border-signature/40 bg-card font-semibold text-foreground"><FileSignature className="h-4 w-4" />הפקת הסכם מוכן</Button>
           <Button variant="outline" disabled={!lead || uploading} onClick={() => { if (demo) notifyDemoReadOnly(); else fileRef.current?.click(); }} className="gap-2"><Upload className="h-4 w-4" />{uploading ? 'מעלה…' : 'העלאת PDF'}</Button>
           <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAndSend(f); }} />
-        </div>
+        </div>}
       </CardContent></Card>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-3 pt-4">
         <Tabs value={filter} onValueChange={v => setFilter(v as Filter)}>
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="all">הכל ({counts.all})</TabsTrigger>

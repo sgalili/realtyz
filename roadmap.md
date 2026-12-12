@@ -1,3 +1,8 @@
+## Digital signature client selection December 12
+- [x] Hide document preparation/upload until a client is selected; improve agreement action contrast.
+- [x] Dropdown arrow opens full workspace clients with seller/buyer/landlord/renter filters and labels; separate composer from status tabs.
+- [x] Seven tests passed; authenticated mobile and desktop loaded all 64 workspace clients, verified four filters, hidden/enabled actions, template opening and replacement reset, readable agreement action and 32px separation above tabs. No documents created or sent; latest build OK.
+
 ## Feedback presentation and contact menu December 12
 - [x] Shared blue feedback hero, no redundant headings or file-limit caption, left-side continuation.
 - [x] Feedback nested under contact; reset on sidebar openings; manual human representative WhatsApp link with prepared Hebrew text.
