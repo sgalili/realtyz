@@ -291,6 +291,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       else chooseMode('template');
   };
   return <div className="space-y-3">
+    {slideView !== 'details' && <p className="text-center text-[17px] font-bold">מה שולחים?</p>}
     {slideView !== 'details' && <div role="group" aria-label="מה שולחים?" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {(['free', 'property', 'recorded', 'precall', 'drafts', 'sent'] as const).filter(feature => destination !== 'status' || feature !== 'precall').map(feature => <WaFeatureTile key={feature} feature={feature} active={rootMode === feature} suffix={feature === 'property' ? withCount(propertyCount.data) : feature === 'drafts' ? withCount(drafts.length) : feature === 'sent' ? withCount(sent.length) : ''} onClick={() => pickRoot(feature)} />)}
     </div>}
@@ -393,7 +394,6 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {selected && contentMode !== 'active' && selectedKeys.length > 0 && <div className="space-y-2">{selectedKeys.map((key, i) => templateParamDefault(key) ? null : <div key={key} className="space-y-1"><Input className="wa-message-content bg-background border-border" value={value?.body_params[i] ?? ''} onChange={e => { const params = [...(value?.body_params ?? [])]; params[i] = e.target.value; onChange({ name: selected.name, language: selected.language, body_params: params }); }} aria-label={`פרט להשלמה: ${key}`} placeholder={`פרט להשלמה: ${key}`} /></div>)}</div>}
     {selected && rootMode !== 'precall' && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
-    {(officialHistory.isError || personalHistory.isError) && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון את כל ההיסטוריה כרגע</p>}
     {campaignOnly && creatorOpen && <section aria-label="תבנית חדשה לאישור Meta" className="space-y-3"><BrokerTemplateCreator initiallyOpen /></section>}
     </div>
     {!deleteConfirm && <Dialog open={!!opened} onOpenChange={open => { if (!open && !deleteBusy) { setOpened(null); setDeleteConfirm(false); } }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה לשליחה; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p>{opened && (account === 'personal' ? canDeletePersonalSentStatus(opened.status) : canDeleteOfficialSentStatus(opened.status)) && <div className="flex justify-start border-t border-border pt-3"><Button type="button" variant="destructive" className="gap-2" onClick={() => setDeleteConfirm(true)}><Trash2 className="h-4 w-4" />מחיקה לצמיתות</Button></div>}</DialogContent></Dialog>}

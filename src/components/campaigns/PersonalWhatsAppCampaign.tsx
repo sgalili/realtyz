@@ -134,7 +134,12 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const queue = useQuery({ queryKey: key, queryFn: () => readQueue({ data: { workspace, accountId: resolvedAccountId ?? undefined } }), enabled: channel === 'personal' && !!resolvedAccountId, refetchInterval: channel === 'personal' ? 10000 : false });
   const personalSetup = usePersonalWhatsAppSetup(setupAccountId);
   const connected = personalSetup.data?.stage === 'connected';
-  const instanceId = personalSetup.data?.instanceId;
+  // The last known instance keeps the saved device lists visible on entry, before the connection check finishes.
+  const instanceKey = `personal-wa-last-instance:${workspace}:${resolvedAccountId ?? 'primary'}`;
+  const liveInstance = personalSetup.data?.instanceId;
+  const [savedInstance] = useState(() => { try { return typeof window === 'undefined' ? null : window.localStorage.getItem(instanceKey); } catch { return null; } });
+  useEffect(() => { if (liveInstance) try { window.localStorage.setItem(instanceKey, liveInstance); } catch { /* storage full */ } }, [liveInstance, instanceKey]);
+  const instanceId = liveInstance ?? (personalSetup.isPending ? savedInstance : null) ?? undefined;
   const groups = usePersonalWaGroups({ workspace, user: user?.id, instance: instanceId, enabled: channel === 'personal' && kind === 'group' && connected, read: () => readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }) });
   const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && kind === 'contact' && source === 'whatsapp' && connected && !!instanceId, retry: false, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
 
@@ -394,8 +399,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
     setStep(value === 'status' ? 2 : 1);
   };
   const audienceFeature = source === 'whatsapp' || source === 'excel' || source === 'paste' ? 'contacts' : source === 'group' ? 'groups' : source === 'status' ? 'story' : source === 'system' ? 'clients' : null;
-  const audienceUi = <div role="group" aria-label="למי שולחים וואטסאפ?" className="space-y-3">
-    <p className="text-[17px] font-bold">למי שולחים וואטסאפ?</p>
+  const audienceUi = <div role="group" aria-label="למי שולחים?" className="space-y-3">
+    <p className="text-center text-[17px] font-bold">למי שולחים?</p>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {(['contacts', 'groups', 'story', 'clients'] as const).map(feature => <WaFeatureTile key={feature} feature={feature} active={audienceFeature === feature} onClick={() => pickAudience(feature)} />)}
     </div>
@@ -423,10 +428,11 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const sendReady = !missing && !queue.isError && !queue.isPending && message.length <= maxLength && !(submitted && submitted.fingerprint === fingerprint) && !busy;
   const backButton = step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="לשלב הקודם" title="לשלב הקודם" className="h-12 w-12 !border-0 !bg-transparent !bg-none !shadow-none text-foreground" onClick={() => setStep(current => waCampaignStep(current, -1))}><ChevronRight className="h-7 w-7" /></Button> : null;
   const continueButton = step === 1 && kind !== 'status' && selectedTotal > 0 ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={advance}>נבחרו {selectedTotal} והמשך</Button> : null;
-  const finalAction = step === 3 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-12 gap-2 px-4 text-base font-bold" onClick={() => openConfirmation('launch')}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
-  const startButton = connected && !continueButton && !finalAction && !!missing ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={() => { setRecipientsOpen(true); leftFirstStep.current = true; setStep(0); const el = stepperRef.current; const main = el?.closest('main'); if (el && main) main.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop), behavior: 'smooth' }); }}>{genderText({ male: 'בוא נתחיל', female: 'בואי נתחיל', neutral: 'בואו נתחיל' })}</Button> : null;
+  const finalAction = step >= 2 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-12 gap-2 px-4 text-base font-bold" onClick={() => openConfirmation('launch')}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
+  const missingNote = connected && !continueButton && !finalAction && missing && source ? <button type="button" className="max-w-[14rem] text-right text-sm font-semibold text-destructive underline-offset-4 hover:underline" onClick={() => { setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}</button> : null;
+  const startButton = connected && !continueButton && !finalAction && !!missing && !source ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={() => { setRecipientsOpen(true); leftFirstStep.current = true; setStep(0); const el = stepperRef.current; const main = el?.closest('main'); if (el && main) main.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop), behavior: 'smooth' }); }}>{genderText({ male: 'בוא נתחיל', female: 'בואי נתחיל', neutral: 'בואו נתחיל' })}</Button> : null;
   void backButton;
-  const slideAction = <div className="flex items-center gap-2">{continueButton ?? finalAction ?? startButton}</div>;
+  const slideAction = <div className="flex items-center gap-2">{continueButton ?? finalAction ?? missingNote ?? startButton}</div>;
   const missingHint = undefined;
 
   return <section dir="rtl" className="whatsapp-campaign-glass wa-campaign-controls mx-auto w-full max-w-3xl space-y-5">
@@ -482,9 +488,9 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
 
 
     <Dialog open={pendingSendNow !== null} onOpenChange={open => { if (!open) setPendingSendNow(null); }}>
-      <DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>{pendingSendNow ? 'מעבר לשליחה מיידית' : 'מעבר להוספה לתור'}</DialogTitle><DialogDescription>יש לאשר את אופן השליחה לפני השינוי.</DialogDescription></DialogHeader>
-        <div className="space-y-2 text-base">{pendingSendNow ? <><p><b>יתרון:</b> ההודעות יוצאות בלי להמתין לתור.</p><p><b>חיסרון:</b> אין שליטה בקצב בין הנמענים.</p><p><b>סיכון:</b> שליחה מרובה ומהירה עלולה לגרום לחסימת המספר.</p></> : <><p><b>יתרון:</b> השליחה מתבצעת בהדרגה לפי התור.</p><p><b>חיסרון:</b> ההמתנה עד תחילת השליחה ארוכה יותר.</p><p><b>סיכון:</b> גם שליחה מדורגת עלולה לגרום לחסימה.</p></>}</div>
-        <DialogFooter className="flex-row justify-between gap-3"><Button variant="outline" onClick={() => setPendingSendNow(null)}>ביטול</Button><Button variant="destructive" data-primary-action="false" className="!bg-destructive !text-destructive-foreground" onClick={() => { const requested = pendingSendNow; setSendNow(current => confirmedPersonalWaChoice(current, requested === true, true)); setPendingSendNow(null); }}>אישור</Button></DialogFooter>
+      <DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>{pendingSendNow ? 'מעבר לשליחה מיידית' : 'מעבר להוספה לתור'}</DialogTitle><DialogDescription className="sr-only">אופן השליחה</DialogDescription></DialogHeader>
+        <p className="text-base">{pendingSendNow ? 'ההודעות יוצאות מיד. שליחה מהירה עלולה לגרום לחסימה.' : 'ההודעות יוצאות בהדרגה לפי התור.'}</p>
+        <DialogFooter className="flex-row justify-end gap-3"><Button variant="success" className="min-w-28" onClick={() => { const requested = pendingSendNow; setSendNow(current => confirmedPersonalWaChoice(current, requested === true, true)); setPendingSendNow(null); }}>אישור</Button></DialogFooter>
       </DialogContent>
     </Dialog>
     <Dialog open={repeatConfirmation !== null} onOpenChange={open => { if (!open) setRepeatConfirmation(null); }}>
@@ -493,7 +499,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
       </DialogContent>
     </Dialog>
     <Dialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}>
-      <DialogContent dir="rtl" className="flex max-h-[85dvh] max-w-xl flex-col gap-0 overflow-hidden p-0 text-right"><div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 pb-3"><DialogHeader className="text-right"><DialogTitle>לאשר שליחה?</DialogTitle><DialogDescription className="text-right">שליחה מרובה ממספר אישי עלולה לגרום לחסימה.</DialogDescription></DialogHeader><dl aria-label="סיכום השליחה" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-border p-4 text-[16px]">
+      <DialogContent dir="rtl" className="flex max-h-[85dvh] max-w-xl flex-col gap-0 overflow-hidden p-0 text-right"><div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 pb-3"><DialogHeader className="text-right"><DialogTitle>{sendNow ? 'לשלוח עכשיו?' : 'להוסיף לתור?'}</DialogTitle><DialogDescription className="sr-only">סיכום השליחה</DialogDescription></DialogHeader><dl aria-label="סיכום השליחה" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-border p-4 text-[16px]">
         <dt className="text-muted-foreground">למי</dt><dd className="min-w-0 font-semibold">{audienceFeature ? WA_FEATURES[audienceFeature].label : ''}{kind !== 'status' ? ` · ${selectedTotal}` : ''}</dd>
         <dt className="text-muted-foreground">מה</dt><dd className="min-w-0 truncate font-semibold">{message.trim() ? message.trim().split('\n')[0] : media?.name ?? ''}{media && message.trim() ? ' · קובץ מצורף' : ''}</dd>
         <dt className="text-muted-foreground">כמה</dt><dd className="font-semibold tabular-nums">{totalMessages} הודעות</dd>
@@ -501,7 +507,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
         <dt className="text-muted-foreground">קצב</dt><dd className="font-semibold">הודעה כל 20 עד 60 שניות</dd>
         <dt className="text-muted-foreground">תקציב משוער</dt><dd className="font-semibold tabular-nums">{estimatedCredits} קרדיטים · כלול בחשבון האישי</dd>
       </dl></div>
-        <DialogFooter className="shrink-0 flex-row justify-between gap-3 border-t border-border bg-background p-4"><Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>ביטול</Button><Button variant="destructive" data-primary-action="false" className="!bg-destructive !text-destructive-foreground" disabled={busy} onClick={() => { const action = confirm; setConfirm(null); if (action === 'resume') void setControl('resume'); else void submit(); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}אישור</Button></DialogFooter>
+        <DialogFooter className="shrink-0 flex-row justify-end gap-3 border-t border-border bg-background p-4"><Button variant="success" className="min-w-28 gap-2" disabled={busy} onClick={() => { const action = confirm; setConfirm(null); if (action === 'resume') void setControl('resume'); else void submit(); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{sendNow ? 'שליחה' : 'הוספה לתור'}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
     <Dialog open={addInfoOpen} onOpenChange={setAddInfoOpen}>
