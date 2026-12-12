@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/integrations/supabase/types';
 import type { PersonalWaCampaignInput } from './personalWhatsAppCampaignPolicy';
 import { personalWaNextTime } from './personalWhatsAppCampaignPolicy';
-import { checkPersonalGreen, personalGreenGroups, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
+import { personalGreenGroups, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
 import { waMediaSchema, type WaCampaignMedia } from './whatsappCampaignOptions';
 
 type Client = SupabaseClient<Database>;
@@ -43,19 +43,27 @@ export async function loadPersonalConnectionByInstance(admin: Client, owner: str
 }
 export async function readPersonalQueue(client: Client, workspace: string, instance?: string) {
   let limitsQuery = client.from('personal_whatsapp_campaign_limits').select('instance_id,next_send_at,paused,pause_reason,attempts,status_attempts,day').eq('workspace_owner_id', workspace);
-  let jobsQuery = client.from('campaign_activity_queue').select('id,wa_instance_id,target_label,status,scheduled_for,last_error,payload').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null);
+  let jobsQuery = client.from('campaign_activity_queue').select('id,wa_instance_id,target_label,status,scheduled_for,last_error,payload,completed_at,processed_at').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null);
   if (instance) { limitsQuery = limitsQuery.eq('instance_id', instance); jobsQuery = jobsQuery.eq('wa_instance_id', instance); }
   const { data: limits, error: limitsError } = await limitsQuery.order('updated_at', { ascending: false }).limit(10);
   const { data: jobs, error } = await jobsQuery.order('created_at', { ascending: false }).limit(100);
   if (error || limitsError) throw new Error('טעינת תור הוואטסאפ נכשלה');
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  return { limits: (limits ?? []).map(limit => ({ ...limit, attempts: limit.day === today ? limit.attempts : 0, status_attempts: limit.day === today ? limit.status_attempts : 0 })), jobs: (jobs ?? []).map(job => ({ id: job.id, batch: job.payload && typeof job.payload === 'object' && !Array.isArray(job.payload) && typeof job.payload['wa_batch'] === 'string' ? job.payload['wa_batch'] : null, target: job.target_label ?? 'סטורי', status: job.status, scheduled: personalWaNextTime(job.scheduled_for, limits?.find(limit => limit.instance_id === job.wa_instance_id)?.next_send_at ?? null), error: job.last_error })) };
+  const ids = (jobs ?? []).flatMap(job => { const p = job.payload; return p && typeof p === 'object' && !Array.isArray(p) && typeof p['provider_message_id'] === 'string' ? [p['provider_message_id']] : []; });
+  const { data: callbacks, error: callbackError } = ids.length ? await client.from('personal_whatsapp_message_log').select('external_id,delivery_status,provider_timestamp').eq('workspace_owner_id', workspace).eq('direction', 'status').in('external_id', ids).order('provider_timestamp', { ascending: false }).limit(500) : { data: [], error: null };
+  if (callbackError) throw new Error('טעינת אישורי השליחה נכשלה');
+  return { limits: (limits ?? []).map(limit => ({ ...limit, attempts: limit.day === today ? limit.attempts : 0, status_attempts: limit.day === today ? limit.status_attempts : 0 })), jobs: (jobs ?? []).map(job => {
+    const p = job.payload && typeof job.payload === 'object' && !Array.isArray(job.payload) ? job.payload : {};
+    const providerId = typeof p['provider_message_id'] === 'string' ? p['provider_message_id'] : null;
+    return { id: job.id, batch: typeof p['wa_batch'] === 'string' ? p['wa_batch'] : null, target: job.target_label ?? 'סטורי', status: job.status, scheduled: job.status === 'pending' ? personalWaNextTime(job.scheduled_for, limits?.find(limit => limit.instance_id === job.wa_instance_id)?.next_send_at ?? null) : job.processed_at ?? job.scheduled_for, error: job.last_error, body: typeof p['body'] === 'string' ? p['body'] : '', acceptedAt: job.completed_at, providerId, deliveryStatus: callbacks?.find(row => row.external_id === providerId)?.delivery_status ?? null };
+  }) };
 }
 export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCampaignInput) {
   const { requireMonitoringRunning } = await import('./monitoringActivity.server');
   await requireMonitoringRunning(admin, input.workspace);
   const connection = await loadPersonalConnection(admin, input.workspace, input.accountId);
-  await checkPersonalGreen(connection);
+  // Dispatch verifies the live state, linked number and backlog immediately before sending.
+  // Repeating that probe here can consume the provider's connection-check quota before the send.
   if (input.kind === 'group') {
     const groups = await personalGreenGroups(connection);
     const missing = input.targets.filter(target => !groups.some(group => group.id === target.id));
@@ -98,12 +106,14 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
   if (input.immediate) {
     const started = await admin.rpc('start_personal_wa_batch_now', { _owner: input.workspace, _instance: connection.instance, _batch: input.batch });
     if (started.error) console.error('[personal-wa-campaign] send_now_failed', started.error.message);
-    else { try { await dispatchPersonalCampaigns(admin); } catch (error) { console.error('[personal-wa-campaign] send_now_dispatch_failed', error instanceof Error ? error.message : 'unknown'); } }
+    else { try { await dispatchPersonalCampaigns(admin, connection.instance); } catch (error) { console.error('[personal-wa-campaign] send_now_dispatch_failed', error instanceof Error ? error.message : 'unknown'); } }
   }
   return data;
 }
-export async function dispatchPersonalCampaigns(admin: Client) {
-  const { data: due, error } = await admin.from('campaign_activity_queue').select('wa_instance_id').not('wa_instance_id', 'is', null).in('status', ['pending', 'processing']).lte('scheduled_for', new Date().toISOString()).order('scheduled_for').limit(100);
+export async function dispatchPersonalCampaigns(admin: Client, onlyInstance?: string) {
+  let dueQuery = admin.from('campaign_activity_queue').select('wa_instance_id').not('wa_instance_id', 'is', null).in('status', ['pending', 'processing']).lte('scheduled_for', new Date().toISOString());
+  if (onlyInstance) dueQuery = dueQuery.eq('wa_instance_id', onlyInstance);
+  const { data: due, error } = await dueQuery.order('scheduled_for').limit(100);
   if (error) throw new Error('Queue unavailable');
   const instances = [...new Set((due ?? []).map(job => job.wa_instance_id).filter((id): id is string => Boolean(id)))].slice(0, 5);
   let processed = 0;

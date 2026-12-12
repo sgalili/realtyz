@@ -3221,6 +3221,20 @@
       "when": 1797036700899,
       "tag": "0459_personal_wa_status_audiences",
       "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1797039504729,
+      "tag": "0460_personal_wa_bounded_rate_limit_cooldown",
+      "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1797039854548,
+      "tag": "0461_personal_wa_private_connection_read_cache",
+      "breakpoints": true
     }
   ]
 }

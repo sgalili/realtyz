@@ -9985,6 +9985,28 @@ export type Database = {
           },
         ]
       }
+      personal_wa_connection_read_cache: {
+        Row: {
+          expires_at: string
+          instance_id: string
+          method: string
+          response: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          instance_id: string
+          method: string
+          response: NonNullable<Json>
+        }
+        Update: {
+          expires_at?: string
+          instance_id?: string
+          method?: string
+          response?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       personal_wa_link_progress: {
         Row: {
           code_issued_at: string | null

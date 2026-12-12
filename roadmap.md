@@ -1,3 +1,13 @@
+## Personal WhatsApp sending, cooldown and final outcome December 12
+- [x] Diagnose exact failed group job, provider throttling and paused queue.
+- [x] Recover explicit rejected requests with bounded cooldown while preserving uncertain-send and connection safeguards.
+- [x] Keep stage four on a persisted result with content, targets, actual state and expected or accepted times.
+- [x] Update confirmation heading and opposite-side send action.
+- [x] Run focused tests and signed-in UI checks; live test approved: exactly one message שלום לכולם to the exact group שי גלילי, then verify its persisted outcome.
+
+- Verified the approved single message through the campaign UI and existing dispatcher: job 7909b908-fbcc-4168-bed0-62711fd0da06 completed at 01:46:17 UTC; stored sent callback confirmed it. Mobile/desktop reloads retained its true result.
+- Code changes still require publishing for the production scheduler to execute the repaired handler.
+
 ## Property promotion, slide layout and live WhatsApp sync December 12
 - [x] Add inventory dropdown and existing new-property intake with return to the campaign.
 - [x] Center content titles and bound slide scrolling below the pinned circles and above the dock.

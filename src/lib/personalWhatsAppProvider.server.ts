@@ -3,7 +3,7 @@ export function personalGreenLinkedPhone(settings: Record<string, unknown>): str
 }
 export type PersonalGreenConnection = { instance: string; token: string; phone: string };
 export class PersonalGreenError extends Error {
-  constructor(public readonly reason: string) { super(PERSONAL_GREEN_REASONS[reason] ?? (reason === 'provider_permission_or_restriction' ? 'הספק סירב לפעולה (403). ייתכן שנדרשת הרשאת סטורי או שיש הגבלה בחיבור; התור נעצר לבדיקה.' : reason === 'provider_rate_limit' ? 'הספק ביקש להאט (429). התור נעצר להגנה על המספר האישי.' : reason === 'provider_backlog_stop' ? 'יש שליחות ממתינות אצל הספק. התור נעצר כדי למנוע שליחה מרוכזת.' : 'לא ניתן לשלוח בבטחה מהחיבור האישי. בדקו את החיבור והאזהרות בטלפון; אין ניסיון חוזר אוטומטי.')); }
+  constructor(public readonly reason: string) { super(PERSONAL_GREEN_REASONS[reason] ?? (reason === 'provider_permission_or_restriction' ? 'הפעולה נדחתה בשל הרשאה או הגבלה בחיבור. נדרשת בדיקה לפני חידוש.' : reason === 'provider_rate_limit' ? 'וואטסאפ ביקש להאט. ההודעה ממתינה בתור לניסיון מבוקר נוסף.' : reason === 'provider_backlog_stop' ? 'יש הודעות ממתינות בוואטסאפ. התור נעצר כדי למנוע כפילות.' : 'לא התקבל אישור שליחה. נדרשת בדיקה לפני ניסיון נוסף.')); }
 }
 const PERSONAL_GREEN_REASONS: Record<string, string> = {
   uncertain_delivery_review: 'וואטסאפ לא החזיר אישור שליחה וההודעה גם לא נמצאה בהודעות היוצאות לאחר שלוש בדיקות. ייתכן שלא נשלחה. היא סומנה לבדיקה ולא תישלח שוב אוטומטית כדי למנוע כפילות.',
@@ -15,6 +15,14 @@ const PERSONAL_GREEN_REASONS: Record<string, string> = {
 };
 export async function personalGreenRequest(connection: PersonalGreenConnection, method: string, body?: Record<string, unknown>, request: typeof fetch = fetch, timeoutMs = 15000): Promise<unknown> {
   if (!/^\d+$/.test(connection.instance) || !connection.token) throw new PersonalGreenError('connection_unavailable');
+  // Only private, short-lived connection reads are reused; sends and unknown outcomes are never cached.
+  const cacheable = request === fetch && !body && (method === 'getWaSettings' || method === 'getStateInstance');
+  const cache = cacheable ? (await import('@/integrations/supabase/client.server')).supabaseAdmin : null;
+  if (cache) {
+    const { data, error } = await cache.from('personal_wa_connection_read_cache').select('response').eq('instance_id', connection.instance).eq('method', method).gt('expires_at', new Date().toISOString()).maybeSingle();
+    if (error) throw new PersonalGreenError('connection_unavailable');
+    if (data) return data.response;
+  }
   try {
     const response = await request(`https://${connection.instance.slice(0, 4)}.api.greenapi.com/waInstance${connection.instance}/${method}/${encodeURIComponent(connection.token)}`, {
       method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' },
@@ -26,6 +34,10 @@ export async function personalGreenRequest(connection: PersonalGreenConnection, 
     if (!response.ok || code >= 400) {
       console.warn('[personal-wa-read] provider failure', { method, status: response.status, code, message: String(provider['message'] ?? provider['description'] ?? '').slice(0, 200) });
       throw new PersonalGreenError(code === 429 ? 'provider_rate_limit' : code === 403 ? 'provider_permission_or_restriction' : `provider_http_${code}`);
+    }
+    if (cache && data && typeof data === 'object' && !Array.isArray(data)) {
+      const { error } = await cache.from('personal_wa_connection_read_cache').upsert({ instance_id: connection.instance, method, response: data as NonNullable<import('@/integrations/supabase/types').Json>, expires_at: new Date(Date.now() + (method === 'getWaSettings' ? 65000 : 2000)).toISOString() });
+      if (error) throw new PersonalGreenError('connection_unavailable');
     }
     return data;
   } catch (error) {
@@ -70,7 +82,7 @@ export async function personalGreenGroupDetails(connection: PersonalGreenConnect
     const url = record(avatar)['urlAvatar'];
     out.push({ id, photo: typeof url === 'string' && /^https:\/\//.test(url) ? url : null, members: Array.isArray(participants) ? participants.length : null });
   } };
-  await Promise.all(Array.from({ length: 3 }, worker));
+  await worker();
   return out;
 }
 export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
@@ -97,7 +109,7 @@ export async function personalGreenContactDetails(connection: PersonalGreenConne
     const candidate = String(image['urlAvatar'] || info['avatar'] || info['urlAvatar'] || '').trim();
     out.push({ id, name: name || null, photo: /^https:\/\//i.test(candidate) ? candidate : null });
   } };
-  await Promise.all(Array.from({ length: 3 }, worker));
+  await worker();
   return out;
 }
 /** Read the provider's available direct-chat journal. History depth is limited by what the personal connection retained. */
@@ -128,7 +140,7 @@ export async function findRecentPersonalOutgoing(connection: PersonalGreenConnec
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0 && delayMs > 0) await new Promise(resolve => setTimeout(resolve, delayMs));
     try {
-      const response = await request(`https://api.green-api.com/waInstance${connection.instance}/lastOutgoingMessages/${encodeURIComponent(connection.token)}?minutes=10`, { signal: AbortSignal.timeout(10000) });
+      const response = await request(`https://${connection.instance.slice(0, 4)}.api.greenapi.com/waInstance${connection.instance}/lastOutgoingMessages/${encodeURIComponent(connection.token)}?minutes=10`, { signal: AbortSignal.timeout(10000) });
       if (!response.ok) continue;
       const rows: unknown = await response.json();
       if (!Array.isArray(rows)) continue;

@@ -52,6 +52,18 @@ describe('personal Green API campaign dispatch', () => {
     await expect(sendPersonalGreenCampaign(connection, 'status', 'status', 'תוכן', request)).rejects.toThrow();
     expect(request.mock.calls.filter(([url]) => String(url).includes('/sendTextStatus/'))).toHaveLength(1);
   }, 15000);
+  it('does not issue a send when the live connection probe is explicitly rate limited', async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json({ code: 429 }, { status: 429 }));
+    await expect(sendPersonalGreenCampaign(connection, 'group', '120001@g.us', 'שלום לכולם', request)).rejects.toMatchObject({ reason: 'provider_rate_limit' });
+    expect(request.mock.calls).toHaveLength(1);
+    expect(request.mock.calls.some(([url]) => String(url).includes('/sendMessage/'))).toBe(false);
+  });
+  it('returns explicit send throttling without retrying inside the same dispatch', async () => {
+    const normal = provider();
+    const request = vi.fn<typeof fetch>(async (url, init) => String(url).includes('/sendMessage/') ? Response.json({ code: 429 }, { status: 429 }) : normal(url, init));
+    await expect(sendPersonalGreenCampaign(connection, 'group', '120001@g.us', 'שלום לכולם', request)).rejects.toMatchObject({ reason: 'provider_rate_limit' });
+    expect(request.mock.calls.filter(([url]) => String(url).includes('/sendMessage/'))).toHaveLength(1);
+  });
 });
 describe('personal contact presentation', () => {
   it('loads contact choices from the actual address book on the instance host', async () => {
