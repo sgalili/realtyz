@@ -13,7 +13,7 @@ export function WhatsAppAccountIdentity({ workspace, phone, official = false, hi
   const officialAvatar = useQuery({ queryKey: ['official-wa-campaign-avatar'], enabled: official, staleTime: 300000, retry: false, queryFn: () => readOfficialAvatar() });
   const normalized = normalizePhoneForStorage(phone);
   const local = /^9725\d{8}$/.test(normalized) ? `0${normalized.slice(3)}` : undefined;
-  const profile = useQuery({ queryKey: ['personal-wa-identity', workspace, user?.id, local ?? 'pending-phone'], enabled: !official && !!user && user.id === workspace, staleTime: 300000, retry: false, queryFn: () => read({ data: { workspace, ...(local ? { phone: local } : {}) } }) });
+  const profile = useQuery({ queryKey: ['personal-wa-identity', workspace, user?.id, local ?? 'pending-phone'], enabled: !official && !!user && user.id === workspace, staleTime: 300000, retry: false, refetchInterval: query => query.state.data?.avatarUrl ? false : 20000, queryFn: () => read({ data: { workspace, ...(local ? { phone: local } : {}) } }) });
   const number = useQuery({ queryKey: ['official-wa-number'], enabled: official, staleTime: 300000, queryFn: getOfficialWaNumber });
   const name = official ? 'ריטה' : profile.data?.fullName || 'הפרופיל שלי';
   const image = official ? officialAvatar.data?.avatarUrl || ritaAvatar : profile.data?.avatarUrl;

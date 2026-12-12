@@ -30,6 +30,7 @@ function PermissionsForm({ workspace, instance, onClose, deliverySettings }: { w
 
 function PermissionsEditor({ workspace, instance, initial, onClose, deliverySettings }: { workspace: string; instance: string; initial: PersonalWaReplySettings; onClose: () => void; deliverySettings?: ReactNode }) {
   const [hoursExpanded, setHoursExpanded] = useState(false);
+  const [uniform, setUniform] = useState(() => (initial.dailyHours ?? []).every(row => row.start === initial.start && row.end === initial.end));
   const [identityChosen, setIdentityChosen] = useState(false);
   const [modeChosen, setModeChosen] = useState(false);
   const [settings, setSettings] = useState(initial);
@@ -48,10 +49,20 @@ function PermissionsEditor({ workspace, instance, initial, onClose, deliverySett
     finally { setBusy(false); }
   }
   return <div className="space-y-5 text-base" dir="rtl">
-    <section className="space-y-2" aria-label="ימים ושעות פעילות">
-      <Button type="button" variant="ghost" className="w-full justify-between !bg-transparent !bg-none !border-0 !shadow-none px-0 font-semibold" aria-expanded={hoursExpanded} onClick={() => setHoursExpanded(value => !value)}>ימים ושעות פעילות<ChevronDown className={`h-5 w-5 transition-transform ${hoursExpanded ? 'rotate-180' : ''}`} /></Button>
+    <section className="space-y-2" aria-label="זמינות לפי ימים ושעות">
+      <Button type="button" variant="ghost" className="w-full justify-between !bg-transparent !bg-none !border-0 !shadow-none px-0 font-semibold" aria-expanded={hoursExpanded} onClick={() => setHoursExpanded(value => !value)}>זמינות לפי ימים ושעות<ChevronDown className={`h-5 w-5 transition-transform ${hoursExpanded ? 'rotate-180' : ''}`} /></Button>
     {hoursExpanded && <fieldset disabled={busy} className="space-y-3">
-      {['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'].map((day, index) => {
+      <div role="radiogroup" aria-label="אופן הגדרת השעות" className="grid grid-cols-2 gap-2">
+        {([[true, 'שעות כלליות לכל השבוע'], [false, 'שעות לכל יום בנפרד']] as const).map(([value, label]) => <Button key={label} type="button" role="radio" aria-checked={uniform === value} variant={uniform === value ? 'success' : 'outline'} className="min-h-10 text-sm" onClick={() => { setUniform(value); if (value) update({ dailyHours: settings.days.map(day => ({ day, start: settings.start, end: settings.end })) }); }}>{label}</Button>)}
+      </div>
+      {uniform && <>
+        <div className="flex flex-wrap gap-3">{['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'].map((day, index) => <label key={day} className="flex items-center gap-1.5"><Checkbox checked={settings.days.includes(index)} onCheckedChange={checked => { const days = checked === true ? [...new Set([...settings.days, index])].sort() : settings.days.filter(value => value !== index); update({ days, dailyHours: days.map(d => ({ day: d, start: settings.start, end: settings.end })) }); }} />{day}</label>)}</div>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="min-w-0 space-y-1"><span className="text-sm">משעה</span><Input className="min-w-0 px-1" type="time" aria-label="כל השבוע משעה" dir="ltr" value={settings.start} onChange={event => update({ start: event.target.value, dailyHours: settings.days.map(day => ({ day, start: event.target.value, end: settings.end })) })} /></label>
+          <label className="min-w-0 space-y-1"><span className="text-sm">עד שעה</span><Input className="min-w-0 px-1" type="time" aria-label="כל השבוע עד שעה" dir="ltr" value={settings.end} onChange={event => update({ end: event.target.value, dailyHours: settings.days.map(day => ({ day, start: settings.start, end: event.target.value })) })} /></label>
+        </div>
+      </>}
+      {!uniform && ['יום ראשון', 'יום שני', 'יום שלישי', 'יום רביעי', 'יום חמישי', 'יום שישי', 'שבת'].map((day, index) => {
         const enabled = settings.days.includes(index);
         const hours = settings.dailyHours?.find(row => row.day === index) ?? { day: index, start: settings.start, end: settings.end };
         const changeDay = (checked: boolean, patch: Partial<typeof hours> = {}) => {
