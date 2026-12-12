@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -29,10 +29,13 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
   const [failed, setFailed] = useState(false);
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   useEffect(() => {
-    setOpen(false); setQuery(''); setProperties([]); onChange(null);
-  }, [workspaceId, isPartnerMode, level4Unlocked, onChange]);
+    // Reset only on an access-scope change, never on a parent callback refresh.
+    setOpen(false); setQuery(''); setProperties([]); onChangeRef.current(null);
+  }, [workspaceId, isPartnerMode, level4Unlocked]);
 
   useEffect(() => {
     if ((!open && !inline) || !workspaceId) return;
