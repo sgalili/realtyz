@@ -1,3 +1,4 @@
+import { PersonalWhatsAppInbox } from '@/components/inbox/PersonalWhatsAppInbox';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { createPortal } from 'react-dom';
 import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
@@ -177,9 +178,9 @@ const OmnichannelInbox = () => {
   const [clientHeroActionsTarget, setClientHeroActionsTarget] = useState<HTMLElement | null>(null);
   const [expandedFailureId, setExpandedFailureId] = useState<string | null>(null);
   const brokersOnly = useBrokersOnly();
-  const [rawInboxSection, setInboxSection] = useState(searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
+  const [rawInboxSection, setInboxSection] = useState(searchParams.get('section') === 'personal' ? 'personal' : searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
   // Brokers-only mode hides the community section; chats always stay available.
-  const inboxSection = brokersOnly ? 'leads' : rawInboxSection;
+  const inboxSection = brokersOnly && rawInboxSection === 'community' ? 'leads' : rawInboxSection;
   // `chat` is the deep-link parameter used by the notification center; `lead`
   // stays supported for existing links.
   const [selectedVoterId, setSelectedVoterId] = useState<string | null>(
@@ -190,7 +191,7 @@ const OmnichannelInbox = () => {
   useEffect(() => {
     const v = searchParams.get('chat') || searchParams.get('lead');
     if (v) { setSelectedVoterId(v); setInboxSection('leads'); }
-    setInboxSection(searchParams.get('community') || searchParams.get('section') === 'community' ? 'community' : 'leads');
+    setInboxSection(searchParams.get('section') === 'personal' ? 'personal' : searchParams.get('community') || searchParams.get('section') === 'community' ? 'community' : 'leads');
     setHighlightMessageId(searchParams.get('message'));
     const requestedChannel = searchParams.get('channel');
     if (requestedChannel && channelConfig[requestedChannel]) setSendChannel(requestedChannel);
@@ -1235,6 +1236,8 @@ const OmnichannelInbox = () => {
   return (
     <>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
     <ChatTypography><Tabs dir="rtl" value={inboxSection} onValueChange={value => { setInboxSection(value); setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); return next; }, { replace: true }); }} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
+      {!clientChat && <div role="tablist" aria-label="סוג שיחות" className="flex shrink-0 justify-center gap-3">{(['leads','personal'] as const).map(value=><Button key={value} role="tab" aria-selected={inboxSection===value} variant="ghost" className={inboxSection===value?'font-bold text-primary':'text-muted-foreground'} onClick={()=>{setInboxSection(value);setSearchParams(current=>{const next=new URLSearchParams(current);next.set('section',value);next.delete('community');return next;},{replace:true});}}>{value==='personal'?'וואטסאפ אישי':'לקוחות'}</Button>)}</div>}
+      <TabsContent value="personal" forceMount className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"><PersonalWhatsAppInbox key={user?.id} active={inboxSection==='personal'}/></TabsContent>
       <NewLeadDialog open={addClientOpen} onOpenChange={setAddClientOpen} onCreated={lead => {
         setSelectedVoterId(lead.id);
         setSendChannel('whatsapp');

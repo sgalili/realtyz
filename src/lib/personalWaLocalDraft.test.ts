@@ -37,3 +37,11 @@ describe('personal campaign draft lifetime', () => {
     expect(restored?.session).toEqual(session); expect(restored?.message).toBe('התוכן האחרון שהוקלד'); expect(restored?.selected).toEqual(['123@g.us']); expect(restored?.source).toBe('group');
   });
 });
+it('a new channel entry resets a submitted campaign but preserves an unfinished draft and report reload', async()=>{
+  const {personalWaDraftForEntry}=await import('./personalWaLocalDraft');
+  const draft=readPersonalWaLocalDraft({getItem:()=>JSON.stringify({source:'group',kind:'group',message:'שלום לכולם',selected:['120001@g.us'],contactSource:'whatsapp',excelContacts:[],systemContacts:[],filter:'',paste:'',repeatOn:false,repeatEvery:1,repeatUnit:'days',repeatTimes:2,template:null,property:null,actions:{call:false,chat:false,ivr:false,topic:''},activeConversation:false,batch:'first',submitted:{batches:['first'],expected:1,fingerprint:'draft'}})},'draft');
+  if(!draft)throw new Error('expected valid draft');
+  expect(personalWaDraftForEntry(draft,true)).toBeNull();
+  expect(personalWaDraftForEntry(draft,false)?.submitted?.batches).toEqual(['first']);
+  expect(personalWaDraftForEntry({...draft,submitted:null},true)?.message).toBe('שלום לכולם');
+});

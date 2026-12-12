@@ -1,0 +1,30 @@
+import { createServerFn } from '@tanstack/react-start';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { z } from 'zod';
+import { mergePersonalWaChatMessages, personalWaChatTarget, personalWaChatThreads, personalWaHistoryMedia, type PersonalWaChatMessage } from './personalWaChats';
+
+const input = z.object({ page:z.number().int().min(0).max(20).default(0), instance:z.string().regex(/^\d+$/).optional(), chat:z.string().refine(personalWaChatTarget).optional(), accountId:z.string().uuid().optional(), count:z.number().int().min(100).max(1000).default(100) });
+export const getPersonalWaChats = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((value:unknown)=>input.parse(value)).handler(async({data,context})=>{
+  let logsQuery=context.supabase.from('personal_whatsapp_message_log').select('external_id,instance_id,chat_id,body,direction,provider_timestamp,created_at,payload,delivery_status').eq('workspace_owner_id',context.userId).in('direction',['in','out']);
+  let jobsQuery=context.supabase.from('campaign_activity_queue').select('wa_instance_id,target_ref,target_label,payload,completed_at,created_at').eq('workspace_owner_id',context.userId).eq('status','completed').not('wa_instance_id','is',null);
+  if(data.instance&&data.chat){logsQuery=logsQuery.eq('instance_id',data.instance).eq('chat_id',data.chat);jobsQuery=jobsQuery.eq('wa_instance_id',data.instance).eq('target_ref',data.chat);}
+  const [logs,jobs]=await Promise.all([logsQuery.order('created_at',{ascending:false}).range(data.page*500,data.page*500+499),jobsQuery.order('created_at',{ascending:false}).range(data.page*500,data.page*500+499)]);
+  if(logs.error||jobs.error)throw new Error('לא ניתן לטעון את השיחות כרגע');
+  const rows:PersonalWaChatMessage[]=[];
+  for(const job of jobs.data??[]){const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload:{};const id=payload['provider_message_id'];if(typeof id!=='string'||!id||!job.wa_instance_id||!job.target_ref||!personalWaChatTarget(job.target_ref))continue;rows.push({id,instance:job.wa_instance_id,chat:job.target_ref,name:job.target_label??job.target_ref,body:typeof payload['body']==='string'?payload['body']:'',time:job.completed_at??job.created_at,outgoing:true,initiated:true,status:'accepted'});}
+  for(const log of logs.data??[]){if(!log.chat_id||!personalWaChatTarget(log.chat_id))continue;const payload=log.payload&&typeof log.payload==='object'&&!Array.isArray(log.payload)?log.payload:{};rows.push({id:log.external_id,instance:log.instance_id,chat:log.chat_id,name:typeof payload['chatName']==='string'?payload['chatName']:log.chat_id,body:log.body??'',time:log.provider_timestamp??log.created_at,outgoing:log.direction==='out',initiated:false,status:log.delivery_status});}
+  let liveError:string|null=null;
+  if(data.instance&&data.chat&&data.accountId){
+    try{
+      const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+      const {loadPersonalConnection}=await import('./personalWhatsAppCampaign.server');
+      const connection=await loadPersonalConnection(supabaseAdmin,context.userId,data.accountId);
+      if(connection.instance!==data.instance)throw new Error('account changed');
+      const {personalGreenChatHistory}=await import('./personalWhatsAppProvider.server');
+      const history=await personalGreenChatHistory(connection,data.chat,data.count);
+      if(Array.isArray(history))for(const item of history){if(!item||typeof item!=='object'||Array.isArray(item))continue;const row=item as Record<string,unknown>;if(typeof row['idMessage']!=='string'||!row['idMessage'])continue;const time=Number(row['timestamp']);if(!Number.isFinite(time)||time<=0)continue;const text=row['textMessage']??row['caption'];const media=personalWaHistoryMedia(row);rows.push({id:row['idMessage'],instance:data.instance,chat:data.chat,name:data.chat,body:typeof text==='string'?text:media?'':'הודעת מדיה',time:new Date(time*1000).toISOString(),outgoing:row['type']==='outgoing',initiated:false,status:typeof row['statusMessage']==='string'?row['statusMessage']:'',...(media?{media}:{})});}
+    }catch{liveError='ההיסטוריה השמורה מוצגת. ההיסטוריה מוואטסאפ אינה זמינה כרגע.';}
+  }
+  const messages=mergePersonalWaChatMessages(rows);
+  return {messages,threads:personalWaChatThreads(messages),hasMore:logs.data?.length===500||jobs.data?.length===500,liveError};
+});

@@ -1,3 +1,11 @@
+## Campaign reentry and personal chats December 12
+- [x] Hero always returns to channel picker; submitted reentry starts a new draft, unfinished drafts remain.
+- [x] Automatic destination choice and remove start button and historical failure toasts; live safety checks remain at send time.
+- [x] Personal chats show confirmed campaign messages and paginated saved plus provider-available exact-account history with consent-gated intervention and origin indicator.
+- [x] Result links to personal chats; retain clean report and recipient images. Its only button is the chats link.
+- [x] Fifty focused tests passed. Signed-in mobile and desktop checks confirmed a new first slide, immediate group selection, unfinished session return, no historical failure popup, real accepted group message and live full history, origin explanation and visible composer. No new messages were sent.
+- [ ] Verify intervention delivery after publication: requires an explicitly approved recipient and message; no unsolicited test send was performed.
+
 ## Send result photos and uncertain response December 12
 - [x] Remove all refresh and return controls from the result.
 - [x] Load exact-account recipient photos with clean fallbacks; missing/private photos do not block the report.

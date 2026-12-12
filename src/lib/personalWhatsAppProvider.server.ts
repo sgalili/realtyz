@@ -117,7 +117,7 @@ export async function personalGreenContactDetails(connection: PersonalGreenConne
 }
 /** Read the provider's available direct-chat journal. History depth is limited by what the personal connection retained. */
 export async function personalGreenChatHistory(connection: PersonalGreenConnection, chatId: string, count = 1000, request: typeof fetch = fetch) {
-  if (!/^972\d{8,9}@c\.us$/.test(chatId)) throw new PersonalGreenError('invalid_direct_chat');
+  if (!/^(?:972\d{8,9}@c\.us|[\d-]+@g\.us)$/.test(chatId)) throw new PersonalGreenError('invalid_chat');
   const boundedCount = Math.max(1, Math.min(1000, Math.trunc(count)));
   return personalGreenRequest(connection, 'getChatHistory', { chatId, count: boundedCount }, request);
 }

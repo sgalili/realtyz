@@ -14,6 +14,9 @@ export const personalWaLocalDraftSchema = z.object({
   session: z.object({ step: z.number().int().min(0).max(3), reachedStep: z.number().int().min(0).max(3), contentChoice: z.string(), contentValidationAttempted: z.boolean(), storyAll: z.boolean(), storyPicked: z.array(z.string()), storySearch: z.string(), sendNow: z.boolean(), recipientsOpen: z.boolean(), selectedByAccount: z.record(z.string(), z.array(z.string())).optional(), selectedAccountIds: z.array(z.string()).optional() }).optional(),
 });
 export type PersonalWaLocalDraft = z.infer<typeof personalWaLocalDraftSchema>;
+export function personalWaDraftForEntry(saved: PersonalWaLocalDraft | null, newEntry: boolean) {
+  return newEntry && saved?.submitted ? null : saved;
+}
 export function personalWaDraftKey(user: string, workspace: string, instance: string) {
   return `toraff:personal-wa-draft:${user}:${workspace}:${instance}`;
 }

@@ -36,7 +36,7 @@ import { WaTemplatePicker, type WaTemplateSelection } from '@/components/whatsap
 import { campaignNameFromContent } from '@/lib/whatsappCampaignOptions';
 import { useUserRole } from '@/hooks/useUserRole';
 import { personalWaOutcomes } from '@/lib/personalWaOutcome';
-import { personalWaDraftKey, readPersonalWaLocalDraft, type PersonalWaLocalDraft } from '@/lib/personalWaLocalDraft';
+import { personalWaDraftKey, personalWaDraftForEntry, readPersonalWaLocalDraft, type PersonalWaLocalDraft } from '@/lib/personalWaLocalDraft';
 import { PersonalWaSendResult } from './PersonalWaSendResult';
 import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
@@ -49,7 +49,7 @@ import { getPersonalWaAccounts, preparePersonalWaAdditionalAccount } from '@/lib
 import { PersonalWaAccountSelector } from './PersonalWaAccountSelector';
 import { isPersonalWaAccountUsable, planPersonalWaAccountTargets } from '@/lib/personalWhatsAppAccounts';
 
-export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct, onSourceChange, backRequest = 0, onStepChange }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void; backRequest?: number; onStepChange?: (step: number) => void }) {
+export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct, onSourceChange, backRequest = 0, onStepChange, newCampaignEntry = false }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void; backRequest?: number; onStepChange?: (step: number) => void; newCampaignEntry?: boolean }) {
   const { user } = useAuth();
   // A personal connection belongs to this account, not an unrelated active office.
   const workspace = user?.id ?? selectedWorkspace;
@@ -252,7 +252,9 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   useEffect(() => {
     setDraftReady(null);
     if (!draftKey) return;
-    const saved = readPersonalWaLocalDraft(window.localStorage, draftKey);
+    const stored = readPersonalWaLocalDraft(window.localStorage, draftKey);
+    const saved = personalWaDraftForEntry(stored, newCampaignEntry);
+    if (!saved && stored?.submitted) { window.localStorage.removeItem(`${draftKey}:composer`); leftFirstStep.current = false; }
     setSource(saved?.source ?? ''); setStep(saved?.submitted ? 3 : saved?.session?.step ?? (saved?.source ? (saved.kind === 'status' || saved.selected.length ? 2 : 1) : 0)); setShowResult(!!saved?.submitted); setResultError(null); setKind(saved?.kind ?? 'contact'); setMessage(saved?.message ?? ''); setSelected(saved?.selected ?? []);
     setContactSource(saved?.contactSource ?? 'whatsapp'); setExcelContacts(saved?.excelContacts ?? []); setSystemContacts(saved?.systemContacts ?? []);
     setFilter(saved?.filter ?? ''); setPaste(saved?.paste ?? ''); setRepeatEngines(saved?.repeatEngines ?? { ...defaultPersonalWaRepeatEngines(), ...(saved && (saved.kind === 'group' || saved.kind === 'status') ? { [saved.kind]: { enabled: saved.repeatOn, every: saved.repeatEvery, unit: saved.repeatUnit, times: saved.repeatTimes } } : {}) });
@@ -333,7 +335,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const multiLaunchRef = useRef<{ fingerprint: string; batches: Record<string, { launch: string; repeat: string[] }> }>({ fingerprint: '', batches: {} });
   const notifiedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    const batches = [...launchedRef.current, ...(submitted?.batches ?? [])];
+    const batches = launchedRef.current;
     if (!batches.length) return;
     for (const row of personalWaOutcomes(completionJobs, batches, notifiedRef.current)) {
       notifiedRef.current.add(row.id);
@@ -505,9 +507,9 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const finalAction = !showResult && step >= 2 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-12 gap-2 px-4 text-base font-bold" onClick={() => openConfirmation('launch')}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
   const showMissing = missing?.text !== 'יש להשלים את תוכן ההודעה' || personalWaContentWarningVisible(contentValidationAttempted, !!(message.trim() || media));
   const missingNote = showMissing && connected && !continueButton && !finalAction && missing && source ? <button type="button" className="flex max-w-[15rem] items-center gap-1 !border-0 !bg-transparent !bg-none p-0 text-right text-sm font-semibold !text-destructive !shadow-none" onClick={() => { if (paused) { openConfirmation('resume'); return; } setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></button> : null;
-  const startButton = connected && !continueButton && !finalAction && !!missing && !source ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={() => { setRecipientsOpen(true); leftFirstStep.current = true; setStep(0); const el = stepperRef.current; const main = el?.closest('main'); if (el && main) main.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop), behavior: 'smooth' }); }}>{genderText({ male: 'בוא נתחיל', female: 'בואי נתחיל', neutral: 'בואו נתחיל' })}</Button> : null;
+
   void backButton;
-  const slideAction = showResult ? null : <div className="flex items-center gap-2">{continueButton ?? finalAction ?? missingNote ?? startButton}</div>;
+  const slideAction = showResult ? null : <div className="flex items-center gap-2">{continueButton ?? finalAction ?? missingNote}</div>;
   const missingHint = undefined;
 
   return <section dir="rtl" className="whatsapp-campaign-glass wa-campaign-controls mx-auto w-full max-w-3xl space-y-5">

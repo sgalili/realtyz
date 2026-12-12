@@ -1,0 +1,15 @@
+import { describe,it,expect } from 'vitest';
+import { mergePersonalWaChatMessages,personalWaChatThreads,personalWaChatTarget,type PersonalWaChatMessage } from './personalWaChats';
+const first:PersonalWaChatMessage={id:'accepted',instance:'1',chat:'120001@g.us',name:'קבוצה',body:'שלום לכולם',time:'2026-12-12T01:46:16Z',outgoing:true,initiated:true,status:'accepted'};
+describe('personal campaign chat evidence',()=>{
+ it('shows an accepted campaign and its matching webhook only once',()=>{const result=mergePersonalWaChatMessages([first,{...first,name:first.chat,initiated:false,status:'sent'}]);expect(result).toHaveLength(1);expect(result[0]?.initiated).toBe(true);expect(result[0]?.name).toBe('קבוצה');expect(result[0]?.status).toBe('sent');});
+ it('keeps the same target separate for two personal accounts',()=>{expect(personalWaChatThreads([first,{...first,instance:'2'}])).toHaveLength(2);});
+ it('retains initiation evidence when a recipient replies',()=>{const result=personalWaChatThreads([first,{...first,id:'reply',body:'תודה',time:'2026-12-12T02:00:00Z',outgoing:false,initiated:false}]);expect(result[0]?.body).toBe('תודה');expect(result[0]?.initiated).toBe(true);});
+ it('allows full direct and group history but rejects story and arbitrary targets',()=>{expect(personalWaChatTarget('120001@g.us')).toBe(true);expect(personalWaChatTarget('972501111111@c.us')).toBe(true);expect(personalWaChatTarget('status@broadcast')).toBe(false);expect(personalWaChatTarget('https://example.com')).toBe(false);});
+});
+
+it('shows only secure provider-owned media links and rejects active content URLs', async()=>{
+  const {personalWaHistoryMedia}=await import('./personalWaChats');
+  expect(personalWaHistoryMedia({typeMessage:'imageMessage',downloadUrlFile:'https://media.example/own-image.jpg'})?.kind).toBe('image');
+  expect(personalWaHistoryMedia({typeMessage:'imageMessage',downloadUrlFile:'javascript:alert(1)'})).toBeNull();
+});

@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button';
+import { useNavigate } from '@/lib/router-compat';
+import { MessageCircle } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Check, Clock, Loader2 } from 'lucide-react';
 import { personalWaResultState, personalWaResultTime, personalWaResultError, type PersonalWaSendResultJob } from '@/lib/personalWaSendResult';
@@ -5,6 +8,8 @@ import { personalWaResultState, personalWaResultTime, personalWaResultError, typ
 export function PersonalWaSendResult({ jobs, busy, error, fallbackBody }: {
   jobs: PersonalWaSendResultJob[]; busy: boolean; error: string | null; fallbackBody: string;
 }) {
+  const navigate = useNavigate();
+  const accepted = jobs.filter(job => !!job.providerId);
   return <section aria-label="תוצאת השליחה" className="space-y-4">
     <h2 className="text-center text-lg font-bold">תוצאת הפעולה</h2>
     {busy && <p role="status" className="flex items-center justify-center gap-2"><Loader2 className="h-5 w-5 animate-spin" />בודק את תוצאת השליחה</p>}
@@ -16,5 +21,6 @@ export function PersonalWaSendResult({ jobs, busy, error, fallbackBody }: {
       <p className="text-sm text-muted-foreground">{job.providerId ? 'מועד קבלת ההודעה בוואטסאפ' : job.status === 'failed' ? 'מועד הניסיון' : 'מועד שליחה צפוי'}: {new Date(personalWaResultTime(job)).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}</p>
       {job.error && <p className="break-words text-sm text-destructive">{personalWaResultError(job.error)}</p>}
     </article>)}
+    <div className="space-y-2 pt-2">{accepted.length>0&&<p className="text-center text-sm text-muted-foreground">ההודעות שנשלחו נמצאות בחלון הצ׳אטים של הוואטסאפ האישי</p>}<Button variant="ghost" className="w-full gap-2" onClick={()=>navigate('/inbox?section=personal')}><MessageCircle className="h-5 w-5"/>מעבר לצ׳אטים</Button></div>
   </section>;
 }
