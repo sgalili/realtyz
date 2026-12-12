@@ -1402,9 +1402,6 @@ const OmnichannelInbox = () => {
               {/* Chat Header */}
               {(!clientChat || new Set(selectedThread.ids.flatMap(id => [...(leadChannelCounts.get(id)?.keys() ?? [])])).size > 1) && <div data-chat-header className={`${clientChat ? 'min-h-0 py-1' : 'min-h-16 py-2'} border-b border-border bg-card text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 px-3 sm:px-4 shrink-0`}>
                 {!clientChat && <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <Button variant="ghost" size="icon" className="h-9 w-9 lg:hidden" onClick={() => setSelectedVoterId(null)}>
-                    <span className="text-xl leading-none scale-x-[-1]">›</span>
-                  </Button>
                   <button
                     type="button"
                     onClick={() => openLeadCrmPage(selectedVoterId)}

@@ -1,3 +1,9 @@
+## Chat microphone, return navigation and additional WhatsApp checkout December 12
+- [x] External voice recording is a green circle; duplicate conversation-header back arrows removed across personal, CRM and community chats while retaining the blue-hero return.
+- [x] Removed the additional-account card price caption, put 59 ILS monthly on the payment action and added checkout return to the exact account with settings and add-account continuation reopened.
+- [x] Nineteen focused tests passed. Authenticated mobile and desktop verified the green 53px microphone, zero local back buttons, working hero return, reopened settings and removed price caption with no runtime errors. Existing grow-payments receiver deployed; no payment or message submitted. Actual checkout completion remains unverified.
+- [x] Fresh basic security scan found no issues; saved changes are ready for the explicitly requested publication after commit. Deep code analysis was not part of this scan.
+
 ## Bare composer emoji and tag controls December 12
 - [x] Remove emoji/tag fills and framing in normal, hover and open states; shared emoji sits bottom-right and before attachment/tag controls.
 - [x] Reserve bottom writing space and prevent collisions in WhatsApp, SMS and recording editors.

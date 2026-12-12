@@ -5,12 +5,13 @@ import { BottomActionSheet } from '@/components/ui/bottom-action-sheet';
 import { Clock, Settings } from 'lucide-react';
 
 /** Fixed composer footer: optional settings panel, one summary line, then Send opposite the settings gear. */
-export function WhatsAppSendDock({ children, summary, settings, settingsEnabled, beforeSettings, settingsSheet = false, settingsTitle = 'הגדרות שליחה', settingsIcon = 'clock' }: { settingsIcon?: 'clock' | 'gear'; beforeSettings?: ReactNode; children: ReactNode; summary?: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; settingsSheet?: boolean; settingsTitle?: string }) {
+export function WhatsAppSendDock({ children, summary, settings, settingsEnabled, beforeSettings, settingsSheet = false, settingsTitle = 'הגדרות שליחה', settingsIcon = 'clock', settingsOpenRequest = 0 }: { settingsIcon?: 'clock' | 'gear'; beforeSettings?: ReactNode; children: ReactNode; summary?: ReactNode; settings?: ReactNode; settingsEnabled?: boolean; settingsSheet?: boolean; settingsTitle?: string; settingsOpenRequest?: number }) {
   const anchor = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [dockHeight, setDockHeight] = useState(80);
   const [bounds, setBounds] = useState<{ left: number; width: number } | null>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (settingsOpenRequest > 0) setOpen(true); }, [settingsOpenRequest]);
   useEffect(() => {
     const element = anchor.current;
     if (!element) return;

@@ -17,7 +17,7 @@ import { useNavigate, useSearchParams } from '@/lib/router-compat';
 
 type Card = { id: string; full_name: string | null; category: string; office_name: string | null; license_number: string | null; logo_url: string | null };
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Ban, Star, X, SlidersHorizontal, UserPlus, Loader2, MessageCircle, Search, Send, Users } from 'lucide-react';
+import { Ban, Star, X, SlidersHorizontal, UserPlus, Loader2, MessageCircle, Search, Send, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -55,8 +55,7 @@ export function CommunityInbox({ active, paneOnly = false }: { active: boolean; 
   const workspace = useActiveWorkspaceOwnerId();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [params, setParams] = useSearchParams();
-  const closeChat = () => { setPeer(null); setParams(current => { const next = new URLSearchParams(current); next.delete('community'); next.delete('group'); next.set('section','leads'); return next; }, { replace:true }); };
+  const [params] = useSearchParams();
   const [view, setView] = useState(params.has('group') ? 'groups' : 'private');
   useEffect(() => { if (params.has('group')) setView('groups'); }, [params]);
   const [peer, setPeer] = useState<Peer | null>(null);
@@ -251,7 +250,6 @@ export function CommunityInbox({ active, paneOnly = false }: { active: boolean; 
     <section className={`${paneOnly || peer ? 'flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-col`}>
       {!peer ? <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground"><MessageCircle className="h-10 w-10" /><span>מועדון הקהילה</span></div> : <>
         <header data-chat-header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-border px-3">
-          <Button size="icon" variant="ghost" aria-label="חזרה לשיחות הקהילה" className={paneOnly ? '' : 'lg:hidden'} onClick={closeChat}><ArrowRight className="h-5 w-5" /></Button>
           <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full p-0" aria-label="פתיחת פרופיל ציבורי" onClick={() => navigate(`/broker/${peer.id}`, { state: { returnTo: window.location.pathname + window.location.search } })}><Avatar className="h-10 w-10"><AvatarImage src={peer.avatar_url ?? undefined} /><AvatarFallback><Users className="h-5 w-5" /></AvatarFallback></Avatar></Button>
           <div className="min-w-0 flex-1 text-start"><span data-chat-title className="block truncate">{cards.data?.get(peer.id)?.full_name ?? peer.full_name}</span><span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><AgencyIdentity name={cards.data?.get(peer.id)?.office_name} logoUrl={cards.data?.get(peer.id)?.logo_url} className="min-w-0 flex-1" logoClassName="h-6 w-6" />{cards.data?.get(peer.id)?.license_number && <span className="shrink-0">{cards.data.get(peer.id)?.license_number}</span>}</span></div>
           <ChatHeaderActions><CommunityPeerActions id={peer.id} name={cards.data?.get(peer.id)?.full_name ?? peer.full_name} onHide={() => setPeer(null)} /></ChatHeaderActions>

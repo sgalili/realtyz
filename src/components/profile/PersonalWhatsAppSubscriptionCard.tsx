@@ -164,20 +164,20 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh, account
       <p className="text-xs font-medium text-muted-foreground">שלב 1 מתוך 2 · תשלום</p>
       <div className="flex items-baseline justify-between gap-2 rounded-lg border p-3">
         <span className="text-sm">{accountId ? 'חשבון וואטסאפ אישי נוסף ללא תקופת ניסיון' : 'שליחת הודעות מהמספר האישי שלך'}</span>
-        <span className="whitespace-nowrap text-lg font-semibold">59 ₪ לחודש</span>
+        {!accountId && <span className="whitespace-nowrap text-lg font-semibold">59 ₪ לחודש</span>}
       </div>
       {pending ? (
         <div role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
           <p className="flex items-center gap-2"><Hourglass className="h-4 w-4 animate-[pulse_3s_ease-in-out_infinite]" aria-hidden="true" />ממתינים לאישור התשלום. חיבור המספר ייפתח מיד לאחר האישור.</p>
-          {link && <Button asChild variant="outline" className="min-h-11 w-full"><a href={link} target="_blank" rel="noopener"><LockKeyhole className="h-4 w-4" />מעבר לתשלום מאובטח</a></Button>}
+          {link && <Button asChild variant="outline" className="min-h-11 w-full"><a href={link} target="_blank" rel="noopener"><LockKeyhole className="h-4 w-4" />{accountId ? 'לתשלום של 59 ש"ח לחודש' : 'מעבר לתשלום מאובטח'}</a></Button>}
         </div>
       ) : offer.isPending ? <div className="flex justify-center py-2"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div> : !available ? (
         <p className="text-sm text-muted-foreground">התשלום יהיה זמין כאן בקרוב.</p>
       ) : (
         <>
           {fields.map(f => <div key={f} className="space-y-1.5"><Label htmlFor={`pwa-${f}`}>{fieldLabels[f]}</Label><Input id={`pwa-${f}`} dir={f === 'full_name' ? 'rtl' : 'ltr'} type={f === 'email' ? 'email' : 'text'} inputMode={f === 'phone' ? 'tel' : f === 'national_id' ? 'numeric' : undefined} value={values[f]} onChange={e => setValues(v => ({ ...v, [f]: f === 'phone' ? digits(e.target.value) : e.target.value }))} /></div>)}
-          <Label className="flex items-start gap-2 text-sm"><Checkbox checked={consent} onCheckedChange={v => setConsent(v === true)} />אני מאשר/ת חיוב חודשי מתחדש של 59 ₪ בכרטיס האשראי, עד לביטול.</Label>
-          <Button variant="destructive" className="min-h-11 w-full" disabled={busy || !consent || !valid} onClick={pay}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}{accountId ? 'אישור חיוב והוספת חשבון' : 'תשלום מאובטח'}</Button>
+          <Label className="flex items-start gap-2 text-sm"><Checkbox checked={consent} onCheckedChange={v => setConsent(v === true)} />{accountId ? 'אני מאשר חיוב חודשי מתחדש בכרטיס האשראי, עד לביטול.' : 'אני מאשר/ת חיוב חודשי מתחדש של 59 ₪ בכרטיס האשראי, עד לביטול.'}</Label>
+          <Button variant="destructive" className="min-h-11 w-full" disabled={busy || !consent || !valid} onClick={pay}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}{accountId ? 'לתשלום של 59 ש"ח לחודש' : 'תשלום מאובטח'}</Button>
         </>
       )}
     </div>

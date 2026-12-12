@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { ChatComposerForm, ChatComposerField } from '@/components/chat/ChatComposer';
-import { ArrowRight, MessageCircle, Send, Loader2, Search } from 'lucide-react';
+import { MessageCircle, Send, Loader2, Search } from 'lucide-react';
 import { Paperclip } from 'lucide-react';
 import { PersonalWaChatActions } from './PersonalWaChatActions';
 import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
@@ -78,7 +78,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
       </div>
     </div>}
     <div className={`${chat?'flex':'hidden lg:flex'} min-h-0 min-w-0 flex-col overflow-hidden border-s border-border`}>
-      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><Button variant="ghost" size="icon" aria-label="חזרה ללקוחות" onClick={()=>open(null,null)}><ArrowRight className="h-5 w-5"/></Button><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2><ChatHeaderActions><PersonalWaChatActions body={selected?.body ?? ''} onOrigin={() => setOrigin(true)} /></ChatHeaderActions></header>
+      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2><ChatHeaderActions><PersonalWaChatActions body={selected?.body ?? ''} onOrigin={() => setOrigin(true)} /></ChatHeaderActions></header>
         <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
           {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>הודעות קודמות</Button>}

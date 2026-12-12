@@ -54,7 +54,7 @@ export function ChatAudioButton({ hasContent, pending, disabled, onRecorded, onS
   }
   if (hasContent && !recording && !starting) return <ChatSendButton type="button" variant="success" disabled={pending || disabled} pending={pending} onClick={onSend} />;
   const label = recording ? 'סיום הקלטת הודעה קולית' : 'הקלטת הודעה קולית';
-  return <Button type="button" variant={recording ? 'destructive' : 'ghost'} size="icon" className="h-[53px] w-[53px] shrink-0 rounded-full" title={label} aria-label={label} aria-pressed={recording} disabled={starting || pending || disabled} onClick={() => void toggle()}>
+  return <Button type="button" variant={recording ? 'destructive' : 'success'} size="icon" className="h-[53px] w-[53px] shrink-0 rounded-full" title={label} aria-label={label} aria-pressed={recording} disabled={starting || pending || disabled} onClick={() => void toggle()}>
     {starting ? <Loader2 className="h-5 w-5 animate-spin" /> : recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
   </Button>;
 }

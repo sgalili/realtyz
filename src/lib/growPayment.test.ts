@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROW_PAYMENT_METHODS, GROW_SUBSCRIPTION_AMOUNT_ILS, growConfigurationReady, isMakeWebhookUrl, paymentSmsEligible, paymentSmsSummary, validGrowPaymentUrl } from '../../supabase/functions/_shared/growPayment';
+import { GROW_PAYMENT_METHODS, GROW_SUBSCRIPTION_AMOUNT_ILS, growConfigurationReady, isMakeWebhookUrl, paymentSmsEligible, paymentSmsSummary, personalWaPaymentSuccessUrl, validGrowPaymentUrl } from '../../supabase/functions/_shared/growPayment';
 describe('Grow payment safeguards', () => {
   it('supports all five requested methods without accepting arbitrary gateway methods', () => {
     expect([...GROW_PAYMENT_METHODS]).toEqual(['card', 'bit', 'apple_pay', 'google_pay', 'bank_transfer']);
@@ -31,5 +31,18 @@ describe('Grow payment safeguards', () => {
   it('rejects unrelated checkout links', () => {
     expect(validGrowPaymentUrl('https://pay.grow.business/payment')).toBe(true);
     expect(validGrowPaymentUrl('https://grow.business.attacker.test/payment')).toBe(false);
+  });
+  it('returns an additional WhatsApp checkout to its exact campaign account and settings continuation', () => {
+    const account = '12345678-aaaa-bbbb-cccc-123456789012';
+    const returned = new URL(personalWaPaymentSuccessUrl('https://toraff.co.il/', account));
+    expect(returned.pathname).toBe('/campaigns');
+    expect(returned.searchParams.get('tab')).toBe('broadcast');
+    expect(returned.searchParams.get('channel')).toBe('whatsapp');
+    expect(returned.searchParams.get('settings')).toBe('1');
+    expect(returned.searchParams.get('add')).toBe('1');
+    expect(returned.searchParams.get('account')).toBe(account);
+  });
+  it('keeps the primary WhatsApp checkout return unchanged', () => {
+    expect(personalWaPaymentSuccessUrl('https://toraff.co.il')).toBe('https://toraff.co.il/profile?tab=connections&personal_wa=1');
   });
 });

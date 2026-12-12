@@ -2,7 +2,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { adminClient, isSuperAdmin, requireCaller, safeEqual } from '../_shared/authz.ts';
-import { GROW_CUSTOMER_FIELDS, GROW_PAYMENT_METHODS, GROW_SUBSCRIPTION_AMOUNT_ILS, growConfigurationReady, isMakeWebhookUrl, validGrowPaymentUrl, extractGrowPaymentUrl, describeMakeResponse } from '../_shared/growPayment.ts';
+import { GROW_CUSTOMER_FIELDS, GROW_PAYMENT_METHODS, GROW_SUBSCRIPTION_AMOUNT_ILS, growConfigurationReady, isMakeWebhookUrl, validGrowPaymentUrl, extractGrowPaymentUrl, describeMakeResponse, personalWaPaymentSuccessUrl } from '../_shared/growPayment.ts';
 import { deliverPaymentSms } from './paymentSms.ts';
 import { callGrowMake, growMakeReady, growMakeTarget } from '../_shared/growMake.ts';
 import { canSaveGrowCard } from '../_shared/growLeadBilling.ts';
@@ -165,7 +165,7 @@ Deno.serve(async req => {
       if (reqError) return json({ error: 'request_creation_failed' }, 503);
       stage = 'create_link';
       const customer = Object.fromEntries(method.fields.map(field => [field, (body as Record<string, string | undefined>)[field]]));
-      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'personal_whatsapp', personal_account_id: additional?.id ?? null, environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, vat_included: true, currency: 'ILS', title, ...customer, phone: body.phone, payment_method: 'card', save_card_token: true, recurring: { interval: 'month', interval_count: 1, amount_ils: PERSONAL_WA_AMOUNT_ILS }, sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'recurring', plan_code: 'personal_whatsapp_monthly', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/profile?tab=connections&personal_wa=1${additional ? `&account=${additional.id}` : ''}` });
+      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'personal_whatsapp', personal_account_id: additional?.id ?? null, environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, vat_included: true, currency: 'ILS', title, ...customer, phone: body.phone, payment_method: 'card', save_card_token: true, recurring: { interval: 'month', interval_count: 1, amount_ils: PERSONAL_WA_AMOUNT_ILS }, sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'recurring', plan_code: 'personal_whatsapp_monthly', success_url: personalWaPaymentSuccessUrl(Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il', additional?.id) });
       result.payment_url = extractGrowPaymentUrl(result);
       if (!result.payment_url) { console.error('[grow-payments] no payment url', describeMakeResponse(result)); throw new Error('invalid_payment_url'); }
       const providerSubscriptionId = typeof result.recurring_id === 'string' ? result.recurring_id.slice(0, 200) : typeof result.subscription_id === 'string' ? result.subscription_id.slice(0, 200) : null;
