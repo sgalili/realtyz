@@ -13,6 +13,7 @@ import { generatePersonalWaVariations } from '@/lib/personalWaVariations.functio
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaGroupDetails, getPersonalWaContacts, getPersonalWaContactDetails, launchPersonalWaCampaign, controlPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
 import { PERSONAL_WA_LIMITS, personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
@@ -183,10 +184,22 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const [variationsAccepted, setVariationsAccepted] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const stepperRef = useRef<HTMLDivElement>(null);
+  const leftFirstStep = useRef(false);
+  // The trial countdown bar hides while the circles are pinned under the hero, and returns when the page is scrolled back to the tabs.
+  useEffect(() => {
+    const bar = document.getElementById('personal-wa-trial-bar'); const el = stepperRef.current; const main = el?.closest('main');
+    if (!bar || !el || !main) return;
+    const sync = () => { const pinned = el.getBoundingClientRect().top - main.getBoundingClientRect().top <= 4 && main.scrollTop > 0; bar.style.display = pinned ? 'none' : ''; };
+    sync(); main.addEventListener('scroll', sync, { passive: true });
+    return () => { main.removeEventListener('scroll', sync); bar.style.display = ''; };
+  });
+  const { text: genderText } = usePersonalLanguage();
   useEffect(() => {
     const el = stepperRef.current; const main = el?.closest('main');
     if (!el || !main) return;
-    if (step === 0) { main.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    // Only the first visit to step 1 shows the tabs; any later step, including a return to step 1, keeps the circles pinned at the top.
+    if (step === 0 && !leftFirstStep.current) return;
+    leftFirstStep.current = true;
     const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
     main.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }, [step]);
@@ -411,8 +424,10 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const backButton = step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="לשלב הקודם" title="לשלב הקודם" className="h-12 w-12 !border-0 !bg-transparent !bg-none !shadow-none text-foreground" onClick={() => setStep(current => waCampaignStep(current, -1))}><ChevronRight className="h-7 w-7" /></Button> : null;
   const continueButton = step === 1 && kind !== 'status' && selectedTotal > 0 ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={advance}>נבחרו {selectedTotal} והמשך</Button> : null;
   const finalAction = step === 3 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-12 gap-2 px-4 text-base font-bold" onClick={() => openConfirmation('launch')}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
-  const slideAction = <div className="flex items-center gap-2">{backButton}{continueButton ?? finalAction}</div>;
-  const missingHint = missing && connected ? <button type="button" className="w-full text-right text-sm font-semibold text-destructive underline-offset-4 hover:underline" onClick={() => { setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}</button> : undefined;
+  const startButton = connected && !continueButton && !finalAction && !!missing ? <Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={() => { setRecipientsOpen(true); leftFirstStep.current = true; setStep(0); const el = stepperRef.current; const main = el?.closest('main'); if (el && main) main.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop), behavior: 'smooth' }); }}>{genderText({ male: 'בוא נתחיל', female: 'בואי נתחיל', neutral: 'בואו נתחיל' })}</Button> : null;
+  void backButton;
+  const slideAction = <div className="flex items-center gap-2">{continueButton ?? finalAction ?? startButton}</div>;
+  const missingHint = undefined;
 
   return <section dir="rtl" className="whatsapp-campaign-glass wa-campaign-controls mx-auto w-full max-w-3xl space-y-5">
     <Tabs value={channel} onValueChange={value => { setChannel(value); if (value === 'personal' && !connected && !personalSetup.data?.connectionPending) setPersonalOpenRequest(request => request + 1); }}>
@@ -425,8 +440,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
       <TabsContent value="personal" className="pt-2">
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} hideDisconnect={!activeAccount?.secondary} hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
-<div ref={stepperRef} className="sticky top-0 z-30 scroll-mt-0 -mx-1 bg-background px-1 py-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-background"><WaCampaignStepper steps={stepLabels} current={step} done={stepDone} onOpen={index => { setRecipientsOpen(true); setStep(index); }} /></div>
-      <div ref={contentRef} className={step > 0 ? 'min-h-[100dvh] space-y-4' : 'space-y-4'} onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } }}>
+<div ref={stepperRef} className="sticky top-0 z-30 scroll-mt-0 -mx-1 bg-background px-1 py-2"><div className="flex items-center gap-1"><Button type="button" variant="ghost" size="icon" aria-label="לשלב הקודם" title="לשלב הקודם" disabled={step === 0} className="h-10 w-10 shrink-0 !border-0 !bg-transparent !bg-none !shadow-none text-foreground disabled:opacity-30" onClick={() => setStep(current => waCampaignStep(current, -1))}><ChevronRight className="h-7 w-7" /></Button><div className="min-w-0 flex-1"><WaCampaignStepper steps={stepLabels} current={step} done={stepDone} onOpen={index => { if (index > step && !stepDone.slice(0, index).every(Boolean)) return; setRecipientsOpen(true); setStep(index); }} /></div><Button type="button" variant="ghost" size="icon" aria-label="לשלב הבא" title="לשלב הבא" disabled={step >= 3 || !stepDone.slice(0, step + 1).every(Boolean)} className="h-10 w-10 shrink-0 !border-0 !bg-transparent !bg-none !shadow-none text-foreground disabled:opacity-30" onClick={advance}><ChevronLeft className="h-7 w-7" /></Button></div></div>
+      <div ref={contentRef} className={step > 0 || leftFirstStep.current ? 'min-h-[100dvh] space-y-4' : 'space-y-4'} onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } }}>
       {step === 1 && !source && audienceUi}
       {step === 0 && audienceUi}
       {step === 1 && source && kind !== 'status' && recipientsUi}
