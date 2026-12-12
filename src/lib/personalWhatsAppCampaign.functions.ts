@@ -36,8 +36,10 @@ export const getPersonalWaContacts = createServerFn({ method: 'POST' }).middlewa
   await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
-  const { personalGreenContacts } = await import('./personalWhatsAppProvider.server');
-  return personalGreenContacts(connection);
+  const { savedPersonalContacts, queueContactSync } = await import('./personalWaContactSync.server');
+  const rows = await savedPersonalContacts(supabaseAdmin, data.workspace, connection.instance);
+  await queueContactSync(supabaseAdmin, data.workspace, connection.instance);
+  return rows;
 });
 export const getPersonalWaContactDetails = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.extend({ ids: z.array(z.string().regex(/^972\d{8,9}@c\.us$/)).min(1).max(40) }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');

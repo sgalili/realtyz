@@ -165,7 +165,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     void readPersonalWaSnapshot('contacts', workspace, user.id, instanceId).then(rows => { if (!rows) return; const current = client.getQueryData<unknown[]>(key); if (!current || current.length === 0) { client.setQueryData(key, rows, { updatedAt: 0 }); writeRecipientCache('contacts', workspace, instanceId, rows); } });
   }, [workspace, user?.id, instanceId]);
   const groups = usePersonalWaGroups({ workspace, user: user?.id, instance: instanceId, enabled: channel === 'personal' && (kind === 'group' || kind === 'status') && connected, read: () => readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }), backgroundSync: true });
-  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = mergePersonalWaRecipients(await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }), client.getQueryData<RecipientRow[]>(personalWaRecipientKey('contacts', workspace, user?.id, instanceId))); writeRecipientCache('contacts', workspace, instanceId, rows); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && ((kind === 'contact' && source === 'whatsapp') || kind === 'status') && connected && !!instanceId, retry: 1, retryDelay: 3000, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
+  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && ((kind === 'contact' && source === 'whatsapp') || kind === 'status') && connected && !!instanceId, retry: 1, retryDelay: 3000, staleTime: 60000, refetchInterval: 15000, refetchOnWindowFocus: false });
 
   const contactIds = contactSource === 'excel' ? [] : visibleRecipientIds.filter(id => id.endsWith('@c.us')).map(id => id.split('@')[0] ?? '').filter(Boolean);
   const contactInfo = useQuery({ queryKey: ['personal-wa-contact-info', workspace, user?.id, instanceId, contactIds.join(',')], enabled: recipientsOpen && kind === 'contact' && contactIds.length > 0, staleTime: 60000, queryFn: () => loadPersonalContactInfo(workspace, contactIds) });
@@ -295,25 +295,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     try { const extension = file.name.split('.').pop()?.toLowerCase(); if (!extension || !/^[a-z0-9]{1,8}$/.test(extension)) throw new Error('שם הקובץ אינו תקין'); const path = `${user.id}/${crypto.randomUUID()}.${extension}`; const { error } = await supabase.storage.from('personal-wa-media').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error; setMediaPreview(URL.createObjectURL(file)); setMedia({ path, name: file.name.slice(0,200), mime: file.type as WaCampaignMedia['mime'], size: file.size }); setBatch(null); } catch { toast.error('העלאת הקובץ נכשלה'); } finally { setUploading(false); }
   }
   const contactList = source === 'system' ? systemContacts : contactSource === 'excel' ? excelContacts : (waContacts.data ?? []);
-  const contactDetailIds = kind === 'contact' ? visibleRecipientIds.filter(id => id.endsWith('@c.us')) : [];
-  const cachedContactDetails = useMemo(() => readDetailCache(workspace, instanceId), [workspace, instanceId]);
-  const contactDetails = useQuery({ queryKey: ['personal-wa-contact-details', workspace, instanceId, contactDetailIds.join(',')], enabled: step === 1 && source === 'whatsapp' && kind === 'contact' && contactDetailIds.length > 0, staleTime: 300000, retry: false, placeholderData: cachedContactDetails, queryFn: async () => { const cached = readDetailCache(workspace, instanceId) ?? new Map<string, DetailRow>(); const missing = contactDetailIds.filter(id => !cached.has(id)); const rows = missing.length ? await readContactDetails({ data: { workspace, ids: missing, accountId: resolvedAccountId ?? undefined } }) : []; writeDetailCache(workspace, instanceId, rows); return new Map([...cached, ...rows.map(row => [row.id, row] as const)]); } });
-  useEffect(() => {
-    if (!contactDetails.data || !instanceId || source !== 'whatsapp') return;
-    const key = personalWaRecipientKey('contacts', workspace, user?.id, instanceId);
-    const current = client.getQueryData<RecipientRow[]>(key);
-    if (!current) return;
-    let changed = false;
-    const next = current.map(row => {
-      const detail = contactDetails.data?.get(row.id);
-      if (!detail) return row;
-      const name = personalWaRecipientName({ name: row.name, id: row.id }) ? row.name : detail.name || row.name;
-      const photo = detail.photo || row.photo || null;
-      if (name === row.name && photo === (row.photo ?? null)) return row;
-      changed = true; return { ...row, name, photo };
-    });
-    if (changed) { client.setQueryData(key, next); writeRecipientCache('contacts', workspace, instanceId, next); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, next); }
-  }, [contactDetails.data, instanceId, source, workspace, user?.id, client]);
+  // Every contact photo comes from the durable full-account sync, never a scroll-triggered request.
+  const contactDetails = useMemo(() => ({ data: new Map((waContacts.data ?? []).map(row => [row.id, { id: row.id, name: row.name, photo: row.photo ?? null }])) }), [waContacts.data]);
   useEffect(() => {
     if (!groupDetails.data || !instanceId) return;
     const key = personalWaRecipientKey('groups', workspace, user?.id, instanceId);

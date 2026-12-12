@@ -1,0 +1,6 @@
+CREATE OR REPLACE FUNCTION public.queue_personal_wa_contact_sync(_owner uuid,_instance text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN
+ INSERT INTO public.personal_wa_contact_sync(workspace_owner_id,instance_id) VALUES(_owner,_instance) ON CONFLICT(workspace_owner_id,instance_id) DO UPDATE SET phase=CASE WHEN personal_wa_contact_sync.phase='done' THEN 'list' ELSE personal_wa_contact_sync.phase END,cursor=CASE WHEN personal_wa_contact_sync.phase='done' THEN 0 ELSE personal_wa_contact_sync.cursor END,attempts=0,last_error=NULL,updated_at=now() WHERE (personal_wa_contact_sync.phase='done' OR personal_wa_contact_sync.attempts>=5) AND personal_wa_contact_sync.updated_at<now()-interval '5 minutes';
+ IF EXISTS(SELECT 1 FROM public.personal_wa_contact_sync WHERE workspace_owner_id=_owner AND instance_id=_instance AND phase<>'done' AND attempts<5 AND (lease_until IS NULL OR lease_until<now())) THEN PERFORM public.wake_personal_wa_contact_sync(_owner,_instance); END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.queue_personal_wa_contact_sync(uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.queue_personal_wa_contact_sync(uuid,text) TO service_role;

@@ -89,9 +89,9 @@ export async function personalGreenGroupDetails(connection: PersonalGreenConnect
   await Promise.all([worker(), worker()]);
   return out;
 }
-export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
+export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch, fullAddressBook = false) {
   let contacts = await personalGreenRequest(connection, 'getContacts', undefined, request, 20000).catch(() => null);
-  if (!Array.isArray(contacts) || !contacts.some(row => /^972\d{8,9}@c\.us$/.test(String(record(row)['id'] ?? '')))) contacts = await personalGreenRequest(connection, 'getChats', undefined, request, 20000);
+  if (!fullAddressBook && (!Array.isArray(contacts) || !contacts.some(row => /^972\d{8,9}@c\.us$/.test(String(record(row)['id'] ?? ''))))) contacts = await personalGreenRequest(connection, 'getChats', undefined, request, 20000);
   if (!Array.isArray(contacts)) throw new PersonalGreenError('contact_list_unavailable');
   // Read the actual address book, retaining large saved lists rather than only recent chats.
   const sorted: unknown[] = [...contacts].sort((a, b) => Number(!!(record(b)['name'] || record(b)['contactName'])) - Number(!!(record(a)['name'] || record(a)['contactName'])));

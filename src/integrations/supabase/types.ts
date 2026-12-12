@@ -10078,6 +10078,49 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_wa_contact_sync: {
+        Row: {
+          attempts: number
+          completed_at: string | null
+          cursor: number
+          instance_id: string
+          last_error: string | null
+          lease_token: string | null
+          lease_until: string | null
+          phase: string
+          rows: NonNullable<Json>
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          completed_at?: string | null
+          cursor?: number
+          instance_id: string
+          last_error?: string | null
+          lease_token?: string | null
+          lease_until?: string | null
+          phase?: string
+          rows?: NonNullable<Json>
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          attempts?: number
+          completed_at?: string | null
+          cursor?: number
+          instance_id?: string
+          last_error?: string | null
+          lease_token?: string | null
+          lease_until?: string | null
+          phase?: string
+          rows?: NonNullable<Json>
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_wa_link_progress: {
         Row: {
           code_issued_at: string | null
@@ -14682,6 +14725,28 @@ export type Database = {
         Args: { _batch: string; _instance: string; _owner: string }
         Returns: Json
       }
+      claim_personal_wa_contact_sync: {
+        Args: { _instance: string; _owner: string; _token: string }
+        Returns: {
+          attempts: number
+          completed_at: string | null
+          cursor: number
+          instance_id: string
+          last_error: string | null
+          lease_token: string | null
+          lease_until: string | null
+          phase: string
+          rows: NonNullable<Json>
+          updated_at: string
+          workspace_owner_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "personal_wa_contact_sync"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_personal_wa_job: { Args: { _instance: string }; Returns: Json }
       claim_personal_wa_provision: { Args: { _owner: string }; Returns: string }
       claim_personal_wa_trial_cleanup: {
@@ -16411,6 +16476,10 @@ export type Database = {
         Returns: undefined
       }
       queue_listing_capped: { Args: { _payload: Json }; Returns: boolean }
+      queue_personal_wa_contact_sync: {
+        Args: { _instance: string; _owner: string }
+        Returns: undefined
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
@@ -16738,6 +16807,18 @@ export type Database = {
         }
         Returns: boolean
       }
+      save_personal_wa_contact_sync: {
+        Args: {
+          _cursor: number
+          _error?: string
+          _instance: string
+          _owner: string
+          _phase: string
+          _rows: Json
+          _token: string
+        }
+        Returns: boolean
+      }
       save_personal_wa_provision: {
         Args: {
           _claim: string
@@ -17041,6 +17122,10 @@ export type Database = {
       verify_lead_field_enrichment: {
         Args: { _enrichment_id: string }
         Returns: boolean
+      }
+      wake_personal_wa_contact_sync: {
+        Args: { _instance: string; _owner: string }
+        Returns: undefined
       }
       wipe_demo_data: { Args: Record<PropertyKey, never>; Returns: Json }
       ws_current_access: { Args: { _ws: string }; Returns: boolean }

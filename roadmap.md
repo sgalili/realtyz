@@ -1,3 +1,9 @@
+## Personal WhatsApp full contact sync December 12
+- [x] Durable owner/instance contact sync on primary and additional connections, event wake and bounded leased batches.
+- [x] Saved-first lists and background contact/photo comparison without scroll requests. Provider has no reliable photo-change token; full photo comparisons save only actual snapshot changes.
+- [x] 37 focused tests passed; build OK. Authenticated mobile/desktop verified 11,831 contacts, end scrolling, eight David matches, no runtime errors. Signed local background list/photo batches saved cursor 12 and 89 stored photos, with no sending.
+- [ ] Automatic continuation on the published URL awaits deployment of the new receiver; full initial photo completion and real reconnect triggering remain unverified until that deployment.
+
 ## Chat recording, dictation and outbound emoji fields December 12
 - [x] Removed empty client chat header and inbox top gap. Connected client-card return verified no blank header and zero main top padding on mobile and desktop.
 - [x] External audio records a File only; CRM and personal campaign chats switch to Send for text/attachment. Persistent internal dictation remains separate after first focus. Existing SMS remains text-only; internal community transport remains text-only.

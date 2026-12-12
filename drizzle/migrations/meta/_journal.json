@@ -3277,6 +3277,20 @@
       "when": 1797050089351,
       "tag": "0467_feedback_unused_file_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 468,
+      "version": "7",
+      "when": 1797051129706,
+      "tag": "0468_personal_wa_background_contact_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 469,
+      "version": "7",
+      "when": 1797051270118,
+      "tag": "0469_personal_wa_contact_sync_recovery",
+      "breakpoints": true
     }
   ]
 }
