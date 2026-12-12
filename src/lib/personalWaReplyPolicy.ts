@@ -11,6 +11,18 @@ export const personalWaReplySchema = z.object({
 export type PersonalWaReplySettings = z.infer<typeof personalWaReplySchema>;
 export const defaultPersonalWaReplySettings: PersonalWaReplySettings = { days: [0, 1, 2, 3, 4], start: '09:00', end: '20:00', identity: 'rita', mode: 'notify' };
 
+export function personalWaReplySettingsChanged(saved: PersonalWaReplySettings, current: PersonalWaReplySettings) {
+  const normalized = (value: PersonalWaReplySettings) => ({
+    days: [...value.days].sort(), start: value.start, end: value.end,
+    identity: value.identity, mode: value.mode,
+    dailyHours: value.days.map(day => {
+      const hours = value.dailyHours?.find(row => row.day === day);
+      return { day, start: hours?.start ?? value.start, end: hours?.end ?? value.end };
+    }).sort((a, b) => a.day - b.day),
+  });
+  return JSON.stringify(normalized(saved)) !== JSON.stringify(normalized(current));
+}
+
 export function personalWaReplyWindow(settings: PersonalWaReplySettings, now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
   const part = (type: string) => parts.find(p => p.type === type)?.value ?? '';

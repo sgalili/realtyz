@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { defaultPersonalWaReplySettings as defaults, personalWaReplyWindow, personalWaReplySchema, personalWaEffectiveReplyMode } from './personalWaReplyPolicy';
+import { defaultPersonalWaReplySettings as defaults, personalWaReplyWindow, personalWaReplySchema, personalWaEffectiveReplyMode, personalWaReplySettingsChanged } from './personalWaReplyPolicy';
 
 describe('personal reply permissions', () => {
+  it('does not offer saving unchanged values or equivalent daily hours', () => {
+    expect(personalWaReplySettingsChanged(defaults, { ...defaults })).toBe(false);
+    expect(personalWaReplySettingsChanged(defaults, { ...defaults, dailyHours: defaults.days.map(day => ({ day, start: '09:00', end: '20:00' })) })).toBe(false);
+  });
+  it('offers saving actual changes and hides it after reverting', () => {
+    expect(personalWaReplySettingsChanged(defaults, { ...defaults, identity: 'self' })).toBe(true);
+    expect(personalWaReplySettingsChanged(defaults, { ...defaults, mode: 'copilot' })).toBe(true);
+    expect(personalWaReplySettingsChanged(defaults, { ...defaults, start: '10:00' })).toBe(true);
+    expect(personalWaReplySettingsChanged(defaults, { ...defaults, days: [0] })).toBe(true);
+    expect(personalWaReplySettingsChanged(defaults, defaults)).toBe(false);
+  });
   it('enforces independent Sunday and Monday windows', () => {
     const settings = personalWaReplySchema.parse({ ...defaults, days: [0, 1], dailyHours: [{ day: 0, start: '10:00', end: '12:00' }, { day: 1, start: '15:00', end: '18:00' }] });
     expect(personalWaReplyWindow(settings, new Date('2026-12-06T08:00:00Z'))).toBe(true);

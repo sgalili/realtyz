@@ -41,6 +41,7 @@
 
 <!-- LOVABLE:BEGIN -->
 - WhatsApp follow-up controls appear only in content-option details; the shared picker retains free-message text verbatim in its scoped composer draft across option navigation. Why: no root-menu clutter or unsent draft loss; sending safeguards remain unchanged.
+- Personal WhatsApp settings compare normalized saved values before showing Save and reset only on nonempty saved readback; expander state is not a settings change. Why: no spurious save actions or false save confirmation.
 - Contact feedback opens a dedicated page with caller-authorized paginated history; private immutable uploads are validated before atomic feedback/files/notifications and one approved WhatsApp attempt per message/file. Campaign follow-up configuration never grants send consent. Why: support attachments without public files, tenant leaks or duplicate sends.
 - Inbox presentation uses the shared typing/emoji controls and thread-bound actions described in src/components/inbox/AGENTS.md. Why: one visible list and consistent tools without merging channel identities.
 - Rita external WhatsApp tools propose immutable actions; only authenticated human confirmation of the exact destination and rendered body enters the one-use executor. Scheduled engagement and voice-only sends remain drafts without that boundary. Why: model flags and reminders must never become contact permission.

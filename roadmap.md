@@ -1,3 +1,8 @@
+## General WhatsApp campaign settings presentation December 12
+- [x] Explicit general WhatsApp title and short future-campaign/override description; remove requested trial/cancellation copy from the additional-account explanation.
+- [x] Match activity hours, reply identity and operation mode to the staggered-send expanders; show left-aligned green save only for actual changed settings, reset after saved readback.
+- [x] Twenty-one focused tests passed. Authenticated mobile (450x728) and desktop verified general title, initially collapsed matching sections, no Save before edits or on expansion, left-side green Save on time changes and disappearance after reverting; screenshots inspected, no runtime errors, no permissions saved, latest build OK.
+
 ## Content-option follow-up and unsent free-message draft December 12
 - [x] Removed redundant approval explanation; moved follow-up/identity controls out of the WhatsApp content-choice menu and into option details.
 - [x] Preserve free-message text verbatim across option navigation and in the existing account/workspace-scoped local composer draft.

@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-import { defaultPersonalWaReplySettings, personalWaReplySchema, type PersonalWaReplySettings } from '@/lib/personalWaReplyPolicy';
+import { defaultPersonalWaReplySettings, personalWaReplySchema, personalWaReplySettingsChanged, type PersonalWaReplySettings } from '@/lib/personalWaReplyPolicy';
 import { readPersonalWaReplyPermissions, savePersonalWaReplyPermissions } from '@/lib/personalWaReplyPermissions.functions';
 import { toast } from 'sonner';
 
@@ -30,6 +30,9 @@ function PermissionsForm({ workspace, instance, onClose, deliverySettings }: { w
 
 function PermissionsEditor({ workspace, instance, initial, onClose, deliverySettings }: { workspace: string; instance: string; initial: PersonalWaReplySettings; onClose: () => void; deliverySettings?: ReactNode }) {
   const [hoursExpanded, setHoursExpanded] = useState(false);
+  const [identityExpanded, setIdentityExpanded] = useState(false);
+  const [modeExpanded, setModeExpanded] = useState(false);
+  const [savedSettings, setSavedSettings] = useState(initial);
   const [uniform, setUniform] = useState(() => (initial.dailyHours ?? []).every(row => row.start === initial.start && row.end === initial.end));
   const [identityChosen, setIdentityChosen] = useState(false);
   const [modeChosen, setModeChosen] = useState(false);
@@ -38,19 +41,22 @@ function PermissionsEditor({ workspace, instance, initial, onClose, deliverySett
   const [busy, setBusy] = useState(false);
   const save = useServerFn(savePersonalWaReplyPermissions);
   const client = useQueryClient();
+  const dirty = personalWaReplySettingsChanged(savedSettings, settings);
   const update = (patch: Partial<PersonalWaReplySettings>) => { setSettings(value => ({ ...value, ...patch })); setConfirmed(false); };
   async function submit() {
     setBusy(true);
     try {
       const saved = await save({ data: { workspace, instance, settings, confirmed } });
+      if (!saved) throw new Error('לא ניתן לאמת את שמירת ההגדרות');
       client.setQueryData(['personal-wa-reply-permissions', workspace, instance], saved);
+      setSavedSettings(saved); setSettings(saved); setConfirmed(false);
       toast.success('הרשאות המענה נשמרו'); onClose();
     } catch (error) { toast.error(error instanceof Error ? error.message : 'שמירת ההרשאות נכשלה'); }
     finally { setBusy(false); }
   }
   return <div className="space-y-5 text-base" dir="rtl">
-    <section className="space-y-2 rounded-xl border border-border p-3" aria-label="ימים ושעות לפעילות אוטומטית">
-      <Button type="button" variant="ghost" className="w-full justify-between !bg-transparent !bg-none !border-0 !shadow-none px-0 font-semibold" aria-expanded={hoursExpanded} onClick={() => setHoursExpanded(value => !value)}>ימים ושעות לפעילות אוטומטית<ChevronDown className={`h-5 w-5 transition-transform ${hoursExpanded ? 'rotate-180' : ''}`} /></Button>
+    <section className="space-y-3" aria-label="ימים ושעות לפעילות אוטומטית">
+      <SettingsSectionToggle label="ימים ושעות לפעילות" expanded={hoursExpanded} onToggle={() => setHoursExpanded(value => !value)} />
     {hoursExpanded && <fieldset disabled={busy} className="space-y-3">
       <div role="radiogroup" aria-label="אופן הגדרת השעות" className="grid grid-cols-2 gap-2">
         {([[true, 'שעות כלליות לכל השבוע'], [false, 'שעות לכל יום בנפרד']] as const).map(([value, label]) => <Button key={label} type="button" role="radio" aria-checked={uniform === value} variant={uniform === value ? 'success' : 'outline'} className="min-h-10 text-sm" onClick={() => { setUniform(value); if (value) update({ dailyHours: settings.days.map(day => ({ day, start: settings.start, end: settings.end })) }); }}>{label}</Button>)}
@@ -79,10 +85,14 @@ function PermissionsEditor({ workspace, instance, initial, onClose, deliverySett
     </fieldset>}
     </section>
     {deliverySettings}
-    <Select dir="rtl" disabled={busy} value={identityChosen ? settings.identity : '__title'} onValueChange={value => { if (value === '__title') { setIdentityChosen(false); return; } setIdentityChosen(true); update({ identity: value === 'self' ? 'self' : 'rita' }); }}><SelectTrigger aria-label="זהות המענה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="__title">זהות המענה</SelectItem><SelectItem value="self">בשמי</SelectItem><SelectItem value="rita">בשם ריטה</SelectItem></SelectContent></Select>
-    <Select dir="rtl" disabled={busy} value={modeChosen ? settings.mode : '__title'} onValueChange={value => { if (value === '__title') { setModeChosen(false); return; } if (value === 'notify' || value === 'copilot' || value === 'autopilot') { setModeChosen(true); update({ mode: value }); } }}><SelectTrigger aria-label="אופן ההפעלה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="__title">אופן ההפעלה</SelectItem><SelectItem value="notify">התראה על הודעות</SelectItem><SelectItem value="copilot">חצי אוטומט עם תשובה לאישור</SelectItem><SelectItem value="autopilot">מענה אוטומטי מלא</SelectItem></SelectContent></Select>
+    <section className="space-y-3"><SettingsSectionToggle label="זהות המענה" expanded={identityExpanded} onToggle={() => setIdentityExpanded(value => !value)} />{identityExpanded && <Select dir="rtl" disabled={busy} value={identityChosen ? settings.identity : '__title'} onValueChange={value => { if (value === '__title') { setIdentityChosen(false); return; } setIdentityChosen(true); update({ identity: value === 'self' ? 'self' : 'rita' }); }}><SelectTrigger aria-label="זהות המענה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="__title">זהות המענה</SelectItem><SelectItem value="self">בשמי</SelectItem><SelectItem value="rita">בשם ריטה</SelectItem></SelectContent></Select>}</section>
+    <section className="space-y-3"><SettingsSectionToggle label="אופן ההפעלה" expanded={modeExpanded} onToggle={() => setModeExpanded(value => !value)} />{modeExpanded && <Select dir="rtl" disabled={busy} value={modeChosen ? settings.mode : '__title'} onValueChange={value => { if (value === '__title') { setModeChosen(false); return; } if (value === 'notify' || value === 'copilot' || value === 'autopilot') { setModeChosen(true); update({ mode: value }); } }}><SelectTrigger aria-label="אופן ההפעלה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="__title">אופן ההפעלה</SelectItem><SelectItem value="notify">התראה על הודעות</SelectItem><SelectItem value="copilot">חצי אוטומט עם תשובה לאישור</SelectItem><SelectItem value="autopilot">מענה אוטומטי מלא</SelectItem></SelectContent></Select>}</section>
     {settings.mode !== 'notify' && <label className="flex items-start gap-3"><Checkbox disabled={busy} checked={confirmed} onCheckedChange={value => setConfirmed(value === true)} /><span>אני מאשר את המענה במסגרת הימים, השעות וההסכמות שנקבעו לכל שיחה</span></label>}
     {!personalWaReplySchema.safeParse(settings).success && <p role="alert" className="text-destructive">יש לבחור יום פעילות ושעת סיום מאוחרת משעת ההתחלה</p>}
-    <div data-dialog-actions className="flex flex-row justify-start"><Button type="button" variant="success" className="gap-2" disabled={busy || !personalWaReplySchema.safeParse(settings).success || (settings.mode !== 'notify' && !confirmed)} onClick={() => void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button></div>
+    {dirty && <div className="flex flex-row justify-end"><Button type="button" variant="success" className="gap-2" disabled={busy || !personalWaReplySchema.safeParse(settings).success || (settings.mode !== 'notify' && !confirmed)} onClick={() => void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button></div>}
   </div>;
+}
+
+function SettingsSectionToggle({ label, expanded, onToggle }: { label: string; expanded: boolean; onToggle: () => void }) {
+  return <Button type="button" variant="ghost" className="wa-settings-trigger flex h-auto w-full items-center justify-between gap-3 !border-0 !bg-transparent !bg-none px-0 py-2 text-sm font-semibold !shadow-none" aria-label={label} aria-expanded={expanded} onClick={onToggle}><span className="flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-full bg-success" />{label}</span><ChevronDown className={`h-4 w-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden /></Button>;
 }
