@@ -1,3 +1,9 @@
+## Content-option follow-up and unsent free-message draft December 12
+- [x] Removed redundant approval explanation; moved follow-up/identity controls out of the WhatsApp content-choice menu and into option details.
+- [x] Preserve free-message text verbatim across option navigation and in the existing account/workspace-scoped local composer draft.
+- [x] Seventeen focused tests passed; authenticated personal WhatsApp mobile/desktop navigation preserved exact multiline text and spaces, showed controls only in details, and made no sends. Latest build OK; basic security scan found no issues (not deep code analysis). Official option placement updated through the same picker; official UI not exercised end to end.
+- [x] Publication requested after saving changes; deployment completion remains unverified.
+
 ## Requested automatic broker discovery December 12 at 05:01 UTC
 - [x] Existing authenticated import action queued all 639 eligible missing-number cards in batch 6e759c1f-10fa-40df-aaae-3e1188f5f5ac; response reports running, total 639, done 0. Database readback confirms 639 pending jobs, no discovered numbers and no new scanner sends.
 - [x] Current missing-number population confirmed: 641 cards, 639 with their own saved Yad2 source. Existing pacing, duplicate guards and exact reply attribution remain unchanged; this run uses the user's explicit discovery authorization, not a change to Rita's general send-approval rule.

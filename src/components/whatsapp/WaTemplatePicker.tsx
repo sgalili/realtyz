@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Input } from '@/components/ui/input';
@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { WA_FEATURES, WaFeatureTile, WaFeatureIcon, type WaFeature } from '@/components/campaigns/waFeatureIcons';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AudioLines, Building2, Sparkles, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
-import { canShowWaContentEditor } from '@/lib/waComposerVisibility';
+import { canShowWaContentEditor, rememberWaFreeMessage } from '@/lib/waComposerVisibility';
 import { waCallPreparationReady } from '@/lib/waCallPreparation';
 import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
 import { openRitaAction } from '@/lib/whatsappRitaActionEvents';
@@ -38,6 +38,7 @@ type HistoryRow = { id: string; ids: string[]; name: string; body: string; statu
 type RootMode = '' | 'free' | 'property' | 'templates' | 'active' | 'drafts' | 'sent' | 'precall' | 'recorded' | 'rita_chat' | 'brand';
 
 type Props = {
+  optionSettings?: ReactNode;
   officialRecipientsReady?: boolean;
   slideView?: 'choices' | 'details';
   onContentChoice?: (mode: string) => void;
@@ -66,7 +67,7 @@ type Props = {
 const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /** One campaign content menu: property, immutable built-ins, drafts, history and active-session text. */
-export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onAttachFile, onAttachAudio, attachmentDisabled = false, onCallReadinessChange, localDraftKey, slideView, onContentChoice, officialRecipientsReady }: Props) => {
+export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onAttachFile, onAttachAudio, attachmentDisabled = false, onCallReadinessChange, localDraftKey, slideView, onContentChoice, officialRecipientsReady, optionSettings }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const historyOwnerId = account === 'personal' ? user?.id : ownerId;
@@ -79,6 +80,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   const removeOfficial = useServerFn(deleteOfficialSentItems);
   const removePersonal = useServerFn(deletePersonalSentItems);
   const [rootMode, setRootMode] = useState<RootMode>('');
+  const freeMessage = useRef('');
+  useEffect(() => { freeMessage.current = rememberWaFreeMessage(rootMode, activeBody, freeMessage.current); }, [rootMode, activeBody]);
   const [draftComposer, setDraftComposer] = useState(false);
   useEffect(() => { if (destination === 'status' && (rootMode === 'precall' || rootMode === 'rita_chat' || rootMode === 'active')) { setRootMode(''); onCallReadinessChange?.(null); } }, [destination]);
   const [activeAvailable, setActiveAvailable] = useState(false);
@@ -145,6 +148,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   useEffect(() => { if (selected && contentMode !== 'active') onBodyChange?.(preview); }, [selected, contentMode, preview, onBodyChange]);
   useEffect(() => {
     if (localDraftKey) return;
+    freeMessage.current = '';
     onChange(null); onBodyChange?.(''); setContentMode('template'); setRootMode(''); setDraftComposer(false); setActiveRecipients([]); setActiveFiles([]); setOfficialDrafts([]); setOpened(null); onActiveConversationChange?.(false);
     if (account === 'official') {
       try {
@@ -168,6 +172,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       const saved: unknown = JSON.parse(localStorage.getItem(localDraftKey) ?? 'null');
       if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
         const row = saved as Record<string, unknown>;
+        if (typeof row['freeMessage'] === 'string') freeMessage.current = row['freeMessage'];
         const mode = row['rootMode'];
         if (typeof mode === 'string' && ['', 'free', 'property', 'templates', 'active', 'drafts', 'sent', 'precall', 'recorded', 'rita_chat'].includes(mode)) setRootMode(mode as RootMode);
         if (row['contentMode'] === 'template' || row['contentMode'] === 'property' || row['contentMode'] === 'active') setContentMode(row['contentMode']);
@@ -179,8 +184,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   }, [localDraftKey]);
   useEffect(() => {
     if (!localDraftKey || composerReady !== localDraftKey) return;
-    try { localStorage.setItem(localDraftKey, JSON.stringify({ rootMode, contentMode, draftComposer, callTopic })); } catch { /* optional local draft */ }
-  }, [localDraftKey, composerReady, rootMode, contentMode, draftComposer, callTopic]);
+    try { localStorage.setItem(localDraftKey, JSON.stringify({ rootMode, contentMode, draftComposer, callTopic, freeMessage: freeMessage.current })); } catch { /* optional local draft */ }
+  }, [localDraftKey, composerReady, rootMode, contentMode, draftComposer, callTopic, activeBody]);
   const [showValidation, setShowValidation] = useState(false);
   useEffect(() => { const validate = () => setShowValidation(true); window.addEventListener('toraff:wa-validate', validate); return () => window.removeEventListener('toraff:wa-validate', validate); }, []);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -273,6 +278,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
   </div>;
 
   const pickRoot = (v: string) => {
+      freeMessage.current = rememberWaFreeMessage(rootMode, activeBody, freeMessage.current);
       if (v === 'create') { onContentChoice?.('templates'); setRootMode('templates'); chooseMode('template'); setCreatorOpen(true); return; }
       if (v === '__reset') {
         setRootMode(''); setShowValidation(false); setCreatorOpen(false); setDraftComposer(false); setVoiceOpen(false); setActiveAvailable(false);
@@ -289,7 +295,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       if (mode === 'recorded') { chooseMode('template'); openRitaAction('ivr'); return; }
       if (mode === 'rita_chat') { chooseMode('active'); openRitaAction('chat'); return; }
       if (mode === 'sent') { chooseMode('active'); setRootMode('sent'); return; }
-      if (mode === 'free' || mode === 'brand') { chooseMode('active'); setRootMode(mode); setDraftComposer(true); const starter = '';  onActiveBodyChange?.(starter); onBodyChange?.(starter); return; }
+      if (mode === 'free' || mode === 'brand') { chooseMode('active'); setRootMode(mode); setDraftComposer(true); const starter = mode === 'free' ? freeMessage.current : ''; onActiveBodyChange?.(starter); onBodyChange?.(starter); return; }
       if (mode === 'property') chooseMode('property');
       else if (mode === 'active') chooseMode('active');
       else chooseMode('template');
@@ -400,6 +406,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {selected && rootMode !== 'precall' && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
     {campaignOnly && creatorOpen && <section aria-label="תבנית חדשה לאישור Meta" className="space-y-3"><BrokerTemplateCreator initiallyOpen /></section>}
+    {rootMode && optionSettings}
     </div>
     {!deleteConfirm && <Dialog open={!!opened} onOpenChange={open => { if (!open && !deleteBusy) { setOpened(null); setDeleteConfirm(false); } }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה לשליחה; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p>{opened && (account === 'personal' ? canDeletePersonalSentStatus(opened.status) : canDeleteOfficialSentStatus(opened.status)) && <div className="flex justify-start border-t border-border pt-3"><Button type="button" variant="destructive" className="gap-2" onClick={() => setDeleteConfirm(true)}><Trash2 className="h-4 w-4" />מחיקה לצמיתות</Button></div>}</DialogContent></Dialog>}
     <AlertDialog open={deleteConfirm} onOpenChange={open => { if (!deleteBusy) setDeleteConfirm(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>מחיקה לצמיתות מההיסטוריה</AlertDialogTitle><AlertDialogDescription>{opened?.ids.length === 1 ? 'הרשומה תוסר לצמיתות מהרשימה ומהמונה. אי אפשר לשחזר אותה.' : `${opened?.ids.length ?? 0} רשומות זהות שמיוצגות בפריט הזה יימחקו לצמיתות. אי אפשר לשחזר אותן.`}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={deleteBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleteBusy} onClick={event => { event.preventDefault(); void deleteOpened(); }}>{deleteBusy ? 'מוחק…' : 'מחיקה לצמיתות'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

@@ -1,4 +1,4 @@
-import { CampaignFollowupControls, CampaignFollowupSummary } from './CampaignFollowupControls';
+import { CampaignFollowupSummary } from './CampaignFollowupControls';
 import type { CampaignFollowup } from '@/lib/campaignFollowup';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, Send } from 'lucide-react';
@@ -83,7 +83,6 @@ export function OfficialWaCampaignFlow(props: Props) {
         {step === 0 && <><h2 className="text-center text-[17px] font-bold">למי שולחים?</h2><div className="grid grid-cols-2 gap-3"><WaFeatureTile feature="clients" active={props.destination === 'contacts'} onClick={() => { props.onDestination('contacts'); setStep(1); }} /><WaFeatureTile feature="contacts" active={props.destination === 'paste'} onClick={() => { props.onDestination('paste'); setStep(1); }} /></div></>}
         {step === 1 && <div className="space-y-3 pt-[5px]">{props.recipients}</div>}
         <div className={step >= 2 ? '' : 'hidden'}>{props.content(step, mode => { setChoice(mode); setStep(3); })}</div>
-        {step >= 2 && <CampaignFollowupControls value={props.followup} onChange={props.onFollowup} />}
         {step === 3 && <CampaignFollowupSummary value={props.followup} />}
         {step === 3 && props.ready && props.cost}
       </>}
