@@ -6,6 +6,7 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import VoterAvatar from '@/components/VoterAvatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { emptyWaAudienceFilters, filterWaAudience, waAudienceFacetCounts, type WaAudienceLead, type WaAudienceFilters } from '@/lib/waAudience';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -21,6 +22,14 @@ const facets: { field: keyof WaAudienceFilters; label: string }[] = [
 const CORE_OPTIONS: Partial<Record<keyof WaAudienceFilters, string[]>> = { lead_category: ['seller', 'buyer', 'landlord', 'renter'], status: ['active', 'inactive', 'opted_out'] };
 const labels: Record<string, string> = { active: 'פעיל', inactive: 'לא פעיל', opted_out: 'ביקש לא לקבל הודעות', buyer: 'קונים', seller: 'מוכרים', renter: 'שוכרים', landlord: 'משכירים', sale: 'מכירה', rent: 'השכרה', broker: 'מתווכים', affiliate: 'שותפים' };
 
+/** Israeli mobile display 05X-XXX-XXXX from any stored form; null when the number cannot receive WhatsApp. */
+function israeliMobile(phone: string | null) {
+  const id = personalWaContactId(phone);
+  const digits = id?.replace(/\D/g, '') ?? '';
+  const local = digits.startsWith('972') ? `0${digits.slice(3)}` : digits;
+  return /^05\d{8}$/.test(local) ? `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}` : null;
+}
+
 export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; name: string; leadId: string; city: string | null }[]) => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
@@ -35,16 +44,18 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
       const rows: WaAudienceLead[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await supabase.from('leads')
-          .select('id,full_name,phone_number,city,lead_category,status,loyalty_tier')
+          .select('id,full_name,phone_number,city,lead_category,status,loyalty_tier,profile_picture_url')
           .eq('workspace_owner_id', workspace ?? '').eq('is_demo', false)
           .order('created_at', { ascending: false }).order('id').range(from, from + 999);
         if (error) throw error;
-        rows.push(...data);
+        // Only clients with a full name and a valid Israeli mobile number are listed at all.
+        rows.push(...data.filter(row => !!row.full_name?.trim() && !!israeliMobile(row.phone_number)));
         if (data.length < 1000) return rows;
       }
     },
   });
-  const rows = leads.data ?? [];
+  const rows = (leads.data ?? []) as (WaAudienceLead & { profile_picture_url?: string | null })[];
+  const photos = useMemo(() => new Map(rows.map(row => [row.id, row.profile_picture_url ?? null])), [rows]);
   const visible = useMemo(() => filterWaAudience(rows, filters, search), [rows, filters, search]);
   const eligible = visible.filter(row => row.status !== 'opted_out' && personalWaContactId(row.phone_number));
   const selected = selection === null ? eligible : eligible.filter(row => selection.includes(row.id));
@@ -60,13 +71,15 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
   };
   const categoryCount = (value: string) => rows.filter(row => row.lead_category === value).length;
   return <div className="space-y-3">
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <h2 className="shrink-0 text-lg font-bold">לקוחות <span className="tabular-nums">({rows.length.toLocaleString('he-IL')})</span></h2>
-      {(['seller', 'buyer', 'landlord', 'renter'] as const).map(value => <button key={value} type="button" aria-pressed={filters.lead_category === value} onClick={() => { setFilters(previous => ({ ...previous, lead_category: previous.lead_category === value ? 'all' : value })); setSelection([]); }} className={`rounded-full border px-2.5 py-1 text-sm font-semibold ${filters.lead_category === value ? 'border-success bg-success/10 text-foreground' : 'border-border text-muted-foreground'}`}>{labels[value]} <span className="tabular-nums">({categoryCount(value)})</span></button>)}
+    <div className="relative min-w-0 flex-1">
+        <Input aria-label="חיפוש נמענים" value={search} onChange={event => { setSearch(event.target.value); setSelection(null); }} placeholder="חיפוש לפי שם או מספר" className="pe-11" />
+        <button type="button" aria-label="סינון" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)} className={`absolute end-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md ${filtersOpen || activeFilters > 0 ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-muted'}`}><Filter className="h-4 w-4" />{activeFilters > 0 && <span className="sr-only">{activeFilters} סינונים פעילים</span>}</button>
+      </div>
     </div>
-    <div className="relative">
-      <Input aria-label="חיפוש נמענים" value={search} onChange={event => { setSearch(event.target.value); setSelection(null); }} placeholder="חיפוש לפי שם או מספר" className="pe-11" />
-      <button type="button" aria-label="סינון" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)} className={`absolute end-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md ${filtersOpen || activeFilters > 0 ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-muted'}`}><Filter className="h-4 w-4" />{activeFilters > 0 && <span className="sr-only">{activeFilters} סינונים פעילים</span>}</button>
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {(['seller', 'buyer', 'landlord', 'renter'] as const).map(value => <button key={value} type="button" aria-pressed={filters.lead_category === value} onClick={() => { setFilters(previous => ({ ...previous, lead_category: previous.lead_category === value ? 'all' : value })); setSelection([]); }} className={`rounded-full border px-2.5 py-1 text-sm font-semibold ${filters.lead_category === value ? 'border-success bg-success/10 text-foreground' : 'border-border text-muted-foreground'}`}>{labels[value]} <span className="tabular-nums">({categoryCount(value)})</span></button>)}
     </div>
     {filtersOpen && <div className="grid grid-cols-2 gap-3 rounded-md border border-border p-3">{facets.map(({ field, label }, index) => {
       const counts = waAudienceFacetCounts(rows, filters, field);
@@ -88,15 +101,15 @@ export function WaAudiencePanel({ onApply }: { onApply: (targets: { id: string; 
       </div>;
     })}</div>}
     {leads.isPending ? <p role="status">טוען את כל הנמענים…</p> : leads.isError ? <p role="alert" className="text-destructive">לא ניתן לטעון את הרשימה המלאה. <Button variant="ghost" onClick={() => void leads.refetch()}>ניסיון נוסף</Button></p> : <>
-      <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>
+      {selected.length > 0 && <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>}
       <div className="max-h-[30dvh] overflow-y-auto">{visible.length === 0 ? <p className="py-3 text-sm text-muted-foreground">לא נמצאו נמענים לקהל שנבחר</p> : visible.map((row, index) => {
         const available = row.status !== 'opted_out' && !!personalWaContactId(row.phone_number);
-        return <label key={row.id} className="flex min-w-0 items-center gap-2 py-2 text-sm">
+        return <label key={row.id} className="flex min-w-0 items-start gap-2 py-2 text-sm">
           <Checkbox disabled={!available} checked={available && selected.some(target => target.id === row.id)} onCheckedChange={checked => setSelection(previous => {
             const current = previous ?? eligible.map(target => target.id);
             return checked === true ? [...new Set([...current, row.id])] : current.filter(id => id !== row.id);
           })} />
-          <span className="text-muted-foreground tabular-nums">{index + 1}.</span><span className="min-w-0 flex-1 break-words">{row.full_name || 'ללא שם'}<span className="block text-xs text-muted-foreground" dir="ltr">{row.phone_number}</span>{!available && <span className="text-xs text-muted-foreground">{row.status === 'opted_out' ? 'ביקש לא לקבל הודעות' : 'אין מספר תקין לשליחה'}</span>}</span>
+          <span className="leading-5 text-muted-foreground tabular-nums">{index + 1}.</span><VoterAvatar fullName={row.full_name} profilePictureUrl={photos.get(row.id) ?? null} className="h-8 w-8 shrink-0" /><span className="min-w-0 flex-1 break-words leading-5">{row.full_name}<span className="block text-xs text-muted-foreground" dir="ltr">{israeliMobile(row.phone_number)}</span>{row.status === 'opted_out' && <span className="text-xs text-muted-foreground">ביקש לא לקבל הודעות</span>}</span>
         </label>;
       })}</div>
     </>}
