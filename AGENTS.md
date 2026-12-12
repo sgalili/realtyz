@@ -40,6 +40,7 @@
 - Roles come only from user_roles; partner reads use server-redacted RPCs and verified-license guards.
 
 <!-- LOVABLE:BEGIN -->
+- Rita external WhatsApp tools propose immutable actions; only authenticated human confirmation of the exact destination and rendered body enters the one-use executor. Scheduled engagement and voice-only sends remain drafts without that boundary. Why: model flags and reminders must never become contact permission.
 - Campaign recipient tables virtualize rows under fixed controls; immediate personal sends claim their exact batch and read back provider outcomes. Why: no frozen lists, unrelated sends or enqueue-as-success.
 - Official WhatsApp uses OfficialWaCampaignFlow for four-stage presentation over the existing dispatcher; approved-template/active-session validation and configured credits remain unchanged. Why: match personal UX without personal-only tools or new sending paths.
 - Facebook cloud launches reuse exact workspace-owned saved profiles under the existing scheduler lease; permission/quota failures never trigger replacement, and sync never closes user tabs. Manual disconnect clears authorization but retains the recoverable profile ID. Why: prevent duplicates, interrupted login and unintended reconnection.

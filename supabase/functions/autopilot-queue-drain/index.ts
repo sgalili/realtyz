@@ -119,6 +119,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           phone_number: lead.phone_number,
           message: job.message_content,
+          ai_assisted: true,
           lead_id: job.lead_id,
           template_id: job.template_id ?? undefined,
           template_language: job.template_id ? (job.template_language ?? "he") : undefined,

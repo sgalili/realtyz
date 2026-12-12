@@ -12,7 +12,7 @@ export function conversationTools(admin: any, client: any, scope: ConversationSc
       const operation_key = JSON.stringify([kind, payload]);
       const { data: row, error } = await admin.from('rita_conversation_actions').upsert({ interaction_id: scope.interaction, requested_by: scope.actor, workspace_owner_id: scope.workspace, kind, payload, label: { send_message: 'שליחת הודעה', send_property: 'שליחת פרטי הנכס', schedule_followup: 'קביעת מעקב', advance_lead: 'קידום שלב הליד' }[kind], operation_key }, { onConflict: 'interaction_id,operation_key', ignoreDuplicates: true }).select('id').maybeSingle();
       if (error || !row) return { success: false, message: 'הפעולה כבר נרשמה או לא ניתן לשמור אותה' };
-      if (!execute_now) return { success: true, proposed: true, message: 'כפתור המשך נוסף לשיחה, הפעולה טרם בוצעה' };
+      if (!execute_now || kind === 'send_message' || kind === 'send_property') return { success: true, proposed: true, message: 'הוכנה פעולה בלבד. הציגי את הנמען ואת התוכן המלא ושאלי האם לשלוח עכשיו. נדרש אישור מפורש בחלונית האישור; לא נשלחה הודעה.' };
       try { return await claimAndExecute(admin, client, scope, row.id); }
       catch (error) { return { success: false, message: error instanceof Error ? error.message : 'הפעולה נכשלה' }; }
     },

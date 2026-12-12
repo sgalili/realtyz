@@ -30,7 +30,7 @@ Deno.test('WhatsApp execution forces official transport and records verified pro
   let sent: any = null; let recorded: any = null;
   const admin = { rpc: async (name: string, args: any) => { if (name === 'record_interaction_message') recorded = args; return { data: false }; }, functions: { invoke: async (_: string, args: any) => { sent = args.body; return { data: { success: true, message_id: 'provider-verified-id' } }; } } };
   const client = { from: (table: string) => { const q: any = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [{ created_at: new Date().toISOString() }] }), maybeSingle: async () => ({ data: table === 'leads' ? { id: 'lead', workspace_owner_id: 'workspace', preferences: {} } : null }) }; return q; } };
-  const result = await executeConversationAction(admin, client, scope, 'send_message', { content: 'שלום' });
+  const result = await executeConversationAction(admin, client, scope, 'send_message', { content: 'שלום' }, { target: 'lead', content: 'שלום' });
   assertEquals(result.success, true);
   assertEquals(sent.force_official, true);
   assertEquals(sent.tenant_id, 'workspace');

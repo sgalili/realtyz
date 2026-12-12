@@ -177,6 +177,7 @@ const OmnichannelInbox = () => {
   const clientChat = readClientChatNavigation(routeLocation.state, searchParams.get('lead'));
   const [clientHeroActionsTarget, setClientHeroActionsTarget] = useState<HTMLElement | null>(null);
   const [expandedFailureId, setExpandedFailureId] = useState<string | null>(null);
+  const [whatsappSendConfirmation, setWhatsappSendConfirmation] = useState<{ content: string; file: File | null; original: string; target: string | null; phone: string; name: string } | null>(null);
   const brokersOnly = useBrokersOnly();
   const [rawInboxSection, setInboxSection] = useState(searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
   // Brokers-only mode hides the community section; chats always stay available.
@@ -1013,6 +1014,7 @@ const OmnichannelInbox = () => {
         body: {
           lead_id: selectedVoterId?.startsWith('phone:') ? undefined : selectedVoterId,
           content: `${safeContent}${attachmentText}`.trim(),
+          ...(sendChannel === 'whatsapp' && selectedVoterId && !selectedVoterId.startsWith('phone:') ? { whatsapp_approval: { lead_id: selectedVoterId, content: `${safeContent}${attachmentText}`.trim() } } : {}),
           channel: sendChannel,
           phone_number: selectedVoter?.phone_number,
           attachment: file ? { name: file.name, type: file.type, size: file.size } : null,
@@ -1189,6 +1191,7 @@ const OmnichannelInbox = () => {
   const handleSend = () => {
     const content = newMessage.trim();
     if (!content && !attachment) return;
+    if (sendChannel === 'whatsapp') { setWhatsappSendConfirmation({ content: content || 'קובץ מצורף', file: attachment, original: originalAiDraft, target: selectedVoterId, phone: selectedVoter?.phone_number ?? '', name: selectedVoter?.full_name ?? '' }); return; }
     sendMessage.mutate({ content: content || 'קובץ מצורף', file: attachment, original: originalAiDraft });
   };
 
@@ -1234,7 +1237,7 @@ const OmnichannelInbox = () => {
   const avatarUpdatedCount = avatarReport.length - avatarIssues.length;
 
   return (
-    <>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
+    <><Dialog open={!!whatsappSendConfirmation} onOpenChange={open => { if (!open) setWhatsappSendConfirmation(null); }}><DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()}><DialogHeader><DialogTitle>אישור שליחת וואטסאפ</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {whatsappSendConfirmation?.name} {whatsappSendConfirmation?.phone}?</DialogDescription></DialogHeader><p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words">{whatsappSendConfirmation?.content}</p>{whatsappSendConfirmation?.file && <p>{whatsappSendConfirmation.file.name}</p>}<DialogFooter className="flex-row justify-between"><Button variant="outline" onClick={() => setWhatsappSendConfirmation(null)}>ביטול</Button><Button variant="destructive" onClick={() => { const approved = whatsappSendConfirmation; if (!approved || approved.target !== selectedVoterId || approved.phone !== selectedVoter?.phone_number || sendChannel !== 'whatsapp') return; setWhatsappSendConfirmation(null); sendMessage.mutate(approved); }}>כן, לשלוח את ההודעה הזו</Button></DialogFooter></DialogContent></Dialog>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
     <ChatTypography><Tabs dir="rtl" value={inboxSection} onValueChange={value => { setInboxSection(value); setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); return next; }, { replace: true }); }} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       <NewLeadDialog open={addClientOpen} onOpenChange={setAddClientOpen} onCreated={lead => {
         setSelectedVoterId(lead.id);
@@ -1585,7 +1588,7 @@ const OmnichannelInbox = () => {
                       placeholder={attachment ? `מצורף: ${attachment.name}` : 'הקלד הודעה...'}
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); handleSend(); } }}
                       className="h-11 min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus-visible:ring-0"
                     />
                     {attachment && <button

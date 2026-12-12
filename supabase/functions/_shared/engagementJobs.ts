@@ -101,46 +101,20 @@ export async function dispatchOnce(
 
   if (claim.error) {
     // 23505 = unique violation → already handled.
-    if ((claim.error as { code?: string }).code === "23505") return { kind: "duplicate" };
+    if ((claim.error as { code?: string }).code === "23505") {
+      const existing = await admin.from('engagement_message_log').select('status').eq('job_name', job).eq('dedupe_key', args.dedupeKey).maybeSingle();
+      if (!existing.error && existing.data?.status === 'sent') return { kind: 'duplicate' };
+      return { kind: 'failed', status: 409, error: 'הטיוטה עדיין ממתינה לאישור מפורש ולא נשלחה' };
+    }
     return { kind: "failed", status: 500, error: claim.error.message };
   }
 
-  const sent = await sendWhatsApp({
-    phone_number: args.phone,
-    message: args.message,
-    ...(args.tenantId ? { tenant_id: args.tenantId } : {}),
-  });
+  // Scheduled follow-ups are drafts, not permission to contact a customer.
+  const approvalError = 'נדרש אישור מפורש לנמען ולתוכן המלא. ההודעה נשמרה ולא נשלחה';
+  await admin.from('engagement_message_log').update({ status: 'pending', error: approvalError }).eq('id', claim.data.id);
+  return { kind: 'failed', status: 409, error: approvalError };
 
-  if (!sent.ok) {
-    await admin.from("engagement_message_log")
-      .update({ status: "failed", error: `${sent.status} ${sent.body}`.slice(0, 2000) })
-      .eq("id", claim.data.id);
-    const error = `${sent.status} ${sent.body}`.slice(0, 500);
-    // Billing / policy blocks halt the entire job until the owner acts.
-    if (sent.status === 402 || sent.status === 403) {
-      await admin.from("scheduler_locks")
-        .update({ paused: true, last_error: error, updated_at: new Date().toISOString() })
-        .eq("job_name", job);
-      return { kind: "halt", status: sent.status, error };
-    }
-    return { kind: "failed", status: sent.status, error };
-  }
 
-  await admin.from("engagement_message_log").update({ status: "sent" }).eq("id", claim.data.id);
-
-  if (args.logAction && args.workspaceOwnerId) {
-    await admin.from("interaction_activity_log").insert({
-      user_id: args.workspaceOwnerId,
-      action_type: args.logAction,
-      platform: "whatsapp",
-      content: args.message,
-      actor_type: "ai",
-      actor_label: "Rita",
-      metadata: { lead_id: args.leadId ?? null, ...(args.logMetadata ?? {}) },
-    });
-  }
-
-  return { kind: "sent" };
 }
 
 /** Wraps a job body in the paused-state guard + single-flight lease. */

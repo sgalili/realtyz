@@ -33,6 +33,7 @@ export async function sendInitialMonitorReply(admin: Client, finding: Database['
 }
 
 export async function sendConversationTurn(admin: Client, conversation: Conversation, turn: Turn, text: string, approved = false) {
+  if (!approved) throw new Error('נדרש אישור מפורש לתוכן ולנמען לפני כל הודעת וואטסאפ');
   await requireWaActivityRunning(admin, conversation.workspace_owner_id, conversation.instance_id);
   const permissions = await requirePersonalReplyWindow(admin, conversation.workspace_owner_id, conversation.instance_id);
   if (permissions?.mode === 'notify' || (!approved && personalWaEffectiveReplyMode(permissions, conversation.mode) !== 'autopilot')) throw new Error('נדרש אישור לפני שליחה לפי הרשאות המענה');
@@ -135,7 +136,7 @@ export async function handleWaMonitorConversation(request: Request) {
       await admin.from('wa_monitor_conversation_turns').update({ status: 'closed' }).eq('id', turn.id);
     } else if (result.reply) {
       const saved = await admin.from('wa_monitor_conversation_turns').update({ status: 'draft', reply: result.reply }).eq('id', turn.id).select('*').single();
-      if (!saved.error && effectiveMode === 'autopilot') await sendConversationTurn(admin, conversation, saved.data, result.reply);
+      // Every generated reply stays a draft until the user approves its exact content.
     }
     return Response.json({ ok: true });
   } catch {

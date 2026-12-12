@@ -1,3 +1,9 @@
+## Rita WhatsApp December 10 incident and explicit approval
+- [x] Reconstruct December 10 Israel-time activity for Yehuda Weitman, Rita and WhatsApp from stored evidence.
+- [x] Produce a detailed Hebrew report separating user intent, tool parameters, API requests, acceptance and delivery evidence.
+- [x] Enforce explicit exact-recipient and full-message approval across Rita tools/channels; indirect reminders never send.
+- [x] Test server enforcement, verify draft/confirmation flow without sending, and identify publication limitations.
+
 ## Campaign summary, immediate delivery and unified chats December 12
 - [x] Compact summary/buttons and five-pixel stage gap, bounded virtual recipient tables with fixed search.
 - [x] Keep preparation free of historical pause alerts and allow clearing individual selections.

@@ -1,5 +1,6 @@
+import { exactRitaWhatsAppApproval, type RitaWhatsAppApproval } from '../_shared/ritaWhatsAppApproval.ts';
 export type ActionKind = 'send_message' | 'send_property' | 'schedule_followup' | 'advance_lead';
-export type ConversationScope = { kind: 'lead' | 'peer' | 'group'; target: string; actor: string; workspace: string; interaction: string };
+export type ConversationScope = { kind: 'lead' | 'peer' | 'group'; target: string; actor: string; workspace: string; interaction: string; actionId?: string };
 export function validAction(kind: ActionKind, payload: Record<string, unknown>, scope: ConversationScope): boolean {
   if (kind !== 'send_message' && scope.kind !== 'lead') return false;
   if (kind === 'send_message') return typeof payload.content === 'string' && payload.content.trim().length > 0 && payload.content.length <= 4000;
@@ -11,7 +12,7 @@ export function hasReplyWindow(rows: Array<{ created_at: string }>, now = Date.n
   return rows.some(row => { const age = now - Date.parse(row.created_at); return age >= 0 && age < 24 * 60 * 60 * 1000; });
 }
 
-export async function executeConversationAction(admin: any, client: any, scope: ConversationScope, kind: ActionKind, payload: Record<string, unknown>) {
+export async function executeConversationAction(admin: any, client: any, scope: ConversationScope, kind: ActionKind, payload: Record<string, unknown>, approval?: RitaWhatsAppApproval) {
   if (!validAction(kind, payload, scope)) throw new Error('פרטי הפעולה אינם תקינים');
   if (scope.kind === 'lead') {
     const { data: lead, error } = await client.from('leads').select('id,workspace_owner_id,phone_number,preferences').eq('id', scope.target).eq('workspace_owner_id', scope.workspace).maybeSingle();
@@ -37,7 +38,8 @@ export async function executeConversationAction(admin: any, client: any, scope: 
       if (listingError || !listing || listing.status !== 'live' || (!listing.is_published && !listing.affiliate_enabled) || listing.distribution_paused) throw new Error('הנכס אינו זמין לשיתוף');
       content = [listing.property_title, [listing.address, listing.city].filter(Boolean).join(', '), listing.asking_price ? `${Number(listing.asking_price).toLocaleString('he-IL')} ₪` : '', `https://toraff.co.il/p/${listing.slug || listing.id}`].filter(Boolean).join('\n');
     }
-    const { data, error: sendError } = await admin.functions.invoke('send-whatsapp', { body: { lead_id: scope.target, tenant_id: scope.workspace, message: content, force_official: true, ai_assisted: true } });
+    if (!exactRitaWhatsAppApproval(approval, scope.target, content) || approval?.phone !== lead.phone_number) throw new Error('נדרש אישור מפורש לנמען המדויק ולתוכן המלא לפני שליחת וואטסאפ');
+    const { data, error: sendError } = await admin.functions.invoke('send-whatsapp', { body: { lead_id: scope.target, tenant_id: scope.workspace, message: content, force_official: true, ai_assisted: true, rita_action_id: scope.actionId } });
     if (sendError || data?.success !== true || !data.message_id) throw new Error('שליחת WhatsApp לא אושרה; יש לבדוק את החיבור והרשאות Meta לפני ניסיון נוסף');
     const { error: saveError } = await admin.rpc('record_interaction_message', { _lead_id: scope.target, _content: content, _direction: 'outbound', _sender_type: 'ai', _platform: 'whatsapp', _external_id: data.message_id, _created_at: new Date().toISOString(), _metadata: { message_id: data.message_id, status: 'sent', rita_interaction_id: scope.interaction } });
     if (saveError) return { success: true, message: 'ההודעה נשלחה; שמירת ההיסטוריה דורשת בדיקה', message_id: data.message_id };
@@ -57,12 +59,12 @@ export async function executeConversationAction(admin: any, client: any, scope: 
   return { success: true, message: 'ההודעה נשלחה בשיחה בשם ריטה', id: data.id };
 }
 
-export async function claimAndExecute(admin: any, client: any, scope: ConversationScope, id: string) {
-  const { data: row, error } = await admin.from('rita_conversation_actions').update({ status: 'running' }).eq('id', id).eq('interaction_id', scope.interaction).eq('requested_by', scope.actor).eq('workspace_owner_id', scope.workspace).eq('status', 'pending').select('*').maybeSingle();
+export async function claimAndExecute(admin: any, client: any, scope: ConversationScope, id: string, approval?: RitaWhatsAppApproval) {
+  const { data: row, error } = await admin.from('rita_conversation_actions').update({ status: 'running', ...(approval ? { result: { approved_target: approval.target, approved_content: approval.content, approved_by: scope.actor } } : {}) }).eq('id', id).eq('interaction_id', scope.interaction).eq('requested_by', scope.actor).eq('workspace_owner_id', scope.workspace).eq('status', 'pending').select('*').maybeSingle();
   if (error || !row) throw new Error('הפעולה כבר הופעלה או אינה זמינה');
   try {
-    const result = await executeConversationAction(admin, client, scope, row.kind, row.payload);
-    await admin.from('rita_conversation_actions').update({ status: 'completed', result }).eq('id', id);
+    const result = await executeConversationAction(admin, client, { ...scope, actionId: id }, row.kind, row.payload, approval);
+    await admin.from('rita_conversation_actions').update({ status: 'completed', result: { ...result, ...(approval ? { approved_target: approval.target, approved_content: approval.content, approved_by: scope.actor } : {}) } }).eq('id', id);
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'הפעולה נכשלה';

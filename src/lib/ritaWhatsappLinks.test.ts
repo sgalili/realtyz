@@ -16,7 +16,7 @@ describe('confirmed Rita WhatsApp authorization', () => {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe('official WhatsApp send outcome', () => {
-  it('uses only the official lane, persists acceptance and does not resend duplicates', async () => {
+  it('returns the full voice draft without accepting model confirmation as send approval', async () => {
     vi.stubEnv('SUPABASE_URL', 'https://official-test.invalid'); vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-server-key');
     let claimed = false; let state = 'sending';
     const admin = { rpc: async (name: string, args: Record<string, unknown>) => {
@@ -39,9 +39,10 @@ describe('official WhatsApp send outcome', () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ success: true, provider: 'WBA', message_id: 'wamid-real-test' })); vi.stubGlobal('fetch', fetchMock);
     const first = await sendRitaWhatsappLinks(admin as never, input);
     const second = await sendRitaWhatsappLinks(admin as never, input);
-    expect(first.status).toBe('accepted'); expect(second.duplicate).toBe(true); expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body ?? '{}');
-    expect(body.force_official).toBe(true); expect(body.phone_number).toBe('972501234567'); expect(body.tenant_id).toBe('owner');
-    expect(body.message).toContain(`https://toraff.co.il/p/${property}`);
+    expect(first.status).toBe('approval_required'); expect(second.status).toBe('approval_required'); expect(fetchMock).not.toHaveBeenCalled();
+    expect(first.message).toContain('972501234567');
+    expect(first.message).toContain(`https://toraff.co.il/p/${property}`);
+    expect(claimed).toBe(false);
+
   });
 });

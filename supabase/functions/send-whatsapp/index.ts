@@ -100,6 +100,7 @@ const BodySchema = z
     // "תוכן בסיוע AI" footer to the outbound text and log it on the message
     // row + audit_logs so the agent can prove disclosure.
     ai_assisted: z.boolean().optional(),
+    rita_action_id: z.string().uuid().optional(),
     disclosure_language: z.enum(["he", "en"]).optional(),
     // OTP / system messages: always leave through the official Meta number,
     // whatever transport the workspace selected.
@@ -934,6 +935,14 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Also fence the already-published voice adapter while its draft-only UI is awaiting publication.
+    if (__caller.kind === 'service' && (parsed.data.template_id === 'rita_property_links_v1' || (parsed.data.message ?? parsed.data.body ?? '').includes('בהמשך לבקשה בשיחה, אלו הקישורים לנכסים שעליהם דיברנו:'))) return json({ success: false, error: 'קישורי ריטה בשיחה קולית נשמרים כטיוטה בלבד ונדרשים לאישור מפורש בחלון הלקוחות' }, 409);
+    if (parsed.data.ai_assisted === true) {
+      if (__caller.kind !== 'service' || !parsed.data.rita_action_id || !parsed.data.lead_id) return json({ success: false, error: 'נדרש אישור מפורש לנמען ולתוכן המלא לפני שליחת וואטסאפ על ידי ריטה' }, 409);
+      const action = await admin.from('rita_conversation_actions').select('status,workspace_owner_id,requested_by,result').eq('id', parsed.data.rita_action_id).eq('status', 'running').maybeSingle();
+      const approved = action.data?.result as { approved_target?: string; approved_content?: string; approved_by?: string } | null;
+      if (action.error || !approved || approved.approved_target !== parsed.data.lead_id || approved.approved_content !== (parsed.data.message ?? parsed.data.body) || approved.approved_by !== action.data?.requested_by || action.data.workspace_owner_id !== routingTenantId) return json({ success: false, error: 'אישור השליחה אינו תואם לנמען ולתוכן המדויקים' }, 409);
+    }
     // Owning workspace (credentials + logging). Transport is always Meta Cloud.
     const { data: silent, error: silenceError } = await admin.rpc('admin_onboarding_recipient_silent', { _phone: phone });
     if (silenceError) return json({ success: false, error: 'onboarding_delivery_guard_unavailable' }, 503);
@@ -1053,6 +1062,7 @@ Deno.serve(async (req) => {
       outboundMessage = r.text;
       disclosureAppended = r.appended;
     }
+    if (parsed.data.ai_assisted && outboundMessage !== (parsed.data.message ?? parsed.data.body)) return json({ success: false, error: 'התוכן השתנה לאחר האישור. נדרש אישור חדש לתוכן המלא' }, 409);
 
     // Template dispatch. When the caller didn't pre-build `components`, we
     // look up the approved template body from the synced cache and map the
