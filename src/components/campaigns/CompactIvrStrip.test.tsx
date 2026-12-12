@@ -74,3 +74,8 @@ it('needs narration text in a chosen voice before the recipient menu opens', () 
   expect(ivrReadyFor('voice', 'voice-1', 'שלום, מצאתי נכס', null)).toBe(true);
   expect(ivrReadyFor('record', '', '', null)).toBe(false);
 });
+
+it('does not reuse Rita text or a previous recording while personal cloning is selected', () => {
+  expect(ivrReadyFor('clone', 'rita', 'שלום, זו הודעה', 'rec-1')).toBe(false);
+  expect(ivrReadyFor('voice', 'rita', 'שלום, זו הודעה', null)).toBe(true);
+});

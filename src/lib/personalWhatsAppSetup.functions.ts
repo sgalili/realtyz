@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
+import { personalWaAvatar } from './personalWaAvatar';
 
 const ws = z.object({ workspace: z.string().uuid() });
 const phone = z.string().regex(/^05\d{8}$/);
@@ -111,25 +112,28 @@ export const disconnectPersonalWa = createServerFn({ method: 'POST' }).middlewar
   return disconnect(supabaseAdmin, context.userId, data.workspace);
 });
 
-export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone: phone.optional() }).parse(input)).handler(async ({ data, context }) => {
+export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone: phone.optional(), accountId }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa } = await import('./personalWhatsAppCampaign.server');
-  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
   const { data: profile, error } = await context.supabase.from('profiles').select('full_name,avatar_url').eq('id', context.userId).maybeSingle();
   if (error) throw new Error('לא ניתן לטעון את פרטי הפרופיל');
   const fullName = String(profile?.full_name ?? '').trim();
-  if (!data.phone) {
+  {
     // The connected account reports its own photo and number, so no saved phone is needed.
     try {
       const { loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
       const { personalGreenRequest } = await import('./personalWhatsAppProvider.server');
       const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-      const connection = await loadPersonalConnection(supabaseAdmin, data.workspace);
+      const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
       const settings = await personalGreenRequest(connection, 'getWaSettings') as Record<string, unknown> | null;
-      const url = String(settings?.['avatar'] ?? '').trim();
-      if (/^https:\/\//i.test(url)) return { fullName, phone: connection.phone, avatarUrl: url, photoStatus: 'available' as const };
+      const url = personalWaAvatar(settings?.['avatar']);
+      if (url) return { fullName, phone: connection.phone, avatarUrl: url, photoStatus: 'available' as const };
+      const avatar = await personalGreenRequest(connection, 'getAvatar', { chatId: `${connection.phone}@c.us` }) as Record<string, unknown> | null;
+      const fallback = personalWaAvatar(avatar?.['urlAvatar']);
+      if (fallback) return { fullName, phone: connection.phone, avatarUrl: fallback, photoStatus: 'available' as const };
     } catch { /* fall back to the saved profile photo */ }
-    return { fullName, phone: null, avatarUrl: profile?.avatar_url ?? null, photoStatus: profile?.avatar_url ? 'available' as const : 'unavailable' as const };
   }
+  if (!data.phone || data.accountId) return { fullName, phone: data.phone ? `972${data.phone.slice(1)}` : null, avatarUrl: profile?.avatar_url ?? null, photoStatus: profile?.avatar_url ? 'available' as const : 'unavailable' as const };
 
   const normalized = `972${data.phone.slice(1)}`;
   const instance = process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '';
@@ -150,8 +154,8 @@ export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middlewar
     const { personalGreenRequest } = await import('./personalWhatsAppProvider.server');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const own = await loadPersonalConnection(supabaseAdmin, data.workspace).then(connection => personalGreenRequest(connection, 'getAvatar', { chatId: `${normalized}@c.us` })).catch(() => null) as Record<string, unknown> | null;
-    const ownUrl = String(own?.['urlAvatar'] ?? '').trim();
-    if (/^https:\/\//i.test(ownUrl)) return { fullName, phone: normalized, avatarUrl: ownUrl, photoStatus: 'available' as const };
+    const ownUrl = personalWaAvatar(own?.['urlAvatar']);
+    if (ownUrl) return { fullName, phone: normalized, avatarUrl: ownUrl, photoStatus: 'available' as const };
   } catch { /* fall back below */ }
   try {
     const avatar = await call('getAvatar');

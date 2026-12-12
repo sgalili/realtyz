@@ -20,6 +20,12 @@ it('names only the first missing detail and its slide', () => {
   expect(personalWaMissing(ready)).toBeNull();
   expect(personalWaMissing({ ...ready, recipientsReady: false, content: false })).toEqual({ text: 'יש לבחור לפחות נמען אחד', step: 1 });
   expect(personalWaMissing({ ...ready, content: false })?.step).toBe(2);
-  expect(personalWaMissing({ ...ready, story: true, recipientsReady: false })).toBeNull();
+  expect(personalWaMissing({ ...ready, story: true, recipientsReady: false })?.step).toBe(1);
   expect(personalWaMissing({ ...ready, source: false })?.step).toBe(0);
+});
+
+it('requires selected story viewers before content, while all contacts is ready', () => {
+  const state = { connected: true, source: true, story: true, recipientsReady: false, ownSources: true, content: false, uploading: false, callReady: null, paused: false };
+  expect(personalWaMissing(state)?.step).toBe(1);
+  expect(personalWaMissing({ ...state, recipientsReady: true })?.step).toBe(2);
 });

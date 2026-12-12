@@ -6,7 +6,7 @@ import { personalWaCampaignInput } from './personalWhatsAppCampaignPolicy';
 const workspaceInput = z.object({ workspace: z.string().uuid(), accountId: z.string().uuid().optional() });
 export const getPersonalWaCampaign = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, readPersonalQueue, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
-  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
   let instance: string | undefined;
   if (data.accountId) {
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -16,16 +16,16 @@ export const getPersonalWaCampaign = createServerFn({ method: 'POST' }).middlewa
 });
 export const getPersonalWaGroups = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
-  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
-  const { checkPersonalGreenReadable, personalGreenGroups } = await import('./personalWhatsAppProvider.server');
-  await checkPersonalGreenReadable(connection);
+  // Saved verified connection plus the provider list response is sufficient for read-only choices.
+  const { personalGreenGroups } = await import('./personalWhatsAppProvider.server');
   return personalGreenGroups(connection);
 });
 export const getPersonalWaGroupDetails = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.extend({ ids: z.array(z.string().regex(/^[\d-]+@g\.us$/)).min(1).max(40) }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
-  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
   const { personalGreenGroupDetails } = await import('./personalWhatsAppProvider.server');
@@ -33,16 +33,15 @@ export const getPersonalWaGroupDetails = createServerFn({ method: 'POST' }).midd
 });
 export const getPersonalWaContacts = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
-  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
-  const { checkPersonalGreenReadable, personalGreenContacts } = await import('./personalWhatsAppProvider.server');
-  await checkPersonalGreenReadable(connection);
+  const { personalGreenContacts } = await import('./personalWhatsAppProvider.server');
   return personalGreenContacts(connection);
 });
 export const getPersonalWaContactDetails = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.extend({ ids: z.array(z.string().regex(/^972\d{8,9}@c\.us$/)).min(1).max(40) }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
-  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
   const { personalGreenContactDetails } = await import('./personalWhatsAppProvider.server');

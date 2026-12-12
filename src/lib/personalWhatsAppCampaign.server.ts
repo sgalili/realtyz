@@ -7,7 +7,9 @@ import { checkPersonalGreen, personalGreenGroups, sendPersonalGreenCampaign, typ
 import { waMediaSchema, type WaCampaignMedia } from './whatsappCampaignOptions';
 
 type Client = SupabaseClient<Database>;
-export async function authorizePersonalWa(client: Client, userId: string, workspace: string) {
+export async function authorizePersonalWa(client: Client, userId: string, workspace: string, readOwnAccount = false) {
+  // Read-only account data follows the same exact-owner boundary as connection setup.
+  if (readOwnAccount) { authorizeOwnPersonalWa(userId, workspace); return; }
   const { data: active, error } = await client.rpc('current_workspace_owner');
   const { data: allowed, error: accessError } = await client.rpc('ws_current_access', { _ws: workspace });
   if (error || accessError || !allowed || active !== workspace || workspace !== userId) throw new Error('קמפיין אישי זמין רק בחשבון שלך ובחיבור הוואטסאפ שלך');

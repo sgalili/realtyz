@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { personalGreenContactDetails, personalGreenLinkedPhone, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
+import { personalGreenContacts, personalGreenContactDetails, personalGreenLinkedPhone, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
 const connection = { instance: '123456', token: 'test-token', phone: '972501111111' };
 function provider(state = 'authorized', backlog: unknown[] = [], phone = connection.phone) {
   return vi.fn<typeof fetch>(async (url) => {
@@ -54,6 +54,16 @@ describe('personal Green API campaign dispatch', () => {
   }, 15000);
 });
 describe('personal contact presentation', () => {
+  it('loads contact choices from the fast chat list without waiting for the full journal', async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json([{ id: '972501111111@c.us', name: 'דני כהן' }, { id: '120001@g.us', name: 'קבוצה' }]));
+    expect(await personalGreenContacts(connection, request)).toEqual([{ id: '972501111111@c.us', name: 'דני כהן' }]);
+    expect(request.mock.calls.map(([url]) => String(url).split('/')[4])).toEqual(['getChats']);
+  });
+  it('falls back to the contact journal when chats contain no contact choices', async () => {
+    const request = vi.fn<typeof fetch>(async url => Response.json(String(url).includes('/getChats/') ? [] : [{ id: '972501111111@c.us', name: 'דני כהן' }]));
+    expect(await personalGreenContacts(connection, request)).toEqual([{ id: '972501111111@c.us', name: 'דני כהן' }]);
+    expect(request.mock.calls.map(([url]) => String(url).split('/')[4])).toEqual(['getChats', 'getContacts']);
+  });
   it('reads the WhatsApp display name and secure profile photo for the exact contact', async () => {
     const request = vi.fn<typeof fetch>(async (url) => {
       const method = String(url).split('/')[4];

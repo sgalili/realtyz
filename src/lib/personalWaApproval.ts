@@ -18,7 +18,7 @@ export type PersonalWaReadiness = { connected: boolean; source: boolean; story: 
 export function personalWaMissing(state: PersonalWaReadiness): { text: string; step: number } | null {
   if (!state.connected) return { text: 'יש להשלים את חיבור הוואטסאפ האישי', step: 0 };
   if (!state.source) return { text: 'יש לבחור למי שולחים', step: 0 };
-  if (!state.story && !state.recipientsReady) return { text: 'יש לבחור לפחות נמען אחד', step: 1 };
+  if (!state.recipientsReady) return { text: 'יש לבחור לפחות נמען אחד', step: 1 };
   if (!state.ownSources) return { text: 'בבחירת כמה חשבונות אפשר לשלוח לאנשי קשר, לקבוצות או לסטורי בלבד', step: 1 };
   if (state.uploading) return { text: 'יש להמתין לסיום העלאת הקובץ', step: 2 };
   if (!state.content) return { text: 'יש להשלים את תוכן ההודעה', step: 2 };

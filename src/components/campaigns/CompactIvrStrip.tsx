@@ -39,7 +39,8 @@ type VoiceRow = { id: string; name: string; voice_id: string; source: string | n
 type Generated = { id: string; label: string; url: string; file: File; createdAt?: number; durationSeconds?: number };
 
 /** Recipients ("למי שולחים?") open only once a voice has text to speak or a saved recording is chosen. */
-export function ivrReadyFor(mode: 'voice' | 'record', voice: string, script: string, chosen: string | null) {
+export function ivrReadyFor(mode: 'voice' | 'record' | 'clone', voice: string, script: string, chosen: string | null) {
+  if (mode === 'clone') return false;
   return (mode === 'voice' && !!voice && !!script.trim()) || !!chosen;
 }
 
@@ -50,7 +51,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
   const readAccountVoices = useServerFn(listElevenLabsAccountVoices);
   const deleteClone = useServerFn(deleteOwnVoiceClone);
   const [voice, setVoice] = useState<string>('');
-  const [mode, setMode] = useState<'voice' | 'record'>('voice');
+  const [mode, setMode] = useState<'voice' | 'record' | 'clone'>('voice');
   const [script, setScript] = useState('');
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState<Generated[]>([]);
@@ -235,8 +236,9 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
 
   return <div className="space-y-2" dir="rtl">
     <input ref={fileRef} type="file" accept="audio/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) { addRecording(file, file.name); toast.success('קובץ האודיו נוסף'); } event.target.value = ''; }} />
-    <Select value={mode === 'record' ? '__record' : voice} onValueChange={value => {
-      if (value === '__add_voice') { setAddVoiceOpen(true); return; }
+    <Select value={mode === 'clone' ? '__add_voice' : mode === 'record' ? '__record' : voice} onValueChange={value => {
+      if (value === '__add_voice') { exitRecordMode(); audioRef.current?.pause(); setPreviewing(null); setChosen(null); setVoice(''); setMode('clone'); setAddVoiceOpen(true); return; }
+      setAddVoiceOpen(false);
       if (value === '__record') { setMode('record'); setVoice(''); return; }
       if (value === '__upload') { fileRef.current?.click(); return; }
       // Choosing a voice always clears a history recording, so only one audio source is active.
@@ -262,10 +264,10 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
       <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הקלד טקסט לתמלול הודעה קולית בקול של ${voiceName}… הטקסט שתכתוב כאן יהפוך להקלטה מדוברת. למשל: שלום, מצאתי נכס שיכול להתאים לך. מתי נוח לך להגיע לביקור?`} maxLength={1000} className="pb-12 wa-message-content placeholder:text-muted-foreground/70" aria-label="טקסט להקלטה" />
       <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="wa-tags-trigger absolute bottom-2 right-2 h-8 w-8" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></Button></PopoverTrigger>
         <PopoverContent dir="rtl" align="start" className="w-48 p-1">{personalizationTagsFor('broker').map(tag => <button key={tag} type="button" className="block w-full rounded-sm px-2 py-1.5 text-right text-sm hover:bg-muted" onClick={() => insertTag(tag)}>{tag}</button>)}</PopoverContent></Popover>
-      <Button type="button" size="sm" className={`absolute bottom-2 left-2 h-9 gap-1.5 border-0 px-2 ${script.trim() ? '!bg-emerald-600 !bg-none text-white shadow-md hover:!bg-emerald-700' : '!bg-muted !bg-none !text-muted-foreground disabled:opacity-100'}`} disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <VoiceAvatar avatar={voiceAvatar} />}יצירת הקלטה בקול של {voiceName}</Button>
+      <Button type="button" variant="success" size="sm" data-primary-action={script.trim() ? "true" : "false"} className={`wa-recording-create absolute bottom-2 left-2 h-9 gap-1.5 border-0 px-2 ${script.trim() ? '!bg-success !bg-none !text-success-foreground hover:!bg-success/90' : '!bg-muted !bg-none !text-muted-foreground disabled:opacity-100 [&_img]:grayscale [&_img]:opacity-50'}`} disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <VoiceAvatar avatar={voiceAvatar} />}יצירת הקלטה בקול של {voiceName}</Button>
     </div>}
 
-    {hideScript && voice && mode === 'voice' && <Button type="button" size="sm" disabled={generating || !spokenScript.trim()} onClick={() => void generate()}><Wand2 className="h-4 w-4" />יצירת הקלטה</Button>}
+    {hideScript && voice && mode === 'voice' && <Button type="button" variant="success" size="sm" data-primary-action={spokenScript.trim() ? 'true' : 'false'} className={spokenScript.trim() ? '!bg-success !bg-none !text-success-foreground' : '!bg-muted !bg-none !text-muted-foreground disabled:opacity-100 [&_img]:grayscale [&_img]:opacity-50'} disabled={generating || !spokenScript.trim()} onClick={() => void generate()}><VoiceAvatar avatar={voiceAvatar} />יצירת הקלטה בקול של {voiceName}</Button>}
     {generated.length > 0 && <ul className="space-y-1 rounded-xl border border-border p-2" aria-label="הקלטות שנוצרו">
       {generated.map((row, index) => <li key={row.id} className={`min-h-16 rounded-lg border px-3 py-3 ${chosen === row.id ? 'border-success bg-success/10' : index === 0 && row.id === latest ? 'border-primary bg-primary/5' : 'border-transparent'}`}><div className="flex min-w-0 flex-wrap items-center gap-2">
         <button type="button" className="flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-2 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { if (chosen === row.id) { setChosen(null); return; } setChosen(row.id); setVoice(''); onAudio?.(row.file); }}>
@@ -279,7 +281,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
 
     {customClone && mode === 'voice' && <div className="flex justify-start"><Button type="button" variant="ghost" size="sm" className="h-8 gap-2 text-xs text-muted-foreground" onClick={() => setDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" />מחיקת השיבוט הקיים לפני יצירת חדש</Button></div>}
     {accountVoices.isError && <p className="text-xs text-muted-foreground">ספריית הקולות אינה זמינה כרגע; ריטה והקולות השמורים עדיין ניתנים לבחירה.</p>}
-    <AddVoiceDialog inline open={addVoiceOpen} onClose={() => setAddVoiceOpen(false)} onAdded={row => { setVoice(row.voice_id); setAddVoiceOpen(false); void ownClone.refetch(); void savedVoices.refetch(); void accountVoices.refetch(); }} cloneOnly recordingLimitSeconds={PERSONAL_VOICE_CLONE_SECONDS} />
+    <AddVoiceDialog inline open={addVoiceOpen} onClose={() => { setAddVoiceOpen(false); setMode('voice'); }} onAdded={row => { setMode('voice'); setVoice(row.voice_id); setAddVoiceOpen(false); void ownClone.refetch(); void savedVoices.refetch(); void accountVoices.refetch(); }} cloneOnly recordingLimitSeconds={PERSONAL_VOICE_CLONE_SECONDS} />
     <AlertDialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open); }}>
       <AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>למחוק את שיבוט הקול הקיים?</AlertDialogTitle><AlertDialogDescription>הקול יימחק מהחשבון. רק לאחר המחיקה יהיה אפשר ליצור שיבוט חדש.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between gap-2"><AlertDialogCancel className="mt-0">ביטול</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={event => { event.preventDefault(); void removeClone(); }}>{deleting ? 'מוחק…' : 'מחיקה'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
     </AlertDialog>

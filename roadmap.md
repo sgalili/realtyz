@@ -1,3 +1,11 @@
+## Personal WhatsApp settings, recording and story audience December 12
+- [x] Enable outside dismissal, connected-account photo and green add control; retain per-day hours.
+- [x] Keep recording gray until text, green when ready, and show inline personal cloning as the selected tool.
+- [x] Refresh story audience lists, distinguish all contacts selection and use only the bottom continuation action.
+- [x] Run focused tests and signed-in mobile and desktop checks without sending or charging.
+
+- [ ] Verify live WhatsApp contact rows: provider contact read remains unavailable during the signed-in check; live groups and profile loaded, with no sends or charges.
+
 ## Personal WhatsApp trial extension December 11
 - [x] Remove daily-equivalent payment text and support saved trial durations above ninety days.
 - [x] Extended only Shay Galili Super Admin trial by exactly 100 days to March 21, 2027 at 20:52:47 UTC; preserved usage and removed the deleted instance reference. Nine focused tests passed. Signed-in mobile showed reconnection setup without daily-equivalent copy or page errors; the live timer remains hidden until the user reconnects.

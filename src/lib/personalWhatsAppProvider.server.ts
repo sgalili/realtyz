@@ -68,8 +68,8 @@ export async function personalGreenGroupDetails(connection: PersonalGreenConnect
   return out;
 }
 export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
-  let contacts = await personalGreenRequest(connection, 'getContacts', undefined, request, 25000).catch(() => null);
-  if (!Array.isArray(contacts)) contacts = await personalGreenRequest(connection, 'getChats', undefined, request, 20000);
+  let contacts = await personalGreenRequest(connection, 'getChats', undefined, request, 20000).catch(() => null);
+  if (!Array.isArray(contacts) || !contacts.some(row => /^972\d{8,9}@c\.us$/.test(String(record(row)['id'] ?? '')))) contacts = await personalGreenRequest(connection, 'getContacts', undefined, request, 25000);
   if (!Array.isArray(contacts)) throw new PersonalGreenError('contact_list_unavailable');
   // Named contacts first so the 2000 row cap keeps the people the user actually saved.
   const sorted: unknown[] = [...contacts].sort((a, b) => Number(!!(record(b)['name'] || record(b)['contactName'])) - Number(!!(record(a)['name'] || record(a)['contactName'])));
