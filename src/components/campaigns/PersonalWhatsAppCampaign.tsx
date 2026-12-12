@@ -205,7 +205,9 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
     // Only the first visit to step 1 shows the tabs; any later step, including a return to step 1, keeps the circles pinned at the top.
     if (step === 0 && !leftFirstStep.current) return;
     leftFirstStep.current = true;
-    const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+    // Measured from the slide content, so a pinned stepper never covers the slide title after a long previous slide.
+    const content = contentRef.current;
+    const top = content ? content.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - el.offsetHeight : el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
     main.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }, [step]);
   useEffect(() => {
@@ -452,7 +454,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
       {step === 0 && audienceUi}
       {step === 1 && source && kind !== 'status' && recipientsUi}
       <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker key={`${draftKey}:${pickerReset}`} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={() => setStep(3)} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
-      {summaryVisible && (kind === 'group' || kind === 'status') && <div className="space-y-3 rounded-md border border-border p-3">
+      {summaryVisible && (kind === 'group' || kind === 'status') && !!(message.trim() || media) && <div className="space-y-3 rounded-md border border-border p-3">
         <div className="flex items-center justify-between gap-3">
           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right font-semibold" aria-expanded={repeatOpen} aria-label={kind === 'group' ? 'פתיחת פרסום חוזר לקבוצות' : 'פתיחת פרסום חוזר לסטורי'} onClick={() => setRepeatOpen(value => !value)}><Repeat className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1">{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${repeatOpen ? 'rotate-180' : ''}`} /></button>
           <Switch checked={repeatOn} onCheckedChange={setRepeatConfirmation} aria-label={kind === 'group' ? 'הפעלת פרסום חוזר לקבוצות' : 'הפעלת פרסום חוזר לסטורי'} />

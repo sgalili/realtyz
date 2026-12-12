@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import * as SelectPrimitive from '@radix-ui/react-select';
-import { Check, Loader2, Mic, Pause, Play, Plus, Square, Tags, Trash2, Upload, Wand2 } from 'lucide-react';
+import { Check, Copy, Loader2, Mic, Pause, Play, Plus, Square, Tags, Trash2, Upload, Wand2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { audibleAudio } from '@/lib/audiblePlayback';
 import { personalizationTagsFor } from '@/lib/waTemplateCatalog';
@@ -21,6 +21,19 @@ import { canCreatePersonalVoiceClone, PERSONAL_VOICE_CLONE_SECONDS } from '@/lib
 import { loadSavedRecordings, saveRecording, deleteSavedRecording } from '@/lib/savedRecordings';
 import { synthesize, SAMPLE_TEXT } from '@/lib/voiceSample';
 import ritaAvatar from '@/assets/rita-avatar.jpg';
+import sarahAvatar from '@/assets/voices/sarah.jpg';
+import danitAvatar from '@/assets/voices/danit.jpg';
+import luluAvatar from '@/assets/voices/lulu.jpg';
+import itamarAvatar from '@/assets/voices/itamar.jpg';
+import nimrodAvatar from '@/assets/voices/nimrod.jpg';
+import gadAvatar from '@/assets/voices/gad.jpg';
+const CURATED_AVATARS: Record<string, string> = { sarah: sarahAvatar, danit: danitAvatar, lulu: luluAvatar, itamar: itamarAvatar, nimrod: nimrodAvatar, gad: gadAvatar };
+/** Cloned voices show a round clone icon instead of a portrait. */
+const CLONE_AVATAR = 'clone';
+function VoiceAvatar({ avatar, size = 'h-6 w-6' }: { avatar?: string | undefined; size?: string }) {
+  if (avatar === CLONE_AVATAR) return <span className={`${size} inline-flex shrink-0 items-center justify-center rounded-full bg-muted text-foreground`} aria-hidden><Copy className="h-3.5 w-3.5" /></span>;
+  return avatar ? <img src={avatar} alt="" className={`${size} shrink-0 rounded-full object-cover`} /> : <span className={`${size} shrink-0`} aria-hidden />;
+}
 
 type VoiceRow = { id: string; name: string; voice_id: string; source: string | null };
 type Generated = { id: string; label: string; url: string; file: File; createdAt?: number; durationSeconds?: number };
@@ -89,7 +102,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
   const exclude = new Set<string>([RITA_DEFAULT_VOICE_ID, ...(customClone ? [customClone.voice_id] : []), ...workspaceVoices.map(row => row.voice_id)]);
   // Fixed curated list: three female then three male voices, Hebrew names only; never depends on provider gender labels.
   const curated = (['female', 'male'] as const).flatMap(gender => IVR_DEFAULT_VOICES.filter(row => row.voice_id !== RITA_DEFAULT_VOICE_ID && row.gender === gender && !exclude.has(row.voice_id)))
-    .map(row => ({ id: row.voice_id, label: row.label as string, previewUrl: library.find(item => item.id === row.voice_id)?.previewUrl ?? null }));
+    .map(row => ({ id: row.voice_id, label: row.label as string, avatar: CURATED_AVATARS[row.id], previewUrl: library.find(item => item.id === row.voice_id)?.previewUrl ?? null }));
 
   useEffect(() => () => {
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
@@ -122,7 +135,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
 
   const item = (key: string, voiceId: string, label: string, directUrl?: string | null, avatar?: string) => <SelectPrimitive.Item key={key} value={voiceId} className="relative flex w-full cursor-default select-none items-center gap-2 rounded-sm py-1.5 pe-16 ps-2 text-[17px] outline-hidden focus:bg-accent focus:text-accent-foreground">
     <span className="absolute end-2 flex h-3.5 w-3.5 items-center justify-center"><SelectPrimitive.ItemIndicator><Check className="h-4 w-4" /></SelectPrimitive.ItemIndicator></span>
-    <SelectPrimitive.ItemText><span className="inline-flex min-w-0 items-center gap-2">{avatar ? <img src={avatar} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : <span className="h-6 w-6 shrink-0" aria-hidden />}<span className="truncate">{label}</span></span></SelectPrimitive.ItemText>
+    <SelectPrimitive.ItemText><span className="inline-flex min-w-0 items-center gap-2"><VoiceAvatar avatar={avatar} /><span className="truncate">{label}</span></span></SelectPrimitive.ItemText>
     <button type="button" aria-label={`השמעת דוגמה: ${label}`} className="absolute left-6 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { event.preventDefault(); event.stopPropagation(); }} onClick={event => { event.preventDefault(); event.stopPropagation(); void preview(voiceId, directUrl); }}>
       {loadingPreview === voiceId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : previewing === voiceId ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
     </button>
@@ -216,6 +229,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
     setPlaying(row.id);
     void audio.play().catch(() => { setPlaying(null); toast.error('ההשמעה נכשלה'); });
   }
+  const voiceAvatar = voice === RITA_DEFAULT_VOICE_ID ? ritaAvatar : curated.find(row => row.id === voice)?.avatar ?? (voice ? CLONE_AVATAR : undefined);
   const voiceName = voice === RITA_DEFAULT_VOICE_ID ? 'ריטה' : curated.find(row => row.id === voice)?.label ?? workspaceVoices.find(row => row.voice_id === voice)?.name ?? customClone?.name ?? 'הקול שבחרת';
   const ritaPreview = library.find(row => row.id === RITA_DEFAULT_VOICE_ID)?.previewUrl;
 
@@ -230,14 +244,14 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
     }}>
       <SelectTrigger className={`h-11 w-full min-w-0 text-[17px] font-bold ${validationAttempt && !voice && !generated.length ? 'border-destructive/50' : ''}`} aria-label="בחירת קול להקלטה"><SelectValue placeholder="בחירת קול להקלטה" /></SelectTrigger>
       <SelectContent dir="rtl" align="start" collisionPadding={8} className="w-[min(24rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] [&_[data-radix-select-viewport]]:h-auto [&_[data-radix-select-viewport]]:max-h-80 [&_[data-radix-select-viewport]]:overflow-y-auto">
-        {customClone ? item(customClone.id, customClone.voice_id, `${customClone.name} · הקול שלי`, library.find(row => row.id === customClone.voice_id)?.previewUrl)
+        {customClone ? item(customClone.id, customClone.voice_id, `${customClone.name} · הקול שלי`, library.find(row => row.id === customClone.voice_id)?.previewUrl, CLONE_AVATAR)
           : canCreatePersonalVoiceClone(customClone) && <SelectItem value="__add_voice" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Plus className="h-4 w-4" /></span>שיבוט קול אישי</span></SelectItem>}
         <SelectItem value="__record" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Mic className="h-4 w-4" /></span>הקלטה שלי</span></SelectItem>
         <SelectItem value="__upload" className="text-[17px]"><span className="inline-flex items-center gap-2"><span className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><Upload className="h-4 w-4" /></span>העלאת הקלטה מקובץ</span></SelectItem>
         <SelectSeparator />
         {item('rita', RITA_DEFAULT_VOICE_ID, 'ריטה', ritaPreview, ritaAvatar)}
-        {curated.map(row => item(row.id, row.id, row.label, row.previewUrl))}
-        {workspaceVoices.map(row => item(row.id, row.voice_id, row.name, library.find(lib => lib.id === row.voice_id)?.previewUrl))}
+        {curated.map(row => item(row.id, row.id, row.label, row.previewUrl, row.avatar))}
+        {workspaceVoices.map(row => item(row.id, row.voice_id, row.name, library.find(lib => lib.id === row.voice_id)?.previewUrl, CLONE_AVATAR))}
       </SelectContent>
     </Select>
     {mode === 'record' && <div className="flex justify-center pt-3" aria-label="הקלטה שלי">
@@ -248,7 +262,7 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
       <Textarea ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הקלד טקסט לתמלול הודעה קולית בקול של ${voiceName}… הטקסט שתכתוב כאן יהפוך להקלטה מדוברת. למשל: שלום, מצאתי נכס שיכול להתאים לך. מתי נוח לך להגיע לביקור?`} maxLength={1000} className="pb-12 wa-message-content placeholder:text-muted-foreground/70" aria-label="טקסט להקלטה" />
       <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="wa-tags-trigger absolute bottom-2 right-2 h-8 w-8" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></Button></PopoverTrigger>
         <PopoverContent dir="rtl" align="start" className="w-48 p-1">{personalizationTagsFor('broker').map(tag => <button key={tag} type="button" className="block w-full rounded-sm px-2 py-1.5 text-right text-sm hover:bg-muted" onClick={() => insertTag(tag)}>{tag}</button>)}</PopoverContent></Popover>
-      <Button type="button" size="sm" className="absolute bottom-2 left-2 h-8 gap-1" disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}יצירת הקלטה</Button>
+      <Button type="button" size="sm" className={`absolute bottom-2 left-2 h-9 gap-1.5 border-0 px-2 text-white ${script.trim() ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-600/40 disabled:opacity-100'}`} disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <VoiceAvatar avatar={voiceAvatar} />}יצירת הקלטה בקול של {voiceName}</Button>
     </div>}
 
     {hideScript && voice && mode === 'voice' && <Button type="button" size="sm" disabled={generating || !spokenScript.trim()} onClick={() => void generate()}><Wand2 className="h-4 w-4" />יצירת הקלטה</Button>}

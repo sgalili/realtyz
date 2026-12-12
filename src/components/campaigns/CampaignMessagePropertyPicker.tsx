@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -11,8 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-export function CampaignMessagePropertyPicker({ value, onChange, inline = false }: {
+export function CampaignMessagePropertyPicker({ value, onChange, inline = false, title }: {
   inline?: boolean;
+  title?: ReactNode;
   value: CampaignMessageProperty | null;
   onChange: (property: CampaignMessageProperty | null) => void;
 }) {
@@ -71,12 +73,11 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false 
 
   const visible = properties.filter(property => campaignMessagePropertyLabel(property).toLowerCase().includes(query.trim().toLowerCase()));
   const inventory = <div className="space-y-2">
-      <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="חפש לפי כותרת, עיר או כתובת…" className="mb-2 text-right" />
+      <div className="mb-2 flex min-w-0 items-center gap-2">{title}<Input value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש נכס" aria-label="חיפוש נכס" className="min-w-0 flex-1 text-right" /></div>
       <div className="max-h-64 overflow-y-auto">
-        <Button type="button" variant="ghost" className="w-full justify-start text-right" onClick={() => { onChange(null); setOpen(false); }}>ללא נכס · הודעה כללית</Button>
-        {loading ? <p className="p-3 text-sm text-muted-foreground">טוען נכסים מהמאגר…</p>
+        {loading ? <p className="p-3 text-sm text-muted-foreground">טוען נכסים…</p>
           : failed ? <p className="p-3 text-sm text-destructive">טעינת המאגר נכשלה. סגרו ופתחו שוב כדי לנסות מחדש.</p>
-          : visible.length === 0 ? <p className="p-3 text-sm text-muted-foreground">לא נמצאו נכסים תואמים לחיפוש</p>
+          : visible.length === 0 ? (value ? <p className="p-3 text-sm text-muted-foreground">לא נמצאו נכסים תואמים לחיפוש</p> : null)
           : visible.map(property => <Button key={property.id} type="button" variant="ghost"
             className="h-auto min-h-10 w-full justify-between gap-2 text-right text-[17px]" onClick={() => { onChange(property); setOpen(false); }}>
             <span className="min-w-0 truncate">{campaignMessagePropertyLabel(property)}</span>
@@ -89,7 +90,7 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false 
     <PopoverTrigger asChild>
       <Button type="button" variant="outline" role="combobox" aria-expanded={open}
         aria-label="בחירת נכס לקמפיין" className="w-full justify-between gap-2 text-right text-[17px] font-bold">
-        <span className="min-w-0 truncate">{value ? campaignMessagePropertyLabel(value) : 'בחירת נכס מהמאגר'}</span>
+        <span className="min-w-0 truncate">{value ? campaignMessagePropertyLabel(value) : 'בחירת נכס'}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
       </Button>
     </PopoverTrigger>

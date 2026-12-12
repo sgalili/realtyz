@@ -296,7 +296,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       {(['free', 'property', 'recorded', 'precall', 'drafts', 'sent'] as const).filter(feature => destination !== 'status' || feature !== 'precall').map(feature => <WaFeatureTile key={feature} feature={feature} active={rootMode === feature} suffix={feature === 'property' ? withCount(propertyCount.data) : feature === 'drafts' ? withCount(drafts.length) : feature === 'sent' ? withCount(sent.length) : ''} onClick={() => pickRoot(feature)} />)}
     </div>}
     <div key={rootMode} className={`wa-slide-in space-y-3 ${slideView === 'choices' ? 'hidden' : ''}`}>
-    {rootMode && rootMode in WA_FEATURES && <h2 className="flex items-center gap-2 text-lg font-bold text-foreground"><WaFeatureIcon feature={rootMode as WaFeature} />{WA_FEATURES[rootMode as WaFeature].label}</h2>}
+    {rootMode && rootMode in WA_FEATURES && !(rootMode === 'property' && contentMode === 'property' && onPropertyChange) && <h2 className="flex items-center gap-2 text-lg font-bold text-foreground"><WaFeatureIcon feature={rootMode as WaFeature} />{WA_FEATURES[rootMode as WaFeature].label}</h2>}
     {!rootMode && slideView === 'details' && <div className="grid grid-cols-2 gap-3">{(['free', 'property', 'recorded', 'precall', 'drafts', 'sent'] as const).filter(feature => destination !== 'status' || feature !== 'precall').map(feature => <WaFeatureTile key={feature} feature={feature} onClick={() => pickRoot(feature)} />)}</div>}
 
     {rootMode === 'precall' && <div className="space-y-3" aria-label="הכנת שיחת טלפון עם ריטה">
@@ -353,7 +353,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       {sent.length === 0 && <Button type="button" variant="ghost" size="icon" className="h-24 w-full text-foreground" aria-label="יצירת הודעה" title="יצירת הודעה" onClick={() => pickRoot('free')}><MessageSquareText className="h-8 w-8" /></Button>}
     </div>}
     {rootMode === 'recorded' && account === 'personal' && onAttachAudio && <CompactIvrStrip onAudio={onAttachAudio} />}
-    {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker inline value={property ?? null} onChange={pickInventoryProperty} />}
+    {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker inline title={<h2 className="flex shrink-0 items-center gap-2 text-lg font-bold text-foreground"><WaFeatureIcon feature="property" />{WA_FEATURES.property.label}</h2>} value={property ?? null} onChange={pickInventoryProperty} />}
     {(contentMode === 'active' || (contentMode === 'property' && property)) && <div className="space-y-2">
       {rootMode === 'active' && <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} onAvailabilityChange={setActiveAvailable} />}
       {canShowWaContentEditor(rootMode, activeAvailable, !!property) && <>

@@ -8,7 +8,7 @@ export const WA_FEATURES = {
   story: { label: 'סטורי', icon: CircleDashed, token: '--wa-story' },
   clients: { label: 'לקוחות', icon: Contact, token: '--wa-clients' },
   free: { label: 'הודעה חופשית', icon: MessageSquareText, token: '--wa-free' },
-  property: { label: 'קידום נכס מהמאגר', icon: Building2, token: '--wa-property' },
+  property: { label: 'קידום נכס', icon: Building2, token: '--wa-property' },
   precall: { label: 'הזמנה לשיחה עם ריטה', icon: PhoneCall, token: '--wa-call' },
   recorded: { label: 'הודעה מוקלטת', icon: AudioLines, token: '--wa-recorded' },
   drafts: { label: 'טיוטות', icon: NotebookPen, token: '--wa-drafts' },
