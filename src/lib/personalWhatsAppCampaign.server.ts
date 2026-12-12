@@ -64,6 +64,19 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
   if (limitError) console.error('[personal-wa-campaign] limits_row_failed', limitError.message);
   // Voice or file without typed text: an invisible caption keeps the database text rule satisfied.
   const body = input.message.trim() ? input.message : '\u200f';
+  // A story limited to chosen contacts keeps its viewer list beside each batch; no row means everyone.
+  if (input.kind === 'status' && (input.statusParticipants?.length || input.statusGroups?.length)) {
+    const viewers = new Set(input.statusParticipants ?? []);
+    const { personalGreenRequest } = await import('./personalWhatsAppProvider.server');
+    for (const groupId of input.statusGroups ?? []) {
+      const group = await personalGreenRequest(connection, 'getGroupData', { groupId }).catch(() => null) as { participants?: { id?: unknown }[] } | null;
+      for (const member of group?.participants ?? []) { const id = String(member?.id ?? ''); if (/^972\d{8,9}@c\.us$/.test(id) && id !== `${connection.phone}@c.us`) viewers.add(id); }
+    }
+    if (!viewers.size) throw new Error('לא נמצאו אנשי קשר לצפייה בסטורי בקבוצות שנבחרו');
+    const rows = [input.batch, ...(input.repeat?.batches ?? [])].map(batch => ({ batch, workspace_owner_id: input.workspace, participants: [...viewers].slice(0, 5000) }));
+    const { error: audienceError } = await admin.from('personal_wa_status_audiences').upsert(rows, { onConflict: 'batch' });
+    if (audienceError) throw new Error('שמירת הנמענים לסטורי נכשלה');
+  }
   const enqueueOne = async (batch: string, text: string = body) => {
     const call = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _kind: input.kind, _targets: input.targets, _message: text, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
     return call;
@@ -109,7 +122,13 @@ export async function dispatchPersonalCampaigns(admin: Client) {
       const signed = media ? await signedPersonalMedia(admin, job['workspace_owner_id'], media) : undefined;
       const { requireMonitoringRunning } = await import('./monitoringActivity.server');
       await requireMonitoringRunning(admin, job['workspace_owner_id']);
-      providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], message, fetch, signed);
+      let participants: string[] = [];
+      if (kind === 'status' && typeof payload['wa_batch'] === 'string') {
+        const { data: audience, error: audienceError } = await admin.from('personal_wa_status_audiences').select('participants').eq('batch', payload['wa_batch']).eq('workspace_owner_id', job['workspace_owner_id']).maybeSingle();
+        if (audienceError) throw new Error('status_audience_unavailable');
+        participants = audience?.participants ?? [];
+      }
+      providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], message, fetch, signed, participants);
     } catch (error) {
       const reason = error && typeof error === 'object' && 'reason' in error ? String((error as { reason: unknown }).reason) : '';
       failure = error instanceof Error ? `${error.message}${reason ? ` (${reason})` : ''}` : 'uncertain_delivery_review';

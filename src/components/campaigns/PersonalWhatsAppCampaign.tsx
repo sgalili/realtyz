@@ -72,6 +72,10 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const [excelContacts, setExcelContacts] = useState<{ id: string; name: string }[]>([]);
   const [filter, setFilter] = useState('');
   const [source, setSource] = useState('');
+  const [contentChoice, setContentChoice] = useState('');
+  const [storyAll, setStoryAll] = useState(true);
+  const [storyPicked, setStoryPicked] = useState<string[]>([]);
+  const [storySearch, setStorySearch] = useState('');
   const [recipientsOpen, setRecipientsOpen] = useState(false);
   const [callReady, setCallReady] = useState<boolean | null>(null);
   const [template, setTemplate] = useState<WaTemplateSelection | null>(null);
@@ -148,8 +152,8 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
     const key = personalWaRecipientKey('contacts', workspace, user.id, instanceId);
     void readPersonalWaSnapshot('contacts', workspace, user.id, instanceId).then(rows => { if (!rows) return; const current = client.getQueryData<unknown[]>(key); if (!current || current.length === 0) { client.setQueryData(key, rows); writeRecipientCache('contacts', workspace, instanceId, rows); } });
   }, [workspace, user?.id, instanceId]);
-  const groups = usePersonalWaGroups({ workspace, user: user?.id, instance: instanceId, enabled: channel === 'personal' && kind === 'group' && connected, read: () => readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }) });
-  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && kind === 'contact' && source === 'whatsapp' && connected && !!instanceId, retry: false, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
+  const groups = usePersonalWaGroups({ workspace, user: user?.id, instance: instanceId, enabled: channel === 'personal' && (kind === 'group' || kind === 'status') && connected, read: () => readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }) });
+  const waContacts = useQuery({ queryKey: personalWaRecipientKey('contacts', workspace, user?.id, instanceId), queryFn: async () => { const rows = await readContacts({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); writeRecipientCache('contacts', workspace, instanceId, rows); writePersonalWaSnapshot('contacts', workspace, user?.id, instanceId, rows); return rows; }, initialData: () => readRecipientCache('contacts', workspace, instanceId), initialDataUpdatedAt: 0, enabled: channel === 'personal' && ((kind === 'contact' && source === 'whatsapp') || kind === 'status') && connected && !!instanceId, retry: false, staleTime: 60000, refetchInterval: 120000, refetchOnWindowFocus: false });
 
   const contactIds = (contactSource === 'excel' ? [] : (waContacts.data ?? [])).map(row => row.id.split('@')[0] ?? '').filter(Boolean).slice(0, 2000);
   const contactInfo = useQuery({ queryKey: ['personal-wa-contact-info', workspace, user?.id, contactIds.length, contactIds[0]], enabled: recipientsOpen && kind === 'contact' && contactIds.length > 0, staleTime: 60000, queryFn: () => loadPersonalContactInfo(workspace, contactIds) });
@@ -217,7 +221,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
     const content = contentRef.current;
     // Just enough height to pin the circles, never an empty white area to scroll into.
     if (content) content.style.minHeight = `${Math.max(0, main.clientHeight - el.offsetHeight)}px`;
-    const top = content ? content.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - el.offsetHeight : el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+    const top = content ? content.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - el.offsetHeight - 16 : el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
     main.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }, [step]);
   useEffect(() => {
@@ -328,7 +332,11 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const selectedCount = (accountId: string) => accountId === resolvedAccountId ? selected.length : (selectedByAccount[accountId] ?? []).length;
   const selectedTotal = campaignAccountIds.reduce((sum, accountId) => sum + selectedCount(accountId), 0);
   const ownAccountSources = campaignAccountIds.length <= 1 || source === 'whatsapp' || source === 'group' || source === 'status';
-  const allAccountRecipientsReady = kind === 'status' || campaignAccountIds.length > 0 && campaignAccountIds.every(accountId => selectedCount(accountId) > 0 && selectedCount(accountId) <= PERSONAL_WA_LIMITS.batch);
+  const allAccountRecipientsReady = kind === 'status' ? (storyAll || storyPicked.length > 0) : campaignAccountIds.length > 0 && campaignAccountIds.every(accountId => selectedCount(accountId) > 0 && selectedCount(accountId) <= PERSONAL_WA_LIMITS.batch);
+  const destinationHint = source === 'group' ? 'קבוצות' : source === 'status' ? 'סטורי' : source === 'system' ? 'לקוחות' : source ? 'אנשי קשר' : null;
+  const contentLabels: Record<string, string> = { free: 'הודעה חופשית', property: 'קידום נכס', recorded: 'מוקלטת', drafts: 'טיוטה', sent: 'הודעה שנשלחה' };
+  const recipientsHint = kind === 'status' ? (storyAll ? 'כולם' : storyPicked.length ? String(storyPicked.length) : null) : selectedTotal ? String(selectedTotal) : null;
+  const stepHints = [destinationHint, source ? recipientsHint : null, contentLabels[contentChoice] ?? null, null];
   const totalMessages = (kind === 'status' ? campaignAccountIds.length : selectedTotal) * (repeatOn && kind !== 'contact' ? repeatTimes : 1);
   const estimatedCredits = personalWaEstimatedCredits(totalMessages);
   const stepDone = [!!source, !!source && allAccountRecipientsReady, !!(message.trim() || media), false];
@@ -378,7 +386,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
         const repeatBatches = savedLaunch?.repeat ?? Array.from({ length: Math.min(9, Math.max(1, repeatTimes - 1)) }, () => crypto.randomUUID());
         const repeat = repeatOn && kind !== 'contact' ? { engine: kind, everyHours: Math.max(1, Math.round(repeatEvery)) * (repeatUnit === 'days' ? 24 : 1), batches: repeatBatches, ...(variationsValid ? { variations: variations.texts } : {}) } : undefined;
         if (multi) multiLaunchRef.current.batches[plan.accountId] = { launch: launchId, repeat: repeat?.batches ?? [] };
-        await launch({ data: { workspace, accountId: plan.accountId, batch: launchId, kind, targets, message, campaignName, acknowledged: true, ...(sendNow ? { immediate: true } : {}), ...(media ? { media } : {}), ...(repeat ? { repeat } : {}) } });
+        await launch({ data: { workspace, accountId: plan.accountId, batch: launchId, kind, targets, message, campaignName, acknowledged: true, ...(sendNow ? { immediate: true } : {}), ...(media ? { media } : {}), ...(repeat ? { repeat } : {}), ...(kind === 'status' && !storyAll ? { statusParticipants: storyPicked.filter(id => id.endsWith('@c.us')), statusGroups: storyPicked.filter(id => id.endsWith('@g.us')) } : {}) } });
         allBatches.push(launchId, ...(repeat?.batches ?? []));
         expected += targets.length * (1 + (repeat?.batches.length ?? 0));
       }
@@ -408,7 +416,7 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
   const pickAudience = (feature: 'contacts' | 'groups' | 'story' | 'clients') => {
     const value = feature === 'contacts' ? 'whatsapp' : feature === 'groups' ? 'group' : feature === 'story' ? 'status' : 'system';
     setSource(value); setSelected([]); setMedia(undefined); setBatch(null); setContactSource('whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setFilter(''); setRecipientsOpen(true); setArchivedOpen(false);
-    setStep(value === 'status' ? 2 : 1);
+    setStep(1); setStoryAll(true); setStoryPicked([]); setStorySearch('');
   };
   const audienceFeature = source === 'whatsapp' || source === 'excel' || source === 'paste' ? 'contacts' : source === 'group' ? 'groups' : source === 'status' ? 'story' : source === 'system' ? 'clients' : null;
   const audienceUi = <div role="group" aria-label="למי שולחים?" className="space-y-3">
@@ -416,6 +424,21 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {(['contacts', 'groups', 'story', 'clients'] as const).map(feature => <WaFeatureTile key={feature} feature={feature} active={audienceFeature === feature} onClick={() => pickAudience(feature)} />)}
     </div>
+  </div>;
+  const storyRows = [...(groups.data ?? []).filter(group => !group.archived).map(group => ({ id: group.id, name: group.name, group: true })), ...(waContacts.data ?? []).map(contact => ({ id: contact.id, name: contact.name, group: false }))];
+  const storyQuery = storySearch.trim().toLowerCase();
+  const storyVisible = (storyQuery ? storyRows.filter(row => row.name.toLowerCase().includes(storyQuery) || row.id.includes(storyQuery)) : storyRows).slice(0, 300);
+  const storyAudienceUi = <div role="region" aria-label="מי יראה את הסטורי" className="space-y-3 pt-[15px]">
+    <h2 className="text-center text-lg font-bold">מי יראה את הסטורי?</h2>
+    <div className="grid grid-cols-2 gap-2">
+      {[{ all: true, label: 'כל אנשי הקשר' }, { all: false, label: 'נבחרים בלבד' }].map(option => <button key={option.label} type="button" aria-pressed={storyAll === option.all} onClick={() => setStoryAll(option.all)} className={`rounded-lg border px-3 py-2 text-sm font-semibold ${storyAll === option.all ? 'border-success bg-success/10 text-foreground' : 'border-border text-muted-foreground'}`}>{option.label}</button>)}
+    </div>
+    {!storyAll && <>
+      <Input aria-label="חיפוש קבוצות ואנשי קשר" value={storySearch} onChange={event => setStorySearch(event.target.value)} placeholder="חיפוש לפי שם או מספר" />
+      {storyPicked.length > 0 && <label className="flex items-center gap-2 text-sm"><Checkbox checked={storyVisible.every(row => storyPicked.includes(row.id))} onCheckedChange={checked => setStoryPicked(previous => checked === true ? [...new Set([...previous, ...storyVisible.map(row => row.id)])] : previous.filter(id => !storyVisible.some(row => row.id === id)))} />בחירת כל המוצגים ({storyVisible.length})</label>}
+      <div className="max-h-[40dvh] overflow-y-auto">{(groups.isPending && waContacts.isPending) ? <p role="status" className="py-2 text-sm text-muted-foreground">טוען קבוצות ואנשי קשר…</p> : storyVisible.length === 0 ? <p className="py-2 text-sm text-muted-foreground">לא נמצאו תוצאות</p> : storyVisible.map(row => <label key={row.id} className="flex min-w-0 items-center gap-2 py-1.5 text-sm"><Checkbox checked={storyPicked.includes(row.id)} onCheckedChange={checked => setStoryPicked(previous => checked === true ? [...new Set([...previous, row.id])] : previous.filter(id => id !== row.id))} /><span className="min-w-0 flex-1 truncate">{row.name}</span><span className="shrink-0 text-xs text-muted-foreground">{row.group ? 'קבוצה' : 'איש קשר'}</span></label>)}</div>
+    </>}
+    {(storyAll || storyPicked.length > 0) && <div className="flex justify-end"><Button type="button" variant="success" className="h-12 px-4 text-base font-bold" onClick={() => setStep(2)}>{storyAll ? 'המשך לתוכן' : `נבחרו ${storyPicked.length} והמשך`}</Button></div>}
   </div>;
   const recipientsUi = <div id="personal-wa-recipients" role="region" aria-label={kind === 'group' ? 'בחירת קבוצות' : 'בחירת נמענים'} className="space-y-3 pt-[15px]">
       {source === 'excel' && <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border p-3 text-sm"><FileSpreadsheet className="h-5 w-5" />העלאת Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void loadExcel(file).then(() => setRecipientsOpen(true)); event.target.value = ''; }} /></label>}
@@ -473,12 +496,12 @@ export function PersonalWhatsAppCampaign({ workspace, direct, onSourceChange, ba
       <TabsContent value="personal" className="pt-2">
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
-<div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-1"><WaCampaignStepper steps={stepLabels} current={step} done={stepDone} onOpen={index => { if (index > step && !stepDone.slice(0, index).every(Boolean)) return; setRecipientsOpen(true); setStep(index); }} /></div>
-      <div ref={contentRef} className="space-y-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } }}>
+<div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-1"><WaCampaignStepper steps={stepLabels} current={step} done={stepDone} hints={stepHints} onOpen={index => { if (index > step && !stepDone.slice(0, index).every(Boolean)) return; setRecipientsOpen(true); setStep(index); }} /></div>
+      <div ref={contentRef} className="space-y-4 pt-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } }}>
       {step === 1 && !source && audienceUi}
       {step === 0 && audienceUi}
-      {step === 1 && source && kind !== 'status' && recipientsUi}
-      <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker key={`${draftKey}:${pickerReset}`} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={() => setStep(3)} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
+      {step === 1 && source && (kind === 'status' ? storyAudienceUi : recipientsUi)}
+      <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker key={`${draftKey}:${pickerReset}`} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={mode => { setContentChoice(mode); setStep(3); }} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
       {summaryVisible && (kind === 'group' || kind === 'status') && !!(message.trim() || media) && <div className="space-y-3 rounded-md border border-border p-3">
         <div className="flex items-center justify-between gap-3">
           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right font-semibold" aria-expanded={repeatOpen} aria-label={kind === 'group' ? 'פתיחת פרסום חוזר לקבוצות' : 'פתיחת פרסום חוזר לסטורי'} onClick={() => setRepeatOpen(value => !value)}><Repeat className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1">{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${repeatOpen ? 'rotate-180' : ''}`} /></button>

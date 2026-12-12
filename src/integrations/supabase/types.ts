@@ -10106,6 +10106,28 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_wa_status_audiences: {
+        Row: {
+          batch: string
+          created_at: string
+          participants: string[]
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch: string
+          created_at?: string
+          participants?: string[]
+          workspace_owner_id: string
+        }
+        Update: {
+          batch?: string
+          created_at?: string
+          participants?: string[]
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_wa_usage_acceptances: {
         Row: {
           accepted_at: string

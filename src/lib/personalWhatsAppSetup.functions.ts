@@ -117,7 +117,19 @@ export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middlewar
   const { data: profile, error } = await context.supabase.from('profiles').select('full_name,avatar_url').eq('id', context.userId).maybeSingle();
   if (error) throw new Error('לא ניתן לטעון את פרטי הפרופיל');
   const fullName = String(profile?.full_name ?? '').trim();
-  if (!data.phone) return { fullName, phone: null, avatarUrl: profile?.avatar_url ?? null, photoStatus: profile?.avatar_url ? 'available' as const : 'unavailable' as const };
+  if (!data.phone) {
+    // The connected account reports its own photo and number, so no saved phone is needed.
+    try {
+      const { loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
+      const { personalGreenRequest } = await import('./personalWhatsAppProvider.server');
+      const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+      const connection = await loadPersonalConnection(supabaseAdmin, data.workspace);
+      const settings = await personalGreenRequest(connection, 'getWaSettings') as Record<string, unknown> | null;
+      const url = String(settings?.['avatar'] ?? '').trim();
+      if (/^https:\/\//i.test(url)) return { fullName, phone: connection.phone, avatarUrl: url, photoStatus: 'available' as const };
+    } catch { /* fall back to the saved profile photo */ }
+    return { fullName, phone: null, avatarUrl: profile?.avatar_url ?? null, photoStatus: profile?.avatar_url ? 'available' as const : 'unavailable' as const };
+  }
 
   const normalized = `972${data.phone.slice(1)}`;
   const instance = process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '';

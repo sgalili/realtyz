@@ -19,7 +19,7 @@ export function WhatsAppAccountIdentity({ workspace, phone, official = false, hi
   const image = official ? officialAvatar.data?.avatarUrl || ritaAvatar : profile.data?.avatarUrl;
   const shownPhone = official ? number.data ?? OFFICIAL_WABA_PHONE : phone;
   return <span className="flex w-full min-w-0 items-center justify-start gap-2 text-right">
-    {image ? <img src={image} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{(profile.data?.fullName || '').split(/\s+/).map(part => part[0] ?? '').join('').slice(0, 2)}</span>}
-    <span className="min-w-0">{!hideName && <span className="block truncate text-sm font-semibold">{name}</span>}<span dir="ltr" className="block text-xs font-normal text-muted-foreground">{shownPhone ? formatPhoneDisplay(shownPhone) : 'מספר לא נשמר'}</span></span>
+    {image ? <img src={image} alt="" referrerPolicy="no-referrer" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{(profile.data?.fullName || '').split(/\s+/).map(part => part[0] ?? '').join('').slice(0, 2)}</span>}
+    <span className="min-w-0">{!hideName && <span className="block truncate text-sm font-semibold">{name}</span>}<span dir="ltr" className="block text-xs font-normal text-muted-foreground">{(shownPhone || profile.data?.phone) ? formatPhoneDisplay(shownPhone || profile.data?.phone || '') : 'מספר לא נשמר'}</span></span>
   </span>;
 }

@@ -39,7 +39,7 @@ type RootMode = '' | 'free' | 'property' | 'templates' | 'active' | 'drafts' | '
 
 type Props = {
   slideView?: 'choices' | 'details';
-  onContentChoice?: () => void;
+  onContentChoice?: (mode: string) => void;
   localDraftKey?: string | undefined;
   onAttachFile?: () => void;
   onAttachAudio?: (file: File) => void;
@@ -276,7 +276,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
         openRitaAction('close'); chooseMode('template'); onPropertyChange?.(null); onCallReadinessChange?.(null);
         return;
       }
-      onContentChoice?.();
+      onContentChoice?.(v);
       const mode = v as RootMode;
       setRootMode(mode); setShowValidation(false); setCreatorOpen(false);
       setDraftComposer(false);

@@ -13,12 +13,12 @@ const PERSONAL_GREEN_REASONS: Record<string, string> = {
   connection_unavailable: 'החיבור האישי אינו זמין בחשבון הזה.',
   group_list_unavailable: 'לא ניתן לקרוא כרגע את רשימת הקבוצות מוואטסאפ. נסו שוב בעוד רגע.',
 };
-export async function personalGreenRequest(connection: PersonalGreenConnection, method: string, body?: Record<string, unknown>, request: typeof fetch = fetch): Promise<unknown> {
+export async function personalGreenRequest(connection: PersonalGreenConnection, method: string, body?: Record<string, unknown>, request: typeof fetch = fetch, timeoutMs = 15000): Promise<unknown> {
   if (!/^\d+$/.test(connection.instance) || !connection.token) throw new PersonalGreenError('connection_unavailable');
   try {
     const response = await request(`https://api.green-api.com/waInstance${connection.instance}/${method}/${encodeURIComponent(connection.token)}`, {
       method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' },
-      ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000),
+      ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) throw new PersonalGreenError(response.status === 429 ? 'provider_rate_limit' : response.status === 403 ? 'provider_permission_or_restriction' : `provider_http_${response.status}`);
     return await response.json();
@@ -42,14 +42,14 @@ export async function checkPersonalGreenReadable(connection: PersonalGreenConnec
   const state = record(await personalGreenRequest(connection, 'getStateInstance', undefined, request));
   if (state['stateInstance'] !== 'authorized') throw new PersonalGreenError('whatsapp_not_authorized_or_warning');
 }
+// getChats answers in about a second even on large accounts, while getContacts can take over 30 seconds,
+// so groups come from the chat list (names and archive state included) and contacts fall back to it.
 export async function personalGreenGroups(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
-  const contacts = await personalGreenRequest(connection, 'getContacts', undefined, request);
-  if (!Array.isArray(contacts)) throw new PersonalGreenError('group_list_unavailable');
-  // Archive state comes from the chat list; when it is unavailable every group stays in the main list.
-  const chats = await personalGreenRequest(connection, 'getChats', undefined, request).catch(() => null);
-  const archived = new Set(Array.isArray(chats) ? chats.map(record).filter(chat => chat['archive'] === true || chat['archived'] === true || chat['isArchived'] === true).map(chat => String(chat['id'] ?? '')) : []);
-  return contacts.map(record).filter(contact => /^[\d-]+@g\.us$/.test(String(contact['id'] ?? '')))
-    .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']), archived: archived.has(String(contact['id'])) || contact['archive'] === true })).slice(0, 500);
+  let rows = await personalGreenRequest(connection, 'getChats', undefined, request, 20000).catch(() => null);
+  if (!Array.isArray(rows) || !rows.some(row => /@g\.us$/.test(String(record(row)['id'] ?? '')))) rows = await personalGreenRequest(connection, 'getContacts', undefined, request, 25000);
+  if (!Array.isArray(rows)) throw new PersonalGreenError('group_list_unavailable');
+  return rows.map(record).filter(row => /^[\d-]+@g\.us$/.test(String(row['id'] ?? '')))
+    .map(row => ({ id: String(row['id']), name: String(row['name'] || row['contactName'] || row['id']), archived: row['archive'] === true || row['archived'] === true || row['isArchived'] === true })).slice(0, 500);
 }
 /** Photo and member count for a few groups; each failure simply leaves the field empty. */
 export async function personalGreenGroupDetails(connection: PersonalGreenConnection, ids: string[], request: typeof fetch = fetch) {
@@ -68,9 +68,12 @@ export async function personalGreenGroupDetails(connection: PersonalGreenConnect
   return out;
 }
 export async function personalGreenContacts(connection: PersonalGreenConnection, request: typeof fetch = fetch) {
-  const contacts = await personalGreenRequest(connection, 'getContacts', undefined, request);
+  let contacts = await personalGreenRequest(connection, 'getContacts', undefined, request, 25000).catch(() => null);
+  if (!Array.isArray(contacts)) contacts = await personalGreenRequest(connection, 'getChats', undefined, request, 20000);
   if (!Array.isArray(contacts)) throw new PersonalGreenError('contact_list_unavailable');
-  return contacts.map(record).filter(contact => /^972\d{8,9}@c\.us$/.test(String(contact['id'] ?? '')))
+  // Named contacts first so the 2000 row cap keeps the people the user actually saved.
+  const sorted: unknown[] = [...contacts].sort((a, b) => Number(!!(record(b)['name'] || record(b)['contactName'])) - Number(!!(record(a)['name'] || record(a)['contactName'])));
+  return sorted.map(record).filter(contact => /^972\d{8,9}@c\.us$/.test(String(contact['id'] ?? '')))
     .map(contact => ({ id: String(contact['id']), name: String(contact['name'] || contact['contactName'] || contact['id']).slice(0, 200) })).slice(0, 2000);
 }
 /** WhatsApp-owned display names and photos for the visible contacts only. */
@@ -98,14 +101,14 @@ export async function personalGreenChatHistory(connection: PersonalGreenConnecti
   return personalGreenRequest(connection, 'getChatHistory', { chatId, count: boundedCount }, request);
 }
 
-export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status' | 'contact', target: string, message: string, request: typeof fetch = fetch, media?: { urlFile: string; fileName: string }) {
+export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status' | 'contact', target: string, message: string, request: typeof fetch = fetch, media?: { urlFile: string; fileName: string }, participants: string[] = []) {
   await checkPersonalGreen(connection, request);
   if (kind === 'group') {
     const groups = await personalGreenGroups(connection, request);
     if (!groups.some(group => group.id === target)) throw new PersonalGreenError('group_no_longer_available');
   }
   const method = media ? kind === 'status' ? 'sendMediaStatus' : 'sendFileByUrl' : kind === 'status' ? 'sendTextStatus' : 'sendMessage';
-  const body = media ? kind === 'status' ? { ...media, caption: message, participants: [] } : { ...media, chatId: target, caption: message } : kind === 'status' ? { message, participants: [] } : { chatId: target, message, linkPreview: false };
+  const body = media ? kind === 'status' ? { ...media, caption: message, participants } : { ...media, chatId: target, caption: message } : kind === 'status' ? { message, participants } : { chatId: target, message, linkPreview: false };
   const result = record(await personalGreenRequest(connection, method, body, request));
   if (typeof result['idMessage'] === 'string' && result['idMessage']) return result['idMessage'];
   // No message ID: never resend (that could duplicate). Look the message up in the recent outgoing list a few times instead.

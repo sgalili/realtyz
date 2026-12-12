@@ -29,7 +29,7 @@ function PermissionsForm({ workspace, instance, onClose, deliverySettings }: { w
 }
 
 function PermissionsEditor({ workspace, instance, initial, onClose, deliverySettings }: { workspace: string; instance: string; initial: PersonalWaReplySettings; onClose: () => void; deliverySettings?: ReactNode }) {
-  const [hoursExpanded, setHoursExpanded] = useState(true);
+  const [hoursExpanded, setHoursExpanded] = useState(false);
   const [uniform, setUniform] = useState(() => (initial.dailyHours ?? []).every(row => row.start === initial.start && row.end === initial.end));
   const [identityChosen, setIdentityChosen] = useState(false);
   const [modeChosen, setModeChosen] = useState(false);

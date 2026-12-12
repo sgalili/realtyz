@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /** Silver stages, green completion and a light current stage, without restoring a number after completion. */
-export function WaCampaignStepper({ steps, current, done, onOpen }: { steps: string[]; current: number; done: boolean[]; onOpen: (index: number) => void }) {
+export function WaCampaignStepper({ steps, current, done, onOpen, hints = [] }: { steps: string[]; current: number; done: boolean[]; onOpen: (index: number) => void; hints?: (string | null | undefined)[] }) {
   return <div className="space-y-2" aria-label="שלבי יצירת הקמפיין">
     <ol className="flex w-full items-start">
       {steps.map((label, index) => {
@@ -22,6 +22,7 @@ export function WaCampaignStepper({ steps, current, done, onOpen }: { steps: str
             {complete ? <Check className="h-4 w-4" /> : index + 1}
           </Button>
           <span className={`truncate text-[13px] ${active ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>{label}</span>
+          {hints[index] && <span className="-mt-1 max-w-full truncate text-[11px] leading-tight text-muted-foreground">({hints[index]})</span>}
         </li>;
       })}
     </ol>
