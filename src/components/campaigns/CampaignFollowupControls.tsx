@@ -3,5 +3,5 @@ import { activityModeToFollowup, followupToActivityMode } from '@/lib/activityMo
 import { ActivityModeCubes } from './ActivityModeCubes';
 
 export function CampaignFollowupControls({value,onChange}:{value:CampaignFollowup;onChange:(value:CampaignFollowup)=>void}){
- return <section aria-label="המשך ואופן הפעילות" className="space-y-2 border-y border-border py-3" dir="rtl"><h3 className="text-base font-semibold">המשך ואופן הפעילות</h3><ActivityModeCubes compact value={followupToActivityMode(value)} onChange={mode=>onChange(activityModeToFollowup(mode))}/></section>;
+ return <section aria-label="המשך ואופן הפעילות" className="space-y-2 border-b border-border pb-3 pt-1" dir="rtl"><h3 className="text-base font-semibold">המשך ואופן הפעילות</h3><ActivityModeCubes compact value={followupToActivityMode(value)} onChange={mode=>onChange(activityModeToFollowup(mode))}/></section>;
 }
