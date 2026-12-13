@@ -32,7 +32,7 @@ export function DeleteAccountButton({ showLabel = false }: { showLabel?: boolean
   };
   const confirm = async () => {
     setBusy(true);
-    try { await call({ action: 'confirm', code }); await supabase.auth.signOut(); window.location.href = '/'; }
+    try { await call({ action: 'confirm', code }); await Promise.race([supabase.auth.signOut({ scope: 'local' }), new Promise(r => window.setTimeout(r, 2000))]).catch(() => undefined); window.location.replace('/'); }
     catch (e) { toast.error((e as Error).message); setBusy(false); }
   };
   return <>
@@ -43,20 +43,20 @@ export function DeleteAccountButton({ showLabel = false }: { showLabel?: boolean
     <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
       <DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-sm text-right">
         <DialogHeader className="text-right">
-          <DialogTitle>מחיקת החשבון לצמיתות</DialogTitle>
+          <DialogTitle>למחוק את החשבון לצמיתות?</DialogTitle>
           <DialogDescription>החשבון והנתונים הפעילים שלכם יימחקו לצמיתות. לא ניתן לבטל את המחיקה. רשומת זיהוי מוגנת תישמר לעיון מנהל העל בלבד. ננסה לשלוח קוד בוואטסאפ ובאימייל אמיתי המשויך לחשבון.</DialogDescription>
         </DialogHeader>
         {sent && <>
-          <p role="status" className="text-sm">{channels.includes('whatsapp') ? 'קוד נשלח בוואטסאפ.' : ''} {channels.includes('email') ? 'קוד הועבר לשליחה באימייל.' : ''} הקוד תקף ל־10 דקות.</p>
+          <p role="status" className="text-sm">{channels.includes('whatsapp') ? 'קוד נשלח בוואטסאפ.' : ''} {channels.includes('email') ? 'קוד הועבר לשליחה באימייל.' : ''} הקוד תקף עשר דקות.</p>
           <Input aria-label="קוד אימות למחיקת החשבון" autoComplete="one-time-code" inputMode="numeric" dir="ltr" maxLength={6} placeholder="קוד אימות" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
           <div className="flex items-start gap-2"><Checkbox id="delete-account-ack" checked={acknowledged} disabled={busy} onCheckedChange={v => setAcknowledged(v === true)} /><Label htmlFor="delete-account-ack" className="leading-relaxed">ברור לי שהמחיקה סופית ולא ניתנת לביטול.</Label></div>
           <Button variant="link" disabled={busy} onClick={() => void send()}>שליחת קוד מחדש</Button>
         </>}
-        <div className="flex gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>ביטול</Button>
           {sent
-            ? <Button variant="destructive" className="flex-1" disabled={busy || code.length !== 6 || !acknowledged} onClick={() => void confirm()}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}מחיקה סופית</Button>
-            : <Button variant="destructive" className="flex-1" disabled={busy} onClick={() => void send()}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}שליחת קוד</Button>}
-          <Button variant="ghost" disabled={busy} onClick={() => setOpen(false)}>ביטול</Button>
+            ? <Button variant="destructive" disabled={busy || code.length !== 6 || !acknowledged} onClick={() => void confirm()}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}מחיקה סופית</Button>
+            : <Button variant="destructive" disabled={busy} onClick={() => void send()}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}מחיקת החשבון ושליחת קוד</Button>}
         </div>
       </DialogContent>
     </Dialog>

@@ -46,3 +46,5 @@
 - Human handoffs go through rita_request_human_handoff (service-only, dedupe key per call/message) from ritaVoiceWebhook and rita-live, then official WhatsApp per Super Admin. Why: one atomic record without duplicate alerts.
 - Personal WhatsApp: sends without a provider ID are verified via lastOutgoingMessages (max 3 checks) and never resent; all authorized personal-instance inbound, outgoing and status webhooks persist to personal_whatsapp_message_log (Rita never replies from it). Why: no duplicates, no silently dropped messages.
 - Personal WhatsApp linking codes are issued only after readyInstanceForPairing: setSettings only when the provider's saved settings differ, and two consecutive notAuthorized reads (after a reboot is seen starting). Why: an instance restart after issuing voids the code and WhatsApp reports the link failed.
+
+- router-compat Navigate navigates once per target and never wraps the router Navigate, whose per-render re-navigation looped guards and froze sign out. Why: no redirect loop while the destination loads.

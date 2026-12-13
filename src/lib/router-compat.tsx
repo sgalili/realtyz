@@ -10,7 +10,6 @@ import {
   useSearch as tsSearch,
   useRouter,
   Link as TSLink,
-  Navigate as TSNavigate,
   Outlet as TSOutlet,
   RouterContextProvider,
   createMemoryHistory,
@@ -26,6 +25,8 @@ import {
   useContext,
   useMemo,
   useCallback,
+  useLayoutEffect,
+  useRef,
   forwardRef,
   type ComponentProps,
   type ReactElement,
@@ -183,9 +184,18 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
 
 // ---------- Navigate ----------
 
+// Navigates once per target. The router's own Navigate re-navigates on every render
+// (its props object is new each time), which loops forever when a guard keeps
+// rendering it while the destination is still loading, freezing the screen on sign out.
 export function Navigate({ to, replace, state }: { to: string; replace?: boolean; state?: unknown }) {
-  const { pathname, search, hash } = parseTo(to);
-  return <TSNavigate to={pathname as never} search={search as never} hash={hash} state={state as never} replace={replace} />;
+  const navigate = useNavigate();
+  const sent = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (sent.current === to) return;
+    sent.current = to;
+    navigate(to, { replace, state });
+  }, [to, replace, state, navigate]);
+  return null;
 }
 
 // ---------- Outlet ----------

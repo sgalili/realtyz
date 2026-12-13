@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { CompleteProfileBanner, type ProfileSavedDetail } from '@/components/profile/CompleteProfileBanner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import KnowledgeBase from '@/pages/KnowledgeBase';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -224,6 +224,8 @@ function hasRealEmailLogin(user: any): boolean {
 
 function PersonalTab() {
   const { user, signOut } = useAuth();
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const language = usePersonalLanguage();
   const queryClient = useQueryClient();
   const identity = useAccountIdentity();
@@ -437,6 +439,8 @@ function PersonalTab() {
   }, [verifiedBrokerLicense, brokerLicense, storedLicense, verifiedLicenseLocked, showBrokerFields, isOwnProfile]);
 
   const handleSignOut = async () => {
+    setSignOutOpen(false);
+    setSigningOut(true);
     window.localStorage.setItem(DEMO_EXIT_PENDING_KEY, 'true');
     window.localStorage.setItem('realtyz-demo-mode', 'false');
     window.localStorage.setItem('realtyz-authenticated-session', 'false');
@@ -542,12 +546,25 @@ function PersonalTab() {
         {isOwnProfile && <BrokerLicenseGraceCard />}
         {profileOwnerId && <UpgradeToBrokerButton profileOwnerId={profileOwnerId} />}
         <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <Button type="button" onClick={handleSignOut} variant="outline" size="lg" className="w-full gap-2 text-base border-destructive/30 text-destructive hover:bg-destructive/10">
+          <Button type="button" onClick={() => setSignOutOpen(true)} disabled={signingOut} variant="outline" size="lg" className="w-full gap-2 text-base border-destructive/30 text-destructive hover:bg-destructive/10">
             <LogOut className="h-4 w-4" />יציאה
           </Button>
           {user && <DeleteAccountButton showLabel />}
         </div>
       </div>
+
+      <Dialog open={signOutOpen} onOpenChange={setSignOutOpen}>
+        <DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-sm text-right">
+          <DialogHeader className="text-right">
+            <DialogTitle>לצאת מהחשבון?</DialogTitle>
+            <DialogDescription>לאחר היציאה תועברו למסך הכניסה. אפשר להתחבר שוב בכל רגע.</DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center justify-between gap-3">
+            <Button type="button" variant="outline" onClick={() => setSignOutOpen(false)}>ביטול</Button>
+            <Button type="button" variant="destructive" onClick={() => void handleSignOut()}>יציאה מהחשבון</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={removeLicenseOpen} onOpenChange={(o) => !removingLicense && setRemoveLicenseOpen(o)}>
         <AlertDialogContent dir="rtl">

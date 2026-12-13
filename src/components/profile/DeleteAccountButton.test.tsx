@@ -11,7 +11,7 @@ describe('account deletion confirmation', () => {
     mocks.invoke.mockResolvedValue({ data: { ok: true, sent: ['whatsapp'] }, error: null });
     render(<DeleteAccountButton />);
     fireEvent.click(screen.getByRole('button', { name: 'מחיקת החשבון' }));
-    fireEvent.click(screen.getByRole('button', { name: 'שליחת קוד' }));
+    fireEvent.click(screen.getByRole('button', { name: 'מחיקת החשבון ושליחת קוד' }));
     const input = await screen.findByRole('textbox', { name: 'קוד אימות למחיקת החשבון' });
     fireEvent.change(input, { target: { value: '12345' } });
     fireEvent.click(screen.getByRole('checkbox'));
