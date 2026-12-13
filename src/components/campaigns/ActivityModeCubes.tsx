@@ -1,0 +1,71 @@
+import { Bell, Bot, PencilLine, UserRound } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import {
+  ACTIVITY_MODE_HINTS,
+  ACTIVITY_MODE_LABELS,
+  ACTIVITY_MODE_ORDER,
+  type ActivityMode,
+} from "@/lib/activityMode";
+
+const ICONS = {
+  self: UserRound,
+  alert: Bell,
+  autopilot: Bot,
+  copilot: PencilLine,
+} as const;
+
+/** The only control for "המשך ואופן הפעילות": four cubes, no dropdowns. */
+export function ActivityModeCubes({
+  value,
+  onChange,
+  disabled = false,
+  label = "אופן הפעילות",
+  compact = false,
+}: {
+  value: ActivityMode | null;
+  onChange: (mode: ActivityMode) => void;
+  disabled?: boolean;
+  label?: string;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      className="grid grid-cols-2 gap-2"
+      role="radiogroup"
+      aria-label={label}
+      dir="rtl"
+    >
+      {ACTIVITY_MODE_ORDER.map((mode) => {
+        const Icon = ICONS[mode];
+        const selected = value === mode;
+        return (
+          <Button
+            key={mode}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={disabled}
+            variant={selected ? "secondary" : "outline"}
+            className={cn(
+              "h-auto min-w-0 flex-col gap-1 whitespace-normal px-2 text-center",
+              compact ? "min-h-[4.5rem] py-2" : "min-h-24 py-4",
+              selected && "ring-1 ring-primary",
+            )}
+            onClick={() => onChange(mode)}
+          >
+            <Icon className={compact ? "!h-5 !w-5" : "!h-6 !w-6"} aria-hidden />
+            <span
+              className={cn("font-semibold", compact ? "text-base" : "text-lg")}
+            >
+              {ACTIVITY_MODE_LABELS[mode]}
+            </span>
+            <span className="text-xs font-normal text-muted-foreground">
+              {ACTIVITY_MODE_HINTS[mode]}
+            </span>
+          </Button>
+        );
+      })}
+    </div>
+  );
+}

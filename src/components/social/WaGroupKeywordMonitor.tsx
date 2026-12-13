@@ -22,12 +22,13 @@ import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
 import { MONITORING_TREATMENTS, readMonitoringTreatment, saveMonitoringTreatment } from '@/lib/monitoringPresentation';
 import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
 import { PersonalWaAccountSelector } from '@/components/campaigns/PersonalWaAccountSelector';
+import { isPersonalWaAccountUsable } from '@/lib/personalWhatsAppAccounts';
 
 type Data = Awaited<ReturnType<typeof readWaGroupMonitor>>;
 type Rule = Data['rules'][number];
 type Finding = Data['findings'][number];
 
-export function WaGroupKeywordMonitor({ paused = false }: { paused?: boolean; onBack?: () => void; onPause?: () => void; onResume?: () => void }) {
+export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAccountId, onAccountChange }: { paused?: boolean; accountId?: string | null; onAccountChange?: (accountId: string) => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -38,10 +39,13 @@ export function WaGroupKeywordMonitor({ paused = false }: { paused?: boolean; on
   const readGroups = useServerFn(getPersonalWaGroups);
   const readAccounts = useServerFn(getPersonalWaAccounts);
   const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', user?.id], enabled: !!user, queryFn: () => readAccounts() });
-  const [accountId, setAccountId] = useState<string | null>(null);
+  const [ownAccountId, setOwnAccountId] = useState<string | null>(null);
+  const accountId = controlledAccountId ?? ownAccountId;
+  const setAccountId = (id: string) => { setOwnAccountId(id); onAccountChange?.(id); };
   const accounts = accountsQuery.data ?? [];
   const primary = accounts.find(account => !account.secondary);
   const resolvedAccountId = accountId ?? primary?.id ?? null;
+  const switchable = accounts.filter(account => !!account.phone && isPersonalWaAccountUsable(account)).length > 1;
   const selectedAccount = accounts.find(account => account.id === resolvedAccountId);
   const setup = usePersonalWhatsAppSetup(selectedAccount?.secondary ? selectedAccount.id : undefined);
   const instance = setup.data?.instanceId;
@@ -67,7 +71,7 @@ export function WaGroupKeywordMonitor({ paused = false }: { paused?: boolean; on
   const rules = (q.data?.rules ?? []).filter(rule => !!rule.event_activation_at || rule.enabled === false);
   const findings = q.data?.findings ?? [];
   return <section dir="rtl" className="space-y-10">
-    <PersonalWaAccountSelector accounts={accounts} selectedIds={resolvedAccountId ? [resolvedAccountId] : []} activeId={resolvedAccountId} onActive={setAccountId} onChange={ids => { if (ids[0]) setAccountId(ids[0]); }} adding={false} />
+    {switchable && <PersonalWaAccountSelector accounts={accounts} selectedIds={resolvedAccountId ? [resolvedAccountId] : []} activeId={resolvedAccountId} onActive={setAccountId} onChange={ids => { if (ids[0]) setAccountId(ids[0]); }} adding={false} />}
     <MonitoringRuleForm key={`${editor?.id ?? 'new'}:${formVersion}`} {...(editor ? { initial: { keywords: editor.keywords, groupIds: editor.group_ids, treatment: readMonitoringTreatment(treatmentKey(editor.id)) } } : {})} groups={groups.data ?? []} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
     {q.isError && <p role="alert" className="text-base text-destructive">טעינת הניטורים נכשלה. <Button variant="link" onClick={refresh}>נסו שוב</Button></p>}
     {rules.length > 0 && <section className="space-y-4"><h2 className="text-xl font-semibold">הניטורים שלי</h2><div className="grid gap-4 sm:grid-cols-2">{rules.map(rule => <article key={rule.id} className="space-y-4 rounded-lg border border-border bg-card p-5"><div className="flex items-start justify-between gap-3"><h3 className="min-w-0 break-words text-lg font-semibold">{rule.keywords.join(' · ')}</h3><Switch checked={rule.enabled && !!rule.event_activation_at} aria-label={`הפעלת ${rule.name}`} onCheckedChange={enabled => void change({ data: { workspace, id: rule.id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} /></div><p className="text-base text-muted-foreground">{MONITORING_TREATMENTS[readMonitoringTreatment(treatmentKey(rule.id))]}</p><div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={busy || paused || q.data?.paused || !rule.enabled || q.data?.connection.status !== 'connected'} onClick={() => void launch(rule.id)}><Play />סריקה עכשיו</Button><div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`עריכת ${rule.name}`} onClick={() => setEditor(rule)}><Pencil /></Button><Button variant="ghost" size="icon" aria-label={`מחיקת ${rule.name}`} onClick={() => setRemove(rule)}><Trash2 /></Button></div></div></article>)}</div></section>}

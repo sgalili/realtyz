@@ -54,4 +54,6 @@
 
 - Hero back always returns to channel choice; an explicit new WhatsApp entry clears only submitted drafts while reloads and unfinished drafts retain state. Historical result failures never trigger entry toasts. Why: create a new campaign without losing unfinished work or replaying old warnings.
 
-- CampaignFollowupControls mount only after an actual preceding choice or nonblank typed content; recorded messages require attached audio, and free messages hide them again on deletion. WhatsApp uses canShowFollowupAfterChoice; selections appear only in controls, never duplicate summaries. Why: no empty-content settings or redundant choice text.
+- CampaignFollowupControls (four activity cubes) mount only after an actual preceding choice or nonblank typed content; recorded messages require attached audio, and free messages hide them again on deletion. WhatsApp uses canShowFollowupAfterChoice; selections appear only in controls, never duplicate summaries. Why: no empty-content settings or redundant choice text.
+
+- Follow-up/activity choices render only through ActivityModeCubes (four cubes: מענה בשמי, התראה בלבד, טייס אוטומטי, חצי אוטומט) with fixed mode/identity pairs in src/lib/activityMode.ts; never reintroduce dropdowns. Monitoring has no stop/resume controls: MonitoringIntervention lifts a user pause silently once a saved search is on, safety pauses stay. The published feed uses per-channel tabs from src/lib/campaignChannels.ts (hidden at zero, tab above one, status sort inside). Why: one compact activity control and per-channel visibility.

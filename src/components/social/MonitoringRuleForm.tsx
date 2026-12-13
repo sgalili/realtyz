@@ -1,20 +1,14 @@
 import { useState } from 'react';
-import { Bell, UserRound, PencilLine, Bot, Plus, X, Search, RefreshCw } from 'lucide-react';
+import { Plus, X, Search, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { monitoringKeywords, MONITORING_TREATMENTS, type MonitoringTreatment } from '@/lib/monitoringPresentation';
 import { toast } from 'sonner';
+import { ActivityModeCubes } from '@/components/campaigns/ActivityModeCubes';
 
 export type MonitoringFormValue = { keywords: string[]; groupIds: string[]; treatment: MonitoringTreatment };
-const modes = [
-  { id: 'alert', icon: Bell, hint: 'לטיפול ידני' },
-  { id: 'self', icon: UserRound, hint: 'תשובה ישירה שלי' },
-  { id: 'copilot', icon: PencilLine, hint: 'טיוטה לאישור שלי' },
-  { id: 'autopilot', icon: Bot, hint: 'מענה אוטומטי של ריטה' },
-] as const;
-
 export function MonitoringRuleForm({ initial, groups, loading = false, error = false, onRefresh, onSave, onCancel }: {
   initial?: MonitoringFormValue; groups: Array<{ id: string; name: string }>; loading?: boolean; error?: boolean;
   onRefresh: () => void; onSave: (value: MonitoringFormValue) => Promise<void>; onCancel: () => void;
@@ -50,7 +44,7 @@ export function MonitoringRuleForm({ initial, groups, loading = false, error = f
     </section>
     <section className="space-y-4" aria-labelledby="monitor-mode-title">
       <h2 id="monitor-mode-title" className="flex items-center gap-3 text-xl font-semibold"><span className="text-muted-foreground">3</span>איך לפעול כשנמצאת התאמה?</h2>
-      <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="אופן הטיפול בהתאמה">{modes.map(mode => <Button key={mode.id} type="button" role="radio" aria-checked={treatment === mode.id} variant={treatment === mode.id ? 'secondary' : 'outline'} className="h-auto min-h-24 min-w-0 flex-col gap-2 whitespace-normal px-3 py-4 text-center" onClick={() => setTreatment(mode.id)}><mode.icon className="!h-6 !w-6" /><span className="text-lg font-semibold">{MONITORING_TREATMENTS[mode.id]}</span><span className="text-sm font-normal text-muted-foreground">{mode.hint}</span></Button>)}</div>
+      <ActivityModeCubes label="אופן הטיפול בהתאמה" value={treatment} onChange={setTreatment} />
     </section>
     <div className="flex items-center justify-between gap-3 border-t border-border pt-5"><Button type="submit" variant="success" className="h-12 px-6 text-lg" disabled={!valid || busy}>{busy ? 'שומרים…' : 'הפעל ניטור'}</Button><Button type="button" variant="secondary" className="h-12 px-5 text-base" disabled={busy} onClick={onCancel}>ביטול</Button></div>
     <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{MONITORING_TREATMENTS[treatment]}</DialogTitle><DialogDescription className="text-base leading-7">הניטור יופעל והעדפת הטיפול תישמר במכשיר הזה. הפעלת ריטה מתבצעת מתוך הממצא עצמו: חצי אוטומט מכין טיוטה לאישור, וטייס אוטומטי דורש אישור נפרד לכל שיחה עד לסיומה. לא נשלחת הודעה בעקבות שמירת הניטור.</DialogDescription></DialogHeader><DialogFooter className="flex-row justify-between"><Button type="button" variant="success" disabled={busy} onClick={() => void save()}>אישור והפעלת ניטור</Button><Button type="button" variant="secondary" onClick={() => setConfirm(false)}>ביטול</Button></DialogFooter></DialogContent></Dialog>
