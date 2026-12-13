@@ -11,10 +11,10 @@ describe("activity mode cubes", () => {
     const cubes = screen.getAllByRole("radio");
     expect(cubes).toHaveLength(4);
     expect(cubes.map((cube) => cube.textContent)).toEqual([
-      expect.stringContaining("מענה בשמי"),
       expect.stringContaining("התראה בלבד"),
-      expect.stringContaining("טייס אוטומטי"),
+      expect.stringContaining("מענה בשמי"),
       expect.stringContaining("חצי אוטומט"),
+      expect.stringContaining("טייס אוטומטי"),
     ]);
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByRole("radio", { checked: true }).textContent).toContain(

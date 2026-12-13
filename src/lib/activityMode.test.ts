@@ -13,7 +13,7 @@ describe("activity mode cubes", () => {
   it("offers exactly the four requested choices in order", () => {
     expect(
       ACTIVITY_MODE_ORDER.map((mode) => ACTIVITY_MODE_LABELS[mode]),
-    ).toEqual(["מענה בשמי", "התראה בלבד", "טייס אוטומטי", "חצי אוטומט"]);
+    ).toEqual(["התראה בלבד", "מענה בשמי", "חצי אוטומט", "טייס אוטומטי"]);
   });
   it("round trips every cube through the stored campaign follow-up columns", () => {
     for (const mode of ACTIVITY_MODE_ORDER) {

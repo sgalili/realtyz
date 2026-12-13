@@ -11,10 +11,10 @@ import {
  */
 export type ActivityMode = MonitoringTreatment;
 export const ACTIVITY_MODE_ORDER: readonly ActivityMode[] = [
-  "self",
   "alert",
-  "autopilot",
+  "self",
   "copilot",
+  "autopilot",
 ];
 export const ACTIVITY_MODE_LABELS: Record<ActivityMode, string> =
   MONITORING_TREATMENTS;

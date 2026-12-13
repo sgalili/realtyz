@@ -24,7 +24,8 @@ import { AiCallCampaignPanel } from '@/components/campaigns/AiCallCampaignPanel'
 import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
-import { campaignChannelTabs, filterCampaignRows, presentStatusClasses, CAMPAIGN_STATUS_LABELS, type CampaignChannelId, type CampaignStatusClass } from '@/lib/campaignChannels';
+import { campaignChannelTabs, campaignChannelOf, filterCampaignRows, presentStatusClasses, CAMPAIGN_STATUS_LABELS, type CampaignChannelId, type CampaignStatusClass } from '@/lib/campaignChannels';
+import { PersonalWaCampaignList } from '@/components/campaigns/PersonalWaCampaignList';
 import { FacebookCloudConnectGate } from '@/components/social/FacebookCloudConnectGate';
 import { FacebookE2ETestPanel } from '@/components/social/FacebookE2ETestPanel';
 import { loadFbTestMode, subscribeFbTestMode, clampToTestTarget } from '@/lib/fbTestMode';
@@ -4365,7 +4366,7 @@ const GlobalSocialFeed = ({
   };
 
 
-  const channelTabs = campaignChannelTabs(rows);
+  const channelTabs = campaignChannelTabs(rows, channelTab);
   const channelRows = channelTab === 'all' ? [] : filterCampaignRows(rows, channelTab, 'all');
   const statusClasses = presentStatusClasses(channelRows);
   return (
@@ -4960,9 +4961,12 @@ const PublishedFeed = ({
 
 
   const [activeChannel, setActiveChannel] = useState<string>('all');
-  const [channelTab, setChannelTab] = useState<CampaignChannelId | 'all'>('all');
+  // ?feed=<channel> (from a channel title) opens the feed on that channel's tab.
+  const [feedSearch] = useSearchParams();
+  const feedChannel = campaignChannelOf(feedSearch.get('feed')) ?? 'all';
+  const [channelTab, setChannelTab] = useState<CampaignChannelId | 'all'>(feedChannel);
   const [statusClass, setStatusClass] = useState<CampaignStatusClass | 'all'>('all');
-  useEffect(() => { setChannelTab('all'); setStatusClass('all'); setSelectedFeedIds([]); }, [workspaceOwnerId]);
+  useEffect(() => { setChannelTab(feedChannel); setStatusClass('all'); setSelectedFeedIds([]); }, [workspaceOwnerId, feedChannel]);
   const [connectedChannels, setConnectedChannels] = useState<Set<string>>(() =>
     readFbBindingFlag(workspaceOwnerId) ? new Set(['facebook']) : new Set(),
   );
@@ -6245,8 +6249,9 @@ const PublishedFeed = ({
   }, [rows, optimisticRows, extensionQueue, deletedIds]);
   useEffect(() => {
     // A channel tab disappears once it has fewer than two campaigns; fall back to all.
-    if (channelTab !== 'all' && !campaignChannelTabs(networkRows).some((tab) => tab.id === channelTab)) { setChannelTab('all'); setStatusClass('all'); }
-  }, [networkRows, channelTab]);
+    if (rows === null) return;
+    if (channelTab !== 'all' && channelTab !== feedChannel && !campaignChannelTabs(networkRows, channelTab).some((tab) => tab.id === channelTab)) { setChannelTab('all'); setStatusClass('all'); }
+  }, [rows, networkRows, channelTab, feedChannel]);
   const filteredRows = useMemo(() => filterCampaignRows(networkRows, channelTab, channelTab === 'all' ? 'all' : statusClass), [networkRows, channelTab, statusClass]);
 
   // Blocking loader ONLY on a true cold start: no cached rows in memory AND
@@ -8472,6 +8477,15 @@ const CampaignCenter = () => {
     },
   });
   const landingTab = campaignLandingTab(searchParams, activityQuery.isSuccess ? activityQuery.data : undefined);
+  // The hero names the WhatsApp source ("וואטסאפ אישי" or "וואטסאפ רשמי") from ?wa=.
+  const handleWhatsappSource = useCallback((source: 'personal' | 'official') => {
+    setWhatsappSource(source);
+    setSearchParams((current) => {
+      if (current.get('channel') !== 'whatsapp' || current.get('wa') === source) return current;
+      const next = new URLSearchParams(current); next.set('wa', source); return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+  const personalCampaignsView = searchParams.get('view') === 'campaigns' && searchParams.get('channel') === 'whatsapp' && searchParams.get('wa') !== 'official';
   // Explicit composer/history links win; an unresolved workspace never looks empty.
   const active: TabValue = landingTab ?? 'published';
 
@@ -8795,6 +8809,14 @@ const CampaignCenter = () => {
     ) : <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin" /></div>;
   }
 
+  if (personalCampaignsView && workspaceOwnerId) {
+    return <PersonalWaCampaignList key={workspaceOwnerId} workspace={workspaceOwnerId} highlight={searchParams.get('highlight')} onNewCampaign={() => {
+      setWhatsappFreshEntry((value) => value + 1);
+      setWizardChannel('whatsapp');
+      setSearchParams(new URLSearchParams({ tab: 'broadcast', channel: 'whatsapp', wa: 'personal' }), { replace: true });
+    }} />;
+  }
+
   return (
     <div className={`-mt-[25px] ${wizardChannel === 'whatsapp' ? 'space-y-0' : 'space-y-6'}`} dir="rtl">
       {isTargetedMode && (
@@ -8847,7 +8869,7 @@ const CampaignCenter = () => {
 
 
         <TabsContent value="broadcast" className={wizardChannel === 'whatsapp' ? 'mt-0' : 'mt-6'}>
-          {wizardChannel && wizardChannel !== 'facebook' && wizardChannel !== 'instagram' && <div className="motion-safe:animate-in motion-safe:fade-in duration-200">{wizardChannel === 'ai-call' ? <AiCallCampaignPanel key={`${user?.id}:${workspaceOwnerId}`} /> : wizardChannel === 'ivr' ? <IvrBroadcastPanel /> : wizardChannel === 'whatsapp' && workspaceOwnerId ? <PersonalWhatsAppCampaign key={`${user?.id}:${workspaceOwnerId}`} workspace={workspaceOwnerId} newCampaignEntry={whatsappFreshEntry > 0} onSourceChange={setWhatsappSource} backRequest={whatsappBackRequest} onStepChange={setWhatsappCampaignStep} direct={<SmsBlastSimulator dedicatedChannel="whatsapp" />} /> : <SmsBlastSimulator dedicatedChannel={wizardChannel} />}</div>}
+          {wizardChannel && wizardChannel !== 'facebook' && wizardChannel !== 'instagram' && <div className="motion-safe:animate-in motion-safe:fade-in duration-200">{wizardChannel === 'ai-call' ? <AiCallCampaignPanel key={`${user?.id}:${workspaceOwnerId}`} /> : wizardChannel === 'ivr' ? <IvrBroadcastPanel /> : wizardChannel === 'whatsapp' && workspaceOwnerId ? <PersonalWhatsAppCampaign key={`${user?.id}:${workspaceOwnerId}`} workspace={workspaceOwnerId} newCampaignEntry={whatsappFreshEntry > 0} onSourceChange={handleWhatsappSource} onLaunched={(batch) => setSearchParams(new URLSearchParams({ channel: 'whatsapp', wa: 'personal', view: 'campaigns', highlight: batch }))} backRequest={whatsappBackRequest} onStepChange={setWhatsappCampaignStep} direct={<SmsBlastSimulator dedicatedChannel="whatsapp" />} /> : <SmsBlastSimulator dedicatedChannel={wizardChannel} />}</div>}
         </TabsContent>
         <TabsContent value="create" className={`${wizardChannel === 'whatsapp' ? 'mt-0' : 'mt-6'} space-y-4`}>
           <InventoryToolSoftLock tool={wizardChannel ?? ''}>

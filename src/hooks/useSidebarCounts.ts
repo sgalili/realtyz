@@ -6,6 +6,7 @@ import { applyRealLeadFilters } from '@/lib/realLeads';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { countPersistedCampaignCards, type CampaignCountRow } from '@/lib/campaignCounts';
 import { fetchWorkspaceConversationCount } from '@/lib/inboxConversationCounts';
+import { campaignHeaderCounts } from '@/lib/campaignChannels';
 
 /** Exact, workspace-scoped totals shared by the sidebar and every blue hero. */
 export function useSidebarCounts() {
@@ -43,7 +44,7 @@ export function useSidebarCounts() {
         return count ?? 0;
       };
 
-      const [buyers, renters, sellers, landlords, clients, sellerClients, landlordClients, signaturesResult, campaignRows, chats] = await Promise.all([
+      const [buyers, renters, sellers, landlords, clients, sellerClients, landlordClients, signaturesResult, campaignRows, chats, personalWaRows] = await Promise.all([
         countRealLeads('buyer'),
         countRealLeads('renter'),
         countListings('sale'),
@@ -59,7 +60,15 @@ export function useSidebarCounts() {
           .order('created_at', { ascending: false })
           .range(from, to)),
         fetchWorkspaceConversationCount(workspaceOwnerId ?? ''),
+        // Personal WhatsApp launches live in the queue, not in campaign_logs.
+        fetchAllPages<{ wa_batch: string | null }>((from, to) => (supabase.from('campaign_activity_queue') as any)
+          .select('wa_batch:payload->>wa_batch')
+          .eq('workspace_owner_id', workspaceOwnerId)
+          .not('wa_instance_id', 'is', null)
+          .order('created_at', { ascending: false })
+          .range(from, to)).catch(() => [] as { wa_batch: string | null }[]),
       ]);
+      const campaignTotals = campaignHeaderCounts(campaignRows, personalWaRows, countPersistedCampaignCards);
       if (signaturesResult.error) throw signaturesResult.error;
       return {
         ...empty,
@@ -72,7 +81,8 @@ export function useSidebarCounts() {
         sellerClients,
         landlordClients,
         chats,
-        campaigns: countPersistedCampaignCards(campaignRows),
+        campaigns: campaignTotals.total,
+        campaignChannels: campaignTotals.channels,
         signatures: signaturesResult.count ?? 0,
       };
     },

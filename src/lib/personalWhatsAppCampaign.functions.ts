@@ -90,3 +90,14 @@ export const handlePersonalWaTick = createServerOnlyFn(async (request: Request) 
   try { return Response.json(await dispatchPersonalCampaigns(supabaseAdmin)); }
   catch { return Response.json({ error: 'Personal WhatsApp queue requires review' }, { status: 503 }); }
 });
+export const getPersonalWaCampaignCards = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ workspace: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
+  const { authorizePersonalWa, readPersonalCampaignCards } = await import('./personalWhatsAppCampaign.server');
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
+  return readPersonalCampaignCards(context.supabase, data.workspace);
+});
+export const cancelPersonalWaBatch = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ workspace: z.string().uuid(), batch: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
+  const { authorizePersonalWa, cancelPersonalBatch } = await import('./personalWhatsAppCampaign.server');
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  return cancelPersonalBatch(supabaseAdmin, data.workspace, data.batch);
+});

@@ -58,6 +58,36 @@ export async function readPersonalQueue(client: Client, workspace: string, insta
     return { id: job.id, targetRef: job.target_ref, instanceId: job.wa_instance_id, batch: typeof p['wa_batch'] === 'string' ? p['wa_batch'] : null, target: job.target_label ?? 'סטורי', status: job.status, scheduled: job.status === 'pending' ? personalWaNextTime(job.scheduled_for, limits?.find(limit => limit.instance_id === job.wa_instance_id)?.next_send_at ?? null) : job.processed_at ?? job.scheduled_for, error: job.last_error, body: typeof p['body'] === 'string' ? p['body'] : '', acceptedAt: job.completed_at, providerId, deliveryStatus: callbacks?.find(row => row.external_id === providerId)?.delivery_status ?? null };
   }) };
 }
+/** Campaign cards for every personal launch: queue rows, WhatsApp receipts and contact replies. */
+export async function readPersonalCampaignCards(client: Client, workspace: string) {
+  const { personalWaCampaignCards } = await import('./personalWaCampaignCards');
+  const { data: rows, error } = await client.from('campaign_activity_queue').select('id,wa_instance_id,target_ref,target_label,status,scheduled_for,created_at,completed_at,last_error,payload').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null).order('created_at', { ascending: false }).limit(1000);
+  if (error) throw new Error('טעינת קמפייני הוואטסאפ נכשלה');
+  const text = (payload: Json, key: string) => payload && typeof payload === 'object' && !Array.isArray(payload) && typeof payload[key] === 'string' ? payload[key] as string : null;
+  const jobs = (rows ?? []).map(row => ({ id: row.id, instanceId: row.wa_instance_id, targetRef: row.target_ref, target: row.target_label, status: row.status, scheduledFor: row.scheduled_for, createdAt: row.created_at, completedAt: row.completed_at, error: row.last_error, batch: text(row.payload, 'wa_batch'), kind: text(row.payload, 'wa_kind'), name: text(row.payload, 'campaign_name'), body: text(row.payload, 'body'), providerId: text(row.payload, 'provider_message_id') }));
+  const providerIds = [...new Set(jobs.flatMap(job => job.providerId ? [job.providerId] : []))];
+  const receipts: { providerId: string; status: string; at: string | null }[] = [];
+  for (let index = 0; index < providerIds.length; index += 200) {
+    const { data, error: receiptError } = await client.from('personal_whatsapp_message_log').select('external_id,delivery_status,provider_timestamp').eq('workspace_owner_id', workspace).eq('direction', 'status').in('external_id', providerIds.slice(index, index + 200)).limit(2000);
+    if (receiptError) throw new Error('טעינת אישורי השליחה נכשלה');
+    for (const row of data ?? []) receipts.push({ providerId: row.external_id, status: row.delivery_status, at: row.provider_timestamp });
+  }
+  const contacts = [...new Set(jobs.filter(job => job.kind !== 'group' && job.kind !== 'status' && job.completedAt && job.targetRef).map(job => job.targetRef as string))];
+  const since = jobs.reduce<string | null>((min, job) => job.completedAt && (!min || job.completedAt < min) ? job.completedAt : min, null);
+  const replies: { chatId: string; at: string }[] = [];
+  for (let index = 0; since && index < contacts.length; index += 200) {
+    const { data, error: replyError } = await client.from('personal_whatsapp_message_log').select('chat_id,provider_timestamp,created_at').eq('workspace_owner_id', workspace).eq('direction', 'in').in('chat_id', contacts.slice(index, index + 200)).gte('created_at', since).limit(2000);
+    if (replyError) throw new Error('טעינת התגובות נכשלה');
+    for (const row of data ?? []) if (row.chat_id) replies.push({ chatId: row.chat_id, at: row.provider_timestamp ?? row.created_at });
+  }
+  return personalWaCampaignCards(jobs, receipts, replies);
+}
+/** Cancels only the not yet sent jobs of one launch; sent or in-flight messages are untouched. */
+export async function cancelPersonalBatch(admin: Client, workspace: string, batch: string) {
+  const { data, error } = await admin.from('campaign_activity_queue').update({ status: 'cancelled' }).eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null).eq('status', 'pending').contains('payload', { wa_batch: batch }).select('id');
+  if (error) throw new Error('ביטול הקמפיין נכשל');
+  return { cancelled: data?.length ?? 0 };
+}
 export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCampaignInput) {
   const { requireMonitoringRunning } = await import('./monitoringActivity.server');
   await requireMonitoringRunning(admin, input.workspace);
