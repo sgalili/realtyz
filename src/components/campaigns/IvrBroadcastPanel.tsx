@@ -1,5 +1,5 @@
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
-import { CampaignFollowupControls, CampaignFollowupSummary } from './CampaignFollowupControls';
+import { CampaignFollowupControls } from './CampaignFollowupControls';
 import { formatIvrDuration, ivrMaximumEstimate, readIvrAudioDuration } from '@/lib/ivrAudioDuration';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
@@ -894,7 +894,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
             <span className="block mt-2">משך ההקלטה: <span dir="ltr">{formatIvrDuration(review?.seconds)}</span></span>
             <span className="block mt-2">מחיר מקסימום משוער לקמפיין: {totalLabel}</span>
           </AlertDialogDescription>
-        </AlertDialogHeader><CampaignFollowupSummary value={followup.value} /><AlertDialogFooter><AlertDialogCancel>ביטול</AlertDialogCancel><AlertDialogAction className="h-auto whitespace-normal" disabled={totalCredits == null} onClick={() => { if (!review) return; const current = review; setReview(null); void dispatchAudio(current.audioUrl, current.payload, true); }}>אישור ושיגור · {totalLabel}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+        </AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>ביטול</AlertDialogCancel><AlertDialogAction className="h-auto whitespace-normal" disabled={totalCredits == null} onClick={() => { if (!review) return; const current = review; setReview(null); void dispatchAudio(current.audioUrl, current.payload, true); }}>אישור ושיגור · {totalLabel}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
       <AddVoiceDialog
         open={addVoiceOpen}

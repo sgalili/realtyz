@@ -1,5 +1,5 @@
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
-import { CampaignFollowupControls, CampaignFollowupSummary } from '@/components/campaigns/CampaignFollowupControls';
+import { CampaignFollowupControls } from '@/components/campaigns/CampaignFollowupControls';
 import { OfficialWaCampaignFlow } from '@/components/campaigns/OfficialWaCampaignFlow';
 import { officialWaCampaignSession, officialWaSessionKey, officialWaSendReady, isOfficialCampaign } from '@/lib/officialWaCampaignFlow';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
@@ -1892,7 +1892,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent dir="rtl">
           <div className="space-y-2">{broadcastCost.rows.map((row) => <div key={row.channel} className="flex items-center justify-between gap-2 text-xs"><span className="inline-flex items-center gap-2"><CampaignServiceIcon channel={row.channel} />{row.label}</span><span>{formatCampaignCredits(row.subtotal)}</span></div>)}</div>
-          <CampaignFollowupSummary value={followup.value} />
+          
           <AlertDialogHeader>
             <AlertDialogTitle>אישור שיגור חי</AlertDialogTitle>
             <AlertDialogDescription>

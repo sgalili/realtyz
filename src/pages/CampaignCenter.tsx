@@ -1,5 +1,5 @@
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
-import { CampaignFollowupControls, CampaignFollowupSummary } from '@/components/campaigns/CampaignFollowupControls';
+import { CampaignFollowupControls } from '@/components/campaigns/CampaignFollowupControls';
 import { saveCampaignFollowup } from '@/lib/campaignFollowup.functions';
 import { DEFAULT_CAMPAIGN_FOLLOWUP, type CampaignFollowup } from '@/lib/campaignFollowup';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
@@ -3996,7 +3996,7 @@ const ConfirmDispatchDialog = ({
         </DialogHeader>
 
         <div className="space-y-3">
-          <CampaignFollowupSummary value={pendingSettings?.followup ?? DEFAULT_CAMPAIGN_FOLLOWUP} />
+          
           <div className="text-right text-sm font-semibold text-foreground">{useCloudPublishing ? 'פרסום לקבוצות בפייסבוק' : 'פרסום בעמוד / פרופיל'}</div>
           <div className="rounded-xl border border-border bg-background p-3 space-y-3">
             {useCloudPublishing ? (

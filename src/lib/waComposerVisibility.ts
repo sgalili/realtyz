@@ -11,11 +11,12 @@ export function canShowWaContentEditor(mode: string, activeRecipientsAvailable: 
 }
 
 /** The follow-up area appears only after an actual pick in the menu right before it. */
-export function canShowFollowupAfterChoice(mode: string, picked: { property: boolean; template: boolean; savedItem: boolean; activeRecipients: boolean }) {
+export function canShowFollowupAfterChoice(mode: string, picked: { property: boolean; template: boolean; savedItem: boolean; activeRecipients: boolean; content: string; recording: boolean }) {
   if (!mode) return false;
   if (mode === 'property') return picked.property;
   if (mode === 'templates') return picked.template;
   if (mode === 'drafts' || mode === 'sent') return picked.savedItem;
   if (mode === 'active') return picked.activeRecipients;
-  return true;
+  if (mode === 'recorded') return picked.recording;
+  return !!picked.content.trim();
 }

@@ -1,5 +1,5 @@
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
-import { CampaignFollowupControls, CampaignFollowupSummary } from './CampaignFollowupControls';
+import { CampaignFollowupControls } from './CampaignFollowupControls';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -181,7 +181,7 @@ export function AiCallCampaignPanel() {
     {result && <p role="status" className="text-center text-base">{result}</p>}
     {failure && <p role="alert" className="text-center text-destructive">{failure}</p>}
     <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>אישור שיגור שיחות AI</AlertDialogTitle><AlertDialogDescription>{remaining.length} שיחות, עד {minutes} דקות לשיחה. הערכה מרבית: {estimate.total !== null ? formatCampaignCredits(estimate.total) : 'לא זמינה'}.</AlertDialogDescription></AlertDialogHeader>
-      <CampaignFollowupSummary value={followup.value} />
+      
       <label className="flex items-start gap-3 text-base"><Checkbox checked={consent} onCheckedChange={checked => setConsent(checked === true)} />קיבלתי את הסכמת הנמענים לשיחת AI ואני מאשר את החיוג כעת.</label>
       <AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel>ביטול</AlertDialogCancel><Button disabled={!consent || !ready || busy} onClick={() => void dispatch()}>אישור וחיוג</Button></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>

@@ -1,3 +1,7 @@
+## Content-dependent campaign follow-up December 13
+- [ ] Hide follow-up for empty free-message text and unprepared similar content; remove duplicate summaries across campaign screens.
+- [ ] Run focused tests and check content entry, clearing and property selection in the app.
+
 ## Full client cards for all signed-in users December 13
 - [x] Remove the compact profile fallback from CRM and role-based default filtering from the all-clients list, retaining RLS and exact workspace reads.
 - [x] Twenty-five focused tests passed. Authenticated property-owner test account verified the populated list, all seven enabled client controls, no compact dialog and direct full-card entry on mobile and desktop, with no runtime errors. Only the temporary test client was created and removed; no messages, scans or documents were sent. Latest preview build OK.

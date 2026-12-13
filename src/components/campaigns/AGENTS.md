@@ -54,4 +54,4 @@
 
 - Hero back always returns to channel choice; an explicit new WhatsApp entry clears only submitted drafts while reloads and unfinished drafts retain state. Historical result failures never trigger entry toasts. Why: create a new campaign without losing unfinished work or replaying old warnings.
 
-- CampaignFollowupControls mount only after an actual pick in the menu directly before them (inventory property, template, saved item, recipients or audience); WhatsApp uses canShowFollowupAfterChoice. Why: follow-up settings never precede the choice they apply to.
+- CampaignFollowupControls mount only after an actual preceding choice or nonblank typed content; recorded messages require attached audio, and free messages hide them again on deletion. WhatsApp uses canShowFollowupAfterChoice; selections appear only in controls, never duplicate summaries. Why: no empty-content settings or redundant choice text.
