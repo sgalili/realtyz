@@ -46,7 +46,7 @@ export function usePersonalWhatsAppSetup(accountId?: string) {
 export const PERSONAL_WA_RULES_EVENT = 'toraff:personal-wa-rules';
 
 /** Every personal sending entry uses the same account-bound trial and subscription. */
-export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = true, openRequest = 0, connectedSlot, hideCapabilities = false, hideDisconnect = false, disconnectHostId, accountId }: { disconnectHostId?: string; hideCapabilities?: boolean; hideDisconnect?: boolean; onConnected?: () => void; showIdentity?: boolean; openRequest?: number; connectedSlot?: ReactNode; accountId?: string }) {
+export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = true, openRequest = 0, connectedSlot, hideCapabilities = false, hideDisconnect = false, disconnectHostId, accountId, directToConnected = false }: { directToConnected?: boolean; disconnectHostId?: string; hideCapabilities?: boolean; hideDisconnect?: boolean; onConnected?: () => void; showIdentity?: boolean; openRequest?: number; connectedSlot?: ReactNode; accountId?: string }) {
   const { text } = usePersonalLanguage();
   const setup = usePersonalWhatsAppSetup(accountId);
   const queryClient = useQueryClient();
@@ -121,7 +121,7 @@ export function PersonalWhatsAppSubscriptionCard({ onConnected, showIdentity = t
       </div>;
       return trialHost ? createPortal(bar, trialHost) : bar;
     })()}
-    {showLink ? <PersonalWhatsAppLinkStep accountId={accountId} provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={() => { setLinkedHere(false); onConnected?.(); }} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="space-y-3">{!hideDisconnect && (disconnectHost ? createPortal(disconnectButton, disconnectHost) : disconnectHostId ? null : <div className="flex justify-start gap-1">{disconnectButton}</div>)}{connectedSlot}</div> : accountId || trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
+    {showLink ? <PersonalWhatsAppLinkStep directToConnected={directToConnected} accountId={accountId} provisioningReady={setup.data.provisioningReady} paid={paid} initialPhone={setup.data.phone ?? trial?.phone ?? null} onConnected={() => { setLinkedHere(false); onConnected?.(); }} onLinked={() => setLinkedHere(true)} showIdentity={showIdentity} onRequirePayment={refresh} openRequest={openRequest} initiallyPending={setup.data.connectionPending} progress={setup.data.progress} /> : stage === 'connected' ? <div className="space-y-3">{!hideDisconnect && (disconnectHost ? createPortal(disconnectButton, disconnectHost) : disconnectHostId ? null : <div className="flex justify-start gap-1">{disconnectButton}</div>)}{connectedSlot}</div> : accountId || trial?.activatedAt ? payment : <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(trial?.phone ?? '')); }}><WhatsAppIcon className="h-4 w-4" />המשך החיבור עם ריטה</Button>}
     <Dialog open={subscribe && !paid} onOpenChange={setSubscribe}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-md overflow-y-auto text-right"><DialogHeader><DialogTitle>מנוי וואטסאפ אישי</DialogTitle></DialogHeader>{payment}</DialogContent></Dialog>
     {trial && <Dialog open={quotaOpen} onOpenChange={setQuotaOpen}><DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>מכסת הודעות הניסיון</DialogTitle></DialogHeader><div className="space-y-3 text-[17px] leading-relaxed"><p>בתקופת הניסיון החינמית אפשר לשלוח עד {PERSONAL_WA_TRIAL_MESSAGES} הודעות מהמספר האישי שלך. כל הודעה שנשלחת לאיש קשר, לקבוצה או לסטורי נספרת במכסה.</p><p>נוצלו <b className="tabular-nums">{Math.min(PERSONAL_WA_TRIAL_MESSAGES, trial.used)}</b> הודעות ונותרו <b className="tabular-nums">{Math.max(0, PERSONAL_WA_TRIAL_MESSAGES - trial.used)}</b>.</p><p className="text-muted-foreground">כשהמכסה או זמן הניסיון מסתיימים, אפשר להמשיך במנוי של 59 ש"ח לחודש.</p></div></DialogContent></Dialog>}
     <BottomActionSheet handleOnly open={rulesOpen} onOpenChange={setRulesOpen} hideTitle title="כללי שימוש בטוח">{setup.data.phone ? <SafeUsageRules workspace={workspace} phone={`0${setup.data.phone.slice(3)}`} /> : null}</BottomActionSheet>
@@ -240,7 +240,7 @@ function PersonalWaDiagnostics({ workspace }: { workspace: string }) {
   </details>;
 }
 
-function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onConnected, onLinked, showIdentity, onRequirePayment, openRequest, initiallyPending, progress, accountId }: { provisioningReady: boolean; paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; onLinked: () => void; showIdentity: boolean; onRequirePayment: () => void; openRequest: number; initiallyPending: boolean; progress: PersonalWaProgress; accountId?: string }) {
+function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, initialPhone, onConnected, onLinked, showIdentity, onRequirePayment, openRequest, initiallyPending, progress, accountId }: { directToConnected: boolean; provisioningReady: boolean; paid: boolean; initialPhone: string | null; onConnected: (() => void) | undefined; onLinked: () => void; showIdentity: boolean; onRequirePayment: () => void; openRequest: number; initiallyPending: boolean; progress: PersonalWaProgress; accountId?: string }) {
   const { user } = useAuth();
   const workspace = user?.id ?? null;
   const queryClient = useQueryClient();
@@ -324,10 +324,13 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
 
   const linkedCallback = useRef(onLinked);
   useEffect(() => { linkedCallback.current = onLinked; }, [onLinked]);
+  const connectedCallback = useRef(onConnected);
+  useEffect(() => { connectedCallback.current = onConnected; }, [onConnected]);
   const resultKind = result?.kind;
   const firstPhase = useRef(true);
   useEffect(() => { if (firstPhase.current) { firstPhase.current = false; return; } setPhaseStart(Date.now()); }, [resultKind, result?.value]);
-  const waiting = resultKind === 'code' || resultKind === 'linked' || resultKind === 'provisioning';
+  // An expired code keeps the quiet check alive: the phone may finish linking after the code left the screen.
+  const waiting = resultKind === 'code' || resultKind === 'linked' || resultKind === 'provisioning' || resultKind === 'expired';
   const [pollRound, setPollRound] = useState(0);
   const [checking, setChecking] = useState(false);
   const [checkingSlow, setCheckingSlow] = useState(false);
@@ -350,8 +353,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
           window.clearInterval(pollTimer);
           toast.success('הוואטסאפ האישי חובר');
           // Step 4 opens right away; the page summary refreshes behind it without unmounting this step.
-          linkedCallback.current();
-          setResult({ kind: 'linked', value: 'done' });
+          // On the campaign screen a finished link goes straight to the connected view and its first step, with no extra click.
+          if (directToConnected) setResult({ kind: 'linked', value: '' });
+          else { linkedCallback.current(); setResult({ kind: 'linked', value: 'done' }); }
           window.dispatchEvent(new CustomEvent('realtyz:wa-mode-changed', { detail: 'qr_session' }));
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace, accountId) }),
@@ -361,8 +365,9 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
             queryClient.invalidateQueries({ queryKey: ['personal-wa-accounts'] }),
             queryClient.invalidateQueries({ queryKey: ['personal-wa-identity', workspace] }),
           ]);
+          if (directToConnected) connectedCallback.current?.();
         } else if (!stopped && 'kind' in r && r.kind === 'provisioning') {
-          setResult(cur => cur?.kind === 'provisioning' ? cur : cur?.kind === 'code' ? cur : { kind: 'provisioning', value: '' });
+          setResult(cur => cur?.kind === 'provisioning' || cur?.kind === 'code' || cur?.kind === 'expired' ? cur : { kind: 'provisioning', value: '' });
         } else if (!stopped && 'kind' in r && r.kind === 'code') {
           setResult(cur => personalWaNextCode(cur, r.value));
         }
@@ -387,7 +392,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
           }
         }
         // While a linking code is on screen, background check failures never replace it; the code stays until it expires.
-        else if (!stopped && resultKind !== 'code') {
+        else if (!stopped && resultKind !== 'code' && resultKind !== 'expired') {
           window.clearInterval(pollTimer);
           setChecking(false); setCheckingSlow(false); setCheckStartedAt(null);
           setResult({ kind: 'unavailable', value: '' });
@@ -399,7 +404,7 @@ function PersonalWhatsAppLinkStep({ provisioningReady, paid, initialPhone, onCon
       } finally { polling = false; }
     }, personalWaPollDelay(resultKind ?? 'provisioning'));
     return () => { stopped = true; window.clearInterval(pollTimer); };
-  }, [waiting, resultKind, workspace, phone, poll, queryClient, pollRound]);
+  }, [waiting, resultKind, workspace, phone, poll, queryClient, pollRound, directToConnected]);
 
   // The linking code expires 150 seconds after it was issued, counted from the saved issue time.
   useEffect(() => {

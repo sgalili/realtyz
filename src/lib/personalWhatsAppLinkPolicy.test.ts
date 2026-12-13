@@ -44,3 +44,27 @@ describe('link step resume and code stability', () => {
     expect(personalWaNextCode({ kind: 'code', value: '' }, '')).toEqual({ kind: 'expired', value: '' });
   });
 });
+
+describe('live connection check on screen entry', () => {
+  const base = { hasInstance: true, hasPhone: true, entitled: true, codeLive: false };
+  it('checks the provider when the saved status is pending or failed', async () => {
+    const { personalWaShouldVerifyLive } = await import('./personalWhatsAppLinkPolicy');
+    expect(personalWaShouldVerifyLive({ ...base, status: 'pending' })).toBe(true);
+    expect(personalWaShouldVerifyLive({ ...base, status: 'error' })).toBe(true);
+  });
+  it('never adds provider calls while a linking code is still valid', async () => {
+    const { personalWaShouldVerifyLive } = await import('./personalWhatsAppLinkPolicy');
+    expect(personalWaShouldVerifyLive({ ...base, status: 'pending', codeLive: true })).toBe(false);
+  });
+  it('skips accounts without access, without an instance, or already settled', async () => {
+    const { personalWaShouldVerifyLive } = await import('./personalWhatsAppLinkPolicy');
+    expect(personalWaShouldVerifyLive({ ...base, status: 'pending', entitled: false })).toBe(false);
+    expect(personalWaShouldVerifyLive({ ...base, status: 'pending', hasInstance: false })).toBe(false);
+    expect(personalWaShouldVerifyLive({ ...base, status: 'connected' })).toBe(false);
+    expect(personalWaShouldVerifyLive({ ...base, status: 'disconnected' })).toBe(false);
+  });
+  it('keeps checking quietly after a code expired on screen', async () => {
+    const { personalWaPollDelay } = await import('./personalWhatsAppLinkPolicy');
+    expect(personalWaPollDelay('expired')).toBe(10000);
+  });
+});

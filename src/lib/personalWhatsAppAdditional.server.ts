@@ -3,6 +3,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { deletionConfirmed, personalWaPartner } from '../../supabase/functions/_shared/personalWaTrialRuntime';
 import { findReusablePhoneInstance, green, greenStateWithRetry, readyInstanceForPairing, releasePairingSession, webhookFlags } from './personalWhatsAppSetup.server';
 import { personalGreenLinkedPhone } from './personalWhatsAppProvider.server';
+import { personalWaShouldVerifyLive } from './personalWhatsAppLinkPolicy';
 
 type Client = SupabaseClient<Database>;
 type Progress = { phone: string; otp_sent_at?: string | null; otp_channel?: string | null; pairing_code?: string | null; code_issued_at?: string | null; phase_started_at?: string | null; updated_at: string };
@@ -44,6 +45,23 @@ async function paidEntitlement(admin: Client, owner: string, accountId: string) 
   return data;
 }
 
+/** Asks the provider for the live state; an authorized instance holding the expected number is saved as connected. */
+async function confirmAdditionalLinked(admin: Client, owner: string, accountId: string, instance: string, token: string, phone: string) {
+  const state = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`);
+  if (state['stateInstance'] !== 'authorized') return state;
+  const settings = await green(`waInstance${instance}/getWaSettings/${token}`);
+  const linked = personalGreenLinkedPhone(settings);
+  if (linked !== phone) {
+    await green(`waInstance${instance}/logout/${token}`).catch(() => null);
+    throw new Error('המספר שחובר שונה מהמספר שהזנת. החיבור בוטל, אפשר לנסות שוב');
+  }
+  const now = new Date().toISOString();
+  const { error } = await admin.from('personal_whatsapp_accounts').update({ qr_status: 'connected', qr_phone: linked, last_checked_at: now, link_progress: null, updated_at: now }).eq('id', accountId).eq('workspace_owner_id', owner);
+  if (error) throw new Error('שמירת החיבור נכשלה');
+  await admin.from('personal_whatsapp_requests').update({ status: 'linked', phone: linked, updated_at: now }).eq('personal_account_id', accountId).in('status', ['paid', 'admin_notified']);
+  return state;
+}
+
 export async function readAdditionalPersonalWaSetup(admin: Client, owner: string, accountId: string) {
   const [account, entitlement, request, partner, proofRead] = await Promise.all([
     accountRow(admin, owner, accountId),
@@ -54,6 +72,15 @@ export async function readAdditionalPersonalWaSetup(admin: Client, owner: string
   ]);
   if (request.error || proofRead.error) throw new Error('בדיקת התשלום נכשלה');
   const paid = Boolean(entitlement && Date.parse(entitlement.expires_at) > Date.now());
+  const shown = progressValue(account.link_progress);
+  const codeShown = Boolean(shown?.pairing_code && shown.code_issued_at && Date.now() - Date.parse(shown.code_issued_at) < CODE_TTL_MS);
+  // Same rule as the main account: a row saved as not connected is checked live, except while a code is still valid.
+  if (account.green_api_instance_id && account.green_api_token && account.qr_phone && personalWaShouldVerifyLive({ status: account.qr_status, hasInstance: true, hasPhone: true, entitled: paid, codeLive: codeShown })) {
+    try {
+      const state = await confirmAdditionalLinked(admin, owner, accountId, account.green_api_instance_id, account.green_api_token, account.qr_phone);
+      if (state['stateInstance'] === 'authorized') { account.qr_status = 'connected'; account.link_progress = null; }
+    } catch (error) { console.error('[personal-wa] additional setup recheck failed', error instanceof Error ? error.message : 'unknown'); }
+  }
   const connected = paid && account.qr_status === 'connected' && Boolean(account.green_api_instance_id && account.qr_phone);
   const pendingPayment = request.data?.status === 'awaiting_payment' && Date.now() - Date.parse(request.data.created_at) < 3 * 3600_000;
   const savedProgress = progressValue(account.link_progress);
@@ -161,20 +188,8 @@ export async function pollAdditionalPersonalWaLink(admin: Client, owner: string,
   }
   const instance = account.green_api_instance_id;
   const token = account.green_api_token;
-  const state = await greenStateWithRetry(`waInstance${instance}/getStateInstance/${token}`);
-  if (state['stateInstance'] === 'authorized') {
-    const settings = await green(`waInstance${instance}/getWaSettings/${token}`);
-    const linked = personalGreenLinkedPhone(settings);
-    if (linked !== phone) {
-      await green(`waInstance${instance}/logout/${token}`).catch(() => null);
-      throw new Error('המספר שחובר שונה מהמספר שהזנת. החיבור בוטל, אפשר לנסות שוב');
-    }
-    const now = new Date().toISOString();
-    const { error } = await admin.from('personal_whatsapp_accounts').update({ qr_status: 'connected', qr_phone: linked, last_checked_at: now, link_progress: null, updated_at: now }).eq('id', accountId).eq('workspace_owner_id', owner);
-    if (error) throw new Error('שמירת החיבור נכשלה');
-    await admin.from('personal_whatsapp_requests').update({ status: 'linked', phone: linked, updated_at: now }).eq('personal_account_id', accountId).in('status', ['paid', 'admin_notified']);
-    return { connected: true as const };
-  }
+  const state = await confirmAdditionalLinked(admin, owner, accountId, instance, token, phone);
+  if (state['stateInstance'] === 'authorized') return { connected: true as const };
   if (state['stateInstance'] === 'blocked' || state['stateInstance'] === 'suspended' || state['stateInstance'] === 'yellowCard') throw new Error('המופע אינו זמין לחיבור כרגע');
   const saved = progressValue(account.link_progress);
   if (saved?.pairing_code && saved.code_issued_at && Date.now() - Date.parse(saved.code_issued_at) < CODE_TTL_MS) return { connected: false as const, kind: 'code' as const, value: saved.pairing_code, state: String(state['stateInstance'] ?? '') };

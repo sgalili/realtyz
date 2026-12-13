@@ -8,7 +8,7 @@ export type PersonalWaLinkResult = {
 
 // While a code is on screen, check every 10 seconds: denser state checks hit provider limits (429) during pairing.
 export function personalWaPollDelay(kind: PersonalWaLinkResult['kind']) {
-  return kind === 'code' ? 10000 : GREEN_PROVISION_POLL_MS;
+  return kind === 'code' || kind === 'expired' ? 10000 : GREEN_PROVISION_POLL_MS;
 }
 
 /** Temporary provider slowness or overload must keep the saved pairing flow alive and retry quietly. */
@@ -53,4 +53,13 @@ export function classifyPersonalWaFailure(message: string, state?: string | null
   if (/timeout|timed out|fetch|network|abort|green_http_5|השהיה|לא הגיב|תקשורת|קוד (500|502|503|504)/i.test(m)) return { reason: 'network', text: 'ניתוק או שגיאת רשת מול שרת החיבור. ההתקדמות נשמרה, אפשר לבדוק שוב או להפיק קוד חדש' };
   if (/לא אושר|unconfirmed/.test(m) || state === 'notAuthorized') return { reason: 'unconfirmed', text: 'וואטסאפ עדיין לא דיווח על אישור המכשיר. ודאו שהקלדתם את הקוד במכשירים מקושרים ואישרתם, או הפיקו קוד חדש' };
   return { reason: 'unknown', text: /[\u0590-\u05FF]/.test(m) ? m : 'החיבור לא הושלם מסיבה לא מזוהה. הפיקו קוד חדש' };
+}
+
+/**
+ * A saved "not connected" row is checked live against the provider on every setup read, so a device that finished linking
+ * (after the code expired on screen, or while the screen was closed) opens as connected. Never while a code is still valid:
+ * the code step already checks on its own, and extra provider calls during pairing make WhatsApp reject the code.
+ */
+export function personalWaShouldVerifyLive(input: { status: string | null | undefined; hasInstance: boolean; hasPhone: boolean; entitled: boolean; codeLive: boolean }) {
+  return input.hasInstance && input.hasPhone && input.entitled && !input.codeLive && (input.status === 'pending' || input.status === 'error');
 }

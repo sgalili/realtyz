@@ -2,7 +2,7 @@ import { personalWaAccess, personalWaPartner, notifyPersonalWaTrial, deletionCon
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { personalGreenLinkedPhone } from './personalWhatsAppProvider.server';
-import { isPersonalWaTemporaryStateError, personalWaProvisioningExpired, type PersonalWaLinkResult } from './personalWhatsAppLinkPolicy';
+import { isPersonalWaTemporaryStateError, personalWaProvisioningExpired, personalWaShouldVerifyLive, type PersonalWaLinkResult } from './personalWhatsAppLinkPolicy';
 
 type Client = SupabaseClient<Database>;
 export type PersonalWaStage = 'trial_offer' | 'unpaid' | 'payment_pending' | 'link' | 'connected';
@@ -207,7 +207,9 @@ export function resolvePersonalWaStage(input: { paid: boolean; pendingPayment: b
   return input.connected ? 'connected' : 'link';
 }
 
-export async function readPersonalWaSetup(admin: Client, userId: string, workspace: string) {
+type PersonalWaSetup = { progress: Awaited<ReturnType<typeof readPersonalWaProgress>>; provisioningReady: boolean; stage: PersonalWaStage; connectionPending: boolean; phone: string | null; instanceId: string | null; paid: boolean; trial: { activatedAt: string | null; expiresAt: string; active: boolean; used: number; phone: string } | null };
+
+export async function readPersonalWaSetup(admin: Client, userId: string, workspace: string, verifyLive = true): Promise<PersonalWaSetup> {
   const [paid, settings, request, trialRead, profileRead] = await Promise.all([
     personalWaPaid(admin, userId, workspace),
     admin.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status,qr_phone,connection_type').eq('workspace_owner_id', workspace).maybeSingle(),
@@ -218,12 +220,18 @@ export async function readPersonalWaSetup(admin: Client, userId: string, workspa
   if (settings.error || request.error || trialRead.error || profileRead.error) throw new Error('בדיקת החיבור נכשלה');
   const trial = trialRead.data;
   const trialActive = trial?.status === 'active' && (!trial.activated_at || Date.parse(trial.expires_at) > Date.now());
-  let row = settings.data;
-  // Self-heal: a trial number that was linked on this instance but whose saved status drifted (error/pending) is re-verified live once (never while pending, so a code being typed gets no extra provider calls); only an authorized answer restores it.
-  if (row?.green_api_instance_id && row.qr_phone && row.qr_status === 'error' && row.connection_type === 'qr_session' && trial?.activated_at && trial.instance_id === row.green_api_instance_id && trial.phone === row.qr_phone) {
+  const row = settings.data;
+  // The provider is the source of truth for a row saved as not connected: when it reports the same number as linked, the
+  // saved status is repaired and the screen opens connected. Skipped while a code is still valid (the code step checks itself).
+  const entitled = paid || (trialActive && trial?.instance_id === row?.green_api_instance_id && trial?.phone === row?.qr_phone);
+  if (verifyLive && row?.green_api_instance_id && row.qr_phone && row.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID'] && personalWaShouldVerifyLive({ status: row.qr_status, hasInstance: true, hasPhone: true, entitled: !!entitled, codeLive: false })) {
     try {
-      const live = await checkPersonalWaLink(admin, userId, workspace, `0${row.qr_phone.slice(3)}`);
-      if (live.connected) row = { ...row, qr_status: 'connected' };
+      const { data: shown } = await admin.from('personal_wa_link_progress').select('pairing_code,code_issued_at').eq('user_id', userId).eq('workspace_owner_id', workspace).maybeSingle();
+      if (!codeLive(shown)) {
+        const live = await checkPersonalWaLink(admin, userId, workspace, `0${row.qr_phone.slice(3)}`);
+        // Read again so everything that follows a saved connection (trial activation, cleared progress) is reflected.
+        if (live.connected) return readPersonalWaSetup(admin, userId, workspace, false);
+      }
     } catch (error) { console.error('[personal-wa] setup recheck failed', error instanceof Error ? error.message : 'unknown'); }
   }
   const connected = !!row?.green_api_instance_id && row.qr_status === 'connected' && row.connection_type === 'qr_session' && row.green_api_instance_id !== process.env['GREEN_SCANNER_INSTANCE_ID'] && (paid || (trialActive && !!trial?.activated_at && trial?.instance_id === row.green_api_instance_id && trial.phone === row.qr_phone));

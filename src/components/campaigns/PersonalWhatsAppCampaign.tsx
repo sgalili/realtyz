@@ -201,6 +201,13 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [pendingSendNow, setPendingSendNow] = useState<boolean | null>(null);
   const [step, setStep] = useState(0);
   const [reachedStep, setReachedStep] = useState(0);
+  // A connection that completes while this screen is open lands on the first of the four campaign steps.
+  const sawDisconnected = useRef(false);
+  useEffect(() => {
+    if (!personalSetup.data) return;
+    if (!connected) { sawDisconnected.current = true; return; }
+    if (sawDisconnected.current) { sawDisconnected.current = false; setStep(0); }
+  }, [connected, personalSetup.data]);
   useEffect(() => { setReachedStep(current => Math.max(current, step)); }, [step]);
   const previousBackRequest = useRef(backRequest);
   useEffect(() => { onStepChange?.(step); }, [step, onStepChange]);
@@ -555,7 +562,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <TabsContent value="official">{direct}</TabsContent>
       <TabsContent value="personal" className="pt-2">
     {channel === 'personal' && <>
-      <PersonalWhatsAppSubscriptionCard key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
+      <PersonalWhatsAppSubscriptionCard directToConnected key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
 <div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-[5px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper steps={stepLabels} current={step} done={stepDone} hints={stepHints} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
       <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } } }}>
       {showResult && <PersonalWaSendResult jobs={resultJobs.map(job => ({ ...job, photo: resultPhotos.data?.get(`${job.instanceId}:${job.targetRef}`) ?? null }))} busy={busy} error={resultError} fallbackBody={message} />}
