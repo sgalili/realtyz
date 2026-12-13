@@ -64,6 +64,7 @@ import { accountIdentity } from '@/lib/accountMode';
 import { activityAudience } from '@/lib/activityAudience';
 import { canOpenPropertyManagement } from '@/lib/propertyMenuPolicy';
 import { rolePageAllowed, PERSONAL_PATHS } from '@/lib/roleNavigation';
+import { isClientManagementPath } from '@/lib/clientCardVisibility';
 import { usePartnerConsent } from '@/hooks/usePartnerConsent';
 import { PartnerOnboarding } from '@/components/affiliate/PartnerOnboarding';
 import { AccessibilityEffects } from '@/components/accessibility/AccessibilityEffects';
@@ -220,6 +221,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
   const { isPartnerMode } = useAppMode();
   const partnerConsent = usePartnerConsent();
   const location = useLocation();
+  const clientManagement = isClientManagementPath(location.pathname);
   const { isDeveloperWorkspace } = useWorkspaceFeatures();
   // A fresh signup stays inside the registration flow: no app chrome flashes before the role step.
   const freshSignup = !!readSmsSignup();
@@ -245,8 +247,8 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
 
   // Affiliate-only accounts are locked to the affiliate portal.
   const audience = activityAudience(roles, isPartnerMode);
-  if (!rolePageAllowed(audience, location.pathname)) return <Navigate to="/public-listings" replace />;
-  if (!roleLoading && isAffiliateOnly) {
+  if (!clientManagement && !rolePageAllowed(audience, location.pathname)) return <Navigate to="/public-listings" replace />;
+  if (!clientManagement && !roleLoading && isAffiliateOnly) {
     const allowed = AFFILIATE_ALLOWED_PATHS.some(
       (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
     );
@@ -254,14 +256,14 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
   }
 
   // Private property owners are locked to their own four screens.
-  if (!roleLoading && isPropertyOwnerOnly && !(isPartnerMode && isAffiliate)) {
+  if (!clientManagement && !roleLoading && isPropertyOwnerOnly && !(isPartnerMode && isAffiliate)) {
     const allowed = OWNER_ALLOWED_PATHS.some(
       (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
     );
     if (!allowed) return <Navigate to="/my-ads" replace />;
   }
 
-  if (!roleLoading && (isPropertySeekerOnly || accountIdentity(roles).label === 'פרטי') && !(isPartnerMode && isAffiliate)) {
+  if (!clientManagement && !roleLoading && (isPropertySeekerOnly || accountIdentity(roles).label === 'פרטי') && !(isPartnerMode && isAffiliate)) {
     const allowed = SEEKER_ALLOWED_PATHS.some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`));
     if (!allowed) return <Navigate to="/public-listings" replace />;
   }
@@ -269,7 +271,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
   // Developer product follows the WORKSPACE OWNER: entering a developer's
   // workspace (e.g. as super_admin) shows the developer experience too.
   const isDeveloperContext = isDeveloperWorkspace || (isDeveloper && !isSuperAdmin);
-  if (isDeveloperContext && !(isPartnerMode && isAffiliate) && !DEVELOPER_ALLOWED_PATHS.some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))) {
+  if (!clientManagement && isDeveloperContext && !(isPartnerMode && isAffiliate) && !DEVELOPER_ALLOWED_PATHS.some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))) {
     return <Navigate to="/developer-dashboard" replace />;
   }
 
@@ -281,7 +283,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
 
   // Partner mode (dual-role accounts) keeps broker tooling out of reach until
   // the user switches back to מצב מתווך from the header.
-  if (isPartnerMode && isAffiliate && !isPartnerModePath(location.pathname)) {
+  if (!clientManagement && isPartnerMode && isAffiliate && !isPartnerModePath(location.pathname)) {
     return <Navigate to="/affiliate" replace />;
   }
 

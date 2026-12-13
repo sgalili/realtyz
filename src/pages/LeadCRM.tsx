@@ -30,8 +30,7 @@ function BrokerBuyerDetails({ lead, lockedKind }: { lead:{ id:string;full_name:s
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
 import { safeRows } from '@/lib/spreadsheetSafe';
-import { LeadPublicProfile } from '@/components/leads/LeadPublicProfile';
-import { useLeadProfileAccess } from '@/hooks/useLeadProfileAccess';
+import { showFullClientCard } from '@/lib/clientCardVisibility';
 import { leadProgressFloor } from '@/lib/leadProgress';
 
 import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -576,16 +575,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const blockDemoAction = useDemoGuard();
   const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
 
-  // Check admin role
-  const { data: isAdmin } = useQuery({
-    queryKey: ['is-admin', user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const { data } = await supabase.rpc('has_role', { _user_id: user!.id, _role: 'admin' });
-      return !!data;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -612,6 +601,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       { v: 'buyer', label: 'קונים' }, { v: 'seller', label: 'מוכרים' }, { v: 'renter', label: 'שוכרים' },
       { v: 'landlord', label: 'משכירים' }, { v: 'broker', label: 'מתווכים' }, { v: 'affiliate', label: 'שותפים' },
     ];
+    if (allClients) return all.filter((option) => isClientPageKind(option.v));
     const allowed = visibleLeadKinds({
       ownerOnly: isOwnerOnlyView,
       developer: isDeveloperView,
@@ -619,8 +609,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       affiliateConsented: !!user && roleInfo.isAffiliate && !!termsAcceptedAt,
     });
     return all.filter((o) => allowed.includes(o.v) && (!brokersOnlyMode || o.v !== 'affiliate'));
-  }, [isOwnerOnlyView, isDeveloperView, isBrokerView, roleInfo.isAffiliate, termsAcceptedAt, user, brokersOnlyMode]);
-  const categoryOrFilter = lockedKind ? leadCategoryOrFilter([lockedKind], [lockedKind]) : leadCategoryOrFilter(leadKinds, leadKindOptions.map((option) => option.v));
+  }, [allClients, isOwnerOnlyView, isDeveloperView, isBrokerView, roleInfo.isAffiliate, termsAcceptedAt, user, brokersOnlyMode]);
+  const categoryOrFilter = lockedKind ? leadCategoryOrFilter([lockedKind], [lockedKind]) : allClients && leadKinds.length === 0 ? '' : leadCategoryOrFilter(leadKinds, leadKindOptions.map((option) => option.v));
   useEffect(() => {
     setLeadKinds((cur) => cur.filter((k) => leadKindOptions.some((o) => o.v === k)));
   }, [leadKindOptions]);
@@ -655,7 +645,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   };
   const returnLeadId = (routeLocation.state as { profileReturnLeadId?: string } | null)?.profileReturnLeadId;
   const [selectedVoterId, setSelectedVoterId] = useState<string | null>(embeddedLeadId ?? routeLeadId ?? returnLeadId ?? null);
-  const [publicProfileOpen, setPublicProfileOpen] = useState(false);
   const listReturnLeadRef = useRef<string | null>(null);
   const openLeadCard = (id: string) => { listReturnLeadRef.current = id; setSelectedVoterId(id); };
   const [timelineOpenKey, setTimelineOpenKey] = useState(0);
@@ -676,7 +665,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     window.addEventListener('client-card:back', onBack);
     return () => { window.removeEventListener('client-card:back', onBack); window.dispatchEvent(new CustomEvent('client-card:state', { detail: false })); };
   }, [cardFromList]);
-  const leadAccess = useLeadProfileAccess(selectedVoterId);
 
   // Sync sheet open-state with the URL param so /lead-crm/:id opens the profile.
   useEffect(() => {
@@ -1093,11 +1081,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   // often NOT inside the paginated/filtered table, which used to render a blank
   // sheet. Fetch that single row on demand so the card always populates.
   const listedVoter = leads?.find((v) => v.id === selectedVoterId);
-  const { data: fetchedVoter } = useQuery({
+  const { data: fetchedVoter, isLoading: fetchingSelectedVoter } = useQuery({
     queryKey: ['lead-single', selectedVoterId, user?.id, activeWorkspaceId],
     enabled: !!selectedVoterId && !!activeWorkspaceId && !listedVoter && !isDemoMode && !selectedVoterId.startsWith('demo-lead-'),
     queryFn: async () => {
-      const { data, error } = await supabase.from('leads').select('*').eq('id', selectedVoterId!).maybeSingle();
+      if (!selectedVoterId || !activeWorkspaceId) return null;
+      const { data, error } = await supabase.from('leads').select('*').eq('id', selectedVoterId).eq('workspace_owner_id', activeWorkspaceId).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -1906,7 +1895,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   };
 
   const messageSentiment = getSentimentFromMessages(activeVoterMessages);
-  const managedLeadOpen = Boolean(selectedVoterId && leadAccess.data?.can_manage === true);
+  const managedLeadOpen = showFullClientCard(user?.id, activeWorkspaceId, selectedVoter, selectedVoterId);
+  const clientCardPending = Boolean(selectedVoterId);
   const selectedMatchKind = selectedVoter ? resolveBuyerLeadKind(selectedVoter.preferences?.lead_kind,(selectedVoter as any).lead_category,lockedKind) : null;
   const selectedClientKind = selectedVoter ? String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category ?? '') : '';
   const selectedClientKindLabel = ({ buyer: 'קונה', seller: 'מוכר', landlord: 'משכיר', renter: 'שוכר', trader: 'סוחר', broker: 'מתווך', affiliate: 'שותף' } as Record<string, string>)[selectedClientKind] ?? 'לקוח';
@@ -2049,7 +2039,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 {uniqueStatuses.map((s) => <SelectItem key={s} value={s!}>{hebrewLabel(statusHebrew, s) || s}</SelectItem>)}
               </SelectContent>
             </Select>
-            {!isOwnerOnlyView && <Select value={profileFilter} onValueChange={setProfileFilter}>
+            {(allClients || !isOwnerOnlyView) && <Select value={profileFilter} onValueChange={setProfileFilter}>
               <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="שלב" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">כל השלבים</SelectItem>
@@ -2059,7 +2049,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 <SelectItem value="נסגר">נסגר</SelectItem>
               </SelectContent>
             </Select>}
-            {!isDeveloperView && <Select value={dealTypeFilter} onValueChange={setDealTypeFilter}>
+            {(allClients || !isDeveloperView) && <Select value={dealTypeFilter} onValueChange={setDealTypeFilter}>
               <SelectTrigger className="w-[150px] h-8 text-xs"><Home className="h-3 w-3 ml-1" /><SelectValue placeholder="סוג עסקה" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">כל סוגי העסקה</SelectItem>
@@ -2076,7 +2066,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 ))}
               </SelectContent>
             </Select>
-            {!isOwnerOnlyView && <Select value={channelFilter} onValueChange={setChannelFilter}>
+            {(allClients || !isOwnerOnlyView) && <Select value={channelFilter} onValueChange={setChannelFilter}>
               <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="ערוץ הגעה" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">כל ערוצי ההגעה</SelectItem>
@@ -2368,9 +2358,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
 
       {/* Full Lead Profile Sheet */}
-      <LeadPublicProfile leadId={selectedVoterId && (publicProfileOpen || (!leadAccess.isLoading && leadAccess.data?.can_manage !== true)) ? selectedVoterId : null} onManage={() => setPublicProfileOpen(false)} onClose={() => { if (leadAccess.data?.can_manage === true) setPublicProfileOpen(false); else { setSelectedVoterId(null); onEmbeddedClose?.(); } }} />
+      {clientCardPending && !managedLeadOpen && <div className="py-8 text-center text-muted-foreground" role="status">{isLoading || fetchingSelectedVoter ? 'טוען כרטיס לקוח…' : 'הלקוח אינו זמין במרחב העבודה הנוכחי'}</div>}
       {(() => {
-        if (!(selectedVoterId && leadAccess.data?.can_manage === true)) return null;
+        if (!managedLeadOpen) return null;
         // Standard page flow keeps the global site header and PageHero visible;
         // nested menus cannot dismiss the client page through overlay events.
         return (

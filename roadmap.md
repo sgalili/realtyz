@@ -1,3 +1,7 @@
+## Full client cards for all signed-in users December 13
+- [x] Remove the compact profile fallback from CRM and role-based default filtering from the all-clients list, retaining RLS and exact workspace reads.
+- [x] Twenty-five focused tests passed. Authenticated property-owner test account verified the populated list, all seven enabled client controls, no compact dialog and direct full-card entry on mobile and desktop, with no runtime errors. Only the temporary test client was created and removed; no messages, scans or documents were sent. Latest preview build OK.
+
 ## Chat microphone, return navigation and additional WhatsApp checkout December 12
 - [x] External voice recording is a green circle; duplicate conversation-header back arrows removed across personal, CRM and community chats while retaining the blue-hero return.
 - [x] Removed the additional-account card price caption, put 59 ILS monthly on the payment action and added checkout return to the exact account with settings and add-account continuation reopened.
