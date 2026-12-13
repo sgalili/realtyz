@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Navigate } from '@tanstack/react-router';
+import { Navigate } from '@/lib/router-compat';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
