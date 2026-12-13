@@ -1,6 +1,6 @@
 ## Content-dependent campaign follow-up December 13
-- [ ] Hide follow-up for empty free-message text and unprepared similar content; remove duplicate summaries across campaign screens.
-- [ ] Run focused tests and check content entry, clearing and property selection in the app.
+- [x] Hide follow-up for empty free-message text and unprepared similar content; remove duplicate summaries across campaign screens.
+- [x] Seventeen focused tests passed; desktop/mobile verified blank and whitespace-only text hidden, entry shows controls, clearing removes them, and no duplicate summary. Inventory mode hides controls before selection; the checked account had no selectable inventory, so its populated selection was covered by policy/picker tests only. No messages or settings were submitted. Latest build OK.
 
 ## Full client cards for all signed-in users December 13
 - [x] Remove the compact profile fallback from CRM and role-based default filtering from the all-clients list, retaining RLS and exact workspace reads.
