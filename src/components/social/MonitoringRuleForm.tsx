@@ -18,7 +18,7 @@ export function MonitoringRuleForm({ initial, groups, loading = false, error = f
   const [groupIds, setGroupIds] = useState(initial?.groupIds ?? []);
   const [manualGroups, setManualGroups] = useState(!!initial?.groupIds.length);
   const [filter, setFilter] = useState('');
-  const [treatment, setTreatment] = useState<MonitoringTreatment>(initial?.treatment ?? 'alert');
+  const [treatment, setTreatment] = useState<MonitoringTreatment>(initial?.treatment ?? 'copilot');
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const words = monitoringKeywords(keywords, input);

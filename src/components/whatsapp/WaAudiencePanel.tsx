@@ -11,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { emptyWaAudienceFilters, filterWaAudience, waAudienceFacetCounts, type WaAudienceLead, type WaAudienceFilters } from '@/lib/waAudience';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Filter, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { WaRecipientHeader } from '@/components/campaigns/WaRecipientHeader';
 import { ISRAELI_CITIES } from '@/data/israeliCities';
 import { personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
 import { WaRecipientList } from './WaRecipientList';
@@ -90,13 +91,7 @@ export function WaAudiencePanel({ onApply, continuousScroll = false, selectionOn
   useEffect(() => { if (selectionOnly && leads.isSuccess) applyRef.current(); }, [selectionOnly, selectedKey, leads.isSuccess]);
   const categoryCount = (value: string) => rows.filter(row => row.lead_category === value).length;
   return <div className="space-y-3">
-    <div className="flex min-w-0 items-center gap-2">
-      <h2 className="shrink-0 text-lg font-bold">לקוחות <span className="tabular-nums">({rows.length.toLocaleString('he-IL')})</span></h2>
-    <div className="relative min-w-0 flex-1">
-        <Input aria-label="חיפוש לקוחות" value={search} onChange={event => { setSearch(event.target.value); setSelection(null); }} placeholder="חיפוש לפי שם או מספר" className="pe-11" />
-        <button type="button" aria-label="סינון" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)} className={`absolute end-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md ${filtersOpen || activeFilters > 0 ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-muted'}`}><Filter className="h-4 w-4" />{activeFilters > 0 && <span className="sr-only">{activeFilters} סינונים פעילים</span>}</button>
-      </div>
-    </div>
+    <WaRecipientHeader feature="clients" title={<>בחירה מ <span className="tabular-nums">{rows.length.toLocaleString('he-IL')}</span> לקוחות</>} search={search} onSearch={value => { setSearch(value); setSelection(null); }} searchLabel="חיפוש לפי שם או מספר" filterActive={activeFilters > 0} filterOpen={filtersOpen} onFilter={() => setFiltersOpen(open => !open)} />
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {(['seller', 'buyer', 'landlord', 'renter'] as const).map(value => <button key={value} type="button" aria-pressed={filters.lead_category === value} onClick={() => { setFilters(previous => ({ ...previous, lead_category: previous.lead_category === value ? 'all' : value })); setSelection([]); }} className={`rounded-full border px-2.5 py-1 text-sm font-semibold ${filters.lead_category === value ? 'border-success bg-success/10 text-foreground' : 'border-border text-muted-foreground'}`}>{labels[value]} <span className="tabular-nums">({categoryCount(value)})</span></button>)}
     </div>

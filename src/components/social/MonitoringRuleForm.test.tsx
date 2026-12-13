@@ -10,7 +10,9 @@ describe('three-step monitoring form', () => {
     expect(activate).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'מילות מפתח לניטור' }), { target: { value: 'דירה בהרצליה' } });
     fireEvent.click(activate);
-    await waitFor(() => expect(save).toHaveBeenCalledWith({ keywords: ['דירה בהרצליה'], groupIds: [], treatment: 'alert' }));
+    // Semi automatic is the default, so activation asks for confirmation first.
+    fireEvent.click(await screen.findByRole('button', { name: 'אישור והפעלת ניטור' }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ keywords: ['דירה בהרצליה'], groupIds: [], treatment: 'copilot' }));
   });
   it('requires a selected group in manual selection', () => {
     render(<MonitoringRuleForm groups={[{ id: 'one', name: 'הרצליה' }]} onRefresh={() => {}} onSave={vi.fn()} onCancel={() => {}} />);
