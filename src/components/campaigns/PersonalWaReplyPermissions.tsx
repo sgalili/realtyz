@@ -5,7 +5,8 @@ import { ChevronDown, Loader2, Save, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ActivityModeCubes } from './ActivityModeCubes';
+import { activityModeToReplySettings, replySettingsToActivityMode } from '@/lib/activityMode';
 
 import { defaultPersonalWaReplySettings, personalWaReplySchema, personalWaReplySettingsChanged, type PersonalWaReplySettings } from '@/lib/personalWaReplyPolicy';
 import { readPersonalWaReplyPermissions, savePersonalWaReplyPermissions } from '@/lib/personalWaReplyPermissions.functions';
@@ -30,12 +31,9 @@ function PermissionsForm({ workspace, instance, onClose, deliverySettings }: { w
 
 function PermissionsEditor({ workspace, instance, initial, onClose, deliverySettings }: { workspace: string; instance: string; initial: PersonalWaReplySettings; onClose: () => void; deliverySettings?: ReactNode }) {
   const [hoursExpanded, setHoursExpanded] = useState(false);
-  const [identityExpanded, setIdentityExpanded] = useState(false);
   const [modeExpanded, setModeExpanded] = useState(false);
   const [savedSettings, setSavedSettings] = useState(initial);
   const [uniform, setUniform] = useState(() => (initial.dailyHours ?? []).every(row => row.start === initial.start && row.end === initial.end));
-  const [identityChosen, setIdentityChosen] = useState(false);
-  const [modeChosen, setModeChosen] = useState(false);
   const [settings, setSettings] = useState(initial);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -85,8 +83,7 @@ function PermissionsEditor({ workspace, instance, initial, onClose, deliverySett
     </fieldset>}
     </section>
     {deliverySettings}
-    <section className="space-y-3"><SettingsSectionToggle label="זהות המענה" expanded={identityExpanded} onToggle={() => setIdentityExpanded(value => !value)} />{identityExpanded && <Select dir="rtl" disabled={busy} value={identityChosen ? settings.identity : '__title'} onValueChange={value => { if (value === '__title') { setIdentityChosen(false); return; } setIdentityChosen(true); update({ identity: value === 'self' ? 'self' : 'rita' }); }}><SelectTrigger aria-label="זהות המענה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="__title">זהות המענה</SelectItem><SelectItem value="self">בשמי</SelectItem><SelectItem value="rita">בשם ריטה</SelectItem></SelectContent></Select>}</section>
-    <section className="space-y-3"><SettingsSectionToggle label="אופן ההפעלה" expanded={modeExpanded} onToggle={() => setModeExpanded(value => !value)} />{modeExpanded && <Select dir="rtl" disabled={busy} value={modeChosen ? settings.mode : '__title'} onValueChange={value => { if (value === '__title') { setModeChosen(false); return; } if (value === 'notify' || value === 'copilot' || value === 'autopilot') { setModeChosen(true); update({ mode: value }); } }}><SelectTrigger aria-label="אופן ההפעלה"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="__title">אופן ההפעלה</SelectItem><SelectItem value="notify">התראה על הודעות</SelectItem><SelectItem value="copilot">חצי אוטומט עם תשובה לאישור</SelectItem><SelectItem value="autopilot">מענה אוטומטי מלא</SelectItem></SelectContent></Select>}</section>
+    <section className="space-y-3"><SettingsSectionToggle label="אופן הפעילות" expanded={modeExpanded} onToggle={() => setModeExpanded(value => !value)} />{modeExpanded && <ActivityModeCubes compact disabled={busy} value={replySettingsToActivityMode(settings)} onChange={mode => update(activityModeToReplySettings(mode, settings))} />}</section>
     {settings.mode !== 'notify' && <label className="flex items-start gap-3"><Checkbox disabled={busy} checked={confirmed} onCheckedChange={value => setConfirmed(value === true)} /><span>אני מאשר את המענה במסגרת הימים, השעות וההסכמות שנקבעו לכל שיחה</span></label>}
     {!personalWaReplySchema.safeParse(settings).success && <p role="alert" className="text-destructive">יש לבחור יום פעילות ושעת סיום מאוחרת משעת ההתחלה</p>}
     {dirty && <div className="flex flex-row justify-end"><Button type="button" variant="success" className="gap-2" disabled={busy || !personalWaReplySchema.safeParse(settings).success || (settings.mode !== 'notify' && !confirmed)} onClick={() => void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button></div>}

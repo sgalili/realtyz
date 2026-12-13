@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasActiveMonitoring, monitoringKeywords } from './monitoringPresentation';
+import { hasActiveMonitoring, hasSavedMonitoring, monitoringKeywords, shouldAutoResumeMonitoring } from './monitoringPresentation';
 describe('monitor presentation rules', () => {
   it('hides the stop control without an active monitor', () => {
     expect(hasActiveMonitoring(false, [], [])).toBe(false);
@@ -13,5 +13,14 @@ describe('monitor presentation rules', () => {
   });
   it('adds multiple expressions without empty or duplicate keywords', () => {
     expect(monitoringKeywords(['דירה'], 'דירה, הרצליה\n4 חדרים')).toEqual(['דירה', 'הרצליה', '4 חדרים']);
+  });
+});
+describe('automatic monitoring activity', () => {
+  it('resumes quietly only when paused and a saved search is on', () => {
+    expect(hasSavedMonitoring([], [{ enabled: true }])).toBe(true);
+    expect(hasSavedMonitoring([{ enabled: true, event_activation_at: null }], [])).toBe(false);
+    expect(shouldAutoResumeMonitoring(true, true)).toBe(true);
+    expect(shouldAutoResumeMonitoring(true, false)).toBe(false);
+    expect(shouldAutoResumeMonitoring(false, true)).toBe(false);
   });
 });

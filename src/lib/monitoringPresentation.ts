@@ -8,6 +8,13 @@ export function monitoringKeywords(values: string[], input: string): string[] {
 export function hasActiveMonitoring(paused: boolean, whatsapp: Array<{ enabled: boolean; event_activation_at: string | null }>, facebook: Array<{ enabled: boolean }>): boolean {
   return !paused && (whatsapp.some(rule => rule.enabled && !!rule.event_activation_at) || facebook.some(rule => rule.enabled));
 }
+export function hasSavedMonitoring(whatsapp: Array<{ enabled: boolean; event_activation_at: string | null }>, facebook: Array<{ enabled: boolean }>): boolean {
+  return hasActiveMonitoring(false, whatsapp, facebook);
+}
+/** Start and stop are automatic: a user pause is lifted quietly once any saved search is on. */
+export function shouldAutoResumeMonitoring(paused: boolean, saved: boolean): boolean {
+  return paused && saved;
+}
 export function readMonitoringTreatment(key: string): MonitoringTreatment {
   try { const value = localStorage.getItem(key); return value && value in MONITORING_TREATMENTS ? value as MonitoringTreatment : 'alert'; } catch { return 'alert'; }
 }

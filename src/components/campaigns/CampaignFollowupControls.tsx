@@ -1,6 +1,7 @@
-import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from '@/components/ui/select';
-import { FOLLOWUP_LABELS,FOLLOWUP_IDENTITY_LABELS,type CampaignFollowup } from '@/lib/campaignFollowup';
+import type { CampaignFollowup } from '@/lib/campaignFollowup';
+import { activityModeToFollowup, followupToActivityMode } from '@/lib/activityMode';
+import { ActivityModeCubes } from './ActivityModeCubes';
 
 export function CampaignFollowupControls({value,onChange}:{value:CampaignFollowup;onChange:(value:CampaignFollowup)=>void}){
- return <section aria-label="המשך ההודעה ואופן המענה" className="space-y-2 border-y border-border py-3" dir="rtl"><h3 className="text-base font-semibold">המשך ואופן הפעילות</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Select value={value.mode} onValueChange={mode=>{if(mode==='off'||mode==='semi'||mode==='autopilot')onChange({...value,mode});}}><SelectTrigger aria-label="המשך ההודעה"><SelectValue/></SelectTrigger><SelectContent dir="rtl">{Object.entries(FOLLOWUP_LABELS).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select><Select value={value.identity} onValueChange={identity=>{if(identity==='self'||identity==='rita')onChange({...value,identity});}}><SelectTrigger aria-label="זהות המענה"><SelectValue/></SelectTrigger><SelectContent dir="rtl">{Object.entries(FOLLOWUP_IDENTITY_LABELS).map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select></div></section>;
+ return <section aria-label="המשך ואופן הפעילות" className="space-y-2 border-y border-border py-3" dir="rtl"><h3 className="text-base font-semibold">המשך ואופן הפעילות</h3><ActivityModeCubes compact value={followupToActivityMode(value)} onChange={mode=>onChange(activityModeToFollowup(mode))}/></section>;
 }
