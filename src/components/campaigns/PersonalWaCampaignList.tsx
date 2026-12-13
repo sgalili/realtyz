@@ -8,7 +8,7 @@ import {
   Loader2,
   MessageCircle,
   MessageSquare,
-  Plus,
+  Clock,
   UserRound,
   Users,
   X,
@@ -29,6 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { formatPhoneDisplay } from "@/lib/formatPhone";
 import {
   cancelPersonalWaBatch,
   getPersonalWaCampaignCards,
@@ -41,11 +42,14 @@ import {
   PERSONAL_WA_STATUS_LABELS,
   personalWaSectionCounts,
   type PersonalWaCampaignCard,
+  type PersonalWaRecipient,
+  type PersonalWaRecipientStatus,
   type PersonalWaCardSection,
 } from "@/lib/personalWaCampaignCards";
 import { CampaignServiceIcon } from "./CampaignServiceIcon";
 
-const RECIPIENTS_SHOWN = 20;
+const PHOTOS_PER_CARD = 40;
+const WA_READ_BLUE = "#53bdeb";
 const STATUS_TONE: Record<PersonalWaCampaignCard["status"], string> = {
   scheduled: "bg-sky-500/10 text-sky-700",
   queued: "bg-amber-500/10 text-amber-700",
@@ -108,6 +112,14 @@ export function PersonalWaCampaignList({
   const [confirm, setConfirm] = useState<PersonalWaCampaignCard | null>(null);
   const [busy, setBusy] = useState(false);
   const shown = cards.filter((card) => card.section === active);
+  // The new campaign button lives in the blue hero, opposite Rita's avatar.
+  const newCampaign = useRef(onNewCampaign);
+  newCampaign.current = onNewCampaign;
+  useEffect(() => {
+    const open = () => newCampaign.current();
+    window.addEventListener("personal-wa-campaigns:new", open);
+    return () => window.removeEventListener("personal-wa-campaigns:new", open);
+  }, []);
   const [openBatch, setOpenBatch] = useState<string | null>(null);
   const photos = useRecipientPhotos(workspace, shown, openBatch);
 
@@ -137,7 +149,7 @@ export function PersonalWaCampaignList({
   return (
     <section
       dir="rtl"
-      className="mx-auto w-full max-w-3xl space-y-4 pb-24 pt-6"
+      className="mx-auto w-full max-w-3xl space-y-4 pb-24 pt-1"
       aria-label="קמפיינים בוואטסאפ אישי"
     >
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 bg-background px-1 py-2">
@@ -167,17 +179,6 @@ export function PersonalWaCampaignList({
             </button>
           ))}
         </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="outline"
-          className="h-11 w-11 shrink-0"
-          aria-label="קמפיין חדש בוואטסאפ אישי"
-          title="קמפיין חדש"
-          onClick={onNewCampaign}
-        >
-          <Plus />
-        </Button>
       </div>
       {query.isPending && (
         <p
@@ -273,7 +274,7 @@ function useRecipientPhotos(
     if (!card.instanceId || card.kind === "status") continue;
     const refs =
       card.batch === openBatch
-        ? card.recipients.slice(0, RECIPIENTS_SHOWN)
+        ? card.recipients.slice(0, PHOTOS_PER_CARD)
         : card.recipients.slice(0, 1);
     const set = wanted.get(card.instanceId) ?? new Set<string>();
     for (const recipient of refs) set.add(recipient.ref);
@@ -355,16 +356,94 @@ function Avatar({
   );
 }
 
+const TICK_LABEL: Record<PersonalWaRecipientStatus, string> = {
+  pending: "ממתין לשליחה",
+  sent: "נשלח",
+  delivered: "נמסר",
+  read: "נקרא",
+  failed: "נכשל",
+  cancelled: "בוטל",
+};
+
+/** WhatsApp receipts: one gray V when sent, two gray when delivered, two blue when read. */
+function ReceiptTicks({ status }: { status: PersonalWaRecipientStatus }) {
+  const Icon =
+    status === "pending"
+      ? Clock
+      : status === "failed"
+        ? AlertTriangle
+        : status === "cancelled"
+          ? X
+          : status === "sent"
+            ? Check
+            : CheckCheck;
+  return (
+    <span
+      className="inline-flex shrink-0"
+      title={TICK_LABEL[status]}
+      aria-label={TICK_LABEL[status]}
+      role="img"
+    >
+      <Icon
+        className={cn(
+          "h-4 w-4",
+          status === "failed" ? "text-destructive" : "text-muted-foreground",
+        )}
+        style={status === "read" ? { color: WA_READ_BLUE } : undefined}
+      />
+    </span>
+  );
+}
+
+/**
+ * Opens the recipient's chat in the user's own WhatsApp. Groups have no public
+ * chat link, so a card with several or group recipients opens its list instead.
+ */
+function WhatsAppAction({
+  recipient,
+  label,
+  onFallback,
+}: {
+  recipient?: PersonalWaRecipient;
+  label: string;
+  onFallback?: () => void;
+}) {
+  const phone = recipient?.ref.endsWith("@c.us")
+    ? recipient.ref.split("@")[0]
+    : null;
+  if (!phone && !onFallback) return null;
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      className="h-8 w-8 shrink-0"
+      aria-label={phone ? label : "הצגת הנמענים"}
+      title={phone ? label : "הצגת הנמענים"}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (phone)
+          window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
+        else onFallback?.();
+      }}
+    >
+      <CampaignServiceIcon channel="whatsapp" className="h-5 w-5" />
+    </Button>
+  );
+}
+
 function Metric({
   icon: Icon,
   label,
   value,
   className,
+  style,
 }: {
   icon: typeof Users;
   label: string;
   value: number;
   className?: string;
+  style?: React.CSSProperties;
 }) {
   return (
     <span
@@ -372,7 +451,7 @@ function Metric({
       title={label}
       aria-label={`${label} ${value}`}
     >
-      <Icon className={cn("h-3.5 w-3.5 shrink-0", className)} />
+      <Icon className={cn("h-3.5 w-3.5 shrink-0", className)} style={style} />
       <span className="tabular-nums">{value}</span>
     </span>
   );
@@ -442,14 +521,22 @@ function CampaignCard({
           <h3 className="line-clamp-2 min-w-0 flex-1 break-words font-semibold text-foreground">
             {title}
           </h3>
-          <span
-            className={cn(
-              "shrink-0 rounded-full px-2 py-0.5 text-xs font-bold",
-              STATUS_TONE[card.status],
-            )}
-          >
-            {PERSONAL_WA_STATUS_LABELS[card.status]}
-          </span>
+          {card.section === "sent" ? (
+            <WhatsAppAction
+              recipient={card.recipients.length === 1 ? card.recipients[0] : undefined}
+              label="פתיחה בוואטסאפ"
+              onFallback={onToggle}
+            />
+          ) : (
+            <span
+              className={cn(
+                "shrink-0 rounded-full px-2 py-0.5 text-xs font-bold",
+                STATUS_TONE[card.status],
+              )}
+            >
+              {PERSONAL_WA_STATUS_LABELS[card.status]}
+            </span>
+          )}
         </div>
         <div className="flex w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
           <CampaignServiceIcon
@@ -467,7 +554,7 @@ function CampaignCard({
               icon={CheckCheck}
               label="נקראו"
               value={card.read}
-              className="text-sky-500"
+              style={{ color: WA_READ_BLUE }}
             />
             {card.kind === "contact" && (
               <Metric icon={MessageSquare} label="הגיבו" value={card.replied} />
@@ -501,57 +588,80 @@ function CampaignCard({
             <p className="text-xs text-destructive">{card.errors[0]}</p>
           )}
           {card.kind !== "status" && card.recipients.length > 0 && (
-            <ul className="space-y-2" aria-label="נמענים">
-              {card.recipients.slice(0, RECIPIENTS_SHOWN).map((recipient) => (
-                <li key={recipient.ref} className="flex items-center gap-2">
-                  <Avatar
-                    photo={photos.get(`${card.instanceId}:${recipient.ref}`)}
-                    name={recipient.name}
-                    group={group}
-                    size="h-9 w-9"
-                  />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {recipient.name}
-                  </span>
-                  {recipient.leadId && (
-                    <>
-                      <Button
-                        asChild
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 gap-1 px-2"
-                      >
-                        <Link
-                          to="/lead-profile/$leadId"
-                          params={{ leadId: recipient.leadId }}
+            <ul
+              className="max-h-80 space-y-1 overflow-y-auto overscroll-contain"
+              aria-label="נמענים"
+            >
+              {card.recipients.map((recipient) => {
+                const contact = recipient.ref.endsWith("@c.us");
+                return (
+                  <li
+                    key={recipient.ref}
+                    className="flex min-h-14 items-center gap-3 py-1"
+                  >
+                    <Avatar
+                      photo={photos.get(`${card.instanceId}:${recipient.ref}`)}
+                      name={recipient.name}
+                      group={!contact}
+                      size="h-10 w-10"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">
+                        {recipient.name}
+                      </p>
+                      {contact && (
+                        <p
+                          dir="ltr"
+                          className="text-end text-xs tabular-nums text-muted-foreground"
                         >
-                          <UserRound className="h-4 w-4" />
-                          כרטיס
-                        </Link>
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 gap-1 px-2"
-                        onClick={() =>
-                          navigate(
-                            `/inbox?lead=${encodeURIComponent(recipient.leadId!)}&channel=whatsapp`,
-                          )
-                        }
-                      >
-                        <MessageCircle className="h-4 w-4" />
-                        צ׳אט
-                      </Button>
-                    </>
-                  )}
-                </li>
-              ))}
-              {card.recipients.length > RECIPIENTS_SHOWN && (
-                <li className="text-xs text-muted-foreground">
-                  ועוד {card.recipients.length - RECIPIENTS_SHOWN}
-                </li>
-              )}
+                          {formatPhoneDisplay(recipient.ref.split("@")[0])}
+                        </p>
+                      )}
+                    </div>
+                    <ReceiptTicks status={recipient.status} />
+                    {recipient.leadId && (
+                      <>
+                        <Button
+                          asChild
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                        >
+                          <Link
+                            to="/lead-profile/$leadId"
+                            params={{ leadId: recipient.leadId }}
+                            aria-label={`כרטיס ${recipient.name}`}
+                            title="כרטיס"
+                          >
+                            <UserRound className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          aria-label={`צ׳אט בטורף עם ${recipient.name}`}
+                          title="צ׳אט בטורף"
+                          onClick={() =>
+                            navigate(
+                              `/inbox?lead=${encodeURIComponent(recipient.leadId!)}&channel=whatsapp`,
+                            )
+                          }
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
+                    {contact && (
+                      <WhatsAppAction
+                        recipient={recipient}
+                        label={`פתיחת הצ׳אט עם ${recipient.name} בוואטסאפ`}
+                      />
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {card.pending > 0 && (

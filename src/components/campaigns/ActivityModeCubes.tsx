@@ -26,6 +26,15 @@ const COLOR: Record<ActivityMode, string> = {
   autopilot: "#16a34a",
 };
 
+/** "התראה בלבד" is an off state, so its chosen fill is a light gray with dark text. */
+const FILL: Record<ActivityMode, string> = { ...COLOR, alert: "#e2e8f0" };
+const LIGHT_FILL: Record<ActivityMode, boolean> = {
+  alert: true,
+  self: false,
+  copilot: false,
+  autopilot: false,
+};
+
 /** The only control for "המשך ואופן הפעילות": four cubes, no dropdowns. */
 export function ActivityModeCubes({
   value,
@@ -65,13 +74,17 @@ export function ActivityModeCubes({
             )}
             style={{
               borderColor: COLOR[mode],
-              backgroundColor: selected ? COLOR[mode] : "#ffffff",
+              backgroundColor: selected ? FILL[mode] : "#ffffff",
               backgroundImage: "none",
-              color: selected ? "#ffffff" : "#0f172a",
+              color: selected && !LIGHT_FILL[mode] ? "#ffffff" : "#0f172a",
             }}
             onClick={() => onChange(mode)}
           >
-            <Icon className={compact ? "h-5 w-5" : "h-6 w-6"} aria-hidden />
+            <Icon
+              className={compact ? "h-5 w-5" : "h-6 w-6"}
+              style={selected ? undefined : { color: COLOR[mode] }}
+              aria-hidden
+            />
             <span
               className={cn("font-semibold", compact ? "text-base" : "text-lg")}
             >
@@ -79,7 +92,12 @@ export function ActivityModeCubes({
             </span>
             <span
               className="text-xs font-normal"
-              style={{ color: selected ? "rgba(255,255,255,0.9)" : "#475569" }}
+              style={{
+                color:
+                  selected && !LIGHT_FILL[mode]
+                    ? "rgba(255,255,255,0.9)"
+                    : "#475569",
+              }}
             >
               {ACTIVITY_MODE_HINTS[mode]}
             </span>

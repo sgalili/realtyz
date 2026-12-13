@@ -62,9 +62,18 @@ export type PersonalWaCampaignCard = {
   errors: string[];
 };
 
+export type PersonalWaRecipientStatus =
+  | "pending"
+  | "sent"
+  | "delivered"
+  | "read"
+  | "failed"
+  | "cancelled";
 export type PersonalWaRecipient = {
   ref: string;
   name: string;
+  /** WhatsApp style receipt of the latest message to this chat in the launch. */
+  status: PersonalWaRecipientStatus;
   leadId?: string | null;
 };
 
@@ -93,6 +102,23 @@ const RECEIPT_FAILED = new Set([
   "notingroup",
   "yellowcard",
 ]);
+
+function recipientStatus(
+  job: PersonalWaQueueJob,
+  best: Map<string, number>,
+  failedReceipts: Set<string>,
+): PersonalWaRecipientStatus {
+  const status = job.status.toLowerCase();
+  if (status === "pending" || status === "processing") return "pending";
+  if (status === "cancelled") return "cancelled";
+  if (
+    status === "failed" ||
+    (job.providerId && failedReceipts.has(job.providerId))
+  )
+    return "failed";
+  const rank = job.providerId ? (best.get(job.providerId) ?? 0) : 0;
+  return rank >= 3 ? "read" : rank >= 2 ? "delivered" : "sent";
+}
 
 function kindOf(value: string | null): PersonalWaCampaignCard["kind"] {
   return value === "group" || value === "status" ? value : "contact";
@@ -229,6 +255,7 @@ export function personalWaCampaignCards(
                 name:
                   row.target?.trim() ||
                   (row.targetRef as string).split("@")[0]!,
+                status: recipientStatus(row, best, failedReceipts),
               },
             ]),
         ).values(),

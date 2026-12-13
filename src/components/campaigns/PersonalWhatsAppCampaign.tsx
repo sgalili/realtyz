@@ -47,7 +47,7 @@ import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
 import { defaultPersonalWaRepeatEngines, updatePersonalWaRepeat, type PersonalWaRepeatEngines, type PersonalWaRepeatSettings } from '@/lib/personalWaRepeatSettings';
 import { BottomActionSheet } from '@/components/ui/bottom-action-sheet';
-import { confirmedPersonalWaChoice, personalWaSummarySentence, personalWaSummaryVisible, personalWaMissing, personalWaContentWarningVisible } from '@/lib/personalWaApproval';
+import { confirmedPersonalWaChoice, personalWaSummaryVisible, personalWaMissing, personalWaContentWarningVisible } from '@/lib/personalWaApproval';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { MetaLogo } from './MetaLogo';
 import { getPersonalWaAccounts, preparePersonalWaAdditionalAccount } from '@/lib/personalWhatsAppAccounts.functions';
@@ -564,7 +564,6 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const contentContinue = step === 2 && requiredReady && callReady !== false && !uploading;
   const continueButton = (step === 1 && allAccountRecipientsReady && !!source) || contentContinue ? <Button type="button" variant="success" className="h-10 px-3 text-sm font-medium" onClick={advance}>{contentContinue ? 'המשך' : kind === 'status' ? 'המשך לתוכן' : `נבחרו ${selectedTotal} והמשך`}</Button> : null;
   const finalAction = !showResult && step === 3 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-10 gap-2 px-3 text-sm font-medium" onClick={() => { setAcknowledged(true); void submit(true); }}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
-  const summarySentence = personalWaSummarySentence({ sendNow, audience: audienceFeature, count: selectedTotal, message, media: media ? (media.mime.startsWith('audio/') ? 'audio' : 'file') : null, repeat: repeatOn && kind !== 'contact' ? { every: repeatEvery, unit: repeatUnit, times: repeatTimes } : null });
   const showMissing = missing?.text !== 'יש להשלים את תוכן ההודעה' || personalWaContentWarningVisible(contentValidationAttempted, !!(message.trim() || media));
   const missingNote = showMissing && connected && !continueButton && !finalAction && missing && source && missing.step !== 1 ? <button type="button" className="flex max-w-[15rem] items-center gap-1 !border-0 !bg-transparent !bg-none p-0 text-right text-sm font-semibold !text-destructive !shadow-none" onClick={() => { setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></button> : null;
 
@@ -610,7 +609,6 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           </div>
         </fieldset>}
       </div>}
-      {summaryVisible && sendReady && <p aria-label="סיכום לפני שליחה" className="rounded-xl border border-border bg-muted/30 p-3 text-[15px] leading-relaxed">{summarySentence}</p>}
       </div>
       </div>
       </div> : undefined} />
