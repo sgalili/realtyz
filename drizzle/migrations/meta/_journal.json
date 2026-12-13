@@ -3291,6 +3291,13 @@
       "when": 1797051270118,
       "tag": "0469_personal_wa_contact_sync_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 470,
+      "version": "7",
+      "when": 1797169336480,
+      "tag": "0470_personal_whatsapp_complimentary_grant",
+      "breakpoints": true
     }
   ]
 }
