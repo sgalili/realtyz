@@ -55,6 +55,7 @@ import { UsagePriceListButton } from '@/components/billing/UsagePriceListButton'
 import { AffiliateProgramHelp } from '@/components/affiliate/AffiliateProgramHelp';
 import { cn } from "@/lib/utils";
 import { newCampaignSearch, campaignHeroCanCreate } from '@/lib/campaignEntry';
+import { campaignChannelFromSearch, campaignChannelListUrl, campaignChannelTitle } from '@/lib/campaignChannels';
 import { readReturn, type ReturnState } from "@/lib/returnNav";
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
 import { CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientTypeCount, clientTypePresentation } from '@/lib/clientTypePresentation';
@@ -434,7 +435,9 @@ export function PageHero() {
   // suffix (Homely/Webtiv/Yad2/etc.) is appended.
   void propertySuffix;
   void isPropertyDetail;
-  const displayTitle = isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
+  // Inside a channel the title names it ("קמפיינים בוואטסאפ אישי") and counts only its campaigns.
+  const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns") ? campaignChannelFromSearch(searchParams) : null;
+  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
   const clientPageKind = clientPageKindFromPath(location.pathname);
   const clientScopeLabel = location.pathname === '/clients/all' ? 'כל הלקוחות' : clientPageKind ? clientTypePresentation(clientPageKind).plural : null;
   const { data: sidebarCounts } = useSidebarCounts();
@@ -447,7 +450,7 @@ export function PageHero() {
   const categoryCount = categoryCountKey ? sidebarCounts?.[categoryCountKey]
     : /^\/(command-center|tasks)/.test(location.pathname) ? (activityAudience(roles, isPartnerMode) === 'professional' ? tasksTotal : undefined)
       : location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? sidebarCounts?.chats
-        : isPostsPage ? sidebarCounts?.campaigns
+        : isPostsPage ? (campaignChannel ? sidebarCounts?.campaignChannels?.[campaignChannel] ?? 0 : sidebarCounts?.campaigns)
           : location.pathname.startsWith('/signatures') ? sidebarCounts?.signatures : undefined;
   const displayTitleWithCount = typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
   const [inboxSearchOpen, setInboxSearchOpen] = React.useState(false);
@@ -587,7 +590,9 @@ export function PageHero() {
               </DropdownMenu>
             ) : (
               <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">
-                {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : displayTitleWithCount}
+                {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : location.pathname.startsWith('/campaigns') ? (
+                  <button type="button" className="rounded-md outline-hidden hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`צפייה ב${displayTitleWithCount}`} onClick={() => navigate(campaignChannelListUrl(campaignChannel))}>{displayTitleWithCount}</button>
+                ) : displayTitleWithCount}
               </h1>
             )}
           </div>

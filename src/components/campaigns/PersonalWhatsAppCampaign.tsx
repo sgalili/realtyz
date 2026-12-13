@@ -54,7 +54,7 @@ import { PersonalWaAccountSelector } from './PersonalWaAccountSelector';
 import { isPersonalWaAccountUsable, planPersonalWaAccountTargets } from '@/lib/personalWhatsAppAccounts';
 import { useSearchParams } from '@/lib/router-compat';
 
-export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct, onSourceChange, backRequest = 0, onStepChange, newCampaignEntry = false }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void; backRequest?: number; onStepChange?: (step: number) => void; newCampaignEntry?: boolean }) {
+export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct, onSourceChange, backRequest = 0, onStepChange, newCampaignEntry = false, onLaunched }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void; backRequest?: number; onStepChange?: (step: number) => void; newCampaignEntry?: boolean; /** Called once a launch is accepted, with its first batch, to open the campaigns view on its card. */ onLaunched?: (batch: string) => void }) {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   // A completed additional-account checkout restores its exact account and settings continuation.
@@ -460,6 +460,9 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
         if (failed > 0) toast.error(`${failed} הודעות לא נשלחו. הפרטים בסיכום השליחה`);
         if (waiting > 0) toast.info(`${waiting} הודעות עדיין לא נשלחו וממתינות לקצב החשבון`);
       } else toast.info('הקמפיין נוסף לתור בכל החשבונות שנבחרו');
+      await client.invalidateQueries({ queryKey: ['personal-wa-campaign-cards', workspace] });
+      await client.invalidateQueries({ queryKey: ['sidebar-counts'] });
+      if (allBatches[0]) onLaunched?.(allBatches[0]);
     } catch (error) { const detail = error instanceof Error ? error.message : 'השליחה נעצרה. בדקו את החיבור ואת תור הוואטסאפ'; setResultError(detail); toast.error(detail); await client.invalidateQueries({ queryKey: ['personal-wa-campaign', workspace] }); }
     finally { setBusy(false); }
   }
