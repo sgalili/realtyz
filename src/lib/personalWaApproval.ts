@@ -30,3 +30,29 @@ export function personalWaMissing(state: PersonalWaReadiness): { text: string; s
   if (state.callReady === false) return { text: 'יש להשלים את נושא השיחה והתוכן לריטה', step: 3 };
   return null;
 }
+
+const AUDIENCE_WORDS = {
+  contacts: ['איש קשר אחד', 'אנשי קשר'],
+  groups: ['קבוצה אחת', 'קבוצות'],
+  clients: ['לקוח אחד', 'לקוחות'],
+} as const;
+
+/** One short sentence that says what is sent, to whom, and the action the button takes. */
+export function personalWaSummarySentence(input: {
+  sendNow: boolean;
+  audience: 'contacts' | 'groups' | 'story' | 'clients' | null;
+  count: number;
+  message: string;
+  media: 'file' | 'audio' | null;
+  repeat?: { every: number; unit: 'hours' | 'days'; times: number } | null;
+}) {
+  const action = input.sendNow ? 'שליחה מיידית' : 'הוספה לתור';
+  const line = input.message.trim().split('\n')[0]!.trim();
+  const preview = line.length > 40 ? `${line.slice(0, 40).trim()}…` : line;
+  const attached = input.media === 'audio' ? 'הקלטה' : 'קובץ';
+  const what = preview ? `"${preview}"${input.media ? ` עם ${attached} מצורף` : ''}` : input.media === 'audio' ? 'הקלטה' : 'קובץ';
+  const words = input.audience && input.audience !== 'story' ? AUDIENCE_WORDS[input.audience] : null;
+  const target = input.audience === 'story' ? 'לסטורי' : words ? `אל ${input.count === 1 ? words[0] : `${input.count.toLocaleString('he-IL')} ${words[1]}`}` : '';
+  const repeat = input.repeat ? `, ${input.repeat.times} פעמים כל ${input.repeat.every} ${input.repeat.unit === 'days' ? 'ימים' : 'שעות'}` : '';
+  return `${action} של ${what} ${target}${repeat}.`.replace(/\s+\./, '.').replace(/\s{2,}/g, ' ');
+}

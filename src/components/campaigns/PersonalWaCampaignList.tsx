@@ -1,7 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Plus, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCheck,
+  Loader2,
+  MessageCircle,
+  MessageSquare,
+  Plus,
+  UserRound,
+  Users,
+  X,
+} from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@/lib/router-compat";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -19,7 +32,10 @@ import { cn } from "@/lib/utils";
 import {
   cancelPersonalWaBatch,
   getPersonalWaCampaignCards,
+  getPersonalWaContactDetails,
+  getPersonalWaGroupDetails,
 } from "@/lib/personalWhatsAppCampaign.functions";
+import { getPersonalWaAccounts } from "@/lib/personalWhatsAppAccounts.functions";
 import {
   PERSONAL_WA_SECTION_LABELS,
   PERSONAL_WA_STATUS_LABELS,
@@ -29,7 +45,7 @@ import {
 } from "@/lib/personalWaCampaignCards";
 import { CampaignServiceIcon } from "./CampaignServiceIcon";
 
-const KIND_LABEL = { contact: "אנשי קשר", group: "קבוצות", status: "סטורי" };
+const RECIPIENTS_SHOWN = 20;
 const STATUS_TONE: Record<PersonalWaCampaignCard["status"], string> = {
   scheduled: "bg-sky-500/10 text-sky-700",
   queued: "bg-amber-500/10 text-amber-700",
@@ -92,6 +108,8 @@ export function PersonalWaCampaignList({
   const [confirm, setConfirm] = useState<PersonalWaCampaignCard | null>(null);
   const [busy, setBusy] = useState(false);
   const shown = cards.filter((card) => card.section === active);
+  const [openBatch, setOpenBatch] = useState<string | null>(null);
+  const photos = useRecipientPhotos(workspace, shown, openBatch);
 
   async function cancelBatch(card: PersonalWaCampaignCard) {
     setBusy(true);
@@ -107,7 +125,9 @@ export function PersonalWaCampaignList({
       });
       await client.invalidateQueries({ queryKey: ["sidebar-counts"] });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "ביטול הקמפיין נכשל");
+      toast.error(
+        error instanceof Error ? error.message : "ביטול הקמפיין נכשל",
+      );
     } finally {
       setBusy(false);
       setConfirm(null);
@@ -117,10 +137,10 @@ export function PersonalWaCampaignList({
   return (
     <section
       dir="rtl"
-      className="mx-auto w-full max-w-3xl space-y-4 pb-24 pt-4"
+      className="mx-auto w-full max-w-3xl space-y-4 pb-24 pt-6"
       aria-label="קמפיינים בוואטסאפ אישי"
     >
-      <div className="flex items-center gap-2">
+      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 bg-background px-1 py-2">
         <div
           role="tablist"
           aria-label="מצב הקמפיינים"
@@ -187,6 +207,13 @@ export function PersonalWaCampaignList({
             key={card.batch}
             card={card}
             highlighted={card.batch === highlight}
+            open={openBatch === card.batch}
+            onToggle={() =>
+              setOpenBatch((current) =>
+                current === card.batch ? null : card.batch,
+              )
+            }
+            photos={photos}
             busy={busy}
             onCancel={() => setConfirm(card)}
           />
@@ -224,109 +251,324 @@ export function PersonalWaCampaignList({
   );
 }
 
+/**
+ * Profile photos for the first recipient of each shown card and for every
+ * recipient of the open card, read per account in one call per kind.
+ */
+function useRecipientPhotos(
+  workspace: string,
+  cards: PersonalWaCampaignCard[],
+  openBatch: string | null,
+) {
+  const readAccounts = useServerFn(getPersonalWaAccounts);
+  const readContacts = useServerFn(getPersonalWaContactDetails);
+  const readGroups = useServerFn(getPersonalWaGroupDetails);
+  const accounts = useQuery({
+    queryKey: ["personal-wa-accounts"],
+    queryFn: () => readAccounts(),
+    staleTime: 600000,
+  });
+  const wanted = new Map<string, Set<string>>();
+  for (const card of cards) {
+    if (!card.instanceId || card.kind === "status") continue;
+    const refs =
+      card.batch === openBatch
+        ? card.recipients.slice(0, RECIPIENTS_SHOWN)
+        : card.recipients.slice(0, 1);
+    const set = wanted.get(card.instanceId) ?? new Set<string>();
+    for (const recipient of refs) set.add(recipient.ref);
+    wanted.set(card.instanceId, set);
+  }
+  const key = [...wanted]
+    .map(([instance, refs]) => `${instance}:${[...refs].sort().join(",")}`)
+    .sort()
+    .join("|");
+  const query = useQuery({
+    queryKey: ["personal-wa-campaign-photos", workspace, key],
+    enabled: !!key && accounts.isSuccess,
+    staleTime: 600000,
+    retry: false,
+    queryFn: async () => {
+      const photos = new Map<string, string | null>();
+      for (const [instance, refs] of wanted) {
+        const accountId =
+          accounts.data?.find((account) => account.instanceId === instance)
+            ?.id ?? undefined;
+        const ids = [...refs];
+        const groups = ids
+          .filter((id) => /^[\d-]+@g\.us$/.test(id))
+          .slice(0, 40);
+        const contacts = ids
+          .filter((id) => /^972\d{8,9}@c\.us$/.test(id))
+          .slice(0, 40);
+        const rows = [
+          ...(groups.length
+            ? await readGroups({
+                data: { workspace, ids: groups, accountId },
+              }).catch(() => [])
+            : []),
+          ...(contacts.length
+            ? await readContacts({
+                data: { workspace, ids: contacts, accountId },
+              }).catch(() => [])
+            : []),
+        ];
+        for (const row of rows)
+          photos.set(`${instance}:${row.id}`, row.photo ?? null);
+      }
+      return photos;
+    },
+  });
+  return query.data ?? EMPTY_PHOTOS;
+}
+const EMPTY_PHOTOS = new Map<string, string | null>();
+
+function Avatar({
+  photo,
+  name,
+  group,
+  size = "h-12 w-12",
+}: {
+  photo?: string | null;
+  name: string;
+  group: boolean;
+  size?: string;
+}) {
+  const shape = group ? "rounded-lg" : "rounded-full";
+  return photo ? (
+    <img
+      src={photo}
+      alt=""
+      className={cn(size, shape, "shrink-0 border border-border object-cover")}
+    />
+  ) : (
+    <span
+      aria-hidden
+      className={cn(
+        size,
+        shape,
+        "flex shrink-0 items-center justify-center border border-border bg-muted text-sm font-semibold text-muted-foreground",
+      )}
+    >
+      {name.trim().slice(0, 2)}
+    </span>
+  );
+}
+
+function Metric({
+  icon: Icon,
+  label,
+  value,
+  className,
+}: {
+  icon: typeof Users;
+  label: string;
+  value: number;
+  className?: string;
+}) {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground sm:gap-1 sm:text-xs"
+      title={label}
+      aria-label={`${label} ${value}`}
+    >
+      <Icon className={cn("h-3.5 w-3.5 shrink-0", className)} />
+      <span className="tabular-nums">{value}</span>
+    </span>
+  );
+}
+
 function CampaignCard({
   card,
   highlighted,
+  open,
+  onToggle,
+  photos,
   busy,
   onCancel,
 }: {
   card: PersonalWaCampaignCard;
   highlighted: boolean;
+  open: boolean;
+  onToggle: () => void;
+  photos: Map<string, string | null>;
   busy: boolean;
   onCancel: () => void;
 }) {
+  const navigate = useNavigate();
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (highlighted)
       ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [highlighted]);
   const done = card.sent + card.failed + card.cancelled;
-  const metrics: [string, number][] = [
-    ["נמענים", card.total],
-    ["נשלחו", card.sent],
-    ["נמסרו", card.delivered],
-    ["נקראו", card.read],
-    ...(card.kind === "contact"
-      ? ([["הגיבו", card.replied]] as [string, number][])
-      : []),
-    ...(card.pending + card.sending > 0
-      ? ([["ממתינות", card.pending + card.sending]] as [string, number][])
-      : []),
-    ...(card.failed > 0 ? ([["נכשלו", card.failed]] as [string, number][]) : []),
-  ];
+  const group = card.kind === "group";
+  const first = card.recipients[0];
+  const title = card.name.trim();
+  const extraBody =
+    card.body.trim() && card.body.trim() !== title ? card.body.trim() : "";
+  const at =
+    card.status === "scheduled" || card.status === "queued"
+      ? card.nextAt
+      : (card.lastSentAt ?? card.createdAt);
   return (
     <article
       ref={ref}
       data-batch={card.batch}
       className={cn(
-        "space-y-3 rounded-2xl border border-border/60 bg-card p-4 shadow-xs",
+        "w-full min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs",
         highlighted && "ring-2 ring-social-whatsapp/60",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2">
-          <CampaignServiceIcon channel="whatsapp" className="mt-0.5 h-5 w-5" />
-          <div className="min-w-0">
-            <h3 className="truncate text-base font-semibold">{card.name}</h3>
-            <p className="text-xs text-muted-foreground">
-              {KIND_LABEL[card.kind]} ·{" "}
-              {card.status === "scheduled" || card.status === "queued"
-                ? `שליחה ${when(card.nextAt)}`
-                : when(card.lastSentAt ?? card.createdAt)}
-            </p>
+      <header
+        className="cursor-pointer space-y-2 p-4"
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={onToggle}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onToggle();
+          }
+        }}
+      >
+        <div className="flex items-center gap-3">
+          <Avatar
+            photo={first ? photos.get(`${card.instanceId}:${first.ref}`) : null}
+            name={first?.name ?? title}
+            group={group}
+          />
+          <h3 className="line-clamp-2 min-w-0 flex-1 break-words font-semibold text-foreground">
+            {title}
+          </h3>
+          <span
+            className={cn(
+              "shrink-0 rounded-full px-2 py-0.5 text-xs font-bold",
+              STATUS_TONE[card.status],
+            )}
+          >
+            {PERSONAL_WA_STATUS_LABELS[card.status]}
+          </span>
+        </div>
+        <div className="flex w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
+          <CampaignServiceIcon
+            channel="whatsapp"
+            className="h-4 w-4 shrink-0 sm:h-5 sm:w-5"
+          />
+          <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+            {when(at)}
+          </span>
+          <div className="ms-auto flex shrink-0 items-center gap-2">
+            <Metric icon={Users} label="נמענים" value={card.total} />
+            <Metric icon={Check} label="נשלחו" value={card.sent} />
+            <Metric icon={CheckCheck} label="נמסרו" value={card.delivered} />
+            <Metric
+              icon={CheckCheck}
+              label="נקראו"
+              value={card.read}
+              className="text-sky-500"
+            />
+            {card.kind === "contact" && (
+              <Metric icon={MessageSquare} label="הגיבו" value={card.replied} />
+            )}
+            {card.failed > 0 && (
+              <Metric
+                icon={AlertTriangle}
+                label="נכשלו"
+                value={card.failed}
+                className="text-destructive"
+              />
+            )}
           </div>
         </div>
-        <span
-          className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-xs font-bold",
-            STATUS_TONE[card.status],
+        {card.section !== "sent" && (
+          <Progress
+            value={card.total ? (done / card.total) * 100 : 0}
+            aria-label={`${done} מתוך ${card.total} טופלו`}
+            className="h-1.5"
+          />
+        )}
+      </header>
+      {open && (
+        <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">
+          {extraBody && (
+            <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
+              {extraBody}
+            </p>
           )}
-        >
-          {PERSONAL_WA_STATUS_LABELS[card.status]}
-        </span>
-      </div>
-      {card.body.trim() && (
-        <p className="line-clamp-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-          {card.body}
-        </p>
-      )}
-      {card.targets.length > 0 && (
-        <p className="truncate text-xs text-muted-foreground">
-          {card.targets.slice(0, 3).join(", ")}
-          {card.targets.length > 3 ? ` ועוד ${card.targets.length - 3}` : ""}
-        </p>
-      )}
-      {card.section !== "sent" && (
-        <Progress
-          value={card.total ? (done / card.total) * 100 : 0}
-          aria-label={`${done} מתוך ${card.total} טופלו`}
-          className="h-1.5"
-        />
-      )}
-      <dl className="grid grid-cols-3 gap-2 text-center sm:grid-cols-7">
-        {metrics.map(([label, value]) => (
-          <div key={label} className="rounded-lg bg-muted/40 px-1 py-1.5">
-            <dt className="text-[11px] text-muted-foreground">{label}</dt>
-            <dd className="text-base font-bold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {card.errors.length > 0 && (
-        <p className="text-xs text-destructive">{card.errors[0]}</p>
-      )}
-      {card.pending > 0 && (
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="gap-1 text-destructive"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            <X className="h-4 w-4" />
-            ביטול ההודעות שטרם נשלחו
-          </Button>
+          {card.errors.length > 0 && (
+            <p className="text-xs text-destructive">{card.errors[0]}</p>
+          )}
+          {card.kind !== "status" && card.recipients.length > 0 && (
+            <ul className="space-y-2" aria-label="נמענים">
+              {card.recipients.slice(0, RECIPIENTS_SHOWN).map((recipient) => (
+                <li key={recipient.ref} className="flex items-center gap-2">
+                  <Avatar
+                    photo={photos.get(`${card.instanceId}:${recipient.ref}`)}
+                    name={recipient.name}
+                    group={group}
+                    size="h-9 w-9"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {recipient.name}
+                  </span>
+                  {recipient.leadId && (
+                    <>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 gap-1 px-2"
+                      >
+                        <Link
+                          to="/lead-profile/$leadId"
+                          params={{ leadId: recipient.leadId }}
+                        >
+                          <UserRound className="h-4 w-4" />
+                          כרטיס
+                        </Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 gap-1 px-2"
+                        onClick={() =>
+                          navigate(
+                            `/inbox?lead=${encodeURIComponent(recipient.leadId!)}&channel=whatsapp`,
+                          )
+                        }
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        צ׳אט
+                      </Button>
+                    </>
+                  )}
+                </li>
+              ))}
+              {card.recipients.length > RECIPIENTS_SHOWN && (
+                <li className="text-xs text-muted-foreground">
+                  ועוד {card.recipients.length - RECIPIENTS_SHOWN}
+                </li>
+              )}
+            </ul>
+          )}
+          {card.pending > 0 && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-1 text-destructive"
+                disabled={busy}
+                onClick={onCancel}
+              >
+                <X className="h-4 w-4" />
+                ביטול ההודעות שטרם נשלחו
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </article>

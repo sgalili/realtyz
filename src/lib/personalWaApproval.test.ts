@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible, personalWaMissing, personalWaContentWarningVisible } from './personalWaApproval';
+import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible, personalWaMissing, personalWaContentWarningVisible, personalWaSummarySentence } from './personalWaApproval';
 
 it('does not warn before an incomplete content step is skipped or left', () => {
   expect(personalWaContentWarningVisible(false, false)).toBe(false);
@@ -38,4 +38,9 @@ it('requires selected story viewers before content, while all contacts is ready'
   const state = { connected: true, source: true, story: true, recipientsReady: false, ownSources: true, content: false, uploading: false, callReady: null, paused: false };
   expect(personalWaMissing(state)?.step).toBe(1);
   expect(personalWaMissing({ ...state, recipientsReady: true })?.step).toBe(2);
+});
+
+it('summarises the send in one short sentence without budget or pace', () => {
+  expect(personalWaSummarySentence({ sendNow: false, audience: 'contacts', count: 3, message: 'לחי\nשורה שנייה', media: null })).toBe('הוספה לתור של "לחי" אל 3 אנשי קשר.');
+  expect(personalWaSummarySentence({ sendNow: true, audience: 'groups', count: 1, message: '', media: 'file', repeat: { every: 2, unit: 'hours', times: 3 } })).toBe('שליחה מיידית של קובץ אל קבוצה אחת, 3 פעמים כל 2 שעות.');
 });
