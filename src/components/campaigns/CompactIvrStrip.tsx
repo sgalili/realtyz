@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import * as SelectPrimitive from '@radix-ui/react-select';
-import { Check, Copy, Loader2, Mic, Pause, Play, Plus, Square, Tags, Trash2, Upload, Wand2 } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Check, Copy, Loader2, Mic, Pause, Play, Plus, Square, Trash2, Upload, Wand2 } from 'lucide-react';
 import { audibleAudio } from '@/lib/audiblePlayback';
-import { personalizationTagsFor } from '@/lib/waTemplateCatalog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -159,12 +157,6 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
     onAudio?.(file);
   }
 
-  function insertTag(tag: string) {
-    const el = scriptRef.current;
-    const start = el?.selectionStart ?? script.length; const end = el?.selectionEnd ?? script.length;
-    setScript(value => `${value.slice(0, start)}${tag}${value.slice(end)}`.slice(0, 1000));
-    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(start + tag.length, start + tag.length); });
-  }
 
   const spokenScript = scriptValue ?? script;
   const ivrReady = ivrReadyFor(mode, voice, spokenScript, chosen);
@@ -262,14 +254,13 @@ export function CompactIvrStrip({ onAudio, hideScript = false, scriptValue, vali
 
     {!hideScript && mode === 'voice' && voice && <div className="relative">
       <Textarea emoji={false} ref={scriptRef} dir="rtl" rows={3} value={script} onChange={event => setScript(event.target.value)} placeholder={`הטקסט שתכתוב כאן יהפוך להקלטה עם הקול של ${voiceName}`} maxLength={1000} className="pb-12 wa-message-content placeholder:text-muted-foreground/70" aria-label="טקסט להקלטה" />
-      <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="wa-tags-trigger wa-bare-icon absolute bottom-2 right-12 h-8 w-8 rounded-none !border-0 !bg-transparent !bg-none !shadow-none focus-visible:!ring-0 focus-visible:!ring-offset-0 focus-visible:text-primary hover:!bg-transparent data-[state=open]:!bg-transparent" aria-label="תגיות חכמות" title="תגיות חכמות"><Tags className="h-5 w-5" /></Button></PopoverTrigger>
-        <PopoverContent dir="rtl" align="start" className="w-48 p-1">{personalizationTagsFor('broker').map(tag => <button key={tag} type="button" className="block w-full rounded-sm px-2 py-1.5 text-right text-sm hover:bg-muted" onClick={() => insertTag(tag)}>{tag}</button>)}</PopoverContent></Popover>
       <Button type="button" variant="success" size="sm" data-primary-action={script.trim() ? "true" : "false"} className={`wa-recording-create absolute bottom-2 left-2 h-9 gap-1.5 border-0 px-2 ${script.trim() ? '!bg-success !bg-none !text-success-foreground hover:!bg-success/90' : '!bg-muted !bg-none !text-muted-foreground disabled:opacity-100 [&_img]:grayscale [&_img]:opacity-50'}`} disabled={generating || !script.trim()} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <VoiceAvatar avatar={voiceAvatar} />}יצירת הקלטה בקול של {voiceName}</Button>
     </div>}
 
     {hideScript && voice && mode === 'voice' && <Button type="button" variant="success" size="sm" data-primary-action={spokenScript.trim() ? 'true' : 'false'} className={spokenScript.trim() ? '!bg-success !bg-none !text-success-foreground' : '!bg-muted !bg-none !text-muted-foreground disabled:opacity-100 [&_img]:grayscale [&_img]:opacity-50'} disabled={generating || !spokenScript.trim()} onClick={() => void generate()}><VoiceAvatar avatar={voiceAvatar} />יצירת הקלטה בקול של {voiceName}</Button>}
-    {generated.length > 0 && <ul className="space-y-1 rounded-xl border border-border p-2" aria-label="הקלטות שנוצרו">
-      {generated.map((row, index) => <li key={row.id} className={`min-h-16 rounded-lg border px-3 py-3 ${chosen === row.id ? 'border-success bg-success/10' : index === 0 && row.id === latest ? 'border-primary bg-primary/5' : 'border-transparent'}`}><div className="flex min-w-0 flex-wrap items-center gap-2">
+    {generated.length > 0 && <p className="text-sm font-semibold text-muted-foreground">{mode === 'voice' && !hideScript ? 'או בחירת הקלטה קודמת' : 'הקלטות קודמות'}</p>}
+    {generated.length > 0 && <ul className="space-y-1 rounded-xl border border-border p-[5px]" aria-label="הקלטות קודמות">
+      {generated.map((row, index) => <li key={row.id} className={`rounded-lg border p-[5px] ${chosen === row.id ? 'border-success bg-success/10' : index === 0 && row.id === latest ? 'border-primary bg-primary/5' : 'border-transparent'}`}><div className="flex min-w-0 flex-wrap items-center gap-2">
         <button type="button" className="flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-2 rounded-lg px-3 text-right text-sm" aria-pressed={chosen === row.id} onClick={() => { if (chosen === row.id) { setChosen(null); return; } setChosen(row.id); setVoice(''); onAudio?.(row.file); }}>
           <span className={`h-3 w-3 shrink-0 rounded-full border ${chosen === row.id ? 'border-success bg-success' : 'border-muted-foreground/50'}`} aria-hidden />
           <span className="min-w-0 flex-1 break-words whitespace-normal leading-relaxed">{row.label}</span>{row.createdAt && <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={new Date(row.createdAt).toISOString()}>{new Date(row.createdAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>}

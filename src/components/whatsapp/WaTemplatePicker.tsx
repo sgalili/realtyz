@@ -362,7 +362,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       <Button type="button" variant="ghost" className="h-auto min-h-24 flex-col gap-2 rounded-lg text-foreground" onClick={() => { chooseMode('active'); setRootMode('drafts'); setDraftComposer(true); onActiveBodyChange?.(''); onBodyChange?.(''); }}><FilePlus2 className="h-7 w-7" />יצירת טיוטה</Button>
     </div>}
     {rootMode === 'recorded' && account === 'personal' && onAttachAudio && <CompactIvrStrip onAudio={onAttachAudio} />}
-    {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker inline title={<h2 className="flex shrink-0 items-center gap-2 text-lg font-bold text-foreground"><WaFeatureIcon feature="property" />{WA_FEATURES.property.label}</h2>} value={property ?? null} onChange={pickInventoryProperty} />}
+    {contentMode === 'property' && onPropertyChange && <CampaignMessagePropertyPicker inline title={<h2 className="wa-step-title flex items-center justify-center gap-2 text-center text-lg font-bold text-foreground"><WaFeatureIcon feature="property" />{WA_FEATURES.property.label}</h2>} value={property ?? null} onChange={pickInventoryProperty} />}
     {(contentMode === 'active' || (contentMode === 'property' && property)) && <div className="space-y-2">
       {rootMode === 'active' && officialRecipientsReady === undefined && <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} onAvailabilityChange={setActiveAvailable} />}
       {canShowWaContentEditor(rootMode, officialRecipientsReady ?? activeAvailable, !!property) && <>

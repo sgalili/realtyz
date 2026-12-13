@@ -68,21 +68,26 @@ export function ActivityModeCubes({
             disabled={disabled}
             data-mode={mode}
             className={cn(
-              "flex h-auto min-w-0 flex-col items-center justify-center gap-1 whitespace-normal rounded-xl border-2 px-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+              "flex h-auto min-w-0 flex-col items-center justify-center gap-1 whitespace-normal rounded-xl px-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
               compact ? "min-h-[4.5rem] py-2" : "min-h-24 py-4",
-              selected ? "shadow-sm" : "hover:opacity-90",
+              selected ? "border-2 shadow-sm" : "border hover:opacity-90",
             )}
             style={{
-              borderColor: COLOR[mode],
+              // Off cubes keep only a faint hint of their color; the chosen one is filled.
+              borderColor: selected ? COLOR[mode] : `${COLOR[mode]}40`,
               backgroundColor: selected ? FILL[mode] : "#ffffff",
               backgroundImage: "none",
-              color: selected && !LIGHT_FILL[mode] ? "#ffffff" : "#0f172a",
+              color: selected
+                ? LIGHT_FILL[mode]
+                  ? "#0f172a"
+                  : "#ffffff"
+                : "#64748b",
             }}
             onClick={() => onChange(mode)}
           >
             <Icon
               className={compact ? "h-5 w-5" : "h-6 w-6"}
-              style={selected ? undefined : { color: COLOR[mode] }}
+              style={selected ? undefined : { color: COLOR[mode], opacity: 0.45 }}
               aria-hidden
             />
             <span
@@ -96,7 +101,9 @@ export function ActivityModeCubes({
                 color:
                   selected && !LIGHT_FILL[mode]
                     ? "rgba(255,255,255,0.9)"
-                    : "#475569",
+                    : selected
+                      ? "#475569"
+                      : "#94a3b8",
               }}
             >
               {ACTIVITY_MODE_HINTS[mode]}

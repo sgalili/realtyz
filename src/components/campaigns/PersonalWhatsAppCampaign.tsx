@@ -197,7 +197,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
 
   }
   const [activeConversation, setActiveConversation] = useState(false);
-  const [systemContacts, setSystemContacts] = useState<{ id: string; name: string }[]>([]);
+  const [systemContacts, setSystemContacts] = useState<{ id: string; name: string; leadId?: string }[]>([]);
   const [sendNow, setSendNow] = useState(false);
   const [pendingSendNow, setPendingSendNow] = useState<boolean | null>(null);
   const [selectionFilter, setSelectionFilter] = useState<WaSelectionFilter>('all');
@@ -255,6 +255,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     const top = anchor.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
     main.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
   }, []);
+  // The send summary opens with the source tabs scrolled out of view; scrolling up reveals them.
+  useEffect(() => { if (!showResult) return; const frame = requestAnimationFrame(scrollToSteps); return () => cancelAnimationFrame(frame); }, [showResult, scrollToSteps]);
   // The trial countdown bar hides while the circles are pinned under the hero, and returns when the page is scrolled back to the tabs.
   useEffect(() => {
     const bar = document.getElementById('personal-wa-trial-bar'); const el = stepperRef.current; const main = el?.closest('main');
@@ -499,6 +501,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const renderRow = (row: RecipientRow) => <label key={row.id} className="flex min-w-0 items-center gap-3 min-h-16 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} photo={row.photo ?? null} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} details={contactDetails.data?.get(row.id)} /> : <PersonalGroupRow name={row.name} photo={row.photo ?? null} detail={groupDetails.data?.get(row.id)} />}</label>;
   const pickAudience = (feature: 'contacts' | 'groups' | 'story' | 'clients') => {
     const value = feature === 'contacts' ? 'whatsapp' : feature === 'groups' ? 'group' : feature === 'story' ? 'status' : 'system';
+    // Picking the same audience again only returns to its list; what was marked stays marked.
+    if (feature === audienceFeature) { setRecipientsOpen(true); setStep(1); return; }
     setSource(value); setContentValidationAttempted(false); setSelected([]); setMedia(undefined); setBatch(null); setContactSource('whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setFilter(''); setRecipientsOpen(true); setArchivedOpen(false);
     setStep(1); setStoryAll(true); setStoryPicked([]); setStorySearch('');
   };
@@ -526,7 +530,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const recipientsUi = <div id="personal-wa-recipients" role="region" aria-label={kind === 'group' ? 'בחירת קבוצות' : 'בחירת נמענים'} className="space-y-3 pt-[5px]">
       {source === 'excel' && <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border p-3 text-sm"><FileSpreadsheet className="h-5 w-5" />העלאת Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void loadExcel(file).then(() => setRecipientsOpen(true)); event.target.value = ''; }} /></label>}
       {source === 'paste' && <div className="space-y-2"><Textarea aria-label="הדבקת מספרים" value={paste} onChange={event => setPaste(event.target.value)} placeholder="הדביקו מספרי וואטסאפ" /><Button variant="outline" onClick={() => { const list = extractWhatsAppNumbers(paste).map(phone => ({ id: `${phone}@c.us`, name: phone })); setExcelContacts(list); setSelected(list.slice(0, PERSONAL_WA_LIMITS.batch).map(row => row.id)); setBatch(null); }}>חילוץ מספרים</Button></div>}
-        {source === 'system' ? <WaAudiencePanel key={selectedWorkspace} onApply={targets => { setSystemContacts(targets); setSelected(targets.map(target => target.id)); setBatch(null); if (targets.length) setStep(2); }} /> : <>
+        {source === 'system' ? <WaAudiencePanel key={selectedWorkspace} initialSelection={systemContacts.flatMap(target => target.leadId ? [target.leadId] : [])} onApply={targets => { setSystemContacts(targets); setSelected(targets.map(target => target.id)); setBatch(null); if (targets.length) setStep(2); }} /> : <>
         <WaRecipientHeader feature={kind === 'group' ? 'groups' : 'contacts'} title={<>בחירה מ <span className="tabular-nums">{listRows.length.toLocaleString('he-IL')}</span> {kind === 'group' ? 'קבוצות' : 'אנשי קשר'}</>}
           leading={selected.length > 0 ? <Checkbox aria-label={kind === 'contact' ? 'בחירת כל אנשי הקשר' : 'בחירת כל הקבוצות'} checked={listRows.length > 0 && listRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...listRows.map(row => row.id)])] : values.filter(id => !listRows.some(row => row.id === id))); setBatch(null); }} /> : undefined}
           search={filter} onSearch={setFilter} filterActive={selectionFilter !== 'all'} filterOpen={selectionFilterOpen} onFilter={() => setSelectionFilterOpen(value => !value)}>
@@ -561,7 +565,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const missing = missingDetail?.step === 1 && !allAccountRecipientsReady ? { ...missingDetail, text: selectionHint } : missingDetail;
   const sendReady = !missing && message.length <= maxLength && !(submitted && submitted.fingerprint === fingerprint) && !busy;
   const backButton = step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="לשלב הקודם" title="לשלב הקודם" className="h-12 w-12 !border-0 !bg-transparent !bg-none !shadow-none text-foreground" onClick={() => setStep(current => waCampaignStep(current, -1))}><ChevronRight className="h-7 w-7" /></Button> : null;
-  const contentContinue = step === 2 && requiredReady && callReady !== false && !uploading;
+  // The content choice slide advances by picking one of its six choices, so it has no continue button.
+  const contentContinue = false;
   const continueButton = (step === 1 && allAccountRecipientsReady && !!source) || contentContinue ? <Button type="button" variant="success" className="h-10 px-3 text-sm font-medium" onClick={advance}>{contentContinue ? 'המשך' : kind === 'status' ? 'המשך לתוכן' : `נבחרו ${selectedTotal} והמשך`}</Button> : null;
   const finalAction = !showResult && step === 3 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-10 gap-2 px-3 text-sm font-medium" onClick={() => { setAcknowledged(true); void submit(true); }}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
   const showMissing = missing?.text !== 'יש להשלים את תוכן ההודעה' || personalWaContentWarningVisible(contentValidationAttempted, !!(message.trim() || media));

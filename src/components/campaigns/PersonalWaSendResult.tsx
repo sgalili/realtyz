@@ -12,14 +12,13 @@ export function PersonalWaSendResult({ jobs, busy, error, fallbackBody: _fallbac
   const accepted = jobs.filter(job => !!job.providerId);
   return <section aria-label="תוצאת השליחה" className="space-y-4">
     {busy && <p role="status" className="flex items-center justify-center gap-2"><Loader2 className="h-5 w-5 animate-spin" />בודק את תוצאת השליחה</p>}
-    {error && <p role="alert" className="text-destructive">{error}</p>}
+    {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
     {!jobs.length && !busy && !error && <p role="status" className="text-sm text-muted-foreground">ממתין לאימות תוצאת השליחה</p>}
-    {jobs.map(job => <article key={job.id} className="space-y-2 border-b border-border py-3">
-      <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-3"><Avatar className="h-12 w-12"><AvatarImage src={job.photo ?? undefined} alt={job.target} referrerPolicy="no-referrer" className="object-cover" /><AvatarFallback>{job.target.trim().slice(0, 1)}</AvatarFallback></Avatar><h3 className="min-w-0 break-words font-semibold">{job.target}</h3></div><span className={`flex shrink-0 items-center gap-1 text-sm ${job.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}>{job.providerId ? <Check className="h-4 w-4" /> : <Clock className="h-4 w-4" />}{personalWaResultState(job)}</span></div>
-      <p className="whitespace-pre-wrap break-words wa-message-content">{job.body}</p>
-      <p className="text-sm text-muted-foreground">{job.providerId ? 'מועד קבלת ההודעה בוואטסאפ' : job.status === 'failed' ? 'מועד הניסיון' : 'מועד שליחה צפוי'}: {new Date(personalWaResultTime(job)).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}</p>
+    {jobs.map(job => <article key={job.id} className="space-y-3 rounded-xl border border-border bg-background p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-3"><Avatar className="h-11 w-11"><AvatarImage src={job.photo ?? undefined} alt={job.target} referrerPolicy="no-referrer" className="object-cover" /><AvatarFallback>{job.target.trim().slice(0, 1)}</AvatarFallback></Avatar><div className="min-w-0"><h3 className="break-words font-semibold">{job.target}</h3><p className="text-xs text-muted-foreground">{new Date(personalWaResultTime(job)).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', dateStyle: 'short', timeStyle: 'short' })}</p></div></div><span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${job.status === 'failed' ? 'bg-destructive/10 text-destructive' : job.providerId ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>{job.providerId ? <Check className="h-4 w-4" /> : <Clock className="h-4 w-4" />}{personalWaResultState(job)}</span></div>
+      <p className="whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 text-sm wa-message-content">{job.body}</p>
       {job.error && <p className="break-words text-sm text-destructive">{personalWaResultError(job.error)}</p>}
     </article>)}
-    <div className="space-y-2 pt-2">{accepted.length>0&&<p className="text-center text-sm text-muted-foreground">ההודעות שנשלחו נמצאות בחלון הלקוחות בצ׳אטים</p>}<Button variant="ghost" className="w-full gap-2" onClick={()=>navigate('/inbox?section=leads')}><MessageCircle className="h-5 w-5"/>מעבר לצ׳אטים</Button></div>
+    <div className="space-y-2 pt-2">{accepted.length>0&&<p className="text-center text-sm text-muted-foreground">ההודעות שנשלחו נמצאות בחלון הלקוחות בצ׳אטים</p>}<Button variant="success" className="h-11 w-full gap-2" onClick={()=>navigate('/inbox?section=leads')}><MessageCircle className="h-5 w-5"/>מעבר לצ׳אטים</Button></div>
   </section>;
 }

@@ -654,13 +654,6 @@ export function PageHero() {
           )}
           {access.properties && location.pathname === "/properties" && <PropertiesHeroAddButton />}
           {location.pathname.startsWith('/campaigns') && searchParams.get('view') === 'campaigns' && searchParams.get('channel') === 'whatsapp' && searchParams.get('wa') !== 'official' && (
-            <Button size="icon" variant="ghost" aria-label="קמפיין חדש בוואטסאפ אישי" title="קמפיין חדש"
-              className="h-9 w-9 rounded-full border-0 text-white shadow-none hover:bg-white/15 hover:text-white"
-              onClick={() => window.dispatchEvent(new Event('personal-wa-campaigns:new'))}>
-              <Plus className="!h-6 !w-6" strokeWidth={2.5} />
-            </Button>
-          )}
-          {location.pathname.startsWith('/campaigns') && searchParams.get('view') === 'campaigns' && searchParams.get('channel') === 'whatsapp' && searchParams.get('wa') !== 'official' && (
             <Button size="icon" variant="ghost" aria-label="חזרה ליצירת קמפיין" title="חזרה ליצירת קמפיין"
               className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
               onClick={() => navigate('/campaigns?tab=broadcast&channel=whatsapp&wa=personal')}>
