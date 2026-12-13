@@ -14,6 +14,7 @@ export function useCampaignFollowup(workspace:string|null|undefined,key:string,c
  useEffect(()=>{if(query.data&&!edited.current)setValue(query.data);},[query.data]);
  const change=(next:CampaignFollowup)=>{edited.current=true;setValue(next);try{localStorage.setItem(storageKey,JSON.stringify(next));}catch{/* optional device cache */}};
  const currentValue=loadedScope===storageKey?value:DEFAULT_CAMPAIGN_FOLLOWUP;
- const persist=async()=>{if(!user||!workspace||loadedScope!==storageKey)throw new Error('יש להמתין לטעינת הגדרות ההמשך');return save({data:{workspace,key,channel,settings:currentValue}});};
+ // Only a choice the user made is stored, so an untouched control keeps following the default (semi automatic).
+ const persist=async()=>{if(!user||!workspace||loadedScope!==storageKey)throw new Error('יש להמתין לטעינת הגדרות ההמשך');if(!edited.current)return null;return save({data:{workspace,key,channel,settings:currentValue}});};
  return {value:currentValue,change,persist,loaded:loaded&&loadedScope===storageKey};
 }
