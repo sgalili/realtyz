@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { WA_FEATURES, WaFeatureTile, WaFeatureIcon, type WaFeature } from '@/components/campaigns/waFeatureIcons';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AudioLines, Building2, Sparkles, NotebookPen, FilePlus2, Loader2, MessagesSquare, MessageSquareText, Mic, Paperclip, PhoneCall, Save, Send, Tags, Trash2, X } from 'lucide-react';
-import { canShowWaContentEditor, rememberWaFreeMessage } from '@/lib/waComposerVisibility';
+import { canShowWaContentEditor, canShowFollowupAfterChoice, rememberWaFreeMessage } from '@/lib/waComposerVisibility';
 import { waCallPreparationReady } from '@/lib/waCallPreparation';
 import { CompactIvrStrip } from '@/components/campaigns/CompactIvrStrip';
 import { openRitaAction } from '@/lib/whatsappRitaActionEvents';
@@ -409,7 +409,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
     {selected && rootMode !== 'precall' && <div className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content text-foreground" aria-label="תוכן התבנית שתישלח">{preview}</div>}
     {error && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון תבניות מאושרות כרגע</p>}
     {campaignOnly && creatorOpen && <section aria-label="תבנית חדשה לאישור Meta" className="space-y-3"><BrokerTemplateCreator initiallyOpen /></section>}
-    {rootMode && optionSettings}
+    {canShowFollowupAfterChoice(rootMode, { property: !!property, template: !!selected, savedItem: draftComposer || !!activeBody.trim(), activeRecipients: officialRecipientsReady ?? activeAvailable }) && optionSettings}
     </div>
     {!deleteConfirm && <Dialog open={!!opened} onOpenChange={open => { if (!open && !deleteBusy) { setOpened(null); setDeleteConfirm(false); } }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{opened?.name}</DialogTitle><DialogDescription>{opened?.status === 'sent' || opened?.status === 'completed' ? 'התקבלה לשליחה; אין בכך אישור מסירה' : opened?.status === 'failed' ? 'השליחה נכשלה או נעצרה לבדיקה' : 'בתור או בבדיקה'}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap wa-message-content">{opened?.body}</p>{opened && (account === 'personal' ? canDeletePersonalSentStatus(opened.status) : canDeleteOfficialSentStatus(opened.status)) && <div className="flex justify-start border-t border-border pt-3"><Button type="button" variant="destructive" className="gap-2" onClick={() => setDeleteConfirm(true)}><Trash2 className="h-4 w-4" />מחיקה לצמיתות</Button></div>}</DialogContent></Dialog>}
     <AlertDialog open={deleteConfirm} onOpenChange={open => { if (!deleteBusy) setDeleteConfirm(open); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>מחיקה לצמיתות מההיסטוריה</AlertDialogTitle><AlertDialogDescription>{opened?.ids.length === 1 ? 'הרשומה תוסר לצמיתות מהרשימה ומהמונה. אי אפשר לשחזר אותה.' : `${opened?.ids.length ?? 0} רשומות זהות שמיוצגות בפריט הזה יימחקו לצמיתות. אי אפשר לשחזר אותן.`}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={deleteBusy}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleteBusy} onClick={event => { event.preventDefault(); void deleteOpened(); }}>{deleteBusy ? 'מוחק…' : 'מחיקה לצמיתות'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

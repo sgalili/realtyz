@@ -9,3 +9,13 @@ export function canShowWaContentEditor(mode: string, activeRecipientsAvailable: 
   if (mode === 'property') return propertySelected;
   return mode === 'sent' || mode === 'free' || mode === 'drafts' || mode === 'precall' || mode === 'deal_update' || mode === 'brand';
 }
+
+/** The follow-up area appears only after an actual pick in the menu right before it. */
+export function canShowFollowupAfterChoice(mode: string, picked: { property: boolean; template: boolean; savedItem: boolean; activeRecipients: boolean }) {
+  if (!mode) return false;
+  if (mode === 'property') return picked.property;
+  if (mode === 'templates') return picked.template;
+  if (mode === 'drafts' || mode === 'sent') return picked.savedItem;
+  if (mode === 'active') return picked.activeRecipients;
+  return true;
+}

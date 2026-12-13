@@ -1666,7 +1666,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   </div>
                 )}
 
-                {dedicatedChannel !== 'whatsapp' && <CampaignFollowupControls value={followup.value} onChange={followup.change} />}
+                {dedicatedChannel !== 'whatsapp' && totalRecipients > 0 && <CampaignFollowupControls value={followup.value} onChange={followup.change} />}
                 {dedicatedChannel !== 'whatsapp' && !templateOnly && <div className="space-y-2">
                   <div className="relative">
                     <Textarea className="pb-12 text-[16px]" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} rows={6} maxLength={1000} placeholder="כתוב כאן את ההודעה שלך" />

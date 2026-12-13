@@ -53,3 +53,5 @@
 - Personal connection probes reuse service-only short-lived instance read snapshots; profile enrichment is selected-only, and explicit 429 rejections retry through the existing fenced queue with bounded cooldown. Unknown sends, blocked connections and manual pauses remain stopped. Why: avoid background request floods, duplicate sends and false delivery claims.
 
 - Hero back always returns to channel choice; an explicit new WhatsApp entry clears only submitted drafts while reloads and unfinished drafts retain state. Historical result failures never trigger entry toasts. Why: create a new campaign without losing unfinished work or replaying old warnings.
+
+- CampaignFollowupControls mount only after an actual pick in the menu directly before them (inventory property, template, saved item, recipients or audience); WhatsApp uses canShowFollowupAfterChoice. Why: follow-up settings never precede the choice they apply to.

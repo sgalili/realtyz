@@ -2839,7 +2839,7 @@ const InlineComposer = ({
       {/* Attachments preview moved inline next to the Paperclip button above. */}
 
 
-      <CampaignFollowupControls value={followup.value} onChange={followup.change} />
+      {(usesGroupTopics || !!selectedListingId) && <CampaignFollowupControls value={followup.value} onChange={followup.change} />}
       {/* Publish button — sticky at the bottom of the viewport so it's
           always reachable no matter how long the composer scrolls. */}
       {(() => {

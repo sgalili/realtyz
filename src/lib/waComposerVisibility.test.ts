@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { canShowWaContentEditor, rememberWaFreeMessage } from './waComposerVisibility';
+import { canShowFollowupAfterChoice, canShowWaContentEditor, rememberWaFreeMessage } from './waComposerVisibility';
 it('retains the exact unsent free message when returning to the content menu', () => {
   const text = '  שלום\nשורה נוספת 😊  ';
   const saved = rememberWaFreeMessage('free', text, '');
@@ -29,4 +29,16 @@ it('never adds a message editor beside the recorded voice script', () => {
 });
 it('allows editing a reused sent message without requiring an active chat', () => {
   expect(canShowWaContentEditor('sent', false, false)).toBe(true);
+});
+it('shows the follow-up area only after a pick in the menu before it', () => {
+  const none = { property: false, template: false, savedItem: false, activeRecipients: false };
+  expect(canShowFollowupAfterChoice('', none)).toBe(false);
+  expect(canShowFollowupAfterChoice('property', none)).toBe(false);
+  expect(canShowFollowupAfterChoice('property', { ...none, property: true })).toBe(true);
+  expect(canShowFollowupAfterChoice('templates', none)).toBe(false);
+  expect(canShowFollowupAfterChoice('templates', { ...none, template: true })).toBe(true);
+  expect(canShowFollowupAfterChoice('drafts', none)).toBe(false);
+  expect(canShowFollowupAfterChoice('sent', { ...none, savedItem: true })).toBe(true);
+  expect(canShowFollowupAfterChoice('active', none)).toBe(false);
+  expect(canShowFollowupAfterChoice('free', none)).toBe(true);
 });

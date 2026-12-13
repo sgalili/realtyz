@@ -885,7 +885,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
             </div>
           )}
         </div>
-      <CampaignFollowupControls value={followup.value} onChange={followup.change} />
+      {audience !== '' && <CampaignFollowupControls value={followup.value} onChange={followup.change} />}
       <AlertDialog open={!!review} onOpenChange={(value) => { if (!value) setReview(null); }}>
         <AlertDialogContent dir="rtl"><AlertDialogHeader>
           <AlertDialogTitle>אישור הפצת הודעה טלפונית מוקלטת</AlertDialogTitle>
