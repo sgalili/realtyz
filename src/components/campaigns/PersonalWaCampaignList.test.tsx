@@ -18,7 +18,12 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/lib/personalWhatsAppCampaign.functions", () => ({
   getPersonalWaCampaignCards: "read",
   cancelPersonalWaBatch: "cancel",
+  getPersonalWaContactDetails: undefined,
+  getPersonalWaGroupDetails: undefined,
 }));
+vi.mock("@/lib/personalWhatsAppAccounts.functions", () => ({ getPersonalWaAccounts: undefined }));
+vi.mock("@tanstack/react-router", () => ({ Link: () => null }));
+vi.mock("@/lib/router-compat", () => ({ useNavigate: () => vi.fn() }));
 
 import { PersonalWaCampaignList } from "./PersonalWaCampaignList";
 
@@ -36,6 +41,7 @@ describe("personal WhatsApp campaigns view", () => {
     expect(screen.getByText("בתור", { selector: "span" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "1 נשלחו" }));
     expect(screen.getByText("מבצע חנוכה")).toBeTruthy();
-    expect(screen.getByText("נקראו").nextSibling?.textContent).toBe("1");
+    expect(screen.getByLabelText("נקראו 1")).toBeTruthy();
+    expect(screen.queryByText("שלום", { selector: "p" })).toBeNull();
   });
 });

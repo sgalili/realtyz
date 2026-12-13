@@ -80,7 +80,15 @@ export async function readPersonalCampaignCards(client: Client, workspace: strin
     if (replyError) throw new Error('טעינת התגובות נכשלה');
     for (const row of data ?? []) if (row.chat_id) replies.push({ chatId: row.chat_id, at: row.provider_timestamp ?? row.created_at });
   }
-  return personalWaCampaignCards(jobs, receipts, replies);
+  const cards = personalWaCampaignCards(jobs, receipts, replies);
+  // Contacts that are leads open their lead card and TORAFF chat from the campaign card.
+  const phones = [...new Set(cards.flatMap(card => card.kind === 'group' ? [] : card.recipients.map(recipient => recipient.ref)).filter(ref => ref.endsWith('@c.us')).map(ref => ref.split('@')[0]!))];
+  const leadByPhone = new Map<string, string>();
+  for (let index = 0; index < phones.length; index += 200) {
+    const { data } = await client.from('leads').select('id,phone_number').eq('workspace_owner_id', workspace).in('phone_number', phones.slice(index, index + 200));
+    for (const row of data ?? []) if (row.phone_number) leadByPhone.set(row.phone_number, row.id);
+  }
+  return cards.map(card => ({ ...card, recipients: card.recipients.map(recipient => ({ ...recipient, leadId: recipient.ref.endsWith('@c.us') ? leadByPhone.get(recipient.ref.split('@')[0]!) ?? null : null })) }));
 }
 /** Cancels only the not yet sent jobs of one launch; sent or in-flight messages are untouched. */
 export async function cancelPersonalBatch(admin: Client, workspace: string, batch: string) {

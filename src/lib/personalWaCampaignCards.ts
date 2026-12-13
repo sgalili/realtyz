@@ -57,7 +57,15 @@ export type PersonalWaCampaignCard = {
   cancelled: number;
   replied: number;
   targets: string[];
+  /** Distinct WhatsApp chats of the launch, in send order; leadId is filled by the server when the number is a lead. */
+  recipients: PersonalWaRecipient[];
   errors: string[];
+};
+
+export type PersonalWaRecipient = {
+  ref: string;
+  name: string;
+  leadId?: string | null;
 };
 
 export const PERSONAL_WA_STATUS_LABELS: Record<PersonalWaCardStatus, string> = {
@@ -210,6 +218,21 @@ export function personalWaCampaignCards(
       targets: [
         ...new Set(rows.map((row) => row.target ?? "").filter(Boolean)),
       ],
+      recipients: [
+        ...new Map(
+          rows
+            .filter((row) => row.targetRef)
+            .map((row) => [
+              row.targetRef as string,
+              {
+                ref: row.targetRef as string,
+                name:
+                  row.target?.trim() ||
+                  (row.targetRef as string).split("@")[0]!,
+              },
+            ]),
+        ).values(),
+      ],
       errors: [...errors],
     });
   }
@@ -228,9 +251,7 @@ export function personalWaSectionCounts(
 }
 
 /** Distinct launches among raw queue payloads, for header counters. */
-export function countPersonalWaBatches(
-  rows: { payload?: unknown }[],
-): number {
+export function countPersonalWaBatches(rows: { payload?: unknown }[]): number {
   const batches = new Set<string>();
   for (const row of rows) {
     const payload = row.payload;

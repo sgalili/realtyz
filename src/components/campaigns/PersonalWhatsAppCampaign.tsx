@@ -46,7 +46,7 @@ import { PersonalWaReplyPermissions } from './PersonalWaReplyPermissions';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
 import { defaultPersonalWaRepeatEngines, updatePersonalWaRepeat, type PersonalWaRepeatEngines, type PersonalWaRepeatSettings } from '@/lib/personalWaRepeatSettings';
 import { BottomActionSheet } from '@/components/ui/bottom-action-sheet';
-import { confirmedPersonalWaChoice, personalWaEstimatedCredits, personalWaSummaryVisible, personalWaMissing, personalWaContentWarningVisible } from '@/lib/personalWaApproval';
+import { confirmedPersonalWaChoice, personalWaSummarySentence, personalWaSummaryVisible, personalWaMissing, personalWaContentWarningVisible } from '@/lib/personalWaApproval';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { MetaLogo } from './MetaLogo';
 import { getPersonalWaAccounts, preparePersonalWaAdditionalAccount } from '@/lib/personalWhatsAppAccounts.functions';
@@ -81,7 +81,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [addInfoOpen, setAddInfoOpen] = useState(false);
   const [addInline, setAddInline] = useState(searchParams.get('add') === '1');
   const [accountsMenuOpen, setAccountsMenuOpen] = useState(false);
-  const [confirm, setConfirm] = useState<'launch' | 'resume' | null>(null);
+  const [confirm, setConfirm] = useState<'resume' | null>(null);
   const [acknowledged, setAcknowledged] = useState(true);
   const [busy, setBusy] = useState(false);
   const [batch, setBatch] = useState<string | null>(null);
@@ -394,22 +394,25 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const destinationHint = source === 'group' ? 'קבוצות' : source === 'status' ? 'סטורי' : source === 'system' ? 'לקוחות' : source ? 'אנשי קשר' : null;
   const contentLabels: Record<string, string> = { free: 'הודעה חופשית', property: 'קידום נכס', recorded: 'מוקלטת', drafts: 'טיוטה', sent: 'הודעה שנשלחה' };
   const recipientsHint = kind === 'status' ? (storyAll ? 'כולם' : storyPicked.length ? String(storyPicked.length) : null) : selectedTotal ? String(selectedTotal) : null;
+  const recipientsMissing = !!source && !allAccountRecipientsReady;
+  const recipientsError = recipientsMissing ? (kind === 'status' ? 'יש לבחור מי יראה את הסטורי' : source === 'group' ? 'יש לבחור לפחות קבוצה אחת' : source === 'system' ? 'יש לבחור לפחות לקוח אחד' : 'יש לבחור לפחות איש קשר אחד') : null;
   const stepHints = [destinationHint, source ? recipientsHint : null, contentLabels[contentChoice] ?? null, null];
+  const stepErrors = [null, recipientsError, null, null];
   const totalMessages = (kind === 'status' ? campaignAccountIds.length : selectedTotal) * (repeatOn && kind !== 'contact' ? repeatTimes : 1);
-  const estimatedCredits = personalWaEstimatedCredits(totalMessages);
-  const stepDone = [!!source, !!source && allAccountRecipientsReady, !!(message.trim() || media), false];
+  // Content counts as done only after at least one recipient: clearing them returns it to an unseen step.
+  const stepDone = [!!source, !!source && allAccountRecipientsReady, !!source && allAccountRecipientsReady && !!(message.trim() || media), false];
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const requiredReady = waCampaignRequiredReady(source, selectedTotal, kind === 'status', message, !!media) && allAccountRecipientsReady && ownAccountSources;
   const advance = () => setStep(current => waCampaignStep(current, 1));
-  const openConfirmation = (action: 'launch' | 'resume') => { setAcknowledged(true); setConfirm(action); };
+  const openConfirmation = (action: 'resume') => { setAcknowledged(true); setConfirm(action); };
   async function setControl(action: 'pause' | 'resume' | 'cancel') {
     setBusy(true);
     try { await control({ data: { workspace, action, acknowledged, accountId: resolvedAccountId ?? undefined } }); await Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ['wa-group-monitor', workspace] })]); setConfirm(null); }
     catch (error) { toast.error(error instanceof Error ? error.message : 'הפעולה נכשלה'); }
     finally { setBusy(false); }
   }
-  async function submit() {
-    if (!requiredReady || !acknowledged || busy || (kind !== 'group' && kind !== 'status' && kind !== 'contact')) return;
+  async function submit(ack = acknowledged) {
+    if (!requiredReady || !ack || busy || (kind !== 'group' && kind !== 'status' && kind !== 'contact')) return;
     const selections = campaignAccountIds.map(accountId => ({ accountId, targetIds: kind === 'status' ? ['status'] : accountId === resolvedAccountId ? selected : (selectedByAccount[accountId] ?? []) }));
     const planned = kind === 'status' ? { plans: selections, duplicateTargetIds: [] } : planPersonalWaAccountTargets(selections);
     if (planned.duplicateTargetIds.length) {
@@ -547,9 +550,10 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const backButton = step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="לשלב הקודם" title="לשלב הקודם" className="h-12 w-12 !border-0 !bg-transparent !bg-none !shadow-none text-foreground" onClick={() => setStep(current => waCampaignStep(current, -1))}><ChevronRight className="h-7 w-7" /></Button> : null;
   const contentContinue = step === 2 && requiredReady && callReady !== false && !uploading;
   const continueButton = (step === 1 && allAccountRecipientsReady && !!source) || contentContinue ? <Button type="button" variant="success" className="h-10 px-3 text-sm font-medium" onClick={advance}>{contentContinue ? 'המשך' : kind === 'status' ? 'המשך לתוכן' : `נבחרו ${selectedTotal} והמשך`}</Button> : null;
-  const finalAction = !showResult && step === 3 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-10 gap-2 px-3 text-sm font-medium" onClick={() => openConfirmation('launch')}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
+  const finalAction = !showResult && step === 3 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-10 gap-2 px-3 text-sm font-medium" onClick={() => { setAcknowledged(true); void submit(true); }}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
+  const summarySentence = personalWaSummarySentence({ sendNow, audience: audienceFeature, count: selectedTotal, message, media: media ? (media.mime.startsWith('audio/') ? 'audio' : 'file') : null, repeat: repeatOn && kind !== 'contact' ? { every: repeatEvery, unit: repeatUnit, times: repeatTimes } : null });
   const showMissing = missing?.text !== 'יש להשלים את תוכן ההודעה' || personalWaContentWarningVisible(contentValidationAttempted, !!(message.trim() || media));
-  const missingNote = showMissing && connected && !continueButton && !finalAction && missing && source ? <button type="button" className="flex max-w-[15rem] items-center gap-1 !border-0 !bg-transparent !bg-none p-0 text-right text-sm font-semibold !text-destructive !shadow-none" onClick={() => { setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></button> : null;
+  const missingNote = showMissing && connected && !continueButton && !finalAction && missing && source && missing.step !== 1 ? <button type="button" className="flex max-w-[15rem] items-center gap-1 !border-0 !bg-transparent !bg-none p-0 text-right text-sm font-semibold !text-destructive !shadow-none" onClick={() => { setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></button> : null;
 
   void backButton;
   const slideAction = showResult ? null : <div className="flex items-center gap-2">{continueButton ?? finalAction ?? missingNote}</div>;
@@ -566,8 +570,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <TabsContent value="personal" className="pt-2">
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard directToConnected key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
-<div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-[5px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper steps={stepLabels} current={step} done={stepDone} hints={stepHints} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
-      <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => Math.min(reachedStep, waCampaignStep(current, direction))); } } }}>
+<div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-[5px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper steps={stepLabels} current={step} done={stepDone} hints={stepHints} errors={stepErrors} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
+      <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => { const next = Math.min(reachedStep, waCampaignStep(current, direction)); return waCampaignCanOpenStep(current, next, stepDone) ? next : current; }); } } }}>
       {showResult && <PersonalWaSendResult jobs={resultJobs.map(job => ({ ...job, photo: resultPhotos.data?.get(`${job.instanceId}:${job.targetRef}`) ?? null }))} busy={busy} error={resultError} fallbackBody={message} />}
       <div className={showResult ? 'hidden' : 'contents'}>
       {step === 1 && !source && audienceUi}
@@ -593,6 +597,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           </div>
         </fieldset>}
       </div>}
+      {summaryVisible && sendReady && <p aria-label="סיכום לפני שליחה" className="rounded-xl border border-border bg-muted/30 p-3 text-[15px] leading-relaxed">{summarySentence}</p>}
       </div>
       </div>
       </div> : undefined} />
@@ -623,15 +628,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       </DialogContent>
     </Dialog>
     <Dialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}>
-      <DialogContent onOpenAutoFocus={event => event.preventDefault()} dir="rtl" className="grid max-h-[85dvh] max-w-xl grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 text-right"><DialogHeader className="shrink-0 px-12 pt-6 pb-3"><DialogTitle>סיכום לפני שליחה</DialogTitle><DialogDescription className="sr-only">סיכום השליחה</DialogDescription></DialogHeader><div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-3"><dl aria-label="סיכום השליחה" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-border p-4 text-[16px]">
-        <dt className="text-muted-foreground">למי</dt><dd className="min-w-0 font-semibold">{audienceFeature ? WA_FEATURES[audienceFeature].label : ''}{kind !== 'status' ? ` · ${selectedTotal}` : ''}</dd>
-        <dt className="text-muted-foreground">מה</dt><dd className="min-w-0 truncate font-semibold">{message.trim() ? message.trim().split('\n')[0] : media?.name ?? ''}{media && message.trim() ? ' · קובץ מצורף' : ''}</dd>
-        <dt className="text-muted-foreground">כמה</dt><dd className="font-semibold tabular-nums">{totalMessages} הודעות</dd>
-        <dt className="text-muted-foreground">מתי</dt><dd className="font-semibold">{sendNow ? 'מיד' : 'לפי התור'}{repeatOn && kind !== 'contact' ? ` · חזרה כל ${repeatEvery} ${repeatUnit === 'days' ? 'ימים' : 'שעות'}` : ''}</dd>
-        <dt className="text-muted-foreground">קצב</dt><dd className="font-semibold">הודעה כל 20 עד 60 שניות</dd>
-        <dt className="text-muted-foreground">תקציב משוער</dt><dd className="font-semibold tabular-nums">{estimatedCredits} קרדיטים · כלול בחשבון האישי</dd>
-      </dl></div>
-        <DialogFooter className="shrink-0 flex-row justify-start gap-3 border-t border-border bg-background p-4 sm:justify-start"><Button variant="success" className="min-w-28 gap-2" disabled={busy} onClick={() => { const action = confirm; setConfirm(null); if (action === 'resume') void setControl('resume'); else void submit(); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{confirm === 'resume' ? 'בדיקת החיבור וחידוש התור' : sendNow ? 'שליחה' : 'הוספה לתור'}</Button></DialogFooter>
+      <DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>בדיקת החיבור וחידוש התור</DialogTitle><DialogDescription>ההודעות שממתינות בתור יישלחו לאחר בדיקת החיבור.</DialogDescription></DialogHeader>
+        <DialogFooter className="flex-row justify-start gap-3"><Button variant="success" className="min-w-28 gap-2" disabled={busy} onClick={() => { setConfirm(null); void setControl('resume'); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}חידוש התור</Button></DialogFooter>
       </DialogContent>
     </Dialog>
     <Dialog open={addInfoOpen} onOpenChange={setAddInfoOpen}>

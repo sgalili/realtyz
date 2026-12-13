@@ -1,5 +1,4 @@
 import { Bell, Bot, PencilLine, UserRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   ACTIVITY_MODE_HINTS,
@@ -16,17 +15,21 @@ const ICONS = {
 } as const;
 
 /**
- * A chosen cube lights up in its own gradient and stays lit:
- * alert is a soft gray (an "off" state), self is blue, copilot orange, autopilot green.
+ * Idle cubes carry a border in their own color; a chosen cube is filled solid
+ * in that color: alert black, self blue, copilot orange, autopilot green.
  */
+const IDLE: Record<ActivityMode, string> = {
+  alert: "border-slate-900 bg-background text-foreground hover:bg-slate-50",
+  self: "border-blue-600 bg-background text-foreground hover:bg-blue-50",
+  copilot: "border-orange-500 bg-background text-foreground hover:bg-orange-50",
+  autopilot: "border-green-600 bg-background text-foreground hover:bg-green-50",
+};
+
 const SELECTED: Record<ActivityMode, string> = {
-  alert:
-    "border-slate-300 bg-gradient-to-br from-slate-100 to-slate-200 text-slate-800 hover:from-slate-100 hover:to-slate-200",
-  self: "border-sky-500 bg-gradient-to-br from-sky-500 to-blue-600 text-white hover:from-sky-500 hover:to-blue-600",
-  copilot:
-    "border-orange-500 bg-gradient-to-br from-amber-400 to-orange-500 text-white hover:from-amber-400 hover:to-orange-500",
-  autopilot:
-    "border-emerald-600 bg-gradient-to-br from-emerald-500 to-green-600 text-white hover:from-emerald-500 hover:to-green-600",
+  alert: "border-slate-900 bg-slate-900 text-white",
+  self: "border-blue-600 bg-blue-600 text-white",
+  copilot: "border-orange-500 bg-orange-500 text-white",
+  autopilot: "border-green-600 bg-green-600 text-white",
 };
 
 /** The only control for "המשך ואופן הפעילות": four cubes, no dropdowns. */
@@ -54,22 +57,21 @@ export function ActivityModeCubes({
         const Icon = ICONS[mode];
         const selected = value === mode;
         return (
-          <Button
+          <button
             key={mode}
             type="button"
             role="radio"
             aria-checked={selected}
             disabled={disabled}
-            variant="outline"
             data-mode={mode}
             className={cn(
-              "h-auto min-w-0 flex-col gap-1 whitespace-normal px-2 text-center transition-colors",
+              "flex h-auto min-w-0 flex-col items-center justify-center gap-1 whitespace-normal rounded-xl border-2 px-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
               compact ? "min-h-[4.5rem] py-2" : "min-h-24 py-4",
-              selected && cn("shadow-sm", SELECTED[mode]),
+              selected ? cn("shadow-sm", SELECTED[mode]) : IDLE[mode],
             )}
             onClick={() => onChange(mode)}
           >
-            <Icon className={compact ? "!h-5 !w-5" : "!h-6 !w-6"} aria-hidden />
+            <Icon className={compact ? "h-5 w-5" : "h-6 w-6"} aria-hidden />
             <span
               className={cn("font-semibold", compact ? "text-base" : "text-lg")}
             >
@@ -78,14 +80,12 @@ export function ActivityModeCubes({
             <span
               className={cn(
                 "text-xs font-normal",
-                selected && mode !== "alert"
-                  ? "text-white/85"
-                  : "text-muted-foreground",
+                selected ? "text-white/85" : "text-muted-foreground",
               )}
             >
               {ACTIVITY_MODE_HINTS[mode]}
             </span>
-          </Button>
+          </button>
         );
       })}
     </div>

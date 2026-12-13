@@ -43,7 +43,7 @@ export function WhatsAppSendDock({ children, summary, settings, settingsEnabled,
       <div className="order-last shrink-0">{children}</div>
       <div className="flex items-center gap-1">{beforeSettings}{settings && <Button type="button" variant="ghost" size="icon" className="wa-settings-trigger relative h-10 w-10 shrink-0 p-0 text-foreground" aria-label={settingsTitle} aria-expanded={open} onClick={() => setOpen(value => !value)}>
         {settingsIcon === 'gear' ? <Settings className="h-6 w-6" /> : <Clock className="h-6 w-6" />}
-        <span aria-hidden className={`absolute rounded-full ${settingsIcon === 'gear' ? 'right-1.5 top-1.5 h-1.5 w-1.5' : 'right-1 top-1 h-2.5 w-2.5 ring-2 ring-background'} ${settingsEnabled ? 'bg-success' : 'bg-muted-foreground/50'}`} />
+        {settingsIcon !== 'gear' && <span aria-hidden className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-background ${settingsEnabled ? 'bg-success' : 'bg-muted-foreground/50'}`} />}
       </Button>}</div>
     </div>
   </div>, document.body)}</div>;
