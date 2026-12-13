@@ -15,21 +15,15 @@ const ICONS = {
 } as const;
 
 /**
- * Idle cubes carry a border in their own color; a chosen cube is filled solid
- * in that color: alert black, self blue, copilot orange, autopilot green.
+ * Idle cubes are white with a border in their own color; a chosen cube is
+ * filled solid in that color with white text. Colors are inline so no shared
+ * button skin (for example the silver WhatsApp campaign buttons) can override them.
  */
-const IDLE: Record<ActivityMode, string> = {
-  alert: "border-slate-900 bg-background text-foreground hover:bg-slate-50",
-  self: "border-blue-600 bg-background text-foreground hover:bg-blue-50",
-  copilot: "border-orange-500 bg-background text-foreground hover:bg-orange-50",
-  autopilot: "border-green-600 bg-background text-foreground hover:bg-green-50",
-};
-
-const SELECTED: Record<ActivityMode, string> = {
-  alert: "border-slate-900 bg-slate-900 text-white",
-  self: "border-blue-600 bg-blue-600 text-white",
-  copilot: "border-orange-500 bg-orange-500 text-white",
-  autopilot: "border-green-600 bg-green-600 text-white",
+const COLOR: Record<ActivityMode, string> = {
+  alert: "#0f172a",
+  self: "#2563eb",
+  copilot: "#f97316",
+  autopilot: "#16a34a",
 };
 
 /** The only control for "המשך ואופן הפעילות": four cubes, no dropdowns. */
@@ -67,8 +61,14 @@ export function ActivityModeCubes({
             className={cn(
               "flex h-auto min-w-0 flex-col items-center justify-center gap-1 whitespace-normal rounded-xl border-2 px-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
               compact ? "min-h-[4.5rem] py-2" : "min-h-24 py-4",
-              selected ? cn("shadow-sm", SELECTED[mode]) : IDLE[mode],
+              selected ? "shadow-sm" : "hover:opacity-90",
             )}
+            style={{
+              borderColor: COLOR[mode],
+              backgroundColor: selected ? COLOR[mode] : "#ffffff",
+              backgroundImage: "none",
+              color: selected ? "#ffffff" : "#0f172a",
+            }}
             onClick={() => onChange(mode)}
           >
             <Icon className={compact ? "h-5 w-5" : "h-6 w-6"} aria-hidden />
@@ -78,10 +78,8 @@ export function ActivityModeCubes({
               {ACTIVITY_MODE_LABELS[mode]}
             </span>
             <span
-              className={cn(
-                "text-xs font-normal",
-                selected ? "text-white/85" : "text-muted-foreground",
-              )}
+              className="text-xs font-normal"
+              style={{ color: selected ? "rgba(255,255,255,0.9)" : "#475569" }}
             >
               {ACTIVITY_MODE_HINTS[mode]}
             </span>

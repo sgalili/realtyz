@@ -93,7 +93,7 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
   </div>;
   const intake = <CampaignPropertyIntake open={intakeOpen} onOpenChange={setIntakeOpen} onCreated={() => { setRefresh(value => value + 1); setQuery(''); setOpen(true); }} />;
   if (inline) return <section aria-label="נכסים לקמפיין" className="space-y-2">
-    <div className="flex min-w-0 items-center gap-2">{title}<Input value={query} onChange={event => { setQuery(event.target.value); setOpen(true); }} placeholder="חיפוש נכס" aria-label="חיפוש נכס" className="min-w-0 flex-1 text-right" />
+    <div className={`flex min-w-0 items-center gap-2 ${inline && title ? 'wa-step-title' : ''}`}>{title}<Input value={query} onChange={event => { setQuery(event.target.value); setOpen(true); }} placeholder="חיפוש נכס" aria-label="חיפוש נכס" className="min-w-0 flex-1 text-right" />
       <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label="פתיחת רשימת הנכסים" className="shrink-0"><ChevronDown className="h-5 w-5" /></Button></PopoverTrigger><PopoverContent dir="rtl" align="end" className="w-[min(28rem,calc(100vw-2rem))] p-2">{inventory}</PopoverContent></Popover>
     </div>
     {value && <p className="text-sm text-muted-foreground">{campaignMessagePropertyLabel(value)}</p>}{intake}

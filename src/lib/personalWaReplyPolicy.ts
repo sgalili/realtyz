@@ -9,7 +9,7 @@ export const personalWaReplySchema = z.object({
   mode: z.enum(['notify', 'copilot', 'autopilot']),
 }).refine(value => !value.dailyHours || (value.dailyHours.length === value.days.length && new Set(value.dailyHours.map(row => row.day)).size === value.days.length && value.days.every(day => value.dailyHours?.some(row => row.day === day))), { message: 'יש להגדיר שעות לכל יום פעילות' }).refine(value => value.start < value.end, { message: 'שעת הסיום חייבת להיות אחרי שעת ההתחלה' });
 export type PersonalWaReplySettings = z.infer<typeof personalWaReplySchema>;
-export const defaultPersonalWaReplySettings: PersonalWaReplySettings = { days: [0, 1, 2, 3, 4], start: '09:00', end: '20:00', identity: 'rita', mode: 'notify' };
+export const defaultPersonalWaReplySettings: PersonalWaReplySettings = { days: [0, 1, 2, 3, 4], start: '09:00', end: '20:00', identity: 'rita', mode: 'copilot' };
 
 export function personalWaReplySettingsChanged(saved: PersonalWaReplySettings, current: PersonalWaReplySettings) {
   const normalized = (value: PersonalWaReplySettings) => ({
