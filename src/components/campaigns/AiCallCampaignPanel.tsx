@@ -164,7 +164,7 @@ export function AiCallCampaignPanel() {
       {recipientsChosen && <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in">
         <div className="space-y-2"><label htmlFor="ai-call-topic" className="text-base font-bold">נושא השיחה</label><Input id="ai-call-topic" maxLength={200} value={topic} onChange={event => setTopic(event.target.value)} placeholder="למשל: תיאום ביקור בנכס מתאים" className="h-12 text-base" /></div>
         <div className="space-y-2"><label htmlFor="ai-call-points" className="text-base font-bold">הנקודות המרכזיות</label><Textarea id="ai-call-points" maxLength={800} value={points} onChange={event => setPoints(event.target.value)} placeholder="מה חשוב לברר ולהציג בשיחה?" className="min-h-32 text-base" /></div>
-        <CampaignFollowupControls value={followup.value} onChange={followup.change} />
+        {!!(topic.trim() || points.trim()) && <CampaignFollowupControls value={followup.value} onChange={followup.change} />}
         <div className="space-y-2"><label htmlFor="ai-call-goal" className="text-base font-bold">מטרת השיחה</label><Input id="ai-call-goal" maxLength={300} value={goal} onChange={event => setGoal(event.target.value)} placeholder="למשל: לקבוע מועד לביקור" className="h-12 text-base" /></div>
       </div>}
       {recipientsChosen && <div className="space-y-2">
