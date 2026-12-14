@@ -62,7 +62,7 @@ export const changeWaGroupRule = createServerFn({ method: 'POST' }).middleware([
   if (result.error) throw new Error('העדכון נכשל');
   return { ok: true };
 });
-export const runWaGroupRules = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => scope.extend({ ids: z.array(z.string().uuid()).min(1).max(20), days: z.union([z.literal(1), z.literal(3), z.literal(7)]).optional() }).parse(input)).handler(async ({ data, context }) => {
+export const runWaGroupRules = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => scope.extend({ ids: z.array(z.string().uuid()).min(1).max(20), days: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]).optional() }).parse(input)).handler(async ({ data, context }) => {
   await guard(context.supabase, context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { runWaRules } = await import('./waGroupMonitor.server');

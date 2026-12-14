@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { z } from 'zod';
-import { assertWaActivityRunning, dedupeMessages, parseGroupMessages, type WaIncoming, WA_HISTORY_GROUP_LIMIT, withinDays } from './waGroupMonitorPolicy';
+import { assertWaActivityRunning, dedupeMessages, parseGroupMessages, type WaIncoming, WA_HISTORY_GROUP_LIMIT, scanWindowDays, withinDays } from './waGroupMonitorPolicy';
 import { loadPersonalConnection, loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
 import { personalGreenChatHistory, personalGreenGroups, PersonalGreenError, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
 type Client = SupabaseClient<Database>;
@@ -39,7 +39,7 @@ async function recentGroupMessages(connection: PersonalGreenConnection, days: nu
     const queue = groupIds.slice(0, WA_HISTORY_GROUP_LIMIT);
     const deadline = Date.now() + 25000;
     const worker = async () => { for (let id = queue.shift(); id && Date.now() < deadline; id = queue.shift()) {
-      const history = await Promise.race([personalGreenChatHistory(connection, id, days > 1 ? 150 : 60).catch(() => []), new Promise<unknown[]>(resolve => setTimeout(() => resolve([]), 8000))]);
+      const history = await Promise.race([personalGreenChatHistory(connection, id, days > 7 ? 300 : days > 1 ? 150 : 60).catch(() => []), new Promise<unknown[]>(resolve => setTimeout(() => resolve([]), 8000))]);
       out.push(...parseGroupMessages((Array.isArray(history) ? history : []).filter(item => item && typeof item === 'object' && (item as Record<string, unknown>)['type'] !== 'outgoing').map(item => ({ chatId: id, ...(item as Record<string, unknown>) }))));
     } };
     await Promise.all([worker(), worker(), worker(), worker(), worker()]);
@@ -53,7 +53,7 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
   const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).in('id', ruleIds);
   if (rules.error) throw new Error('טעינת החיפושים נכשלה');
   if (!rules.data.length) throw new Error('אין חיפושים פעילים להרצה');
-  const days = requestedDays ?? Math.max(1, ...rules.data.map(rule => Number((rule as { scan_days?: number }).scan_days ?? 1)));
+  const days = scanWindowDays(requestedDays ?? Math.max(1, ...rules.data.map(rule => scanWindowDays(Number((rule as { scan_days?: number }).scan_days ?? 1)))));
   try { return await scanRules(admin, workspace, connection, rules.data, days); }
   catch (e) {
     const raw = e instanceof Error ? e.message : '';
