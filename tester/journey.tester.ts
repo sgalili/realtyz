@@ -1,5 +1,5 @@
 import { test, type Page, type Locator } from '@playwright/test';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { signInTestBroker } from './session';
 import { inspectText, OUT, record, watchErrors } from './checks';
@@ -18,6 +18,8 @@ type Ctx = { page: Page; view: string; errors: ReturnType<typeof watchErrors>; j
 const passed: string[] = [];
 const ux: string[] = [];
 let groupSendAllowed = false;
+// Explainer popups the tester dismissed ("אל תציג לי את זה יותר") stay dismissed in later runs.
+const TUTORIALS_STATE = join(import.meta.dirname, '.tutorials-state.json');
 
 const visible = (l: Locator) => l.isVisible().catch(() => false);
 function ok(c: Ctx, text: string) { passed.push(`${c.view} · ${c.journey}: ${text}`); }
@@ -202,6 +204,10 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
   const c: Ctx = { page, view, errors: watchErrors(page), journey: 'כניסה' };
   await guardSends(page);
   await signInTestBroker(page);
+  if (existsSync(TUTORIALS_STATE)) {
+    const saved = JSON.parse(readFileSync(TUTORIALS_STATE, 'utf8')) as [string, string][];
+    await page.addInitScript((entries) => { for (const [k, v] of entries) localStorage.setItem(k, v); }, saved);
+  }
   await page.goto('/'); await settle(page);
   if (/\/auth/.test(page.url())) { await fail(c, 'כניסה', 'הבודק לא נכנס לחשבון', 'לבדוק את tester-session'); return; }
   const stamp = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
@@ -248,6 +254,8 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
     if (issues.length) await fail(c, 'לקוחות', issues.join(' | '), 'לתקן את מסך בחירת הלקוחות'); else ok(c, 'מסך בחירת הלקוחות נטען');
   });
 
+  const tutorials = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('realtyz-tutorials'))).catch(() => []);
+  if (tutorials.length) writeFileSync(TUTORIALS_STATE, JSON.stringify(tutorials));
   appendFileSync(join(OUT, 'passed.txt'), passed.join('\n') + '\n');
   if (ux.length) appendFileSync(join(OUT, 'ux.txt'), ux.join('\n') + '\n');
   await banner(c, 'הבדיקה הסתיימה');
