@@ -88,11 +88,13 @@ async function goStep(c: Ctx, label: string) {
 }
 
 async function openCampaign(c: Ctx) {
-  // A broker starting a new campaign: drop the saved draft (and any summary screen) and start at step 1.
-  await c.page.goto(CAMPAIGN); await settle(c.page);
-  await c.page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('toraff:personal-wa-draft:')) localStorage.removeItem(k); });
-  await c.page.reload(); await settle(c.page);
+  // A broker starting a new campaign: the saved draft is dropped before the app loads, so nothing can save it back.
+  await c.page.evaluate(() => sessionStorage.setItem('tester-reset-draft', '1')).catch(() => undefined);
+  await c.page.goto(CAMPAIGN);
+  await steps(c).waitFor({ state: 'visible', timeout: 30_000 }).catch(() => undefined);
+  await settle(c.page);
   if (await visible(steps(c))) await goStep(c, 'יעד');
+  await c.page.getByRole('button', { name: 'אנשי קשר', exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
 }
 
 async function pickDestination(c: Ctx, label: string) {
@@ -235,7 +237,9 @@ async function verifyFollowup(c: Ctx, sentText: string, mode: string, label: str
   else ok(c, `${label}: לא נשלח לבד (ממתין לאישור)`);
 }
 
+let skipJourneys = new Set<string>();
 async function journey(c: Ctx, name: string, run: () => Promise<void>) {
+  if (skipJourneys.has(name)) { note(c, `דולג (הושלם בריצה קודמת): ${name}`); return; }
   c.journey = name;
   await test.step(name, async () => {
     try { await run(); } catch (e) { await fail(c, 'תקלה', `הבודק נתקע: ${(e as Error).message.split('\n')[0]!.slice(0, 160)}`, 'לבדוק את המסך בצילום'); }
@@ -254,6 +258,13 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
     const saved = JSON.parse(readFileSync(TUTORIALS_STATE, 'utf8')) as [string, string][];
     await page.addInitScript((entries) => { for (const [k, v] of entries) localStorage.setItem(k, v); }, saved);
   }
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('tester-reset-draft') !== '1') return;
+    sessionStorage.removeItem('tester-reset-draft');
+    for (const k of Object.keys(localStorage)) if (k.startsWith('toraff:personal-wa-draft:')) localStorage.removeItem(k);
+  });
+  // TESTER_SKIP: journeys already finished in an earlier run, separated by "|".
+  skipJourneys = new Set((process.env.TESTER_SKIP ?? '').split('|').map((v) => v.trim()).filter(Boolean));
   await page.goto('/'); await settle(page);
   if (/\/auth/.test(page.url())) { await fail(c, 'כניסה', 'הבודק לא נכנס לחשבון', 'לבדוק את tester-session'); return; }
   const stamp = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
