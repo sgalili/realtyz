@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Building2, Flame, CalendarCheck2, Trophy, MapPin, HelpCircle, FileSignature,
-  Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, ClipboardList, Wallet,
+  Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet,
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend,
@@ -388,7 +388,7 @@ const RealEstateDashboard = () => {
         </p>
         <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
           {[
-            { icon: ClipboardList, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'nav-deals', count: taskSummary?.open },
+            { icon: Bell, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'tasks-purple', count: taskSummary?.open },
             { icon: Building2, label: 'הנכסים שלי', to: '/properties', tone: 'nav-properties', count: activeListings },
             { icon: Users, label: 'קונים', to: '/clients/buyers', tone: 'nav-tasks', count: cockpit?.leads },
             { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: cockpit?.chats },
@@ -411,8 +411,8 @@ const RealEstateDashboard = () => {
         id="workspace-task-summary"
         title="מטלות ומעקבים"
         description="סיכום חי של המשימות באותו מרחב עבודה"
-        icon={<ClipboardList />}
-        tone="nav-tasks"
+        icon={<Bell />}
+        tone="tasks-purple"
         badge={taskSummary?.open}
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -425,7 +425,7 @@ const RealEstateDashboard = () => {
           ] as const).map(([filter, label, tooltip]) => (
             <KpiCard
               key={filter}
-              icon={filter === 'overdue' || filter === 'missing_date' ? AlertCircle : filter === 'completed' ? Trophy : ClipboardList}
+              icon={filter === 'overdue' || filter === 'missing_date' ? AlertCircle : filter === 'completed' ? Trophy : Bell}
               label={label}
               value={taskSummary?.[filter] ?? 0}
               loading={!taskSummary}

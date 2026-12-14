@@ -12,7 +12,7 @@ import {
   Home,
   Building2,
   Handshake,
-  ClipboardList,
+  Bell,
   HelpCircle,
   LogIn,
   UserPlus,
@@ -110,8 +110,8 @@ const NAV_ITEMS: NavItem[] = [
   {
     title: 'מטלות\n',
     url: '/command-center',
-    icon: ClipboardList,
-    iconColor: '!text-[hsl(var(--nav-tasks))]', // sky-700
+    icon: Bell,
+    iconColor: '!text-[hsl(var(--tasks-purple))]', // tasks are always a purple bell
     badgeClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
     aliases: ['/tasks'],
   },
