@@ -33,6 +33,7 @@ import {
   detectWhatsAppPivotAgreement,
   type DealType,
 } from "../_shared/persona.ts";
+import { loadRitaIdentity, ritaIdentityBlock } from "../_shared/rita-identity.ts";
 import { fetchSystemRulesBlock } from "../_shared/system-rules.ts";
 import { resolveAgentIdentity, buildMasterAgentPrompt } from "../_shared/masterAgentPrompt.ts";
 import { ritaWorkflowDirective } from "../_shared/ritaWorkflow.ts";
@@ -1002,11 +1003,12 @@ serve(async (req) => {
     let resolvedLeadName: string | null = lead_name ?? null;
     let leadStage: string | null = null;
     let leadPreferences: any = {};
+    let leadKind: string | null = null;
     if (lead_id) {
       try {
         const { data: leadRow } = await supabase
           .from("leads")
-          .select("deal_type, full_name, preferences, lead_stage, status")
+          .select("deal_type, full_name, preferences, lead_stage, status, lead_category")
           .eq("id", lead_id)
           .maybeSingle();
         const dt =
@@ -1033,6 +1035,7 @@ serve(async (req) => {
           (leadRow?.status as string | undefined) ??
           null;
         leadPreferences = (leadRow?.preferences as any) ?? {};
+        leadKind = String((leadRow as any)?.lead_category ?? leadPreferences?.lead_kind ?? "") || null;
       } catch (e) {
         console.warn("deal_type lookup failed:", e);
       }
@@ -1041,6 +1044,7 @@ serve(async (req) => {
     // recruitment persona even when the contact was not tagged as a broker yet.
     const isBrokerLead =
       BROKER_RECRUITMENT_WORKSPACE || String(leadPreferences?.lead_kind ?? '') === 'broker';
+    const identityBlock = lead_id ? ritaIdentityBlock(await loadRitaIdentity(supabase, currentOwnerId, lead_id, leadKind), persona?.agent_name ?? null) : "";
     const dealTypeBlock = isBrokerLead
       ? renderBrokerRecruitmentBlock(resolvedLeadName)
       : renderDealTypeBlock(dealType, resolvedLeadName);
@@ -1976,6 +1980,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
           .replace("{{CAMPAIGN_CONTEXT}}", campaignContext)
           .replace("{{KB_CONTEXT}}", kbContext)
           + (personaBlock ? "\n\n" + personaBlock : "")
+          + (identityBlock ? "\n\n" + identityBlock : "")
           + "\n\n" + dealTypeBlock
           + "\n\n" + stageHatBlock
           + "\n\n" + channelBlock

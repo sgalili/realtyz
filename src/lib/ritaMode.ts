@@ -1,7 +1,7 @@
 /** Rita's three operating modes, shared by every chat, campaign, inquiry and group toggle. */
 export type RitaMode = 'off' | 'autopilot' | 'semi';
 export const RITA_MODES: RitaMode[] = ['off', 'semi', 'autopilot'];
-export const RITA_MODE_LABEL: Record<RitaMode, string> = { off: 'כבוי', autopilot: 'טייס אוטומטי', semi: 'חצי אוטומט' };
+export const RITA_MODE_LABEL: Record<RitaMode, string> = { off: 'התראה בלבד', autopilot: 'אוטומטי', semi: 'חצי אוטומט' };
 export const RITA_MODE_HINT: Record<RitaMode, string> = {
   off: 'ריטה לא עובדת והמענה ידני בלבד',
   autopilot: 'ריטה מזהה פניות ועונה אוטומטית',

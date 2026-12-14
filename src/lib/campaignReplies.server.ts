@@ -39,7 +39,7 @@ export async function sendCampaignReply(admin: Client, reply: Reply, text: strin
 async function writeReply(admin: Client, reply: Reply, incoming: string): Promise<{ reply: string; closed: boolean }> {
   const since = new Date(Date.now() - CAMPAIGN_REPLY_WINDOW_DAYS * 86_400_000).toISOString();
   const [job, history, lead, owner] = await Promise.all([
-    admin.from('campaign_activity_queue').select('payload').eq('workspace_owner_id', reply.workspace_owner_id).eq('wa_instance_id', reply.instance_id).eq('target_ref', reply.chat_id).contains('payload', { wa_batch: reply.batch }).limit(1).maybeSingle(),
+    admin.from('campaign_activity_queue').select('payload').eq('workspace_owner_id', reply.workspace_owner_id).eq('wa_instance_id', reply.instance_id).contains('payload', { wa_batch: reply.batch }).limit(1).maybeSingle(),
     admin.from('personal_whatsapp_message_log').select('body,direction,created_at').eq('workspace_owner_id', reply.workspace_owner_id).eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).in('direction', ['in', 'out']).gte('created_at', since).order('created_at', { ascending: false }).limit(20),
     admin.from('leads').select('full_name,preferences').eq('workspace_owner_id', reply.workspace_owner_id).in('phone_number', [reply.chat_id.split('@')[0]!, `0${reply.chat_id.slice(3).split('@')[0]}`]).limit(1).maybeSingle(),
     admin.from('profiles').select('full_name').eq('id', reply.workspace_owner_id).maybeSingle(),
@@ -65,20 +65,23 @@ async function writeReply(admin: Client, reply: Reply, incoming: string): Promis
 export async function handleCampaignReply(request: Request) {
   const { requireServiceBearer } = await import('./ritaVoiceSecurity.server');
   try { requireServiceBearer(request); } catch { return Response.json({ ok: false }, { status: 401 }); }
-  const parsed = z.object({ instance: z.string().regex(/^\d+$/), sender: z.string().regex(/^972\d{8,9}@c\.us$/), externalId: z.string().min(1).max(200), timestamp: z.number().int().positive(), text: z.string().trim().min(1).max(4000) }).safeParse(await request.json().catch(() => null));
+  const parsed = z.object({ instance: z.string().regex(/^\d+$/), sender: z.string().regex(/^972\d{8,9}@c\.us$/), externalId: z.string().min(1).max(200), timestamp: z.number().int().positive(), text: z.string().trim().min(1).max(4000), group: z.string().regex(/^[\d-]+@g\.us$/).optional(), quotedId: z.string().min(1).max(200).optional() }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ ok: false }, { status: 400 });
   const input = parsed.data;
   const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
   const since = new Date(Date.now() - CAMPAIGN_REPLY_WINDOW_DAYS * 86_400_000).toISOString();
   // The latest campaign message this chat received decides the follow-up.
-  const job = await admin.from('campaign_activity_queue').select('workspace_owner_id,payload,completed_at').eq('wa_instance_id', input.instance).eq('target_ref', input.sender).eq('status', 'completed').gte('completed_at', since).order('completed_at', { ascending: false }).limit(1).maybeSingle();
+  // In a group, only a reply that quotes our campaign post counts; the answer goes to the sender in private.
+  let jobQuery = admin.from('campaign_activity_queue').select('workspace_owner_id,payload,completed_at').eq('wa_instance_id', input.instance).eq('status', 'completed').gte('completed_at', since);
+  jobQuery = input.group ? (input.quotedId ? jobQuery.eq('target_ref', input.group).contains('payload', { provider_message_id: input.quotedId }) : jobQuery.eq('target_ref', '__none__')) : jobQuery.eq('target_ref', input.sender);
+  const job = await jobQuery.order('completed_at', { ascending: false }).limit(1).maybeSingle();
   const batch = job.data?.payload && typeof job.data.payload === 'object' && !Array.isArray(job.data.payload) ? job.data.payload['wa_batch'] : null;
   if (job.error || !job.data || typeof batch !== 'string') return Response.json({ ok: true, managed: false });
   if (job.data.completed_at && input.timestamp * 1000 < Date.parse(job.data.completed_at)) return Response.json({ ok: true, ignored: 'before_campaign' });
   const followup = await admin.from('personal_wa_campaign_followups').select('mode,identity').eq('batch', batch).maybeSingle();
   if (followup.error || !followup.data || followup.data.mode === 'off') return Response.json({ ok: true, managed: false });
   const workspace = job.data.workspace_owner_id;
-  const inserted = await admin.from('personal_wa_campaign_replies').insert({ workspace_owner_id: workspace, instance_id: input.instance, chat_id: input.sender, batch, incoming_external_id: input.externalId, incoming_text: input.text, mode: followup.data.mode, identity: followup.data.identity }).select('*').single();
+  const inserted = await admin.from('personal_wa_campaign_replies').insert({ workspace_owner_id: workspace, instance_id: input.instance, chat_id: input.sender, batch, incoming_external_id: input.externalId, incoming_text: input.group ? `(בקבוצה) ${input.text}` : input.text, mode: followup.data.mode, identity: followup.data.identity }).select('*').single();
   if (inserted.error?.code === '23505') return Response.json({ ok: true, duplicate: true });
   if (inserted.error) return Response.json({ ok: false }, { status: 500 });
   const reply = inserted.data;

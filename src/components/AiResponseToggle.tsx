@@ -178,7 +178,7 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName,
         </DialogHeader>
         <div className="min-h-0 space-y-4 overflow-y-auto px-4 pb-4 pe-5 pt-14 sm:px-6 sm:pb-6 sm:pe-7">
           {scopeLabel && <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 text-center"><p className="text-base font-semibold">ההגדרה חלה על כל הפעילות מול רשימת {scopeLabel}</p><p className="text-sm text-muted-foreground">ריטה פועלת עבור {scopeLabel} בלבד. סוגים אחרים נשמרים לפי הגדרותיהם.</p></div>}
-          <RitaModeSelector className="w-full [&_button]:flex-1" value={ritaMode} disabled={isUpdating} label={scopeLabel ? `מצב ריטה עבור ${scopeLabel}` : 'מצב ריטה בכל הפניות'} onChange={mode => void changeSetting(clientKind && clientKind !== 'all' ? clientKindModePatch(settings, clientKind, mode) : workspaceModePatch(mode))} />
+          <RitaModeSelector className="w-full [&_button]:flex-1" value={ritaMode} disabled={isUpdating} label={scopeLabel ? `מצב ריטה עבור ${scopeLabel}` : 'מצב ריטה בכל הפניות'} identityScopes={clientKind && clientKind !== 'all' ? [`client:${clientKind}`] : []} onChange={mode => void changeSetting(clientKind && clientKind !== 'all' ? clientKindModePatch(settings, clientKind, mode) : workspaceModePatch(mode))} />
           <Collapsible open={questionsOpen} onOpenChange={setQuestionsOpen}>
             <div className="flex items-center gap-2">
               <CollapsibleTrigger asChild>

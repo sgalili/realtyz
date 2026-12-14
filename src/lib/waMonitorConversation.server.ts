@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { z } from 'zod';
-import { matchKeywords } from './waGroupMonitorPolicy';
 import { waMonitorConversationEnded } from './waMonitorConversationPolicy';
 import { requireWaActivityRunning, sendWaReply } from './waGroupMonitor.server';
 import { loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
@@ -83,7 +82,10 @@ export async function handleWaMonitorConversation(request: Request) {
       if (connection.instance !== input.instance) return Response.json({ ok: true, managed: false });
       const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('instance_id', input.instance).eq('enabled', true).not('event_activation_at', 'is', null);
       if (rules.error) throw new Error('טעינת הניטור נכשלה');
-      const matched = rules.data.filter(r => r.event_activation_at && input.timestamp * 1000 >= Date.parse(r.event_activation_at)).filter(r => !r.group_ids.length || r.group_ids.includes(input.group ?? '')).map(r => ({ rule: r, keywords: matchKeywords(input.text, r.keywords) })).filter(r => r.keywords.length);
+      const live = rules.data.filter(r => r.event_activation_at && input.timestamp * 1000 >= Date.parse(r.event_activation_at));
+      const { matchMonitorRules } = await import('./monitorAiSearch.server');
+      const hit = (await matchMonitorRules(live, [{ messageId: input.externalId, groupId: input.group, content: input.text, messageAt: new Date(input.timestamp * 1000).toISOString() }])).get(input.externalId);
+      const matched = hit ? live.filter(r => hit.rules.has(r.id)).map(r => ({ rule: r, keywords: [...hit.keywords] })) : [];
       if (matched.length) {
         const saved = await admin.from('wa_group_monitor_findings').upsert({ workspace_owner_id: workspace, instance_id: input.instance, message_id: input.externalId, group_id: input.group, group_name: input.groupName ?? null, sender_chat_id: input.sender, content: input.text, message_at: new Date(input.timestamp * 1000).toISOString(), rule_ids: matched.map(m => m.rule.id), matched_keywords: [...new Set(matched.flatMap(m => m.keywords))] }, { onConflict: 'workspace_owner_id,instance_id,message_id', ignoreDuplicates: true });
         if (saved.error) throw new Error('שמירת הממצא נכשלה');

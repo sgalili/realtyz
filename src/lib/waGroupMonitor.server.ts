@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { z } from 'zod';
-import { assertWaActivityRunning, dedupeMessages, matchKeywords, parseGroupMessages, WA_HISTORY_GROUP_LIMIT, withinDays } from './waGroupMonitorPolicy';
+import { assertWaActivityRunning, dedupeMessages, parseGroupMessages, WA_HISTORY_GROUP_LIMIT, withinDays } from './waGroupMonitorPolicy';
 import { loadPersonalConnection, loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
 import { personalGreenChatHistory, personalGreenGroups, PersonalGreenError, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
 type Client = SupabaseClient<Database>;
@@ -52,16 +52,12 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
   const messages = await recentGroupMessages(connection, days, wanted);
   await requireWaActivityRunning(admin, workspace, connection.instance);
   const groupName = new Map(groups.map(g => [g.id, g.name]));
+  const { matchMonitorRules } = await import('./monitorAiSearch.server');
+  const matches = await matchMonitorRules(rules.data, messages);
+  const byId = new Map(messages.map(m => [m.messageId, m]));
   const hits = new Map<string, { message: (typeof messages)[number]; rules: Set<string>; keywords: Set<string> }>();
   const perRule = new Map<string, number>();
-  for (const message of messages) for (const rule of rules.data) {
-    if (rule.group_ids.length && !rule.group_ids.includes(message.groupId)) continue;
-    const matched = matchKeywords(message.content, rule.keywords);
-    if (!matched.length) continue;
-    const hit = hits.get(message.messageId) ?? { message, rules: new Set(), keywords: new Set() };
-    hit.rules.add(rule.id); matched.forEach(k => hit.keywords.add(k)); hits.set(message.messageId, hit);
-    perRule.set(rule.id, (perRule.get(rule.id) ?? 0) + 1);
-  }
+  for (const [id, hit] of matches) { const message = byId.get(id); if (!message) continue; hits.set(id, { message, ...hit }); hit.rules.forEach(rule => perRule.set(rule, (perRule.get(rule) ?? 0) + 1)); }
   const ids = [...hits.keys()];
   const existing = ids.length ? await admin.from('wa_group_monitor_findings').select('id,message_id,rule_ids,matched_keywords').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).in('message_id', ids) : { data: [], error: null };
   if (existing.error) throw new Error('שמירת הממצאים נכשלה');

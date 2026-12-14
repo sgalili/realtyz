@@ -1,3 +1,4 @@
+import { RitaChatModeButton } from '@/components/inbox/RitaChatModeButton';
 import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
 import { ChatAudioButton } from '@/components/chat/ChatAudioButton';
 import { chatPreviewTime } from '@/lib/chatPreviewTime';
@@ -12,7 +13,7 @@ import { SmsIcon } from '@/components/icons/SmsIcon';
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
 import { SwipeChatCard } from '@/components/inbox/SwipeChatCard';
 import { activeChatAutopilot } from '@/lib/chatAutopilot';
-import { leadModePatch } from '@/lib/ritaMode';
+import { leadModePatch, resolveRitaMode } from '@/lib/ritaMode';
 import { useRitaDrafts, markRitaDraftSent } from '@/hooks/useRitaDrafts';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { detectActionSuggestion } from '@/lib/actionSuggestions';
@@ -841,8 +842,7 @@ const OmnichannelInbox = () => {
       {realId && <RitaChatButton kind="lead" target={realId} label />}
       <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><UserRound className="h-5 w-5" />פרטי ליד ועריכה</Button>
       <Button variant="ghost" disabled={!realId} onClick={() => { setSelectedVoterId(id); if (realId) void updateCardAutopilot(realId, false); }}><UserRoundCheck className="h-5 w-5" />העברה לנציג</Button>
-      <Button variant="ghost" disabled={!realId || !!autopilotBusy} onClick={() => { if (realId) void updateCardAutopilot(realId, !enabled); }}><Power className="h-5 w-5" />{enabled ? 'כיבוי ריטה לשיחה זו' : 'הפעלת ריטה לשיחה זו'}</Button>
-      {realId && <Button variant="ghost" disabled={!!autopilotBusy} onClick={() => { void (async () => { setAutopilotBusy(realId); try { const { error } = await supabase.from('leads').update(leadModePatch('semi') as any).eq('id', realId); if (error) throw error; await queryClient.invalidateQueries({ queryKey: ['inbox-leads'] }); toast.success('חצי אוטומט הופעל: ריטה תכין תשובות לאישורך'); } catch { toast.error('שמירת מצב ריטה נכשלה'); } finally { setAutopilotBusy(null); } })(); }}><Bot className="h-5 w-5" />חצי אוטומט לשיחה זו</Button>}
+      {realId && <RitaChatModeButton leadId={realId} mode={resolveRitaMode((lead as any)?.rita_mode, (lead as any)?.ai_autopilot, aiAutopilot ? 'autopilot' : 'off')} />}
       <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><Flag className="h-5 w-5" />מעקב ותזכורות</Button>
       <Button variant="ghost" className="text-destructive" onClick={() => setDeleteTargetId(id)}><Trash2 className="h-4 w-4" />מחיקת שיחה</Button>
     </>;

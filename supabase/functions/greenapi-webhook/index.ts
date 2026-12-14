@@ -99,6 +99,12 @@ Deno.serve(async (req) => {
       if (!Number.isInteger(timestamp) || timestamp <= 0) return json({ ok: true, ignored: 'missing_timestamp' });
       if (/^[\d-]+@g\.us$/.test(chat) && /^9725\d{8}@c\.us$/.test(sender) && text && externalId) {
         const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+        // A group member who quotes our campaign post may get a follow-up in private, by the campaign's mode.
+        const quotedId = String(payload?.messageData?.extendedTextMessageData?.stanzaId ?? payload?.messageData?.quotedMessage?.stanzaId ?? '');
+        if (quotedId) await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-campaign-reply/callback`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+          body: JSON.stringify({ instance, sender, externalId, text, timestamp, group: chat, quotedId }),
+        }).catch((error) => console.error('[greenapi-webhook] campaign_group_reply_forward_failed', String(error)));
         await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-monitor/callback`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
           body: JSON.stringify({ instance, sender, externalId, text, timestamp, group: chat, groupName: String(payload?.senderData?.chatName ?? '').slice(0,200) }),

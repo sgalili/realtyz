@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Plus, X, Search, RefreshCw } from 'lucide-react';
+import { Plus, X, Search, RefreshCw, Sparkles } from 'lucide-react';
+import { isFreeQuery } from '@/lib/monitorAiSearch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -35,9 +36,9 @@ export function MonitoringRuleForm({ initial, groups, loading = false, error = f
   return <form dir="rtl" className="space-y-9" aria-label="יצירת ניטור" onSubmit={e => { e.preventDefault(); if (valid) { if (treatment !== 'alert') setConfirm(true); else void save(); } }}>
     <section className="space-y-4" aria-labelledby="monitor-search-title">
       <h2 id="monitor-search-title" className="flex items-center gap-3 text-xl font-semibold"><span className="text-muted-foreground">1</span>מה לחפש?</h2>
-      <div className="flex items-center gap-2"><Input aria-label="מילות מפתח לניטור" className="h-12 min-w-0 flex-1 text-lg" placeholder="מילת מפתח או ביטוי" maxLength={80} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /><Button type="button" variant="outline" size="icon" className="h-12 w-12 shrink-0" aria-label="הוספת ביטוי" disabled={!input.trim()} onClick={add}><Plus /></Button></div>
-      {words.some(word => word.trim().split(/\s+/).length > 2) && <p className="text-base text-muted-foreground">כל המילים בביטוי חייבות להופיע בהודעה. ביטוי קצר, כמו "מסיבת טבע", ימצא יותר.</p>}
-      {keywords.length > 0 && <div className="flex flex-wrap gap-2">{keywords.map(word => <span key={word} className="inline-flex max-w-full items-center gap-2 rounded-md bg-muted px-3 py-1 text-base"><span className="break-words">{word}</span><Button type="button" variant="ghost" size="icon-sm" aria-label={`הסרת ${word}`} onClick={() => setKeywords(values => values.filter(value => value !== word))}><X /></Button></span>)}</div>}
+      <div className="flex items-center gap-2"><Input aria-label="מילות מפתח לניטור" className="h-12 min-w-0 flex-1 text-lg" placeholder="מילת מפתח, או תיאור חופשי של מה לחפש" maxLength={300} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /><Button type="button" variant="outline" size="icon" className="h-12 w-12 shrink-0" aria-label="הוספת ביטוי" disabled={!input.trim()} onClick={add}><Plus /></Button></div>
+      {words.some(isFreeQuery) && <p className="flex items-start gap-2 text-base text-muted-foreground"><Sparkles className="mt-1 h-4 w-4 shrink-0 text-primary" />ביטוי של שלוש מילים ומעלה הוא חיפוש חופשי AI: ריטה מסיקה ממנו את מילות המפתח ובודקת כל הודעה לפי המשמעות.</p>}
+      {keywords.length > 0 && <div className="flex flex-wrap gap-2">{keywords.map(word => <span key={word} className="inline-flex max-w-full items-center gap-2 rounded-md bg-muted px-3 py-1 text-base"><span className="break-words">{isFreeQuery(word) && <Sparkles className="me-1 inline h-4 w-4 text-primary" aria-label="חיפוש חופשי AI" />}{word}</span><Button type="button" variant="ghost" size="icon-sm" aria-label={`הסרת ${word}`} onClick={() => setKeywords(values => values.filter(value => value !== word))}><X /></Button></span>)}</div>}
     </section>
     <section className="space-y-4" aria-labelledby="monitor-groups-title">
       <h2 id="monitor-groups-title" className="flex items-center gap-3 text-xl font-semibold"><span className="text-muted-foreground">2</span>איפה לנטר?</h2>
