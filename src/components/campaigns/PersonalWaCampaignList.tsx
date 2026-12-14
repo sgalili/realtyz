@@ -399,6 +399,34 @@ function ReceiptTicks({ status }: { status: PersonalWaRecipientStatus }) {
  * Opens the recipient's chat in the user's own WhatsApp. Groups have no public
  * chat link, so a card with several or group recipients opens its list instead.
  */
+/** Our personal WhatsApp chat with this recipient, scrolled to the campaign message when WhatsApp accepted it. */
+function chatHref(instanceId: string | null, recipient: PersonalWaRecipient) {
+  const params = new URLSearchParams({ section: "leads", waChat: recipient.ref });
+  if (instanceId) params.set("instance", instanceId);
+  if (recipient.messageId) params.set("message", recipient.messageId);
+  return `/inbox?${params.toString()}`;
+}
+
+function ChatAction({ href, name }: { href: string; name: string }) {
+  const navigate = useNavigate();
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      className="h-8 w-8 shrink-0"
+      aria-label={`ההודעה בצ׳אט עם ${name}`}
+      title="ההודעה בצ׳אט"
+      onClick={(event) => {
+        event.stopPropagation();
+        navigate(href);
+      }}
+    >
+      <MessageCircle className="h-4 w-4" />
+    </Button>
+  );
+}
+
 function WhatsAppAction({
   recipient,
   label,
@@ -483,7 +511,13 @@ function CampaignCard({
   const done = card.sent + card.failed + card.cancelled;
   const group = card.kind === "group";
   const first = card.recipients[0];
-  const title = card.name.trim();
+  // One specific contact: a single live WhatsApp receipt and the chat's latest message replace the counters.
+  const singleContact = card.kind === "contact" && card.recipients.length === 1;
+  const single = singleContact ? first : undefined;
+  // A chat card is titled by the contact; its messages appear in the bottom line and when opened.
+  const title = single ? single.name : card.name.trim();
+  const messages = single ? (card.messages ?? []) : [];
+  const openLead = single?.leadId ? (event: { stopPropagation: () => void }) => { event.stopPropagation(); navigate(`/lead-profile/${single.leadId}`); } : undefined;
   // One contact shows its mobile number, one group its name, several recipients the first and a count.
   const subtitleIsPhone =
     card.recipients.length === 1 && !!first?.ref.endsWith("@c.us");
@@ -495,7 +529,7 @@ function CampaignCard({
         ? first.name
         : `${first.name} ועוד ${(card.recipients.length - 1).toLocaleString("he-IL")}`;
   const extraBody =
-    card.body.trim() && card.body.trim() !== title ? card.body.trim() : "";
+    !single && card.body.trim() && card.body.trim() !== title ? card.body.trim() : "";
   const at =
     card.status === "scheduled" || card.status === "queued"
       ? card.nextAt
@@ -523,11 +557,17 @@ function CampaignCard({
         }}
       >
         <div className="flex items-center gap-3">
-          <Avatar
-            photo={first ? photos.get(`${card.instanceId}:${first.ref}`) : null}
-            name={first?.name ?? title}
-            group={group}
-          />
+          <span
+            className={cn("shrink-0", openLead && "cursor-pointer")}
+            onClick={openLead}
+            title={openLead ? "כרטיס הלקוח" : undefined}
+          >
+            <Avatar
+              photo={first ? photos.get(`${card.instanceId}:${first.ref}`) : null}
+              name={first?.name ?? title}
+              group={group}
+            />
+          </span>
           <div className="min-w-0 flex-1">
             <h3 className="line-clamp-2 break-words font-semibold text-foreground">
               {title}
@@ -535,9 +575,11 @@ function CampaignCard({
             {subtitle && (
               <p
                 dir={subtitleIsPhone ? "ltr" : undefined}
+                onClick={openLead}
                 className={cn(
                   "truncate text-xs text-muted-foreground",
                   subtitleIsPhone && "text-end tabular-nums",
+                  openLead && "cursor-pointer underline-offset-2 hover:underline",
                 )}
               >
                 {subtitle}
@@ -546,8 +588,8 @@ function CampaignCard({
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1 self-start">
             <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
-              <CampaignServiceIcon channel="whatsapp" className="h-4 w-4 shrink-0" />
               {when(at)}
+              <CampaignServiceIcon channel="whatsapp" className="h-4 w-4 shrink-0" />
             </span>
             {card.section !== "sent" && (
               <span
@@ -562,8 +604,31 @@ function CampaignCard({
           </div>
         </div>
         <div className="flex w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
+          {card.recipients.length === 1 && card.recipients[0] && (
+            <div className="flex shrink-0 items-center">
+              <ChatAction href={chatHref(card.instanceId, card.recipients[0])} name={card.recipients[0].name} />
+              <WhatsAppAction recipient={card.recipients[0]} label={`פתיחת הצ׳אט עם ${card.recipients[0].name} בוואטסאפ`} />
+            </div>
+          )}
+          {singleContact && single ? (
+            <>
+              <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={card.lastMessage?.body}>
+                {card.lastMessage ? (card.lastMessage.incoming ? `${single.name}: ${card.lastMessage.body}` : card.lastMessage.body) : null}
+              </p>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                {messages.length > 1 ? `${messages.length.toLocaleString("he-IL")} הודעות` : "הודעה אחת"}
+              </span>
+              <ReceiptTicks status={single.status} />
+            </>
+          ) : (
           <div className="ms-auto flex shrink-0 items-center gap-2">
-            <Metric icon={Users} label="נמענים" value={card.total} />
+            {card.kind === "group" ? (
+              <Metric icon={Users} label="קבוצות" value={card.total} />
+            ) : card.kind === "contact" ? (
+              card.total > 1 && <Metric icon={UserRound} label="נמען" value={card.total} />
+            ) : (
+              <Metric icon={Users} label="נמענים" value={card.total} />
+            )}
             <Metric icon={Check} label="נשלחו" value={card.sent} />
             <Metric icon={CheckCheck} label="נמסרו" value={card.delivered} />
             <Metric
@@ -584,8 +649,9 @@ function CampaignCard({
               />
             )}
           </div>
+          )}
         </div>
-        {card.section !== "sent" && (
+        {card.section !== "sent" && !singleContact && (
           <Progress
             value={card.total ? (done / card.total) * 100 : 0}
             aria-label={`${done} מתוך ${card.total} טופלו`}
@@ -603,7 +669,22 @@ function CampaignCard({
           {card.errors.length > 0 && (
             <p className="text-xs text-destructive">{card.errors[0]}</p>
           )}
-          {card.kind !== "status" && card.recipients.length > 0 && (
+          {single && messages.length > 0 && (
+            <ul className="max-h-80 space-y-1 overflow-y-auto overscroll-contain" aria-label="ההודעות שנשלחו">
+              {messages.map((message) => (
+                <li key={message.batch} className="flex min-h-12 items-center gap-2 border-b border-border/60 py-1 last:border-b-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm">{message.body}</p>
+                    <p className="text-[11px] tabular-nums text-muted-foreground">{when(message.at)}</p>
+                  </div>
+                  <ReceiptTicks status={message.status} />
+                  <ChatAction href={chatHref(card.instanceId, { ...single, messageId: message.messageId })} name={single.name} />
+                  <WhatsAppAction recipient={single} label={`פתיחת הצ׳אט עם ${single.name} בוואטסאפ`} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {!single && card.kind !== "status" && card.recipients.length > 0 && (
             <ul
               className="max-h-80 space-y-1 overflow-y-auto overscroll-contain"
               aria-label="נמענים"
@@ -652,23 +733,9 @@ function CampaignCard({
                             <UserRound className="h-4 w-4" />
                           </Link>
                         </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8"
-                          aria-label={`צ׳אט בטורף עם ${recipient.name}`}
-                          title="צ׳אט בטורף"
-                          onClick={() =>
-                            navigate(
-                              `/inbox?lead=${encodeURIComponent(recipient.leadId!)}&channel=whatsapp`,
-                            )
-                          }
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                        </Button>
                       </>
                     )}
+                    <ChatAction href={chatHref(card.instanceId, recipient)} name={recipient.name} />
                     {contact && (
                       <WhatsAppAction
                         recipient={recipient}

@@ -60,6 +60,18 @@ export type PersonalWaCampaignCard = {
   /** Distinct WhatsApp chats of the launch, in send order; leadId is filled by the server when the number is a lead. */
   recipients: PersonalWaRecipient[];
   errors: string[];
+  /** Sent cards to one contact are merged per chat: every campaign message to it, newest first. */
+  messages?: PersonalWaContactMessage[];
+  /** For a card of one contact: the latest message in that chat, ours or theirs. */
+  lastMessage?: { body: string; at: string; incoming: boolean } | null;
+};
+
+export type PersonalWaContactMessage = {
+  batch: string;
+  body: string;
+  at: string;
+  status: PersonalWaRecipientStatus;
+  messageId: string | null;
 };
 
 export type PersonalWaRecipientStatus =
@@ -75,6 +87,8 @@ export type PersonalWaRecipient = {
   /** WhatsApp style receipt of the latest message to this chat in the launch. */
   status: PersonalWaRecipientStatus;
   leadId?: string | null;
+  /** WhatsApp id of the latest accepted message to this chat in the launch, for jumping to it in the chat. */
+  messageId?: string | null;
 };
 
 export const PERSONAL_WA_STATUS_LABELS: Record<PersonalWaCardStatus, string> = {
@@ -256,6 +270,7 @@ export function personalWaCampaignCards(
                   row.target?.trim() ||
                   (row.targetRef as string).split("@")[0]!,
                 status: recipientStatus(row, best, failedReceipts),
+                messageId: row.providerId,
               },
             ]),
         ).values(),
@@ -263,10 +278,31 @@ export function personalWaCampaignCards(
       errors: [...errors],
     });
   }
-  return cards.sort(
+  cards.sort(
     (a, b) =>
       b.createdAt.localeCompare(a.createdAt) || b.batch.localeCompare(a.batch),
   );
+  // Messages already sent to the same single contact become one card for that chat.
+  const merged: PersonalWaCampaignCard[] = [];
+  const byChat = new Map<string, PersonalWaCampaignCard>();
+  for (const card of cards) {
+    const only = card.recipients[0];
+    if (card.section !== "sent" || card.kind !== "contact" || card.recipients.length !== 1 || !only) {
+      merged.push(card);
+      continue;
+    }
+    const message: PersonalWaContactMessage = { batch: card.batch, body: card.body, at: card.lastSentAt ?? card.createdAt, status: only.status, messageId: only.messageId ?? null };
+    const key = `${card.instanceId ?? ""}:${only.ref}`;
+    const existing = byChat.get(key);
+    if (existing) {
+      existing.messages!.push(message);
+      continue;
+    }
+    const base = { ...card, messages: [message] };
+    byChat.set(key, base);
+    merged.push(base);
+  }
+  return merged;
 }
 
 export function personalWaSectionCounts(

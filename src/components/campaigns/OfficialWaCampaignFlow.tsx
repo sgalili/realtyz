@@ -31,6 +31,8 @@ type Props = {
 export function OfficialWaCampaignFlow(props: Props) {
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState('');
+  const [reached, setReached] = useState(0);
+  useEffect(() => { setReached(value => Math.max(value, step)); }, [step]);
   const [loaded, setLoaded] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
@@ -71,10 +73,13 @@ export function OfficialWaCampaignFlow(props: Props) {
   const open = (target: number) => { pin(); if (waCampaignCanOpenStep(step, target, done)) setStep(target); };
   const missing = !props.destination ? { text: 'יש לבחור למי שולחים', step: 0 } : !props.count ? { text: props.destination === 'contacts' ? 'יש לבחור לפחות לקוח אחד' : 'יש להזין לפחות מספר תקין אחד', step: 1 } : !choice ? { text: 'יש לבחור מה שולחים', step: 2 } : !props.ready ? { text: 'יש להשלים תוכן מאושר ולוודא שהחיבור והמחיר זמינים', step: 3 } : null;
   const report = props.phase !== 'compose';
+  // Back goes one step back; next appears only for a step already seen whose minimum is met, never beside the recipients continue button.
+  const prev = step > 0 ? () => { pin(); setStep(step - 1); } : undefined;
+  const next = step < 3 && step !== 1 && reached > step && waCampaignCanOpenStep(step, step + 1, done) ? () => { pin(); setStep(step + 1); } : undefined;
   return <section dir="rtl" className="wa-campaign-controls mx-auto w-full max-w-3xl">
     <div ref={anchor} aria-hidden="true" />
     <div ref={circles} className="sticky top-0 z-30 -mx-[15px] bg-background px-[15px] pb-2 pt-[5px]">
-      {report ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper steps={['יעד', 'נמענים', 'תוכן', 'שליחה']} current={step} done={done} hints={[props.destination === 'contacts' ? 'לקוחות' : props.destination ? 'אנשי קשר' : null, props.count ? String(props.count) : null]} onOpen={open} />}
+      {report ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper onPrev={prev} onNext={next} steps={['יעד', 'נמענים', 'תוכן', 'שליחה']} current={step} done={done} hints={[props.destination === 'contacts' ? 'לקוחות' : props.destination ? 'אנשי קשר' : null, props.count ? String(props.count) : null]} onOpen={open} />}
     </div>
     <div ref={slide} className="min-w-0 space-y-4 px-1 pt-4" onTouchStart={event => { if (event.target instanceof HTMLElement && event.target.closest('input,textarea,[role="slider"]')) return; const first = event.touches[0]; if (first) touch.current = { x: first.clientX, y: first.clientY }; }} onTouchEnd={event => { const end = event.changedTouches[0]; const start = touch.current; touch.current = null; if (end && start) { const direction = waCampaignSwipe(start.x, start.y, end.clientX, end.clientY); if (direction) open(waCampaignStep(step, direction)); } }}>
       {report ? props.result : <>

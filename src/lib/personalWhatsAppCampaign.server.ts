@@ -88,7 +88,22 @@ export async function readPersonalCampaignCards(client: Client, workspace: strin
     const { data } = await client.from('leads').select('id,phone_number').eq('workspace_owner_id', workspace).in('phone_number', phones.slice(index, index + 200));
     for (const row of data ?? []) if (row.phone_number) leadByPhone.set(row.phone_number, row.id);
   }
-  return cards.map(card => ({ ...card, recipients: card.recipients.map(recipient => ({ ...recipient, leadId: recipient.ref.endsWith('@c.us') ? leadByPhone.get(recipient.ref.split('@')[0]!) ?? null : null })) }));
+  // A card for one contact shows the latest message of that chat, whoever sent it.
+  const singleChats = [...new Set(cards.flatMap(card => card.kind === 'contact' && card.recipients.length === 1 ? [card.recipients[0]!.ref] : []))];
+  const lastByChat = new Map<string, { body: string; at: string; incoming: boolean }>();
+  for (let index = 0; index < singleChats.length; index += 100) {
+    const { data } = await client.from('personal_whatsapp_message_log').select('instance_id,chat_id,body,direction,provider_timestamp,created_at').eq('workspace_owner_id', workspace).in('direction', ['in', 'out']).in('chat_id', singleChats.slice(index, index + 100)).order('created_at', { ascending: false }).limit(1000);
+    for (const row of data ?? []) { const key = `${row.instance_id}:${row.chat_id}`; if (!lastByChat.has(key) && row.body?.trim()) lastByChat.set(key, { body: row.body, at: row.provider_timestamp ?? row.created_at, incoming: row.direction === 'in' }); }
+  }
+  return cards.map(card => {
+    const recipients = card.recipients.map(recipient => ({ ...recipient, leadId: recipient.ref.endsWith('@c.us') ? leadByPhone.get(recipient.ref.split('@')[0]!) ?? null : null }));
+    const only = card.kind === 'contact' && recipients.length === 1 ? recipients[0] : undefined;
+    const logged = only ? lastByChat.get(`${card.instanceId}:${only.ref}`) : undefined;
+    // The campaign message itself counts too, so a chat with no newer message shows what was sent.
+    const own = card.lastSentAt && card.body ? { body: card.body, at: card.lastSentAt, incoming: false } : null;
+    const lastMessage = only ? (logged && (!own || logged.at >= own.at) ? logged : own) : null;
+    return { ...card, recipients, lastMessage };
+  });
 }
 /** Cancels only the not yet sent jobs of one launch; sent or in-flight messages are untouched. */
 export async function cancelPersonalBatch(admin: Client, workspace: string, batch: string) {
