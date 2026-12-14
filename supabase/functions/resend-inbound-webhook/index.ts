@@ -234,7 +234,7 @@ Deno.serve(async (req) => {
     matched_lead_id: leadId,
     matched_broker_user_id: matchedBrokerUserId,
     status: leadId ? "matched" : "unmatched",
-    raw_payload: { ...data, html: undefined, raw: undefined } ?? null,
+    raw_payload: { ...data, html: undefined, raw: undefined },
   });
 
   if (!leadId) {

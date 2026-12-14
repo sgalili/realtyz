@@ -2,9 +2,9 @@
 // Uses the social_connections row (platform='google_calendar') created by
 // google-oauth-exchange. Refreshes the access_token if expired.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-type Admin = ReturnType<typeof createClient>;
+type Admin = Pick<SupabaseClient<any>, "from">;
 
 export type GoogleCalCreds = {
   access_token?: string;

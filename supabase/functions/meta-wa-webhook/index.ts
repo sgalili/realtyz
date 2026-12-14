@@ -36,6 +36,8 @@ const json = (body: Record<string, unknown>, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
+
 type Cfg = Record<string, unknown>;
 
 Deno.serve(async (req) => {

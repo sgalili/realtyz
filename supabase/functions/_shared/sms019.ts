@@ -157,7 +157,14 @@ export async function sendSms019(
   if (!local) return { ok: false, error: "מספר טלפון לא תקין" };
   if (purpose !== 'authentication' && await recipientIsSilent(admin, local)) return { ok: false, error: 'admin_onboarding_silent' };
   if (body.includes('{{gender:')) {
-    const gender = await profileGenderByAddress(admin, 'phone', local);
+    const gender = await profileGenderByAddress({
+      from: () => ({ select: () => ({ eq: (field, value) => ({
+        maybeSingle: async () => {
+          const { data, error } = await admin.from('profiles').select('gender').eq(field, value).maybeSingle();
+          return { data: data ? { gender: data.gender } : null, error };
+        },
+      }) }) }),
+    }, 'phone', local);
     body = personalizeMessage(body, gender);
   }
 

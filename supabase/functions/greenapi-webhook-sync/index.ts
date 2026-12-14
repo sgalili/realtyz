@@ -48,7 +48,7 @@ async function requireAdmin(req: Request, supabaseUrl: string, serviceKey: strin
   return { admin, userId: userData.user.id };
 }
 
-async function resolveGreenCredentials(admin: ReturnType<typeof createClient>): Promise<GreenCredentials | null> {
+async function resolveGreenCredentials(admin: ReturnType<typeof createClient<any>>): Promise<GreenCredentials | null> {
   // Modern path: per-workspace QR-session credentials.
   const { data: wsRows } = await admin
     .from("workspace_whatsapp_settings")
