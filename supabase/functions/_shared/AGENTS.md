@@ -18,3 +18,4 @@
 - Rita find requests always run dualPropertySearch.ts: market_listings Yad2 pool plus every workspace listing regardless of status/publication, with per-source counts before any alternative suggestions. Why: complete results before asking to change budget or area.
 
 - Cross-version client helpers expose only the database methods they use, with explicit client generics. Why: avoid incompatible SDK class identities and inferred never schemas.
+- Recipient authorization requires every referenced record to exist; selected WhatsApp leads bind destination and routing to their saved workspace. Why: prevent missing-ID and destination-substitution bypasses.

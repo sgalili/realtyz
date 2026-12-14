@@ -3,6 +3,7 @@
 // - cron: x-cron-secret matches the private internal secret (scheduled jobs / DB automations)
 // - user: a valid signed-in session; workspace access checked separately
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { allRequestedRecordsReturned, recordScopeOwners } from './recipientScopePolicy.ts';
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -167,12 +168,13 @@ export async function enforceRequestScope(req: Request, caller: Caller): Promise
   }
   for (const [k, spec] of Object.entries(RECORD_KEYS)) {
     const raw = values[k];
+    if (Array.isArray(raw) && raw.length > 500) return denied(403);
     const ids = (Array.isArray(raw) ? raw : [raw]).filter((x): x is string => typeof x === "string" && UUID_RE.test(x)).slice(0, 500);
     if (!ids.length) continue;
     const { data, error } = await admin.from(spec.table).select(["id", ...spec.cols].join(",")).in("id", ids);
-    if (error) return denied(403);
+    if (error || !allRequestedRecordsReturned(ids, (data ?? []) as unknown as { id: unknown }[])) return denied(403);
     for (const row of (data ?? []) as unknown as Record<string, unknown>[]) {
-      const owners = spec.cols.map((c) => row[c]).filter(Boolean);
+      const owners = recordScopeOwners(row, spec.cols);
       let ok = false;
       for (const o of owners) if (await check(o)) { ok = true; break; }
       if (!ok) return denied(403);

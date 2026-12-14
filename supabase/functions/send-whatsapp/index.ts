@@ -25,9 +25,10 @@ import { personalWaAccess } from '../_shared/personalWaTrialRuntime.ts';
  */
 import { canContinueBrokerInvitation, canReplyToSilentVisitor } from '../_shared/officialReplyPolicy.ts';
 import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
+import { selectedWaRecipient } from '../_shared/recipientScopePolicy.ts';
 import { resolveGreenCreds } from "../_shared/greenApiCreds.ts";
 import { sendGreenApiText } from "../_shared/greenApi.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { appendDisclosure } from "../_shared/compliance.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
@@ -143,7 +144,7 @@ type MetaError = {
   type?: string;
 };
 
-const json = (body: StdResponse | { error: string }, status = 200) =>
+const json = (body: StdResponse | { error: string } | { success: false; skipped: string }, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -190,7 +191,7 @@ function centralMetaConfig(): Record<string, unknown> | null {
  * own registered WABA row is only a fallback.
  */
 async function resolveProvider(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient<any>,
   userId: string | null,
   tenantId: string | null,
   preferCentral = false,
@@ -282,7 +283,7 @@ async function resolveProvider(
  * resolves the owning workspace id used for provider credentials and logging.
  */
 async function resolveWorkspaceOwner(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient<any>,
   userId: string | null,
   tenantId: string | null,
 ): Promise<{ mode: "official_meta" | "qr_session"; owner_id: string | null }> {
@@ -363,7 +364,7 @@ function buildTemplateComponents(
  * address and the workspace's business name — merged with caller overrides.
  */
 async function buildTemplateVariables(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient<any>,
   opts: {
     leadId?: string | null;
     listingId?: string | null;
@@ -851,6 +852,12 @@ Deno.serve(async (req) => {
       }, 500);
     }
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+    const profileReader: Parameters<typeof profileGenderByAddress>[0] = {
+      from: () => ({ select: () => ({ eq: (field, value) => ({ maybeSingle: async () => {
+        const { data, error } = await admin.from('profiles').select('gender').eq(field, value).maybeSingle();
+        return { data: data ? { gender: data.gender } : null, error };
+      } }) }) }),
+    };
 
     // Caller identification:
     //  - If a Bearer JWT is supplied, resolve the user.
@@ -871,37 +878,22 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Resolve recipient phone — either explicit, or by lead_id lookup.
+    // A selected lead owns both the destination and the routing workspace.
     let rawPhone = parsed.data.phone_number ?? "";
     let routingTenantId = parsed.data.tenant_id ?? null;
-    if (!rawPhone && parsed.data.lead_id) {
-      // NOTE: leads has no `user_id` column — the workspace owner is `assigned_to`.
-      // Selecting a non-existent column made EVERY lead_id-based send fail with
-      // "Lead not found", which silently killed the AI autopilot replies.
+    if (parsed.data.lead_id) {
       const { data: lead, error: leadErr } = await admin
         .from("leads")
-        .select("phone_number, assigned_to")
+        .select("phone_number, workspace_owner_id")
         .eq("id", parsed.data.lead_id)
         .maybeSingle();
-      if (leadErr || !lead?.phone_number) {
-        return json({
-          success: false,
-          provider: "WBA",
-          message_id: null,
-          error: leadErr
-            ? `Lead lookup failed: ${leadErr.message}`
-            : "Lead not found or has no phone_number",
-        }, 404);
+      if (leadErr) return json({ success: false, error: 'lead_lookup_failed' }, 503);
+      const recipient = selectedWaRecipient(lead, parsed.data.phone_number, routingTenantId, normalizePhone);
+      if ('error' in recipient) {
+        return json({ success: false, provider: 'WBA', message_id: null, error: recipient.error }, 403);
       }
-      rawPhone = lead.phone_number;
-      routingTenantId = routingTenantId ?? ((lead as any)?.assigned_to ?? null);
-    } else if (parsed.data.lead_id && !routingTenantId) {
-      const { data: lead } = await admin
-        .from("leads")
-        .select("assigned_to")
-        .eq("id", parsed.data.lead_id)
-        .maybeSingle();
-      routingTenantId = ((lead as any)?.assigned_to ?? null) as string | null;
+      rawPhone = recipient.phone;
+      routingTenantId = recipient.workspace;
     }
 
     const phone = normalizePhone(rawPhone);
@@ -942,7 +934,7 @@ Deno.serve(async (req) => {
       if (__caller.kind !== 'service' || !parsed.data.rita_action_id || !parsed.data.lead_id) return json({ success: false, error: 'נדרש אישור מפורש לנמען ולתוכן המלא לפני שליחת וואטסאפ על ידי ריטה' }, 409);
       const action = await admin.from('rita_conversation_actions').select('status,workspace_owner_id,requested_by,result').eq('id', parsed.data.rita_action_id).eq('status', 'running').maybeSingle();
       const approved = action.data?.result as { approved_target?: string; approved_content?: string; approved_by?: string } | null;
-      if (action.error || !approved || approved.approved_target !== parsed.data.lead_id || approved.approved_content !== (parsed.data.message ?? parsed.data.body) || approved.approved_by !== action.data?.requested_by || action.data.workspace_owner_id !== routingTenantId) return json({ success: false, error: 'אישור השליחה אינו תואם לנמען ולתוכן המדויקים' }, 409);
+      if (action.error || !action.data || !approved || approved.approved_target !== parsed.data.lead_id || approved.approved_content !== (parsed.data.message ?? parsed.data.body) || approved.approved_by !== action.data.requested_by || action.data.workspace_owner_id !== routingTenantId) return json({ success: false, error: 'אישור השליחה אינו תואם לנמען ולתוכן המדויקים' }, 409);
     }
     // Owning workspace (credentials + logging). Transport is always Meta Cloud.
     const { data: silent, error: silenceError } = await admin.rpc('admin_onboarding_recipient_silent', { _phone: phone });
@@ -1020,9 +1012,9 @@ Deno.serve(async (req) => {
     // (force_official) and approved templates always stay on Meta Cloud.
     const wantsPersonal = routing.mode === "qr_session" && !parsed.data.force_official &&
       !parsed.data.template_id && !parsed.data.file;
-    const greenCreds = wantsPersonal ? await resolveGreenCreds(admin, routing.owner_id) : null;
+    const greenCreds = wantsPersonal && routing.owner_id ? await resolveGreenCreds(admin, routing.owner_id) : null;
     const usePersonal = !!greenCreds;
-    if (wantsPersonal && (!greenCreds || greenCreds.owner_id !== routing.owner_id || !(await personalWaAccess(admin, routing.owner_id, greenCreds.instance_id)))) {
+    if (wantsPersonal && (!routing.owner_id || !greenCreds || greenCreds.owner_id !== routing.owner_id || !(await personalWaAccess(admin, routing.owner_id, greenCreds.instance_id)))) {
       return json({success:false,provider:'GREEN_API',error:'הניסיון הסתיים או שהחיבור האישי אינו פעיל. יש להפעיל מנוי של 59 ש״ח לחודש'},403);
     }
 
@@ -1050,7 +1042,7 @@ Deno.serve(async (req) => {
     if (bearer === SERVICE_ROLE_KEY && outboundMessage?.includes('{{gender:') && !parsed.data.template_id) {
       const normalizedRecipient = normalizePhone(rawPhone);
       const localRecipient = normalizedRecipient?.startsWith('9725') ? `0${normalizedRecipient.slice(3)}` : normalizedRecipient;
-      const gender = localRecipient ? await profileGenderByAddress(admin, 'phone', localRecipient) : null;
+      const gender = localRecipient ? await profileGenderByAddress(profileReader, 'phone', localRecipient) : null;
       outboundMessage = personalizeMessage(outboundMessage, gender);
     }
     let disclosureAppended = false;
@@ -1116,7 +1108,7 @@ Deno.serve(async (req) => {
           });
           if (bearer === SERVICE_ROLE_KEY && Object.values(values).some(value => typeof value === 'string' && value.includes('{{gender:'))) {
             const recipient = normalizePhone(rawPhone);
-            const gender = recipient ? await profileGenderByAddress(admin, 'phone', recipient) : null;
+            const gender = recipient ? await profileGenderByAddress(profileReader, 'phone', recipient) : null;
             for (const key of Object.keys(values)) {
               if (typeof values[key] === 'string') values[key] = personalizeMessage(values[key], gender);
             }
@@ -1145,8 +1137,8 @@ Deno.serve(async (req) => {
 
 
     let result: StdResponse;
-    if (usePersonal && greenCreds && outboundMessage) {
-      if (!(await personalWaAccess(admin,routing.owner_id,greenCreds.instance_id,true))) return json({success:false,provider:'GREEN_API',error:'תקופת הניסיון הסתיימה. יש להפעיל מנוי של 59 ש״ח לחודש'},403);
+    if (usePersonal && greenCreds?.owner_id && outboundMessage) {
+      if (!(await personalWaAccess(admin,greenCreds.owner_id,greenCreds.instance_id,true))) return json({success:false,provider:'GREEN_API',error:'תקופת הניסיון הסתיימה. יש להפעיל מנוי של 59 ש״ח לחודש'},403);
       const sent = await sendGreenApiText(
         { instance_id: greenCreds.instance_id, token: greenCreds.token },
         phone,

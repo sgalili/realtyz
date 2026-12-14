@@ -1,6 +1,8 @@
 ## Security review before further publishing December 14
-- [ ] Investigate the ten saved critical findings against current source and a fresh deep scan; do not ignore unverified risks.
-- [ ] Apply confirmed narrow security fixes with focused regression checks, then report remaining risks before any further publication.
+- [x] Investigate all ten saved critical findings against current source; live definitions also confirm transcript and appeal risks. No findings ignored.
+- [x] Fix and deploy selected WhatsApp lead/phone/workspace binding and missing-record authorization; ten focused tests and function typecheck passed. Unauthorized deployed request returned 401; no messages sent.
+- [ ] Reconcile the fresh deep scan when it finishes, then prioritize the remaining nine findings before publication. Email/audio approvals need exact-message authorization; sign-in needs atomic challenge verification; transcript, appeal, rewards, listing refresh and signing-file risks remain open. The shared authorization change is deployed with send-whatsapp only, not every dependent function.
+- Confirmed in source: listing refresh overwrite, unverified inquiry rewards, nullable appeal authorization, mutable signing-file deletion, two email sender risks, WhatsApp recipient mismatch, audio approval gap, transcript authorization and concurrent OTP attempts. Live Cloud definitions additionally confirm the transcript and appeal paths. Fresh deep scan is still pending.
 - Publication was already scheduled before the user selected security-first; do not request another publication during review.
 
 ## Content-dependent campaign follow-up December 13
