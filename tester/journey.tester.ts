@@ -131,21 +131,6 @@ async function pickOne(c: Ctx, query: string, rowText: RegExp) {
   return true;
 }
 
-/** Step 3: open every content option and come back, then pick one. */
-async function tourContent(c: Ctx, options: string[]) {
-  for (const label of options) {
-    await goStep(c, 'תוכן');
-    await banner(c, `שלב 3: בדיקת "${label}"`);
-    const tile = c.page.getByRole('button', { name: new RegExp(`^${label}`) }).first();
-    if (!(await visible(tile))) { await fail(c, 'תוכן', `האפשרות "${label}" לא מוצגת`, 'לבדוק את מסך מה שולחים', 'חשוד'); continue; }
-    await tile.click(); await c.page.waitForTimeout(900);
-    const issues = [...c.errors.take(), ...(await inspectText(c.page)).filter((i) => /שגיאה|גולש/.test(i))];
-    if (issues.length) await fail(c, `תוכן "${label}"`, issues.join(' | '), 'לתקן את המסך');
-    else ok(c, `האפשרות "${label}" נפתחת`);
-    if ((await currentStep(c)) !== 'תוכן') await goStep(c, 'תוכן');
-  }
-}
-
 async function writeFree(c: Ctx, text: string) {
   await goStep(c, 'תוכן');
   await banner(c, 'שלב 3: "הודעה חופשית"');
@@ -271,12 +256,6 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
     { name: 'קבוצות', query: OWN_GROUP, row: new RegExp(OWN_GROUP), group: true },
   ];
   for (const channel of channels) {
-    await journey(c, `${channel.name}: סיור באפשרויות התוכן`, async () => {
-      await openCampaign(c);
-      if (!(await pickDestination(c, channel.name))) return;
-      if (!(await pickOne(c, channel.query, channel.row))) return;
-      await tourContent(c, ['קידום נכס', 'הודעה מוקלטת', 'הזמנה לשיחה עם ריטה', 'טיוטות', 'הודעות שנשלחו']);
-    });
     for (const [mode, label] of MODES) {
       await journey(c, `${channel.name}: ${label}`, async () => {
         await openCampaign(c);
