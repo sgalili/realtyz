@@ -14069,6 +14069,7 @@ export type Database = {
         Row: {
           connection_type: string
           created_at: string
+          default_sender: string | null
           green_api_instance_id: string | null
           green_api_token: string | null
           id: string
@@ -14084,6 +14085,7 @@ export type Database = {
         Insert: {
           connection_type?: string
           created_at?: string
+          default_sender?: string | null
           green_api_instance_id?: string | null
           green_api_token?: string | null
           id?: string
@@ -14098,6 +14100,7 @@ export type Database = {
         Update: {
           connection_type?: string
           created_at?: string
+          default_sender?: string | null
           green_api_instance_id?: string | null
           green_api_token?: string | null
           id?: string

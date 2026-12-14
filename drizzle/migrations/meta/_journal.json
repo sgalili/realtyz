@@ -3354,6 +3354,13 @@
       "when": 1797255736487,
       "tag": "0478_monitor_scan_all_history",
       "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1797255736488,
+      "tag": "0479_whatsapp_default_sender",
+      "breakpoints": true
     }
   ]
 }
