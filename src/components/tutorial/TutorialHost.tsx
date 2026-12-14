@@ -2,7 +2,7 @@ import { useWalkthrough } from '@/lib/appWalkthrough';
 import { useAppMode } from '@/hooks/useAppMode';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from '@/lib/router-compat';
-import { ChevronRight, HelpCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, HelpCircle, X } from 'lucide-react';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useAuth } from '@/hooks/useAuth';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -107,20 +107,54 @@ export function TutorialHost() {
   return <ExplainerCard tutorial={tut} index={i} onIndex={setI} gender={gender} onDone={gotIt} onNever={never} />;
 }
 
-/** VIP explainer: spotlight on the element, a black and gold card, a medallion that changes per step, an optional clip and Q&A. */
+const AUTO_ADVANCE_MS = 6000;
+
+/**
+ * VIP explainer carousel: the steps glide from left to right every 6 seconds and loop seamlessly
+ * (a copy of the first step follows the last, then the track snaps back unseen). Small gold
+ * arrows and fine gold lines replace big buttons. It pauses while the viewer interacts.
+ */
 export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNever }: {
   tutorial: Tutorial; index: number; onIndex: (i: number) => void; gender: ExplainerGender; onDone: () => void; onNever: () => void;
 }) {
-  const slide = tutorial.slides[index];
   const total = tutorial.slides.length;
-  const last = index === total - 1;
+  const [pos, setPos] = useState(index); // 0..total, where total is the copy of the first step
+  const [animate, setAnimate] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const current = pos % total;
+  const slide = tutorial.slides[current];
   const rect = useTargetRect(slide.target);
-  const primaryRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<(HTMLElement | null)[]>([]);
+  const [height, setHeight] = useState<number | undefined>(undefined);
   const t = (text: Gendered) => genderText(text, gender);
-  useEffect(() => { if (slide.celebrate) celebrate(900, 'gold'); }, [slide.celebrate, index]);
-  // Rita on the first step, then the screen icon and Rita's other poses take turns.
-  const medallion = slide.medallion ?? (index % 2 === 1 ? 'icon' : ritaPoseFor(index / 2 + tutorial.id.length));
-  // The card sits in the half of the screen away from the spotlighted element.
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => { onIndex(current); }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (slide.celebrate) celebrate(900, 'gold'); }, [slide.celebrate, current]);
+  // Auto advance; any interaction restarts the 6 second clock.
+  useEffect(() => {
+    if (total < 2 || paused || reduced) return;
+    const id = window.setTimeout(() => { setAnimate(true); setPos((p) => p + 1); }, AUTO_ADVANCE_MS);
+    return () => window.clearTimeout(id);
+  }, [pos, paused, total, reduced]);
+  const go = (next: number) => {
+    setAnimate(true);
+    if (next < 0) { setAnimate(false); setPos(total); requestAnimationFrame(() => requestAnimationFrame(() => { setAnimate(true); setPos(total - 1); })); return; }
+    setPos(next);
+  };
+  useEffect(() => {
+    const el = slideRefs.current[pos];
+    if (!el) return;
+    const measure = () => setHeight(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [pos]);
+  // After gliding onto the copy of the first step, jump to the real first step without motion.
+  const onSettled = () => { if (pos >= total) { setAnimate(false); setPos(0); } };
+  const medallion = slide.medallion ?? (current % 2 === 1 ? 'icon' : ritaPoseFor(current / 2 + tutorial.id.length));
+  const track = total > 1 ? [...tutorial.slides, tutorial.slides[0]] : tutorial.slides;
   const viewport = typeof window !== 'undefined' ? window.innerHeight : 800;
   const placement = !rect ? 'items-center' : rect.y + rect.h / 2 < viewport / 2 ? 'items-end pb-6' : 'items-start pt-6';
   return (
@@ -130,42 +164,57 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
         <DialogPrimitive.Content
           dir="rtl"
           aria-describedby="explainer-body"
+          aria-roledescription="קרוסלה"
           className={cn('explainer-root fixed inset-0 z-[91] flex justify-center px-4 outline-none', placement)}
           onPointerDownOutside={(e) => e.preventDefault()}
-          onOpenAutoFocus={(e) => { e.preventDefault(); primaryRef.current?.focus(); }}
+          onOpenAutoFocus={(e) => { e.preventDefault(); cardRef.current?.focus({ preventScroll: true }); }}
+          onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(pos + 1); if (e.key === 'ArrowRight') go(pos - 1); }}
         >
-          <div key={tutorial.id} className="explainer-card mt-12 w-full max-w-[360px]">
-            <ExplainerMedallion key={index} {...(medallion === 'icon' ? { icon: slide.icon } : { pose: medallion })} />
+          <div key={tutorial.id} ref={cardRef} tabIndex={-1} className="explainer-card mt-12 w-full max-w-[360px] outline-none" onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPaused(false); }}>
+            <ExplainerMedallion key={current} {...(medallion === 'icon' ? { icon: slide.icon } : { pose: medallion })} />
             <div className="explainer-card-inner">
-              <div key={index} className="explainer-step relative z-10 max-h-[60dvh] space-y-3 overflow-y-auto overscroll-contain pe-1">
-                <div>
-                  <DialogPrimitive.Title className="explainer-title">{t(slide.title).replace(/\*\*/g, '')}</DialogPrimitive.Title>
-                  <div aria-hidden className="explainer-rule" />
+              <DialogPrimitive.Close className="explainer-x" aria-label="סגירה"><X className="h-4 w-4" /></DialogPrimitive.Close>
+              <DialogPrimitive.Title className="sr-only">{tutorial.title}</DialogPrimitive.Title>
+              <div className="explainer-viewport" dir="ltr" style={{ height }}>
+                <div className="explainer-track" data-animate={animate ? '' : undefined} style={{ transform: `translateX(${pos * 100}%)` }} onTransitionEnd={(e) => { if (e.target === e.currentTarget) onSettled(); }}>
+                  {track.map((s, k) => (
+                    <section key={k} ref={(el) => { slideRefs.current[k] = el; }} className="explainer-slide" dir="rtl" aria-hidden={k !== pos} {...(k !== pos ? { inert: '' as unknown as boolean } : {})}>
+                      <div className="max-h-[56dvh] space-y-3 overflow-y-auto overscroll-contain px-1">
+                        <div>
+                          <h2 className="explainer-title">{t(s.title).replace(/\*\*/g, '')}</h2>
+                          <div aria-hidden className="explainer-rule" />
+                        </div>
+                        <p id={k === pos ? 'explainer-body' : undefined} className="text-center text-[17px] leading-relaxed text-white"><Rich text={t(s.body)} /></p>
+                        {s.bullets && (
+                          <ul className="space-y-1.5">
+                            {s.bullets.map((b, j) => <li key={j} className="flex gap-2.5 text-base leading-relaxed text-white/90"><span aria-hidden className="explainer-bullet" /><span><Rich text={t(b)} /></span></li>)}
+                          </ul>
+                        )}
+                        {s.faq?.length ? (
+                          <details className="rounded-xl border border-white/10 bg-white/[.03] px-3 py-2" onToggle={(e) => setPaused((e.currentTarget as HTMLDetailsElement).open)}>
+                            <summary className="cursor-pointer text-sm font-bold text-white">{EXPLAINER_BUTTONS.faq}</summary>
+                            <dl className="mt-2 space-y-2 text-sm">
+                              {s.faq.map((f, j) => <div key={j}><dt className="font-bold">{t(f.q)}</dt><dd className="text-white/80">{t(f.a)}</dd></div>)}
+                            </dl>
+                          </details>
+                        ) : null}
+                        {s.video && <ExplainerVideo src={s.video} label={t(s.title)} onOpenChange={setPaused} />}
+                        {s.cta && <p className="explainer-cta-line"><Rich text={t(s.cta)} /></p>}
+                      </div>
+                    </section>
+                  ))}
                 </div>
-                <DialogPrimitive.Description id="explainer-body" className="text-center text-[17px] leading-relaxed text-white"><Rich text={t(slide.body)} /></DialogPrimitive.Description>
-                {slide.bullets && (
-                  <ul className="space-y-1.5">
-                    {slide.bullets.map((b, k) => <li key={k} className="flex gap-2.5 text-base leading-relaxed text-white/90"><span aria-hidden className="explainer-bullet" /><span><Rich text={t(b)} /></span></li>)}
-                  </ul>
-                )}
-                {slide.faq?.length ? (
-                  <details className="rounded-xl border border-white/10 bg-white/[.03] px-3 py-2">
-                    <summary className="cursor-pointer text-sm font-bold text-white">{EXPLAINER_BUTTONS.faq}</summary>
-                    <dl className="mt-2 space-y-2 text-sm">
-                      {slide.faq.map((f, k) => <div key={k}><dt className="font-bold">{t(f.q)}</dt><dd className="text-white/80">{t(f.a)}</dd></div>)}
-                    </dl>
-                  </details>
-                ) : null}
-                {slide.video && <ExplainerVideo src={slide.video} label={t(slide.title)} />}
               </div>
-              {total > 1 && <div aria-hidden className="explainer-dots relative z-10 mt-4">{tutorial.slides.map((_, k) => <span key={k} data-on={k === index ? '' : undefined} />)}</div>}
-              <div className="relative z-10 mt-4 flex items-center gap-2">
-                {index > 0 && <button type="button" className="explainer-ghost flex h-12 w-12 items-center justify-center rounded-xl" onClick={() => onIndex(index - 1)} aria-label={EXPLAINER_BUTTONS.prev}><ChevronRight className="h-5 w-5" /></button>}
-                <button ref={primaryRef} type="button" className="explainer-cta h-12 flex-1 rounded-xl text-lg font-extrabold" onClick={() => (last ? onDone() : onIndex(index + 1))}>
-                  {last ? EXPLAINER_BUTTONS.done : EXPLAINER_BUTTONS.next}
-                </button>
-              </div>
-              <button type="button" onClick={onNever} className="relative z-10 mt-2 w-full py-1.5 text-sm text-white/65 underline-offset-4 hover:text-white hover:underline">{t(EXPLAINER_BUTTONS.never)}</button>
+              {total > 1 && (
+                <div className="explainer-nav" dir="rtl">
+                  <button type="button" className="explainer-arrow" onClick={() => go(pos - 1)} aria-label={EXPLAINER_BUTTONS.prev}><ChevronRight className="h-4 w-4" /></button>
+                  <div className="explainer-lines" role="tablist" aria-label="שלבים">
+                    {tutorial.slides.map((_, k) => <button key={k} type="button" role="tab" aria-selected={k === current} aria-label={`שלב ${k + 1}`} data-on={k === current ? '' : undefined} onClick={() => go(k)}><span /></button>)}
+                  </div>
+                  <button type="button" className="explainer-arrow" onClick={() => go(pos + 1)} aria-label={EXPLAINER_BUTTONS.next}><ChevronLeft className="h-4 w-4" /></button>
+                </div>
+              )}
+              <button type="button" onClick={onNever} className="relative z-10 mt-3 w-full py-1 text-[13px] text-white/55 underline-offset-4 hover:text-white hover:underline">{t(EXPLAINER_BUTTONS.never)}</button>
             </div>
           </div>
         </DialogPrimitive.Content>

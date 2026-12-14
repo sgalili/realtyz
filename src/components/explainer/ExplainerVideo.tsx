@@ -6,8 +6,9 @@ import { Play, RotateCcw, X } from 'lucide-react';
  * full screen with an X. It plays once with a progress bar, then clearly shows that it ended
  * and offers to watch again, so the viewer never loses track of where the clip is.
  */
-export function ExplainerVideo({ src, label }: { src: string; label: string }) {
-  const [open, setOpen] = useState(false);
+export function ExplainerVideo({ src, label, onOpenChange }: { src: string; label: string; onOpenChange?: (open: boolean) => void }) {
+  const [open, setOpenState] = useState(false);
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="explainer-video-tile group" aria-label={`צפייה בסרטון: ${label}`}>

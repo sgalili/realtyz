@@ -24,6 +24,8 @@ export type TutorialSlide = {
   faq?: { q: Gendered; a: Gendered }[];
   /** The medallion: a Rita pose, or 'icon' for the screen's own icon. Unset rotates between them. */
   medallion?: 'icon' | 'pointing' | 'avatar' | 'client' | 'day' | 'groups' | 'inquiries' | 'intro' | 'properties' | 'signature';
+  /** A short, quiet closing line that invites action (last step, or the only step). */
+  cta?: Gendered;
   /** A celebration moment (confetti and Rita cheering). */
   celebrate?: boolean;
 };

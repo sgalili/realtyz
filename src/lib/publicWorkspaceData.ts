@@ -41,18 +41,30 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
     publisher_logo_url: logo, publisher_avatar_url: avatar, photos: snapshot.photos.map(url => `${mediaOrigin}${url}`), images: snapshot.photos.map(url => `${mediaOrigin}${url}`), source: 'manual',
     features: snapshot.features, created_at: now, updated_at: now,
   }));
-  const leads = demoContactIdentities.map((contact, i) => ({
-    id: demoId(200 + i), user_id: owner, workspace_owner_id: owner, full_name: contact.name, lead_name: contact.name, gender: contact.gender,
-    phone: contact.phone, phone_number: contact.phone, email: null, city: listings[i % listings.length]?.city ?? '', avatar_url: contact.avatar,
-    status: ['new', 'qualified', 'contacted'][i % 3], lead_stage: ['new', 'tour', 'negotiation', 'closed'][i % 4],
-    lead_category: i % 2 ? 'rent' : 'sale', deal_type: i % 2 ? 'rent' : 'sale', lead_kind: i % 2 ? 'renter' : 'buyer', interest_tag: i % 2 ? 'rent' : 'sale',
-    source: 'demo', engagement_score: 70 + i * 3, sentiment: 'positive', preferences: { rooms: 4, budget: 2800000 },
-    listing_id: listings[i % listings.length]?.id, assigned_to: owner, commission_amount: 12000 + i * 1000,
-    created_at: now, updated_at: now, last_contacted_at: now,
-  }));
+  const leads = demoContactIdentities.map((contact, i) => {
+    const kind = contact.kind;
+    const deal = kind === 'buyer' || kind === 'seller' ? 'sale' : 'rent';
+    // Sellers and landlords own the matching demo property; buyers and renters are matched to one.
+    const own = listings.filter(l => l.deal_type === deal);
+    const linked = own[i % Math.max(1, own.length)] ?? listings[0];
+    const daysAgo = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
+    return {
+      id: demoId(200 + i), user_id: owner, workspace_owner_id: owner, full_name: contact.name, lead_name: contact.name, gender: contact.gender,
+      phone: contact.phone, phone_number: contact.phone, email: contact.email, city: contact.city, neighborhood: contact.neighborhood,
+      address: kind === 'seller' || kind === 'landlord' ? `${linked.address}, ${linked.city}` : null, operating_area: contact.city,
+      avatar_url: contact.avatar, profile_picture_url: contact.avatar, birth_date: `19${70 + (i * 3) % 25}-0${1 + (i % 9)}-1${i % 9}`,
+      status: ['new', 'qualified', 'contacted'][i % 3], lead_stage: ['new', 'tour', 'negotiation', 'closed'][i % 4], lifecycle_stage: ['lead', 'active', 'active', 'client'][i % 4],
+      lead_category: kind, deal_type: deal, lead_kind: kind, interest_tag: deal, notes: contact.notes,
+      source: ['whatsapp', 'facebook', 'yad2', 'referral', 'website'][i % 5], engagement_score: 62 + (i * 7) % 35, priority_score: 55 + (i * 9) % 40, sentiment: 'positive',
+      preferences: { lead_kind: kind, rooms: contact.rooms, budget: contact.budget, budget_max: Number(contact.budget.replace(/[^0-9]/g, '').slice(-7)) || null, sqm: Math.round(contact.rooms * 24), notes: contact.notes, areas: [contact.city], extra_fields: { neighborhood: contact.neighborhood, parking: true, balcony: true } },
+      listing_id: linked.id, linked_listing_id: linked.id, assigned_to: owner, commission_amount: deal === 'sale' ? 30000 + i * 2500 : 6000 + i * 300,
+      rita_mode: ['auto', 'semi', 'auto', 'alert'][i % 4], ai_autopilot: i % 4 !== 3, is_bookmarked: i % 5 === 0,
+      created_at: daysAgo(30 - i), updated_at: daysAgo(i % 4), last_contacted_at: daysAgo(i % 5), received_at: daysAgo(30 - i),
+    };
+  });
   const messages = leads.flatMap((lead, i) => [
-    { id: demoId(300 + i * 2), workspace_owner_id: owner, user_id: owner, lead_id: lead.id, channel: 'whatsapp', platform: 'whatsapp', sender_type: 'lead', content: 'שלום, מחפשים דירת ארבעה חדרים באזור. אפשר לקבל פרטים?', created_at: now, is_read: false, status: 'received' },
-    { id: demoId(301 + i * 2), workspace_owner_id: owner, user_id: owner, lead_id: lead.id, channel: 'whatsapp', platform: 'whatsapp', sender_type: 'ai', content: 'אני ריטה. אשמח לבדוק התאמה. מה התקציב והאזור המועדף?', created_at: now, is_read: true, status: 'sent' },
+    { id: demoId(300 + i * 2), workspace_owner_id: owner, user_id: owner, lead_id: lead.id, channel: 'whatsapp', platform: 'whatsapp', sender_type: 'lead', content: { buyer: `שלום, אנחנו מחפשים דירת ${lead.preferences.rooms} חדרים ב${lead.city}. אפשר לקבל פרטים?`, renter: `היי, מחפש להשכרה ${lead.preferences.rooms} חדרים ב${lead.city}. יש משהו פנוי?`, seller: `שלום, אני שוקל למכור את הנכס ב${lead.address}. אפשר הערכת שווי?`, landlord: `היי, הדירה שלי ב${lead.address} מתפנה. תוכל למצוא שוכרים?` }[lead.lead_kind], created_at: now, is_read: false, status: 'received' },
+    { id: demoId(301 + i * 2), workspace_owner_id: owner, user_id: owner, lead_id: lead.id, channel: 'whatsapp', platform: 'whatsapp', sender_type: 'ai', content: lead.lead_kind === 'buyer' || lead.lead_kind === 'renter' ? 'אני ריטה. מצאתי כמה התאמות, שולחת לך עכשיו. מתי נוח לתאם סיור?' : 'אני ריטה. בשמחה, אשלח פרטים ואתאם שיחה קצרה עם המתווך.', created_at: now, is_read: true, status: 'sent' },
   ]);
   const developers = [0, 1].map(i => ({ id: demoId(400 + i), workspace_owner_id: owner, owner_user_id: owner, name: ['הגנים מגורים · הדגמה', 'פסגות בנייה · הדגמה'][i], company_name: ['הגנים מגורים · הדגמה', 'פסגות בנייה · הדגמה'][i], logo_url: logo, city: 'הרצליה', created_at: now, project_count: 2, unit_count: 8 }));
   const projects = developers.flatMap((d, i) => [0, 1].map(j => ({ id: demoId(410 + i * 2 + j), developer_id: d.id, developer_name: d.name, workspace_owner_id: owner, owner_user_id: owner, title: `פרויקט הגנים ${i * 2 + j + 1}`, name: `פרויקט הגנים ${i * 2 + j + 1}`, city: listings[i + j].city, address: 'רחוב הגנים', description: 'פרויקט מגורים מומצא להדגמה', status: 'draft', is_public: false, photos: [], images: [], apartment_count: 4, created_at: now, apartments: [0, 1, 2, 3].map(k => ({ id: demoId(500 + i * 8 + j * 4 + k), source_unit_id: `demo-unit-${i}-${j}-${k}`, rooms: 3 + k % 3, floor: k + 1, area_sqm: 90 + k * 10, asking_price: 2200000 + k * 180000, price: 2200000 + k * 180000, photos: [], features: { parking: true, elevator: true, balcony: true } })) })));
@@ -65,7 +77,8 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
     onboarding_state: [{ user_id: owner, completed_at: now }], ai_drawer_history: [{ id: demoId(1000), user_id: owner, workspace_owner_id: owner, role: 'assistant', content: 'אני ריטה. אפשר לבדוק התאמת נכסים, להכין פוסט ולסנן פניות בהדגמה.', created_at: now }], chat_history: [], notifications: [{ id: demoId(1001), user_id: owner, workspace_owner_id: owner, title: 'פנייה חדשה לדוגמה', message: 'ריטה מצאה התאמה לנכס', is_read: false, created_at: now }], community_groups: groups, community_members: groups, community_messages: messages.slice(0, 4).map((m, i) => ({ ...m, community_id: groups[0].id, sender_id: owner, sender_name: i % 2 ? 'ריטה' : 'נועה · הדגמה', body: m.content })), social_connections: ['facebook', 'whatsapp_official', 'email'].map((platform, i) => ({ id: demoId(1100 + i), user_id: owner, workspace_owner_id: owner, platform, is_connected: true, display_name: `${platform} · הדגמה`, created_at: now })), interaction_activity_log: tasks.map(t => ({ ...t, action_type: 'tour_scheduled', description: t.title })), campaign_activity_queue: [], white_label_settings: [{ workspace_owner_id: owner, user_id: owner, office_name: persona.office, agency_name: persona.office, logo_url: logo, logo_square_url: logo, rita_name: 'ריטה' }], listing_favorites: listings.slice(0, 2).map(l => ({ user_id: owner, listing_id: l.id, created_at: now })), payment_methods: [],
   };
   profile.created_at = user.created_at = new Date(Date.now() - 30 * 86400000).toISOString();
-  Object.assign(profile, { public_bio: profile.bio, partner_terms_version: 'affiliate-marketing-2026-09' });
+  // The demo is a full active account: no trial countdown anywhere.
+  Object.assign(profile, { plan_status: 'active', trial_start_date: null, trial_end_date: null, wallet_balance_agorot: 31000, public_bio: profile.bio, partner_terms_version: 'affiliate-marketing-2026-09' });
   leads.forEach(lead => Object.assign(lead, { lead_category: lead.lead_kind, is_demo: false, ai_autopilot: true, profile_picture_url: lead.avatar_url, last_interaction_at: now }));
   messages.forEach((message, i) => Object.assign(message, { direction: i % 2 ? 'outbound' : 'inbound', created_at: new Date(Date.now() - (messages.length - i) * 60000).toISOString() }));
   tables.platform_settings = [{ user_id: owner, workspace_owner_id: owner, enable_ai_autopilot: true, ai_paused: false }];

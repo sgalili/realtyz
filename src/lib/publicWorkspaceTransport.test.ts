@@ -11,7 +11,8 @@ describe('isolated registered-screen simulation', () => {
     expect(store.workspaces).toHaveLength(6);
     expect(store.roles).not.toContain('super_admin');
     expect(store.roles).not.toContain('admin');
-    expect(store.leads.every(row => row.workspace_owner_id === store.owner && row.phone === null && row.email === null)).toBe(true);
+    // Only fictional reachability: 05000000xx numbers and the demo email domain.
+    expect(store.leads.every(row => row.workspace_owner_id === store.owner && /^05000000\d\d$/.test(row.phone) && String(row.email).endsWith('@demo.toraff.co.il'))).toBe(true);
     expect(store.profile.email).toBe('demo@example.invalid');
     expect(simulationRpc(store, 'get_verified_user_roles').data).toEqual([]);
   });
@@ -35,8 +36,12 @@ describe('isolated registered-screen simulation', () => {
   });
   it('uses distinct gender-matched contacts and preserves the persona profile gender', () => {
     const store = createPublicWorkspaceData('broker');
-    expect(new Set(store.leads.map(l => l.avatar_url)).size).toBe(8);
-    expect(store.leads.map(l => l.gender)).toEqual(['female','male','female','male','male','female','male','female']);
+    expect(new Set(store.leads.map(l => l.avatar_url)).size).toBe(store.leads.length);
+    // Every client tab holds 4 to 7 people.
+    for (const kind of ['buyer', 'seller', 'renter', 'landlord']) {
+      const n = store.leads.filter(l => l.lead_category === kind).length;
+      expect(n >= 4 && n <= 7).toBe(true);
+    }
     expect(store.profile.gender).toBe('male');
     expect(createPublicWorkspaceData('marketing').profile.gender).toBe('female');
     expect(store.leads.some(l => l.avatar_url === store.profile.avatar_url)).toBe(false);
