@@ -1,0 +1,29 @@
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { Clapperboard, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { seedRecordingWorkspace } from '@/lib/demoRecordingSeed.functions';
+
+/** Fills a separate recording account with the fictional demo properties and clients, for tutorial videos. */
+export function SuperAdminRecordingSeedCard() {
+  const [phone, setPhone] = useState('');
+  const seed = useMutation({
+    mutationFn: () => seedRecordingWorkspace({ data: { phone, origin: window.location.origin } }),
+    onSuccess: r => toast.success(`חשבון הצילום מוכן. נכסים: ${r.listings}, לקוחות: ${r.leads}`),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const ready = /^(?:05\d{8}|\+?9725\d{8})$/.test(phone.replace(/[-\s]/g, ''));
+  return <Card dir="rtl" className="border-primary/20">
+    <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Clapperboard className="h-4 w-4 text-primary" />חשבון צילום להדרכות</CardTitle></CardHeader>
+    <CardContent className="grid gap-3">
+      <p className="text-sm text-muted-foreground">ממלא חשבון נפרד בנכסים ובלקוחות המומצאים של ההדגמה. ריטה במצב חצי אוטומטי בלבד, ורק שי ויורם מקבלים מספרים אמיתיים.</p>
+      <div className="grid gap-1.5"><Label htmlFor="rec-phone">הנייד של חשבון הצילום</Label><Input id="rec-phone" inputMode="tel" dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} /></div>
+      <div className="flex justify-end"><Button disabled={!ready || seed.isPending} onClick={() => seed.mutate()}>{seed.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'מילוי נתוני הדגמה'}</Button></div>
+    </CardContent>
+  </Card>;
+}
+export default SuperAdminRecordingSeedCard;
