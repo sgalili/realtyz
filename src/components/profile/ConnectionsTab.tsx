@@ -273,7 +273,7 @@ export function ConnectionsTab() {
             .select('*')
             .eq('workspace_owner_id', ownerId)
             .maybeSingle();
-          setWaMode(((ws as any)?.connection_type as string) || null);
+          setWaMode(((ws as any)?.default_sender ?? (ws as any)?.connection_type as string) || null);
         }
       } catch { /* silent */ }
     })();
@@ -523,7 +523,8 @@ export function ConnectionsTab() {
               <WhatsAppConnectionModeCard memberView />
             </section>
           )}
-          {waMode === 'qr_session' && (
+          {(
+            // The personal number is an optional extra beside the official one, so it is always offered.
             <section className="space-y-2 border-t pt-4">
               <h4 className="text-sm font-semibold">וואטסאפ אישי</h4>
               <PersonalWhatsAppAccountsManager />

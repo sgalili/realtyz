@@ -38,7 +38,7 @@ const OPTIONS: Array<{ value: Mode; title: string; hint: string }> = [
 // Regular users only choose: Rita's official number (shown) or their personal number. No credentials or settings.
 const MEMBER_OPTIONS: Array<{ value: Mode; title: string; hint: string }> = [
   { value: 'official_meta', title: 'ריטה · וואטסאפ רשמי', hint: formatPhoneDisplay(OFFICIAL_WABA_PHONE) },
-  { value: 'qr_session', title: 'מספר ווטסאפ אישי', hint: '' },
+  { value: 'qr_session', title: 'מספר וואטסאפ אישי', hint: '' },
 ];
 
 /**
@@ -52,7 +52,7 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<Mode | null>(null);
   const [mode, setMode] = useState<Mode>('official_meta');
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<Mode | null>(null);
 
   useEffect(() => {
     if (!ownerId) return;
@@ -60,11 +60,11 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
     void (async () => {
       const { data } = await supabase
         .from('workspace_whatsapp_settings' as never)
-        .select('connection_type')
+        .select('*')
         .eq('workspace_owner_id', ownerId)
         .maybeSingle();
       if (cancelled) return;
-      const value = String((data as any)?.connection_type ?? 'official_meta');
+      const value = String((data as any)?.default_sender ?? (data as any)?.connection_type ?? 'official_meta');
       setMode(value === 'qr_session' ? 'qr_session' : 'official_meta');
       setLoading(false);
     })();
@@ -74,12 +74,12 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
   const apply = async (value: Mode) => {
     if (!ownerId || value === mode) return;
     setSaving(value);
-    const { error } = await supabase
-      .from('workspace_whatsapp_settings' as never)
-      .upsert(
-        { workspace_owner_id: ownerId, connection_type: value } as never,
-        { onConflict: 'workspace_owner_id' } as never,
-      );
+    // Only the default sender changes; the personal connection stays linked so personal features keep working.
+    // Choosing the personal number also marks the connection type it needs.
+    const row = value === 'qr_session' ? { workspace_owner_id: ownerId, default_sender: value, connection_type: value } : { workspace_owner_id: ownerId, default_sender: value };
+    let { error } = await supabase.from('workspace_whatsapp_settings' as never).upsert(row as never, { onConflict: 'workspace_owner_id' } as never);
+    // Before the database update: keep the old behavior.
+    if (error && /default_sender/.test(error.message)) ({ error } = await supabase.from('workspace_whatsapp_settings' as never).upsert({ workspace_owner_id: ownerId, connection_type: value } as never, { onConflict: 'workspace_owner_id' } as never));
     setSaving(null);
     if (error) {
       toast.error('שמירת אופן החיבור נכשלה', { description: error.message });
@@ -88,22 +88,15 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
     setMode(value);
     // Let the personal-number card show/hide its QR action immediately.
     window.dispatchEvent(new CustomEvent('realtyz:wa-mode-changed', { detail: value }));
-    toast.success(
-      value === 'qr_session'
-        ? 'כל ההודעות במרחב העבודה יישלחו מהמספר האישי'
-        : memberView ? 'כל ההודעות במרחב העבודה יישלחו מוואטסאפ הרשמי של ריטה' : 'כל ההודעות במרחב העבודה יישלחו מהמספר הרשמי של Meta',
-    );
+    toast.success(value === 'qr_session' ? 'הודעות רגילות מהמערכת יישלחו מהמספר האישי' : 'הודעות רגילות מהמערכת יישלחו מהמספר הרשמי');
   };
 
   // Switching from the official Meta number to a personal number changes the
   // sending identity for the whole workspace — always confirm first.
+  // Every switch first explains what each number does.
   const choose = (value: Mode) => {
     if (value === mode) return;
-    if (mode === 'official_meta' && value === 'qr_session') {
-      setConfirm(true);
-      return;
-    }
-    void apply(value);
+    setConfirm(value);
   };
 
   return (
@@ -133,7 +126,7 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
                       {opt.hint && <span dir="ltr" className="block text-right text-xs text-muted-foreground">{opt.hint}</span>}
                     </span>
                   </span>
-                  {active && <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
+                  {active ? <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary"><Check className="h-4 w-4" />ברירת מחדל</span> : <span className="shrink-0 text-xs text-muted-foreground">{opt.value === 'official_meta' ? 'תמיד מחובר' : 'תוספת לבחירה'}</span>}
                 </button>
               );
             })}
@@ -141,18 +134,27 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
         )}
       </CardContent>
 
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent dir="rtl" className="text-right">
+      <AlertDialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}>
+        <AlertDialogContent dir="rtl" className="max-h-[85dvh] overflow-y-auto text-right">
           <AlertDialogHeader>
-            <AlertDialogTitle>להחליף למספר ווטסאפ אישי?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {memberView ? 'כל ההודעות במרחב העבודה יישלחו ויתקבלו מהמספר האישי במקום מוואטסאפ הרשמי של ריטה.' : 'כל ההודעות במרחב העבודה יישלחו ויתקבלו מהמספר האישי במקום מהמספר הרשמי של Meta.'}
-              קודי אימות ימשיכו להישלח מהמספר הרשמי. יש לסרוק קוד QR כדי להשלים את החיבור.
+            <AlertDialogTitle>{confirm === 'qr_session' ? 'שליחה רגילה מהמספר האישי?' : 'שליחה רגילה מהמספר הרשמי?'}</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-base leading-relaxed text-foreground">
+                <p>שני המספרים עובדים במקביל. הבחירה כאן קובעת רק מאיזה מספר יוצאות הודעות רגילות מהמערכת, כמו הודעה מכרטיס לקוח. בכל קמפיין בוחרים בנפרד מאיזה מספר לשלוח.</p>
+                <div className="rounded-lg border p-3">
+                  <p className="flex items-center gap-2 font-semibold"><BrandLogo platform="meta" size={18} />הוואטסאפ הרשמי של TORAFF (Meta): תמיד מחובר וחובה</p>
+                  <p className="mt-1 text-sm text-muted-foreground">קודי אימות, התראות מהמערכת, תבניות וקמפיינים רשמיים, ושיחות של ריטה מהמספר הרשמי. ממשיך לעבוד גם כשבוחרים במספר האישי.</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="flex items-center gap-2 font-semibold"><BrandLogo platform="whatsapp" size={18} />הוואטסאפ האישי: תוספת לבחירתך, לא חובה</p>
+                  <p className="mt-1 text-sm text-muted-foreground">בתשלום אחרי תקופת הניסיון. מאפשר קמפיינים לאנשי קשר ולקבוצות מהמספר שלך, סטורי, ניטור והתערבות בקבוצות, סריקת שיחות בכרטיס הלקוח ומענה של ריטה בשמך. כשבוחרים במספר הרשמי כברירת מחדל, כל אלה ממשיכים לעבוד מהמספר האישי.</p>
+                </div>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>ביטול</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void apply('qr_session')}>החלפה</AlertDialogAction>
+            <AlertDialogAction onClick={() => { const next = confirm; setConfirm(null); if (next) void apply(next); }}>אישור</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

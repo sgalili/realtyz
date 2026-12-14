@@ -300,11 +300,12 @@ async function resolveWorkspaceOwner(
   for (const id of candidates) {
     const { data } = await admin
       .from("workspace_whatsapp_settings")
-      .select("workspace_owner_id, connection_type")
+      .select("*")
       .eq("workspace_owner_id", id)
       .maybeSingle();
     if ((data as any)?.workspace_owner_id) {
-      const mode = String((data as any)?.connection_type ?? "official_meta") === "qr_session"
+      // The chosen default sender wins; older workspaces fall back to the connection type.
+      const mode = String((data as any)?.default_sender ?? (data as any)?.connection_type ?? "official_meta") === "qr_session"
         ? "qr_session" as const
         : "official_meta" as const;
       return { mode, owner_id: id };
