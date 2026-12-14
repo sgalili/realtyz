@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { WHATSAPP_SCAN_RANGES, storedWhatsappTasksSchema, type WhatsAppScanRange, type WhatsAppScanTask } from '@/lib/clientWhatsAppScan';
-import { approveClientWhatsAppScanTask, startClientWhatsAppScan } from '@/lib/clientWhatsAppScan.functions';
+import { approveClientWhatsAppScanTask, getClientScanDraftChat, startClientWhatsAppScan } from '@/lib/clientWhatsAppScan.functions';
+import { CampaignReplyDrafts } from '@/components/inbox/CampaignReplyDrafts';
 import type { RitaMode } from '@/lib/ritaMode';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { toast } from 'sonner';
@@ -84,6 +85,8 @@ export function ClientWhatsAppScanPanel({
   const startScan = useServerFn(startClientWhatsAppScan);
   const approveTask = useServerFn(approveClientWhatsAppScanTask);
   const readAccounts = useServerFn(getPersonalWaAccounts);
+  const readDraftChat = useServerFn(getClientScanDraftChat);
+  const draftQuery = useQuery({ queryKey: ['client-scan-draft', leadId, workspaceId], queryFn: () => readDraftChat({ data: { leadId, workspaceId } }), enabled: ritaMode !== 'off', retry: false });
   const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', workspaceId], queryFn: () => readAccounts() });
   const [accountId, setAccountId] = useState<string | null>(null);
   const accounts = accountsQuery.data ?? [];
@@ -113,10 +116,11 @@ export function ClientWhatsAppScanPanel({
     }
     setRunning(true);
     try {
-      const result = await startScan({ data: { leadId, workspaceId, accountId: resolvedAccountId ?? undefined, range, requestId: crypto.randomUUID() } });
+      const result = await startScan({ data: { leadId, workspaceId, accountId: resolvedAccountId ?? undefined, range, requestId: crypto.randomUUID(), draftReply: ritaMode !== 'off' } });
       const parsed = parseScan(result as unknown as Record<string, unknown>);
       setSelectedScanId(parsed.id);
       await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: ['client-scan-draft', leadId, workspaceId] });
       if (parsed.status === 'completed') toast.success(`הסריקה הושלמה. נותחו ${parsed.message_count} הודעות`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'הסריקה נכשלה. נסו שוב');
@@ -165,7 +169,7 @@ export function ClientWhatsAppScanPanel({
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ScanSearch className="h-5 w-5" /></div>
           <div className="min-w-0">
             <h2 className="text-lg font-bold">סריקת וואטסאפ מול {fullName || 'הלקוח'}</h2>
-            <p className="mt-1 text-base leading-6 text-muted-foreground">ייבוא שיחה, תקציר ומשימות. ללא שליחת הודעות.</p>
+            <p className="mt-1 text-base leading-6 text-muted-foreground">ייבוא שיחה, תקציר ומשימות. בחצי אוטומטי ובאוטומטי ריטה מכינה גם טיוטה, ושום הודעה לא נשלחת בלי אישורך.</p>
           </div>
         </div>
 
@@ -203,6 +207,13 @@ export function ClientWhatsAppScanPanel({
               <div className="rounded-lg bg-muted px-3 py-2 text-base font-medium">יובאו {selected.imported_count} · נותחו {selected.message_count}</div>
             </div>
             {selected.imported_count > selected.message_count && <p className="text-base text-muted-foreground">הניתוח כולל את ההודעות האחרונות בטווח. כל ההודעות שיובאו נשמרו ושויכו ללקוח.</p>}
+
+            {ritaMode !== 'off' && draftQuery.data && (
+              <section aria-labelledby="scan-draft-title" className="space-y-2">
+                <h3 id="scan-draft-title" className="text-base font-bold">טיוטה לשליחה ללקוח</h3>
+                <CampaignReplyDrafts instance={draftQuery.data.instance} chat={draftQuery.data.chat} />
+              </section>
+            )}
 
             <section aria-labelledby="scan-summary-title" className="space-y-2">
               <h3 id="scan-summary-title" className="flex items-center gap-2 text-base font-bold"><ScanSearch className="h-5 w-5 text-primary" />תקציר השיחה</h3>
