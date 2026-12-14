@@ -1,18 +1,16 @@
-import { Bell, Bot, PencilLine, UserRound } from "lucide-react";
+import { Bell, Bot, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
+  ACTIVITY_IDENTITY_LABELS,
   ACTIVITY_MODE_HINTS,
   ACTIVITY_MODE_LABELS,
   ACTIVITY_MODE_ORDER,
+  type ActivityChoice,
+  type ActivityIdentity,
   type ActivityMode,
 } from "@/lib/activityMode";
 
-const ICONS = {
-  self: UserRound,
-  alert: Bell,
-  autopilot: Bot,
-  copilot: PencilLine,
-} as const;
+const ICONS = { alert: Bell, semi: PencilLine, auto: Bot } as const;
 
 /**
  * Idle cubes are white with a border in their own color; a chosen cube is
@@ -21,21 +19,16 @@ const ICONS = {
  */
 const COLOR: Record<ActivityMode, string> = {
   alert: "#0f172a",
-  self: "#2563eb",
-  copilot: "#f97316",
-  autopilot: "#16a34a",
+  semi: "#f97316",
+  auto: "#16a34a",
 };
 
 /** "התראה בלבד" is an off state, so its chosen fill is a light gray with dark text. */
 const FILL: Record<ActivityMode, string> = { ...COLOR, alert: "#e2e8f0" };
-const LIGHT_FILL: Record<ActivityMode, boolean> = {
-  alert: true,
-  self: false,
-  copilot: false,
-  autopilot: false,
-};
+const LIGHT_FILL: Record<ActivityMode, boolean> = { alert: true, semi: false, auto: false };
+const IDENTITIES: readonly ActivityIdentity[] = ["self", "rita"];
 
-/** The only control for "המשך ואופן הפעילות": four cubes, no dropdowns. */
+/** The only control for "המשך ואופן הפעילות": three cubes, then "בשמי / בשם ריטה" for semi and auto. No dropdowns. */
 export function ActivityModeCubes({
   value,
   onChange,
@@ -43,22 +36,24 @@ export function ActivityModeCubes({
   label = "אופן הפעילות",
   compact = false,
 }: {
-  value: ActivityMode | null;
-  onChange: (mode: ActivityMode) => void;
+  value: ActivityChoice | null;
+  onChange: (value: ActivityChoice) => void;
   disabled?: boolean;
   label?: string;
   compact?: boolean;
 }) {
+  const identity = value?.identity ?? "self";
   return (
+    <div className="space-y-2" dir="rtl">
     <div
-      className="grid grid-cols-2 gap-2"
+      className="grid grid-cols-3 gap-2"
       role="radiogroup"
       aria-label={label}
       dir="rtl"
     >
       {ACTIVITY_MODE_ORDER.map((mode) => {
         const Icon = ICONS[mode];
-        const selected = value === mode;
+        const selected = value?.mode === mode;
         return (
           <button
             key={mode}
@@ -83,7 +78,7 @@ export function ActivityModeCubes({
                   : "#ffffff"
                 : "#64748b",
             }}
-            onClick={() => onChange(mode)}
+            onClick={() => onChange({ mode, identity })}
           >
             <Icon
               className={compact ? "h-5 w-5" : "h-6 w-6"}
@@ -111,6 +106,40 @@ export function ActivityModeCubes({
           </button>
         );
       })}
+    </div>
+    {value && value.mode !== "alert" && (
+      <div
+        role="radiogroup"
+        aria-label="בשם מי נשלחות התשובות"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+      >
+        {IDENTITIES.map((who) => {
+          const chosen = identity === who;
+          return (
+            <button
+              key={who}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              disabled={disabled}
+              data-identity={who}
+              className={cn(
+                "h-9 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+                chosen ? "shadow-sm" : "hover:opacity-90",
+              )}
+              style={{
+                backgroundColor: chosen ? "#ffffff" : "transparent",
+                backgroundImage: "none",
+                color: chosen ? COLOR[value.mode] : "#64748b",
+              }}
+              onClick={() => onChange({ mode: value.mode, identity: who })}
+            >
+              {ACTIVITY_IDENTITY_LABELS[who]}
+            </button>
+          );
+        })}
+      </div>
+    )}
     </div>
   );
 }

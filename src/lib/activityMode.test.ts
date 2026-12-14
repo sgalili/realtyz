@@ -2,49 +2,40 @@ import { describe, expect, it } from "vitest";
 import {
   ACTIVITY_MODE_LABELS,
   ACTIVITY_MODE_ORDER,
-  activityModeToFollowup,
-  activityModeToReplySettings,
-  followupToActivityMode,
-  replySettingsToActivityMode,
+  activityChoiceLabel,
+  activityChoiceToFollowup,
+  activityChoiceToReplySettings,
+  activityChoiceToTreatment,
+  followupToActivityChoice,
+  replySettingsToActivityChoice,
+  treatmentToActivityChoice,
+  type ActivityChoice,
 } from "./activityMode";
-import { campaignFollowupSchema } from "./campaignFollowup";
 
-describe("activity mode cubes", () => {
-  it("offers exactly the four requested choices in order", () => {
-    expect(
-      ACTIVITY_MODE_ORDER.map((mode) => ACTIVITY_MODE_LABELS[mode]),
-    ).toEqual(["התראה בלבד", "מענה בשמי", "חצי אוטומט", "טייס אוטומטי"]);
+const CHOICES: ActivityChoice[] = [
+  { mode: "semi", identity: "self" },
+  { mode: "semi", identity: "rita" },
+  { mode: "auto", identity: "self" },
+  { mode: "auto", identity: "rita" },
+];
+
+describe("activity mode", () => {
+  it("has three modes in order", () => {
+    expect(ACTIVITY_MODE_ORDER.map((mode) => ACTIVITY_MODE_LABELS[mode])).toEqual(["התראה בלבד", "חצי אוטומט", "אוטומטי"]);
   });
-  it("round trips every cube through the stored campaign follow-up columns", () => {
-    for (const mode of ACTIVITY_MODE_ORDER) {
-      const stored = activityModeToFollowup(mode);
-      expect(campaignFollowupSchema.safeParse(stored).success).toBe(true);
-      expect(followupToActivityMode(stored)).toBe(mode);
+
+  it("round trips every choice through each storage", () => {
+    for (const choice of CHOICES) {
+      expect(followupToActivityChoice(activityChoiceToFollowup(choice))).toEqual(choice);
+      expect(replySettingsToActivityChoice(activityChoiceToReplySettings(choice))).toEqual(choice);
+      expect(treatmentToActivityChoice(activityChoiceToTreatment(choice))).toEqual(choice);
     }
+    expect(activityChoiceToFollowup({ mode: "alert", identity: "rita" }).mode).toBe("off");
+    expect(activityChoiceToTreatment({ mode: "alert", identity: "rita" })).toBe("alert");
   });
-  it("maps legacy stored pairs onto a cube", () => {
-    expect(followupToActivityMode({ mode: "off", identity: "rita" })).toBe(
-      "alert",
-    );
-    expect(followupToActivityMode({ mode: "semi", identity: "rita" })).toBe(
-      "copilot",
-    );
-  });
-  it("round trips personal reply settings and keeps identity where the cube does not set it", () => {
-    for (const mode of ACTIVITY_MODE_ORDER)
-      expect(
-        replySettingsToActivityMode(
-          activityModeToReplySettings(mode, {
-            mode: "notify",
-            identity: "rita",
-          }),
-        ),
-      ).toBe(mode);
-    expect(
-      activityModeToReplySettings("alert", {
-        mode: "autopilot",
-        identity: "rita",
-      }),
-    ).toEqual({ mode: "notify", identity: "rita" });
+
+  it("names a full choice", () => {
+    expect(activityChoiceLabel({ mode: "semi", identity: "rita" })).toBe("חצי אוטומט בשם ריטה");
+    expect(activityChoiceLabel({ mode: "alert", identity: "rita" })).toBe("התראה בלבד");
   });
 });

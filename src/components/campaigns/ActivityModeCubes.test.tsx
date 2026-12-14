@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActivityModeCubes } from "./ActivityModeCubes";
 import { CampaignFollowupControls } from "./CampaignFollowupControls";
@@ -6,36 +6,33 @@ import { CampaignFollowupControls } from "./CampaignFollowupControls";
 afterEach(cleanup);
 
 describe("activity mode cubes", () => {
-  it("renders exactly four cubes and no dropdown", () => {
-    render(<ActivityModeCubes value="alert" onChange={() => {}} />);
+  it("renders three cubes and hides the name choice for alert", () => {
+    render(<ActivityModeCubes value={{ mode: "alert", identity: "self" }} onChange={() => {}} />);
     const cubes = screen.getAllByRole("radio");
-    expect(cubes).toHaveLength(4);
     expect(cubes.map((cube) => cube.textContent)).toEqual([
       expect.stringContaining("התראה בלבד"),
-      expect.stringContaining("מענה בשמי"),
       expect.stringContaining("חצי אוטומט"),
-      expect.stringContaining("טייס אוטומטי"),
+      expect.stringContaining("אוטומטי"),
     ]);
+    expect(screen.queryByRole("radiogroup", { name: "בשם מי נשלחות התשובות" })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByRole("radio", { checked: true }).textContent).toContain(
-      "התראה בלבד",
-    );
   });
 
-  it("saves the follow-up as the fixed stored pair", () => {
+  it("shows the name choice for semi and auto", () => {
     const onChange = vi.fn();
-    render(
-      <CampaignFollowupControls
-        value={{ mode: "off", identity: "self" }}
-        onChange={onChange}
-      />,
-    );
-    fireEvent.click(screen.getByRole("radio", { name: /טייס אוטומטי/ }));
-    expect(onChange).toHaveBeenCalledWith({
-      mode: "autopilot",
-      identity: "rita",
-    });
-    fireEvent.click(screen.getByRole("radio", { name: /חצי אוטומט/ }));
-    expect(onChange).toHaveBeenLastCalledWith({ mode: "semi", identity: "self" });
+    render(<ActivityModeCubes value={{ mode: "semi", identity: "self" }} onChange={onChange} />);
+    const names = screen.getByRole("radiogroup", { name: "בשם מי נשלחות התשובות" });
+    expect(within(names).getByRole("radio", { checked: true }).textContent).toBe("בשמי");
+    fireEvent.click(within(names).getByRole("radio", { name: "בשם ריטה" }));
+    expect(onChange).toHaveBeenCalledWith({ mode: "semi", identity: "rita" });
+  });
+
+  it("saves the follow-up as the stored pair", () => {
+    const onChange = vi.fn();
+    render(<CampaignFollowupControls value={{ mode: "semi", identity: "rita" }} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("radio", { name: /^אוטומטי/ }));
+    expect(onChange).toHaveBeenCalledWith({ mode: "autopilot", identity: "rita" });
+    fireEvent.click(screen.getByRole("radio", { name: /התראה בלבד/ }));
+    expect(onChange).toHaveBeenLastCalledWith({ mode: "off", identity: "rita" });
   });
 });

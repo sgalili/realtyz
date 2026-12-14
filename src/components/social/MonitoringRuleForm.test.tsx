@@ -26,7 +26,8 @@ describe('three-step monitoring form', () => {
     const save = vi.fn().mockResolvedValue(undefined);
     render(<MonitoringRuleForm groups={[]} onRefresh={() => {}} onSave={save} onCancel={() => {}} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'מילות מפתח לניטור' }), { target: { value: 'דירה' } });
-    fireEvent.click(screen.getByRole('radio', { name: /טייס אוטומטי/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /^אוטומטי/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'בשם ריטה' }));
     fireEvent.click(screen.getByRole('button', { name: 'הפעל ניטור' }));
     expect(save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'אישור והפעלת ניטור' }));
