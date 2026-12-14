@@ -75,6 +75,7 @@ async function guardSends(page: Page) {
     const foreign = [...phones, ...chats].filter((p) => !ALLOWED.has(p));
     const allowed = foreign.length === 0 && (phones.length + chats.length + groups.size) > 0 && (groups.size === 0 || (groups.size === 1 && groupSendAllowed));
     if (allowed) return route.continue();
+    appendFileSync(join(OUT, 'blocked.jsonl'), JSON.stringify({ at: new Date().toISOString(), url: url.slice(0, 200), phones: [...new Set(foreign)], groups: groups.size, body: body.slice(0, 600) }) + '\n');
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ blocked_by_tester: true }) });
   });
 }
