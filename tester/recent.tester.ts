@@ -76,7 +76,7 @@ async function cards(page: Page, view: string, errors: ReturnType<typeof watchEr
     if (await visible(dialog)) { ok('ה-X פותח חלונית אישור'); await dialog.getByRole('button', { name: /חזרה|ביטול/ }).first().click({ timeout: 3000 }).catch(() => page.keyboard.press('Escape')); }
     else await record(page, { page: path, area: 'X הסרה', severity: 'שבור', issue: 'ה-X לא פתח חלונית אישור', action: 'לבדוק את חלונית ההסרה' }, view);
   }
-  const chat = page.locator('a[aria-label^="ההודעה בצ׳אט עם"]:visible').first();
+  const chat = page.locator('article[data-batch] button[aria-label^="ההודעה בצ׳אט עם"]:visible').first();
   if (await visible(chat)) {
     const color = await chat.evaluate((el) => getComputedStyle(el).color);
     ok(`כפתור הצ׳אט מוצג (צבע ${color})`);
