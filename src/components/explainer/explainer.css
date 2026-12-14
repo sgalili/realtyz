@@ -21,11 +21,10 @@
   background: conic-gradient(from var(--ex-angle), rgba(212,175,55,.25), rgba(246,226,122,.95) 8%, rgba(212,175,55,.25) 18%, rgba(212,175,55,.25) 50%, rgba(246,226,122,.8) 58%, rgba(212,175,55,.25) 68%);
   box-shadow: 0 30px 70px rgba(0,0,0,.6), 0 0 50px rgba(212,175,55,.12);
   animation: explainer-pop .45s cubic-bezier(.22,1.2,.36,1) both, explainer-spin 9s linear infinite; }
-.explainer-card-inner { position: relative; overflow: hidden; border-radius: 23px; padding: 3.25rem 1.25rem 1rem;
+.explainer-card-inner { position: relative; overflow: hidden; border-radius: 23px; padding: 3.25rem 1.25rem .75rem;
   background: radial-gradient(90% 55% at 50% 0%, rgba(212,175,55,.13), transparent 70%), linear-gradient(180deg, #121214, #08080a); }
 .explainer-card-inner::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
   background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px); background-size: 100% 3px; }
-.explainer-step { animation: explainer-step .35s ease-out both; }
 
 /* Medallion: a gold coin that holds Rita or the screen icon */
 .explainer-medallion { position: absolute; top: -40px; left: 50%; translate: -50% 0; z-index: 20; padding: 2px; border-radius: 999px;
@@ -44,21 +43,29 @@
 .explainer-keyword[data-tone="red"] { color: hsl(0 85% 62%); }
 .explainer-bullet { width: 6px; height: 6px; margin-top: .6rem; flex-shrink: 0; rotate: 45deg; background: var(--ex-gold); }
 
-/* Gold call to action with a slow shine */
-.explainer-cta { position: relative; overflow: hidden; color: #1a1406; font-family: var(--font-game); letter-spacing: .01em;
-  background: linear-gradient(180deg, #f6e27a, #d4af37 55%, #a8862a);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 22px rgba(212,175,55,.28); transition: transform .15s, filter .15s; }
-.explainer-cta::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); translate: -120% 0; animation: explainer-shine 3.6s ease-in-out infinite 1s; }
-.explainer-cta:hover { filter: brightness(1.06); }
-.explainer-cta:active { transform: scale(.98); }
-.explainer-root .explainer-cta:focus { outline: none !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 22px rgba(212,175,55,.28) !important; }
-.explainer-root .explainer-cta:focus-visible { outline: 2px solid #f6e27a !important; outline-offset: 3px; }
-.explainer-ghost { color: #fff; border: 1px solid rgba(212,175,55,.45); background: rgba(255,255,255,.03); }
-.explainer-ghost:hover { background: rgba(212,175,55,.12); }
+/* Carousel: steps glide left to right with a soft elastic settle */
+.explainer-viewport { transition: height .5s cubic-bezier(.22,1,.36,1); position: relative; z-index: 10; overflow: hidden; margin: 0 -1.25rem; padding: 0 1.25rem; }
+.explainer-track { display: flex; flex-direction: row-reverse; align-items: flex-start; }
+.explainer-track[data-animate] { transition: transform .9s cubic-bezier(.34,1.25,.5,1); }
+.explainer-slide { flex: 0 0 100%; min-width: 0; }
+.explainer-cta-line { text-align: center; font-size: .95rem; color: rgba(255,255,255,.75); padding-top: .25rem; }
 
-.explainer-dots { display: flex; justify-content: center; gap: 6px; }
-.explainer-dots span { height: 4px; width: 14px; border-radius: 4px; background: rgba(255,255,255,.18); transition: all .3s; }
-.explainer-dots span[data-on] { width: 26px; background: var(--ex-gold); }
+/* Navigation: fine gold arrows and lines, no numbers */
+.explainer-nav { position: relative; z-index: 10; margin-top: 1rem; display: flex; align-items: center; justify-content: center; gap: .75rem; }
+.explainer-arrow { display: flex; height: 32px; width: 32px; align-items: center; justify-content: center; border-radius: 999px; color: var(--ex-gold-hi); border: 1px solid rgba(212,175,55,.45); background: transparent; transition: background .2s, border-color .2s; }
+.explainer-arrow:hover { background: rgba(212,175,55,.12); border-color: var(--ex-gold-hi); }
+.explainer-lines { display: flex; align-items: center; gap: 6px; }
+.explainer-lines button { padding: 8px 0; }
+.explainer-lines span { display: block; height: 2px; width: 14px; border-radius: 2px; background: rgba(255,255,255,.22); transition: width .4s, background .4s; }
+.explainer-lines button[data-on] span { width: 28px; background: var(--ex-gold); }
+.explainer-x { position: absolute; left: .75rem; top: .75rem; z-index: 30; display: flex; height: 30px; width: 30px; align-items: center; justify-content: center; border-radius: 999px; color: rgba(255,255,255,.7); transition: color .2s, background .2s; }
+.explainer-x:hover { color: #fff; background: rgba(255,255,255,.08); }
+.explainer-root .explainer-x:focus:not(:focus-visible) { outline: none !important; }
+.explainer-root :is(.explainer-arrow, .explainer-lines button, .explainer-x):focus-visible { outline: 1px solid #f6e27a !important; outline-offset: 2px; }
+
+/* Replay button in the clip end screen */
+.explainer-cta { color: #1a1406; font-family: var(--font-game); background: linear-gradient(180deg, #f6e27a, #d4af37 55%, #a8862a); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
+.explainer-ghost { color: #fff; border: 1px solid rgba(212,175,55,.45); background: rgba(255,255,255,.03); }
 
 /* Video: a small 9:16 phone preview showing the first frame */
 .explainer-video-tile { display: block; margin: .25rem auto 0; width: 104px; border-radius: 16px; padding: 2px;
@@ -74,9 +81,9 @@
 @keyframes explainer-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes explainer-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .65; } }
 @keyframes explainer-spin { to { --ex-angle: 360deg; } }
-@keyframes explainer-shine { 0% { translate: -120% 0; } 30%, 100% { translate: 120% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .explainer-card, .explainer-ring, .explainer-medallion, .explainer-cta::after, .explainer-step { animation: explainer-fade .2s ease-out both !important; }
-  .explainer-hole, .explainer-ring { transition: none; }
+  .explainer-card, .explainer-ring, .explainer-medallion { animation: explainer-fade .2s ease-out both !important; }
+  .explainer-hole, .explainer-ring, .explainer-track[data-animate] { transition: none; }
 }
+.explainer-root .explainer-card:focus-visible, .explainer-root .explainer-card:focus { outline: none !important; }
