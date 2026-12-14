@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { z } from 'zod';
-import { assertWaActivityRunning, dedupeMessages, parseGroupMessages, WA_HISTORY_GROUP_LIMIT, withinDays } from './waGroupMonitorPolicy';
+import { assertWaActivityRunning, dedupeMessages, parseGroupMessages, type WaIncoming, WA_HISTORY_GROUP_LIMIT, withinDays } from './waGroupMonitorPolicy';
 import { loadPersonalConnection, loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
 import { personalGreenChatHistory, personalGreenGroups, PersonalGreenError, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
 type Client = SupabaseClient<Database>;
@@ -27,20 +27,23 @@ export async function readWaConnectionStatus(admin: Client, userId: string, work
 
 /** Pulls incoming group messages from the user's own personal line; read-only. One day uses the incoming journal, longer windows also read recent history of the monitored groups. */
 async function recentGroupMessages(connection: PersonalGreenConnection, days: number, groupIds: string[]) {
-  const journal = async (minutes: number) => fetch(`https://api.green-api.com/waInstance${connection.instance}/lastIncomingMessages/${encodeURIComponent(connection.token)}?minutes=${minutes}`, { signal: AbortSignal.timeout(20000) });
-  let response = await journal(days * 1440);
-  if (!response.ok && days > 1) response = await journal(1440);
-  if (!response.ok) { console.error('[wa-group-monitor] lastIncomingMessages failed', response.status); throw new Error(`קריאת ההודעות מהוואטסאפ האישי נכשלה (HTTP ${response.status})`); }
-  const out = parseGroupMessages(await response.json().catch(() => []));
-  if (days > 1 && groupIds.length) {
+  // The incoming journal can be slow; if it does not answer in time, the monitored groups' own history is read instead.
+  let out: WaIncoming[] = [];
+  let journalOk = false;
+  try {
+    const response = await fetch(`https://api.green-api.com/waInstance${connection.instance}/lastIncomingMessages/${encodeURIComponent(connection.token)}?minutes=${Math.min(days, 1) * 1440}`, { signal: AbortSignal.timeout(12000) });
+    if (response.ok) { out = parseGroupMessages(await response.json().catch(() => [])); journalOk = true; }
+    else console.error('[wa-group-monitor] lastIncomingMessages failed', response.status);
+  } catch (e) { console.error('[wa-group-monitor] lastIncomingMessages timeout', e instanceof Error ? e.message : e); }
+  if ((days > 1 || !journalOk) && groupIds.length) {
     const queue = groupIds.slice(0, WA_HISTORY_GROUP_LIMIT);
     const deadline = Date.now() + 25000;
     const worker = async () => { for (let id = queue.shift(); id && Date.now() < deadline; id = queue.shift()) {
-      const history = await Promise.race([personalGreenChatHistory(connection, id, 150).catch(() => []), new Promise<unknown[]>(resolve => setTimeout(() => resolve([]), 8000))]);
+      const history = await Promise.race([personalGreenChatHistory(connection, id, days > 1 ? 150 : 60).catch(() => []), new Promise<unknown[]>(resolve => setTimeout(() => resolve([]), 8000))]);
       out.push(...parseGroupMessages((Array.isArray(history) ? history : []).filter(item => item && typeof item === 'object' && (item as Record<string, unknown>)['type'] !== 'outgoing').map(item => ({ chatId: id, ...(item as Record<string, unknown>) }))));
     } };
-    await Promise.all([worker(), worker(), worker(), worker()]);
-  }
+    await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+  } else if (!journalOk) throw new Error('הוואטסאפ האישי לא ענה בזמן. נסו לסרוק שוב בעוד רגע');
   return withinDays(dedupeMessages(out), days);
 }
 
@@ -53,7 +56,8 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
   const days = requestedDays ?? Math.max(1, ...rules.data.map(rule => Number((rule as { scan_days?: number }).scan_days ?? 1)));
   try { return await scanRules(admin, workspace, connection, rules.data, days); }
   catch (e) {
-    const message = e instanceof Error ? e.message : 'הסריקה נכשלה';
+    const raw = e instanceof Error ? e.message : '';
+    const message = /abort|timeout/i.test(raw) ? 'הוואטסאפ האישי לא ענה בזמן. נסו לסרוק שוב בעוד רגע' : raw || 'הסריקה נכשלה';
     await admin.from('wa_group_monitor_rules').update({ last_run_at: new Date().toISOString(), last_run_error: message.slice(0, 500) }).in('id', rules.data.map(rule => rule.id));
     throw new Error(message);
   }

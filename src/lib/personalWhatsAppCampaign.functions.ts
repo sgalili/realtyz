@@ -55,6 +55,27 @@ export const launchPersonalWaCampaign = createServerFn({ method: 'POST' }).middl
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   return enqueuePersonalCampaign(supabaseAdmin, data);
 });
+/**
+ * Clears a safety pause on its own so sending never stays stuck: after an unverified send,
+ * the connection is checked, stale sends are closed as failed (never sent again), and sending resumes.
+ * A pause the user chose is left alone.
+ */
+export const healPersonalWaPause = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.parse(input)).handler(async ({ data, context }) => {
+  const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
+  const { data: limit } = await supabaseAdmin.from('personal_whatsapp_campaign_limits').select('paused,pause_reason').eq('workspace_owner_id', data.workspace).eq('instance_id', connection.instance).maybeSingle();
+  if (!limit?.paused || limit.pause_reason === 'user_paused') return { paused: !!limit?.paused };
+  const { checkPersonalGreen } = await import('./personalWhatsAppProvider.server');
+  await checkPersonalGreen(connection);
+  const now = new Date();
+  await supabaseAdmin.from('campaign_activity_queue').update({ status: 'failed', last_error: 'uncertain_delivery_review' }).eq('workspace_owner_id', data.workspace).eq('wa_instance_id', connection.instance).eq('status', 'processing').or(`claim_expires_at.lt.${now.toISOString()},updated_at.lt.${new Date(now.getTime() - 10 * 60_000).toISOString()}`);
+  const { count } = await supabaseAdmin.from('campaign_activity_queue').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', data.workspace).eq('wa_instance_id', connection.instance).eq('status', 'processing');
+  if (count) return { paused: true };
+  const { error } = await supabaseAdmin.from('personal_whatsapp_campaign_limits').update({ paused: false, pause_reason: null }).eq('workspace_owner_id', data.workspace).eq('instance_id', connection.instance).neq('pause_reason', 'user_paused');
+  return { paused: !!error };
+});
 export const controlPersonalWaCampaign = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.extend({ action: z.enum(['pause', 'resume', 'cancel']), acknowledged: z.boolean() }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');
   await authorizePersonalWa(context.supabase, context.userId, data.workspace);
