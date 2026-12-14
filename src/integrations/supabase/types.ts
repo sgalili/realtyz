@@ -6172,8 +6172,6 @@ export type Database = {
       }
       fb_monitor_rules: {
         Row: {
-          scan_days: number
-          treatment: string
           allow_public_reply: boolean
           auto_messenger: boolean
           budget_max: number | null
@@ -6197,8 +6195,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          scan_days?: number
-          treatment?: string
           allow_public_reply?: boolean
           auto_messenger?: boolean
           budget_max?: number | null
@@ -6221,8 +6217,6 @@ export type Database = {
           workspace_owner_id: string
         }
         Update: {
-          scan_days?: number
-          treatment?: string
           allow_public_reply?: boolean
           auto_messenger?: boolean
           budget_max?: number | null
@@ -13544,8 +13538,6 @@ export type Database = {
       }
       wa_group_monitor_rules: {
         Row: {
-          scan_days: number
-          treatment: string
           ai_terms: NonNullable<Json>
           created_at: string
           created_by: string | null
@@ -13564,8 +13556,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          scan_days?: number
-          treatment?: string
           ai_terms?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
@@ -13583,8 +13573,6 @@ export type Database = {
           workspace_owner_id: string
         }
         Update: {
-          scan_days?: number
-          treatment?: string
           ai_terms?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
