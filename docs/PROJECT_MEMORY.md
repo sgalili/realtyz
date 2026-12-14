@@ -256,3 +256,15 @@
 - התרחיש "Toraff Payments (מתוקן)" עובר לסביבה החיה: חיבור "Toraff Grow connection" (Production), תזמון Immediately, וב-Capabilities השדה environment מוגדר "live" קבוע.
 - Grow החי דוחה אימייל ריק (427 pageFieldSettings[email][value]), לכן השדה Email ברכיב Create Payment Link הושאר ריק.
 - קישורי תשלום חיים מגיעים מ-pay.grow.link; הדומיין נוסף ל-validGrowPaymentUrl (נדרש deploy של grow-payments).
+
+## 43. חלוניות הסבר: מלאי ומועצת מומחים (14.12.2026)
+- docs/TUTORIALS_INVENTORY.md: כל התוכן הקיים (tutorials.ts, appWalkthrough.ts, GlobalAppTour) ורשימת מסכים בלי הסבר. חשוב: חלונית "לידים" מחוברת רק ל /lead-crm, ולכן /clients/* בלי חלונית.
+- docs/EXPERT_COUNCIL.md: קופירייטרית UI, פסיכולוג משחקים, יועצת UX וגיימיפיקציה. מתכנסת לפני בנייה מחדש של ההדרכה, לפי הנחיות שי.
+- הבודק tester/day.tester.ts עבר למסלולי מתווך בתוך האפליקציה בלבד (בלי SEO).
+
+## 44. מנוע ההסבר החדש בסגנון משחק (14.12.2026)
+- TutorialHost מציג ExplainerCard: זרקור (src/components/explainer/SpotlightOverlay) עם טבעת זהב, כרטיס אלסטי בנייבי וזהב, ריטה מונפשת (RitaMascot), סרטון בלי צליל במסגרת טלפון (ExplainerVideo), שאלות ותשובות, קונפטי בשלב celebrate. CSS בלבד, עם הפחתת תנועה.
+- TutorialSlide הורחב: title/body/bullets מגדריים ({m,f}, זכר כברירת מחדל לפי profiles.gender דרך useExplainerGender), target, video, faq, celebrate.
+- התוכן הקיים עדיין הישן; התוכן החדש ממתין לאישור שי ב docs/TUTORIALS_V2.md (עם חוות דעת המועצה ב docs/council).
+- בוט סרטונים: tester/clips (חץ עכבר, טוש אדום, טשטוש שמות, תמונות, טלפונים ואימיילים), מובייל בלבד, בלי צליל.
+- הכלל לשם: ריטה, בלי אות מחוברת לפניו ("מריטה").

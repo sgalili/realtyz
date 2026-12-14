@@ -10,7 +10,14 @@ import {
 } from 'lucide-react';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useAuth } from '@/hooks/useAuth';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { SpotlightOverlay, useTargetRect } from '@/components/explainer/SpotlightOverlay';
+import { RitaMascot } from '@/components/explainer/RitaMascot';
+import { ExplainerVideo } from '@/components/explainer/ExplainerVideo';
+import '@/components/explainer/explainer.css';
+import { useExplainerGender } from '@/hooks/useExplainerGender';
+import { EXPLAINER_BUTTONS, genderText, type ExplainerGender, type Gendered } from '@/lib/explainerText';
+import { celebrate } from '@/lib/celebrate';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
@@ -44,7 +51,7 @@ const TUTORIAL_ICONS: Record<TutorialIcon, LucideIcon> = {
 
 /** Renders **bold** keywords as highlighted text. */
 function Rich({ text }: { text: string }) {
-  return <>{text.split(/(\*\*[^*]+\*\*)/g).map((p, k) => p.startsWith('**') ? <strong key={k} className="font-extrabold text-primary">{p.slice(2, -2)}</strong> : p)}</>;
+  return <>{text.split(/(\*\*[^*]+\*\*)/g).map((p, k) => p.startsWith('**') ? <strong key={k} className="font-extrabold text-brand-gold">{p.slice(2, -2)}</strong> : p)}</>;
 }
 
 /** Single dialog for all tutorials; automatic guides repeat until explicitly dismissed. */
@@ -64,11 +71,12 @@ export function TutorialHost() {
     return role.isTeamMember;
   };
   const { pathname } = useLocation();
+  const gender = useExplainerGender(user?.id);
   const st = useTutorialState();
   const walkthrough = useWalkthrough();
   const [tut, setTut] = useState<Tutorial | null>(null);
   const [i, setI] = useState(0);
-  const [manual, setManual] = useState(false);
+  const [, setManual] = useState(false);
   const manualOpenRef = useRef(false);
   const autoEntryRef = useRef<string | null>(null);
   const autoTimerRef = useRef<number | null>(null);
@@ -117,45 +125,81 @@ export function TutorialHost() {
   }, []);
 
   if (!tut || !allowed(tut) || walkthrough) return null;
-  const slide = tut.slides[i];
-  const SlideIcon = TUTORIAL_ICONS[slide.icon] ?? Compass;
-  const last = i === tut.slides.length - 1;
   const close = () => { manualOpenRef.current = false; setManual(false); setTut(null); };
   const gotIt = () => { tutorialStore.markSeen(tut.id); close(); };
   const never = () => { tutorialStore.dismiss(tut.id); close(); };
+  return <ExplainerCard tutorial={tut} index={i} onIndex={setI} gender={gender} onDone={gotIt} onNever={never} />;
+}
 
+/** The game style explainer: spotlight on the element, an elastic colorful card, Rita, a clip and optional Q&A. */
+export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNever }: {
+  tutorial: Tutorial; index: number; onIndex: (i: number) => void; gender: ExplainerGender; onDone: () => void; onNever: () => void;
+}) {
+  const slide = tutorial.slides[index];
+  const total = tutorial.slides.length;
+  const last = index === total - 1;
+  const rect = useTargetRect(slide.target);
+  const SlideIcon = TUTORIAL_ICONS[slide.icon] ?? Compass;
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const t = (text: Gendered) => genderText(text, gender);
+  useEffect(() => { if (slide.celebrate) celebrate(900); }, [slide.celebrate, index]);
+  // The card sits in the half of the screen away from the spotlighted element.
+  const viewport = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const placement = !rect ? 'items-center' : rect.y + rect.h / 2 < viewport / 2 ? 'items-end pb-6' : 'items-start pt-6';
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) gotIt(); }}>
-      <DialogContent dir="rtl" className="max-w-md overflow-hidden p-0">
-        <div className="px-6 pb-2 pt-8 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <SlideIcon className="h-7 w-7 text-primary" aria-hidden />
-          </div>
-          <DialogTitle className="text-2xl font-extrabold">{slide.title}</DialogTitle>
-        </div>
-        <div className="space-y-3 px-6 pb-2 text-right">
-          <DialogDescription className="text-lg leading-relaxed text-foreground"><Rich text={slide.body} /></DialogDescription>
-          {slide.bullets && (
-            <ul className="space-y-1.5">
-              {slide.bullets.map((b) => <li key={b} className="py-1.5 text-lg leading-relaxed"><Rich text={b} /></li>)}
-            </ul>
-          )}
-        </div>
-        {tut.slides.length > 1 && (
-          <div className="flex items-center justify-center gap-3 py-1">
-            <Button size="icon" variant="ghost" className="h-7 w-7" disabled={i === 0} onClick={() => setI(i - 1)} aria-label="הקודם"><ChevronRight className="h-4 w-4" /></Button>
-            <div className="flex gap-1.5">
-              {tut.slides.map((_, k) => <span key={k} className={cn('h-2 rounded-full transition-all', k === i ? 'w-5 bg-primary' : 'w-2 bg-muted-foreground/30')} />)}
+    <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) onDone(); }}>
+      <DialogPrimitive.Portal>
+        <SpotlightOverlay rect={rect} />
+        <DialogPrimitive.Content
+          dir="rtl"
+          aria-describedby="explainer-body"
+          className={cn('fixed inset-0 z-[91] flex justify-center px-4 outline-none', placement)}
+          onPointerDownOutside={(e) => e.preventDefault()}
+          onOpenAutoFocus={(e) => { e.preventDefault(); primaryRef.current?.focus(); }}
+        >
+          <div key={tutorial.id} className="explainer-card relative mt-10 w-full max-w-[360px] rounded-3xl bg-gradient-to-br from-brand-deep via-brand-navy to-brand-deep p-5 pt-12 text-white shadow-[0_24px_60px_rgba(0,0,0,.5)] ring-1 ring-white/10">
+            <div aria-hidden className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-brand-gold/25 blur-3xl" />
+            <RitaMascot mood={slide.celebrate ? 'cheer' : index === 0 ? 'enter' : 'idle'} className="absolute -top-10 right-5" />
+            <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-brand-gold">
+              <SlideIcon className="h-3.5 w-3.5" aria-hidden />
+              {total > 1 ? `שלב ${index + 1} מתוך ${total}` : tutorial.title}
             </div>
-            <Button size="icon" variant="ghost" className="h-7 w-7" disabled={last} onClick={() => setI(i + 1)} aria-label="הבא"><ChevronLeft className="h-4 w-4" /></Button>
+            <div key={index} className="explainer-step max-h-[62dvh] space-y-3 overflow-y-auto">
+              <DialogPrimitive.Title className="text-[22px] font-extrabold leading-tight"><Rich text={t(slide.title)} /></DialogPrimitive.Title>
+              <DialogPrimitive.Description id="explainer-body" className="text-base font-medium leading-relaxed text-white/90"><Rich text={t(slide.body)} /></DialogPrimitive.Description>
+              {slide.bullets && (
+                <ul className="space-y-1.5">
+                  {slide.bullets.map((b, k) => <li key={k} className="flex gap-2 text-base leading-relaxed text-white/90"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-gold" /><span><Rich text={t(b)} /></span></li>)}
+                </ul>
+              )}
+              {slide.video && <ExplainerVideo src={slide.video} label={t(slide.title)} />}
+              {slide.faq?.length ? (
+                <details className="rounded-2xl bg-white/5 px-3 py-2">
+                  <summary className="cursor-pointer text-sm font-bold text-brand-gold">{EXPLAINER_BUTTONS.faq}</summary>
+                  <dl className="mt-2 space-y-2 text-sm">
+                    {slide.faq.map((f, k) => <div key={k}><dt className="font-bold">{t(f.q)}</dt><dd className="text-white/80">{t(f.a)}</dd></div>)}
+                  </dl>
+                </details>
+              ) : null}
+            </div>
+            {total > 1 && (
+              <div className="mt-4 flex items-center justify-center gap-1.5" role="group" aria-label={`שלב ${index + 1} מתוך ${total}`}>
+                {tutorial.slides.map((_, k) => (
+                  <button key={k} type="button" onClick={() => onIndex(k)} aria-label={`שלב ${k + 1}`} className={cn('h-2 rounded-full transition-all', k === index ? 'w-6 bg-brand-gold' : 'w-2 bg-white/30 hover:bg-white/50')} />
+                ))}
+              </div>
+            )}
+            <div className="mt-4 flex items-center gap-2">
+              {index > 0 && <Button type="button" variant="ghost" className="h-12 px-3 text-white hover:bg-white/10 hover:text-white" onClick={() => onIndex(index - 1)} aria-label={EXPLAINER_BUTTONS.prev}><ChevronRight className="h-5 w-5" /></Button>}
+              <Button ref={primaryRef} type="button" className="explainer-shine h-12 flex-1 rounded-2xl bg-[linear-gradient(110deg,hsl(var(--brand-gold)),45%,hsl(var(--brand-gold-soft)),55%,hsl(var(--brand-gold)))] text-base font-extrabold text-brand-navy hover:opacity-95" onClick={() => (last ? onDone() : onIndex(index + 1))}>
+                {last ? EXPLAINER_BUTTONS.done : EXPLAINER_BUTTONS.next}
+              </Button>
+            </div>
+            <button type="button" onClick={onNever} className="mt-2 w-full py-1.5 text-sm text-white/70 underline-offset-4 hover:text-white hover:underline">{t(EXPLAINER_BUTTONS.never)}</button>
           </div>
-        )}
-        <div className="space-y-2 px-6 pb-5 pt-2">
-          {last ? <Button className="h-11 w-full text-base font-bold" onClick={gotIt}>הבנתי</Button> : <Button className="h-11 w-full text-base font-bold" onClick={() => setI(i + 1)}>הבא</Button>}
-          {!manual && <Button variant="ghost" onClick={never} className="w-full text-sm text-muted-foreground">אל תציג לי את זה יותר</Button>}
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 

@@ -1,0 +1,22 @@
+/* Game style explainers: spring card, pulsing gold ring, floating Rita. Reduced motion keeps only fades. */
+.explainer-overlay { animation: explainer-fade .25s ease-out both; }
+.explainer-hole { transition: x .45s cubic-bezier(.34,1.3,.64,1), y .45s cubic-bezier(.34,1.3,.64,1), width .45s, height .45s; }
+.explainer-ring { box-shadow: 0 0 0 3px hsl(var(--brand-gold)), 0 0 24px 6px hsl(var(--brand-gold) / .55); animation: explainer-pulse 1.6s ease-in-out infinite; transition: left .45s cubic-bezier(.34,1.3,.64,1), top .45s cubic-bezier(.34,1.3,.64,1), width .45s, height .45s; }
+.explainer-card { animation: explainer-pop .5s cubic-bezier(.34,1.56,.64,1) both; }
+.explainer-step { animation: explainer-slide .38s cubic-bezier(.22,1,.36,1) both; }
+.explainer-rita-enter { animation: explainer-rita-in .6s cubic-bezier(.34,1.56,.64,1) both; }
+.explainer-rita-float { animation: explainer-float 3s ease-in-out infinite; }
+.explainer-rita-cheer .explainer-rita-float { animation: explainer-jump .4s ease-out 2, explainer-float 3s ease-in-out .8s infinite; }
+.explainer-shine { background-size: 200% 100%; animation: explainer-shine 2.8s linear infinite; }
+@keyframes explainer-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes explainer-pop { 0% { opacity: 0; transform: translateY(40px) scale(.6) } 60% { opacity: 1; transform: translateY(-4px) scale(1.03) } 100% { transform: none } }
+@keyframes explainer-slide { from { opacity: 0; transform: translateX(-24px) } to { opacity: 1; transform: none } }
+@keyframes explainer-pulse { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.06) } }
+@keyframes explainer-rita-in { from { opacity: 0; transform: translateY(120%) rotate(-12deg) } to { opacity: 1; transform: none } }
+@keyframes explainer-float { 0%, 100% { transform: translateY(0) rotate(-2deg) } 50% { transform: translateY(-4px) rotate(2deg) } }
+@keyframes explainer-jump { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-14px) scale(1.06) } }
+@keyframes explainer-shine { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .explainer-card, .explainer-step, .explainer-rita-enter, .explainer-rita-float, .explainer-ring, .explainer-shine { animation: explainer-fade .12s ease-out both !important; }
+  .explainer-hole, .explainer-ring { transition: none !important; }
+}

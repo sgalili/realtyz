@@ -25,7 +25,7 @@ export default function CreditsSection() {
           מגעי קרדיט ותעריפי הפצה
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-lg text-muted-foreground">
-          {FREE_TC_PER_CONTACT} מגעי AI חינם לכל ליד בחודש — כלולים בכל חבילה. מעבר לזה, התעריפים
+          {FREE_TC_PER_CONTACT} מגעי AI חינם לכל ליד בחודש, כלולים בכל חבילה. מעבר לזה, התעריפים
           הזולים בישראל.
         </p>
 
