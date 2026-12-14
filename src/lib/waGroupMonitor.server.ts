@@ -42,15 +42,14 @@ async function recentGroupMessages(connection: PersonalGreenConnection, days: nu
 }
 
 export async function runWaRules(admin: Client, userId: string, workspace: string, ruleIds: string[], accountId?: string, days = 1) {
+  // A scan only reads incoming messages, so a send pause does not block it; replies still check the pause.
   const connection = await loadPersonalConnection(admin, workspace, accountId);
-  await requireWaActivityRunning(admin, workspace, connection.instance);
-  const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).in('id', ruleIds).eq('enabled', true);
+  const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).in('id', ruleIds);
   if (rules.error) throw new Error('טעינת החיפושים נכשלה');
   if (!rules.data.length) throw new Error('אין חיפושים פעילים להרצה');
   const groups = await personalGreenGroups(connection).catch(() => []);
   const wanted = rules.data.some(rule => !rule.group_ids.length) ? groups.map(g => g.id) : [...new Set(rules.data.flatMap(rule => rule.group_ids))];
   const messages = await recentGroupMessages(connection, days, wanted);
-  await requireWaActivityRunning(admin, workspace, connection.instance);
   const groupName = new Map(groups.map(g => [g.id, g.name]));
   const { matchMonitorRules } = await import('./monitorAiSearch.server');
   const matches = await matchMonitorRules(rules.data, messages);

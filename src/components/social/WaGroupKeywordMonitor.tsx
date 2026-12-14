@@ -7,28 +7,26 @@ import { getPersonalWaGroups } from '@/lib/personalWhatsAppCampaign.functions';
 import { readWaGroupMonitor, saveWaGroupRule, changeWaGroupRule, runWaGroupRules, actOnWaGroupFinding } from '@/lib/waGroupMonitor.functions';
 import { WA_MONITOR_MODES, type WaMonitorMode } from '@/lib/waGroupMonitorPolicy';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Pencil, Play, Trash2, UserRound, MessageCircle } from 'lucide-react';
+import { UserRound, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { WaMonitorConversations } from './WaMonitorConversations';
 import { MonitoringRuleForm, type MonitoringFormValue } from './MonitoringRuleForm';
+import { MonitorList, type ScanDays } from './MonitorList';
 import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 import { useAuth } from '@/hooks/useAuth';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
 import { MONITORING_TREATMENTS, readMonitoringTreatment, saveMonitoringTreatment } from '@/lib/monitoringPresentation';
 import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
-import { PersonalWaAccountSelector } from '@/components/campaigns/PersonalWaAccountSelector';
 import { isPersonalWaAccountUsable } from '@/lib/personalWhatsAppAccounts';
 
 function aiTermsText(value: unknown): string {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
   return [...new Set(Object.values(value as Record<string, unknown>).flatMap(terms => Array.isArray(terms) ? terms.filter((t): t is string => typeof t === 'string') : []))].slice(0, 12).join(', ');
 }
-const SCAN_DAYS = { 1: 'יום אחרון', 3: '3 ימים', 7: 'שבוע' } as const;
 type Data = Awaited<ReturnType<typeof readWaGroupMonitor>>;
 type Rule = Data['rules'][number];
 type Finding = Data['findings'][number];
@@ -50,15 +48,14 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
   const accounts = accountsQuery.data ?? [];
   const primary = accounts.find(account => !account.secondary);
   const resolvedAccountId = accountId ?? primary?.id ?? null;
-  const switchable = accounts.filter(account => !!account.phone && isPersonalWaAccountUsable(account)).length > 1;
   const selectedAccount = accounts.find(account => account.id === resolvedAccountId);
   const setup = usePersonalWhatsAppSetup(selectedAccount?.secondary ? selectedAccount.id : undefined);
   const instance = setup.data?.instanceId;
   const [editor, setEditor] = useState<Rule | null>(null);
   const [formVersion, setFormVersion] = useState(0);
   const [remove, setRemove] = useState<Rule | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [days, setDays] = useState<1 | 3 | 7>(1);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [days, setDays] = useState<ScanDays>(1);
   const q = useQuery({ queryKey: ['wa-group-monitor', workspace, resolvedAccountId], enabled: !!workspace && !!resolvedAccountId, refetchInterval: 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return read({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
   const groups = usePersonalWaGroups({ workspace: workspace ?? '', user: user?.id, instance, enabled: !!workspace && setup.data?.stage === 'connected', backgroundSync: true, read: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
   const seen = useRef<Set<string> | null>(null);
@@ -73,15 +70,14 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
     saveMonitoringTreatment(treatmentKey(result.id), value.treatment);
     toast.success('הניטור נשמר והופעל'); reset(); refresh();
   }
-  const launch = async (id: string) => { if (paused || q.data?.paused) return; setBusy(true); try { const result = await run({ data: { workspace, ids: [id], days, accountId: resolvedAccountId ?? undefined } }); refresh(); toast.success(result.created ? `הסריקה הושלמה. נמצאו ${result.created} הודעות חדשות` : `הסריקה הושלמה. נבדקו ${result.scanned} הודעות ולא נמצאה התאמה חדשה`); } catch (e) { toast.error(e instanceof Error ? e.message : 'הסריקה נכשלה'); } finally { setBusy(false); } };
-  const blocked = paused ? 'הניטור מושהה כרגע.' : q.data?.paused ? 'הוואטסאפ האישי מושהה אחרי שליחה שלא אומתה, ולכן גם הסריקה עצורה. חדשו את הפעילות בעמוד הקמפיינים, בגלגל ההגדרות.' : q.data && q.data.connection.status !== 'connected' ? 'הוואטסאפ האישי לא מחובר כרגע. חברו אותו כדי לסרוק.' : null;
+  const launch = async (id: string) => { setBusy(id); try { const result = await run({ data: { workspace, ids: [id], days, accountId: resolvedAccountId ?? undefined } }); refresh(); toast.success(result.created ? `הסריקה הושלמה. נמצאו ${result.created} הודעות חדשות` : `הסריקה הושלמה. נבדקו ${result.scanned} הודעות ולא נמצאה התאמה חדשה`); } catch (e) { toast.error(e instanceof Error ? e.message : 'הסריקה נכשלה'); } finally { setBusy(null); } };
+  const blocked = q.data && q.data.connection.status !== 'connected' ? 'הוואטסאפ האישי לא מחובר כרגע. חברו אותו כדי לסרוק.' : q.data?.paused ? 'השליחה מושהית אחרי שליחה שלא אומתה. הסריקה עובדת, ומענה יישלח אחרי חידוש בעמוד הקמפיינים.' : null;
   const rules = (q.data?.rules ?? []).filter(rule => !!rule.event_activation_at || rule.enabled === false);
   const findings = q.data?.findings ?? [];
+  const monitorList = <MonitorList rows={rules.map(rule => ({ id: rule.id, title: rule.keywords.join(' · '), enabled: rule.enabled && !!rule.event_activation_at, detail: MONITORING_TREATMENTS[readMonitoringTreatment(treatmentKey(rule.id))], terms: aiTermsText((rule as { ai_terms?: unknown }).ai_terms), scanning: busy === rule.id }))} days={days} onDays={setDays} note={blocked} onToggle={(id, enabled) => void change({ data: { workspace, id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} onScan={id => void launch(id)} onEdit={id => setEditor(rules.find(rule => rule.id === id) ?? null)} onRemove={id => setRemove(rules.find(rule => rule.id === id) ?? null)} />;
   return <section dir="rtl" className="space-y-10">
-    {switchable && <PersonalWaAccountSelector accounts={accounts} selectedIds={resolvedAccountId ? [resolvedAccountId] : []} activeId={resolvedAccountId} onActive={setAccountId} onChange={ids => { if (ids[0]) setAccountId(ids[0]); }} adding={false} />}
-    <MonitoringRuleForm key={`${editor?.id ?? 'new'}:${formVersion}`} {...(editor ? { initial: { keywords: editor.keywords, groupIds: editor.group_ids, treatment: readMonitoringTreatment(treatmentKey(editor.id)) } } : {})} groups={groups.data ?? []} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
+    <MonitoringRuleForm key={`${editor?.id ?? 'new'}:${formVersion}`} {...(editor ? { initial: { keywords: editor.keywords, groupIds: editor.group_ids, treatment: readMonitoringTreatment(treatmentKey(editor.id)) } } : {})} monitors={monitorList} groups={groups.data ?? []} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
     {q.isError && <p role="alert" className="text-base text-destructive">טעינת הניטורים נכשלה. <Button variant="link" onClick={refresh}>נסו שוב</Button></p>}
-    {rules.length > 0 && <section className="space-y-4"><h2 className="text-xl font-semibold">הניטורים שלי</h2><div className="grid gap-4 sm:grid-cols-2">{rules.map(rule => <article key={rule.id} className="space-y-4 rounded-lg border border-border bg-card p-5"><div className="flex items-start justify-between gap-3"><h3 className="min-w-0 break-words text-lg font-semibold">{rule.keywords.join(' · ')}</h3><Switch checked={rule.enabled && !!rule.event_activation_at} aria-label={`הפעלת ${rule.name}`} onCheckedChange={enabled => void change({ data: { workspace, id: rule.id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} /></div><p className="text-base text-muted-foreground">{MONITORING_TREATMENTS[readMonitoringTreatment(treatmentKey(rule.id))]}</p>{aiTermsText(rule.ai_terms) && <p className="text-sm text-muted-foreground">ריטה מחפשת: {aiTermsText(rule.ai_terms)}</p>}{blocked && <p role="status" className="text-base text-muted-foreground">{blocked}</p>}<div className="flex gap-1" role="radiogroup" aria-label="טווח הסריקה">{([1, 3, 7] as const).map(value => <Button key={value} type="button" role="radio" aria-checked={days === value} size="sm" variant={days === value ? 'secondary' : 'ghost'} onClick={() => setDays(value)}>{SCAN_DAYS[value]}</Button>)}</div><div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={busy || !q.data || !!blocked || !rule.enabled} onClick={() => void launch(rule.id)}><Play />{busy ? 'סורקים…' : 'סריקה עכשיו'}</Button><div className="flex gap-1"><Button variant="ghost" size="icon" aria-label={`עריכת ${rule.name}`} onClick={() => setEditor(rule)}><Pencil /></Button><Button variant="ghost" size="icon" aria-label={`מחיקת ${rule.name}`} onClick={() => setRemove(rule)}><Trash2 /></Button></div></div></article>)}</div></section>}
     {findings.length > 0 && <section className="space-y-4"><h2 className="text-xl font-semibold">הודעות שנמצאו</h2><div className="grid items-start gap-4 lg:grid-cols-2">{findings.map(f => <FindingCard key={`${f.id}:${f.draft_version}:${f.status}`} finding={f} rules={q.data?.rules ?? []} workspace={workspace} paused={paused || !!q.data?.paused} onDone={refresh} />)}</div></section>}
     <WaMonitorConversations paused={paused || !!q.data?.paused} />
     <Dialog open={!!remove} onOpenChange={open => { if (!open) setRemove(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>מחיקת ניטור</DialogTitle></DialogHeader><p className="text-base">למחוק את הניטור? הממצאים יישמרו.</p><div className="flex justify-between"><Button variant="destructive" onClick={() => { if (!remove) return; void change({ data: { workspace, id: remove.id, remove: true } }).then(() => { setRemove(null); refresh(); }).catch((e: Error) => toast.error(e.message)); }}>מחיקה</Button><Button variant="secondary" onClick={() => setRemove(null)}>ביטול</Button></div></DialogContent></Dialog>

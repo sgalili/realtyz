@@ -435,9 +435,12 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const openConfirmation = (action: 'resume') => { setAcknowledged(true); setConfirm(action); };
   async function setControl(action: 'pause' | 'resume' | 'cancel') {
     setBusy(true);
-    try { await control({ data: { workspace, action, acknowledged, accountId: resolvedAccountId ?? undefined } }); await Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ['wa-group-monitor', workspace] })]); setConfirm(null); }
+    let retry = false;
+    try { await control({ data: { workspace, action, acknowledged, accountId: resolvedAccountId ?? undefined } }); await Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ['wa-group-monitor', workspace] })]); setConfirm(null); if (action === 'resume') { toast.success('השליחה חודשה'); retry = showResult && !!resultError; } }
     catch (error) { toast.error(error instanceof Error ? error.message : 'הפעולה נכשלה'); }
     finally { setBusy(false); }
+    // After a resume from the send summary, the same campaign is sent again (same batch, so nothing is sent twice).
+    if (retry) void submit(true);
   }
   async function submit(ack = acknowledged) {
     if (!requiredReady || !ack || busy || (kind !== 'group' && kind !== 'status' && kind !== 'contact')) return;
@@ -609,7 +612,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <PersonalWhatsAppSubscriptionCard directToConnected key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
 <div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] -mt-[15px] bg-background px-[15px] pb-2 pt-[5px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper onPrev={prevStep} onNext={nextStep} steps={stepLabels} current={step} done={stepDone} hints={stepHints} errors={stepErrors} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
       <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => { const next = Math.min(reachedStep, waCampaignStep(current, direction)); return waCampaignCanOpenStep(current, next, stepDone) ? next : current; }); } } }}>
-      {showResult && paused && <Button variant="destructive" className="h-10 w-full text-sm font-medium" onClick={() => openConfirmation('resume')}>בדיקת החיבור וחידוש השליחה</Button>}
+      {showResult && paused && <Button variant="destructive" data-primary-action="false" className="h-11 w-full !bg-destructive text-base font-medium !text-destructive-foreground" disabled={busy} onClick={() => openConfirmation('resume')}>{busy ? 'בודקים את החיבור…' : 'בדיקת החיבור, חידוש ושליחה מחדש'}</Button>}
       {showResult && <PersonalWaSendResult jobs={resultJobs.map(job => ({ ...job, photo: resultPhotos.data?.get(`${job.instanceId}:${job.targetRef}`) ?? null }))} busy={busy} error={resultError} fallbackBody={message} />}
       <div className={showResult ? 'hidden' : 'contents'}>
       {step === 1 && !source && audienceUi}
@@ -665,7 +668,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       </DialogContent>
     </Dialog>
     <Dialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}>
-      <DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>בדיקת החיבור וחידוש התור</DialogTitle><DialogDescription>ההודעות שממתינות בתור יישלחו לאחר בדיקת החיבור.</DialogDescription></DialogHeader>
+      <DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>בדיקת החיבור וחידוש התור</DialogTitle><DialogDescription>{showResult && resultError ? 'אחרי בדיקת החיבור הקמפיין יישלח שוב. שליחה שלא אומתה לא תישלח פעמיים.' : 'ההודעות שממתינות בתור יישלחו לאחר בדיקת החיבור.'}</DialogDescription></DialogHeader>
         <DialogFooter className="flex-row justify-start gap-3"><Button variant="success" className="min-w-28 gap-2" disabled={busy} onClick={() => { setConfirm(null); void setControl('resume'); }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}חידוש התור</Button></DialogFooter>
       </DialogContent>
     </Dialog>

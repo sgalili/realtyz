@@ -11,7 +11,7 @@ export const readMonitorStack=createServerFn({method:'POST'}).middleware([requir
     context.supabase.from('fb_monitor_matches').select('*').eq('workspace_owner_id',data.workspace).order('updated_at',{ascending:false}).limit(data.limit),
     context.supabase.from('fb_monitor_runs').select('id,rule_id,status,error,found_count,created_at,completed_at').eq('workspace_owner_id',data.workspace).order('created_at',{ascending:false}).limit(200),
     context.supabase.from('fb_user_groups').select('group_id,group_name,is_selected').eq('workspace_owner_id',data.workspace).eq('is_blocked',false).limit(1000),
-    context.supabase.from('messenger_page_bindings').select('page_id,page_name').eq('owner_id',data.workspace),
+    context.supabase.from('messenger_page_bindings').select('page_id,page_name,page_avatar_url').eq('owner_id',data.workspace),
     context.supabase.from('fb_monitor_attributions').select('match_id,rule_id,matched_keywords').eq('workspace_owner_id',data.workspace).limit(5000),
   ]);
   if ([rules,matches,runs,groups,pages,attributions].some(r=>r.error)) throw new Error('טעינת מחסנית החיפושים נכשלה');

@@ -1,5 +1,6 @@
 import { Bell, Bot, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IdentityAvatar } from "./IdentityAvatar";
 import {
   ACTIVITY_IDENTITY_LABELS,
   ACTIVITY_MODE_HINTS,
@@ -124,7 +125,7 @@ export function ActivityModeCubes({
               disabled={disabled}
               data-identity={who}
               className={cn(
-                "h-9 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+                "flex h-11 items-center justify-center gap-2 rounded-lg text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
                 chosen ? "shadow-sm" : "hover:opacity-90",
               )}
               style={{
@@ -134,6 +135,7 @@ export function ActivityModeCubes({
               }}
               onClick={() => onChange({ mode: value.mode, identity: who })}
             >
+              <IdentityAvatar who={who} />
               {ACTIVITY_IDENTITY_LABELS[who]}
             </button>
           );
