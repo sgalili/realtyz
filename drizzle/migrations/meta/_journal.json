@@ -3312,6 +3312,20 @@
       "when": 1797255736481,
       "tag": "0472_apply_personal_wa_contact_jobs_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 473,
+      "version": "7",
+      "when": 1797255736482,
+      "tag": "0473_campaign_reply_followups",
+      "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1797255736483,
+      "tag": "0474_campaign_reply_followups_access",
+      "breakpoints": true
     }
   ]
 }
