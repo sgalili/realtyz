@@ -7,8 +7,10 @@ import { getPersonalWaProfile } from '@/lib/personalWhatsAppSetup.functions';
 import { formatPhoneDisplay, normalizePhoneForStorage } from '@/lib/formatPhone';
 import { cn } from '@/lib/utils';
 
-export function PersonalWhatsAppIdentityCard({ phone, onOpen, className }: {
+export function PersonalWhatsAppIdentityCard({ phone, onOpen, className, action }: {
   phone?: string | null;
+  /** Shown at the end of the name line, e.g. the disconnect button. */
+  action?: React.ReactNode;
   onOpen?: () => void;
   className?: string;
 }) {
@@ -32,7 +34,7 @@ export function PersonalWhatsAppIdentityCard({ phone, onOpen, className }: {
   const content = <>
     {identity.data?.avatarUrl ? <img src={identity.data.avatarUrl} alt={`תמונת הפרופיל בוואטסאפ של ${fullName}`} className="h-14 w-14 shrink-0 rounded-full border border-border object-cover" /> : null}
     <span className="min-w-0 flex-1 text-right">
-      <span className="block truncate text-lg font-bold text-foreground">{fullName}</span>
+      <span className="flex items-center justify-between gap-2"><span className="min-w-0 truncate text-lg font-bold text-foreground">{fullName}</span>{action}</span>
       {shownPhone ? <span dir="ltr" className="mt-0.5 block text-base text-muted-foreground">{shownPhone}</span> : <span className="mt-0.5 block text-sm text-muted-foreground">מספר הוואטסאפ טרם הוזן</span>}
       {inputPhone && identity.isPending ? <span role="status" className="mt-1 block text-xs text-muted-foreground">טוען את תמונת WhatsApp…</span> : null}
       {inputPhone && (identity.isError || identity.data?.photoStatus === 'unavailable') ? <span role="status" className="mt-1 block text-xs text-muted-foreground">תמונת WhatsApp אינה זמינה</span> : null}

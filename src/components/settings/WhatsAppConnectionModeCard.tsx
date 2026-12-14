@@ -6,6 +6,7 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Check } from 'lucide-react';
+import { BrandLogo } from '@/components/social/BrandLogo';
 import { OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import {
@@ -125,9 +126,12 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
                     active ? 'border-primary bg-primary/5' : 'hover:bg-muted/40',
                   )}
                 >
-                  <span className="min-w-0">
-                    <span className={cn('block text-sm', active ? 'font-bold' : 'font-medium')}>{opt.title}</span>
-                    <span className="block text-xs text-muted-foreground">{opt.hint}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <BrandLogo platform={opt.value === 'official_meta' ? 'meta' : 'whatsapp'} size={20} className="shrink-0" />
+                    <span className="min-w-0">
+                      <span className={cn('block text-sm', active ? 'font-bold' : 'font-medium')}>{opt.title}</span>
+                      {opt.hint && <span dir="ltr" className="block text-right text-xs text-muted-foreground">{opt.hint}</span>}
+                    </span>
                   </span>
                   {active && <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
                 </button>
