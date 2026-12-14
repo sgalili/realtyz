@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { MediaMessage } from './MediaMessage';
+import { PersonalWaChatBubbles } from './PersonalWaChatBubbles';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
-import { useSearchParams } from '@/lib/router-compat';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { getPersonalWaChats } from '@/lib/personalWaChats.functions';
 import { mergePersonalWaChatMessages, personalWaChatKey } from '@/lib/personalWaChats';
 import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
-import { launchPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
+import { getPersonalWaContactDetails, getPersonalWaGroupDetails, launchPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
+import { getPersonalWaProfile } from '@/lib/personalWhatsAppSetup.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -39,10 +40,21 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
   const account=accounts.data?.find(row=>row.instanceId===instance);
   const selected=savedThreads.find(row=>row.key===personalWaChatKey(instance??'',chat??'')) ?? list.data?.threads.find(row=>row.key===personalWaChatKey(instance??'',chat??''));
   const stored=useQuery({queryKey:['personal-wa-chat',user?.id,instance,chat,messagePage],queryFn:()=>read({data:{instance:instance??'',chat:chat??'',page:messagePage}}),enabled:active&&!!user&&!!instance&&!!chat,refetchInterval:active?5000:false});
-  const history=useQuery({queryKey:['personal-wa-history',user?.id,instance,chat,account?.id,count],queryFn:()=>read({data:{instance:instance??'',chat:chat??'',accountId:account?.id,count}}),enabled:active&&!!user&&!!instance&&!!chat&&!!account,staleTime:30000,retry:false});
+  const history=useQuery({queryKey:['personal-wa-history',user?.id,instance,chat,account?.id,count],queryFn:()=>read({data:{instance:instance??'',chat:chat??'',accountId:account?.id,count}}),enabled:active&&!!user&&!!instance&&!!chat&&!!account,staleTime:10000,refetchInterval:active?15000:false,retry:false});
   const [olderMessages,setOlderMessages]=useState<NonNullable<typeof stored.data>['messages']>([]);
   useEffect(()=>{if(stored.data)setOlderMessages(previous=>mergePersonalWaChatMessages([...previous,...stored.data.messages]));},[stored.data]);
   const messages=mergePersonalWaChatMessages([...(history.data?.messages??[]),...olderMessages,...(stored.data?.messages??[])]).filter(row=>row.instance===instance&&row.chat===chat);
+  // Photos beside the bubbles: mine from the connected account, theirs from WhatsApp.
+  const readProfile=useServerFn(getPersonalWaProfile);const readContact=useServerFn(getPersonalWaContactDetails);const readGroup=useServerFn(getPersonalWaGroupDetails);const navigate=useNavigate();
+  const ownPhoto=useQuery({queryKey:['personal-wa-own-photo',user?.id,account?.id],enabled:active&&!!user&&!!account,staleTime:3600000,retry:false,queryFn:async()=>(await readProfile({data:{workspace:user!.id,accountId:account!.id}})).avatarUrl??null});
+  const contactPhoto=useQuery({queryKey:['personal-wa-chat-photo',user?.id,account?.id,chat],enabled:active&&!!user&&!!account&&!!chat,staleTime:3600000,retry:false,queryFn:async()=>{const ids=[chat!];const rows=/@g\.us$/.test(chat!)?await readGroup({data:{workspace:user!.id,ids,accountId:account!.id}}):/@c\.us$/.test(chat!)?await readContact({data:{workspace:user!.id,ids,accountId:account!.id}}):[];return rows[0]?.photo??null;}});
+  /** The contact's photo opens their CRM card. */
+  async function openLeadCard(){
+    if(!user||!chat||!/@c\.us$/.test(chat)){toast.info('לקבוצה אין כרטיס לקוח');return;}
+    const intl=chat.split('@')[0]!;const local=`0${intl.slice(3)}`;
+    const {data}=await supabase.from('leads').select('id').eq('workspace_owner_id',user.id).in('phone_number',[intl,local,`+${intl}`]).limit(1).maybeSingle();
+    if(data?.id)navigate(`/lead-crm/${data.id}`);else toast.info('למספר הזה עדיין אין כרטיס לקוח');
+  }
   const scroll=useRef<HTMLDivElement>(null);const nearBottom=useRef(true);
   const target=params.get('message');const reachedTarget=useRef<string|null>(null);
   useEffect(()=>{if(target&&reachedTarget.current!==target)return;if(nearBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[messages.length,messages.at(-1)?.id,target]);
@@ -85,9 +97,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
         <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
           {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>הודעות קודמות</Button>}
-          {messages.map(message=><div key={message.id} data-message-id={message.id} className={`flex ${message.outgoing?'justify-end':'justify-start'}`}><article className={`max-w-[88%] rounded-md p-3 ${message.outgoing?'bg-whatsapp-bubble-out':'bg-whatsapp-bubble-in'}`}>
-            {message.media&&<MediaMessage media={message.media}/>}<p className="whitespace-pre-wrap break-words">{message.body||(!message.media?'הודעת מדיה':'')}</p><div className="mt-1 flex items-center justify-end gap-2 text-xs text-muted-foreground"><span>{new Date(message.time).toLocaleString('he-IL')}</span>{message.initiated&&<Button variant="ghost" size="icon" className="h-6 w-6 text-social-whatsapp" aria-label="מקור הודעה אישית יזומה" onClick={()=>setOrigin(true)}><Send className="h-3 w-3"/></Button>}</div>
-          </article></div>)}
+          <PersonalWaChatBubbles messages={messages} me={{name:'אני',photo:ownPhoto.data??null}} contact={{name:selected?.name??chat,photo:contactPhoto.data??null}} onContact={()=>void openLeadCard()} onOrigin={()=>setOrigin(true)}/>
           {sendError&&<p role="alert" className="text-sm text-destructive">{sendError}</p>}
         </div>
         {file && <div className="flex items-center justify-between gap-2 px-3 text-sm"><span className="truncate">{file.name}</span><Button variant="ghost" size="sm" disabled={busy} onClick={() => setFile(null)}>הסר קובץ</Button></div>}
