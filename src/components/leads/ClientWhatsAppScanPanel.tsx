@@ -31,7 +31,7 @@ export type ClientWhatsAppScan = {
   created_at: string;
 };
 
-function parseScan(row: Record<string, unknown>): ClientWhatsAppScan {
+export function parseScan(row: Record<string, unknown>): ClientWhatsAppScan {
   const tasks = storedWhatsappTasksSchema.safeParse(row['tasks']);
   return {
     id: String(row['id']),

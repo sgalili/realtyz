@@ -89,6 +89,9 @@ const PROPERTY_FIELDS = {
 /** OpenAI-compatible tool list sent to the Lovable AI Gateway. */
 export const CRM_TOOL_DEFS: ToolDef[] = [
   fn("get_crm_counts", "שליפת ספירות CRM חיות ומדויקות עבור סביבת העבודה הפעילה. יש להשתמש בכלי בכל שאלה על כמה אנשי קשר או נכסים קיימים כרגע.", {}),
+  fn("scan_leads_whatsapp", "סריקת שיחות הוואטסאפ של הלידים האחרונים, כמו כפתור סריקת הוואטסאפ בכרטיס הלקוח, לכמה לידים יחד: ייבוא השיחה, תקציר והצעות לפעולה (משימות, פגישות, חיפוש נכסים, חתימות) לאישור. בלי שליחת הודעות.", {
+    since_days: num("כמה ימים אחורה: 1, 2, 3, 4 או 7"),
+  }),
   fn("prepare_followup_drafts", "מעבר על שיחות הוואטסאפ האישי מהימים האחרונים והכנת טיוטות מעקב לאישור המשתמש: לאנשי קשר שלא ענו להודעה שלנו, ולפניות שלא נענו. שום הודעה לא נשלחת בלי אישור.", {
     since_days: num("כמה ימים אחורה לבדוק, 1 עבור מאתמול"),
     kind: str("no_reply: אנשי קשר שלא ענו לנו; unanswered: פניות שלא ענינו להן; both: שניהם"),
@@ -204,7 +207,7 @@ export const PUBLIC_PROPERTY_TOOL_DEFS = CRM_TOOL_DEFS.filter(
   (tool) => tool.function.name === "search_properties" || tool.function.name === "market_research" || tool.function.name === "web_lookup",
 );
 
-const READ_TOOL_NAMES = new Set(["prepare_followup_drafts", "get_crm_counts", "search_contacts", "search_properties", "market_research", "web_lookup", "search_schedule"]);
+const READ_TOOL_NAMES = new Set(["scan_leads_whatsapp", "prepare_followup_drafts", "get_crm_counts", "search_contacts", "search_properties", "market_research", "web_lookup", "search_schedule"]);
 const WRITE_TOOL_NAMES = new Set(CRM_TOOL_DEFS.map((t) => t.function.name).filter((name) => !READ_TOOL_NAMES.has(name)));
 
 type RawToolCall = {
@@ -269,7 +272,7 @@ export const NATIVE_TOOLS_CONTRACT = `
 שאלה כללית או בזמן אמת שאינה על נתוני TORAFF (שעה, מזג אוויר, חדשות, ריבית, ידע כללי) מחייבת web_lookup. נתוני המשתמש נשארים בכלים הפנימיים בלבד.
 כל בקשת ספירה עדכנית, כולל "כמה אנשי קשר יש", מחייבת קריאה ל-get_crm_counts. אין לנחש מספרים מהיסטוריית השיחה.
 כל בקשה לרשימת אנשי קשר או נכסים מחייבת search_contacts או search_properties. אין ליצור SQL לקריאות אלה.
-בקשה לעבור על לידים או שיחות שלא ענו או שלא נענו ולהכין טיוטות מעקב או תזכורות בוואטסאפ מחייבת prepare_followup_drafts, ולא search_contacts. כל טיוטה ממתינה לאישור המשתמש בצ'אט.
+בקשה לעבור על הלידים או על שיחות הוואטסאפ מהימים האחרונים, לסרוק, לסכם או להציע פעולות מחייבת scan_leads_whatsapp. בקשה מפורשת להכין טיוטות הודעה למי שלא ענה מחייבת prepare_followup_drafts. אף אחת מהן אינה search_contacts.
 אין לך כלי שכותב טיוטות להודעות בתוך קבוצות וואטסאפ. אם התבקשת לעבור על קבוצות, אמרי זאת במפורש והפני למסך "ניטור והתערבות בקבוצות". לעולם אל תבטיחי יכולת שאין לך כלי עבורה.
 כל שאלה על משימות, תזכורות או סיורים מחייבת search_schedule. שינוי מועד או ביטול מתבצעים בכלים update_task או update_tour עם המזהה שהתקבל, ללא שאלה חוזרת כשהפרטים ידועים.
 כל שאלה על שווי נכס, מחיר מומלץ, טווח מחירים, הערכת שווי, השוואת נכסים (CMA) או מצב השוק ברחוב מחייבת קריאה ל-market_research באותו תור. לכלי הזה יש גישה מלאה לעסקאות היסטוריות, למודעות עבר ולמודעות שהוסרו מהמקור (עסקאות שנסגרו בסבירות גבוהה), ולא רק לנכסים פעילים. אסור לומר שאין גישה לעסקאות שהושלמו או שהמידע מוגבל למלאי פעיל.

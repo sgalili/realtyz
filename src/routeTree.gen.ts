@@ -83,6 +83,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WhatIsToraffRouteImport } from './routes/what-is-toraff'
+import { Route as WhatsappScanRouteImport } from './routes/whatsapp-scan'
 import { Route as AgencyUserIdRouteImport } from './routes/agency/$userId'
 import { Route as BrokerUserIdRouteImport } from './routes/broker/$userId'
 import { Route as ClientsAllRouteImport } from './routes/clients/all'
@@ -521,6 +522,11 @@ const WhatIsToraffRoute = WhatIsToraffRouteImport.update({
   path: '/what-is-toraff',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WhatsappScanRoute = WhatsappScanRouteImport.update({
+  id: '/whatsapp-scan',
+  path: '/whatsapp-scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AgencyUserIdRoute = AgencyUserIdRouteImport.update({
   id: '/agency/$userId',
   path: '/agency/$userId',
@@ -949,6 +955,7 @@ export interface FileRoutesByFullPath {
   '/unsubscribe': typeof UnsubscribeRoute
   '/wallet': typeof WalletRoute
   '/what-is-toraff': typeof WhatIsToraffRoute
+  '/whatsapp-scan': typeof WhatsappScanRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
   '/clients/all': typeof ClientsAllRoute
@@ -1092,6 +1099,7 @@ export interface FileRoutesByTo {
   '/unsubscribe': typeof UnsubscribeRoute
   '/wallet': typeof WalletRoute
   '/what-is-toraff': typeof WhatIsToraffRoute
+  '/whatsapp-scan': typeof WhatsappScanRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
   '/clients/all': typeof ClientsAllRoute
@@ -1236,6 +1244,7 @@ export interface FileRoutesById {
   '/unsubscribe': typeof UnsubscribeRoute
   '/wallet': typeof WalletRoute
   '/what-is-toraff': typeof WhatIsToraffRoute
+  '/whatsapp-scan': typeof WhatsappScanRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
   '/clients/all': typeof ClientsAllRoute
@@ -1381,6 +1390,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/wallet'
     | '/what-is-toraff'
+    | '/whatsapp-scan'
     | '/agency/$userId'
     | '/broker/$userId'
     | '/clients/all'
@@ -1524,6 +1534,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/wallet'
     | '/what-is-toraff'
+    | '/whatsapp-scan'
     | '/agency/$userId'
     | '/broker/$userId'
     | '/clients/all'
@@ -1667,6 +1678,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/wallet'
     | '/what-is-toraff'
+    | '/whatsapp-scan'
     | '/agency/$userId'
     | '/broker/$userId'
     | '/clients/all'
@@ -1811,6 +1823,7 @@ export interface RootRouteChildren {
   UnsubscribeRoute: typeof UnsubscribeRoute
   WalletRoute: typeof WalletRoute
   WhatIsToraffRoute: typeof WhatIsToraffRoute
+  WhatsappScanRoute: typeof WhatsappScanRoute
   AgencyUserIdRoute: typeof AgencyUserIdRoute
   BrokerUserIdRoute: typeof BrokerUserIdRoute
   ClientsAllRoute: typeof ClientsAllRoute
@@ -2400,6 +2413,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WhatIsToraffRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/whatsapp-scan': {
+      id: '/whatsapp-scan'
+      path: '/whatsapp-scan'
+      fullPath: '/whatsapp-scan'
+      preLoaderRoute: typeof WhatsappScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/agency/$userId': {
       id: '/agency/$userId'
       path: '/agency/$userId'
@@ -2947,6 +2967,7 @@ const rootRouteChildren: RootRouteChildren = {
   UnsubscribeRoute: UnsubscribeRoute,
   WalletRoute: WalletRoute,
   WhatIsToraffRoute: WhatIsToraffRoute,
+  WhatsappScanRoute: WhatsappScanRoute,
   AgencyUserIdRoute: AgencyUserIdRoute,
   BrokerUserIdRoute: BrokerUserIdRoute,
   ClientsAllRoute: ClientsAllRoute,
