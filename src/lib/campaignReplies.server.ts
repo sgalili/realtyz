@@ -94,7 +94,13 @@ async function processCampaignReply(admin: Client, input: IncomingReply): Promis
   if (followup.error) { console.error('[campaign-replies] followup_read_failed', followup.error.message); return { ok: false, error: 'followup_read_failed' }; }
   if (!followup.data || followup.data.mode === 'off') return { ok: true, managed: false };
   const workspace = job.data.workspace_owner_id;
-  const inserted = await admin.from('personal_wa_campaign_replies').insert({ workspace_owner_id: workspace, instance_id: input.instance, chat_id: input.sender, batch, incoming_external_id: input.externalId, incoming_text: input.group ? `(בקבוצה) ${input.text}` : input.text, mode: followup.data.mode, identity: followup.data.identity }).select('*').single();
+  // Once the user writes in this chat himself, Rita stops answering on her own: answers wait for approval.
+  let mode = followup.data.mode;
+  if (mode === 'autopilot' && !input.group && job.data.completed_at) {
+    const typed = await admin.from('personal_whatsapp_message_log').select('id').eq('instance_id', input.instance).eq('chat_id', input.sender).eq('event_type', 'outgoingMessageReceived').gt('created_at', job.data.completed_at).limit(1);
+    if (typed.error || typed.data?.length) mode = 'semi';
+  }
+  const inserted = await admin.from('personal_wa_campaign_replies').insert({ workspace_owner_id: workspace, instance_id: input.instance, chat_id: input.sender, batch, incoming_external_id: input.externalId, incoming_text: input.group ? `(בקבוצה) ${input.text}` : input.text, mode, identity: followup.data.identity }).select('*').single();
   if (inserted.error?.code === '23505') return { ok: true, duplicate: true };
   if (inserted.error) { console.error('[campaign-replies] insert_failed', inserted.error.message); return { ok: false, error: 'insert_failed' }; }
   return answerReply(admin, inserted.data, input.text);
@@ -104,6 +110,9 @@ async function processCampaignReply(admin: Client, input: IncomingReply): Promis
 async function answerReply(admin: Client, reply: Reply, incoming: string): Promise<Record<string, unknown> & { ok: boolean }> {
   const close = () => admin.from('personal_wa_campaign_replies').update({ status: 'closed', updated_at: new Date().toISOString() }).eq('id', reply.id);
   if (waMonitorConversationEnded(incoming)) { await close(); return { ok: true, closed: true }; }
+  // One answer per turn: a newer message replaces older drafts, and a message already answered is not answered again.
+  await admin.from('personal_wa_campaign_replies').update({ status: 'dismissed', last_error: 'הוחלפה בהודעה חדשה יותר', updated_at: new Date().toISOString() }).eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).in('status', ['received', 'draft']).lt('created_at', reply.created_at);
+  if (await answeredOrReplaced(admin, reply)) { await dismiss(admin, reply.id); return { ok: true, answered: true }; }
   let drafted: { reply: string; closed: boolean };
   try { drafted = await writeReply(admin, reply, incoming); }
   catch (error) {
@@ -113,7 +122,9 @@ async function answerReply(admin: Client, reply: Reply, incoming: string): Promi
     return { ok: true, retry: true };
   }
   if (drafted.closed || !drafted.reply) { await close(); return { ok: true, closed: true }; }
-  await admin.from('personal_wa_campaign_replies').update({ status: 'draft', reply: drafted.reply, last_error: null, updated_at: new Date().toISOString() }).eq('id', reply.id);
+  // The chat may have moved on while the answer was being written.
+  if (await answeredOrReplaced(admin, reply)) { await dismiss(admin, reply.id); return { ok: true, answered: true }; }
+  await admin.from('personal_wa_campaign_replies').update({ status: 'draft', reply: drafted.reply, last_error: null, updated_at: new Date().toISOString() }).eq('id', reply.id).in('status', ['received']);
   if (reply.mode !== 'autopilot') return { ok: true, draft: true };
   // Auto mode stops for review if a send is unverified or the daily cap for this chat is reached.
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
@@ -124,6 +135,21 @@ async function answerReply(admin: Client, reply: Reply, incoming: string): Promi
   if (open.error || open.data?.length || (sentToday.count ?? 0) >= CAMPAIGN_REPLY_DAILY_LIMIT) return { ok: true, review: true };
   try { await sendCampaignReply(admin, { ...reply, status: 'draft' }, drafted.reply); return { ok: true, sent: true }; }
   catch (error) { console.error('[campaign-replies] auto_send_failed', error instanceof Error ? error.message : String(error)); return { ok: true, review: true }; }
+}
+
+function dismiss(admin: Client, id: string) {
+  return admin.from('personal_wa_campaign_replies').update({ status: 'dismissed', updated_at: new Date().toISOString() }).eq('id', id).in('status', ['received', 'draft']);
+}
+
+/** True when the contact wrote again, or a message went out to the chat, after this reply came in. */
+async function answeredOrReplaced(admin: Client, reply: Reply) {
+  const incoming = await admin.from('personal_whatsapp_message_log').select('created_at').eq('instance_id', reply.instance_id).eq('direction', 'in').eq('external_id', reply.incoming_external_id).limit(1).maybeSingle();
+  const at = incoming.data?.created_at ?? reply.created_at;
+  const [later, newer] = await Promise.all([
+    admin.from('personal_whatsapp_message_log').select('id').eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).in('direction', ['in', 'out']).neq('external_id', reply.incoming_external_id).gt('created_at', at).limit(1),
+    admin.from('personal_wa_campaign_replies').select('id').eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).neq('id', reply.id).gt('created_at', reply.created_at).limit(1),
+  ]);
+  return !!later.data?.length || !!newer.data?.length;
 }
 
 /**
@@ -166,6 +192,10 @@ export async function syncCampaignReplies(admin: Client, workspace?: string, bud
     const part = list.slice(index, index + 100);
     const incoming = await admin.from('personal_whatsapp_message_log').select('instance_id,chat_id,external_id,body,provider_timestamp,created_at').eq('direction', 'in').in('chat_id', [...new Set(part.map(item => item.chat))]).in('instance_id', [...new Set(part.map(item => item.instance))]).gte('created_at', recent).order('created_at').limit(500);
     const rows = (incoming.data ?? []).filter(row => row.chat_id && row.body?.trim() && row.external_id && (() => { const chat = chats.get(`${row.instance_id}:${row.chat_id}`); return !!chat && (row.provider_timestamp ?? row.created_at) >= chat.after; })());
+    // Only the newest message of each chat needs an answer; older ones were answered or are covered by it.
+    const latest = new Map<string, (typeof rows)[number]>();
+    for (const row of rows) latest.set(`${row.instance_id}:${row.chat_id}`, row);
+    rows.splice(0, rows.length, ...latest.values());
     if (!rows.length) continue;
     const done = await admin.from('personal_wa_campaign_replies').select('instance_id,incoming_external_id').in('incoming_external_id', rows.map(row => row.external_id));
     const seen = new Set((done.data ?? []).map(row => `${row.instance_id}:${row.incoming_external_id}`));

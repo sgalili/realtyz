@@ -8,8 +8,8 @@ import { activityChoiceToTreatment, treatmentToActivityChoice } from '@/lib/acti
 import { MONITORING_TREATMENTS, type MonitoringTreatment } from '@/lib/monitoringPresentation';
 
 export type MonitorGroup = { id: string; name: string; photo?: string | null; archived?: boolean };
-export type ScanDays = 1 | 3 | 7;
-export const SCAN_DAYS: Record<ScanDays, string> = { 1: 'יום אחרון', 3: '3 ימים', 7: 'שבוע' };
+export type ScanDays = 0 | 1 | 3 | 7;
+export const SCAN_DAYS: Record<ScanDays, string> = { 1: 'יום אחרון', 3: '3 ימים', 7: 'שבוע', 0: 'כל ההיסטוריה' };
 export type MonitorSettingsValue = { groupIds: string[]; days: ScanDays; treatment: MonitoringTreatment };
 type Where = 'all' | 'manual' | 'archived';
 
@@ -55,7 +55,7 @@ export function GroupPicker({ groups, value, onChange, loading = false, error = 
 }
 
 export function DaysChips({ value, onChange }: { value: ScanDays; onChange: (days: ScanDays) => void }) {
-  return <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground">טווח סריקה</span><div className="flex gap-1" role="radiogroup" aria-label="טווח הסריקה">{([1, 3, 7] as const).map(days => <Button key={days} type="button" role="radio" aria-checked={value === days} size="sm" variant={value === days ? 'secondary' : 'ghost'} className="h-8 px-2 text-sm" onClick={() => onChange(days)}>{SCAN_DAYS[days]}</Button>)}</div></div>;
+  return <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground">טווח סריקה</span><div className="flex gap-1" role="radiogroup" aria-label="טווח הסריקה">{([1, 3, 7, 0] as const).map(days => <Button key={days} type="button" role="radio" aria-checked={value === days} size="sm" variant={value === days ? 'secondary' : 'ghost'} className="h-8 px-2 text-sm" onClick={() => onChange(days)}>{SCAN_DAYS[days]}</Button>)}</div></div>;
 }
 
 /** "אופן פעילות ההמשך": folded to one line; a tap shows the cubes. */

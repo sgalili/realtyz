@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Settings each monitor keeps for itself and can change while it runs. */
-export const scanDaysInput = z.union([z.literal(1), z.literal(3), z.literal(7)]);
+export const scanDaysInput = z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]);
 export const treatmentInput = z.enum(['alert', 'self', 'copilot', 'copilot_rita', 'autopilot']);
 export const ruleSettingsPatch = z.object({ group_ids: z.array(z.string().max(200)).max(200).optional(), scan_days: scanDaysInput.optional(), treatment: treatmentInput.optional() });
 export type RuleSettingsPatch = z.infer<typeof ruleSettingsPatch>;

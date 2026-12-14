@@ -6,7 +6,7 @@ export const waRuleInput = z.object({
   keywords: z.array(z.string().trim().min(1).max(300)).min(1).max(20),
   enabled: z.boolean().default(true),
   group_ids: z.array(z.string().regex(/^[\d-]+@g\.us$/)).max(200).default([]),
-  scan_days: z.union([z.literal(1), z.literal(3), z.literal(7)]).default(1),
+  scan_days: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]).default(1),
   treatment: z.enum(['alert', 'self', 'copilot', 'copilot_rita', 'autopilot']).default('alert'),
 });
 export function normalizeHebrew(value: string): string {
@@ -46,6 +46,8 @@ export function dedupeMessages(messages: WaIncoming[]): WaIncoming[] {
   const seen = new Set<string>();
   return messages.filter(m => !seen.has(m.messageId) && !!seen.add(m.messageId));
 }
+/** 0 means all of the history the line keeps; scans read it as about ten years. */
+export function scanWindowDays(days: number): number { return days === 0 ? 3650 : days; }
 /** Keeps messages from the last N days; a message without a time is kept. */
 export function withinDays(messages: WaIncoming[], days: number, now = Date.now()): WaIncoming[] {
   const since = now - days * 86400000;
