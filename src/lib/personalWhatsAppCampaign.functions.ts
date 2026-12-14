@@ -65,7 +65,7 @@ export const controlPersonalWaCampaign = createServerFn({ method: 'POST' }).midd
     await checkPersonalGreen(await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId));
     // Unknown sends stay failed and are never retried automatically.
     const instance = (await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId)).instance;
-    const { error } = await supabaseAdmin.from('campaign_activity_queue').update({ status: 'failed', last_error: 'uncertain_delivery_review' }).eq('workspace_owner_id', data.workspace).eq('wa_instance_id', instance).eq('status', 'processing').lt('claim_expires_at', new Date().toISOString());
+    const { error } = await supabaseAdmin.from('campaign_activity_queue').update({ status: 'failed', last_error: 'uncertain_delivery_review' }).eq('workspace_owner_id', data.workspace).eq('wa_instance_id', instance).eq('status', 'processing').or(`claim_expires_at.lt.${new Date().toISOString()},updated_at.lt.${new Date(Date.now() - 10 * 60_000).toISOString()}`);
     if (error) throw new Error('לא ניתן לבדוק את השליחות הקודמות');
     const { count, error: processingError } = await supabaseAdmin.from('campaign_activity_queue').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', data.workspace).eq('wa_instance_id', instance).eq('status', 'processing');
     if (processingError) throw new Error('לא ניתן לבדוק את השליחות הקודמות');
