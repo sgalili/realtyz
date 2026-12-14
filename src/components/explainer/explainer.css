@@ -1,22 +1,88 @@
-/* Game style explainers: spring card, pulsing gold ring, floating Rita. Reduced motion keeps only fades. */
+/* Luxury game style explainers: glowing red, green, orange and purple, sparkles, a springy card.
+   Colors: logo red (--brand-red), button green (--success), orange (--recorded), purple (--tasks-purple).
+   Reduced motion keeps only short fades. */
+.explainer-root {
+  --ex-red: hsl(var(--brand-red));
+  --ex-green: hsl(var(--success));
+  --ex-orange: hsl(var(--recorded));
+  --ex-purple: hsl(var(--tasks-purple));
+}
+.font-game { font-family: var(--font-game); }
+
+/* Dim layer and spotlight ring */
 .explainer-overlay { animation: explainer-fade .25s ease-out both; }
 .explainer-hole { transition: x .45s cubic-bezier(.34,1.3,.64,1), y .45s cubic-bezier(.34,1.3,.64,1), width .45s, height .45s; }
-.explainer-ring { box-shadow: 0 0 0 3px hsl(var(--brand-gold)), 0 0 24px 6px hsl(var(--brand-gold) / .55); animation: explainer-pulse 1.6s ease-in-out infinite; transition: left .45s cubic-bezier(.34,1.3,.64,1), top .45s cubic-bezier(.34,1.3,.64,1), width .45s, height .45s; }
-.explainer-card { animation: explainer-pop .5s cubic-bezier(.34,1.56,.64,1) both; }
+.explainer-ring { border-radius: 16px; padding: 3px; animation: explainer-pulse 1.6s ease-in-out infinite; transition: left .45s cubic-bezier(.34,1.3,.64,1), top .45s cubic-bezier(.34,1.3,.64,1), width .45s, height .45s;
+  background: conic-gradient(from var(--ex-angle, 0deg), hsl(var(--brand-red)), hsl(var(--recorded)), hsl(var(--success)), hsl(var(--tasks-purple)), hsl(var(--brand-red)));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  filter: drop-shadow(0 0 10px hsl(var(--tasks-purple) / .9)) drop-shadow(0 0 22px hsl(var(--recorded) / .6)); }
+.explainer-ring { animation: explainer-pulse 1.6s ease-in-out infinite, explainer-spin 3s linear infinite; }
+
+/* The card */
+.explainer-card { position: relative; isolation: isolate; color: #fff; border-radius: 28px; padding: 3px;
+  background: conic-gradient(from var(--ex-angle, 0deg), hsl(var(--brand-red)), hsl(var(--recorded)), hsl(var(--success)), hsl(var(--tasks-purple)), hsl(var(--brand-red)));
+  box-shadow: 0 0 40px hsl(var(--tasks-purple) / .55), 0 0 90px hsl(var(--brand-red) / .3), 0 30px 60px rgba(0,0,0,.55);
+  animation: explainer-pop .55s cubic-bezier(.34,1.56,.64,1) both, explainer-spin 6s linear infinite; }
+.explainer-card-inner { position: relative; overflow: hidden; border-radius: 25px; padding: 3rem 1.25rem 1.1rem;
+  background: radial-gradient(120% 80% at 100% 0%, hsl(var(--tasks-purple) / .55), transparent 60%),
+              radial-gradient(90% 70% at 0% 100%, hsl(var(--brand-red) / .45), transparent 60%),
+              radial-gradient(70% 50% at 0% 0%, hsl(var(--recorded) / .35), transparent 60%),
+              linear-gradient(160deg, #1a0830, #0d0518 70%); }
+.explainer-aurora { position: absolute; inset: -40%; z-index: -1; opacity: .55; filter: blur(40px);
+  background: conic-gradient(from 0deg, hsl(var(--tasks-purple) / .7), hsl(var(--brand-red) / .6), hsl(var(--recorded) / .6), hsl(var(--success) / .55), hsl(var(--tasks-purple) / .7));
+  animation: explainer-rotate 14s linear infinite; }
 .explainer-step { animation: explainer-slide .38s cubic-bezier(.22,1,.36,1) both; }
-.explainer-rita-enter { animation: explainer-rita-in .6s cubic-bezier(.34,1.56,.64,1) both; }
+
+.explainer-title { font-family: var(--font-game); font-weight: 900; font-size: 1.6rem; line-height: 1.15; letter-spacing: -.01em;
+  background: linear-gradient(90deg, #fff, hsl(var(--recorded)) 35%, #ffd2e0 60%, hsl(var(--tasks-purple) / 1) 100%); background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: explainer-shimmer 5s ease-in-out infinite;
+  filter: drop-shadow(0 2px 12px hsl(var(--tasks-purple) / .6)); }
+.explainer-keyword { color: hsl(var(--recorded)); font-weight: 800; text-shadow: 0 0 12px hsl(var(--recorded) / .6); }
+.explainer-badge { font-family: var(--font-game); background: linear-gradient(90deg, hsl(var(--tasks-purple)), hsl(var(--brand-red))); box-shadow: 0 0 16px hsl(var(--tasks-purple) / .7); }
+
+/* Game buttons */
+.explainer-cta { font-family: var(--font-game); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25);
+  background: linear-gradient(180deg, hsl(134 70% 55%), hsl(var(--success)) 55%, hsl(134 65% 33%));
+  box-shadow: 0 5px 0 hsl(134 65% 24%), 0 0 22px hsl(var(--success) / .7), inset 0 2px 0 rgba(255,255,255,.35);
+  position: relative; overflow: hidden; transition: transform .12s, box-shadow .12s; }
+.explainer-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); background-size: 250% 100%; animation: explainer-sweep 2.6s ease-in-out infinite; }
+.explainer-cta:active { transform: translateY(4px); box-shadow: 0 1px 0 hsl(134 65% 24%), 0 0 16px hsl(var(--success) / .6); }
+.explainer-play { background: linear-gradient(135deg, hsl(var(--brand-red)), hsl(var(--recorded))); color: #fff; box-shadow: 0 0 14px hsl(var(--brand-red) / .8); }
+.explainer-video-tile { background: linear-gradient(90deg, hsl(var(--tasks-purple) / .35), hsl(var(--brand-red) / .25)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); transition: transform .15s; }
+.explainer-video-tile:hover { transform: scale(1.02); }
+.explainer-clip-frame { box-shadow: 0 0 0 3px hsl(var(--tasks-purple)), 0 0 40px hsl(var(--tasks-purple) / .7); }
+.explainer-clip-progress { background: linear-gradient(90deg, hsl(var(--success)), hsl(var(--recorded)), hsl(var(--brand-red))); }
+
+/* XP style progress */
+.explainer-xp { height: 8px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+.explainer-xp > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, hsl(var(--success)), hsl(var(--recorded)), hsl(var(--brand-red)), hsl(var(--tasks-purple))); box-shadow: 0 0 12px hsl(var(--recorded) / .8); transition: width .5s cubic-bezier(.34,1.3,.64,1); }
+
+/* Sparkles */
+.explainer-sparkle { position: absolute; width: 14px; height: 14px; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, #fff 0 18%, transparent 20%), conic-gradient(from 45deg, transparent 0 20%, #fff 22% 28%, transparent 30% 45%, #fff 47% 53%, transparent 55% 70%, #fff 72% 78%, transparent 80%);
+  -webkit-mask: radial-gradient(circle, #000 55%, transparent 70%); mask: radial-gradient(circle, #000 55%, transparent 70%);
+  animation: explainer-twinkle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 6px #fff); }
+
+/* Rita */
+.explainer-rita-ring { padding: 3px; border-radius: 9999px; background: conic-gradient(from var(--ex-angle, 0deg), hsl(var(--brand-red)), hsl(var(--recorded)), hsl(var(--success)), hsl(var(--tasks-purple)), hsl(var(--brand-red))); animation: explainer-spin 3s linear infinite; box-shadow: 0 0 24px hsl(var(--tasks-purple) / .8); }
+.explainer-rita-enter { animation: explainer-rita-in .7s cubic-bezier(.34,1.56,.64,1) both; }
 .explainer-rita-float { animation: explainer-float 3s ease-in-out infinite; }
-.explainer-rita-cheer .explainer-rita-float { animation: explainer-jump .4s ease-out 2, explainer-float 3s ease-in-out .8s infinite; }
-.explainer-shine { background-size: 200% 100%; animation: explainer-shine 2.8s linear infinite; }
+.explainer-rita-cheer .explainer-rita-float { animation: explainer-jump .42s ease-out 3, explainer-float 3s ease-in-out 1.3s infinite; }
+
+@property --ex-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes explainer-spin { to { --ex-angle: 360deg; } }
+@keyframes explainer-rotate { to { transform: rotate(360deg); } }
 @keyframes explainer-fade { from { opacity: 0 } to { opacity: 1 } }
-@keyframes explainer-pop { 0% { opacity: 0; transform: translateY(40px) scale(.6) } 60% { opacity: 1; transform: translateY(-4px) scale(1.03) } 100% { transform: none } }
-@keyframes explainer-slide { from { opacity: 0; transform: translateX(-24px) } to { opacity: 1; transform: none } }
+@keyframes explainer-pop { 0% { opacity: 0; transform: translateY(50px) scale(.55) rotate(-3deg) } 55% { opacity: 1; transform: translateY(-6px) scale(1.04) rotate(.6deg) } 80% { transform: scale(.99) } 100% { transform: none } }
+@keyframes explainer-slide { from { opacity: 0; transform: translateX(-28px) } to { opacity: 1; transform: none } }
 @keyframes explainer-pulse { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.06) } }
-@keyframes explainer-rita-in { from { opacity: 0; transform: translateY(120%) rotate(-12deg) } to { opacity: 1; transform: none } }
-@keyframes explainer-float { 0%, 100% { transform: translateY(0) rotate(-2deg) } 50% { transform: translateY(-4px) rotate(2deg) } }
-@keyframes explainer-jump { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-14px) scale(1.06) } }
-@keyframes explainer-shine { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+@keyframes explainer-shimmer { 0%, 100% { background-position: 0% 0 } 50% { background-position: 100% 0 } }
+@keyframes explainer-sweep { 0% { background-position: 180% 0 } 60%, 100% { background-position: -80% 0 } }
+@keyframes explainer-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0deg) } 50% { opacity: 1; transform: scale(1) rotate(90deg) } }
+@keyframes explainer-rita-in { from { opacity: 0; transform: translateY(120%) rotate(-14deg) scale(.6) } to { opacity: 1; transform: none } }
+@keyframes explainer-float { 0%, 100% { transform: translateY(0) rotate(-3deg) } 50% { transform: translateY(-5px) rotate(3deg) } }
+@keyframes explainer-jump { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-16px) scale(1.08) } }
 @media (prefers-reduced-motion: reduce) {
-  .explainer-card, .explainer-step, .explainer-rita-enter, .explainer-rita-float, .explainer-ring, .explainer-shine { animation: explainer-fade .12s ease-out both !important; }
+  .explainer-card, .explainer-step, .explainer-rita-enter, .explainer-rita-float, .explainer-ring, .explainer-rita-ring, .explainer-aurora, .explainer-title, .explainer-sparkle, .explainer-cta::after { animation: explainer-fade .12s ease-out both !important; }
   .explainer-hole, .explainer-ring { transition: none !important; }
 }

@@ -45,11 +45,11 @@ export function SpotlightOverlay({ rect, padding = 8, radius = 14 }: { rect: Rec
             {hole && <rect className="explainer-hole" x={hole.x} y={hole.y} width={hole.w} height={hole.h} rx={radius} fill="black" />}
           </mask>
         </defs>
-        <rect width="100%" height="100%" style={{ fill: "hsl(var(--brand-deep) / 0.74)" }} mask="url(#explainer-hole)" />
+        <rect width="100%" height="100%" style={{ fill: "rgba(13, 5, 24, 0.8)" }} mask="url(#explainer-hole)" />
       </svg>
       {hole && (
         <span
-          className="explainer-ring absolute rounded-[14px]"
+          className="explainer-ring absolute"
           style={{ left: hole.x, top: hole.y, width: hole.w, height: hole.h }}
         />
       )}
