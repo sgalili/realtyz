@@ -18,8 +18,11 @@ export async function callGrowMake(environment: string, payload: unknown, timeou
   if (!url) throw new Error('make_not_configured');
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (key) headers['x-make-apikey'] = key;
+  // Each payment link tells Grow to report back to this same Make scenario, so
+  // notifications work in sandbox too, without a webhook in Grow's dashboard.
+  const body = payload && typeof payload === 'object' && (payload as { action?: string }).action === 'create' ? { ...(payload as object), grow_notify_url: url } : payload;
   let response: Response;
-  try { response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload), signal: AbortSignal.timeout(timeoutMs), redirect: 'error' }); }
+  try { response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs), redirect: 'error' }); }
   catch (e) { throw new Error(e instanceof Error && e.name === 'TimeoutError' ? 'make_timeout' : 'make_network'); }
   if (!response.ok) { console.error('[grow-make] response status', response.status); throw new Error(`make_http_${response.status}`); }
   const text = await response.text();
