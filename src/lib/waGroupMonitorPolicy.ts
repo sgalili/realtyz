@@ -38,6 +38,17 @@ export function parseGroupMessages(raw: unknown): WaIncoming[] {
   }
   return out;
 }
+/** Longer scans read at most this many groups' history, to keep a scan quick. */
+export const WA_HISTORY_GROUP_LIMIT = 40;
+export function dedupeMessages(messages: WaIncoming[]): WaIncoming[] {
+  const seen = new Set<string>();
+  return messages.filter(m => !seen.has(m.messageId) && !!seen.add(m.messageId));
+}
+/** Keeps messages from the last N days; a message without a time is kept. */
+export function withinDays(messages: WaIncoming[], days: number, now = Date.now()): WaIncoming[] {
+  const since = now - days * 86400000;
+  return messages.filter(m => !m.messageAt || Date.parse(m.messageAt) >= since);
+}
 /** Nothing is sent without an explicit approval click, or a separately recorded autopilot consent. */
 export function maySendFinding(mode: WaMonitorMode, explicitApproval: boolean, autopilotConsent: boolean): boolean {
   if (explicitApproval) return true;

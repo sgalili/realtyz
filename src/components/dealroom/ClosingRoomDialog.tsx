@@ -217,7 +217,7 @@ export function ClosingRoomDialog({
           lead_id: lead.id,
           template_key: template,
           listing_id: listingId || undefined,
-          tour_id: template === 'tour_agreement' ? defaultTourId : undefined,
+          tour_id: template === 'tour_agreement' ? defaultTourId || undefined : undefined,
           terms: terms.trim() || undefined,
           price_override: price ? Number(price) : undefined,
           tour_date: template === 'tour_agreement' && tourDate ? tourDate : undefined,

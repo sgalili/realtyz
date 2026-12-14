@@ -31,8 +31,8 @@ const BodySchema = z.object({
   lead_id: z.string().uuid(),
   // tour_agreement = pre-tour broker representation form signed before showings.
   template_key: z.enum(["offer_letter", "lease_agreement", "tour_agreement", "commission_sharing"]),
-  listing_id: z.string().uuid().optional(),
-  tour_id: z.string().uuid().optional(),
+  listing_id: z.string().uuid().nullish(),
+  tour_id: z.string().uuid().nullish(),
   terms: z.string().max(4000).optional(),
   price_override: z.number().positive().optional(),
   tour_date: z.string().max(40).optional(),

@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { z } from 'zod';
-import { assertWaActivityRunning, matchKeywords, parseGroupMessages } from './waGroupMonitorPolicy';
+import { assertWaActivityRunning, dedupeMessages, matchKeywords, parseGroupMessages, WA_HISTORY_GROUP_LIMIT, withinDays } from './waGroupMonitorPolicy';
 import { loadPersonalConnection, loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
-import { personalGreenGroups, PersonalGreenError, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
+import { personalGreenChatHistory, personalGreenGroups, PersonalGreenError, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
 type Client = SupabaseClient<Database>;
 type Finding = Database['public']['Tables']['wa_group_monitor_findings']['Row'];
 
@@ -25,20 +25,31 @@ export async function readWaConnectionStatus(admin: Client, userId: string, work
   return { status, stage: setup.stage, phone: setup.phone, instanceId: setup.instanceId };
 }
 
-/** Pulls recent incoming messages (last 24h) from the user's own personal line; read-only. */
-async function recentGroupMessages(connection: PersonalGreenConnection) {
-  const response = await fetch(`https://api.green-api.com/waInstance${connection.instance}/lastIncomingMessages/${encodeURIComponent(connection.token)}?minutes=1440`, { signal: AbortSignal.timeout(20000) });
+/** Pulls incoming group messages from the user's own personal line; read-only. One day uses the incoming journal, longer windows also read each group's history. */
+async function recentGroupMessages(connection: PersonalGreenConnection, days: number, groupIds: string[]) {
+  const response = await fetch(`https://api.green-api.com/waInstance${connection.instance}/lastIncomingMessages/${encodeURIComponent(connection.token)}?minutes=${days * 1440}`, { signal: AbortSignal.timeout(20000) });
   if (!response.ok) { console.error('[wa-group-monitor] lastIncomingMessages failed', response.status); throw new Error(`קריאת ההודעות מהוואטסאפ האישי נכשלה (HTTP ${response.status})`); }
-  return parseGroupMessages(await response.json());
+  const out = parseGroupMessages(await response.json());
+  if (days > 1 && groupIds.length) {
+    const queue = groupIds.slice(0, WA_HISTORY_GROUP_LIMIT);
+    const worker = async () => { for (let id = queue.shift(); id; id = queue.shift()) {
+      const history = await personalGreenChatHistory(connection, id, 300).catch(() => []);
+      out.push(...parseGroupMessages((Array.isArray(history) ? history : []).filter(item => item && typeof item === 'object' && (item as Record<string, unknown>)['type'] !== 'outgoing').map(item => ({ chatId: id, ...(item as Record<string, unknown>) }))));
+    } };
+    await Promise.all([worker(), worker(), worker()]);
+  }
+  return withinDays(dedupeMessages(out), days);
 }
 
-export async function runWaRules(admin: Client, userId: string, workspace: string, ruleIds: string[], accountId?: string) {
+export async function runWaRules(admin: Client, userId: string, workspace: string, ruleIds: string[], accountId?: string, days = 1) {
   const connection = await loadPersonalConnection(admin, workspace, accountId);
   await requireWaActivityRunning(admin, workspace, connection.instance);
   const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).in('id', ruleIds).eq('enabled', true);
   if (rules.error) throw new Error('טעינת החיפושים נכשלה');
   if (!rules.data.length) throw new Error('אין חיפושים פעילים להרצה');
-  const [messages, groups] = await Promise.all([recentGroupMessages(connection), personalGreenGroups(connection).catch(() => [])]);
+  const groups = await personalGreenGroups(connection).catch(() => []);
+  const wanted = rules.data.some(rule => !rule.group_ids.length) ? groups.map(g => g.id) : [...new Set(rules.data.flatMap(rule => rule.group_ids))];
+  const messages = await recentGroupMessages(connection, days, wanted);
   await requireWaActivityRunning(admin, workspace, connection.instance);
   const groupName = new Map(groups.map(g => [g.id, g.name]));
   const hits = new Map<string, { message: (typeof messages)[number]; rules: Set<string>; keywords: Set<string> }>();
