@@ -30,6 +30,8 @@ describe('Grow payment safeguards', () => {
   });
   it('rejects unrelated checkout links', () => {
     expect(validGrowPaymentUrl('https://pay.grow.business/payment')).toBe(true);
+    expect(validGrowPaymentUrl('https://pay.grow.link/MTA4~abc')).toBe(true);
+    expect(validGrowPaymentUrl('https://grow.link.attacker.test/x')).toBe(false);
     expect(validGrowPaymentUrl('https://grow.business.attacker.test/payment')).toBe(false);
   });
   it('returns an additional WhatsApp checkout to its exact campaign account and settings continuation', () => {

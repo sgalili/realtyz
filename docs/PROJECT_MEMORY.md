@@ -251,3 +251,8 @@
 ## 41. סריקת וואטסאפ נכשלה ב-Illegal invocation (14.12.2026)
 - withTaskIds קיבלה כברירת מחדל `crypto.randomUUID` בלי קריאה דרך crypto. ב-Cloudflare Workers זה זורק "Illegal invocation" ברגע שיש לפחות משימה אחת, ולכן סריקה עם משימות נכשלה ולא נוצרה טיוטה. תוקן ל-`() => crypto.randomUUID()`.
 - כלל: לעולם לא להעביר פונקציות מובנות (crypto.randomUUID וכו') כהפניה מנותקת בקוד שרת.
+
+## 42. Grow בסביבה חיה בתרחיש אחד (14.12.2026)
+- התרחיש "Toraff Payments (מתוקן)" עובר לסביבה החיה: חיבור "Toraff Grow connection" (Production), תזמון Immediately, וב-Capabilities השדה environment מוגדר "live" קבוע.
+- Grow החי דוחה אימייל ריק (427 pageFieldSettings[email][value]), לכן השדה Email ברכיב Create Payment Link הושאר ריק.
+- קישורי תשלום חיים מגיעים מ-pay.grow.link; הדומיין נוסף ל-validGrowPaymentUrl (נדרש deploy של grow-payments).

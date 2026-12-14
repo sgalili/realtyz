@@ -22,7 +22,7 @@ export function isMakeWebhookUrl(value: string) {
   try { const u = new URL(value); return u.protocol === 'https:' && /^hook\.(?:[a-z0-9-]+\.)?(?:make\.com|integromat\.com)$/.test(u.hostname) && !u.username && !u.password; } catch { return false; }
 }
 export function validGrowPaymentUrl(value: string) {
-  try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password && /(^|\.)(grow\.business|meshulam\.co\.il)$/.test(u.hostname); } catch { return false; }
+  try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password && /(^|\.)(grow\.business|grow\.link|meshulam\.co\.il)$/.test(u.hostname); } catch { return false; }
 }
 const PAYMENT_URL_KEYS = ['payment_url', 'paymentUrl', 'url', 'checkout_url', 'checkoutUrl', 'payment_link', 'paymentLink', 'link', 'redirect_url', 'redirectUrl'];
 const NESTED_KEYS = ['data', 'result', 'response', 'body', 'payment', 'process'];
