@@ -18,6 +18,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/lib/personalWhatsAppCampaign.functions", () => ({
   getPersonalWaCampaignCards: "read",
   cancelPersonalWaBatch: "cancel",
+  hidePersonalWaBatches: "hide",
   getPersonalWaContactDetails: undefined,
   getPersonalWaGroupDetails: undefined,
 }));
