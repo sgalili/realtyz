@@ -92,12 +92,27 @@ export async function handleMonitorCallback(request:Request) {
   const run=await client.from('fb_monitor_runs').select('*').eq('id',body.job_id).eq('workspace_owner_id',body.workspace_owner_id).eq('dispatch_token',body.dispatch_token).single();
   if (!run.data) return Response.json({error:'Unknown run'},{status:403});
   if (['completed','failed','partial'].includes(run.data.status)) return Response.json({ok:true});
-  const rule=run.data.rule_snapshot as unknown as Parameters<typeof evaluateMonitorRule>[0];
+  const snapshot=run.data.rule_snapshot as unknown as Parameters<typeof evaluateMonitorRule>[0];
+  // Free AI search: long queries become Rita's short terms, and term-only matches are checked by meaning.
+  const { splitQueries } = await import('./monitorAiSearch');
+  const { plain, free } = splitQueries(snapshot.keywords ?? []);
+  const aiTerms = free.length ? await (await import('./monitorAiSearch.server')).termsForRules([{ id: 'fb', keywords: free, group_ids: [] }]) : {};
+  const termOwner = new Map<string, string>(); for (const query of free) for (const term of aiTerms[query] ?? []) termOwner.set(term, query);
+  const rule = free.length ? { ...snapshot, keywords: [...plain, ...termOwner.keys()] } : snapshot;
+  const approved = new Set<string>();
+  if (free.length) {
+    const byQuery = new Map<string, Array<{ id: string; text: string; at: string | null }>>();
+    for (const item of body.items??[]) { const d=evaluateMonitorRule(rule,item.content); if (!d.matched || d.matchedKeywords.some(k=>plain.includes(k))) continue; for (const query of new Set(d.matchedKeywords.map(k=>termOwner.get(k)).filter((q): q is string => !!q))) byQuery.set(query, [...(byQuery.get(query) ?? []), { id: item.external_id, text: item.content, at: null }]); }
+    const { judgeFreeQuery } = await import('./monitorAiSearch.server');
+    for (const [query, list] of byQuery) (await judgeFreeQuery(query, list)).forEach(id => approved.add(id));
+  }
   for (const item of body.items??[]) {
     const link=facebookSourceUrl(item.permalink); const post=facebookSourceUrl(item.post_url); if (!link || !post) continue;
     const targets=run.data.targets as Json[]; const originIds=(Array.isArray(targets)?targets:[]).map(t=>typeof t==='object'&&t!==null&&!Array.isArray(t)?String(t['url']):'');
     if (!originIds.some(t=>post.startsWith(t.replace(/\/$/, '')+'/') || post===t || (new URL(t).pathname.startsWith('/groups/') && new URL(post).pathname.startsWith(new URL(t).pathname+'/')) || (new URL(t).pathname.replace(/\//g,'')===new URL(post).searchParams.get('id')))) continue;
-    const decision=evaluateMonitorRule(rule,item.content); if (!decision.matched) continue;
+    const raw=evaluateMonitorRule(rule,item.content); if (!raw.matched) continue;
+    const viaPlain=raw.matchedKeywords.some(k=>plain.includes(k)); if (!viaPlain && free.length && !approved.has(item.external_id)) continue;
+    const decision={ ...raw, matchedKeywords: [...new Set(raw.matchedKeywords.map(k=>termOwner.get(k) ?? k))] };
     const insert=await client.from('fb_monitor_matches').upsert({workspace_owner_id:body.workspace_owner_id,rule_id:run.data.rule_id,external_id:item.external_id,source_kind:item.source_kind,author_name:item.author_name,author_id:item.author_id,content:item.content,permalink:link,post_url:post,post_title:item.post_title,group_name:item.group_name,thread_id:hasVerifiedRecipient(item.author_id)?item.author_id:null,matched_keywords:decision.matchedKeywords,recommended_action:decision.action,reason:decision.reason},{onConflict:'workspace_owner_id,external_id',ignoreDuplicates:true});
     if (insert.error) return Response.json({error:'persist_failed'},{status:500});
     const m=await client.from('fb_monitor_matches').select('id').eq('workspace_owner_id',body.workspace_owner_id).eq('external_id',item.external_id).single();

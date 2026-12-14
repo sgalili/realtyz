@@ -3,7 +3,7 @@ export const WA_MONITOR_MODES = { manual: 'כבוי', autopilot: 'טייס או�
 export type WaMonitorMode = keyof typeof WA_MONITOR_MODES;
 export const waRuleInput = z.object({
   name: z.string().trim().min(1).max(120),
-  keywords: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
+  keywords: z.array(z.string().trim().min(1).max(300)).min(1).max(20),
   enabled: z.boolean().default(true),
   group_ids: z.array(z.string().regex(/^[\d-]+@g\.us$/)).max(200).default([]),
 });

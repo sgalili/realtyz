@@ -39,7 +39,12 @@ export const saveWaGroupRule = createServerFn({ method: 'POST' }).middleware([re
     ? await context.supabase.from('wa_group_monitor_rules').update(row).eq('id', data.id).eq('workspace_owner_id', data.workspace).eq('instance_id', connection.instance).select('id').single()
     : await context.supabase.from('wa_group_monitor_rules').insert({ ...row, workspace_owner_id: data.workspace, created_by: context.userId }).select('id').single();
   if (saved.error) throw new Error('שמירת החיפוש נכשלה');
-  return { id: saved.data.id };
+  // Free AI search: Rita derives the search terms once and keeps them on the rule.
+  const { splitQueries } = await import('./monitorAiSearch');
+  const free = splitQueries(row.keywords).free;
+  const terms = free.length ? await (await import('./monitorAiSearch.server')).deriveFreeQueryTerms(free) : {};
+  await context.supabase.from('wa_group_monitor_rules').update({ ai_terms: terms }).eq('id', saved.data.id).eq('workspace_owner_id', data.workspace);
+  return { id: saved.data.id, terms };
 });
 export const changeWaGroupRule = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => identity.extend({ enabled: z.boolean().optional(), remove: z.boolean().default(false) }).parse(input)).handler(async ({ data, context }) => {
   await guard(context.supabase, context.userId, data.workspace);

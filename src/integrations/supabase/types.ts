@@ -13538,6 +13538,7 @@ export type Database = {
       }
       wa_group_monitor_rules: {
         Row: {
+          ai_terms: Json
           created_at: string
           created_by: string | null
           enabled: boolean
@@ -13555,6 +13556,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_terms?: Json
           created_at?: string
           created_by?: string | null
           enabled?: boolean
@@ -13571,6 +13573,7 @@ export type Database = {
           workspace_owner_id: string
         }
         Update: {
+          ai_terms?: Json
           created_at?: string
           created_by?: string | null
           enabled?: boolean
