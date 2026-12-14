@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { monitoringKeywords, MONITORING_TREATMENTS, type MonitoringTreatment } from '@/lib/monitoringPresentation';
 import { toast } from 'sonner';
 import { ActivityModeCubes } from '@/components/campaigns/ActivityModeCubes';
+import { activityChoiceToTreatment, treatmentToActivityChoice } from '@/lib/activityMode';
 
 export type MonitoringFormValue = { keywords: string[]; groupIds: string[]; treatment: MonitoringTreatment };
 export function MonitoringRuleForm({ initial, groups, loading = false, error = false, onRefresh, onSave, onCancel }: {
@@ -31,7 +32,7 @@ export function MonitoringRuleForm({ initial, groups, loading = false, error = f
     finally { setBusy(false); }
   }
   const add = () => { setKeywords(words); setInput(''); };
-  return <form dir="rtl" className="space-y-9" aria-label="יצירת ניטור" onSubmit={e => { e.preventDefault(); if (valid) { if (treatment === 'autopilot' || treatment === 'copilot') setConfirm(true); else void save(); } }}>
+  return <form dir="rtl" className="space-y-9" aria-label="יצירת ניטור" onSubmit={e => { e.preventDefault(); if (valid) { if (treatment !== 'alert') setConfirm(true); else void save(); } }}>
     <section className="space-y-4" aria-labelledby="monitor-search-title">
       <h2 id="monitor-search-title" className="flex items-center gap-3 text-xl font-semibold"><span className="text-muted-foreground">1</span>מה לחפש?</h2>
       <div className="flex items-center gap-2"><Input aria-label="מילות מפתח לניטור" className="h-12 min-w-0 flex-1 text-lg" placeholder="מילת מפתח או ביטוי" maxLength={80} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /><Button type="button" variant="outline" size="icon" className="h-12 w-12 shrink-0" aria-label="הוספת ביטוי" disabled={!input.trim()} onClick={add}><Plus /></Button></div>
@@ -44,9 +45,9 @@ export function MonitoringRuleForm({ initial, groups, loading = false, error = f
     </section>
     <section className="space-y-4" aria-labelledby="monitor-mode-title">
       <h2 id="monitor-mode-title" className="flex items-center gap-3 text-xl font-semibold"><span className="text-muted-foreground">3</span>איך לפעול כשנמצאת התאמה?</h2>
-      <ActivityModeCubes label="אופן הטיפול בהתאמה" value={treatment} onChange={setTreatment} />
+      <ActivityModeCubes label="אופן הטיפול בהתאמה" value={treatmentToActivityChoice(treatment)} onChange={choice => setTreatment(activityChoiceToTreatment(choice))} />
     </section>
     <div className="flex items-center justify-between gap-3 border-t border-border pt-5"><Button type="submit" variant="success" className="h-12 px-6 text-lg" disabled={!valid || busy}>{busy ? 'שומרים…' : 'הפעל ניטור'}</Button><Button type="button" variant="secondary" className="h-12 px-5 text-base" disabled={busy} onClick={onCancel}>ביטול</Button></div>
-    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{MONITORING_TREATMENTS[treatment]}</DialogTitle><DialogDescription className="text-base leading-7">הניטור יופעל והעדפת הטיפול תישמר במכשיר הזה. הפעלת ריטה מתבצעת מתוך הממצא עצמו: חצי אוטומט מכין טיוטה לאישור, וטייס אוטומטי דורש אישור נפרד לכל שיחה עד לסיומה. לא נשלחת הודעה בעקבות שמירת הניטור.</DialogDescription></DialogHeader><DialogFooter className="flex-row justify-between"><Button type="button" variant="success" disabled={busy} onClick={() => void save()}>אישור והפעלת ניטור</Button><Button type="button" variant="secondary" onClick={() => setConfirm(false)}>ביטול</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{MONITORING_TREATMENTS[treatment]}</DialogTitle><DialogDescription className="text-base leading-7">הניטור יופעל והעדפת הטיפול תישמר במכשיר הזה. הפעלת ריטה מתבצעת מתוך הממצא עצמו: חצי אוטומט מכין טיוטה לאישור, ואוטומטי דורש אישור נפרד לכל שיחה עד לסיומה. לא נשלחת הודעה בעקבות שמירת הניטור.</DialogDescription></DialogHeader><DialogFooter className="flex-row justify-between"><Button type="button" variant="success" disabled={busy} onClick={() => void save()}>אישור והפעלת ניטור</Button><Button type="button" variant="secondary" onClick={() => setConfirm(false)}>ביטול</Button></DialogFooter></DialogContent></Dialog>
   </form>;
 }

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { ActivityModeCubes } from './ActivityModeCubes';
-import { activityModeToReplySettings, replySettingsToActivityMode } from '@/lib/activityMode';
+import { activityChoiceToReplySettings, replySettingsToActivityChoice } from '@/lib/activityMode';
 
 import { defaultPersonalWaReplySettings, personalWaReplySchema, personalWaReplySettingsChanged, type PersonalWaReplySettings } from '@/lib/personalWaReplyPolicy';
 import { readPersonalWaReplyPermissions, savePersonalWaReplyPermissions } from '@/lib/personalWaReplyPermissions.functions';
@@ -83,7 +83,7 @@ function PermissionsEditor({ workspace, instance, initial, onClose, deliverySett
     </fieldset>}
     </section>
     {deliverySettings}
-    <section className="space-y-3"><SettingsSectionToggle label="אופן הפעילות" expanded={modeExpanded} onToggle={() => setModeExpanded(value => !value)} />{modeExpanded && <ActivityModeCubes compact disabled={busy} value={replySettingsToActivityMode(settings)} onChange={mode => update(activityModeToReplySettings(mode, settings))} />}</section>
+    <section className="space-y-3"><SettingsSectionToggle label="אופן הפעילות" expanded={modeExpanded} onToggle={() => setModeExpanded(value => !value)} />{modeExpanded && <ActivityModeCubes compact disabled={busy} value={replySettingsToActivityChoice(settings)} onChange={choice => update(activityChoiceToReplySettings(choice))} />}</section>
     {settings.mode !== 'notify' && <label className="flex items-start gap-3"><Checkbox disabled={busy} checked={confirmed} onCheckedChange={value => setConfirmed(value === true)} /><span>אני מאשר את המענה במסגרת הימים, השעות וההסכמות שנקבעו לכל שיחה</span></label>}
     {!personalWaReplySchema.safeParse(settings).success && <p role="alert" className="text-destructive">יש לבחור יום פעילות ושעת סיום מאוחרת משעת ההתחלה</p>}
     {dirty && <div className="flex flex-row justify-end"><Button type="button" variant="success" className="gap-2" disabled={busy || !personalWaReplySchema.safeParse(settings).success || (settings.mode !== 'notify' && !confirmed)} onClick={() => void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button></div>}

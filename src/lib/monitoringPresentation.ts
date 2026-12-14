@@ -1,6 +1,6 @@
-export type MonitoringTreatment = 'alert' | 'self' | 'copilot' | 'autopilot';
+export type MonitoringTreatment = 'alert' | 'self' | 'copilot' | 'copilot_rita' | 'autopilot';
 export const MONITORING_TREATMENTS: Record<MonitoringTreatment, string> = {
-  alert: 'התראה בלבד', self: 'מענה בשמי', copilot: 'חצי אוטומט', autopilot: 'טייס אוטומטי',
+  alert: 'התראה בלבד', copilot: 'חצי אוטומט בשמי', copilot_rita: 'חצי אוטומט בשם ריטה', self: 'אוטומטי בשמי', autopilot: 'אוטומטי בשם ריטה',
 };
 export function monitoringKeywords(values: string[], input: string): string[] {
   return [...new Set([...values, ...input.split(/[,\n]/)].map(value => value.trim()).filter(Boolean))].slice(0, 20);

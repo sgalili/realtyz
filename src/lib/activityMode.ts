@@ -1,47 +1,45 @@
 import type { CampaignFollowup } from "./campaignFollowup";
-import {
-  MONITORING_TREATMENTS,
-  type MonitoringTreatment,
-} from "./monitoringPresentation";
+import type { MonitoringTreatment } from "./monitoringPresentation";
 
 /**
- * One shared choice for "המשך ואופן הפעילות": four cubes everywhere.
- * Storage stays on the existing columns (mode + identity), so no migration is
- * needed: each cube maps to one fixed pair and every legacy pair maps back.
+ * One shared choice for "המשך ואופן הפעילות": three cubes (alert, semi, auto)
+ * and, only for semi and auto, who answers ("בשמי" or "בשם ריטה").
+ * Storage stays on the existing columns (mode + identity), so no migration is needed.
  */
-export type ActivityMode = MonitoringTreatment;
-export const ACTIVITY_MODE_ORDER: readonly ActivityMode[] = [
-  "alert",
-  "self",
-  "copilot",
-  "autopilot",
-];
-export const ACTIVITY_MODE_LABELS: Record<ActivityMode, string> =
-  MONITORING_TREATMENTS;
+export type ActivityMode = "alert" | "semi" | "auto";
+export type ActivityIdentity = "self" | "rita";
+export type ActivityChoice = { mode: ActivityMode; identity: ActivityIdentity };
+
+export const ACTIVITY_MODE_ORDER: readonly ActivityMode[] = ["alert", "semi", "auto"];
+export const ACTIVITY_MODE_LABELS: Record<ActivityMode, string> = {
+  alert: "התראה בלבד",
+  semi: "חצי אוטומט",
+  auto: "אוטומטי",
+};
 export const ACTIVITY_MODE_HINTS: Record<ActivityMode, string> = {
-  self: "תשובה ישירה שלי",
   alert: "לטיפול ידני",
-  autopilot: "מענה אוטומטי של ריטה",
-  copilot: "טיוטה לאישור שלי",
+  semi: "טיוטה לאישור שלי",
+  auto: "מענה אוטומטי",
+};
+export const ACTIVITY_IDENTITY_LABELS: Record<ActivityIdentity, string> = {
+  self: "בשמי",
+  rita: "בשם ריטה",
 };
 
-export function followupToActivityMode(value: CampaignFollowup): ActivityMode {
-  if (value.mode === "off") return "alert";
-  if (value.mode === "semi") return "copilot";
-  return value.identity === "self" ? "self" : "autopilot";
+/** Name of a full choice, e.g. "חצי אוטומט בשם ריטה". */
+export function activityChoiceLabel(value: ActivityChoice): string {
+  if (value.mode === "alert") return ACTIVITY_MODE_LABELS.alert;
+  return `${ACTIVITY_MODE_LABELS[value.mode]} ${ACTIVITY_IDENTITY_LABELS[value.identity]}`;
 }
 
-export function activityModeToFollowup(mode: ActivityMode): CampaignFollowup {
-  switch (mode) {
-    case "alert":
-      return { mode: "off", identity: "self" };
-    case "self":
-      return { mode: "autopilot", identity: "self" };
-    case "copilot":
-      return { mode: "semi", identity: "self" };
-    case "autopilot":
-      return { mode: "autopilot", identity: "rita" };
-  }
+export function followupToActivityChoice(value: CampaignFollowup): ActivityChoice {
+  const mode: ActivityMode = value.mode === "off" ? "alert" : value.mode === "semi" ? "semi" : "auto";
+  return { mode, identity: value.identity };
+}
+
+export function activityChoiceToFollowup(value: ActivityChoice): CampaignFollowup {
+  const mode = value.mode === "alert" ? "off" : value.mode === "semi" ? "semi" : "autopilot";
+  return { mode, identity: value.identity };
 }
 
 type ReplyChoice = {
@@ -49,24 +47,29 @@ type ReplyChoice = {
   identity: "self" | "rita";
 };
 
-export function replySettingsToActivityMode(value: ReplyChoice): ActivityMode {
-  if (value.mode === "notify") return "alert";
-  if (value.mode === "copilot") return "copilot";
-  return value.identity === "self" ? "self" : "autopilot";
+export function replySettingsToActivityChoice(value: ReplyChoice): ActivityChoice {
+  const mode: ActivityMode = value.mode === "notify" ? "alert" : value.mode === "copilot" ? "semi" : "auto";
+  return { mode, identity: value.identity };
 }
 
-export function activityModeToReplySettings(
-  mode: ActivityMode,
-  current: ReplyChoice,
-): ReplyChoice {
-  switch (mode) {
-    case "alert":
-      return { mode: "notify", identity: current.identity };
-    case "self":
-      return { mode: "autopilot", identity: "self" };
-    case "copilot":
-      return { mode: "copilot", identity: current.identity };
-    case "autopilot":
-      return { mode: "autopilot", identity: "rita" };
+export function activityChoiceToReplySettings(value: ActivityChoice): ReplyChoice {
+  const mode = value.mode === "alert" ? "notify" : value.mode === "semi" ? "copilot" : "autopilot";
+  return { mode, identity: value.identity };
+}
+
+/** Monitoring keeps its stored treatment names; each maps to one choice and back. */
+export function treatmentToActivityChoice(value: MonitoringTreatment): ActivityChoice {
+  switch (value) {
+    case "alert": return { mode: "alert", identity: "self" };
+    case "copilot": return { mode: "semi", identity: "self" };
+    case "copilot_rita": return { mode: "semi", identity: "rita" };
+    case "self": return { mode: "auto", identity: "self" };
+    case "autopilot": return { mode: "auto", identity: "rita" };
   }
+}
+
+export function activityChoiceToTreatment(value: ActivityChoice): MonitoringTreatment {
+  if (value.mode === "alert") return "alert";
+  if (value.mode === "semi") return value.identity === "rita" ? "copilot_rita" : "copilot";
+  return value.identity === "rita" ? "autopilot" : "self";
 }
