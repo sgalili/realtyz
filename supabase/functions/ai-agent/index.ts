@@ -2230,6 +2230,32 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       });
     }
 
+    // Bulk WhatsApp scan: the client card's scan, for the leads active in the chosen days. The page runs it and shows summaries and suggested actions.
+    const bulkScans = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "scan_leads_whatsapp") : [];
+    if (bulkScans.length > 0 && currentOwnerId && !clientWriteTurn) {
+      const asked = Math.round(Number(bulkScans[0].since_days) || 2);
+      const range = asked <= 1 ? "1" : asked === 2 ? "2" : asked === 3 ? "3" : asked === 4 ? "4" : "7";
+      const since = new Date(Date.now() - Number(range) * 86_400_000).toISOString();
+      const [logRes, newRes] = await Promise.all([
+        supabase.from("personal_whatsapp_message_log").select("chat_id, created_at").eq("workspace_owner_id", currentOwnerId).in("direction", ["in", "out"]).like("chat_id", "972%@c.us").gte("created_at", since).order("created_at", { ascending: false }).limit(3000),
+        supabase.from("leads").select("id, full_name, phone_number, created_at").eq("workspace_owner_id", currentOwnerId).not("is_demo", "is", true).not("phone_number", "is", null).gte("created_at", since).order("created_at", { ascending: false }).limit(25),
+      ]);
+      if (logRes.error) throw logRes.error;
+      const activePhones = [...new Set((logRes.data ?? []).map((row: any) => String(row.chat_id).split("@")[0]))].slice(0, 200);
+      const local = activePhones.map((p) => `0${p.slice(3)}`);
+      const { data: activeLeads } = activePhones.length ? await supabase.from("leads").select("id, full_name, phone_number").eq("workspace_owner_id", currentOwnerId).not("is_demo", "is", true).in("phone_number", [...activePhones, ...local]) : { data: [] };
+      const order = (phone: string) => { const i = activePhones.findIndex((p) => p === phone || `0${p.slice(3)}` === phone); return i < 0 ? 9999 : i; };
+      const picked = new Map<string, string>();
+      for (const lead of [...(activeLeads ?? [])].sort((a: any, b: any) => order(a.phone_number) - order(b.phone_number))) picked.set(lead.id, lead.full_name || "ללא שם");
+      for (const lead of newRes.data ?? []) if (!picked.has(lead.id)) picked.set(lead.id, lead.full_name || "ללא שם");
+      const ids = [...picked.keys()].slice(0, 20);
+      const label = range === "1" ? "מאתמול" : `מ ${range} הימים האחרונים`;
+      const content = ids.length
+        ? `מצאתי ${ids.length} לידים עם פעילות ${label}: ${ids.slice(0, 6).map((id) => picked.get(id)).join(", ")}${ids.length > 6 ? " ועוד" : ""}. בלחיצה אסרוק את שיחת הוואטסאפ של כל אחד, אכין תקציר והצעות לפעולה לאישורך, בלי לשלוח הודעות.\n\n[סריקת הוואטסאפ של ${ids.length} הלידים](/whatsapp-scan?range=${range}&ids=${ids.join(",")})`
+        : `לא מצאתי לידים עם שיחות וואטסאפ או לידים חדשים ${label}.`;
+      return new Response(JSON.stringify({ type: "text", content }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // Follow-up drafts: chats that went quiet since a date get a draft that waits for the user's approval in the chat.
     // The site's reply sync writes each draft within a minute; nothing is sent from here.
     const followupRequests = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "prepare_followup_drafts") : [];

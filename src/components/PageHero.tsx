@@ -327,6 +327,7 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/settings\/system-health/, title: "תקינות המערכת" },
   { match: /^\/leads/, title: "פניות נכנסות" },
   { match: /^\/profile/, title: "הגדרות" },
+  { match: /^\/whatsapp-scan/, title: "סריקת וואטסאפ ללידים" },
   { match: /^\/billing/, title: "חבילה וחשבוניות" },
   { match: /^\/wallet/, title: "הארנק שלי" },
   { match: /^\/auth/, title: "התחברות" },
