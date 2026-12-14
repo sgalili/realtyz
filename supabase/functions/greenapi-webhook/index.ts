@@ -142,6 +142,14 @@ Deno.serve(async (req) => {
       // Authorized message outside a monitored conversation: keep it in the personal log instead of dropping it. Rita never replies from here.
       const logged = await logPersonalMessage(admin, instance, type, payload);
       if (logged === 'failed') return json({ ok: false, error: 'personal_log_failed' }, 500);
+      // A private reply may follow a campaign with semi or auto follow-up: the site decides and drafts or answers.
+      if (logged === 'stored' && sender === chat && /^972\d{8,9}@c\.us$/.test(sender) && text && externalId) {
+        const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+        await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-campaign-reply/callback`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+          body: JSON.stringify({ instance, sender, externalId, text, timestamp }),
+        }).catch((error) => console.error('[greenapi-webhook] campaign_reply_forward_failed', String(error)));
+      }
       if (logged === 'stored') return json({ ok: true, logged: true });
       console.error('[greenapi-webhook] incoming_routing_disabled', { webhook_type: type, has_instance: Boolean(payload?.instanceData?.idInstance), has_sender: Boolean(payload?.senderData?.sender) });
     }
