@@ -44,7 +44,7 @@ describe("personal WhatsApp campaigns view", () => {
     // One contact: titled by the contact, a single live receipt and the message count, no counters.
     expect(screen.getByText("דנה", { selector: "h3" })).toBeTruthy();
     expect(screen.getByLabelText("נקרא")).toBeTruthy();
-    expect(screen.getByText("הודעה אחת")).toBeTruthy();
+    expect(screen.queryByText("הודעה אחת")).toBeNull();
     expect(screen.queryByLabelText("נקראו 1")).toBeNull();
   });
 });

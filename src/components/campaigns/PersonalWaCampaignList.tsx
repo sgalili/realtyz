@@ -89,7 +89,8 @@ export function PersonalWaCampaignList({
   const read = useServerFn(getPersonalWaCampaignCards);
   const cancel = useServerFn(cancelPersonalWaBatch);
   const hide = useServerFn(hidePersonalWaBatches);
-  const [removing, setRemoving] = useState<PersonalWaCampaignCard | null>(null);
+  // Batches to remove from the list: a whole card, or one message row of a contact's chat card.
+  const [removing, setRemoving] = useState<string[] | null>(null);
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ["personal-wa-campaign-cards", workspace],
@@ -164,10 +165,9 @@ export function PersonalWaCampaignList({
     }
   }
 
-  async function removeCard(card: PersonalWaCampaignCard) {
+  async function removeCard(batches: string[]) {
     setBusy(true);
     try {
-      const batches = card.messages?.map((message) => message.batch) ?? [card.batch];
       await hide({ data: { workspace, batches } });
       setOpenBatch(null);
       toast.success("הכרטיסייה הוסרה מהרשימה");
@@ -251,7 +251,7 @@ export function PersonalWaCampaignList({
             photos={photos}
             busy={busy}
             onCancel={() => setConfirm(card)}
-            onRemove={() => setRemoving(card)}
+            onRemove={(batches) => setRemoving(batches ?? card.messages?.map((message) => message.batch) ?? [card.batch])}
           />
         ))}
       </div>
@@ -567,7 +567,7 @@ function CampaignCard({
   photos: Map<string, string | null>;
   busy: boolean;
   onCancel: () => void;
-  onRemove: () => void;
+  onRemove: (batches?: string[]) => void;
 }) {
   const navigate = useNavigate();
   const ref = useRef<HTMLElement>(null);
@@ -681,10 +681,12 @@ function CampaignCard({
               <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground" title={card.lastMessage?.body}>
                 {card.lastMessage ? (card.lastMessage.incoming ? `${single.name}: ${card.lastMessage.body}` : card.lastMessage.body) : null}
               </p>
-              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                {messages.length > 1 ? `${messages.length.toLocaleString("he-IL")} הודעות` : "הודעה אחת"}
-              </span>
-              <ReceiptTicks status={single.status} />
+              {messages.length > 1 && (
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {`${messages.length.toLocaleString("he-IL")} הודעות`}
+                </span>
+              )}
+              {single.status !== "cancelled" && <ReceiptTicks status={single.status} />}
             </>
           ) : (
           <div className="ms-auto flex shrink-0 items-center gap-2">
@@ -743,7 +745,19 @@ function CampaignCard({
                     <p className="truncate text-sm">{message.body}</p>
                     <p className="text-[11px] tabular-nums text-muted-foreground">{when(message.at)}</p>
                   </div>
-                  <ReceiptTicks status={message.status} />
+                  {message.status !== "cancelled" && <ReceiptTicks status={message.status} />}
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8 shrink-0 text-destructive"
+                    aria-label="הסרה מהרשימה"
+                    title="הסרה מהרשימה"
+                    disabled={busy}
+                    onClick={() => onRemove([message.batch])}
+                  >
+                    <X className="h-4 w-4 !text-destructive" />
+                  </Button>
                   <ChatAction href={chatHref(card.instanceId, { ...single, messageId: message.messageId })} name={single.name} batch={card.batch} chat={single.ref} />
                   <WhatsAppAction recipient={single} label={`פתיחת הצ׳אט עם ${single.name} בוואטסאפ`} />
                 </li>
@@ -828,7 +842,7 @@ function CampaignCard({
               </Button>
             </div>
           )}
-          {card.section === "sent" && card.pending === 0 && card.sending === 0 && (
+          {!single && card.section === "sent" && card.pending === 0 && card.sending === 0 && (
             <div className="flex justify-end">
               <Button
                 type="button"
@@ -836,7 +850,7 @@ function CampaignCard({
                 size="sm"
                 className="gap-1 text-destructive"
                 disabled={busy}
-                onClick={onRemove}
+                onClick={() => onRemove()}
               >
                 <X className="h-4 w-4" />
                 הסרה מהרשימה
