@@ -8,7 +8,7 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: process.env.TESTER_BASE_URL ?? 'https://toraff.co.il', locale: 'he-IL', timezoneId: 'Asia/Jerusalem', trace: 'off', screenshot: 'off', ...(process.env.TESTER_CHROMIUM ? { launchOptions: { executablePath: process.env.TESTER_CHROMIUM } } : {}) },
+  use: { baseURL: process.env.TESTER_BASE_URL ?? 'https://toraff.co.il', locale: 'he-IL', timezoneId: 'Asia/Jerusalem', trace: 'off', screenshot: 'off', actionTimeout: 10_000, ...(process.env.TESTER_CHROMIUM ? { launchOptions: { executablePath: process.env.TESTER_CHROMIUM } } : {}) },
   projects: [
     { name: 'mobile', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } },
     { name: 'desktop', use: { viewport: { width: 1366, height: 900 } } },

@@ -73,7 +73,7 @@ async function cards(page: Page, view: string, errors: ReturnType<typeof watchEr
     if (red) ok('ה-X בכרטיסייה הפתוחה אדום'); else await record(page, { page: path, area: 'X הסרה', severity: 'חשוד', issue: 'ה-X אינו אדום', action: 'לצבוע את ה-X באדום' }, view);
     await redX.click(); await page.waitForTimeout(500);
     const dialog = page.getByRole('alertdialog');
-    if (await visible(dialog)) { ok('ה-X פותח חלונית אישור'); await dialog.getByRole('button', { name: /ביטול|לא/ }).first().click().catch(() => page.keyboard.press('Escape')); }
+    if (await visible(dialog)) { ok('ה-X פותח חלונית אישור'); await dialog.getByRole('button', { name: /חזרה|ביטול/ }).first().click({ timeout: 3000 }).catch(() => page.keyboard.press('Escape')); }
     else await record(page, { page: path, area: 'X הסרה', severity: 'שבור', issue: 'ה-X לא פתח חלונית אישור', action: 'לבדוק את חלונית ההסרה' }, view);
   }
   const chat = page.locator('a[aria-label^="ההודעה בצ׳אט עם"]:visible').first();
