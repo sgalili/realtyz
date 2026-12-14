@@ -36,6 +36,7 @@ export function MonitoringRuleForm({ initial, groups, loading = false, error = f
     <section className="space-y-4" aria-labelledby="monitor-search-title">
       <h2 id="monitor-search-title" className="flex items-center gap-3 text-xl font-semibold"><span className="text-muted-foreground">1</span>מה לחפש?</h2>
       <div className="flex items-center gap-2"><Input aria-label="מילות מפתח לניטור" className="h-12 min-w-0 flex-1 text-lg" placeholder="מילת מפתח או ביטוי" maxLength={80} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /><Button type="button" variant="outline" size="icon" className="h-12 w-12 shrink-0" aria-label="הוספת ביטוי" disabled={!input.trim()} onClick={add}><Plus /></Button></div>
+      {words.some(word => word.trim().split(/\s+/).length > 2) && <p className="text-base text-muted-foreground">כל המילים בביטוי חייבות להופיע בהודעה. ביטוי קצר, כמו "מסיבת טבע", ימצא יותר.</p>}
       {keywords.length > 0 && <div className="flex flex-wrap gap-2">{keywords.map(word => <span key={word} className="inline-flex max-w-full items-center gap-2 rounded-md bg-muted px-3 py-1 text-base"><span className="break-words">{word}</span><Button type="button" variant="ghost" size="icon-sm" aria-label={`הסרת ${word}`} onClick={() => setKeywords(values => values.filter(value => value !== word))}><X /></Button></span>)}</div>}
     </section>
     <section className="space-y-4" aria-labelledby="monitor-groups-title">
