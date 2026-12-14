@@ -285,14 +285,16 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
         await openCampaign(c);
         if (!(await pickDestination(c, channel.name))) return;
         if (!(await pickOne(c, channel.query, channel.row))) return;
-        const text = channel.group ? `בדיקת בודק ${stamp} ${view} ${channel.name} ${label}` : `שלום יורם, הודעת בדיקה של TORAFF (${label}, ${stamp}). אפשר לענות כאן כל תשובה`;
+        // The unique part comes first: campaign cards show only the start of the message.
+        const tag = `${label} ${stamp}`;
+        const text = channel.group ? `${tag}: בדיקת בודק ${view}` : `${tag}: שלום יורם, הודעת בדיקה של TORAFF. אפשר לענות כאן כל תשובה`;
         if (!(await writeFree(c, text))) return;
         const send = await finalStep(c, mode, label);
         if (!send || !real) return;
         groupSendAllowed = channel.group;
         await sendAndVerify(c, send);
         groupSendAllowed = false;
-        await verifyInList(c, text);
+        await verifyInList(c, tag);
         if (!channel.group) await verifyFollowup(c, text, mode, label);
       });
     }
