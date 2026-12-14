@@ -101,3 +101,11 @@ export const cancelPersonalWaBatch = createServerFn({ method: 'POST' }).middlewa
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   return cancelPersonalBatch(supabaseAdmin, data.workspace, data.batch);
 });
+
+/** Removes sent cards from the campaigns list only; the messages and the chat history stay. */
+export const hidePersonalWaBatches = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ workspace: z.string().uuid(), batches: z.array(z.string().uuid()).min(1).max(200) }).parse(input)).handler(async ({ data, context }) => {
+  const { authorizePersonalWa, hidePersonalBatches } = await import('./personalWhatsAppCampaign.server');
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  return hidePersonalBatches(supabaseAdmin, data.workspace, data.batches);
+});

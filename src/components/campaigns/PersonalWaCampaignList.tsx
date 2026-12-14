@@ -1,3 +1,4 @@
+import { rememberCampaignChatReturn, takeCampaignChatRestore } from "@/lib/campaignChatReturn";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { formatPhoneDisplay } from "@/lib/formatPhone";
 import {
   cancelPersonalWaBatch,
+  hidePersonalWaBatches,
   getPersonalWaCampaignCards,
   getPersonalWaContactDetails,
   getPersonalWaGroupDetails,
@@ -86,6 +88,8 @@ export function PersonalWaCampaignList({
 }) {
   const read = useServerFn(getPersonalWaCampaignCards);
   const cancel = useServerFn(cancelPersonalWaBatch);
+  const hide = useServerFn(hidePersonalWaBatches);
+  const [removing, setRemoving] = useState<PersonalWaCampaignCard | null>(null);
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ["personal-wa-campaign-cards", workspace],
@@ -121,6 +125,20 @@ export function PersonalWaCampaignList({
     return () => window.removeEventListener("personal-wa-campaigns:new", open);
   }, []);
   const [openBatch, setOpenBatch] = useState<string | null>(null);
+  // Back from a chat opened on a card: reopen that card in its tab and scroll to where the user was.
+  const restore = useRef(takeCampaignChatRestore());
+  useEffect(() => {
+    const target = restore.current;
+    if (!target || !query.isSuccess) return;
+    restore.current = null;
+    const card = cards.find((item) => item.batch === target.batch);
+    if (card) { following.current = false; setSection(card.section); setOpenBatch(card.batch); }
+    // Runs once; a later refetch must not cancel it, so there is no cleanup.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const main = document.querySelector<HTMLElement>(`[data-batch="${CSS.escape(target.batch)}"]`)?.closest("main") ?? document.querySelector("main");
+      if (main) main.scrollTop = target.scroll;
+    }));
+  }, [query.isSuccess, cards]);
   const photos = useRecipientPhotos(workspace, shown, openBatch);
 
   async function cancelBatch(card: PersonalWaCampaignCard) {
@@ -143,6 +161,22 @@ export function PersonalWaCampaignList({
     } finally {
       setBusy(false);
       setConfirm(null);
+    }
+  }
+
+  async function removeCard(card: PersonalWaCampaignCard) {
+    setBusy(true);
+    try {
+      const batches = card.messages?.map((message) => message.batch) ?? [card.batch];
+      await hide({ data: { workspace, batches } });
+      setOpenBatch(null);
+      toast.success("הכרטיסייה הוסרה מהרשימה");
+      await client.invalidateQueries({ queryKey: ["personal-wa-campaign-cards", workspace] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "הסרת הכרטיסייה נכשלה");
+    } finally {
+      setBusy(false);
+      setRemoving(null);
     }
   }
 
@@ -217,9 +251,37 @@ export function PersonalWaCampaignList({
             photos={photos}
             busy={busy}
             onCancel={() => setConfirm(card)}
+            onRemove={() => setRemoving(card)}
           />
         ))}
       </div>
+      <AlertDialog
+        open={!!removing}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null);
+        }}
+      >
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>הסרת הכרטיסייה</AlertDialogTitle>
+            <AlertDialogDescription>
+              הכרטיסייה תוסר מרשימת הקמפיינים. ההודעות עצמן והשיחה בצ׳אטים לא יימחקו.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row justify-between gap-2">
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault();
+                if (removing) void removeCard(removing);
+              }}
+            >
+              הסרה
+            </AlertDialogAction>
+            <AlertDialogCancel>חזרה</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog
         open={!!confirm}
         onOpenChange={(open) => {
@@ -407,7 +469,7 @@ function chatHref(instanceId: string | null, recipient: PersonalWaRecipient) {
   return `/inbox?${params.toString()}`;
 }
 
-function ChatAction({ href, name }: { href: string; name: string }) {
+function ChatAction({ href, name, batch, chat }: { href: string; name: string; batch: string; chat: string }) {
   const navigate = useNavigate();
   return (
     <Button
@@ -419,10 +481,13 @@ function ChatAction({ href, name }: { href: string; name: string }) {
       title="ההודעה בצ׳אט"
       onClick={(event) => {
         event.stopPropagation();
+        const main = event.currentTarget.closest("main");
+        rememberCampaignChatReturn({ returnTo: window.location.pathname + window.location.search, scroll: main?.scrollTop ?? 0, batch, chat });
         navigate(href);
       }}
     >
-      <MessageCircle className="h-4 w-4" />
+      {/* Same icon and color as Chats in the side menu. */}
+      <MessageCircle className="h-4 w-4 !text-[hsl(var(--nav-chats))]" />
     </Button>
   );
 }
@@ -493,6 +558,7 @@ function CampaignCard({
   photos,
   busy,
   onCancel,
+  onRemove,
 }: {
   card: PersonalWaCampaignCard;
   highlighted: boolean;
@@ -501,6 +567,7 @@ function CampaignCard({
   photos: Map<string, string | null>;
   busy: boolean;
   onCancel: () => void;
+  onRemove: () => void;
 }) {
   const navigate = useNavigate();
   const ref = useRef<HTMLElement>(null);
@@ -589,7 +656,6 @@ function CampaignCard({
           <div className="flex shrink-0 flex-col items-end gap-1 self-start">
             <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
               {when(at)}
-              <CampaignServiceIcon channel="whatsapp" className="h-4 w-4 shrink-0" />
             </span>
             {card.section !== "sent" && (
               <span
@@ -606,7 +672,7 @@ function CampaignCard({
         <div className="flex w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
           {card.recipients.length === 1 && card.recipients[0] && (
             <div className="flex shrink-0 items-center">
-              <ChatAction href={chatHref(card.instanceId, card.recipients[0])} name={card.recipients[0].name} />
+              <ChatAction href={chatHref(card.instanceId, card.recipients[0])} name={card.recipients[0].name} batch={card.batch} chat={card.recipients[0].ref} />
               <WhatsAppAction recipient={card.recipients[0]} label={`פתיחת הצ׳אט עם ${card.recipients[0].name} בוואטסאפ`} />
             </div>
           )}
@@ -678,7 +744,7 @@ function CampaignCard({
                     <p className="text-[11px] tabular-nums text-muted-foreground">{when(message.at)}</p>
                   </div>
                   <ReceiptTicks status={message.status} />
-                  <ChatAction href={chatHref(card.instanceId, { ...single, messageId: message.messageId })} name={single.name} />
+                  <ChatAction href={chatHref(card.instanceId, { ...single, messageId: message.messageId })} name={single.name} batch={card.batch} chat={single.ref} />
                   <WhatsAppAction recipient={single} label={`פתיחת הצ׳אט עם ${single.name} בוואטסאפ`} />
                 </li>
               ))}
@@ -735,7 +801,7 @@ function CampaignCard({
                         </Button>
                       </>
                     )}
-                    <ChatAction href={chatHref(card.instanceId, recipient)} name={recipient.name} />
+                    <ChatAction href={chatHref(card.instanceId, recipient)} name={recipient.name} batch={card.batch} chat={recipient.ref} />
                     {contact && (
                       <WhatsAppAction
                         recipient={recipient}
@@ -759,6 +825,21 @@ function CampaignCard({
               >
                 <X className="h-4 w-4" />
                 ביטול ההודעות שטרם נשלחו
+              </Button>
+            </div>
+          )}
+          {card.section === "sent" && card.pending === 0 && card.sending === 0 && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-1 text-destructive"
+                disabled={busy}
+                onClick={onRemove}
+              >
+                <X className="h-4 w-4" />
+                הסרה מהרשימה
               </Button>
             </div>
           )}
