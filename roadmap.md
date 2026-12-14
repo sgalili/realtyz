@@ -1,3 +1,8 @@
+## Security review before further publishing December 14
+- [ ] Investigate the ten saved critical findings against current source and a fresh deep scan; do not ignore unverified risks.
+- [ ] Apply confirmed narrow security fixes with focused regression checks, then report remaining risks before any further publication.
+- Publication was already scheduled before the user selected security-first; do not request another publication during review.
+
 ## Content-dependent campaign follow-up December 13
 - [x] Hide follow-up for empty free-message text and unprepared similar content; remove duplicate summaries across campaign screens.
 - [x] Seventeen focused tests passed; desktop/mobile verified blank and whitespace-only text hidden, entry shows controls, clearing removes them, and no duplicate summary. Inventory mode hides controls before selection; the checked account had no selectable inventory, so its populated selection was covered by policy/picker tests only. No messages or settings were submitted. Latest build OK.
