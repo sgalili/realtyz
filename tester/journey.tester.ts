@@ -193,9 +193,11 @@ async function verifyInList(c: Ctx, text: string) {
 
 /** Waits for Yoram to answer in the inbox chat, then checks what the system did by the chosen mode. */
 async function verifyFollowup(c: Ctx, sentText: string, mode: string, label: string) {
-  const instance = await c.page.evaluate(() => { const k = Object.keys(localStorage).find((key) => key.startsWith('personal-wa-last-instance:')); return k ? localStorage.getItem(k) : null; });
-  if (!instance) { await fail(c, 'שיחת המשך', 'לא נמצא חשבון הוואטסאפ לפתיחת הצ׳אט', 'לבדוק את בחירת החשבון'); return; }
-  await c.page.goto(`/inbox?section=leads&instance=${encodeURIComponent(instance)}&waChat=${REPLIER_INTL}@c.us`); await settle(c.page);
+  // Open the chat the way a broker does: inbox, then Yoram's conversation.
+  await c.page.goto('/inbox?section=leads'); await settle(c.page);
+  const thread = c.page.getByText(/יורם|7929952/).first();
+  if (!(await visible(thread))) { await fail(c, 'שיחת המשך', 'השיחה עם יורם לא מופיעה בתיבת ההודעות', 'לבדוק את רשימת הצ׳אטים'); return; }
+  await thread.click(); await c.page.waitForTimeout(3000); await settle(c.page);
   const rows = c.page.locator('div[data-message-id]');
   const tail = async () => {
     const all = await rows.evaluateAll((els) => els.map((e) => ({ out: e.classList.contains('justify-end'), text: (e.textContent ?? '').trim() })));
@@ -207,7 +209,7 @@ async function verifyFollowup(c: Ctx, sentText: string, mode: string, label: str
   for (let t = 0; t < 60; t++) { // up to 10 minutes for Yoram's reply
     after = await tail();
     if (after?.some((m) => !m.out)) break;
-    await c.page.waitForTimeout(10_000); await c.page.reload(); await settle(c.page);
+    await c.page.waitForTimeout(10_000); // the chat refreshes itself every few seconds
   }
   if (!after) { await fail(c, 'שיחת המשך', 'ההודעה שנשלחה לא מופיעה בצ׳אט עם יורם', 'לבדוק את סנכרון הצ׳אט'); return; }
   if (!after.some((m) => !m.out)) { note(c, `יורם לא ענה בזמן במצב "${label}", שיחת ההמשך לא נבדקה`); return; }
@@ -220,7 +222,7 @@ async function verifyFollowup(c: Ctx, sentText: string, mode: string, label: str
     const firstIn = rest.findIndex((m) => !m.out);
     replied = rest.slice(firstIn + 1).some((m) => m.out);
     if (replied || (!expectsReply && t >= 6)) break;
-    await c.page.waitForTimeout(10_000); await c.page.reload(); await settle(c.page);
+    await c.page.waitForTimeout(10_000); // the chat refreshes itself every few seconds
   }
   if (expectsReply) { if (replied) ok(c, `נשלח מענה אוטומטי במצב "${label}"`); else await fail(c, 'שיחת המשך', `במצב "${label}" לא נשלח מענה אוטומטי תוך 3 דקות`, 'לבדוק את מנוע ההמשך'); }
   else if (replied) await fail(c, 'שיחת המשך', `במצב "${label}" נשלחה תשובה בלי אישור`, 'לבדוק שהמצב לא עונה לבד');
