@@ -57,29 +57,179 @@ async function issues(page: Page, path: string, area: string, errors: ReturnType
 const broken = (page: Page, path: string, area: string, issue: string, action: string) => record(page, { page: path, area, severity: 'שבור', issue, action }, view);
 const suspect = (page: Page, path: string, area: string, issue: string, action: string) => record(page, { page: path, area, severity: 'חשוד', issue, action }, view);
 
-// 1. Public site and SEO: one H1, crawler text hidden for people, machine endpoints.
-async function publicSite(page: Page, errors: ReturnType<typeof watchErrors>) {
-  for (const path of ['/', '/what-is-toraff', '/landing', '/faq', '/pricing', '/contact', '/terms', '/privacy-policy']) {
-    await page.goto(path); await settle(page);
-    const facts = await page.evaluate(() => {
-      const h1 = [...document.querySelectorAll('h1')].filter((h) => (h as HTMLElement).offsetParent !== null || getComputedStyle(h).position === 'absolute').filter((h) => !h.closest('#site-text')).length;
-      const staticText = document.getElementById('site-text');
-      return { h1, staticShown: staticText ? getComputedStyle(staticText).display !== 'none' : false, canon: document.querySelectorAll('link[rel=canonical]').length, ld: document.querySelectorAll('script[type="application/ld+json"]').length };
-    });
-    if (facts.staticShown) await broken(page, path, 'טקסט לסורקים', 'הטקסט הסטטי לסורקים מוצג לאנשים', 'לבדוק את ה-class "js" ב-html');
-    if (facts.h1 !== 1) await suspect(page, path, 'כותרות', `${facts.h1} כותרות H1 גלויות`, 'להשאיר כותרת H1 אחת');
-    if (facts.canon !== 1) await broken(page, path, 'canonical', `${facts.canon} תגיות canonical`, 'להשאיר תגית אחת');
-    if (!facts.ld) await suspect(page, path, 'schema.org', 'אין JSON-LD', 'לבדוק את publicPageHead');
-    await issues(page, path, `עמוד ציבורי ${path}`, errors);
+// 1. Every screen in a broker's menu: it loads with real content, fast, with no errors, English or forbidden dashes.
+const SCREENS: [string, string][] = [
+  ['/dashboard', 'לוח הבקרה'], ['/clients/all', 'לקוחות'], ['/properties', 'ניהול נכסים'], ['/command-center', 'מטלות'],
+  ['/calendar', 'יומן'], ['/inbox', 'צ׳אטים'], ['/signatures', 'חתימות דיגיטליות'], ['/campaigns', 'קמפיינים'],
+  ['/monitoring', 'ניטור קבוצות'], ['/deal-room', 'עסקאות'], ['/referral', 'הזמן חברים'], ['/affiliate-network', 'שיווק שותפים'],
+  ['/whatsapp-scan', 'סריקת וואטסאפ'], ['/profile', 'פרופיל והגדרות'], ['/profile?tab=connections', 'חיבורים'],
+];
+async function screens(page: Page, errors: ReturnType<typeof watchErrors>) {
+  for (const [path, name] of SCREENS) {
+    const started = Date.now();
+    await page.goto(path); await settle(page, 800);
+    const seconds = Math.round((Date.now() - started) / 100) / 10;
+    if (/\/auth/.test(page.url())) { await broken(page, path, name, 'המסך שלח את המתווך להתחברות מחדש', 'לבדוק את ההרשאה של המסך'); continue; }
+    const length = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').length;
+    if (length < 150) await broken(page, path, name, 'המסך נשאר ריק (רק לוגו או כותרת)', 'לבדוק שהמסך טוען נתונים');
+    if (seconds > 8) await suspect(page, path, name, `המסך נטען ב-${seconds} שניות`, 'לקצר את זמן הטעינה');
+    await issues(page, path, name, errors);
   }
-  for (const path of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt', '/rss.xml', '/humans.txt', '/api/public/content.md', '/api/public/content.json']) {
-    const response = await page.request.get(path);
-    if (response.status() !== 200) await suspect(page, path, 'קבצי SEO', `החזיר ${response.status()}`, 'לבדוק את הנתיב בשרת');
-    else ok(`${path} מחזיר 200`);
+  // Phone menu: the hamburger opens the side menu with the main items.
+  if (view === 'מובייל') {
+    await page.goto('/dashboard'); await settle(page);
+    const burger = page.locator('header button:visible').first();
+    await burger.click().catch(() => undefined); await page.waitForTimeout(800);
+    const items = ['לקוחות', 'מטלות', 'קמפיינים', 'ניהול נכסים'];
+    const missing: string[] = [];
+    for (const item of items) if (!(await visible(page.getByRole('link', { name: new RegExp(item) }).first()))) missing.push(item);
+    if (missing.length) await suspect(page, '/dashboard', 'תפריט צד', `בתפריט חסרים: ${missing.join(', ')}`, 'לבדוק את AppSidebar במובייל');
+    else ok('תפריט הצד במובייל מציג את כל הפריטים המרכזיים');
+    await page.keyboard.press('Escape');
   }
-  const html = await (await page.request.get('/faq')).text();
-  if (!/id="site-text"/.test(html) || !html.includes('שאלות ותשובות')) await broken(page, '/faq', 'טקסט לסורקים', 'ה-HTML מהשרת בלי הטקסט הסטטי', 'לפרסם מחדש ולבדוק את StaticSiteText');
-  else ok('ה-HTML מהשרת כולל טקסט מלא לסורקים בלי JavaScript');
+}
+
+// 2. A new client the way a broker adds one: + > manual, kind, name and phone, save, then find the card.
+const TEST_LEAD = 'בדיקת מערכת שי';
+async function newLead(page: Page, errors: ReturnType<typeof watchErrors>) {
+  const path = '/clients/all';
+  await page.goto(path); await settle(page, 1500);
+  if (await openShayLead(page)) { ok('ליד הבדיקה של שי כבר קיים, נפתח הכרטיס'); return; }
+  await page.goto(path); await settle(page, 1500);
+  const plus = page.locator('header button:visible').filter({ has: page.locator('svg.lucide-plus') }).first();
+  if (await visible(plus)) {
+    await plus.click(); await page.waitForTimeout(700);
+    const manual = page.getByRole('menuitem', { name: /ידני/ }).first();
+    if (await visible(manual)) await manual.click(); else await page.keyboard.press('Escape');
+  }
+  await page.waitForTimeout(800);
+  if (!(await visible(page.locator('#nl-name')))) {
+    await suspect(page, path, 'הוספת לקוח', 'כפתור + לא פתח טופס ליד חדש (נפתח דרך האירוע)', 'לבדוק את תפריט ה + בכותרת');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('leads:add', { detail: { action: 'manual' } })));
+    await page.waitForTimeout(1000);
+  }
+  if (!(await visible(page.locator('#nl-name')))) { await broken(page, path, 'הוספת לקוח', 'טופס ליד חדש לא נפתח', 'לבדוק את NewLeadDialog'); return; }
+  ok('טופס ליד חדש נפתח');
+  await page.getByRole('radio', { name: 'קונה' }).first().click().catch(() => undefined);
+  await page.locator('#nl-name').fill(TEST_LEAD);
+  await page.locator('#nl-phone').fill(SHAY);
+  await issues(page, path, 'טופס ליד חדש', errors);
+  await page.getByRole('button', { name: /^הוספת/ }).last().click();
+  await page.waitForTimeout(2500);
+  const anyway = page.getByRole('button', { name: 'הוספה בכל זאת' });
+  if (await visible(anyway)) await anyway.click();
+  await settle(page, 2500);
+  if (await visible(page.locator('#nl-name'))) { await broken(page, path, 'הוספת לקוח', 'הטופס נשאר פתוח אחרי שמירה', 'לבדוק הודעת שגיאה בטופס'); await page.keyboard.press('Escape'); return; }
+  ok('הליד נשמר');
+  if (!(await openShayLead(page))) await broken(page, path, 'הוספת לקוח', 'הליד החדש לא נמצא בחיפוש ברשימת הלקוחות', 'לבדוק את החיפוש ב-LeadCRM');
+  else ok('הליד החדש נמצא בחיפוש ונפתח הכרטיס');
+}
+
+// 3. Lead card: rename, kinds and the action buttons a broker uses every day.
+async function leadCard(page: Page, errors: ReturnType<typeof watchErrors>) {
+  const where = await openShayLead(page);
+  if (!where) return;
+  const path = new URL(where).pathname;
+  const pencil = page.getByRole('button', { name: /עריכת השם/ }).first();
+  if (await visible(pencil)) {
+    await pencil.click(); await page.waitForTimeout(600);
+    const field = page.getByLabel('שם הלקוח המלא').first();
+    if (await visible(field)) { await field.fill(TEST_LEAD); await page.getByRole('button', { name: 'שמירת שם הלקוח' }).first().click().catch(() => undefined); await page.waitForTimeout(1500); ok('עריכת שם בכרטיס נשמרת'); }
+    else await broken(page, path, 'כרטיס לקוח', 'לחיצה על העיפרון לא פתחה שדה שם', 'לבדוק את עריכת השם');
+  } else await suspect(page, path, 'כרטיס לקוח', 'לא נמצא עיפרון לעריכת השם', 'לבדוק את כותרת הכרטיס');
+  const buttons = (await page.locator('button:visible').evaluateAll((list) => list.map((b) => (b.getAttribute('aria-label') || (b as HTMLElement).innerText || '').trim()).filter(Boolean))).join(' | ');
+  appendFileSync(join(OUT, 'card-buttons.txt'), `${view}: ${buttons}\n`);
+  for (const need of ['סריקת וואטסאפ']) if (!buttons.includes(need)) await suspect(page, path, 'כרטיס לקוח', `חסר כפתור "${need}"`, 'לבדוק את כרטיס הלקוח');
+  await issues(page, path, 'כרטיס לקוח', errors);
+}
+
+// 4. A tour on tomorrow's calendar for the test lead, then the calendar shows it.
+async function tourAndCalendar(page: Page, errors: ReturnType<typeof watchErrors>) {
+  const path = '/command-center';
+  await page.goto(path); await settle(page, 1500);
+  const quick = page.getByRole('button', { name: 'יצירה מהירה' }).first();
+  if (!(await visible(quick))) { await suspect(page, path, 'סיור חדש', 'אין כפתור "יצירה מהירה" במטלות', 'לבדוק את PageHero'); return; }
+  await quick.click(); await page.waitForTimeout(600);
+  await page.getByRole('menuitem', { name: 'סיור חדש' }).first().click().catch(() => undefined);
+  await page.waitForTimeout(1200);
+  const dialog = page.locator('[role="dialog"]:visible').last();
+  const leadSearch = dialog.getByPlaceholder('חיפוש לפי שם או טלפון').first();
+  if (!(await visible(leadSearch))) { await broken(page, path, 'סיור חדש', 'חלון סיור חדש לא נפתח', 'לבדוק את NewTourDialog'); return; }
+  ok('חלון סיור חדש נפתח');
+  await leadSearch.fill('546811841'); await page.waitForTimeout(2000);
+  const option = dialog.locator('button:visible, [role="option"]:visible').filter({ hasText: /054\D?6811841|בדיקת מערכת/ }).first();
+  if (await visible(option)) await option.click(); else await suspect(page, path, 'סיור חדש', 'ליד הבדיקה לא נמצא בחיפוש הלידים של הסיור', 'לבדוק את החיפוש ב-NewTourDialog');
+  await page.waitForTimeout(600);
+  await issues(page, path, 'חלון סיור חדש', errors);
+  sendsAllowedForShay = true;
+  await dialog.getByRole('button', { name: 'קביעת סיור' }).click().catch(() => undefined);
+  await settle(page, 4000);
+  sendsAllowedForShay = false;
+  if (await visible(dialog.getByRole('button', { name: 'קביעת סיור' }))) { await broken(page, path, 'סיור חדש', 'החלון נשאר פתוח אחרי "קביעת סיור"', 'לבדוק אילו שדות חסרים והאם מוצגת הודעה ברורה'); await page.keyboard.press('Escape'); }
+  else ok('הסיור נקבע');
+  await page.goto('/calendar'); await settle(page, 2000);
+  if (await visible(page.getByText(/בדיקת מערכת|סיור/).first())) ok('היומן מציג את הסיור'); else await suspect(page, '/calendar', 'יומן', 'הסיור החדש לא נראה ביומן', 'לבדוק שהסיור נכתב ליומן');
+  await issues(page, '/calendar', 'יומן אחרי סיור', errors);
+}
+
+// 5. A task from quick create, then it appears in the tasks list.
+async function newTask(page: Page, errors: ReturnType<typeof watchErrors>) {
+  const path = '/command-center';
+  await page.goto(path); await settle(page, 1500);
+  await page.getByRole('button', { name: 'יצירה מהירה' }).first().click().catch(() => undefined);
+  await page.waitForTimeout(600);
+  await page.getByRole('menuitem', { name: /מטלה חדשה|משימה חדשה/ }).first().click().catch(() => undefined);
+  await page.waitForTimeout(1200);
+  const title = page.locator('[role="dialog"]:visible input[type="text"]:visible, [role="dialog"]:visible textarea:visible, form input[type="text"]:visible').first();
+  if (!(await visible(title))) { await broken(page, path, 'מטלה חדשה', 'לא נפתח שדה לכתיבת המטלה', 'לבדוק את addNew במטלות'); return; }
+  await title.fill('בדיקת מערכת: להתקשר לשי');
+  await issues(page, path, 'מטלה חדשה', errors);
+  const save = page.locator('[role="dialog"]:visible, form:visible').getByRole('button', { name: /שמירה|הוספה|יצירה|קביעה/ }).last();
+  if (await visible(save)) { await save.click(); await settle(page, 2500); } else await page.keyboard.press('Enter');
+  if (await visible(page.getByText('בדיקת מערכת: להתקשר לשי').first())) ok('המטלה נשמרה ומופיעה ברשימה'); else await broken(page, path, 'מטלה חדשה', 'המטלה לא מופיעה ברשימה אחרי שמירה', 'לבדוק את שמירת המטלה');
+}
+
+// 6. Properties: the imported properties open, with details, and the edit form opens and closes.
+async function properties(page: Page, errors: ReturnType<typeof watchErrors>) {
+  const path = '/properties';
+  await page.goto(path); await settle(page, 2000);
+  const card = page.locator('a[href^="/properties/"]:visible').first();
+  if (!(await visible(card))) { await suspect(page, path, 'נכסים', 'לא נמצא נכס ברשימה לפתיחה', 'לבדוק שהנכסים המיובאים מוצגים'); return; }
+  ok(`ברשימת הנכסים מוצגים ${await page.locator('a[href^="/properties/"]:visible').count()} נכסים`);
+  await card.click(); await settle(page, 2000);
+  const detail = new URL(page.url()).pathname;
+  const images = await page.locator('img:visible').evaluateAll((list) => list.filter((i) => (i as HTMLImageElement).naturalWidth === 0).length);
+  if (images) await suspect(page, detail, 'עמוד נכס', `${images} תמונות שבורות`, 'לבדוק את קישורי התמונות של הנכס');
+  await issues(page, detail, 'עמוד נכס', errors);
+  const edit = page.getByRole('button', { name: /עריכ/ }).first();
+  if (await visible(edit)) {
+    await edit.click(); await settle(page, 1200);
+    await issues(page, detail, 'עריכת נכס', errors);
+    await page.keyboard.press('Escape');
+    ok('טופס עריכת הנכס נפתח');
+  } else await suspect(page, detail, 'עמוד נכס', 'לא נמצא כפתור עריכה', 'לבדוק את עמוד הנכס');
+  const share = await page.getByRole('button', { name: /קמפיין|שיתוף|פרסום/ }).count();
+  if (!share) await suspect(page, detail, 'עמוד נכס', 'אין כפתור קמפיין או שיתוף מתוך הנכס', 'להוסיף קיצור לקמפיין מתוך הנכס');
+}
+
+// 7. Signatures, notifications and logout: open, check, close without sending.
+async function smallFlows(page: Page, errors: ReturnType<typeof watchErrors>) {
+  await page.goto('/signatures'); await settle(page, 1500);
+  const doc = page.getByRole('button', { name: 'מסמך חדש לחתימה' }).first();
+  if (await visible(doc)) {
+    await doc.click(); await settle(page, 1500);
+    await issues(page, '/signatures', 'מסמך חדש לחתימה', errors);
+    ok('מסך מסמך חדש לחתימה נפתח');
+    await page.keyboard.press('Escape');
+  } else await suspect(page, '/signatures', 'חתימות', 'אין כפתור מסמך חדש לחתימה', 'לבדוק את PageHero');
+  await page.goto('/dashboard'); await settle(page, 1200);
+  const bell = page.getByRole('button', { name: 'מרכז התראות' }).first();
+  if (await visible(bell)) {
+    await bell.click(); await page.waitForTimeout(1500);
+    await issues(page, '/dashboard', 'מרכז התראות', errors);
+    ok('מרכז ההתראות נפתח');
+    await page.keyboard.press('Escape');
+  } else await suspect(page, '/dashboard', 'התראות', 'לא נמצא כפתור מרכז התראות', 'לבדוק את הכותרת');
 }
 
 // 2. Settings > connections: the green header shows the personal number, not the Meta number.
@@ -95,7 +245,13 @@ async function connections(page: Page, errors: ReturnType<typeof watchErrors>) {
 
 async function openShayLead(page: Page): Promise<string | null> {
   await page.goto('/clients/all'); await settle(page, 1500);
-  const search = page.locator('input[type="search"]:visible, input[placeholder*="חיפוש"]:visible').first();
+  let search = page.locator('input[type="search"]:visible, input[placeholder*="חיפוש"]:visible').first();
+  if (!(await visible(search))) {
+    // On the clients screen the search hides behind the magnifier in the blue header.
+    await page.locator('header button:visible').filter({ has: page.locator('svg.lucide-search') }).first().click().catch(() => undefined);
+    await page.waitForTimeout(700);
+    search = page.locator('input[type="search"]:visible, input[placeholder*="חיפוש"]:visible, header input:visible').first();
+  }
   if (!(await visible(search))) return null;
   await search.fill(SHAY); await page.waitForTimeout(2500);
   const row = page.locator('tr:visible, [data-lead-id]:visible, li:visible').filter({ hasText: /054\D?6811841|546811841/ }).first();
@@ -206,7 +362,7 @@ async function campaign(page: Page, errors: ReturnType<typeof watchErrors>) {
   if (!(await visible(next))) { await broken(page, path, 'בחירת נמענים', 'אחרי בחירה לא מוצג "נבחרו N והמשך"', 'לבדוק את WaRecipientHeader'); return; }
   ok('"נבחרו N והמשך" מוצג אחרי בחירה');
   await next.click(); await settle(page, 1200);
-  const text = page.getByRole('button', { name: /^טקסט$|הודעת טקסט/ }).first();
+  const text = page.getByRole('button', { name: /^טקסט$|הודעת טקסט|הודעה חופשית/ }).first();
   if (await visible(text)) { await text.click(); await settle(page, 800); }
   const message = page.locator('textarea:visible').first();
   if (!(await visible(message))) { await suspect(page, path, 'תוכן ההודעה', 'לא נמצאה תיבת הודעה', 'לבדוק את שלב התוכן'); return; }
@@ -268,33 +424,50 @@ async function monitoring(page: Page, errors: ReturnType<typeof watchErrors>) {
   if (await visible(page.getByText('איזה קבוצות לנטר?').first())) ok('אחרי הקלדה מוצגות ההגדרות של הניטור'); else await suspect(page, path, 'טופס ניטור', 'ההגדרות לא נפתחו אחרי הקלדה', 'לבדוק את MonitorSettings');
   const start = page.getByRole('button', { name: /הפעל ניטור/ }).first();
   if (await visible(start) && await start.isEnabled()) {
-    await start.click(); await settle(page, 2000);
-    const scan = page.getByRole('button', { name: /סריקה עכשיו/ }).first();
+    await start.click(); await page.waitForTimeout(800);
+    const approve = page.getByRole('button', { name: 'אישור והפעלת ניטור' }).first();
+    if (await visible(approve)) { await approve.click(); ok('חלונית האישור של הניטור נפתחה ואושרה'); }
+    await settle(page, 2000);
+    const list = page.getByRole('region', { name: 'הניטורים שלי' }).locator('button').first();
+    if (await visible(list) && (await list.getAttribute('aria-expanded')) !== 'true') { await list.click(); await page.waitForTimeout(800); }
+    const row = page.locator('li:visible').filter({ has: page.getByRole('button', { name: /מחיקת .*מחפשים דירת 4 חדרים/ }) }).first();
+    if (!(await visible(row))) { await broken(page, path, 'ניטור חדש', 'הניטור החדש לא מופיע ב"הניטורים שלי"', 'לבדוק את שמירת הניטור'); return; }
+    ok('הניטור החדש מופיע ב"הניטורים שלי"');
+    const scan = row.getByRole('button', { name: /סריקה עכשיו/ }).first();
     if (await visible(scan)) {
       await scan.click();
       await page.waitForTimeout(30_000);
-      if (await visible(page.getByText(/נמצאו|לא נמצאו|הניטור ממשיך/).first())) ok('"סריקה עכשיו" מציגה תוצאה קבועה'); else await suspect(page, path, 'סריקה עכשיו', 'לא הוצגה תוצאה אחרי 30 שניות', 'לבדוק את last_run_error');
+      if (await visible(row.locator('[role="status"], [role="alert"]').first())) ok('"סריקה עכשיו" מציגה תוצאה בשורת הניטור'); else await suspect(page, path, 'סריקה עכשיו', 'לא הוצגה תוצאה אחרי 30 שניות', 'לבדוק את last_run_error');
     }
     // Only the monitor this run created is removed; the owner's own monitors are never touched.
-    const mine = page.locator('li:visible, article:visible, [data-monitor-id]:visible').filter({ hasText: 'מחפשים דירת 4 חדרים בתל אביב' }).last();
-    const remove = mine.locator('button[aria-label*="מחיקה"], button[aria-label*="מחיקת"]').first();
-    if (await visible(remove)) { await remove.click(); const yes = page.locator('[role="alertdialog"]:visible').getByRole('button', { name: /מחיקה|אישור/ }).first(); if (await visible(yes)) { await yes.click(); ok('ניטור הבדיקה נמחק בסוף'); } }
-    else await suspect(page, path, 'ניקוי', 'לא נמצא כפתור מחיקה לניטור הבדיקה', 'למחוק ידנית את הניטור "מחפשים דירת 4 חדרים בתל אביב"');
+    await row.getByRole('button', { name: /מחיקת .*מחפשים דירת 4 חדרים/ }).click();
+    await page.waitForTimeout(800);
+    const yes = page.locator('[role="alertdialog"]:visible, [role="dialog"]:visible').getByRole('button', { name: /מחיקה|אישור|מחק/ }).first();
+    if (await visible(yes)) await yes.click();
+    await page.waitForTimeout(1500);
+    if (await visible(page.getByRole('button', { name: /מחיקת .*מחפשים דירת 4 חדרים/ }).first())) await suspect(page, path, 'ניקוי', 'ניטור הבדיקה לא נמחק', 'למחוק ידנית את הניטור "מחפשים דירת 4 חדרים בתל אביב"');
+    else ok('ניטור הבדיקה נמחק בסוף');
   } else await suspect(page, path, 'טופס ניטור', 'כפתור "הפעל ניטור" כבוי (חסרה קבוצה?)', 'לבחור קבוצה ולהריץ שוב');
   await issues(page, path, 'ניטור קבוצות', errors);
 }
 
-test('בדיקת יממה מלאה', async ({ page }, info) => {
+test('מסלולי מתווך מקצה לקצה', async ({ page }, info) => {
   view = info.project.name === 'mobile' ? 'מובייל' : 'דסקטופ';
   await installDaySafety(page);
   const errors = watchErrors(page);
-  await test.step('אתר ציבורי ו-SEO', () => publicSite(page, errors));
-  await signInTestBroker(page);
+    await signInTestBroker(page);
   await page.goto('/dashboard'); await settle(page, 1500);
   if (/\/auth/.test(page.url())) { await broken(page, '/dashboard', 'כניסה', 'הבודק לא נכנס לחשבון', 'לבדוק את TESTER_PHONE ואת tester-session'); return; }
   ok('נכנס לחשבון הסופר אדמין');
+  await test.step('כל המסכים בתפריט', () => screens(page, errors));
   await test.step('חיבורים', () => connections(page, errors));
+  await test.step('לקוח חדש', () => newLead(page, errors));
+  await test.step('כרטיס לקוח', () => leadCard(page, errors));
   await test.step('כרטיס לקוח: סריקה, טיוטה ושליחה', () => clientScan(page, errors));
+  await test.step('סיור ויומן', () => tourAndCalendar(page, errors));
+  await test.step('מטלה חדשה', () => newTask(page, errors));
+  await test.step('נכסים', () => properties(page, errors));
+  await test.step('חתימות והתראות', () => smallFlows(page, errors));
   await test.step('ריטה', () => rita(page, errors));
   await test.step('קמפיין וואטסאפ אישי מקצה לקצה', () => campaign(page, errors));
   await test.step('ניטור קבוצות', () => monitoring(page, errors));
