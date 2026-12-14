@@ -201,6 +201,7 @@ async function verifyInList(c: Ctx, text: string) {
 
 /** Waits for Yoram to answer in the inbox chat, then checks what the system did by the chosen mode. */
 async function verifyFollowup(c: Ctx, sentText: string, mode: string, label: string) {
+  if (process.env.TESTER_WAIT_REPLY === '0') { note(c, `שיחת ההמשך במצב "${label}" לא נבדקה (ריצה בלי המתנה לתשובות)`); return; }
   // Open the chat the way a broker does: inbox, then Yoram's conversation.
   await c.page.goto('/inbox?section=leads'); await settle(c.page);
   const thread = c.page.getByText(/יורם|7929952/).first();
