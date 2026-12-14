@@ -60,6 +60,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", sizes: "512x512", href: "/icon-512.png" },
       { rel: "shortcut icon", type: "image/x-icon", href: "/favicon.ico" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      ...(import.meta.env.VITE_SUPABASE_URL ? [{ rel: "preconnect", href: String(import.meta.env.VITE_SUPABASE_URL), crossOrigin: "anonymous" as const }] : []),
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -111,7 +112,7 @@ function RootError({ error, reset }: ErrorComponentProps) {
   return (
     <div dir="rtl" className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
       <div className="max-w-md text-center">
-        <h1 className="text-2xl font-bold">This page didn't load</h1>
+        <h1 className="text-2xl font-bold">העמוד לא נטען</h1>
         <p className="mt-2 text-sm text-muted-foreground">משהו השתבש בטעינת העמוד. אפשר לנסות שוב.</p>
         <div className="mt-6 flex items-center justify-center gap-3">
           <button
@@ -122,10 +123,10 @@ function RootError({ error, reset }: ErrorComponentProps) {
               reset();
             }}
           >
-            Try again
+            נסו שוב
           </button>
           <Link to="/" className="rounded-md border border-border px-4 py-2 text-sm font-semibold">
-            Go home
+            לדף הבית
           </Link>
         </div>
       </div>
