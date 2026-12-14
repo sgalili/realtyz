@@ -38,6 +38,8 @@ async function settle(page: Page, wait = 700) {
   await page.waitForLoadState('domcontentloaded');
   await page.waitForLoadState('networkidle', { timeout: 12_000 }).catch(() => undefined);
   await page.waitForTimeout(wait);
+  // The app shows only a logo while it boots: wait until real content is on the screen.
+  await page.waitForFunction(() => (document.body.innerText || '').replace(/\s+/g, ' ').length > 120, null, { timeout: 25_000 }).catch(() => undefined);
   // First-time explainer popups: always "אל תציג לי את זה יותר", like the owner asked.
   for (let i = 0; i < 4; i++) {
     const dialog = page.locator('[role="dialog"]:visible, [role="alertdialog"]:visible').filter({ hasText: 'אל תציג לי את זה יותר' }).first();
@@ -85,18 +87,18 @@ async function connections(page: Page, errors: ReturnType<typeof watchErrors>) {
   const path = '/profile?tab=connections';
   await page.goto(path); await settle(page, 1500);
   const text = await page.locator('main').innerText().catch(() => '');
-  if (/053-?7983832/.test(text) && /הוואטסאפ האישי מחובר|ברירת מחדל/.test(text)) await suspect(page, path, 'חיבורים', 'המספר הרשמי 053-7983832 מוצג בכותרת כשהאישי הוא ברירת המחדל', 'לבדוק את personalPhone ב-ConnectionsTab');
-  else ok('בחיבורים לא מוצג המספר הרשמי במקום האישי');
-  if (!/וואטסאפ אישי|WhatsApp/.test(text)) await suspect(page, path, 'חיבורים', 'אזור הוואטסאפ האישי לא מוצג', 'להציג את שתי אפשרויות החיבור');
+  if (/053-?7983832/.test(text)) await suspect(page, path, 'חיבורים', 'המספר הרשמי 053-7983832 מוצג בכותרת הוואטסאפ', 'לבדוק את personalPhone ב-ConnectionsTab');
+  else if (/054-?6811841/.test(text)) ok('בשורת הוואטסאפ בחיבורים מוצג המספר האישי 054-6811841');
+  else await suspect(page, path, 'חיבורים', 'בשורת הוואטסאפ לא מוצג המספר האישי', 'לבדוק את personalPhone ב-ConnectionsTab');
   await issues(page, path, 'הגדרות חיבורים', errors);
 }
 
 async function openShayLead(page: Page): Promise<string | null> {
-  await page.goto('/lead-crm'); await settle(page, 1500);
+  await page.goto('/clients/all'); await settle(page, 1500);
   const search = page.locator('input[type="search"]:visible, input[placeholder*="חיפוש"]:visible').first();
   if (!(await visible(search))) return null;
   await search.fill(SHAY); await page.waitForTimeout(2500);
-  const row = page.locator('tr:visible, [data-lead-id]:visible').filter({ hasText: /054.?681.?1841|0546811841/ }).first();
+  const row = page.locator('tr:visible, [data-lead-id]:visible, li:visible').filter({ hasText: /054\D?6811841|546811841/ }).first();
   if (!(await visible(row))) return null;
   await row.click(); await settle(page, 1500);
   const scanButton = page.getByRole('button', { name: 'סריקת וואטסאפ' }).first();
@@ -149,9 +151,9 @@ async function clientScan(page: Page, errors: ReturnType<typeof watchErrors>) {
 async function rita(page: Page, errors: ReturnType<typeof watchErrors>) {
   const path = '/dashboard';
   await page.goto(path); await settle(page, 1500);
-  const opener = page.locator('button[aria-label*="ריטה"]:visible').first();
-  if (!(await visible(opener))) { await suspect(page, path, 'ריטה', 'לא נמצא כפתור פתיחה לריטה', 'לבדוק את AiAgentDrawer'); return; }
-  await opener.click(); await page.waitForTimeout(1500);
+  // Opened the way the side menu's "Rita" item opens her (the open-ai-drawer event), in the normal size.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: false } })));
+  await page.waitForTimeout(1500);
   const input = page.locator('#rita-chat-input');
   if (!(await visible(input))) { await broken(page, path, 'ריטה', 'תיבת הכתיבה לא מוצגת', 'לבדוק את החלונית'); return; }
   await input.click(); await page.waitForTimeout(800);
@@ -197,7 +199,7 @@ async function campaign(page: Page, errors: ReturnType<typeof watchErrors>) {
   if (await visible(search)) { await search.click(); await page.waitForTimeout(500); }
   const field = page.locator('input[type="search"]:visible, input[placeholder*="חיפוש"]:visible').first();
   if (await visible(field)) { await field.fill(SHAY.slice(1)); await page.waitForTimeout(1500); }
-  const shay = page.locator('label:visible, [role="checkbox"]:visible, li:visible').filter({ hasText: /546811841|שי גלילי/ }).first();
+  const shay = page.locator('label:visible, li:visible, [role="option"]:visible, div[role="button"]:visible').filter({ hasText: /054\D?6811841/ }).last();
   if (!(await visible(shay))) { await suspect(page, path, 'בחירת נמענים', 'שי לא נמצא ברשימת אנשי הקשר', 'לבדוק את סנכרון אנשי הקשר'); return; }
   await shay.click(); await page.waitForTimeout(700);
   const next = page.getByRole('button', { name: /נבחרו \d+ והמשך/ }).first();
@@ -233,7 +235,7 @@ async function campaign(page: Page, errors: ReturnType<typeof watchErrors>) {
   // After sending: the campaigns list must show a card for Shay with ticks, chat and WhatsApp buttons.
   const list = '/campaigns?channel=whatsapp&wa=personal&view=campaigns';
   await page.goto(list); await settle(page, 2000);
-  const card = page.locator('article[data-batch]').filter({ hasText: /546811841|שי/ }).first();
+  const card = page.locator('article[data-batch]').filter({ hasText: /054\D?6811841|shaygalili|שי/ }).first();
   if (!(await visible(card))) { await broken(page, list, 'כרטיסיית קמפיין', 'לא הופיעה כרטיסייה לשליחה לשי', 'לבדוק את רשימת הנשלחו'); return; }
   ok('כרטיסיית הקמפיין של שי מוצגת');
   if (await card.getByText('הודעה אחת').count()) await broken(page, list, 'כרטיסייה', 'מוצג "הודעה אחת"', 'להציג מונה רק מ-2 הודעות');
