@@ -18,6 +18,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/lib/personalWhatsAppCampaign.functions", () => ({
   getPersonalWaCampaignCards: "read",
   cancelPersonalWaBatch: "cancel",
+  hidePersonalWaBatches: "hide",
   getPersonalWaContactDetails: undefined,
   getPersonalWaGroupDetails: undefined,
 }));
@@ -40,8 +41,10 @@ describe("personal WhatsApp campaigns view", () => {
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("1 בתור");
     expect(screen.getByText("בתור", { selector: "span" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "1 נשלחו" }));
-    expect(screen.getByText("מבצע חנוכה")).toBeTruthy();
-    expect(screen.getByLabelText("נקראו 1")).toBeTruthy();
-    expect(screen.queryByText("שלום", { selector: "p" })).toBeNull();
+    // One contact: titled by the contact, a single live receipt and the message count, no counters.
+    expect(screen.getByText("דנה", { selector: "h3" })).toBeTruthy();
+    expect(screen.getByLabelText("נקרא")).toBeTruthy();
+    expect(screen.queryByText("הודעה אחת")).toBeNull();
+    expect(screen.queryByLabelText("נקראו 1")).toBeNull();
   });
 });

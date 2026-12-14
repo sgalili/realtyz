@@ -57,6 +57,7 @@ import { cn } from "@/lib/utils";
 import { newCampaignSearch, campaignHeroCanCreate } from '@/lib/campaignEntry';
 import { campaignChannelFromSearch, campaignChannelListUrl, campaignChannelTitle } from '@/lib/campaignChannels';
 import { readReturn, type ReturnState } from "@/lib/returnNav";
+import { takeCampaignChatReturn } from '@/lib/campaignChatReturn';
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
 import { CLIENT_TYPE_NAVIGATION, clientPageKindFromPath, clientTypeCount, clientTypePresentation } from '@/lib/clientTypePresentation';
 import { activityAudience } from '@/lib/activityAudience';
@@ -638,6 +639,8 @@ export function PageHero() {
               size="icon"
               variant="ghost"
               onClick={() => {
+                const campaignReturn = takeCampaignChatReturn(searchParams.get('waChat'));
+                if (campaignReturn) { navigate(campaignReturn.returnTo); return; }
                 if (clientChat) {
                   navigate(clientChat.returnTo, { state: { restoreScroll: clientChat.returnScroll ?? 0, ...(clientChat.profileReturnLeadId ? { profileReturnLeadId: clientChat.profileReturnLeadId } : {}) } });
                   return;

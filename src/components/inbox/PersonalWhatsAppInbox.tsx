@@ -44,7 +44,10 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
   useEffect(()=>{if(stored.data)setOlderMessages(previous=>mergePersonalWaChatMessages([...previous,...stored.data.messages]));},[stored.data]);
   const messages=mergePersonalWaChatMessages([...(history.data?.messages??[]),...olderMessages,...(stored.data?.messages??[])]).filter(row=>row.instance===instance&&row.chat===chat);
   const scroll=useRef<HTMLDivElement>(null);const nearBottom=useRef(true);
-  useEffect(()=>{if(nearBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[messages.length,messages.at(-1)?.id]);
+  const target=params.get('message');const reachedTarget=useRef<string|null>(null);
+  useEffect(()=>{if(target&&reachedTarget.current!==target)return;if(nearBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[messages.length,messages.at(-1)?.id,target]);
+  // A campaign card link opens the chat scrolled to its message, highlighted briefly.
+  useEffect(()=>{if(!target||reachedTarget.current===target)return;const el=scroll.current?.querySelector(`[data-message-id="${CSS.escape(target)}"]`);if(!el)return;reachedTarget.current=target;nearBottom.current=false;el.scrollIntoView({block:'center'});el.classList.add('ring-2','ring-primary','rounded-md');const timer=setTimeout(()=>el.classList.remove('ring-2','ring-primary'),2500);return()=>clearTimeout(timer);},[target,messages.length]);
   const open=(nextInstance:string|null,nextChat:string|null)=>setParams(current=>{const next=new URLSearchParams(current);next.set('section','leads');if(nextInstance&&nextChat){next.set('instance',nextInstance);next.set('waChat',nextChat);next.delete('chat');next.delete('lead');}else{next.delete('instance');next.delete('waChat');}return next;},{replace:true});
   useEffect(()=>{setBody('');setFile(null);setConfirm(false);setSendError(null);setCount(100);setMessagePage(0);setOlderMessages([]);nearBottom.current=true;},[instance,chat,user?.id]);
   async function send(){
@@ -82,7 +85,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
         <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
           {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>הודעות קודמות</Button>}
-          {messages.map(message=><div key={message.id} className={`flex ${message.outgoing?'justify-end':'justify-start'}`}><article className={`max-w-[88%] rounded-md p-3 ${message.outgoing?'bg-whatsapp-bubble-out':'bg-whatsapp-bubble-in'}`}>
+          {messages.map(message=><div key={message.id} data-message-id={message.id} className={`flex ${message.outgoing?'justify-end':'justify-start'}`}><article className={`max-w-[88%] rounded-md p-3 ${message.outgoing?'bg-whatsapp-bubble-out':'bg-whatsapp-bubble-in'}`}>
             {message.media&&<MediaMessage media={message.media}/>}<p className="whitespace-pre-wrap break-words">{message.body||(!message.media?'הודעת מדיה':'')}</p><div className="mt-1 flex items-center justify-end gap-2 text-xs text-muted-foreground"><span>{new Date(message.time).toLocaleString('he-IL')}</span>{message.initiated&&<Button variant="ghost" size="icon" className="h-6 w-6 text-social-whatsapp" aria-label="מקור הודעה אישית יזומה" onClick={()=>setOrigin(true)}><Send className="h-3 w-3"/></Button>}</div>
           </article></div>)}
           {sendError&&<p role="alert" className="text-sm text-destructive">{sendError}</p>}

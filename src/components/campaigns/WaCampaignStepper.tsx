@@ -1,10 +1,12 @@
-import { Check } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /** Silver stages, green completion and a light current stage, without restoring a number after completion. */
-export function WaCampaignStepper({ steps, current, done, onOpen, hints = [], errors = [] }: { steps: string[]; current: number; done: boolean[]; onOpen: (index: number) => void; hints?: (string | null | undefined)[]; /** A short red note under a step that blocks the next one. */ errors?: (string | null | undefined)[] }) {
+export function WaCampaignStepper({ steps, current, done, onOpen, hints = [], errors = [], onPrev, onNext }: { steps: string[]; current: number; done: boolean[]; onOpen: (index: number) => void; hints?: (string | null | undefined)[]; /** A short red note under a step that blocks the next one. */ errors?: (string | null | undefined)[]; /** Shown only when going back one step is possible. */ onPrev?: () => void; /** Shown only when the next step can really be opened. */ onNext?: () => void }) {
   return <div className="space-y-2" aria-label="שלבי יצירת הקמפיין">
-    <ol className="flex w-full items-start">
+    <div className="flex w-full items-start">
+    <div className="w-12 shrink-0">{onPrev && <button type="button" onClick={onPrev} aria-label="לשלב הקודם" className="wa-bare-icon flex h-8 w-full items-center p-0 text-[13px] font-semibold text-foreground justify-start"><ChevronRight className="h-4 w-4 shrink-0" />הקודם</button>}</div>
+    <ol className="flex min-w-0 flex-1 items-start">
       {steps.map((label, index) => {
         const complete = done[index] === true;
         const active = index === current;
@@ -26,5 +28,7 @@ export function WaCampaignStepper({ steps, current, done, onOpen, hints = [], er
         </li>;
       })}
     </ol>
+    <div className="w-12 shrink-0">{onNext && <button type="button" onClick={onNext} aria-label="לשלב הבא" className="wa-bare-icon flex h-8 w-full items-center p-0 text-[13px] font-semibold text-foreground justify-end">הבא<ChevronLeft className="h-4 w-4 shrink-0" /></button>}</div>
+    </div>
   </div>;
 }
