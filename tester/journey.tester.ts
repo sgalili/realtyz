@@ -143,7 +143,7 @@ async function writeFree(c: Ctx, text: string) {
 }
 
 /** Step 4: every activity mode cube, then the send button state. */
-async function finalStep(c: Ctx) {
+async function finalStep(c: Ctx, mode = 'alert') {
   await banner(c, 'שלב 4: אופן הפעילות');
   const cont = c.page.getByRole('button', { name: /^המשך$/ });
   if (await visible(cont)) { await cont.click(); await c.page.waitForTimeout(700); }
@@ -158,7 +158,13 @@ async function finalStep(c: Ctx) {
       const checked = await group.locator('[role="radio"][aria-checked="true"]').count();
       if (checked !== 1 || (await cube.getAttribute('aria-checked')) !== 'true') await fail(c, 'אופן הפעילות', `אחרי בחירת "${name}" מסומנות ${checked} קוביות`, 'לוודא בחירה אחת');
     }
-    if (cubes.length) { await cubes[0]!.click(); ok(c, `נבדקו ${cubes.length} קוביות אופן הפעילות`); }
+    const chosen = group.locator(`[data-mode="${mode}"]`);
+    if (await visible(chosen)) {
+      await banner(c, `שלב 4: נבחר אופן הפעילות לשליחה`);
+      await chosen.click(); await c.page.waitForTimeout(400);
+      if ((await chosen.getAttribute('aria-checked')) === 'true') ok(c, `נבחר אופן הפעילות "${mode}" לשליחה`);
+      else await fail(c, 'אופן הפעילות', `אופן "${mode}" לא נשאר מסומן`, 'לבדוק את בחירת אופן הפעילות');
+    }
   }
   const send = c.page.getByRole('button', { name: /שליחה מיידית|הוספה לתור/ }).first();
   if (!(await visible(send))) { await fail(c, 'שליחה', 'כפתור השליחה לא מוצג בשלב האחרון', 'לבדוק מה חסר לשליחה'); return null; }
@@ -199,7 +205,7 @@ async function journey(c: Ctx, name: string, run: () => Promise<void>) {
 }
 
 test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) => {
-  test.setTimeout(20 * 60_000);
+  test.setTimeout(45 * 60_000);
   const view = info.project.name === 'mobile' ? 'מובייל' : 'דסקטופ';
   const c: Ctx = { page, view, errors: watchErrors(page), journey: 'כניסה' };
   await guardSends(page);
@@ -213,26 +219,35 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
   const stamp = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
   const real = process.env.TESTER_REAL_SEND === '1';
 
-  await journey(c, 'הודעה חופשית לאיש קשר', async () => {
-    await openCampaign(c);
-    if (!(await pickDestination(c, 'אנשי קשר'))) return;
-    if (!(await pickOne(c, OWN_PHONE, /6811841|שי/))) return;
-    await tourContent(c, ['קידום נכס', 'הודעה מוקלטת', 'הזמנה לשיחה עם ריטה', 'טיוטות', 'הודעות שנשלחו']);
-    const text = `בדיקת בודק אוטומטי ${stamp} ${view}`;
-    if (!(await writeFree(c, text))) return;
-    const send = await finalStep(c);
-    if (send && real) { await sendAndVerify(c, send); await verifyInList(c, text); }
-  });
-
-  await journey(c, 'הודעה לקבוצה', async () => {
-    await openCampaign(c);
-    if (!(await pickDestination(c, 'קבוצות'))) return;
-    if (!(await pickOne(c, OWN_GROUP, new RegExp(OWN_GROUP)))) return;
-    const text = `בדיקת בודק לקבוצה ${stamp} ${view}`;
-    if (!(await writeFree(c, text))) return;
-    const send = await finalStep(c);
-    if (send && real) { groupSendAllowed = true; await sendAndVerify(c, send); groupSendAllowed = false; await verifyInList(c, text); }
-  });
+  // Each channel runs to the end once per activity mode, with a real send to the owner only.
+  const MODES: [string, string][] = [['alert', 'התראה בלבד'], ['self', 'מענה בשמי'], ['copilot', 'חצי אוטומט'], ['autopilot', 'טייס אוטומטי']];
+  const channels = [
+    { name: 'אנשי קשר', query: OWN_PHONE, row: /6811841|שי/, group: false },
+    { name: 'קבוצות', query: OWN_GROUP, row: new RegExp(OWN_GROUP), group: true },
+  ];
+  for (const channel of channels) {
+    await journey(c, `${channel.name}: סיור באפשרויות התוכן`, async () => {
+      await openCampaign(c);
+      if (!(await pickDestination(c, channel.name))) return;
+      if (!(await pickOne(c, channel.query, channel.row))) return;
+      await tourContent(c, ['קידום נכס', 'הודעה מוקלטת', 'הזמנה לשיחה עם ריטה', 'טיוטות', 'הודעות שנשלחו']);
+    });
+    for (const [mode, label] of MODES) {
+      await journey(c, `${channel.name}: ${label}`, async () => {
+        await openCampaign(c);
+        if (!(await pickDestination(c, channel.name))) return;
+        if (!(await pickOne(c, channel.query, channel.row))) return;
+        const text = `בדיקת בודק ${stamp} ${view} ${channel.name} ${label}`;
+        if (!(await writeFree(c, text))) return;
+        const send = await finalStep(c, mode);
+        if (!send || !real) return;
+        groupSendAllowed = channel.group;
+        await sendAndVerify(c, send);
+        groupSendAllowed = false;
+        await verifyInList(c, text);
+      });
+    }
+  }
 
   await journey(c, 'סטורי (בלי פרסום)', async () => {
     await openCampaign(c);
@@ -258,6 +273,7 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
   if (tutorials.length) writeFileSync(TUTORIALS_STATE, JSON.stringify(tutorials));
   appendFileSync(join(OUT, 'passed.txt'), passed.join('\n') + '\n');
   if (ux.length) appendFileSync(join(OUT, 'ux.txt'), ux.join('\n') + '\n');
-  await banner(c, 'הבדיקה הסתיימה');
-  await page.waitForTimeout(15_000);
+  await banner(c, 'הבדיקה הסתיימה. אפשר לסגור את החלון');
+  // The window stays open until the person watching closes it (up to 10 minutes).
+  await page.waitForEvent('close', { timeout: 10 * 60_000 }).catch(() => undefined);
 });
