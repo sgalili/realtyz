@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, Pencil, Play, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -8,13 +8,15 @@ import { MonitorSettings, SCAN_DAYS, type MonitorGroup, type MonitorSettingsValu
 export type MonitorRow = { id: string; title: string; enabled: boolean; settings: MonitorSettingsValue; terms?: string; status?: ReactNode; error?: string | null; scanning: boolean };
 
 /** Saved monitors in one card, folded by default. Each monitor opens to its own settings, editable while it runs. */
-export function MonitorList({ rows, groups, groupsLoading, groupsError, onRefreshGroups, note, onToggle, onScan, onEdit, onRemove, onSettings }: {
-  rows: MonitorRow[]; groups: MonitorGroup[]; groupsLoading?: boolean; groupsError?: boolean; onRefreshGroups: () => void; note?: string | null;
+export function MonitorList({ focusId = null, rows, groups, groupsLoading, groupsError, onRefreshGroups, note, onToggle, onScan, onEdit, onRemove, onSettings }: {
+  focusId?: string | null; rows: MonitorRow[]; groups: MonitorGroup[]; groupsLoading?: boolean; groupsError?: boolean; onRefreshGroups: () => void; note?: string | null;
   onToggle: (id: string, enabled: boolean) => void; onScan: (id: string) => void; onEdit: (id: string) => void; onRemove: (id: string) => void;
   onSettings: (id: string, value: MonitorSettingsValue) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  // A monitor that was just created opens right away, so its settings are in view while it runs.
+  useEffect(() => { if (focusId) { setOpen(true); setExpanded(focusId); } }, [focusId]);
   if (!rows.length) return null;
   return <section aria-label="הניטורים שלי" className="overflow-hidden rounded-lg border border-border bg-card">
     <button type="button" aria-expanded={open} className="flex h-12 w-full items-center justify-between gap-2 px-3 text-right" onClick={() => setOpen(v => !v)}><span className="text-base font-semibold">הניטורים שלי ({rows.length})</span><ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} /></button>
@@ -28,7 +30,7 @@ export function MonitorList({ rows, groups, groupsLoading, groupsError, onRefres
         {row.error && <p role="alert" className="text-sm text-destructive">הסריקה האחרונה נכשלה: {row.error}</p>}
         {row.status}
         {isOpen && <MonitorSettings value={row.settings} onChange={value => onSettings(row.id, value)} groups={groups} loading={groupsLoading} error={groupsError} onRefresh={onRefreshGroups} />}
-        <div className="flex items-center justify-between gap-2"><Button type="button" variant="outline" size="sm" className="h-9 gap-1 text-sm" disabled={row.scanning} onClick={() => onScan(row.id)}><Play className="h-4 w-4" />{row.scanning ? 'סורקים…' : 'סריקה עכשיו'}</Button>{isOpen && <div className="flex gap-1"><Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={`עריכת הביטויים ${row.title}`} onClick={() => onEdit(row.id)}><Pencil className="h-4 w-4" /></Button><Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={`מחיקת ${row.title}`} onClick={() => onRemove(row.id)}><Trash2 className="h-4 w-4" /></Button></div>}</div>
+        <div className="flex items-center justify-between gap-2"><Button type="button" variant="outline" size="sm" className="h-9 gap-1 text-sm" disabled={row.scanning} onClick={() => onScan(row.id)}><Play className="h-4 w-4" />{row.scanning ? 'סורקים…' : 'סריקה עכשיו'}</Button><div className="flex gap-1">{isOpen && <Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={`עריכת הביטויים ${row.title}`} onClick={() => onEdit(row.id)}><Pencil className="h-4 w-4" /></Button>}<Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={`מחיקת ${row.title}`} onClick={() => onRemove(row.id)}><Trash2 className="h-4 w-4" /></Button></div></div>
       </li>; })}</ul>
     </>}
   </section>;

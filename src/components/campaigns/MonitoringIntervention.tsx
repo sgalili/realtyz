@@ -36,7 +36,11 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
   const [accountId, setAccountId] = useState<string | null>(null);
   const [tab, setTab] = useState<'whatsapp' | 'facebook'>(defaultTab);
   const [menu, setMenu] = useState<'whatsapp' | 'facebook' | null>(null);
-  const [pageId, setPageId] = useState<string | null>(null);
+  // The last Facebook page chosen here is remembered on this device.
+  const pageKey = `toraff:monitor-fb-page:${user?.id}:${workspace}`;
+  const [pageId, setPageIdState] = useState<string | null>(null);
+  useEffect(() => { try { setPageIdState(localStorage.getItem(pageKey)); } catch { /* storage is optional */ } }, [pageKey]);
+  const setPageId = (id: string) => { setPageIdState(id); try { localStorage.setItem(pageKey, id); } catch { /* storage is optional */ } };
   const activity = useQuery({ queryKey: ['monitoring-activity', workspace], enabled: !!workspace, refetchInterval: 10000,
     queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return read({ data: { workspace } }); } });
   const paused = activity.data?.paused ?? true;

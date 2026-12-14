@@ -1,3 +1,4 @@
+import { healPersonalWaPause } from '@/lib/personalWhatsAppCampaign.functions';
 import { mergePersonalWaRecipients, personalWaRecipientMatches, personalWaRecipientName, type PersonalWaRecipient } from '@/lib/personalWaRecipients';
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
 import { CampaignFollowupControls } from './CampaignFollowupControls';
@@ -117,6 +118,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const readGroupDetails = useServerFn(getPersonalWaGroupDetails);
   const launch = useServerFn(launchPersonalWaCampaign);
   const control = useServerFn(controlPersonalWaCampaign);
+  const heal = useServerFn(healPersonalWaPause);
+  const healing = useRef(false);
   const client = useQueryClient();
   const readAccounts = useServerFn(getPersonalWaAccounts);
   const prepareAccount = useServerFn(preparePersonalWaAdditionalAccount);
@@ -356,6 +359,12 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   }
   const limits = queue.data?.limits ?? [];
   const paused = limits.some(limit => limit.paused);
+  // A safety pause clears itself quietly (connection check, stuck sends closed), so sending never stays stuck.
+  useEffect(() => {
+    if (!paused || healing.current || limits.every(limit => !limit.paused || (limit as { pause_reason?: string | null }).pause_reason === 'user_paused')) return;
+    healing.current = true;
+    void heal({ data: { workspace, accountId: resolvedAccountId ?? undefined } }).then(() => client.invalidateQueries({ queryKey: key })).catch(() => {}).finally(() => { setTimeout(() => { healing.current = false; }, 30000); });
+  }, [paused, limits, heal, workspace, resolvedAccountId, client, key]);
   const jobs = queue.data?.jobs ?? [];
   // An empty, unpaused queue sends right away; with messages waiting, the switch lets the user jump the queue.
   const queueIdle = queue.isSuccess && !paused && !jobs.some(job => job.status === 'pending' || job.status === 'processing');
@@ -453,6 +462,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     }
     setBusy(true); setShowResult(true); setResultError(null); setStep(3);
     try {
+      if (paused) await heal({ data: { workspace, accountId: resolvedAccountId ?? undefined } }).catch(() => null);
       await followup.persist();
       const allBatches: string[] = [];
       let expected = 0;

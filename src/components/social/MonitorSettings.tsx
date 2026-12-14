@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Check, ChevronDown, RefreshCw, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, CheckCheck, ChevronDown, RefreshCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,17 +25,28 @@ export function GroupPicker({ groups, value, onChange, loading = false, error = 
   const archivedIds = new Set(groups.filter(g => g.archived).map(g => g.id));
   const [where, setWhere] = useState<Where | null>(value.length ? (value.every(id => archivedIds.has(id)) && archivedIds.size ? 'archived' : 'manual') : startOpen ? null : 'all');
   const [open, setOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   const [filter, setFilter] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  // A tap outside closes the menu and the group list at once.
+  useEffect(() => {
+    if (!open && !listOpen) return;
+    const close = (event: PointerEvent) => { if (box.current && !box.current.contains(event.target as Node)) { setOpen(false); setListOpen(false); } };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open, listOpen]);
   const options: Array<{ key: Where; label: string }> = [...(archivedIds.size ? [{ key: 'archived' as const, label: 'קבוצות בארכיון' }] : []), { key: 'all', label: 'כל הקבוצות' }, { key: 'manual', label: 'בחירת קבוצות ידנית' }];
   const label = where === 'all' ? 'כל הקבוצות' : where === 'archived' ? `קבוצות בארכיון${value.length ? ` (${value.length})` : ''}` : where === 'manual' ? `בחירת קבוצות ידנית${value.length ? ` (${value.length})` : ''}` : 'איזה קבוצות לנטר?';
   const list = where === 'archived' ? groups.filter(g => g.archived) : groups;
-  return <div className="space-y-2">
+  const allArchived = [...archivedIds];
+  const everyArchived = allArchived.length > 0 && allArchived.every(id => value.includes(id));
+  return <div ref={box} className="space-y-2">
     <div className="relative">
-      <button type="button" aria-label="איזה קבוצות לנטר?" aria-haspopup="listbox" aria-expanded={open} className="flex h-12 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-right text-base" onClick={() => setOpen(v => !v)}><span className={where ? 'text-foreground' : 'text-muted-foreground'}>{label}</span><ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} /></button>
-      {open && <ul role="listbox" aria-label="איזה קבוצות לנטר?" className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-border bg-popover shadow-lg">{options.map(option => <li key={option.key}><button type="button" role="option" aria-selected={where === option.key} className="flex h-11 w-full items-center justify-between px-3 text-right text-base hover:bg-muted" onClick={() => { setWhere(option.key); setOpen(false); if (option.key === 'all') onChange([]); else onChange(value.filter(id => option.key === 'archived' ? archivedIds.has(id) : true)); }}>{option.label}{where === option.key && <Check className="h-4 w-4 text-primary" />}</button></li>)}</ul>}
+      <button type="button" aria-label="איזה קבוצות לנטר?" aria-haspopup="listbox" aria-expanded={open} className="flex h-12 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-right text-base" onClick={() => { if (listOpen || open) { setOpen(false); setListOpen(false); } else setOpen(true); }}><span className={where ? 'text-foreground' : 'text-muted-foreground'}>{label}</span><ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${open || listOpen ? 'rotate-180' : ''}`} /></button>
+      {open && <ul role="listbox" aria-label="איזה קבוצות לנטר?" className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-border bg-popover shadow-lg">{options.map(option => <li key={option.key}><button type="button" role="option" aria-selected={where === option.key} className="flex h-11 w-full items-center justify-between px-3 text-right text-base hover:bg-muted" onClick={() => { setWhere(option.key); setOpen(false); setListOpen(option.key !== 'all'); if (option.key === 'all') onChange([]); else onChange(value.filter(id => option.key === 'archived' ? archivedIds.has(id) : true)); }}>{option.label}{where === option.key && <Check className="h-4 w-4 text-primary" />}</button></li>)}</ul>}
     </div>
-    {(where === 'manual' || where === 'archived') && <div className="space-y-2 rounded-md border border-border p-2">
-      <div className="flex items-center gap-2"><Search className="h-5 w-5 shrink-0 text-muted-foreground" /><Input aria-label="חיפוש קבוצה" placeholder="חיפוש קבוצה" className="h-10 text-base" value={filter} onChange={e => setFilter(e.target.value)} /><Button type="button" variant="ghost" size="icon" aria-label="רענון קבוצות" onClick={onRefresh}><RefreshCw /></Button></div>
+    {listOpen && (where === 'manual' || where === 'archived') && <div className="space-y-2 rounded-md border border-border p-2">
+      <div className="flex items-center gap-2">{where === 'archived' ? <Button type="button" variant={everyArchived ? 'secondary' : 'ghost'} size="icon" className="h-10 w-10 shrink-0" aria-label="בחירת כל הקבוצות בארכיון" aria-pressed={everyArchived} onClick={() => onChange(everyArchived ? value.filter(id => !archivedIds.has(id)) : [...new Set([...value, ...allArchived])])}><CheckCheck className="h-5 w-5" /></Button> : <Search className="h-5 w-5 shrink-0 text-muted-foreground" />}<Input aria-label="חיפוש קבוצה" placeholder="חיפוש קבוצה" className="h-10 text-base" value={filter} onChange={e => setFilter(e.target.value)} /><Button type="button" variant="ghost" size="icon" aria-label="רענון קבוצות" onClick={onRefresh}><RefreshCw /></Button></div>
       {loading && !groups.length && <p role="status" className="text-sm text-muted-foreground">טוענים קבוצות…</p>}
       {error && !groups.length && <Button type="button" variant="outline" onClick={onRefresh}>טעינת קבוצות מחדש</Button>}
       <div className="max-h-64 overflow-y-auto">{list.filter(g => g.name.includes(filter.trim())).map(group => <label key={group.id} className="flex min-h-12 items-center gap-3 border-b border-border py-1.5 text-base last:border-0"><Checkbox checked={value.includes(group.id)} onCheckedChange={checked => onChange(checked === true ? [...new Set([...value, group.id])] : value.filter(id => id !== group.id))} /><GroupPhoto group={group} /><span className="min-w-0 break-words">{group.name}</span></label>)}</div>
