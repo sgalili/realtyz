@@ -169,10 +169,10 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
       if (shifted.error) throw new Error('תזמון החזרה נכשל');
     }
   }
-  // Contacts only: the follow-up chosen here decides what Rita does when someone replies.
-  if (input.followup && input.kind === 'contact') {
+  // Contacts and groups: the follow-up chosen here decides what Rita does when someone replies.
+  if (input.followup && input.kind !== 'status') {
     const { saveCampaignFollowups } = await import('./campaignReplies.server');
-    await saveCampaignFollowups(admin, input.workspace, connection.instance, [input.batch], input.followup);
+    await saveCampaignFollowups(admin, input.workspace, connection.instance, [input.batch, ...(input.repeat?.batches ?? [])], input.followup);
   }
   // Send now: move this launch's first batch to the front and dispatch immediately; the per-number gap between messages stays.
   if (input.immediate) {

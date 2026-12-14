@@ -9,7 +9,6 @@ import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { WHATSAPP_SCAN_RANGES, storedWhatsappTasksSchema, type WhatsAppScanRange, type WhatsAppScanTask } from '@/lib/clientWhatsAppScan';
 import { approveClientWhatsAppScanTask, startClientWhatsAppScan } from '@/lib/clientWhatsAppScan.functions';
 import type { RitaMode } from '@/lib/ritaMode';
-import { PersonalWaReplyIdentityField } from '@/components/leads/PersonalWaReplyIdentityField';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -188,8 +187,7 @@ export function ClientWhatsAppScanPanel({
 
         <section aria-labelledby="scan-rita-title" className="rounded-xl border border-border bg-muted/20 p-3">
           <h3 id="scan-rita-title" className="mb-3 text-base font-semibold">מצב ריטה מול הלקוח הזה</h3>
-          <RitaModeSelector size="lg" showCurrent hints={SCAN_RITA_HINTS} className="w-full [&_[role=radiogroup]]:grid [&_[role=radiogroup]]:grid-cols-3" label="מצב ריטה ללקוח בסריקת וואטסאפ" value={ritaMode} onChange={mode => void onRitaModeChange(mode)} />
-          <PersonalWaReplyIdentityField workspaceId={workspaceId} instance={setup.data?.instanceId ?? undefined} />
+          <RitaModeSelector size="lg" showCurrent hints={SCAN_RITA_HINTS} className="w-full [&_[role=radiogroup]]:grid [&_[role=radiogroup]]:grid-cols-3" label="מצב ריטה ללקוח בסריקת וואטסאפ" identityScopes={[`lead:${leadId}`]} value={ritaMode} onChange={mode => void onRitaModeChange(mode)} />
         </section>
 
         {scansQuery.isLoading && <div className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />טוען סריקות שמורות</div>}

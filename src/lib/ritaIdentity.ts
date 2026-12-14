@@ -1,0 +1,18 @@
+/** Who Rita's answers are signed as, per scope: "lead:<id>", "client:<kind>" or "workspace". Default: in my name. */
+export type RitaIdentity = 'self' | 'rita';
+
+function identities(extra: Record<string, unknown> | undefined): Record<string, unknown> {
+  const root = extra?.['rita_identities'];
+  return root && typeof root === 'object' && !Array.isArray(root) ? root as Record<string, unknown> : {};
+}
+
+/** The first scope with a saved choice wins, so a lead can differ from its client kind and the workspace. */
+export function ritaIdentityFor(extra: Record<string, unknown> | undefined, scopes: string[]): RitaIdentity {
+  const root = identities(extra);
+  for (const scope of [...scopes, 'workspace']) { const value = root[scope]; if (value === 'self' || value === 'rita') return value; }
+  return 'self';
+}
+
+export function ritaIdentityPatch(extra: Record<string, unknown> | undefined, scope: string, identity: RitaIdentity) {
+  return { extra: { ...(extra ?? {}), rita_identities: { ...identities(extra), [scope]: identity } } };
+}

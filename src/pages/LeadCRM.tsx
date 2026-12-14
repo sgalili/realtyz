@@ -2504,7 +2504,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       <div className="scrollbar-none flex h-10 min-w-0 items-center justify-center gap-2 overflow-x-auto whitespace-nowrap">
                         <Popover>
                           <PopoverTrigger asChild><button type="button" aria-label="מצב ריטה ללקוח זה" title="מצב ריטה ללקוח זה" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent hover:bg-muted"><RitaAvatar className="h-[22.5px] w-[22.5px] !rounded-[6px]" /></button></PopoverTrigger>
-                          <PopoverContent dir="rtl" align="center" className="w-auto p-2"><RitaModeSelector label="מצב ריטה ללקוח זה" value={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onChange={mode => void setCardRitaMode(selectedVoter.id, mode)} /></PopoverContent>
+                          <PopoverContent dir="rtl" align="center" className="w-auto p-2"><RitaModeSelector label="מצב ריטה ללקוח זה" identityScopes={[`lead:${selectedVoter.id}`]} value={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onChange={mode => void setCardRitaMode(selectedVoter.id, mode)} /></PopoverContent>
                         </Popover>
                         {channels.map((c) => {
                           const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
