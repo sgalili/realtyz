@@ -1,3 +1,4 @@
+import { ruleSettingsPatch, saveWithSettings } from './monitorRuleSettings';
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
@@ -10,7 +11,7 @@ export const readMonitorStack=createServerFn({method:'POST'}).middleware([requir
     context.supabase.from('fb_monitor_rules').select('*').eq('workspace_owner_id',data.workspace).order('created_at'),
     context.supabase.from('fb_monitor_matches').select('*').eq('workspace_owner_id',data.workspace).order('updated_at',{ascending:false}).limit(data.limit),
     context.supabase.from('fb_monitor_runs').select('id,rule_id,status,error,found_count,created_at,completed_at').eq('workspace_owner_id',data.workspace).order('created_at',{ascending:false}).limit(200),
-    context.supabase.from('fb_user_groups').select('group_id,group_name,is_selected').eq('workspace_owner_id',data.workspace).eq('is_blocked',false).limit(1000),
+    context.supabase.from('fb_user_groups').select('group_id,group_name,is_selected,group_icon').eq('workspace_owner_id',data.workspace).eq('is_blocked',false).limit(1000),
     context.supabase.from('messenger_page_bindings').select('page_id,page_name,page_avatar_url').eq('owner_id',data.workspace),
     context.supabase.from('fb_monitor_attributions').select('match_id,rule_id,matched_keywords').eq('workspace_owner_id',data.workspace).limit(5000),
   ]);
@@ -20,10 +21,13 @@ export const readMonitorStack=createServerFn({method:'POST'}).middleware([requir
 export const saveMonitorRule=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>scope.extend({id:z.string().uuid().optional(),rule:ruleInput}).parse(input)).handler(async({data,context})=>{
   const access=await context.supabase.rpc('ws_current_access',{_ws:data.workspace}); if(access.error || !access.data) throw new Error('אין הרשאה לסביבת העבודה');
   const row={...data.rule,workspace_owner_id:data.workspace,updated_at:new Date().toISOString()};
-  const saved=data.id?await context.supabase.from('fb_monitor_rules').update(row).eq('id',data.id).eq('workspace_owner_id',data.workspace).select('id').single():await context.supabase.from('fb_monitor_rules').insert(row).select('id').single();
+  const saved=data.id?await saveWithSettings(row,r=>context.supabase.from('fb_monitor_rules').update(r as never).eq('id',data.id!).eq('workspace_owner_id',data.workspace).select('id').single()):await saveWithSettings(row,r=>context.supabase.from('fb_monitor_rules').insert(r as never).select('id').single());
   if(saved.error) throw new Error('שמירת החיפוש נכשלה'); return saved.data;
 });
-export const changeMonitorRule=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>identity.extend({enabled:z.boolean().optional(),remove:z.boolean().default(false)}).parse(input)).handler(async({data,context})=>{
+export const changeMonitorRule=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>identity.extend({enabled:z.boolean().optional(),remove:z.boolean().default(false),patch:ruleSettingsPatch.optional()}).parse(input)).handler(async({data,context})=>{
+  if(data.patch){ const access=await context.supabase.rpc('ws_current_access',{_ws:data.workspace}); if(access.error || !access.data) throw new Error('אין הרשאה לסביבת העבודה');
+    const {group_ids,...rest}=data.patch; const patch={...rest,...(group_ids?{extra_group_ids:group_ids.filter(id=>/^\d+$/.test(id)),group_scope:group_ids.length?'replace':'connected'}:{}),updated_at:new Date().toISOString()};
+    const r=await saveWithSettings(patch,x=>context.supabase.from('fb_monitor_rules').update(x as never).eq('id',data.id).eq('workspace_owner_id',data.workspace)); if(r.error) throw new Error('עדכון החיפוש נכשל'); return {ok:true}; }
   const result=data.remove?await context.supabase.from('fb_monitor_rules').delete().eq('id',data.id).eq('workspace_owner_id',data.workspace):await context.supabase.from('fb_monitor_rules').update({enabled:data.enabled??false}).eq('id',data.id).eq('workspace_owner_id',data.workspace);
   if(result.error) throw new Error('עדכון החיפוש נכשל'); return {ok:true};
 });

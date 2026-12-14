@@ -25,28 +25,42 @@ export async function readWaConnectionStatus(admin: Client, userId: string, work
   return { status, stage: setup.stage, phone: setup.phone, instanceId: setup.instanceId };
 }
 
-/** Pulls incoming group messages from the user's own personal line; read-only. One day uses the incoming journal, longer windows also read each group's history. */
+/** Pulls incoming group messages from the user's own personal line; read-only. One day uses the incoming journal, longer windows also read recent history of the monitored groups. */
 async function recentGroupMessages(connection: PersonalGreenConnection, days: number, groupIds: string[]) {
-  const response = await fetch(`https://api.green-api.com/waInstance${connection.instance}/lastIncomingMessages/${encodeURIComponent(connection.token)}?minutes=${days * 1440}`, { signal: AbortSignal.timeout(20000) });
+  const journal = async (minutes: number) => fetch(`https://api.green-api.com/waInstance${connection.instance}/lastIncomingMessages/${encodeURIComponent(connection.token)}?minutes=${minutes}`, { signal: AbortSignal.timeout(20000) });
+  let response = await journal(days * 1440);
+  if (!response.ok && days > 1) response = await journal(1440);
   if (!response.ok) { console.error('[wa-group-monitor] lastIncomingMessages failed', response.status); throw new Error(`קריאת ההודעות מהוואטסאפ האישי נכשלה (HTTP ${response.status})`); }
-  const out = parseGroupMessages(await response.json());
+  const out = parseGroupMessages(await response.json().catch(() => []));
   if (days > 1 && groupIds.length) {
     const queue = groupIds.slice(0, WA_HISTORY_GROUP_LIMIT);
-    const worker = async () => { for (let id = queue.shift(); id; id = queue.shift()) {
-      const history = await personalGreenChatHistory(connection, id, 300).catch(() => []);
+    const deadline = Date.now() + 25000;
+    const worker = async () => { for (let id = queue.shift(); id && Date.now() < deadline; id = queue.shift()) {
+      const history = await Promise.race([personalGreenChatHistory(connection, id, 150).catch(() => []), new Promise<unknown[]>(resolve => setTimeout(() => resolve([]), 8000))]);
       out.push(...parseGroupMessages((Array.isArray(history) ? history : []).filter(item => item && typeof item === 'object' && (item as Record<string, unknown>)['type'] !== 'outgoing').map(item => ({ chatId: id, ...(item as Record<string, unknown>) }))));
     } };
-    await Promise.all([worker(), worker(), worker()]);
+    await Promise.all([worker(), worker(), worker(), worker()]);
   }
   return withinDays(dedupeMessages(out), days);
 }
 
-export async function runWaRules(admin: Client, userId: string, workspace: string, ruleIds: string[], accountId?: string, days = 1) {
+export async function runWaRules(admin: Client, userId: string, workspace: string, ruleIds: string[], accountId?: string, requestedDays?: number) {
   // A scan only reads incoming messages, so a send pause does not block it; replies still check the pause.
   const connection = await loadPersonalConnection(admin, workspace, accountId);
   const rules = await admin.from('wa_group_monitor_rules').select('*').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).in('id', ruleIds);
   if (rules.error) throw new Error('טעינת החיפושים נכשלה');
   if (!rules.data.length) throw new Error('אין חיפושים פעילים להרצה');
+  const days = requestedDays ?? Math.max(1, ...rules.data.map(rule => Number((rule as { scan_days?: number }).scan_days ?? 1)));
+  try { return await scanRules(admin, workspace, connection, rules.data, days); }
+  catch (e) {
+    const message = e instanceof Error ? e.message : 'הסריקה נכשלה';
+    await admin.from('wa_group_monitor_rules').update({ last_run_at: new Date().toISOString(), last_run_error: message.slice(0, 500) }).in('id', rules.data.map(rule => rule.id));
+    throw new Error(message);
+  }
+}
+
+async function scanRules(admin: Client, workspace: string, connection: PersonalGreenConnection, rulesData: Database['public']['Tables']['wa_group_monitor_rules']['Row'][], days: number) {
+  const rules = { data: rulesData };
   const groups = await personalGreenGroups(connection).catch(() => []);
   const wanted = rules.data.some(rule => !rule.group_ids.length) ? groups.map(g => g.id) : [...new Set(rules.data.flatMap(rule => rule.group_ids))];
   const messages = await recentGroupMessages(connection, days, wanted);

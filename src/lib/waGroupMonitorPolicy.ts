@@ -6,6 +6,8 @@ export const waRuleInput = z.object({
   keywords: z.array(z.string().trim().min(1).max(300)).min(1).max(20),
   enabled: z.boolean().default(true),
   group_ids: z.array(z.string().regex(/^[\d-]+@g\.us$/)).max(200).default([]),
+  scan_days: z.union([z.literal(1), z.literal(3), z.literal(7)]).default(1),
+  treatment: z.enum(['alert', 'self', 'copilot', 'copilot_rita', 'autopilot']).default('alert'),
 });
 export function normalizeHebrew(value: string): string {
   return value.normalize('NFKC').replace(/[\u0591-\u05C7]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -39,7 +41,7 @@ export function parseGroupMessages(raw: unknown): WaIncoming[] {
   return out;
 }
 /** Longer scans read at most this many groups' history, to keep a scan quick. */
-export const WA_HISTORY_GROUP_LIMIT = 40;
+export const WA_HISTORY_GROUP_LIMIT = 30;
 export function dedupeMessages(messages: WaIncoming[]): WaIncoming[] {
   const seen = new Set<string>();
   return messages.filter(m => !seen.has(m.messageId) && !!seen.add(m.messageId));

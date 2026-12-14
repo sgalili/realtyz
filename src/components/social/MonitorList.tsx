@@ -1,29 +1,35 @@
-import type { ReactNode } from 'react';
-import { Pencil, Play, Trash2 } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ChevronDown, Pencil, Play, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { MONITORING_TREATMENTS } from '@/lib/monitoringPresentation';
+import { MonitorSettings, SCAN_DAYS, type MonitorGroup, type MonitorSettingsValue } from './MonitorSettings';
 
-export type MonitorRow = { id: string; title: string; enabled: boolean; detail: string; terms?: string; status?: ReactNode; scanning: boolean };
-export const SCAN_DAYS = { 1: 'יום אחרון', 3: '3 ימים', 7: 'שבוע' } as const;
-export type ScanDays = keyof typeof SCAN_DAYS;
+export type MonitorRow = { id: string; title: string; enabled: boolean; settings: MonitorSettingsValue; terms?: string; status?: ReactNode; error?: string | null; scanning: boolean };
 
-/** All saved monitors in one compact card, right under the search field. "סריקה עכשיו" is always available. */
-export function MonitorList({ rows, days, onDays, note, onToggle, onScan, onEdit, onRemove }: {
-  rows: MonitorRow[]; days?: ScanDays; onDays?: (days: ScanDays) => void; note?: string | null;
+/** Saved monitors in one card, folded by default. Each monitor opens to its own settings, editable while it runs. */
+export function MonitorList({ rows, groups, groupsLoading, groupsError, onRefreshGroups, note, onToggle, onScan, onEdit, onRemove, onSettings }: {
+  rows: MonitorRow[]; groups: MonitorGroup[]; groupsLoading?: boolean; groupsError?: boolean; onRefreshGroups: () => void; note?: string | null;
   onToggle: (id: string, enabled: boolean) => void; onScan: (id: string) => void; onEdit: (id: string) => void; onRemove: (id: string) => void;
+  onSettings: (id: string, value: MonitorSettingsValue) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
   if (!rows.length) return null;
   return <section aria-label="הניטורים שלי" className="overflow-hidden rounded-lg border border-border bg-card">
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
-      <h2 className="text-base font-semibold">הניטורים שלי ({rows.length})</h2>
-      {days && onDays && <div className="flex gap-1" role="radiogroup" aria-label="טווח הסריקה">{([1, 3, 7] as const).map(value => <Button key={value} type="button" role="radio" aria-checked={days === value} size="sm" variant={days === value ? 'secondary' : 'ghost'} className="h-8 px-2 text-sm" onClick={() => onDays(value)}>{SCAN_DAYS[value]}</Button>)}</div>}
-    </div>
-    {note && <p role="status" className="border-b border-border px-3 py-2 text-sm text-muted-foreground">{note}</p>}
-    <ul className="divide-y divide-border">{rows.map(row => <li key={row.id} className="space-y-1 px-3 py-2">
-      <div className="flex items-start justify-between gap-3"><p className="line-clamp-2 min-w-0 break-words text-base font-semibold">{row.title}</p><Switch checked={row.enabled} aria-label={`הפעלת ${row.title}`} onCheckedChange={enabled => onToggle(row.id, enabled)} /></div>
-      <p className="text-sm text-muted-foreground">{row.detail}{row.terms ? ` · ריטה מחפשת: ${row.terms}` : ''}</p>
-      {row.status}
-      <div className="flex items-center justify-between gap-2"><Button type="button" variant="outline" size="sm" className="h-9 gap-1 text-sm" disabled={row.scanning} onClick={() => onScan(row.id)}><Play className="h-4 w-4" />{row.scanning ? 'סורקים…' : 'סריקה עכשיו'}</Button><div className="flex gap-1"><Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={`עריכת ${row.title}`} onClick={() => onEdit(row.id)}><Pencil className="h-4 w-4" /></Button><Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={`מחיקת ${row.title}`} onClick={() => onRemove(row.id)}><Trash2 className="h-4 w-4" /></Button></div></div>
-    </li>)}</ul>
+    <button type="button" aria-expanded={open} className="flex h-12 w-full items-center justify-between gap-2 px-3 text-right" onClick={() => setOpen(v => !v)}><span className="text-base font-semibold">הניטורים שלי ({rows.length})</span><ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} /></button>
+    {open && <>
+      {note && <p role="status" className="border-t border-border px-3 py-2 text-sm text-muted-foreground">{note}</p>}
+      <ul className="divide-y divide-border border-t border-border">{rows.map(row => { const isOpen = expanded === row.id; return <li key={row.id} className="space-y-2 px-3 py-2">
+        <div className="flex items-start justify-between gap-3">
+          <button type="button" aria-expanded={isOpen} className="min-w-0 flex-1 text-right" onClick={() => setExpanded(isOpen ? null : row.id)}><span className="line-clamp-2 break-words text-base font-semibold">{row.title}</span><span className="block text-sm text-muted-foreground">{MONITORING_TREATMENTS[row.settings.treatment]} · {SCAN_DAYS[row.settings.days]}{row.terms ? ` · ריטה מחפשת: ${row.terms}` : ''}</span></button>
+          <Switch checked={row.enabled} aria-label={`הפעלת ${row.title}`} onCheckedChange={enabled => onToggle(row.id, enabled)} />
+        </div>
+        {row.error && <p role="alert" className="text-sm text-destructive">הסריקה האחרונה נכשלה: {row.error}</p>}
+        {row.status}
+        {isOpen && <MonitorSettings value={row.settings} onChange={value => onSettings(row.id, value)} groups={groups} loading={groupsLoading} error={groupsError} onRefresh={onRefreshGroups} />}
+        <div className="flex items-center justify-between gap-2"><Button type="button" variant="outline" size="sm" className="h-9 gap-1 text-sm" disabled={row.scanning} onClick={() => onScan(row.id)}><Play className="h-4 w-4" />{row.scanning ? 'סורקים…' : 'סריקה עכשיו'}</Button>{isOpen && <div className="flex gap-1"><Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={`עריכת הביטויים ${row.title}`} onClick={() => onEdit(row.id)}><Pencil className="h-4 w-4" /></Button><Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={`מחיקת ${row.title}`} onClick={() => onRemove(row.id)}><Trash2 className="h-4 w-4" /></Button></div>}</div>
+      </li>; })}</ul>
+    </>}
   </section>;
 }

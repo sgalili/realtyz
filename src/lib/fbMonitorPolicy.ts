@@ -7,6 +7,7 @@ export const ruleInput = z.object({
   intent: z.enum(['any','buy','rent','sell_private','recommendation']), scan_scope: z.enum(['groups','page','both']),
   group_scope: z.enum(['connected','replace','append']), extra_group_ids: z.array(z.string()).max(200), page_ids: z.array(z.string().regex(/^\d+$/)).max(50),
   deal_type: z.enum(['any','sale','rent']), budget_min: z.number().nonnegative().nullable(), budget_max: z.number().nonnegative().nullable(),
+  scan_days: z.union([z.literal(1), z.literal(3), z.literal(7)]).optional(), treatment: z.enum(['alert','self','copilot','copilot_rita','autopilot']).optional(),
 }).refine(r => r.budget_min === null || r.budget_max === null || r.budget_max >= r.budget_min, 'התקציב המרבי קטן מהמינימלי');
 export function facebookSourceUrl(value: unknown): string | null {
   try { const u = new URL(String(value)); return u.protocol === 'https:' && (u.hostname === 'facebook.com' || u.hostname.endsWith('.facebook.com')) ? u.href : null; } catch { return null; }

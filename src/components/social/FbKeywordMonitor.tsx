@@ -10,8 +10,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { toast } from 'sonner';
 import { FbMonitorRuleEditor } from './FbMonitorRuleEditor';
 import { MonitorList } from './MonitorList';
+import type { MonitorSettingsValue } from './MonitorSettings';
+import { ruleSettings } from '@/lib/monitorRuleView';
 import { FbMonitorFinding } from './FbMonitorFinding';
-import { MONITORING_TREATMENTS, readMonitoringTreatment } from '@/lib/monitoringPresentation';
+import { saveMonitoringTreatment } from '@/lib/monitoringPresentation';
 import { FacebookCloudConnectGate } from './FacebookCloudConnectGate';
 import { useCloudSessionState } from '@/hooks/useCloudSession';
 type Rule = Database['public']['Tables']['fb_monitor_rules']['Row'];
@@ -38,7 +40,10 @@ export function FbKeywordMonitor({ paused = false, pageId = null }: { paused?: b
   const rules = (data?.rules ?? []).filter(rule => !pageId || !rule.page_ids.length || rule.page_ids.includes(pageId));
   const ruleIds = new Set(rules.map(rule => rule.id));
   const findings = (data?.matches ?? []).filter(m => m.status !== 'dismissed' && (!pageId || !m.rule_id || ruleIds.has(m.rule_id)));
-  const monitorList = <MonitorList rows={rules.map(rule => { const latest = data?.runs.find(r => r.rule_id === rule.id); const running = busy.includes(rule.id) || latest?.status === 'running' || latest?.status === 'queued'; return { id: rule.id, title: rule.keywords.join(' · '), enabled: rule.enabled, detail: MONITORING_TREATMENTS[readMonitoringTreatment(`toraff:monitor-treatment:fb:${user?.id}:${workspace}:${rule.id}`)], scanning: running, status: latest?.error ? <p role="alert" className="text-sm text-destructive">הסריקה נכשלה. אפשר לנסות שוב.</p> : undefined }; })} onToggle={(id, enabled) => void change({ data: { workspace, id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} onScan={id => void launch(id)} onEdit={id => setEditor(rules.find(rule => rule.id === id) ?? null)} onRemove={id => setRemove(rules.find(rule => rule.id === id) ?? null)} />;
+  const fbKey = (id: string) => `toraff:monitor-treatment:fb:${user?.id}:${workspace}:${id}`;
+  const fbGroups = (data?.groups.length ? data.groups : cachedGroups).map(g => ({ id: g.group_id, name: g.group_name ?? g.group_id, photo: (g as { group_icon?: string | null }).group_icon ?? null }));
+  const updateSettings = (id: string, value: MonitorSettingsValue) => { saveMonitoringTreatment(fbKey(id), value.treatment); void change({ data: { workspace, id, patch: { group_ids: value.groupIds, scan_days: value.days, treatment: value.treatment } } }).then(refresh).catch((e: Error) => toast.error(e.message)); };
+  const monitorList = <MonitorList rows={rules.map(rule => { const latest = data?.runs.find(r => r.rule_id === rule.id); const running = busy.includes(rule.id) || latest?.status === 'running' || latest?.status === 'queued'; return { id: rule.id, title: rule.keywords.join(' · '), enabled: rule.enabled, settings: ruleSettings(rule, fbKey(rule.id)), scanning: running, error: latest?.error ?? null }; })} groups={fbGroups} groupsLoading={stack.isLoading} groupsError={stack.isError} onRefreshGroups={refresh} onToggle={(id, enabled) => void change({ data: { workspace, id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} onScan={id => void launch(id)} onEdit={id => setEditor(rules.find(rule => rule.id === id) ?? null)} onRemove={id => setRemove(rules.find(rule => rule.id === id) ?? null)} onSettings={updateSettings} />;
   return <section dir="rtl" className="space-y-10">
     {cloud.data && !cloud.data.active && <div className="space-y-3 rounded-lg border border-border bg-card p-4"><h2 className="text-lg font-semibold">חיבור קבוצות פייסבוק</h2><p className="text-base text-muted-foreground">כדי לסנכרן את הקבוצות מהחשבון שלך, התחברו לפייסבוק דרך סביבת הענן המאובטחת. הקבוצות השמורות יוצגו גם במהלך הסנכרון.</p><FacebookCloudConnectGate alwaysVisible onSynced={refresh} /></div>}
     <FbMonitorRuleEditor key={`${editor?.id ?? 'new'}:${version}:${pageId ?? ''}`} pageId={pageId} monitors={monitorList} workspace={workspace} rule={editor} groups={data?.groups.length ? data.groups : cachedGroups} loading={stack.isLoading} error={stack.isError} onClose={reset} onSaved={refresh} />

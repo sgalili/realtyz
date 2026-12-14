@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { waRuleInput } from './waGroupMonitorPolicy';
+import { ruleSettingsPatch, saveWithSettings } from './monitorRuleSettings';
 const scope = z.object({ workspace: z.string().uuid(), accountId: z.string().uuid().optional() });
 const identity = scope.extend({ id: z.string().uuid() });
 async function guard(supabase: Parameters<typeof import('./personalWhatsAppCampaign.server').authorizePersonalWa>[0], userId: string, workspace: string) {
@@ -36,8 +37,8 @@ export const saveWaGroupRule = createServerFn({ method: 'POST' }).middleware([re
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
   const row = { ...data.rule, instance_id: connection.instance, event_activation_at: data.rule.enabled ? new Date().toISOString() : null, keywords: [...new Set(data.rule.keywords)], updated_at: new Date().toISOString() };
   const saved = data.id
-    ? await context.supabase.from('wa_group_monitor_rules').update(row).eq('id', data.id).eq('workspace_owner_id', data.workspace).eq('instance_id', connection.instance).select('id').single()
-    : await context.supabase.from('wa_group_monitor_rules').insert({ ...row, workspace_owner_id: data.workspace, created_by: context.userId }).select('id').single();
+    ? await saveWithSettings(row, r => context.supabase.from('wa_group_monitor_rules').update(r as never).eq('id', data.id!).eq('workspace_owner_id', data.workspace).eq('instance_id', connection.instance).select('id').single())
+    : await saveWithSettings({ ...row, workspace_owner_id: data.workspace, created_by: context.userId }, r => context.supabase.from('wa_group_monitor_rules').insert(r as never).select('id').single());
   if (saved.error) throw new Error('שמירת החיפוש נכשלה');
   // Free AI search: Rita derives the search terms once and keeps them on the rule.
   const { splitQueries } = await import('./monitorAiSearch');
@@ -46,15 +47,22 @@ export const saveWaGroupRule = createServerFn({ method: 'POST' }).middleware([re
   await context.supabase.from('wa_group_monitor_rules').update({ ai_terms: terms }).eq('id', saved.data.id).eq('workspace_owner_id', data.workspace);
   return { id: saved.data.id, terms };
 });
-export const changeWaGroupRule = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => identity.extend({ enabled: z.boolean().optional(), remove: z.boolean().default(false) }).parse(input)).handler(async ({ data, context }) => {
+export const changeWaGroupRule = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => identity.extend({ enabled: z.boolean().optional(), remove: z.boolean().default(false), patch: ruleSettingsPatch.optional() }).parse(input)).handler(async ({ data, context }) => {
   await guard(context.supabase, context.userId, data.workspace);
+  if (data.patch) {
+    const groups = data.patch.group_ids?.filter(id => /^[\d-]+@g\.us$/.test(id));
+    const patch = { ...data.patch, ...(groups ? { group_ids: groups } : {}), updated_at: new Date().toISOString() };
+    const result = await saveWithSettings(patch, r => context.supabase.from('wa_group_monitor_rules').update(r as never).eq('id', data.id).eq('workspace_owner_id', data.workspace));
+    if (result.error) throw new Error('העדכון נכשל');
+    return { ok: true };
+  }
   const result = data.remove
     ? await context.supabase.from('wa_group_monitor_rules').delete().eq('id', data.id).eq('workspace_owner_id', data.workspace)
     : await context.supabase.from('wa_group_monitor_rules').update({ enabled: data.enabled ?? true, event_activation_at: data.enabled === false ? null : new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', data.id).eq('workspace_owner_id', data.workspace);
   if (result.error) throw new Error('העדכון נכשל');
   return { ok: true };
 });
-export const runWaGroupRules = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => scope.extend({ ids: z.array(z.string().uuid()).min(1).max(20), days: z.union([z.literal(1), z.literal(3), z.literal(7)]).default(1) }).parse(input)).handler(async ({ data, context }) => {
+export const runWaGroupRules = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => scope.extend({ ids: z.array(z.string().uuid()).min(1).max(20), days: z.union([z.literal(1), z.literal(3), z.literal(7)]).optional() }).parse(input)).handler(async ({ data, context }) => {
   await guard(context.supabase, context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { runWaRules } = await import('./waGroupMonitor.server');

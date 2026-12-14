@@ -15,7 +15,9 @@ import { UserRound, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { WaMonitorConversations } from './WaMonitorConversations';
 import { MonitoringRuleForm, type MonitoringFormValue } from './MonitoringRuleForm';
-import { MonitorList, type ScanDays } from './MonitorList';
+import { MonitorList } from './MonitorList';
+import type { MonitorSettingsValue } from './MonitorSettings';
+import { ruleSettings } from '@/lib/monitorRuleView';
 import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 import { useAuth } from '@/hooks/useAuth';
 import { usePersonalWaGroups } from '@/hooks/usePersonalWaGroups';
@@ -55,7 +57,6 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
   const [formVersion, setFormVersion] = useState(0);
   const [remove, setRemove] = useState<Rule | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [days, setDays] = useState<ScanDays>(1);
   const q = useQuery({ queryKey: ['wa-group-monitor', workspace, resolvedAccountId], enabled: !!workspace && !!resolvedAccountId, refetchInterval: 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return read({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
   const groups = usePersonalWaGroups({ workspace: workspace ?? '', user: user?.id, instance, enabled: !!workspace && setup.data?.stage === 'connected', backgroundSync: true, read: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
   const seen = useRef<Set<string> | null>(null);
@@ -66,17 +67,20 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
   const treatmentKey = (id: string) => `toraff:monitor-treatment:wa:${user?.id}:${workspace}:${id}`;
   async function submit(value: MonitoringFormValue) {
     if (!workspace) return;
-    const result = await save({ data: { workspace, ...(editor ? { id: editor.id } : {}), accountId: resolvedAccountId ?? undefined, rule: { name: value.keywords.join(' · ').slice(0, 120), keywords: value.keywords, enabled: true, group_ids: value.groupIds } } });
+    const result = await save({ data: { workspace, ...(editor ? { id: editor.id } : {}), accountId: resolvedAccountId ?? undefined, rule: { name: value.keywords.join(' · ').slice(0, 120), keywords: value.keywords, enabled: true, group_ids: value.groupIds, scan_days: value.days, treatment: value.treatment } } });
     saveMonitoringTreatment(treatmentKey(result.id), value.treatment);
     toast.success('הניטור נשמר והופעל'); reset(); refresh();
   }
-  const launch = async (id: string) => { setBusy(id); try { const result = await run({ data: { workspace, ids: [id], days, accountId: resolvedAccountId ?? undefined } }); refresh(); toast.success(result.created ? `הסריקה הושלמה. נמצאו ${result.created} הודעות חדשות` : `הסריקה הושלמה. נבדקו ${result.scanned} הודעות ולא נמצאה התאמה חדשה`); } catch (e) { toast.error(e instanceof Error ? e.message : 'הסריקה נכשלה'); } finally { setBusy(null); } };
+  const launch = async (id: string) => { setBusy(id); try { const result = await run({ data: { workspace, ids: [id], accountId: resolvedAccountId ?? undefined } }); refresh(); toast.success(result.created ? `הסריקה הושלמה. נמצאו ${result.created} הודעות חדשות` : `הסריקה הושלמה. נבדקו ${result.scanned} הודעות ולא נמצאה התאמה חדשה`); } catch (e) { toast.error(e instanceof Error ? e.message : 'הסריקה נכשלה'); refresh(); } finally { setBusy(null); } };
   const blocked = q.data && q.data.connection.status !== 'connected' ? 'הוואטסאפ האישי לא מחובר כרגע. חברו אותו כדי לסרוק.' : q.data?.paused ? 'השליחה מושהית אחרי שליחה שלא אומתה. הסריקה עובדת, ומענה יישלח אחרי חידוש בעמוד הקמפיינים.' : null;
   const rules = (q.data?.rules ?? []).filter(rule => !!rule.event_activation_at || rule.enabled === false);
   const findings = q.data?.findings ?? [];
-  const monitorList = <MonitorList rows={rules.map(rule => ({ id: rule.id, title: rule.keywords.join(' · '), enabled: rule.enabled && !!rule.event_activation_at, detail: MONITORING_TREATMENTS[readMonitoringTreatment(treatmentKey(rule.id))], terms: aiTermsText((rule as { ai_terms?: unknown }).ai_terms), scanning: busy === rule.id }))} days={days} onDays={setDays} note={blocked} onToggle={(id, enabled) => void change({ data: { workspace, id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} onScan={id => void launch(id)} onEdit={id => setEditor(rules.find(rule => rule.id === id) ?? null)} onRemove={id => setRemove(rules.find(rule => rule.id === id) ?? null)} />;
+  const settingsOf = (rule: Rule) => ruleSettings(rule, treatmentKey(rule.id));
+  const updateSettings = (id: string, value: MonitorSettingsValue) => { saveMonitoringTreatment(treatmentKey(id), value.treatment); qc.setQueryData<Data>(['wa-group-monitor', workspace, resolvedAccountId], old => old ? { ...old, rules: old.rules.map(rule => rule.id === id ? { ...rule, group_ids: value.groupIds, scan_days: value.days, treatment: value.treatment } : rule) } : old); void change({ data: { workspace, id, patch: { group_ids: value.groupIds, scan_days: value.days, treatment: value.treatment } } }).then(refresh).catch((e: Error) => toast.error(e.message)); };
+  const groupOptions = (groups.data ?? []).map(g => ({ id: g.id, name: g.name, photo: g.photo ?? null, archived: !!(g as { archived?: boolean }).archived }));
+  const monitorList = <MonitorList rows={rules.map(rule => ({ id: rule.id, title: rule.keywords.join(' · '), enabled: rule.enabled && !!rule.event_activation_at, settings: settingsOf(rule), terms: aiTermsText((rule as { ai_terms?: unknown }).ai_terms), error: rule.last_run_error, scanning: busy === rule.id }))} groups={groupOptions} groupsLoading={groups.isLoading} groupsError={groups.isError} onRefreshGroups={() => void groups.refetch()} note={blocked} onToggle={(id, enabled) => void change({ data: { workspace, id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} onScan={id => void launch(id)} onEdit={id => setEditor(rules.find(rule => rule.id === id) ?? null)} onRemove={id => setRemove(rules.find(rule => rule.id === id) ?? null)} onSettings={updateSettings} />;
   return <section dir="rtl" className="space-y-10">
-    <MonitoringRuleForm key={`${editor?.id ?? 'new'}:${formVersion}`} {...(editor ? { initial: { keywords: editor.keywords, groupIds: editor.group_ids, treatment: readMonitoringTreatment(treatmentKey(editor.id)) } } : {})} monitors={monitorList} groups={groups.data ?? []} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
+    <MonitoringRuleForm key={`${editor?.id ?? 'new'}:${formVersion}`} {...(editor ? { initial: { keywords: editor.keywords, ...settingsOf(editor) } } : {})} monitors={monitorList} groups={groupOptions} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
     {q.isError && <p role="alert" className="text-base text-destructive">טעינת הניטורים נכשלה. <Button variant="link" onClick={refresh}>נסו שוב</Button></p>}
     {findings.length > 0 && <section className="space-y-4"><h2 className="text-xl font-semibold">הודעות שנמצאו</h2><div className="grid items-start gap-4 lg:grid-cols-2">{findings.map(f => <FindingCard key={`${f.id}:${f.draft_version}:${f.status}`} finding={f} rules={q.data?.rules ?? []} workspace={workspace} paused={paused || !!q.data?.paused} onDone={refresh} />)}</div></section>}
     <WaMonitorConversations paused={paused || !!q.data?.paused} />

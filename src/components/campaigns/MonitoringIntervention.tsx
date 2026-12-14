@@ -89,9 +89,10 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
 }
 
 function PageIdentity({ page, count }: { page: { page_name: string | null; page_avatar_url?: string | null } | null; count: number }) {
+  const [failed, setFailed] = useState(false);
   const name = page?.page_name?.trim() || 'דף פייסבוק';
   return <span className="flex w-full min-w-0 items-center justify-start gap-2 text-right">
-    {page?.page_avatar_url ? <img src={page.page_avatar_url} alt="" referrerPolicy="no-referrer" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{name.slice(0, 2)}</span>}
+    {page?.page_avatar_url && !failed ? <img src={page.page_avatar_url} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{name.slice(0, 2)}</span>}
     <span className="min-w-0"><span className="block truncate text-sm font-semibold">{page ? name : 'פייסבוק'}</span><span className="block truncate text-xs font-normal text-muted-foreground">{!page ? 'לא חובר דף' : count > 1 ? `${count} דפים מחוברים` : 'קבוצות פייסבוק'}</span></span>
   </span>;
 }
