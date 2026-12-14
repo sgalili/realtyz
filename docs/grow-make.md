@@ -66,3 +66,9 @@ Price saves and daily-spend-cap changes enqueue issuer checks for accounts with 
 ## Full path diagnostic (Super Admin)
 
 Settings > "בדיקת מסלול מלא" runs `diagnose` for sandbox and then live, stopping at the first failed step: saved Make webhook, `GROW_MAKE_NOTIFY_SECRET`, `test`, `capabilities`, and in sandbox only `create` of a 1 ILS diagnostic order (purpose `quick_charge`). Pay that link with a Grow test card, then "בדיקה אם התשלום אושר" (`diagnose_order`) confirms Make's notify, verify and approve completed. Live never creates a link here.
+
+## תרחיש מתוקן (14.12.2026)
+- create: cField1 = order_id, cField2 = user_id, הסכום מ-amount_ils, בלי פרטי לקוח קבועים.
+- notify: נשלח לאפליקציה עם action "notify", order_id, transaction_id, amount_ils, status ו-process_id, וכותרת x-grow-notify-secret ששווה ל-GROW_MAKE_NOTIFY_SECRET ב-Supabase.
+- אם אין בתרחיש מסלול verify, האפליקציה מאשרת לפי ההודעה המאומתת בסוד: סטטוס הצלחה וסכום זהה להזמנה. מסלול approve הוא רשות.
+- שדרוג מומלץ בהמשך: להוסיף ב-Make את רכיבי Grow "Approve Transaction" ובדיקת עסקה.

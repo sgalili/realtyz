@@ -48,12 +48,20 @@ const schema = z.discriminatedUnion('action', [
   // Super Admin end-to-end check of one environment, step by step, without charging anyone.
   z.object({ action: z.literal('diagnose'), environment: z.enum(['sandbox', 'live']) }),
   z.object({ action: z.literal('diagnose_order'), order_id: z.string().uuid() }),
-  z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128) }),
+  z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128), amount_ils: z.union([z.number(), z.string().max(32)]).optional(), status: z.union([z.number(), z.string().max(32)]).optional(), process_id: z.string().max(128).optional() }),
 ]);
 
 // This is a Make scenario contract, not a raw Grow API payload. The scenario
 // handles Grow connection/OTP, creation, status retrieval and acknowledgment.
 const callMake = callGrowMake;
+// Grow reports success as status 1 (request) or statusCode 2 (paid); Make may relay either.
+function growNotifyPaid(status: unknown) {
+  return ['1', '2', 'approved', 'paid', 'success'].includes(String(status ?? '').trim().toLowerCase());
+}
+function growNotifyAmount(value: unknown) {
+  const amount = Number(String(value ?? '').replace(/[^\d.]/g, ''));
+  return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : NaN;
+}
 async function creditRate(admin: ReturnType<typeof adminClient>) {
   const { data } = await admin.from('credit_conversion_settings').select('*').limit(1).maybeSingle();
   const r = Number((data as Record<string, unknown> | null)?.credits_per_ils ?? 4);
@@ -129,10 +137,19 @@ Deno.serve(async req => {
       if (error || !order) return json({ error: 'order_not_found' }, 404);
       stage = 'verify_payment';
       // Independent provider readback through Make, never trust notification amounts.
-      const verified = z.object({ paid: z.literal(true), order_id: z.string().uuid(), transaction_id: z.string(), amount_ils: z.number(), currency: z.literal('ILS'), environment: z.enum(['live','sandbox']) }).safeParse(await callMake(order.environment, { action: 'verify', order_id: order.id, transaction_id: body.transaction_id }));
-      if (!verified.success || verified.data.order_id !== order.id || verified.data.transaction_id !== body.transaction_id || verified.data.amount_ils !== Number(order.amount_ils) || verified.data.environment !== order.environment) return json({ error: 'payment_not_verified' }, 409);
+      // Prefer an independent readback through Make's verify route. When the
+      // scenario has none, fall back to the authenticated notification itself:
+      // it must carry a success status and exactly the order amount.
+      const readback = await callMake(order.environment, { action: 'verify', order_id: order.id, transaction_id: body.transaction_id }, 10000).catch(() => null);
+      const verified = z.object({ paid: z.literal(true), order_id: z.string().uuid(), transaction_id: z.string(), amount_ils: z.number(), currency: z.literal('ILS'), environment: z.enum(['live','sandbox']) }).safeParse(readback);
+      if (verified.success) {
+        if (verified.data.order_id !== order.id || verified.data.transaction_id !== body.transaction_id || verified.data.amount_ils !== Number(order.amount_ils) || verified.data.environment !== order.environment) return json({ error: 'payment_not_verified' }, 409);
+      } else if (!growNotifyPaid(body.status) || growNotifyAmount(body.amount_ils) !== Number(order.amount_ils)) {
+        return json({ error: 'payment_not_verified' }, 409);
+      }
+      const paidAmount = Number(order.amount_ils);
       const renewal = order.purpose === 'personal_whatsapp' && order.status === 'paid' && order.transaction_id !== body.transaction_id;
-      const { data: completed, error: completeError } = await admin.rpc(renewal ? 'complete_grow_renewal' : 'complete_grow_payment', { _order_id: order.id, _transaction_id: body.transaction_id, _amount_ils: verified.data.amount_ils, _environment: order.environment });
+      const { data: completed, error: completeError } = await admin.rpc(renewal ? 'complete_grow_renewal' : 'complete_grow_payment', { _order_id: order.id, _transaction_id: body.transaction_id, _amount_ils: paidAmount, _environment: order.environment });
       if (completeError) return json({ error: renewal ? 'renewal_completion_failed' : 'payment_completion_failed' }, 409);
       if (!renewal && canSaveGrowCard({ ...order, status: 'paid' })) {
         stage = 'save_card_reference';
@@ -149,8 +166,10 @@ Deno.serve(async req => {
       }
       await deliverPaymentSms(admin, typeof completed?.order_id === 'string' ? completed.order_id : order.id);
       stage = 'acknowledge';
-      const acknowledged = await callMake(order.environment, { action: 'approve', order_id: order.id, transaction_id: body.transaction_id });
-      if (acknowledged?.approved !== true) return json({ error: 'notification_acknowledgment_failed', recorded: true }, 502);
+      // Approval is best effort: the payment is already recorded, and a repeated
+      // notification is idempotent.
+      const acknowledged = await callMake(order.environment, { action: 'approve', order_id: order.id, transaction_id: body.transaction_id, process_id: body.process_id ?? '' }, 10000).catch(() => null);
+      if (acknowledged?.approved !== true) console.warn('[grow-payments] approve route missing or failed');
       return json(completed);
     }
     const caller = await requireCaller(req, ['user']);
