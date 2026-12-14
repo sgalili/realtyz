@@ -11,6 +11,10 @@ import { inspectText, OUT, record, watchErrors } from './checks';
 const OWN_PHONE = '0546811841';
 const OWN_INTL = '972546811841';
 const OWN_GROUP = 'שי גלילי';
+/** Yoram agreed to receive test messages and reply to them, so follow-ups can be checked end to end. */
+const REPLIER_PHONE = '0537929952';
+const REPLIER_INTL = '972537929952';
+const ALLOWED = new Set([OWN_PHONE, OWN_INTL, REPLIER_PHONE, REPLIER_INTL]);
 const CAMPAIGN = '/campaigns?tab=broadcast&channel=whatsapp&wa=personal';
 const LIST = '/campaigns?channel=whatsapp&wa=personal&view=campaigns';
 
@@ -68,7 +72,7 @@ async function guardSends(page: Page) {
     const phones = [...body.matchAll(/(?<!\d)(?:972|0)5\d{8}(?!\d)/g)].map((m) => m[0]);
     const chats = [...body.matchAll(/(\d{9,15})@c\.us/g)].map((m) => m[1]);
     const groups = new Set([...body.matchAll(/([\w-]{6,})@g\.us/g)].map((m) => m[1]));
-    const foreign = [...phones, ...chats].filter((p) => p !== OWN_PHONE && p !== OWN_INTL);
+    const foreign = [...phones, ...chats].filter((p) => !ALLOWED.has(p));
     const allowed = foreign.length === 0 && (phones.length + chats.length + groups.size) > 0 && (groups.size === 0 || (groups.size === 1 && groupSendAllowed));
     if (allowed) return route.continue();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ blocked_by_tester: true }) });
@@ -84,11 +88,11 @@ async function goStep(c: Ctx, label: string) {
 }
 
 async function openCampaign(c: Ctx) {
+  // A broker starting a new campaign: drop the saved draft (and any summary screen) and start at step 1.
   await c.page.goto(CAMPAIGN); await settle(c.page);
-  // Start every journey from a clean first step.
-  for (let i = 0; i < 4 && (await visible(c.page.getByRole('button', { name: 'לשלב הקודם' }).first())); i++) {
-    await c.page.getByRole('button', { name: 'לשלב הקודם' }).first().click(); await c.page.waitForTimeout(400);
-  }
+  await c.page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('toraff:personal-wa-draft:')) localStorage.removeItem(k); });
+  await c.page.reload(); await settle(c.page);
+  if (await visible(steps(c))) await goStep(c, 'יעד');
 }
 
 async function pickDestination(c: Ctx, label: string) {
@@ -118,8 +122,10 @@ async function pickOne(c: Ctx, query: string, rowText: RegExp) {
   const box = row.getByRole('checkbox').first();
   if (!(await box.isChecked().catch(() => false))) { await box.click(); await c.page.waitForTimeout(500); }
   ok(c, `נמצא ונבחר "${query}"`);
-  const next = c.page.getByRole('button', { name: /נבחרו 1 והמשך/ });
+  const next = c.page.getByRole('button', { name: /נבחרו \d+ והמשך/ });
   if (!(await visible(next))) { await fail(c, 'נמענים', 'אחרי בחירה אחת לא הופיע "נבחרו 1 והמשך"', 'לבדוק את כפתור ההמשך'); return false; }
+  const picked = Number((await next.innerText()).match(/\d+/)?.[0] ?? 0);
+  if (picked !== 1) { await fail(c, 'נמענים', `נבחרו ${picked} במקום 1`, 'לבדוק בחירה שנשארה מטיוטה'); return false; }
   await banner(c, 'שלב 2: "נבחרו 1 והמשך"');
   await next.click(); await c.page.waitForTimeout(800);
   return true;
@@ -152,28 +158,21 @@ async function writeFree(c: Ctx, text: string) {
   return true;
 }
 
-/** Step 4: every activity mode cube, then the send button state. */
-async function finalStep(c: Ctx, mode = 'alert') {
-  await banner(c, 'שלב 4: אופן הפעילות');
+/** Step 4: choose the one activity mode of this journey, then check the send button. */
+async function finalStep(c: Ctx, mode = 'alert', modeLabel = '') {
+  await banner(c, `שלב 4: אופן הפעילות "${modeLabel || mode}"`);
   const cont = c.page.getByRole('button', { name: /^המשך$/ });
   if (await visible(cont)) { await cont.click(); await c.page.waitForTimeout(700); }
-  const groups = await c.page.locator('[role="radiogroup"]:has([data-mode])').all();
-  if (!groups.length) note(c, 'לא נמצאו קוביות "אופן הפעילות" בשלב השליחה');
-  for (const group of groups) {
-    const cubes = await group.locator('[role="radio"]').all();
-    for (const cube of cubes) {
-      const name = (await cube.getAttribute('aria-label')) ?? (await cube.innerText()).trim();
-      await banner(c, `שלב 4: אופן "${name}"`);
-      await cube.click(); await c.page.waitForTimeout(500);
-      const checked = await group.locator('[role="radio"][aria-checked="true"]').count();
-      if (checked !== 1 || (await cube.getAttribute('aria-checked')) !== 'true') await fail(c, 'אופן הפעילות', `אחרי בחירת "${name}" מסומנות ${checked} קוביות`, 'לוודא בחירה אחת');
-    }
+  const group = c.page.locator('[role="radiogroup"]:has([data-mode])').first();
+  if (!(await visible(group))) note(c, 'לא נמצאו קוביות "אופן הפעילות" בשלב השליחה');
+  else {
     const chosen = group.locator(`[data-mode="${mode}"]`);
-    if (await visible(chosen)) {
-      await banner(c, `שלב 4: נבחר אופן הפעילות לשליחה`);
-      await chosen.click(); await c.page.waitForTimeout(400);
-      if ((await chosen.getAttribute('aria-checked')) === 'true') ok(c, `נבחר אופן הפעילות "${mode}" לשליחה`);
-      else await fail(c, 'אופן הפעילות', `אופן "${mode}" לא נשאר מסומן`, 'לבדוק את בחירת אופן הפעילות');
+    if (!(await visible(chosen))) await fail(c, 'אופן הפעילות', `אין קובייה "${modeLabel || mode}"`, 'לבדוק את קוביות אופן הפעילות');
+    else {
+      if ((await chosen.getAttribute('aria-checked')) !== 'true') { await chosen.click(); await c.page.waitForTimeout(500); }
+      const checked = await group.locator('[role="radio"][aria-checked="true"]').count();
+      if ((await chosen.getAttribute('aria-checked')) === 'true' && checked === 1) ok(c, `נבחר אופן הפעילות "${modeLabel || mode}"`);
+      else await fail(c, 'אופן הפעילות', `אחרי בחירת "${modeLabel || mode}" מסומנות ${checked} קוביות`, 'לוודא בחירה אחת');
     }
   }
   const send = c.page.getByRole('button', { name: /שליחה מיידית|הוספה לתור/ }).first();
@@ -207,6 +206,42 @@ async function verifyInList(c: Ctx, text: string) {
   await fail(c, 'רשימת קמפיינים', 'הקמפיין שנשלח לא הופיע ברשימה אחרי 30 שניות', 'לבדוק את רענון הרשימה');
 }
 
+/** Waits for Yoram to answer in the inbox chat, then checks what the system did by the chosen mode. */
+async function verifyFollowup(c: Ctx, sentText: string, mode: string, label: string) {
+  const instance = await c.page.evaluate(() => { const k = Object.keys(localStorage).find((key) => key.startsWith('personal-wa-last-instance:')); return k ? localStorage.getItem(k) : null; });
+  if (!instance) { await fail(c, 'שיחת המשך', 'לא נמצא חשבון הוואטסאפ לפתיחת הצ׳אט', 'לבדוק את בחירת החשבון'); return; }
+  await c.page.goto(`/inbox?section=leads&instance=${encodeURIComponent(instance)}&waChat=${REPLIER_INTL}@c.us`); await settle(c.page);
+  const rows = c.page.locator('div[data-message-id]');
+  const tail = async () => {
+    const all = await rows.evaluateAll((els) => els.map((e) => ({ out: e.classList.contains('justify-end'), text: (e.textContent ?? '').trim() })));
+    let i = -1; all.forEach((m, n) => { if (m.out && m.text.includes(sentText)) i = n; });
+    return i < 0 ? null : all.slice(i + 1);
+  };
+  await banner(c, `יורם: נא לענות להודעה "${label}" בוואטסאפ`);
+  let after: { out: boolean; text: string }[] | null = null;
+  for (let t = 0; t < 60; t++) { // up to 10 minutes for Yoram's reply
+    after = await tail();
+    if (after?.some((m) => !m.out)) break;
+    await c.page.waitForTimeout(10_000); await c.page.reload(); await settle(c.page);
+  }
+  if (!after) { await fail(c, 'שיחת המשך', 'ההודעה שנשלחה לא מופיעה בצ׳אט עם יורם', 'לבדוק את סנכרון הצ׳אט'); return; }
+  if (!after.some((m) => !m.out)) { note(c, `יורם לא ענה בזמן במצב "${label}", שיחת ההמשך לא נבדקה`); return; }
+  ok(c, 'התקבלה תשובה מיורם');
+  await banner(c, `בודק את תגובת המערכת במצב "${label}"`);
+  const expectsReply = mode === 'self' || mode === 'autopilot';
+  let replied = false;
+  for (let t = 0; t < 18; t++) { // up to 3 minutes for an automatic answer
+    const rest = await tail() ?? [];
+    const firstIn = rest.findIndex((m) => !m.out);
+    replied = rest.slice(firstIn + 1).some((m) => m.out);
+    if (replied || (!expectsReply && t >= 6)) break;
+    await c.page.waitForTimeout(10_000); await c.page.reload(); await settle(c.page);
+  }
+  if (expectsReply) { if (replied) ok(c, `נשלח מענה אוטומטי במצב "${label}"`); else await fail(c, 'שיחת המשך', `במצב "${label}" לא נשלח מענה אוטומטי תוך 3 דקות`, 'לבדוק את מנוע ההמשך'); }
+  else if (replied) await fail(c, 'שיחת המשך', `במצב "${label}" נשלחה תשובה בלי אישור`, 'לבדוק שהמצב לא עונה לבד');
+  else ok(c, mode === 'copilot' ? 'חצי אוטומט: לא נשלח לבד (אמור להמתין לאישור)' : 'התראה בלבד: לא נשלחה תשובה');
+}
+
 async function journey(c: Ctx, name: string, run: () => Promise<void>) {
   c.journey = name;
   await test.step(name, async () => {
@@ -215,7 +250,7 @@ async function journey(c: Ctx, name: string, run: () => Promise<void>) {
 }
 
 test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) => {
-  test.setTimeout(45 * 60_000);
+  test.setTimeout(120 * 60_000);
   const view = info.project.name === 'mobile' ? 'מובייל' : 'דסקטופ';
   const c: Ctx = { page, view, errors: watchErrors(page), journey: 'כניסה' };
   await guardSends(page);
@@ -232,7 +267,7 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
   // Each channel runs to the end once per activity mode, with a real send to the owner only.
   const MODES: [string, string][] = [['alert', 'התראה בלבד'], ['self', 'מענה בשמי'], ['copilot', 'חצי אוטומט'], ['autopilot', 'טייס אוטומטי']];
   const channels = [
-    { name: 'אנשי קשר', query: OWN_PHONE, row: /6811841|שי/, group: false },
+    { name: 'אנשי קשר', query: REPLIER_PHONE, row: /7929952|יורם/, group: false },
     { name: 'קבוצות', query: OWN_GROUP, row: new RegExp(OWN_GROUP), group: true },
   ];
   for (const channel of channels) {
@@ -247,14 +282,15 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
         await openCampaign(c);
         if (!(await pickDestination(c, channel.name))) return;
         if (!(await pickOne(c, channel.query, channel.row))) return;
-        const text = `בדיקת בודק ${stamp} ${view} ${channel.name} ${label}`;
+        const text = channel.group ? `בדיקת בודק ${stamp} ${view} ${channel.name} ${label}` : `שלום יורם, הודעת בדיקה של TORAFF (${label}, ${stamp}). אפשר לענות כאן כל תשובה`;
         if (!(await writeFree(c, text))) return;
-        const send = await finalStep(c, mode);
+        const send = await finalStep(c, mode, label);
         if (!send || !real) return;
         groupSendAllowed = channel.group;
         await sendAndVerify(c, send);
         groupSendAllowed = false;
         await verifyInList(c, text);
+        if (!channel.group) await verifyFollowup(c, text, mode, label);
       });
     }
   }
