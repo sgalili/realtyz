@@ -10,6 +10,15 @@ async function settle(page: Page) {
   await page.waitForLoadState('domcontentloaded');
   await page.waitForLoadState('networkidle', { timeout: 12_000 }).catch(() => undefined);
   await page.waitForTimeout(700);
+  // Onboarding and announcement popups cover the page: close them the way a person would.
+  for (let i = 0; i < 3; i++) {
+    const dialog = page.locator('[role="dialog"][data-site-dialog="true"]:visible').first();
+    if (!(await dialog.isVisible().catch(() => false))) break;
+    const skip = dialog.getByText('אל תציג לי את זה יותר');
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+    else await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+  }
 }
 const visible = (locator: ReturnType<Page['locator']>) => locator.isVisible().catch(() => false);
 const passed: string[] = [];
@@ -28,7 +37,7 @@ async function stepper(page: Page, view: string, errors: ReturnType<typeof watch
   ok('עיגולי השלבים מוצגים');
   if (await visible(page.getByRole('button', { name: 'לשלב הקודם' }))) await record(page, { page: path, area: 'שלב ראשון', severity: 'שבור', issue: '"הקודם" מוצג בשלב הראשון', action: 'להסתיר את "הקודם" בשלב הראשון' }, view);
   else ok('בשלב הראשון אין "הקודם"');
-  const tile = page.locator('main [data-feature], main button:has(img)').first();
+  const tile = page.getByRole('button', { name: 'אנשי קשר', exact: true }).first();
   if (await visible(tile)) {
     await tile.click(); await page.waitForTimeout(800);
     const prev = page.getByRole('button', { name: 'לשלב הקודם' });
