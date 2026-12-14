@@ -98,12 +98,12 @@ async function pickOne(c: Ctx, query: string, rowText: RegExp) {
   if (!(await visible(region))) { await fail(c, 'נמענים', 'רשימת הבחירה לא נפתחה', 'לבדוק את שלב הנמענים'); return false; }
   const all = region.getByRole('checkbox', { name: /בחירת כל/ });
   if (await all.isChecked().catch(() => false)) { await all.click(); ok(c, 'בוטלה בחירת הכול'); }
-  const searchToggle = region.getByRole('button', { name: 'חיפוש' }).first();
-  if (await visible(searchToggle)) await searchToggle.click();
-  const input = region.locator('input[type="search"], input[type="text"]').first();
+  // The search box may already be open; the magnifier toggles it, so press it only when the box is hidden.
+  const input = c.page.getByRole('textbox', { name: 'חיפוש לפי שם או מספר' }).first();
+  if (!(await visible(input))) await c.page.getByRole('button', { name: 'חיפוש' }).first().click().catch(() => undefined);
   if (!(await visible(input))) { await fail(c, 'חיפוש', 'אין שדה חיפוש ברשימה', 'להוסיף חיפוש לרשימת הנמענים'); return false; }
   await input.fill(query); await c.page.waitForTimeout(1200);
-  const row = region.locator('label').filter({ hasText: rowText }).first();
+  const row = c.page.locator('main label').filter({ hasText: rowText }).first();
   if (!(await visible(row))) { await fail(c, 'חיפוש', `החיפוש "${query}" לא מצא את ${rowText.source}`, 'לבדוק את החיפוש ברשימה'); return false; }
   await row.getByRole('checkbox').first().click(); await c.page.waitForTimeout(500);
   ok(c, `נמצא ונבחר "${query}"`);
