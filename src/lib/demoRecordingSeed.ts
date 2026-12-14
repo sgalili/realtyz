@@ -1,0 +1,51 @@
+import { demoContactIdentities } from './demoIdentities';
+import { demoPropertySnapshots } from './demoPropertySnapshots';
+
+/** The only real numbers a recording workspace may hold (Shay and Yoram); every other client keeps a fictional number. */
+export const RECORDING_REAL_PHONES = ['972546811841', '972537929952'] as const;
+
+const uuid = () => crypto.randomUUID();
+const toIntl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
+
+/** Rows that copy the demo workspace's fictional properties and clients into a real recording workspace. */
+export function buildRecordingSeed(owner: string, origin: string) {
+  const now = new Date().toISOString();
+  const abs = (url: string) => (/^https?:/.test(url) ? url : `${origin}${url.startsWith('/') ? '' : '/'}${url}`);
+  const listings = demoPropertySnapshots.map((s, i) => {
+    const title = `${s.features.property_type} ${s.rooms} חדרים ב${s.city}`;
+    return {
+      id: uuid(), user_id: owner, owner_id: owner, workspace_owner_id: owner, slug: `demo-rec-${owner.slice(0, 8)}-${i + 1}`,
+      property_title: title, description: s.description, long_description: s.description, city: s.city, address: s.address,
+      deal_type: s.deal_type, asking_price: s.price, rooms: s.rooms, sqm: s.sqm, floor: s.floor, features: s.features,
+      elevator: Boolean((s.features as Record<string, unknown>).elevator ?? true), parking: true,
+      media_photos: s.photos.map(abs), image_url: abs(s.photos[0]), status: 'live', is_published: true, source: 'manual',
+      created_at: now, updated_at: now,
+    };
+  });
+  let real = 0;
+  const leads = demoContactIdentities.map((c, i) => {
+    const deal = c.kind === 'buyer' || c.kind === 'seller' ? 'sale' : 'rent';
+    const same = listings.filter(l => l.deal_type === deal);
+    const linked = same[i % Math.max(1, same.length)] ?? listings[0];
+    // The first male buyer and the first male seller get the two allowed real numbers, so real sends reach only Shay and Yoram.
+    const useReal = c.gender === 'male' && real < RECORDING_REAL_PHONES.length && (c.kind === (real === 0 ? 'buyer' : 'seller'));
+    const phone = useReal ? RECORDING_REAL_PHONES[real++] : toIntl(c.phone);
+    return {
+      id: uuid(), workspace_owner_id: owner, assigned_to: owner, full_name: c.name, gender: c.gender, phone_number: phone, email: c.email,
+      city: c.city, neighborhood: c.neighborhood, operating_area: c.city, profile_picture_url: abs(c.avatar),
+      address: c.kind === 'seller' || c.kind === 'landlord' ? `${linked.address}, ${linked.city}` : null,
+      lead_category: c.kind, deal_type: deal, interest_tag: deal, notes: c.notes, linked_listing_id: linked.id,
+      status: ['new', 'qualified', 'contacted'][i % 3], lead_stage: ['new', 'tour', 'negotiation', 'closed'][i % 4], lifecycle_stage: ['lead', 'active', 'active', 'client'][i % 4],
+      preferences: { lead_kind: c.kind, rooms: c.rooms, budget: c.budget, notes: c.notes, areas: [c.city] },
+      // Never let Rita write on her own in the recording workspace: drafts only.
+      rita_mode: 'semi', ai_autopilot: false, is_demo: true, sentiment: 'positive',
+      received_at: new Date(Date.now() - (30 - i) * 86400000).toISOString(), created_at: now,
+    };
+  });
+  const owners: Array<[string, string]> = [];
+  for (const lead of leads) {
+    if ((lead.lead_category === 'seller' || lead.lead_category === 'landlord') && !owners.some(([id]) => id === lead.linked_listing_id)) owners.push([lead.linked_listing_id, lead.id]);
+  }
+  const leadListings = leads.map(lead => ({ id: uuid(), lead_id: lead.id, listing_id: lead.linked_listing_id, relation: lead.lead_category === 'seller' || lead.lead_category === 'landlord' ? 'owner' : 'interested', created_at: now }));
+  return { listings, leads, owners, leadListings };
+}

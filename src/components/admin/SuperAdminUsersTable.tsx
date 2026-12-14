@@ -1,3 +1,4 @@
+import { SuperAdminRecordingSeedCard } from './SuperAdminRecordingSeedCard';
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -152,6 +153,7 @@ export function SuperAdminUsersTable() {
       </div>
       <CollapsibleContent id="admin-create-user-pane">
         <div className="pt-3"><SuperAdminCreateUserCard /></div>
+        <div className="pt-3"><SuperAdminRecordingSeedCard /></div>
       </CollapsibleContent>
     </Collapsible>
     <div id="admin-users-search" ref={node => { if (node) node.toggleAttribute('inert', !searchOpen); }} aria-hidden={!searchOpen} className={`grid transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none ${searchOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
