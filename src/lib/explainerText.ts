@@ -14,7 +14,8 @@ export const EXPLAINER_BUTTONS = {
   prev: 'הקודם',
   done: 'הבנתי, יאללה',
   skip: { m: 'דלג', f: 'דלגי' },
-  never: { m: 'אל תציג לי את זה יותר', f: 'אל תציגי לי את זה יותר' },
+  /** Ends the automatic guide for good; the question mark still brings it back. */
+  never: 'הבנתי',
   start: { m: 'בוא נתחיל', f: 'בואי נתחיל' },
   soundOn: 'הפעלת צלילים',
   soundOff: 'השתקת צלילים',
