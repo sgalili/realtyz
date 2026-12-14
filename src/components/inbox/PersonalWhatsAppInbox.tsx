@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PersonalWaChatBubbles } from './PersonalWaChatBubbles';
+import { CampaignReplyDrafts } from './CampaignReplyDrafts';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
@@ -98,6 +99,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
           {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>הודעות קודמות</Button>}
           <PersonalWaChatBubbles messages={messages} me={{name:'אני',photo:ownPhoto.data??null}} contact={{name:selected?.name??chat,photo:contactPhoto.data??null}} onContact={()=>void openLeadCard()} onOrigin={()=>setOrigin(true)}/>
+          {instance&&/^972\d{8,9}@c\.us$/.test(chat)&&<CampaignReplyDrafts instance={instance} chat={chat}/>}
           {sendError&&<p role="alert" className="text-sm text-destructive">{sendError}</p>}
         </div>
         {file && <div className="flex items-center justify-between gap-2 px-3 text-sm"><span className="truncate">{file.name}</span><Button variant="ghost" size="sm" disabled={busy} onClick={() => setFile(null)}>הסר קובץ</Button></div>}

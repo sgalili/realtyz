@@ -10438,6 +10438,89 @@ export type Database = {
           },
         ]
       }
+      personal_wa_campaign_followups: {
+        Row: {
+          batch: string
+          created_at: string
+          identity: string
+          instance_id: string
+          mode: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch: string
+          created_at?: string
+          identity: string
+          instance_id: string
+          mode: string
+          workspace_owner_id: string
+        }
+        Update: {
+          batch?: string
+          created_at?: string
+          identity?: string
+          instance_id?: string
+          mode?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
+      personal_wa_campaign_replies: {
+        Row: {
+          batch: string
+          chat_id: string
+          created_at: string
+          id: string
+          identity: string
+          incoming_external_id: string
+          incoming_text: string
+          instance_id: string
+          last_error: string | null
+          mode: string
+          provider_id: string | null
+          reply: string | null
+          status: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch: string
+          chat_id: string
+          created_at?: string
+          id?: string
+          identity: string
+          incoming_external_id: string
+          incoming_text: string
+          instance_id: string
+          last_error?: string | null
+          mode: string
+          provider_id?: string | null
+          reply?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          batch?: string
+          chat_id?: string
+          created_at?: string
+          id?: string
+          identity?: string
+          incoming_external_id?: string
+          incoming_text?: string
+          instance_id?: string
+          last_error?: string | null
+          mode?: string
+          provider_id?: string | null
+          reply?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_whatsapp_inbound_events: {
         Row: {
           attempts: number
