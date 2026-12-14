@@ -273,8 +273,11 @@ async function monitoring(page: Page, errors: ReturnType<typeof watchErrors>) {
       await page.waitForTimeout(30_000);
       if (await visible(page.getByText(/נמצאו|לא נמצאו|הניטור ממשיך/).first())) ok('"סריקה עכשיו" מציגה תוצאה קבועה'); else await suspect(page, path, 'סריקה עכשיו', 'לא הוצגה תוצאה אחרי 30 שניות', 'לבדוק את last_run_error');
     }
-    const remove = page.getByRole('button', { name: /מחיקת ניטור|מחיקה/ }).first();
+    // Only the monitor this run created is removed; the owner's own monitors are never touched.
+    const mine = page.locator('li:visible, article:visible, [data-monitor-id]:visible').filter({ hasText: 'מחפשים דירת 4 חדרים בתל אביב' }).last();
+    const remove = mine.locator('button[aria-label*="מחיקה"], button[aria-label*="מחיקת"]').first();
     if (await visible(remove)) { await remove.click(); const yes = page.locator('[role="alertdialog"]:visible').getByRole('button', { name: /מחיקה|אישור/ }).first(); if (await visible(yes)) { await yes.click(); ok('ניטור הבדיקה נמחק בסוף'); } }
+    else await suspect(page, path, 'ניקוי', 'לא נמצא כפתור מחיקה לניטור הבדיקה', 'למחוק ידנית את הניטור "מחפשים דירת 4 חדרים בתל אביב"');
   } else await suspect(page, path, 'טופס ניטור', 'כפתור "הפעל ניטור" כבוי (חסרה קבוצה?)', 'לבחור קבוצה ולהריץ שוב');
   await issues(page, path, 'ניטור קבוצות', errors);
 }
