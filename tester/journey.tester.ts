@@ -243,9 +243,11 @@ async function journey(c: Ctx, name: string, run: () => Promise<void>) {
 }
 
 test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) => {
-  test.setTimeout(120 * 60_000);
+  // No time limit: the window stays open after the run until the person closes it.
+  test.setTimeout(0);
   const view = info.project.name === 'mobile' ? 'מובייל' : 'דסקטופ';
   const c: Ctx = { page, view, errors: watchErrors(page), journey: 'כניסה' };
+  await page.bringToFront();
   await guardSends(page);
   await signInTestBroker(page);
   if (existsSync(TUTORIALS_STATE)) {
@@ -307,6 +309,6 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
   appendFileSync(join(OUT, 'passed.txt'), passed.join('\n') + '\n');
   if (ux.length) appendFileSync(join(OUT, 'ux.txt'), ux.join('\n') + '\n');
   await banner(c, 'הבדיקה הסתיימה. אפשר לסגור את החלון');
-  // The window stays open until the person watching closes it (up to 10 minutes).
-  await page.waitForEvent('close', { timeout: 10 * 60_000 }).catch(() => undefined);
+  // The window never closes by itself: it waits until the person watching closes it.
+  await page.waitForEvent('close', { timeout: 0 }).catch(() => undefined);
 });
