@@ -54,7 +54,7 @@ describe("personal WhatsApp campaign cards", () => {
         job({ batch: "busy", status: "processing" }),
         job({ batch: "mixed", status: "completed", completedAt: "2026-12-13T11:00:00Z", providerId: "ok" }),
         job({ batch: "mixed", status: "failed", error: "noAccount" }),
-        job({ batch: "stop", status: "cancelled" }),
+        job({ batch: "stop", status: "cancelled", targetRef: "972500000009@c.us" }),
       ],
       [],
       [],
@@ -103,5 +103,15 @@ describe("campaign header", () => {
     expect(campaignChannelListUrl(personal)).toBe("/campaigns?channel=whatsapp&wa=personal&view=campaigns");
     expect(campaignChannelListUrl("instagram")).toBe("/campaigns?tab=published&feed=instagram");
     expect(campaignChannelListUrl(null)).toBe("/campaigns?tab=published");
+  });
+});
+
+describe("chat cards for one contact", () => {
+  it("merges sent launches to the same contact into one card, newest first", () => {
+    const job = (id: string, at: string) => ({ id, instanceId: "i", targetRef: "972500000001@c.us", target: "דנה", status: "completed", scheduledFor: at, createdAt: at, completedAt: at, error: null, batch: `b${id}`, kind: "contact", name: null, body: `הודעה ${id}`, providerId: `p${id}` });
+    const cards = personalWaCampaignCards([job("1", "2026-12-13T10:00:00Z"), job("2", "2026-12-13T11:00:00Z")], [], []);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.messages!.map((message) => message.body)).toEqual(["הודעה 2", "הודעה 1"]);
+    expect(cards[0]!.messages![0]!.messageId).toBe("p2");
   });
 });
