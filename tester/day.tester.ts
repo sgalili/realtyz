@@ -40,11 +40,11 @@ async function settle(page: Page, wait = 700) {
   await page.waitForTimeout(wait);
   // The app shows only a logo while it boots: wait until real content is on the screen.
   await page.waitForFunction(() => (document.body.innerText || '').replace(/\s+/g, ' ').length > 120, null, { timeout: 25_000 }).catch(() => undefined);
-  // First-time explainer popups: always "אל תציג לי את זה יותר", like the owner asked.
+  // First-time explainer popups: always "הבנתי", which ends the guide for good.
   for (let i = 0; i < 4; i++) {
-    const dialog = page.locator('[role="dialog"]:visible, [role="alertdialog"]:visible').filter({ hasText: 'אל תציג לי את זה יותר' }).first();
+    const dialog = page.locator('[role="dialog"]:visible, [role="alertdialog"]:visible').filter({ has: page.locator('button.explainer-got-it') }).first();
     if (!(await visible(dialog))) break;
-    await dialog.getByText('אל תציג לי את זה יותר').first().click().catch(() => page.keyboard.press('Escape'));
+    await dialog.locator('button.explainer-got-it').first().click().catch(() => page.keyboard.press('Escape'));
     await page.waitForTimeout(500);
   }
 }

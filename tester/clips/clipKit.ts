@@ -160,7 +160,7 @@ export async function ready(page: Page) {
   await page.waitForLoadState('domcontentloaded');
   await page.waitForFunction(() => (document.body.innerText || '').replace(/\s+/g, ' ').length > 120, null, { timeout: 25_000 }).catch(() => undefined);
   for (let i = 0; i < 4; i++) {
-    const dismiss = page.getByText('אל תציג לי את זה יותר').first();
+    const dismiss = page.locator('button.explainer-got-it').first();
     if (!(await dismiss.isVisible().catch(() => false))) break;
     await dismiss.click().catch(() => page.keyboard.press('Escape'));
     await page.waitForTimeout(400);

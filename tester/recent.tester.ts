@@ -14,7 +14,7 @@ async function settle(page: Page) {
   for (let i = 0; i < 3; i++) {
     const dialog = page.locator('[role="dialog"][data-site-dialog="true"]:visible').first();
     if (!(await dialog.isVisible().catch(() => false))) break;
-    const skip = dialog.getByText('אל תציג לי את זה יותר');
+    const skip = dialog.locator('button.explainer-got-it');
     if (await skip.isVisible().catch(() => false)) await skip.click();
     else await page.keyboard.press('Escape');
     await page.waitForTimeout(500);

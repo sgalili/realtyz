@@ -214,7 +214,7 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
                   <button type="button" className="explainer-arrow" onClick={() => go(pos + 1)} aria-label={EXPLAINER_BUTTONS.next}><ChevronLeft className="h-4 w-4" /></button>
                 </div>
               )}
-              <button type="button" onClick={onNever} className="relative z-10 mt-3 w-full py-1 text-[13px] text-white/55 underline-offset-4 hover:text-white hover:underline">{t(EXPLAINER_BUTTONS.never)}</button>
+              <button type="button" onClick={onNever} className="explainer-got-it">{t(EXPLAINER_BUTTONS.never)}</button>
             </div>
           </div>
         </DialogPrimitive.Content>
