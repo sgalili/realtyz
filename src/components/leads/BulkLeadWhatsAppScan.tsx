@@ -75,7 +75,7 @@ export function BulkLeadWhatsAppScan() {
   };
 
   const done = rows.filter(row => row.state === 'done' || row.state === 'failed').length;
-  if (!ids.length) return <p dir="rtl" className="p-6 text-center text-base text-muted-foreground">לא נבחרו לידים לסריקה. בקשו מריטה לסרוק את שיחות הוואטסאפ של הלידים האחרונים.</p>;
+  if (!ids.length) return <p dir="rtl" className="p-6 text-center text-base text-muted-foreground">לא נבחרו לידים לסריקה. אפשר לבקש בשיחה עם ריטה לסרוק את שיחות הוואטסאפ של הלידים האחרונים.</p>;
   return (
     <div dir="rtl" className="mx-auto max-w-3xl space-y-4 p-4">
       <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">

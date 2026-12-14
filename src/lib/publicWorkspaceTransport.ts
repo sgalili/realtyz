@@ -4,6 +4,12 @@ import type { DemoType } from '@/pages/demo/demoData';
 import type { PlatformMode } from '@/hooks/usePlatformMode';
 import { notifyDemoReadOnly, DEMO_READ_ONLY } from './demoReadOnly';
 import { isDemoWindowUrl } from './brokerDemoPolicy';
+import { matchesOr, readColumn, testOperator } from './demoFilters';
+import { applyDemoMutation, applyDemoOverrides, loadDemoOverrides, resolveDemoEditor, type DemoEditor } from './demoOverrides';
+
+/** Set once a real super admin session is confirmed: demo edits then apply and persist. */
+const editors = new WeakMap<object, DemoEditor>();
+export const setDemoEditor = (store: object, editor: DemoEditor | null) => { if (editor) editors.set(store, editor); else editors.delete(store); };
 
 const denied = (notify = false) => { if (notify) notifyDemoReadOnly(); return { data: null, error: { message: DEMO_READ_ONLY, code: 'simulation_only' }, status: 403 }; };
 const result = (data: unknown, count?: number) => ({ data, error: null, count: count ?? null, status: 200 });
@@ -19,14 +25,19 @@ export function simulationQuery(store: PublicWorkspaceData, table: string) {
   const chain = new Proxy(target, { get(_t, key) {
     if (key === 'then') return (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => {
       if (mutation) {
-        return Promise.resolve(denied(true)).then(resolve, reject);
+        const editor = editors.get(store);
+        if (!editor) return Promise.resolve(denied(true)).then(resolve, reject);
+        const list = (store.tables[table] ??= []);
+        const { affected, removed } = applyDemoMutation(list, mutation.kind, mutation.value, rows);
+        for (const row of affected) editor.persist(table, row, removed.includes(row));
+        return Promise.resolve(result(single ? affected[0] ?? null : affected, affected.length)).then(resolve, reject);
       }
       return Promise.resolve(result(head ? null : single ? rows[0] ?? null : rows, rows.length)).then(resolve, reject);
     };
     return (...args: any[]) => {
       if (key === 'select') head = !!args[1]?.head;
       if (key === 'single' || key === 'maybeSingle') single = true;
-      if (key === 'eq') rows = rows.filter(r => r[args[0]] === args[1]);
+      if (key === 'eq') rows = rows.filter(r => { const v = readColumn(r, args[0]); return v === args[1] || (v != null && String(v) === String(args[1])); });
       if (key === 'neq') rows = rows.filter(r => r[args[0]] !== args[1]);
       if (key === 'in') rows = rows.filter(r => args[1].includes(r[args[0]]));
       if (key === 'is') rows = rows.filter(r => args[1] === null ? r[args[0]] == null : r[args[0]] === args[1]);
@@ -34,6 +45,11 @@ export function simulationQuery(store: PublicWorkspaceData, table: string) {
       if (key === 'not' && args[1] === 'in') { const values = String(args[2]).replace(/^\(|\)$/g, '').split(','); rows = rows.filter(r => !values.includes(String(r[args[0]]))); }
       if (['gt','gte','lt','lte'].includes(String(key))) rows = rows.filter(r => { const value = r[args[0]]; if (value == null) return false; return key === 'gt' ? value > args[1] : key === 'gte' ? value >= args[1] : key === 'lt' ? value < args[1] : value <= args[1]; });
       if (key === 'ilike') rows = rows.filter(r => String(r[args[0]] ?? '').toLowerCase().includes(String(args[1]).split('%').join('').toLowerCase()));
+      if (key === 'like') rows = rows.filter(r => testOperator(readColumn(r, args[0]), 'like', args[1]));
+      if (key === 'or') rows = rows.filter(r => matchesOr(r, String(args[0])));
+      if (key === 'filter') rows = rows.filter(r => testOperator(readColumn(r, args[0]), String(args[1]), args[2]));
+      if (key === 'match') rows = rows.filter(r => Object.entries(args[0] ?? {}).every(([k, v]) => r[k] === v));
+      if (key === 'contains') rows = rows.filter(r => { const v = r[args[0]]; return Array.isArray(args[1]) ? Array.isArray(v) && args[1].every((x: unknown) => v.includes(x)) : v && typeof v === 'object' ? Object.entries(args[1] ?? {}).every(([k, x]) => (v as DemoRow)[k] === x) : false; });
       if (key === 'range') rows = rows.slice(args[0], args[1] + 1);
       if (key === 'limit') rows = rows.slice(0, args[0]);
       if (key === 'order') rows.sort((a, b) => String(a[args[0]] ?? '').localeCompare(String(b[args[0]] ?? '')) * (args[1]?.ascending === false ? -1 : 1));
@@ -90,6 +106,8 @@ export function simulationFunction(store: PublicWorkspaceData, name: string, opt
 export function installPublicWorkspaceTransport(role: DemoType, platformMode: PlatformMode = 'full_marketplace') {
   const store = createPublicWorkspaceData(role, platformMode);
   const client = supabase as any;
+  // Read the real session before auth is replaced: a super admin may edit the demo.
+  const realSession = client.auth.getSession().catch(() => ({ data: { session: null } }));
   const saved = { from: client.from, rpc: client.rpc, invoke: client.functions.invoke, channel: client.channel, removeChannel: client.removeChannel, removeAllChannels: client.removeAllChannels, storageFrom: client.storage.from, fetch: window.fetch, open: window.open, share: navigator.share, getItem: Storage.prototype.getItem, setItem: Storage.prototype.setItem, removeItem: Storage.prototype.removeItem, clear: Storage.prototype.clear };
   // Preferences, caches and existing auth storage stay outside the synthetic workspace.
   const local = new Map<string, string>();
@@ -120,6 +138,10 @@ export function installPublicWorkspaceTransport(role: DemoType, platformMode: Pl
   if (typeof saved.share === 'function') navigator.share = async () => { notifyDemoReadOnly(); throw new DOMException('Demo is read-only', 'AbortError'); };
   const preventExternal = (event: MouseEvent) => { const link = (event.target as Element)?.closest?.('a'); if (link && /^(https?:|tel:|mailto:)/.test(link.getAttribute('href') ?? '') && new URL(link.href, location.origin).origin !== location.origin) { event.preventDefault(); notifyDemoReadOnly(); } };
   document.addEventListener('click', preventExternal, true);
+  const realFetch = saved.fetch.bind(window);
+  const ready = Promise.all([loadDemoOverrides(realFetch, role), resolveDemoEditor(realFetch, realSession, role)])
+    .then(([rows, editor]) => { applyDemoOverrides(store.tables, rows); setDemoEditor(store, editor); return { edited: rows.length > 0, editor: !!editor }; })
+    .catch(() => ({ edited: false, editor: false }));
   let restored = false;
-  return { store, restore: () => { if (restored) return; restored = true; client.from = saved.from; client.rpc = saved.rpc; client.functions.invoke = saved.invoke; client.channel = saved.channel; client.removeChannel = saved.removeChannel; client.removeAllChannels = saved.removeAllChannels; client.storage.from = saved.storageFrom; window.fetch = saved.fetch; window.open = saved.open; navigator.share = saved.share; Storage.prototype.getItem = saved.getItem; Storage.prototype.setItem = saved.setItem; Storage.prototype.removeItem = saved.removeItem; Storage.prototype.clear = saved.clear; authSaved.forEach((value, name) => { client.auth[name] = value; }); document.removeEventListener('click', preventExternal, true); } };
+  return { store, ready, restore: () => { if (restored) return; restored = true; client.from = saved.from; client.rpc = saved.rpc; client.functions.invoke = saved.invoke; client.channel = saved.channel; client.removeChannel = saved.removeChannel; client.removeAllChannels = saved.removeAllChannels; client.storage.from = saved.storageFrom; window.fetch = saved.fetch; window.open = saved.open; navigator.share = saved.share; Storage.prototype.getItem = saved.getItem; Storage.prototype.setItem = saved.setItem; Storage.prototype.removeItem = saved.removeItem; Storage.prototype.clear = saved.clear; authSaved.forEach((value, name) => { client.auth[name] = value; }); document.removeEventListener('click', preventExternal, true); } };
 }

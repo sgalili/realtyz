@@ -299,10 +299,10 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       const gatewayKey=process.env['LOVABLE_API_KEY'];const resendKey=process.env['RESEND_API_KEY'];
       if(!gatewayKey||!resendKey)throw new Error('חיבור המייל אינו זמין');
       let binary='';for(const value of audio)binary+=String.fromCharCode(value);
-      const response=await fetch('https://connector-gateway.lovable.dev/resend/emails',{method:'POST',headers:{Authorization:`Bearer ${gatewayKey}`,'X-Connection-Api-Key':resendKey,'Content-Type':'application/json','Idempotency-Key':`broker-audio-${brokerId}-${j.outreach_message_id}`},body:JSON.stringify({from:`TORAFF <${process.env['RESEND_FROM_EMAIL']??'join@toraff.co.il'}>`,to:[p.email],subject:'הסבר קצר מריטה על TORAFF',text:stripHebrewNiqqud(`תודה על ההתעניינות. מצורפת הודעה קולית קצרה מריטה.${loginLink?`\n\nכניסה לחשבון האישי שלך:\n${loginLink}`:''}\n\nאפשר להשיב בכל שאלה, או להשיב ״הסרה״ כדי שלא לקבל הודעות המשך.`),attachments:[{filename:'rita-toraff.mp3',content:btoa(binary)}]}),signal:AbortSignal.timeout(15_000)});
+      const response=await fetch('https://connector-gateway.lovable.dev/resend/emails',{method:'POST',headers:{Authorization:`Bearer ${gatewayKey}`,'X-Connection-Api-Key':resendKey,'Content-Type':'application/json','Idempotency-Key':`broker-audio-${brokerId}-${j.outreach_message_id}`},body:JSON.stringify({from:`TORAFF <${process.env['RESEND_FROM_EMAIL']??'join@toraff.co.il'}>`,to:[p.email],subject:'הסבר קצר של ריטה על TORAFF',text:stripHebrewNiqqud(`תודה על ההתעניינות. מצורפת הודעה קולית קצרה של ריטה.${loginLink?`\n\nכניסה לחשבון האישי שלך:\n${loginLink}`:''}\n\nאפשר להשיב בכל שאלה, או להשיב ״הסרה״ כדי שלא לקבל הודעות המשך.`),attachments:[{filename:'rita-toraff.mp3',content:btoa(binary)}]}),signal:AbortSignal.timeout(15_000)});
       const raw=await response.text();if(!response.ok){console.error('[broker-outreach-email-audio]',response.status,raw.slice(0,1000));throw new Error(`שליחת ההקלטה במייל נכשלה (${response.status})`);}
       const body=JSON.parse(raw) as {id?:string};if(!body.id)throw new Error('המייל לא החזיר מזהה הודעה');messageId=body.id;
-      await ensureEmailTranscript(admin,brokerId,`הודעה קולית מריטה\n${loginLink??''}`,messageId);
+      await ensureEmailTranscript(admin,brokerId,`הודעה קולית של ריטה\n${loginLink??''}`,messageId);
     }else{
       if(!contact?.whatsapp_phone)throw new Error('לא נשמר מספר וואטסאפ אישי');
       messageId=await officialOutreachSend(admin,j.created_by,{phone_number:contact.whatsapp_phone,audio_url:signed.signedUrl});

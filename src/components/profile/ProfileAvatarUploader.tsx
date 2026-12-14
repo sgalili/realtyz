@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Camera, Trash2 } from 'lucide-react';
+import { Camera, Trash2, X } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Button } from '@/components/ui/button';
 import { ImageCropDialog } from '@/components/profile/ImageCropDialog';
 import { supabase } from '@/integrations/supabase/client';
@@ -37,6 +38,7 @@ export function ProfileAvatarUploader({ profileOwnerId, gender = null }: { profi
   const [avatarPath, setAvatarPath] = useState<string | null>(isOwnProfile ? meta.avatar_path ?? null : null);
   const [busy, setBusy] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   useEffect(() => { setPendingFile(null); }, [profileOwnerId]);
 
@@ -141,15 +143,37 @@ export function ProfileAvatarUploader({ profileOwnerId, gender = null }: { profi
   return (
     <div className="pb-[3px] text-right">
       {pendingFile && <ImageCropDialog file={pendingFile} aspect={1} title="חיתוך תמונת פרופיל" onCancel={() => setPendingFile(null)} onConfirm={uploadAvatar} />}
+      {avatarUrl && (
+        <DialogPrimitive.Root open={viewerOpen} onOpenChange={setViewerOpen}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="fixed inset-0 z-[90] bg-black/90" />
+            <DialogPrimitive.Content
+              dir="rtl"
+              aria-describedby={undefined}
+              className="fixed inset-0 z-[91] flex items-center justify-center p-4 outline-none"
+              onClick={(e) => { if (e.target === e.currentTarget) setViewerOpen(false); }}
+            >
+              <DialogPrimitive.Title className="sr-only">תמונת פרופיל</DialogPrimitive.Title>
+              <img src={avatarUrl} alt="תמונת פרופיל" className="max-h-[85vh] max-w-full rounded-2xl object-contain shadow-2xl" />
+              <DialogPrimitive.Close
+                aria-label="סגירה"
+                className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <X className="h-5 w-5" />
+              </DialogPrimitive.Close>
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      )}
       <div className="relative mx-auto h-24 w-24">
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          onClick={onPick}
+          onClick={avatarUrl ? () => setViewerOpen(true) : onPick}
           disabled={busy}
-          aria-label={avatarUrl ? 'החלפת תמונת פרופיל' : 'העלאת תמונת פרופיל'}
-          title={avatarUrl ? 'החלפת תמונת פרופיל' : 'העלאת תמונת פרופיל'}
+          aria-label={avatarUrl ? 'הצגת תמונת הפרופיל במסך מלא' : 'העלאת תמונת פרופיל'}
+          title={avatarUrl ? 'הצגת תמונת הפרופיל במסך מלא' : 'העלאת תמונת פרופיל'}
           className="group relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-background p-0 transition hover:border-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
         >
           {avatarUrl ? (
@@ -158,7 +182,7 @@ export function ProfileAvatarUploader({ profileOwnerId, gender = null }: { profi
             <GenderAvatar gender={gender} />
           )}
         </Button>
-        <Button type="button" variant="outline" size="icon" onClick={onPick} disabled={busy} aria-label="העלאת תמונת פרופיל" title="העלאת תמונת פרופיל" className="absolute -top-2 -right-3 h-8 w-8 rounded-full bg-background text-primary"><Camera className="h-4 w-4" /></Button>
+        <Button type="button" variant="outline" size="icon" onClick={onPick} disabled={busy} aria-label={avatarUrl ? 'החלפת תמונת פרופיל' : 'העלאת תמונת פרופיל'} title={avatarUrl ? 'החלפת תמונת פרופיל' : 'העלאת תמונת פרופיל'} className="absolute -top-2 -right-3 h-8 w-8 rounded-full bg-background text-primary"><Camera className="h-4 w-4" /></Button>
         <input
           ref={inputRef}
           type="file"

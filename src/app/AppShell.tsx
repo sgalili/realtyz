@@ -109,6 +109,8 @@ function AppTree({ queryClient }: { queryClient: QueryClient }) {
   const runtime = React.useMemo(() => { previousRuntime.current?.restore(); const next = route ? installPublicWorkspaceTransport(route.role, demoPlatformMode ?? 'brokers_only') : null; if (next && demoGuestMessages.length) next.store.tables.rotating_messages = demoGuestMessages; previousRuntime.current = next; return next; }, [route?.base, demoPlatformMode, demoGuestMessages]);
   const cache = React.useMemo(() => runtime ? new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 1000 } } }) : queryClient, [runtime, queryClient]);
   React.useEffect(() => () => { runtime?.restore(); if (runtime) cache.clear(); }, [runtime, cache]);
+  // Saved super admin edits arrive after the first paint; refresh the demo screens once they do.
+  React.useEffect(() => { let alive = true; void runtime?.ready.then(() => { if (alive) void cache.invalidateQueries(); }); return () => { alive = false; }; }, [runtime, cache]);
   if (route && !demoPlatformMode) return <div className="flex min-h-screen items-center justify-center"><RealtyzLoader size="lg" /></div>;
   return <PublicWorkspaceProvider key={route?.base ?? 'registered'} store={runtime?.store ?? null}><QueryClientProvider client={cache}>
     <CreditRateSync>

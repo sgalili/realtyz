@@ -47,7 +47,7 @@ export function RitaCallMeButton() {
     <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
       <AlertDialogContent dir="rtl">
         <AlertDialogHeader>
-          <AlertDialogTitle>לקבל שיחה מריטה?</AlertDialogTitle>
+          <AlertDialogTitle>לקבל שיחה של ריטה?</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2 text-right">
               <p>האם תרצה שריטה תתקשר אליך למספר הטלפון שלך?</p>

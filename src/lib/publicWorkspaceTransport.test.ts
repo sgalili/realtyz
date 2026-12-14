@@ -94,7 +94,9 @@ describe('isolated registered-screen simulation', () => {
       expect((await window.fetch('https://example.com/rest/v1/leads')).status).toBe(403);
       expect((await window.fetch('https://example.com/storage/v1/object/photos/test',{method:'POST'})).status).toBe(403);
       expect((await window.fetch('https://example.com/functions/v1/admin-broker-invitation',{method:'POST'})).status).toBe(403);
-      expect(remote).not.toHaveBeenCalled();
+      // The only real request: reading the super admin's saved demo edits.
+      const realCalls = () => remote.mock.calls.filter(([u]) => !String(u).includes('/rest/v1/demo_workspace_rows'));
+      expect(realCalls()).toHaveLength(0);
       const {supabase}=await import('@/integrations/supabase/client');
       expect((await supabase.auth.getSession()).data.session).toBeNull();
       expect((await supabase.auth.signInWithOAuth({provider:'google'})).error).toBeTruthy();
@@ -102,9 +104,24 @@ describe('isolated registered-screen simulation', () => {
       expect((await supabase.storage.from('photos').upload('test.png',new Blob(['test']))).error).toBeTruthy();
       expect(window.localStorage.getItem('registered-account-preference')).toBeNull();
       window.localStorage.setItem('registered-account-preference','demo-only');
-      expect(remote).not.toHaveBeenCalled();
+      expect(realCalls()).toHaveLength(0);
     } finally {runtime.restore();remote.mockRestore();}
     expect(window.localStorage.getItem('registered-account-preference')).toBe('unchanged');
     window.localStorage.removeItem('registered-account-preference');
+  });
+  it('filters with or() like the client tabs and lets only a confirmed super admin edit', async () => {
+    const { setDemoEditor } = await import('./publicWorkspaceTransport');
+    const store = createPublicWorkspaceData('broker');
+    const buyers = (await simulationQuery(store, 'leads').select('*').or('lead_category.eq.buyer')).data as any[];
+    expect(buyers.length).toBeGreaterThanOrEqual(4);
+    expect(buyers.every(l => l.lead_category === 'buyer')).toBe(true);
+    const id = store.tables.leads[0].id;
+    expect((await simulationQuery(store, 'leads').update({ full_name: 'שם חדש' }).eq('id', id)).status).toBe(403);
+    const saved: unknown[] = [];
+    setDemoEditor(store, { persist: (table, row, deleted) => saved.push([table, row.id, deleted]) });
+    expect((await simulationQuery(store, 'leads').update({ full_name: 'שם חדש' }).eq('id', id)).status).toBe(200);
+    expect(store.tables.leads.find(l => l.id === id)?.full_name).toBe('שם חדש');
+    expect(saved).toEqual([['leads', id, false]]);
+    setDemoEditor(store, null);
   });
 });

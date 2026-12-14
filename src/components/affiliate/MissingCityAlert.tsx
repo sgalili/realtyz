@@ -35,7 +35,7 @@ export function MissingCityAlert({ preferences }: { preferences: Record<string, 
         <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="מספר וואטסאפ" inputMode="tel" dir={phone ? 'ltr' : 'rtl'} maxLength={20} className="text-[16px]" />
         <label className="flex items-start gap-2 text-[14px]">
           <Checkbox checked={consent} onCheckedChange={v => setConsent(v === true)} className="mt-0.5" />
-          <span>אני מאשר/ת לקבל מריטה הודעות וואטסאפ על נכסים מתאימים</span>
+          <span>אני מאשר/ת קבלת הודעות וואטסאפ של ריטה על נכסים מתאימים</span>
         </label>
         <Button
           type="button"

@@ -19,7 +19,7 @@ export const WA_TEMPLATE_CATALOG: Record<string, CatalogEntry> = {
   property_viewing_followup: { label: 'המשך אחרי ביקור', audiences: ['broker', 'admin'] },
   confirmation_to_visit_property: { label: 'אישור הגעה לסיור', audiences: ['broker', 'admin'] },
   city_alert_confirmation: { label: 'אישור התראות לעיר', audiences: ['broker', 'admin'] },
-  rita_property_links: { label: 'קישורים לנכסים מריטה', audiences: ['broker', 'admin'] },
+  rita_property_links: { label: 'קישורים לנכסים של ריטה', audiences: ['broker', 'admin'] },
   toraff_broker_onboarding: { label: 'קבלת פנים למתווך', audiences: ['admin'] },
   license_activated_published: { label: 'הרישיון אושר', audiences: ['admin'] },
   license_review_approved: { label: 'בדיקת רישיון אושרה', audiences: ['admin'] },
