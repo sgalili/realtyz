@@ -2,6 +2,7 @@
 // "seen" records acknowledgement only; automatic guides repeat until dismissed.
 // Manual help always remains available and never changes suppression.
 import { useSyncExternalStore } from 'react';
+import type { Gendered } from '@/lib/explainerText';
 
 export type TutorialIcon =
   | 'guide' | 'board' | 'tasks' | 'dashboard' | 'campaigns' | 'distribution'
@@ -9,7 +10,20 @@ export type TutorialIcon =
   | 'groups' | 'deal' | 'affiliate' | 'activity' | 'developer' | 'wallet'
   | 'profile' | 'owner' | 'rewards';
 
-export type TutorialSlide = { icon: TutorialIcon; title: string; body: string; bullets?: string[] };
+export type TutorialSlide = {
+  icon: TutorialIcon;
+  title: Gendered;
+  body: Gendered;
+  bullets?: Gendered[];
+  /** CSS selector of the element to spotlight while this step is open. */
+  target?: string;
+  /** Short silent phone clip of the flow (webm or mp4 under /tutorials/). */
+  video?: string;
+  /** Questions and answers, only where they truly prevent questions. */
+  faq?: { q: Gendered; a: Gendered }[];
+  /** A celebration moment (confetti and Rita cheering). */
+  celebrate?: boolean;
+};
 export type Tutorial = { id: string; title: string; slides: TutorialSlide[] };
 
 export const TUTORIALS: Record<string, Tutorial> = {
