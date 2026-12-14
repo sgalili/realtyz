@@ -8,7 +8,7 @@ import type { WaFeature } from './waFeatureIcons';
 
 /**
  * One header for every recipient list (contacts, groups, story, clients):
- * a centered title with its feature icon, a magnifier at the screen edge that
+ * a centered title with its feature icon, a magnifier on the right edge (RTL start) that
  * opens the search field below, and an optional filter button inside the field.
  */
 export function WaRecipientHeader({ feature, title, leading, search, onSearch, searchLabel = 'חיפוש לפי שם או מספר', searchable = true, filterActive = false, filterOpen, onFilter, children }: {
@@ -29,9 +29,9 @@ export function WaRecipientHeader({ feature, title, leading, search, onSearch, s
   const shown = searchable && (open || !!search || !!filterActive);
   return <div className="space-y-2">
     <div className="grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1">
-      <div className="flex justify-start">{leading}</div>
+            <div className="flex justify-start">{searchable && <Button type="button" variant="ghost" size="icon" aria-label="חיפוש" aria-expanded={shown} className={cn('wa-bare-icon h-10 w-10', shown && 'text-success')} onClick={() => { if (shown) { onSearch(''); setOpen(false); } else setOpen(true); }}><Search className="h-5 w-5" /></Button>}</div>
       <h2 className="flex min-w-0 items-center justify-center gap-2 text-center text-lg font-bold"><WaFeatureIcon feature={feature} /><span className="min-w-0 truncate">{title}</span></h2>
-      <div className="flex justify-end">{searchable && <Button type="button" variant="ghost" size="icon" aria-label="חיפוש" aria-expanded={shown} className={cn('wa-bare-icon h-10 w-10', shown && 'text-success')} onClick={() => { if (shown) { onSearch(''); setOpen(false); } else setOpen(true); }}><Search className="h-5 w-5" /></Button>}</div>
+      <div className="flex justify-end">{leading}</div>
     </div>
     {shown && <div className="relative">
       <Input autoFocus aria-label={searchLabel} value={search} onChange={event => onSearch(event.target.value)} placeholder={searchLabel} className={onFilter ? 'pe-11' : undefined} />

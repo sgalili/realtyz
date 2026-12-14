@@ -78,6 +78,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [selectedByAccount, setSelectedByAccount] = useState<Record<string, string[]>>({});
   const [activeAccountId, setActiveAccountId] = useState<string | null>(checkoutAccountId);
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
+  const [recentAll, setRecentAll] = useState(false);
   const [addingAccount, setAddingAccount] = useState(false);
   const [addInfoOpen, setAddInfoOpen] = useState(false);
   const [addInline, setAddInline] = useState(searchParams.get('add') === '1');
@@ -402,8 +403,12 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   }
   const stepLabels = ['יעד', 'נמענים', 'תוכן', 'שליחה'];
   const summaryVisible = personalWaSummaryVisible(step);
-  const campaignAccountIds = selectedAccountIds.length ? selectedAccountIds : resolvedAccountId ? [resolvedAccountId] : [];
   const selectedCount = (accountId: string) => accountId === resolvedAccountId ? selected.length : (selectedByAccount[accountId] ?? []).length;
+  // The campaign sends from every existing account that has recipients, including the one on screen,
+  // so a stale account id from a saved draft can never hide the continue button.
+  const knownAccountIds = [...new Set([...selectedAccountIds, ...(resolvedAccountId ? [resolvedAccountId] : [])])].filter(id => accounts.some(account => account.id === id));
+  const withRecipients = knownAccountIds.filter(id => selectedCount(id) > 0);
+  const campaignAccountIds = kind === 'status' ? (knownAccountIds.filter(id => selectedAccountIds.includes(id)).length ? knownAccountIds.filter(id => selectedAccountIds.includes(id)) : resolvedAccountId ? [resolvedAccountId] : []) : withRecipients.length ? withRecipients : resolvedAccountId ? [resolvedAccountId] : [];
   const selectedTotal = campaignAccountIds.reduce((sum, accountId) => sum + selectedCount(accountId), 0);
   const ownAccountSources = campaignAccountIds.length <= 1 || source === 'whatsapp' || source === 'group' || source === 'status';
   const allAccountRecipientsReady = kind === 'status' ? (storyAll || storyPicked.length > 0) : campaignAccountIds.length > 0 && campaignAccountIds.every(accountId => selectedCount(accountId) > 0 && selectedCount(accountId) <= PERSONAL_WA_LIMITS.batch);
@@ -506,6 +511,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const archivedGroups = allGroups.filter(row => row.archived);
   const listRows = kind === 'group' ? mainGroups : contactList;
   const matches = (row: RecipientRow) => { if (selectionFilter === 'selected' && !selected.includes(row.id)) return false; if (selectionFilter === 'unselected' && selected.includes(row.id)) return false; const info = contactInfo.data?.get(row.id.split('@')[0] ?? ''); const detail = contactDetails.data?.get(row.id); return personalWaRecipientMatches(row, filter, [info?.name, info?.detail, detail?.name].filter(Boolean).join(' ')); };
+  // Recent recipients first: the latest targets this account sent to, newest first.
+  const recentRows = (() => { if (kind !== 'group' && kind !== 'contact') return []; const pattern = kind === 'group' ? /@g\.us$/ : /@c\.us$/; const ids = [...new Set(jobs.map(job => job.targetRef).filter((id): id is string => !!id && pattern.test(id)))]; return ids.flatMap(id => listRows.find(row => row.id === id) ?? []); })();
   const renderRow = (row: RecipientRow) => <label key={row.id} className="flex min-w-0 items-center gap-3 min-h-16 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} photo={row.photo ?? null} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} details={contactDetails.data?.get(row.id)} /> : <PersonalGroupRow name={row.name} photo={row.photo ?? null} detail={groupDetails.data?.get(row.id)} />}</label>;
   const pickAudience = (feature: 'contacts' | 'groups' | 'story' | 'clients') => {
     const value = feature === 'contacts' ? 'whatsapp' : feature === 'groups' ? 'group' : feature === 'story' ? 'status' : 'system';
@@ -543,6 +550,11 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           leading={selected.length > 0 ? <Checkbox aria-label={kind === 'contact' ? 'בחירת כל אנשי הקשר' : 'בחירת כל הקבוצות'} checked={listRows.length > 0 && listRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...listRows.map(row => row.id)])] : values.filter(id => !listRows.some(row => row.id === id))); setBatch(null); }} /> : undefined}
           search={filter} onSearch={setFilter} filterActive={selectionFilter !== 'all'} filterOpen={selectionFilterOpen} onFilter={() => setSelectionFilterOpen(value => !value)}>
           {selectionFilterOpen && <WaSelectionFilterChips value={selectionFilter} onChange={setSelectionFilter} />}
+          {!filter.trim() && recentRows.length > 0 && <section aria-label={kind === 'group' ? 'קבוצות אחרונות' : 'אנשי קשר אחרונים'} className="rounded-md border border-border px-3 pt-2">
+            <h3 className="text-sm font-semibold text-muted-foreground">{kind === 'group' ? 'קבוצות אחרונות' : 'אנשי קשר אחרונים'}</h3>
+            {(recentAll ? recentRows : recentRows.slice(0, 5)).map(renderRow)}
+            {!recentAll && recentRows.length > 5 && <Button type="button" variant="ghost" className="w-full" onClick={() => setRecentAll(true)}>הבא ({recentRows.length - 5} נוספים)</Button>}
+          </section>}
         </WaRecipientHeader>
         {((kind === 'group' ? groups : waContacts).isFetching && source !== 'excel' && source !== 'paste') && <p role="status" className="text-sm text-muted-foreground">{kind === 'group' ? 'טעינת קבוצות' : 'טעינת אנשי קשר'}</p>}
         {kind === 'group' && archivedGroups.length > 0 && <div className="rounded-md border border-dashed border-border">
