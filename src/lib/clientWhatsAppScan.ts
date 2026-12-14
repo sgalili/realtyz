@@ -142,7 +142,7 @@ export type WhatsAppScanTask = z.infer<typeof whatsappAnalysisSchema>['tasks'][n
   scheduled_item_id: string | null;
 };
 
-export function withTaskIds(analysis: z.infer<typeof whatsappAnalysisSchema>, createId: () => string = crypto.randomUUID): WhatsAppScanTask[] {
+export function withTaskIds(analysis: z.infer<typeof whatsappAnalysisSchema>, createId: () => string = () => crypto.randomUUID()): WhatsAppScanTask[] {
   return analysis.tasks.map(task => ({ ...task, id: createId(), status: 'suggested', scheduled_item_id: null }));
 }
 

@@ -247,3 +247,7 @@
 - הבעיה: האפליקציה מרונדרת בדפדפן (defaultSsr data-only), ולכן סורקים שלא מריצים JS (Grok, GPTBot וכו') ראו רק את הכותרת. SSR מלא נכשל כי רכיבים כמו BootGate ניגשים ל-window בשרת.
 - הפתרון: src/components/site/StaticSiteText.tsx מרונדר ב-RootShell לעמודים הציבוריים בלבד (publicPage + about-toraff), עם H1, תיאור, ABOUT_SECTIONS, יכולות, שאלות ותשובות וקישורים, מאותו מקור תוכן ציבורי.
 - סקריפט inline ב-head מוסיף class "js" ל-html, וה-CSS מסתיר את #site-text כשהיא קיימת, כך שאנשים לא רואים אותו ואין הבהוב. עמודי אפליקציה לא מקבלים את הבלוק.
+
+## 41. סריקת וואטסאפ נכשלה ב-Illegal invocation (14.12.2026)
+- withTaskIds קיבלה כברירת מחדל `crypto.randomUUID` בלי קריאה דרך crypto. ב-Cloudflare Workers זה זורק "Illegal invocation" ברגע שיש לפחות משימה אחת, ולכן סריקה עם משימות נכשלה ולא נוצרה טיוטה. תוקן ל-`() => crypto.randomUUID()`.
+- כלל: לעולם לא להעביר פונקציות מובנות (crypto.randomUUID וכו') כהפניה מנותקת בקוד שרת.
