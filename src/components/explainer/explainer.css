@@ -1,88 +1,82 @@
-/* Luxury game style explainers: glowing red, green, orange and purple, sparkles, a springy card.
-   Colors: logo red (--brand-red), button green (--success), orange (--recorded), purple (--tasks-purple).
-   Reduced motion keeps only short fades. */
+/* VIP explainers: deep black, fine gold lines, white text, one slow light sweep. Calm, sharp, luxurious.
+   Meaning colors stay as in the app: auto green, semi orange, tasks purple, logo red. */
 .explainer-root {
-  --ex-red: hsl(var(--brand-red));
-  --ex-green: hsl(var(--success));
-  --ex-orange: hsl(var(--recorded));
-  --ex-purple: hsl(var(--tasks-purple));
+  --ex-gold: #d4af37; --ex-gold-hi: #f6e27a; --ex-gold-lo: #8a6d1f;
+  --ex-green: #16a34a; --ex-orange: #f97316; --ex-purple: hsl(var(--tasks-purple)); --ex-red: hsl(var(--brand-red));
 }
 .font-game { font-family: var(--font-game); }
+@property --ex-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 
-/* Dim layer and spotlight ring */
-.explainer-overlay { animation: explainer-fade .25s ease-out both; }
-.explainer-hole { transition: x .45s cubic-bezier(.34,1.3,.64,1), y .45s cubic-bezier(.34,1.3,.64,1), width .45s, height .45s; }
-.explainer-ring { border-radius: 16px; padding: 3px; animation: explainer-pulse 1.6s ease-in-out infinite; transition: left .45s cubic-bezier(.34,1.3,.64,1), top .45s cubic-bezier(.34,1.3,.64,1), width .45s, height .45s;
-  background: conic-gradient(from var(--ex-angle, 0deg), hsl(var(--brand-red)), hsl(var(--recorded)), hsl(var(--success)), hsl(var(--tasks-purple)), hsl(var(--brand-red)));
+/* Dim layer and a gold spotlight ring */
+.explainer-overlay { animation: explainer-fade .3s ease-out both; }
+.explainer-hole { transition: x .45s cubic-bezier(.22,1,.36,1), y .45s cubic-bezier(.22,1,.36,1), width .45s, height .45s; }
+.explainer-ring { border-radius: 14px; padding: 2px; transition: left .45s cubic-bezier(.22,1,.36,1), top .45s cubic-bezier(.22,1,.36,1), width .45s, height .45s;
+  background: conic-gradient(from var(--ex-angle), #8a6d1f, #f6e27a, #d4af37, #8a6d1f 60%, #f6e27a, #8a6d1f);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  filter: drop-shadow(0 0 10px hsl(var(--tasks-purple) / .9)) drop-shadow(0 0 22px hsl(var(--recorded) / .6)); }
-.explainer-ring { animation: explainer-pulse 1.6s ease-in-out infinite, explainer-spin 3s linear infinite; }
+  filter: drop-shadow(0 0 10px rgba(212,175,55,.55));
+  animation: explainer-spin 4s linear infinite, explainer-pulse 2.2s ease-in-out infinite; }
 
-/* The card */
-.explainer-card { position: relative; isolation: isolate; color: #fff; border-radius: 28px; padding: 3px;
-  background: conic-gradient(from var(--ex-angle, 0deg), hsl(var(--brand-red)), hsl(var(--recorded)), hsl(var(--success)), hsl(var(--tasks-purple)), hsl(var(--brand-red)));
-  box-shadow: 0 0 40px hsl(var(--tasks-purple) / .55), 0 0 90px hsl(var(--brand-red) / .3), 0 30px 60px rgba(0,0,0,.55);
-  animation: explainer-pop .55s cubic-bezier(.34,1.56,.64,1) both, explainer-spin 6s linear infinite; }
-.explainer-card-inner { position: relative; overflow: hidden; border-radius: 25px; padding: 3rem 1.25rem 1.1rem;
-  background: radial-gradient(120% 80% at 100% 0%, hsl(var(--tasks-purple) / .55), transparent 60%),
-              radial-gradient(90% 70% at 0% 100%, hsl(var(--brand-red) / .45), transparent 60%),
-              radial-gradient(70% 50% at 0% 0%, hsl(var(--recorded) / .35), transparent 60%),
-              linear-gradient(160deg, #1a0830, #0d0518 70%); }
-.explainer-aurora { position: absolute; inset: -40%; z-index: -1; opacity: .55; filter: blur(40px);
-  background: conic-gradient(from 0deg, hsl(var(--tasks-purple) / .7), hsl(var(--brand-red) / .6), hsl(var(--recorded) / .6), hsl(var(--success) / .55), hsl(var(--tasks-purple) / .7));
-  animation: explainer-rotate 14s linear infinite; }
-.explainer-step { animation: explainer-slide .38s cubic-bezier(.22,1,.36,1) both; }
+/* The card: a thin gold frame whose light travels slowly around it */
+.explainer-card { position: relative; isolation: isolate; color: #fff; border-radius: 24px; padding: 1px;
+  background: conic-gradient(from var(--ex-angle), rgba(212,175,55,.25), rgba(246,226,122,.95) 8%, rgba(212,175,55,.25) 18%, rgba(212,175,55,.25) 50%, rgba(246,226,122,.8) 58%, rgba(212,175,55,.25) 68%);
+  box-shadow: 0 30px 70px rgba(0,0,0,.6), 0 0 50px rgba(212,175,55,.12);
+  animation: explainer-pop .45s cubic-bezier(.22,1.2,.36,1) both, explainer-spin 9s linear infinite; }
+.explainer-card-inner { position: relative; overflow: hidden; border-radius: 23px; padding: 3.25rem 1.25rem 1rem;
+  background: radial-gradient(90% 55% at 50% 0%, rgba(212,175,55,.13), transparent 70%), linear-gradient(180deg, #121214, #08080a); }
+.explainer-card-inner::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px); background-size: 100% 3px; }
+.explainer-step { animation: explainer-step .35s ease-out both; }
 
-.explainer-title { font-family: var(--font-game); font-weight: 900; font-size: 1.6rem; line-height: 1.15; letter-spacing: -.01em;
-  background: linear-gradient(90deg, #fff, hsl(var(--recorded)) 35%, #ffd2e0 60%, hsl(var(--tasks-purple) / 1) 100%); background-size: 220% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent; animation: explainer-shimmer 5s ease-in-out infinite;
-  filter: drop-shadow(0 2px 12px hsl(var(--tasks-purple) / .6)); }
-.explainer-keyword { color: hsl(var(--recorded)); font-weight: 800; text-shadow: 0 0 12px hsl(var(--recorded) / .6); }
-.explainer-badge { font-family: var(--font-game); background: linear-gradient(90deg, hsl(var(--tasks-purple)), hsl(var(--brand-red))); box-shadow: 0 0 16px hsl(var(--tasks-purple) / .7); }
+/* Medallion: a gold coin that holds Rita or the screen icon */
+.explainer-medallion { position: absolute; top: -40px; left: 50%; translate: -50% 0; z-index: 20; padding: 2px; border-radius: 999px;
+  background: conic-gradient(from var(--ex-angle), #8a6d1f, #f6e27a, #d4af37, #8a6d1f, #f6e27a, #8a6d1f);
+  box-shadow: 0 0 0 4px #0b0b0d, 0 10px 30px rgba(0,0,0,.6), 0 0 26px rgba(212,175,55,.35);
+  animation: explainer-coin .6s cubic-bezier(.22,1.3,.36,1) both, explainer-spin 6s linear infinite; }
+.explainer-medallion-inner { display: flex; height: 76px; width: 76px; align-items: center; justify-content: center; overflow: hidden; border-radius: 999px;
+  background: radial-gradient(circle at 50% 30%, #1f1d18, #0a0a0b 75%); }
 
-/* Game buttons */
-.explainer-cta { font-family: var(--font-game); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25);
-  background: linear-gradient(180deg, hsl(134 70% 55%), hsl(var(--success)) 55%, hsl(134 65% 33%));
-  box-shadow: 0 5px 0 hsl(134 65% 24%), 0 0 22px hsl(var(--success) / .7), inset 0 2px 0 rgba(255,255,255,.35);
-  position: relative; overflow: hidden; transition: transform .12s, box-shadow .12s; }
-.explainer-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); background-size: 250% 100%; animation: explainer-sweep 2.6s ease-in-out infinite; }
-.explainer-cta:active { transform: translateY(4px); box-shadow: 0 1px 0 hsl(134 65% 24%), 0 0 16px hsl(var(--success) / .6); }
-.explainer-play { background: linear-gradient(135deg, hsl(var(--brand-red)), hsl(var(--recorded))); color: #fff; box-shadow: 0 0 14px hsl(var(--brand-red) / .8); }
-.explainer-video-tile { background: linear-gradient(90deg, hsl(var(--tasks-purple) / .35), hsl(var(--brand-red) / .25)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); transition: transform .15s; }
-.explainer-video-tile:hover { transform: scale(1.02); }
-.explainer-clip-frame { box-shadow: 0 0 0 3px hsl(var(--tasks-purple)), 0 0 40px hsl(var(--tasks-purple) / .7); }
-.explainer-clip-progress { background: linear-gradient(90deg, hsl(var(--success)), hsl(var(--recorded)), hsl(var(--brand-red))); }
+.explainer-title { font-family: var(--font-game); font-size: 1.6rem; line-height: 1.2; font-weight: 800; color: #fff; text-align: center; letter-spacing: -.01em; }
+.explainer-rule { height: 1px; width: 56px; margin: .5rem auto .25rem; background: linear-gradient(90deg, transparent, var(--ex-gold), transparent); }
+.explainer-keyword { color: var(--ex-gold-hi); font-weight: 700; }
+.explainer-keyword[data-tone="auto"] { color: #22c55e; }
+.explainer-keyword[data-tone="semi"] { color: #fb923c; }
+.explainer-keyword[data-tone="tasks"] { color: hsl(268 90% 72%); }
+.explainer-keyword[data-tone="red"] { color: hsl(0 85% 62%); }
+.explainer-bullet { width: 6px; height: 6px; margin-top: .6rem; flex-shrink: 0; rotate: 45deg; background: var(--ex-gold); }
 
-/* XP style progress */
-.explainer-xp { height: 8px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
-.explainer-xp > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, hsl(var(--success)), hsl(var(--recorded)), hsl(var(--brand-red)), hsl(var(--tasks-purple))); box-shadow: 0 0 12px hsl(var(--recorded) / .8); transition: width .5s cubic-bezier(.34,1.3,.64,1); }
+/* Gold call to action with a slow shine */
+.explainer-cta { position: relative; overflow: hidden; color: #1a1406; font-family: var(--font-game); letter-spacing: .01em;
+  background: linear-gradient(180deg, #f6e27a, #d4af37 55%, #a8862a);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 22px rgba(212,175,55,.28); transition: transform .15s, filter .15s; }
+.explainer-cta::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); translate: -120% 0; animation: explainer-shine 3.6s ease-in-out infinite 1s; }
+.explainer-cta:hover { filter: brightness(1.06); }
+.explainer-cta:active { transform: scale(.98); }
+.explainer-root .explainer-cta:focus { outline: none !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 22px rgba(212,175,55,.28) !important; }
+.explainer-root .explainer-cta:focus-visible { outline: 2px solid #f6e27a !important; outline-offset: 3px; }
+.explainer-ghost { color: #fff; border: 1px solid rgba(212,175,55,.45); background: rgba(255,255,255,.03); }
+.explainer-ghost:hover { background: rgba(212,175,55,.12); }
 
-/* Sparkles */
-.explainer-sparkle { position: absolute; width: 14px; height: 14px; pointer-events: none; z-index: 0;
-  background: radial-gradient(circle, #fff 0 18%, transparent 20%), conic-gradient(from 45deg, transparent 0 20%, #fff 22% 28%, transparent 30% 45%, #fff 47% 53%, transparent 55% 70%, #fff 72% 78%, transparent 80%);
-  -webkit-mask: radial-gradient(circle, #000 55%, transparent 70%); mask: radial-gradient(circle, #000 55%, transparent 70%);
-  animation: explainer-twinkle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 6px #fff); }
+.explainer-dots { display: flex; justify-content: center; gap: 6px; }
+.explainer-dots span { height: 4px; width: 14px; border-radius: 4px; background: rgba(255,255,255,.18); transition: all .3s; }
+.explainer-dots span[data-on] { width: 26px; background: var(--ex-gold); }
 
-/* Rita */
-.explainer-rita-ring { padding: 3px; border-radius: 9999px; background: conic-gradient(from var(--ex-angle, 0deg), hsl(var(--brand-red)), hsl(var(--recorded)), hsl(var(--success)), hsl(var(--tasks-purple)), hsl(var(--brand-red))); animation: explainer-spin 3s linear infinite; box-shadow: 0 0 24px hsl(var(--tasks-purple) / .8); }
-.explainer-rita-enter { animation: explainer-rita-in .7s cubic-bezier(.34,1.56,.64,1) both; }
-.explainer-rita-float { animation: explainer-float 3s ease-in-out infinite; }
-.explainer-rita-cheer .explainer-rita-float { animation: explainer-jump .42s ease-out 3, explainer-float 3s ease-in-out 1.3s infinite; }
+/* Video: a small 9:16 phone preview showing the first frame */
+.explainer-video-tile { display: block; margin: .25rem auto 0; width: 104px; border-radius: 16px; padding: 2px;
+  background: linear-gradient(160deg, #f6e27a, #8a6d1f 60%, #d4af37); box-shadow: 0 10px 24px rgba(0,0,0,.5); transition: transform .2s; }
+.explainer-video-tile:hover { transform: translateY(-2px); }
+.explainer-play { background: rgba(10,10,12,.7); color: var(--ex-gold-hi); border: 1px solid rgba(246,226,122,.7); backdrop-filter: blur(4px); }
+.explainer-clip-frame { box-shadow: 0 0 0 1px rgba(212,175,55,.6), 0 0 50px rgba(212,175,55,.18); }
+.explainer-clip-progress { background: linear-gradient(90deg, #a8862a, #f6e27a); }
 
-@property --ex-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes explainer-pop { from { opacity: 0; transform: translateY(18px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes explainer-coin { from { opacity: 0; transform: translateY(-10px) rotateY(90deg); } to { opacity: 1; transform: none; } }
+@keyframes explainer-step { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes explainer-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes explainer-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .65; } }
 @keyframes explainer-spin { to { --ex-angle: 360deg; } }
-@keyframes explainer-rotate { to { transform: rotate(360deg); } }
-@keyframes explainer-fade { from { opacity: 0 } to { opacity: 1 } }
-@keyframes explainer-pop { 0% { opacity: 0; transform: translateY(50px) scale(.55) rotate(-3deg) } 55% { opacity: 1; transform: translateY(-6px) scale(1.04) rotate(.6deg) } 80% { transform: scale(.99) } 100% { transform: none } }
-@keyframes explainer-slide { from { opacity: 0; transform: translateX(-28px) } to { opacity: 1; transform: none } }
-@keyframes explainer-pulse { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.06) } }
-@keyframes explainer-shimmer { 0%, 100% { background-position: 0% 0 } 50% { background-position: 100% 0 } }
-@keyframes explainer-sweep { 0% { background-position: 180% 0 } 60%, 100% { background-position: -80% 0 } }
-@keyframes explainer-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0deg) } 50% { opacity: 1; transform: scale(1) rotate(90deg) } }
-@keyframes explainer-rita-in { from { opacity: 0; transform: translateY(120%) rotate(-14deg) scale(.6) } to { opacity: 1; transform: none } }
-@keyframes explainer-float { 0%, 100% { transform: translateY(0) rotate(-3deg) } 50% { transform: translateY(-5px) rotate(3deg) } }
-@keyframes explainer-jump { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-16px) scale(1.08) } }
+@keyframes explainer-shine { 0% { translate: -120% 0; } 30%, 100% { translate: 120% 0; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .explainer-card, .explainer-step, .explainer-rita-enter, .explainer-rita-float, .explainer-ring, .explainer-rita-ring, .explainer-aurora, .explainer-title, .explainer-sparkle, .explainer-cta::after { animation: explainer-fade .12s ease-out both !important; }
-  .explainer-hole, .explainer-ring { transition: none !important; }
+  .explainer-card, .explainer-ring, .explainer-medallion, .explainer-cta::after, .explainer-step { animation: explainer-fade .2s ease-out both !important; }
+  .explainer-hole, .explainer-ring { transition: none; }
 }

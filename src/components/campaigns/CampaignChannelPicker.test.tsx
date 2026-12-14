@@ -63,7 +63,7 @@ it.each([{ id: 'facebook', label: 'פייסבוק' }, { id: 'instagram', label: 
 it('does not select a sending channel when opening monitoring', () => {
   const onSelect = vi.fn();
   render(<CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} />);
-  const link = screen.getByRole('link', { name: 'ניטור והתערבות' });
+  const link = screen.getByRole('link', { name: 'ניטור והתערבות בקבוצות' });
   link.addEventListener('click', event => event.preventDefault());
   fireEvent.click(link);
   expect(onSelect).not.toHaveBeenCalled();
