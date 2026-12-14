@@ -3347,6 +3347,13 @@
       "when": 1797255736486,
       "tag": "0477_campaign_reply_access",
       "breakpoints": true
+    },
+    {
+      "idx": 478,
+      "version": "7",
+      "when": 1797255736487,
+      "tag": "0478_monitor_scan_all_history",
+      "breakpoints": true
     }
   ]
 }
