@@ -105,6 +105,7 @@ export const WHATSAPP_ANALYSIS_JSON_SCHEMA = {
   properties: {
     summary: { type: 'string' },
     tip: { type: 'string' },
+    reply: { type: 'string' },
     tasks: {
       type: 'array',
       items: {
@@ -120,12 +121,13 @@ export const WHATSAPP_ANALYSIS_JSON_SCHEMA = {
       },
     },
   },
-  required: ['summary', 'tip', 'tasks'],
+  required: ['summary', 'tip', 'reply', 'tasks'],
 } as const;
 
 export const whatsappAnalysisSchema = z.object({
   summary: z.string().trim().min(1).max(5000),
   tip: z.string().trim().min(1).max(700),
+  reply: z.string().trim().max(1000).optional().default(''),
   tasks: z.array(z.object({
     title: z.string().trim().min(2).max(180),
     due_at: z.string().max(50).nullable().refine(value => !value || Number.isFinite(new Date(value).getTime()), 'invalid_due_at'),

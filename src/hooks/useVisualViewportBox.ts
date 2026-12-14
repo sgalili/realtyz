@@ -16,6 +16,8 @@ export function useVisualViewportBox(open: boolean, expanded = false): CSSProper
       const viewportTop = viewport?.offsetTop ?? 0;
       const height = Math.max(0, viewportHeight - inset * 2);
       setStyle({ top: viewportTop + inset, height, maxHeight: height, bottom: 'auto' });
+      // A sheet scrolled by the browser while the keyboard opened stays shifted after it closes. Keep it at its top.
+      document.querySelectorAll<HTMLElement>('[role="dialog"]').forEach(element => { if (element.scrollTop) element.scrollTop = 0; });
     };
     measure();
     window.addEventListener('resize', measure);

@@ -26,7 +26,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { name: "google-site-verification", content: "O9IbprDP_sPTFkmNENxsJum4nCkhVbD_Tp8IrhSU6kc" },
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes" },
+      { name: "viewport", content: "width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes, interactive-widget=resizes-content" },
       { title: TITLE },
       { "data-rh": "true", name: "description", content: DESCRIPTION },
       { name: "author", content: "TORAFF" },

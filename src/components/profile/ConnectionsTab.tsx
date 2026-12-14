@@ -1,3 +1,4 @@
+import { usePersonalWhatsAppSetup } from './PersonalWhatsAppSubscriptionCard';
 import { useServerFn } from '@tanstack/react-start';
 import { inspectRitaVoiceInfrastructure } from '@/lib/ritaVoice.functions';
 import { PersonalWhatsAppAccountsManager } from './PersonalWhatsAppAccountsManager';
@@ -211,6 +212,7 @@ export function ConnectionsTab() {
   // Live phone numbers so a collapsed row shows the actual connected number.
   const [waPhone, setWaPhone] = useState<string | null>(null);
   const [greenPhone, setGreenPhone] = useState<string | null>(null);
+  const personalSetup = usePersonalWhatsAppSetup();
   const [voicePhone, setVoicePhone] = useState<string | null>(null);
   const [googleAdvancedOpen, setGoogleAdvancedOpen] = useState(false);
   const { data: fbHealth, isPending: fbHealthPending } = useFacebookHealth();
@@ -379,7 +381,7 @@ export function ConnectionsTab() {
 
   // Every account is connected to Rita's shared official number from the start; no setup is needed.
   const officialPhone = waPhone ?? (!isSuperAdmin && waMode !== 'qr_session' ? OFFICIAL_WABA_PHONE : null);
-  const personalPhone = greenPhone;
+  const personalPhone = personalSetup.data?.stage === 'connected' ? (personalSetup.data.phone ?? personalSetup.data.trial?.phone ?? greenPhone) : greenPhone;
   const greenLive = greenReady;
 
   // Single WhatsApp parent card: the collapsed header shows the live number

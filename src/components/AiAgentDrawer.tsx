@@ -680,7 +680,7 @@ ${shareUrl}
         style={viewportBox}
         closeAriaLabel="סגירת ריטה"
         closeClassName="left-3 right-auto top-3 z-20"
-        className={expanded ? "flex left-2 right-2 w-auto max-w-none flex-col overflow-hidden rounded-2xl p-0 sm:left-8 sm:right-8 lg:left-[15vw] lg:right-[15vw]" : "flex h-[100dvh] max-h-[100dvh] w-full flex-col p-0 sm:max-w-md"}
+        className={expanded ? "flex left-2 right-2 w-auto max-w-none flex-col overflow-hidden rounded-2xl p-0 sm:left-8 sm:right-8 lg:left-[15vw] lg:right-[15vw]" : "flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden p-0 sm:max-w-md"}
         dir="rtl"
       >
         <div className="relative flex min-h-14 shrink-0 items-center border-b bg-background px-3 py-2 pe-28">
@@ -1059,7 +1059,13 @@ ${shareUrl}
                 onChange={(event) => setInput(event.target.value)}
                 onInput={(event) => resizeRitaTextarea(event.currentTarget)}
                 onKeyDown={handleInputKeyDown}
-                onFocus={(event) => { const textarea = event.currentTarget; window.setTimeout(() => textarea.scrollIntoView({ block: 'nearest' }), 300); }}
+                onFocus={(event) => {
+                  // The keyboard pans the page and can scroll the sheet itself, pushing the header and this box out of view.
+                  // The sheet already follows the visible viewport, so only undo any scroll of the sheet.
+                  const sheet = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
+                  const reset = () => { if (sheet && sheet.scrollTop) sheet.scrollTop = 0; };
+                  reset(); window.setTimeout(reset, 150); window.setTimeout(reset, 400);
+                }}
                 placeholder={isListening ? 'האזנה…' : researchMode ? 'מה נבדוק באזור שמעניין אותך?' : workflow === 'partner' ? 'איזה נכס נשתף היום?' : workflow === 'private' ? 'איך אוכל לעזור לך היום?' : gender === 'female' ? 'מה תרצי לבדוק היום?' : gender === 'male' ? 'מה תרצה לבדוק היום?' : 'מה נבדוק היום?'}
                 className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto py-2 text-xs [field-sizing:fixed]"
                 disabled={isLoading}
