@@ -6188,7 +6188,9 @@ export type Database = {
           keywords: string[]
           name: string
           page_ids: string[]
+          scan_days: number
           scan_scope: string
+          treatment: string
           updated_at: string
           whatsapp_after_turns: number
           workspace_owner_id: string
@@ -6211,7 +6213,9 @@ export type Database = {
           keywords?: string[]
           name?: string
           page_ids?: string[]
+          scan_days?: number
           scan_scope?: string
+          treatment?: string
           updated_at?: string
           whatsapp_after_turns?: number
           workspace_owner_id: string
@@ -6233,7 +6237,9 @@ export type Database = {
           keywords?: string[]
           name?: string
           page_ids?: string[]
+          scan_days?: number
           scan_scope?: string
+          treatment?: string
           updated_at?: string
           whatsapp_after_turns?: number
           workspace_owner_id?: string
@@ -13551,6 +13557,8 @@ export type Database = {
           last_run_at: string | null
           last_run_error: string | null
           name: string
+          scan_days: number
+          treatment: string
           updated_at: string
           workspace_owner_id: string
         }
@@ -13569,6 +13577,8 @@ export type Database = {
           last_run_at?: string | null
           last_run_error?: string | null
           name: string
+          scan_days?: number
+          treatment?: string
           updated_at?: string
           workspace_owner_id: string
         }
@@ -13586,6 +13596,8 @@ export type Database = {
           last_run_at?: string | null
           last_run_error?: string | null
           name?: string
+          scan_days?: number
+          treatment?: string
           updated_at?: string
           workspace_owner_id?: string
         }

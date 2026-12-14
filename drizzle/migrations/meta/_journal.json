@@ -3333,6 +3333,13 @@
       "when": 1797255736484,
       "tag": "0475_monitor_ai_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1797255736485,
+      "tag": "0476_monitor_rule_settings",
+      "breakpoints": true
     }
   ]
 }
