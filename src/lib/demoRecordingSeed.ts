@@ -1,8 +1,8 @@
 import { demoContactIdentities } from './demoIdentities';
 import { demoPropertySnapshots } from './demoPropertySnapshots';
 
-/** The only real numbers a recording workspace may hold (Shay and Yoram); every other client keeps a fictional number. */
-export const RECORDING_REAL_PHONES = ['972546811841', '972537929952'] as const;
+/** The only real client in a recording workspace: Yoram Vaknin, a test WhatsApp Shay answers by hand. Every other client keeps a fictional number. */
+export const RECORDING_REAL_CONTACT = { name: 'יורם וקנין', phone: '972537929952', email: 'yoram.vaknin@demo.toraff.co.il' } as const;
 
 const uuid = () => crypto.randomUUID();
 const toIntl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
@@ -22,16 +22,17 @@ export function buildRecordingSeed(owner: string, origin: string) {
       created_at: now, updated_at: now,
     };
   });
-  let real = 0;
+  let realAssigned = false;
   const leads = demoContactIdentities.map((c, i) => {
     const deal = c.kind === 'buyer' || c.kind === 'seller' ? 'sale' : 'rent';
     const same = listings.filter(l => l.deal_type === deal);
     const linked = same[i % Math.max(1, same.length)] ?? listings[0];
-    // The first male buyer and the first male seller get the two allowed real numbers, so real sends reach only Shay and Yoram.
-    const useReal = c.gender === 'male' && real < RECORDING_REAL_PHONES.length && (c.kind === (real === 0 ? 'buyer' : 'seller'));
-    const phone = useReal ? RECORDING_REAL_PHONES[real++] : toIntl(c.phone);
+    // The first male buyer becomes Yoram Vaknin with his real test number, so real sends reach only him.
+    const useReal = !realAssigned && c.gender === 'male' && c.kind === 'buyer';
+    if (useReal) realAssigned = true;
     return {
-      id: uuid(), workspace_owner_id: owner, assigned_to: owner, full_name: c.name, gender: c.gender, phone_number: phone, email: c.email,
+      id: uuid(), workspace_owner_id: owner, assigned_to: owner, full_name: useReal ? RECORDING_REAL_CONTACT.name : c.name, gender: c.gender,
+      phone_number: useReal ? RECORDING_REAL_CONTACT.phone : toIntl(c.phone), email: useReal ? RECORDING_REAL_CONTACT.email : c.email,
       city: c.city, neighborhood: c.neighborhood, operating_area: c.city, profile_picture_url: abs(c.avatar),
       address: c.kind === 'seller' || c.kind === 'landlord' ? `${linked.address}, ${linked.city}` : null,
       lead_category: c.kind, deal_type: deal, interest_tag: deal, notes: c.notes, linked_listing_id: linked.id,
