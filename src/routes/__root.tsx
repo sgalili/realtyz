@@ -14,6 +14,7 @@ import { AppShell } from "@/app/AppShell";
 import { runClientBoot } from "@/app/clientBoot";
 import { NotFound, PageLoader } from "@/app/AppRoutes";
 import { Suspense } from "react";
+import { siteRootHeadExtras } from "@/lib/site/seoHead";
 
 // ported from main.tsx
 if (typeof window !== "undefined") runClientBoot();
@@ -23,6 +24,7 @@ const DESCRIPTION = "TORAFF וריטה, סוכנת ה-AI שלך: ניהול נכ
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
+    scripts: siteRootHeadExtras().scripts,
     meta: [
       { name: "google-site-verification", content: "O9IbprDP_sPTFkmNENxsJum4nCkhVbD_Tp8IrhSU6kc" },
       { charSet: "utf-8" },
@@ -42,15 +44,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { "data-rh": "true", name: "twitter:image", content: "https://toraff.co.il/api/public/og-image" },
-      { name: "twitter:site", content: "@Lovable" },
       { name: "facebook-domain-verification", content: "v2pglxhlebfl8mrca15zok3v3rrf4n" },
       { "data-rh": "true", property: "og:title", content: TITLE },
       { "data-rh": "true", name: "twitter:title", content: TITLE },
       { "data-rh": "true", property: "og:description", content: DESCRIPTION },
       { "data-rh": "true", name: "twitter:description", content: DESCRIPTION },
+      ...siteRootHeadExtras().meta,
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      ...siteRootHeadExtras().links,
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", type: "image/png", sizes: "64x64", href: "/favicon.png" },
       { rel: "icon", type: "image/png", sizes: "192x192", href: "/icon-192.png" },

@@ -37,5 +37,5 @@ export const startInstance = createStart(() => ({
   // Pages render in the browser after the document shell (head, metadata, styles)
   // arrives from the server: the app reads browser-only session, storage and
   // demo state while rendering, exactly as it did before the upgrade.
-  defaultSsr: false,
+  defaultSsr: 'data-only',
 }));

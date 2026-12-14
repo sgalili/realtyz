@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Suspense } from "react";
 import { ContactForm, PageLoader } from "@/app/AppRoutes";
-import { visitorRouteHead } from '@/lib/platformPresentation';
+import { publicPageHead } from '@/lib/site/seoHead';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { PublicProfileShell } from '@/components/public/PublicProfileShell';
 
 export const Route = createFileRoute("/contact")({
-  head: () => visitorRouteHead('/contact'),
+  head: () => publicPageHead('/contact'),
   component: ContactPage,
 });
 

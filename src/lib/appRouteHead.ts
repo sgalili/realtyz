@@ -5,6 +5,8 @@ export const appRouteHead = (label: string) => {
   return { meta: [
     { title },
     { name: 'description', content: description },
+    // Account screens need a sign-in, so search engines should not index the empty gate.
+    { name: 'robots', content: 'noindex, follow' },
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },
     { property: 'og:type', content: 'website' },

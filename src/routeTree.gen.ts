@@ -44,6 +44,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as HomelyApiRouteImport } from './routes/homely-api'
+import { Route as HumansDottxtRouteImport } from './routes/humans[.]txt'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as InviteRouteImport } from './routes/invite'
@@ -52,6 +53,8 @@ import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LeadsRouteImport } from './routes/leads'
 import { Route as LiveActivityRouteImport } from './routes/live-activity'
 import { Route as LiveConversationsRouteImport } from './routes/live-conversations'
+import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as LogsRouteImport } from './routes/logs'
 import { Route as MailboxRouteImport } from './routes/mailbox'
 import { Route as MassiveImportRouteImport } from './routes/massive-import'
@@ -67,11 +70,14 @@ import { Route as PublicListingsRouteImport } from './routes/public-listings'
 import { Route as PublishingRouteImport } from './routes/publishing'
 import { Route as ReferralRouteImport } from './routes/referral'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SentimentRouteImport } from './routes/sentiment'
 import { Route as SharedDealsRouteImport } from './routes/shared-deals'
 import { Route as SharingPoolRouteImport } from './routes/sharing-pool'
 import { Route as SignaturesRouteImport } from './routes/signatures'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SmsBlastRouteImport } from './routes/sms-blast'
 import { Route as SocialConnectRouteImport } from './routes/social-connect'
 import { Route as StrategyBankRouteImport } from './routes/strategy-bank'
@@ -125,6 +131,8 @@ import { Route as SignTokenRouteImport } from './routes/sign/$token'
 import { Route as SocialEngagementRouteImport } from './routes/social/engagement'
 import { Route as TourConfirmTokenRouteImport } from './routes/tour-confirm/$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
+import { Route as ApiPublicContentDotjsonRouteImport } from './routes/api/public/content[.]json'
+import { Route as ApiPublicContentDotmdRouteImport } from './routes/api/public/content[.]md'
 import { Route as ApiPublicOgImageRouteImport } from './routes/api/public/og-image'
 import { Route as CommunityOfficeUserIdRouteImport } from './routes/community/office/$userId'
 import { Route as CommunityProfileUserIdRouteImport } from './routes/community/profile/$userId'
@@ -327,6 +335,11 @@ const HomelyApiRoute = HomelyApiRouteImport.update({
   path: '/homely-api',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HumansDottxtRoute = HumansDottxtRouteImport.update({
+  id: '/humans.txt',
+  path: '/humans.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InboxRoute = InboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
@@ -365,6 +378,16 @@ const LiveActivityRoute = LiveActivityRouteImport.update({
 const LiveConversationsRoute = LiveConversationsRouteImport.update({
   id: '/live-conversations',
   path: '/live-conversations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
+  id: '/llms-full.txt',
+  path: '/llms-full.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LogsRoute = LogsRouteImport.update({
@@ -442,6 +465,16 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RssDotxmlRoute = RssDotxmlRouteImport.update({
+  id: '/rss.xml',
+  path: '/rss.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SecurityRoute = SecurityRouteImport.update({
   id: '/security',
   path: '/security',
@@ -465,6 +498,11 @@ const SharingPoolRoute = SharingPoolRouteImport.update({
 const SignaturesRoute = SignaturesRouteImport.update({
   id: '/signatures',
   path: '/signatures',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SmsBlastRoute = SmsBlastRouteImport.update({
@@ -732,6 +770,16 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicContentDotjsonRoute = ApiPublicContentDotjsonRouteImport.update({
+  id: '/api/public/content.json',
+  path: '/api/public/content.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicContentDotmdRoute = ApiPublicContentDotmdRouteImport.update({
+  id: '/api/public/content.md',
+  path: '/api/public/content.md',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOgImageRoute = ApiPublicOgImageRouteImport.update({
   id: '/api/public/og-image',
   path: '/api/public/og-image',
@@ -915,6 +963,7 @@ export interface FileRoutesByFullPath {
   '/feedback': typeof FeedbackRoute
   '/finance': typeof FinanceRoute
   '/homely-api': typeof HomelyApiRoute
+  '/humans.txt': typeof HumansDottxtRoute
   '/inbox': typeof InboxRoute
   '/index': typeof Char91indexChar93Route
   '/insights': typeof InsightsRoute
@@ -924,6 +973,8 @@ export interface FileRoutesByFullPath {
   '/leads': typeof LeadsRoute
   '/live-activity': typeof LiveActivityRoute
   '/live-conversations': typeof LiveConversationsRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/logs': typeof LogsRoute
   '/mailbox': typeof MailboxRoute
   '/massive-import': typeof MassiveImportRoute
@@ -939,11 +990,14 @@ export interface FileRoutesByFullPath {
   '/publishing': typeof PublishingRoute
   '/referral': typeof ReferralRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/rss.xml': typeof RssDotxmlRoute
   '/security': typeof SecurityRoute
   '/sentiment': typeof SentimentRoute
   '/shared-deals': typeof SharedDealsRoute
   '/sharing-pool': typeof SharingPoolRoute
   '/signatures': typeof SignaturesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sms-blast': typeof SmsBlastRoute
   '/social-connect': typeof SocialConnectRoute
   '/strategy-bank': typeof StrategyBankRoute
@@ -997,6 +1051,8 @@ export interface FileRoutesByFullPath {
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
+  '/api/public/content.md': typeof ApiPublicContentDotmdRoute
   '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
@@ -1059,6 +1115,7 @@ export interface FileRoutesByTo {
   '/feedback': typeof FeedbackRoute
   '/finance': typeof FinanceRoute
   '/homely-api': typeof HomelyApiRoute
+  '/humans.txt': typeof HumansDottxtRoute
   '/inbox': typeof InboxRoute
   '/index': typeof Char91indexChar93Route
   '/insights': typeof InsightsRoute
@@ -1068,6 +1125,8 @@ export interface FileRoutesByTo {
   '/leads': typeof LeadsRoute
   '/live-activity': typeof LiveActivityRoute
   '/live-conversations': typeof LiveConversationsRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/logs': typeof LogsRoute
   '/mailbox': typeof MailboxRoute
   '/massive-import': typeof MassiveImportRoute
@@ -1083,11 +1142,14 @@ export interface FileRoutesByTo {
   '/publishing': typeof PublishingRoute
   '/referral': typeof ReferralRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/rss.xml': typeof RssDotxmlRoute
   '/security': typeof SecurityRoute
   '/sentiment': typeof SentimentRoute
   '/shared-deals': typeof SharedDealsRoute
   '/sharing-pool': typeof SharingPoolRoute
   '/signatures': typeof SignaturesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sms-blast': typeof SmsBlastRoute
   '/social-connect': typeof SocialConnectRoute
   '/strategy-bank': typeof StrategyBankRoute
@@ -1141,6 +1203,8 @@ export interface FileRoutesByTo {
   '/my-ads': typeof MyAdsIndexRoute
   '/properties': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
+  '/api/public/content.md': typeof ApiPublicContentDotmdRoute
   '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
@@ -1204,6 +1268,7 @@ export interface FileRoutesById {
   '/feedback': typeof FeedbackRoute
   '/finance': typeof FinanceRoute
   '/homely-api': typeof HomelyApiRoute
+  '/humans.txt': typeof HumansDottxtRoute
   '/inbox': typeof InboxRoute
   '/index': typeof Char91indexChar93Route
   '/insights': typeof InsightsRoute
@@ -1213,6 +1278,8 @@ export interface FileRoutesById {
   '/leads': typeof LeadsRoute
   '/live-activity': typeof LiveActivityRoute
   '/live-conversations': typeof LiveConversationsRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/logs': typeof LogsRoute
   '/mailbox': typeof MailboxRoute
   '/massive-import': typeof MassiveImportRoute
@@ -1228,11 +1295,14 @@ export interface FileRoutesById {
   '/publishing': typeof PublishingRoute
   '/referral': typeof ReferralRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/rss.xml': typeof RssDotxmlRoute
   '/security': typeof SecurityRoute
   '/sentiment': typeof SentimentRoute
   '/shared-deals': typeof SharedDealsRoute
   '/sharing-pool': typeof SharingPoolRoute
   '/signatures': typeof SignaturesRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sms-blast': typeof SmsBlastRoute
   '/social-connect': typeof SocialConnectRoute
   '/strategy-bank': typeof StrategyBankRoute
@@ -1286,6 +1356,8 @@ export interface FileRoutesById {
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
+  '/api/public/content.md': typeof ApiPublicContentDotmdRoute
   '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
@@ -1350,6 +1422,7 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/finance'
     | '/homely-api'
+    | '/humans.txt'
     | '/inbox'
     | '/index'
     | '/insights'
@@ -1359,6 +1432,8 @@ export interface FileRouteTypes {
     | '/leads'
     | '/live-activity'
     | '/live-conversations'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/logs'
     | '/mailbox'
     | '/massive-import'
@@ -1374,11 +1449,14 @@ export interface FileRouteTypes {
     | '/publishing'
     | '/referral'
     | '/reset-password'
+    | '/robots.txt'
+    | '/rss.xml'
     | '/security'
     | '/sentiment'
     | '/shared-deals'
     | '/sharing-pool'
     | '/signatures'
+    | '/sitemap.xml'
     | '/sms-blast'
     | '/social-connect'
     | '/strategy-bank'
@@ -1432,6 +1510,8 @@ export interface FileRouteTypes {
     | '/my-ads/'
     | '/properties/'
     | '/.lovable/oauth/consent'
+    | '/api/public/content.json'
+    | '/api/public/content.md'
     | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
@@ -1494,6 +1574,7 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/finance'
     | '/homely-api'
+    | '/humans.txt'
     | '/inbox'
     | '/index'
     | '/insights'
@@ -1503,6 +1584,8 @@ export interface FileRouteTypes {
     | '/leads'
     | '/live-activity'
     | '/live-conversations'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/logs'
     | '/mailbox'
     | '/massive-import'
@@ -1518,11 +1601,14 @@ export interface FileRouteTypes {
     | '/publishing'
     | '/referral'
     | '/reset-password'
+    | '/robots.txt'
+    | '/rss.xml'
     | '/security'
     | '/sentiment'
     | '/shared-deals'
     | '/sharing-pool'
     | '/signatures'
+    | '/sitemap.xml'
     | '/sms-blast'
     | '/social-connect'
     | '/strategy-bank'
@@ -1576,6 +1662,8 @@ export interface FileRouteTypes {
     | '/my-ads'
     | '/properties'
     | '/.lovable/oauth/consent'
+    | '/api/public/content.json'
+    | '/api/public/content.md'
     | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
@@ -1638,6 +1726,7 @@ export interface FileRouteTypes {
     | '/feedback'
     | '/finance'
     | '/homely-api'
+    | '/humans.txt'
     | '/inbox'
     | '/index'
     | '/insights'
@@ -1647,6 +1736,8 @@ export interface FileRouteTypes {
     | '/leads'
     | '/live-activity'
     | '/live-conversations'
+    | '/llms-full.txt'
+    | '/llms.txt'
     | '/logs'
     | '/mailbox'
     | '/massive-import'
@@ -1662,11 +1753,14 @@ export interface FileRouteTypes {
     | '/publishing'
     | '/referral'
     | '/reset-password'
+    | '/robots.txt'
+    | '/rss.xml'
     | '/security'
     | '/sentiment'
     | '/shared-deals'
     | '/sharing-pool'
     | '/signatures'
+    | '/sitemap.xml'
     | '/sms-blast'
     | '/social-connect'
     | '/strategy-bank'
@@ -1720,6 +1814,8 @@ export interface FileRouteTypes {
     | '/my-ads/'
     | '/properties/'
     | '/.lovable/oauth/consent'
+    | '/api/public/content.json'
+    | '/api/public/content.md'
     | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
@@ -1783,6 +1879,7 @@ export interface RootRouteChildren {
   FeedbackRoute: typeof FeedbackRoute
   FinanceRoute: typeof FinanceRoute
   HomelyApiRoute: typeof HomelyApiRoute
+  HumansDottxtRoute: typeof HumansDottxtRoute
   InboxRoute: typeof InboxRoute
   Char91indexChar93Route: typeof Char91indexChar93Route
   InsightsRoute: typeof InsightsRoute
@@ -1792,6 +1889,8 @@ export interface RootRouteChildren {
   LeadsRoute: typeof LeadsRoute
   LiveActivityRoute: typeof LiveActivityRoute
   LiveConversationsRoute: typeof LiveConversationsRoute
+  LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   LogsRoute: typeof LogsRoute
   MailboxRoute: typeof MailboxRoute
   MassiveImportRoute: typeof MassiveImportRoute
@@ -1807,11 +1906,14 @@ export interface RootRouteChildren {
   PublishingRoute: typeof PublishingRoute
   ReferralRoute: typeof ReferralRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  RssDotxmlRoute: typeof RssDotxmlRoute
   SecurityRoute: typeof SecurityRoute
   SentimentRoute: typeof SentimentRoute
   SharedDealsRoute: typeof SharedDealsRoute
   SharingPoolRoute: typeof SharingPoolRoute
   SignaturesRoute: typeof SignaturesRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SmsBlastRoute: typeof SmsBlastRoute
   SocialConnectRoute: typeof SocialConnectRoute
   StrategyBankRoute: typeof StrategyBankRoute
@@ -1865,6 +1967,8 @@ export interface RootRouteChildren {
   MyAdsIndexRoute: typeof MyAdsIndexRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicContentDotjsonRoute: typeof ApiPublicContentDotjsonRoute
+  ApiPublicContentDotmdRoute: typeof ApiPublicContentDotmdRoute
   ApiPublicOgImageRoute: typeof ApiPublicOgImageRoute
   CommunityOfficeUserIdRoute: typeof CommunityOfficeUserIdRoute
   CommunityProfileUserIdRoute: typeof CommunityProfileUserIdRoute
@@ -2140,6 +2244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HomelyApiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/humans.txt': {
+      id: '/humans.txt'
+      path: '/humans.txt'
+      fullPath: '/humans.txt'
+      preLoaderRoute: typeof HumansDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/inbox': {
       id: '/inbox'
       path: '/inbox'
@@ -2194,6 +2305,20 @@ declare module '@tanstack/react-router' {
       path: '/live-conversations'
       fullPath: '/live-conversations'
       preLoaderRoute: typeof LiveConversationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms-full.txt': {
+      id: '/llms-full.txt'
+      path: '/llms-full.txt'
+      fullPath: '/llms-full.txt'
+      preLoaderRoute: typeof LlmsFullDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/logs': {
@@ -2301,6 +2426,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rss.xml': {
+      id: '/rss.xml'
+      path: '/rss.xml'
+      fullPath: '/rss.xml'
+      preLoaderRoute: typeof RssDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/security': {
       id: '/security'
       path: '/security'
@@ -2334,6 +2473,13 @@ declare module '@tanstack/react-router' {
       path: '/signatures'
       fullPath: '/signatures'
       preLoaderRoute: typeof SignaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sms-blast': {
@@ -2707,6 +2853,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/content.json': {
+      id: '/api/public/content.json'
+      path: '/api/public/content.json'
+      fullPath: '/api/public/content.json'
+      preLoaderRoute: typeof ApiPublicContentDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/content.md': {
+      id: '/api/public/content.md'
+      path: '/api/public/content.md'
+      fullPath: '/api/public/content.md'
+      preLoaderRoute: typeof ApiPublicContentDotmdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/og-image': {
       id: '/api/public/og-image'
       path: '/api/public/og-image'
@@ -2927,6 +3087,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedbackRoute: FeedbackRoute,
   FinanceRoute: FinanceRoute,
   HomelyApiRoute: HomelyApiRoute,
+  HumansDottxtRoute: HumansDottxtRoute,
   InboxRoute: InboxRoute,
   Char91indexChar93Route: Char91indexChar93Route,
   InsightsRoute: InsightsRoute,
@@ -2936,6 +3097,8 @@ const rootRouteChildren: RootRouteChildren = {
   LeadsRoute: LeadsRoute,
   LiveActivityRoute: LiveActivityRoute,
   LiveConversationsRoute: LiveConversationsRoute,
+  LlmsFullDottxtRoute: LlmsFullDottxtRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   LogsRoute: LogsRoute,
   MailboxRoute: MailboxRoute,
   MassiveImportRoute: MassiveImportRoute,
@@ -2951,11 +3114,14 @@ const rootRouteChildren: RootRouteChildren = {
   PublishingRoute: PublishingRoute,
   ReferralRoute: ReferralRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  RssDotxmlRoute: RssDotxmlRoute,
   SecurityRoute: SecurityRoute,
   SentimentRoute: SentimentRoute,
   SharedDealsRoute: SharedDealsRoute,
   SharingPoolRoute: SharingPoolRoute,
   SignaturesRoute: SignaturesRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SmsBlastRoute: SmsBlastRoute,
   SocialConnectRoute: SocialConnectRoute,
   StrategyBankRoute: StrategyBankRoute,
@@ -3009,6 +3175,8 @@ const rootRouteChildren: RootRouteChildren = {
   MyAdsIndexRoute: MyAdsIndexRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicContentDotjsonRoute: ApiPublicContentDotjsonRoute,
+  ApiPublicContentDotmdRoute: ApiPublicContentDotmdRoute,
   ApiPublicOgImageRoute: ApiPublicOgImageRoute,
   CommunityOfficeUserIdRoute: CommunityOfficeUserIdRoute,
   CommunityProfileUserIdRoute: CommunityProfileUserIdRoute,
