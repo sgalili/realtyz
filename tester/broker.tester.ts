@@ -5,7 +5,8 @@ import { inspectText, installSafety, record, watchErrors } from './checks';
 // Buttons the sweep never presses: anything that sends, pays, deletes, signs out or cancels for real.
 const DANGEROUS = /מחיק|מחק|יציאה|התנתק|ניתוק|שליח|שלח|תשלום|חיוב|רכיש|לרכוש|פרסום|פרסם|ביטול|הסר|חסימ|השהי|אישור והפעלה|הפעלת|התקשר|חיוג/;
 // Pages every broker has, besides what the side menu offers to this account.
-const CORE = ['/', '/clients/all', '/command-center', '/campaigns', '/properties', '/inbox', '/signatures', '/calendar', '/profile', '/wallet', '/referral'];
+// Payments and finance pages are skipped for now, at the owner's request.
+const CORE = ['/', '/clients/all', '/command-center', '/campaigns', '/properties', '/inbox', '/signatures', '/calendar', '/profile', '/referral'];
 
 async function settle(page: Page) {
   await page.waitForLoadState('domcontentloaded');
@@ -15,7 +16,7 @@ async function settle(page: Page) {
 
 async function menuPages(page: Page) {
   const hrefs = await page.locator('nav a[href^="/"], aside a[href^="/"], [data-sidebar] a[href^="/"]').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''));
-  return [...new Set([...CORE, ...hrefs.map((href) => href.split('#')[0]!).filter((href) => href && !/^\/(auth|logout|super-admin)/.test(href))])];
+  return [...new Set([...CORE, ...hrefs.map((href) => href.split('#')[0]!).filter((href) => href && !/^\/(auth|logout|super-admin|wallet|pricing|billing|checkout|payment)/.test(href))])];
 }
 
 /** Presses the safe visible buttons of the page one by one and reports any that break the screen. */

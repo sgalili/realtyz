@@ -3,7 +3,7 @@ import { signInTestBroker } from './session';
 import { inspectText, installSafety, record, watchErrors } from './checks';
 
 // Focused check of the latest changes only (campaign stepper, send button, campaign cards,
-// chat return, red X, Grow settings). Run: npx playwright test -c tester recent
+// chat return, red X). Payments and finance are not checked. Run: npx playwright test -c tester recent
 test.use({ video: process.env.TESTER_VIDEO === '0' ? 'off' : 'on' });
 
 async function settle(page: Page) {
@@ -101,22 +101,6 @@ async function cards(page: Page, view: string, errors: ReturnType<typeof watchEr
   await textIssues(page, path, 'כרטיסיות קמפיין', view, errors);
 }
 
-async function grow(page: Page, view: string, errors: ReturnType<typeof watchErrors>) {
-  const path = '/super-admin?section=finance';
-  await page.goto(path); await settle(page);
-  const title = page.getByText('הגדרות תשלום · Grow דרך Make');
-  if (!(await visible(title))) { await record(page, { page: path, area: 'הגדרות Grow', severity: 'שבור', issue: 'הגדרות התשלום לא מוצגות (ייתכן שהחשבון אינו סופר אדמין)', action: 'לבדוק הרשאת סופר אדמין לחשבון הבדיקה' }, view); return; }
-  ok('הגדרות Grow מוצגות בפיננסי');
-  if (!(await visible(page.getByRole('radiogroup', { name: 'סביבת Grow' })))) await title.click().catch(() => undefined);
-  const live = await page.getByRole('radio', { name: /Grow Live/ }).getAttribute('aria-checked').catch(() => null);
-  ok(`סביבה מסומנת: ${live === 'true' ? 'Live' : 'Sandbox'}`);
-  const badge = await page.getByText(/Make מחובר|Make טרם חובר|מצב החיבור אינו זמין/).first().textContent().catch(() => '');
-  ok(`מצב Make: ${badge}`);
-  if (await visible(page.getByText('בדיקת מסלול מלא, בדיקות וחי'))) ok('בדיקת המסלול המלא מוצגת');
-  else await record(page, { page: path, area: 'בדיקת מסלול', severity: 'שבור', issue: 'רכיב בדיקת המסלול המלא חסר', action: 'לוודא שהפריסה של Lovable עדכנית' }, view);
-  await textIssues(page, path, 'הגדרות Grow', view, errors);
-}
-
 test('בדיקת השינויים האחרונים', async ({ page }, info) => {
   const view = info.project.name === 'mobile' ? 'מובייל' : 'דסקטופ';
   await installSafety(page);
@@ -126,7 +110,7 @@ test('בדיקת השינויים האחרונים', async ({ page }, info) => {
   if (/\/auth/.test(page.url())) { await record(page, { page: '/', area: 'כניסה', severity: 'שבור', issue: 'הבודק לא נכנס לחשבון', action: 'לבדוק את TESTER_PHONE ואת tester-session' }, view); return; }
   await test.step('שלבי יצירת קמפיין', () => stepper(page, view, errors));
   await test.step('כרטיסיות קמפיין, X אדום וחזרה מהצ׳אט', () => cards(page, view, errors));
-  await test.step('הגדרות Grow', () => grow(page, view, errors));
+  // Payments and finance are left out of the tester for now, at the owner's request.
   await info.attach('passed', { body: passed.map((p) => `${view}: ${p}`).join('\n') });
   const { appendFileSync } = await import('node:fs');
   const { join } = await import('node:path');
