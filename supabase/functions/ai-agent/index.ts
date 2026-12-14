@@ -2230,6 +2230,42 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       });
     }
 
+    // Follow-up drafts: chats that went quiet since a date get a draft that waits for the user's approval in the chat.
+    // The site's reply sync writes each draft within a minute; nothing is sent from here.
+    const followupRequests = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "prepare_followup_drafts") : [];
+    if (followupRequests.length > 0 && currentOwnerId && !clientWriteTurn) {
+      const args = followupRequests[0];
+      const days = Math.min(14, Math.max(1, Math.round(Number(args.since_days) || 1)));
+      const kind = args.kind === "no_reply" || args.kind === "unanswered" ? args.kind : "both";
+      const since = new Date(Date.now() - days * 86_400_000).toISOString();
+      const { data: logRows, error: logError } = await supabase.from("personal_whatsapp_message_log")
+        .select("instance_id, chat_id, direction, external_id, body, created_at")
+        .eq("workspace_owner_id", currentOwnerId).in("direction", ["in", "out"]).like("chat_id", "972%@c.us")
+        .gte("created_at", since).order("created_at", { ascending: false }).limit(3000);
+      if (logError) throw logError;
+      const lastByChat = new Map<string, any>();
+      for (const row of logRows ?? []) if (row.body?.trim() && !lastByChat.has(`${row.instance_id}:${row.chat_id}`)) lastByChat.set(`${row.instance_id}:${row.chat_id}`, row);
+      const picked = [...lastByChat.values()].filter((row) => kind === "both" || (kind === "no_reply" ? row.direction === "out" : row.direction === "in")).slice(0, 25);
+      const phones = picked.map((row) => String(row.chat_id).split("@")[0]);
+      const { data: leadRows } = phones.length ? await supabase.from("leads").select("full_name, phone_number").eq("workspace_owner_id", currentOwnerId).in("phone_number", [...phones, ...phones.map((p) => `0${p.slice(3)}`)]) : { data: [] };
+      const nameOf = (chat: string) => { const p = chat.split("@")[0]; return (leadRows ?? []).find((l: any) => l.phone_number === p || l.phone_number === `0${p.slice(3)}`)?.full_name || `0${p.slice(3)}`; };
+      const rows = picked.map((row) => ({
+        workspace_owner_id: currentOwnerId, instance_id: row.instance_id, chat_id: row.chat_id, batch: `rita-followup:${new Date().toISOString().slice(0, 10)}`,
+        incoming_external_id: row.direction === "in" ? row.external_id : `followup:${row.external_id}`,
+        incoming_text: row.direction === "in" ? String(row.body).slice(0, 4000) : `(תזכורת: לא ענה להודעה שלנו) ${String(row.body).slice(0, 3900)}`,
+        mode: "semi", identity: "self", status: "received",
+        updated_at: new Date(Date.now() - 120_000).toISOString(),
+      }));
+      const { data: saved, error: saveError } = rows.length ? await supabase.from("personal_wa_campaign_replies").upsert(rows, { onConflict: "instance_id,incoming_external_id", ignoreDuplicates: true }).select("chat_id, instance_id") : { data: [], error: null };
+      if (saveError) throw saveError;
+      const created = saved ?? [];
+      const links = created.slice(0, 10).map((row: any) => `[${nameOf(row.chat_id)}](/inbox?section=leads&instance=${row.instance_id}&waChat=${encodeURIComponent(row.chat_id)})`);
+      const content = created.length
+        ? `הכנתי טיוטות מעקב ל ${created.length} שיחות מ${days === 1 ? "אתמול" : `${days} הימים האחרונים`}. כל טיוטה תופיע תוך כדקה בצ'אט של איש הקשר, ושם אפשר לערוך, לשלוח או לבטל. שום הודעה לא תישלח בלי האישור שלך.\n\n${links.join("\n")}`
+        : picked.length ? "לכל השיחות האלה כבר יש טיוטה שממתינה לאישור בצ'אט." : `לא מצאתי שיחות בוואטסאפ האישי מ${days === 1 ? "אתמול" : `${days} הימים האחרונים`} שממתינות לתשובה.`;
+      return new Response(JSON.stringify({ type: "text", content }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const contactSearches = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "search_contacts") : [];
     if (contactSearches.length > 0 && currentOwnerId && !clientWriteTurn) {
       const args = contactSearches[0];
