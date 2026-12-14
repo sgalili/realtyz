@@ -75,6 +75,14 @@ async function guardSends(page: Page) {
   });
 }
 
+const steps = (c: Ctx) => c.page.locator('[aria-label="שלבי יצירת הקמפיין"]');
+async function currentStep(c: Ctx) { return ((await steps(c).locator('[aria-current="step"]').first().getAttribute('aria-label').catch(() => '')) ?? '').replace(' הושלם', ''); }
+/** Moves straight to a step by its circle, the way a person taps it. */
+async function goStep(c: Ctx, label: string) {
+  if ((await currentStep(c)) === label) return;
+  await steps(c).locator(`button[aria-label^="${label}"]`).first().click(); await c.page.waitForTimeout(600);
+}
+
 async function openCampaign(c: Ctx) {
   await c.page.goto(CAMPAIGN); await settle(c.page);
   // Start every journey from a clean first step.
@@ -107,7 +115,8 @@ async function pickOne(c: Ctx, query: string, rowText: RegExp) {
   await input.fill(query); await c.page.waitForTimeout(1200);
   const row = c.page.locator('main label').filter({ hasText: rowText }).first();
   if (!(await visible(row))) { await fail(c, 'חיפוש', `החיפוש "${query}" לא מצא את ${rowText.source}`, 'לבדוק את החיפוש ברשימה'); return false; }
-  await row.getByRole('checkbox').first().click(); await c.page.waitForTimeout(500);
+  const box = row.getByRole('checkbox').first();
+  if (!(await box.isChecked().catch(() => false))) { await box.click(); await c.page.waitForTimeout(500); }
   ok(c, `נמצא ונבחר "${query}"`);
   const next = c.page.getByRole('button', { name: /נבחרו 1 והמשך/ });
   if (!(await visible(next))) { await fail(c, 'נמענים', 'אחרי בחירה אחת לא הופיע "נבחרו 1 והמשך"', 'לבדוק את כפתור ההמשך'); return false; }
@@ -119,6 +128,7 @@ async function pickOne(c: Ctx, query: string, rowText: RegExp) {
 /** Step 3: open every content option and come back, then pick one. */
 async function tourContent(c: Ctx, options: string[]) {
   for (const label of options) {
+    await goStep(c, 'תוכן');
     await banner(c, `שלב 3: בדיקת "${label}"`);
     const tile = c.page.getByRole('button', { name: new RegExp(`^${label}`) }).first();
     if (!(await visible(tile))) { await fail(c, 'תוכן', `האפשרות "${label}" לא מוצגת`, 'לבדוק את מסך מה שולחים', 'חשוד'); continue; }
@@ -126,12 +136,12 @@ async function tourContent(c: Ctx, options: string[]) {
     const issues = [...c.errors.take(), ...(await inspectText(c.page)).filter((i) => /שגיאה|גולש/.test(i))];
     if (issues.length) await fail(c, `תוכן "${label}"`, issues.join(' | '), 'לתקן את המסך');
     else ok(c, `האפשרות "${label}" נפתחת`);
-    const back = c.page.getByRole('button', { name: 'לשלב הקודם' }).first();
-    if (await visible(back)) { await back.click(); await c.page.waitForTimeout(700); }
+    if ((await currentStep(c)) !== 'תוכן') await goStep(c, 'תוכן');
   }
 }
 
 async function writeFree(c: Ctx, text: string) {
+  await goStep(c, 'תוכן');
   await banner(c, 'שלב 3: "הודעה חופשית"');
   const tile = c.page.getByRole('button', { name: /^הודעה חופשית/ }).first();
   if (!(await visible(tile))) { await fail(c, 'תוכן', 'אין "הודעה חופשית"', 'לבדוק את מסך מה שולחים'); return false; }
