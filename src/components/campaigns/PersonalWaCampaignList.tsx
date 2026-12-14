@@ -563,7 +563,13 @@ function CampaignCard({
         </div>
         <div className="flex w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
           <div className="ms-auto flex shrink-0 items-center gap-2">
-            <Metric icon={Users} label="נמענים" value={card.total} />
+            {card.kind === "group" ? (
+              <Metric icon={Users} label="קבוצות" value={card.total} />
+            ) : card.kind === "contact" ? (
+              card.total > 1 && <Metric icon={UserRound} label="נמען" value={card.total} />
+            ) : (
+              <Metric icon={Users} label="נמענים" value={card.total} />
+            )}
             <Metric icon={Check} label="נשלחו" value={card.sent} />
             <Metric icon={CheckCheck} label="נמסרו" value={card.delivered} />
             <Metric

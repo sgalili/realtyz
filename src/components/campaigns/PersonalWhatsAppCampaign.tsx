@@ -356,6 +356,9 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const limits = queue.data?.limits ?? [];
   const paused = limits.some(limit => limit.paused);
   const jobs = queue.data?.jobs ?? [];
+  // An empty, unpaused queue sends right away; with messages waiting, the switch lets the user jump the queue.
+  const queueIdle = queue.isSuccess && !paused && !jobs.some(job => job.status === 'pending' || job.status === 'processing');
+  const immediateSend = queueIdle || sendNow;
   const completionJobs = submitted ? (submittedQueue.data?.jobs ?? []) : jobs;
   const resultJobs = completionJobs.filter(job => submitted?.batches.includes(job.batch ?? '') || job.batch === batch);
   const resultPhotos = useQuery({ queryKey: ['personal-wa-result-photos', workspace, resultJobs.map(job => `${job.instanceId}:${job.targetRef}`).join(',')], enabled: showResult && resultJobs.length > 0 && accounts.length > 0, staleTime: 600000, retry: false, queryFn: async () => {
@@ -464,7 +467,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
         const repeatBatches = savedLaunch?.repeat ?? Array.from({ length: Math.min(9, Math.max(1, repeatTimes - 1)) }, () => crypto.randomUUID());
         const repeat = repeatOn && kind !== 'contact' ? { engine: kind, everyHours: Math.max(1, Math.round(repeatEvery)) * (repeatUnit === 'days' ? 24 : 1), batches: repeatBatches, ...(variationsValid ? { variations: variations.texts } : {}) } : undefined;
         if (multi) multiLaunchRef.current.batches[plan.accountId] = { launch: launchId, repeat: repeat?.batches ?? [] };
-        const outcome = await launch({ data: { workspace, accountId: plan.accountId, batch: launchId, kind, targets, message, campaignName, acknowledged: true, ...(sendNow ? { immediate: true } : {}), ...(media ? { media } : {}), ...(repeat ? { repeat } : {}), ...(kind === 'status' && !storyAll ? { statusParticipants: storyPicked.filter(id => id.endsWith('@c.us')), statusGroups: storyPicked.filter(id => id.endsWith('@g.us')) } : {}) } });
+        const outcome = await launch({ data: { workspace, accountId: plan.accountId, batch: launchId, kind, targets, message, campaignName, acknowledged: true, ...(immediateSend ? { immediate: true } : {}), ...(media ? { media } : {}), ...(repeat ? { repeat } : {}), ...(kind === 'status' && !storyAll ? { statusParticipants: storyPicked.filter(id => id.endsWith('@c.us')), statusGroups: storyPicked.filter(id => id.endsWith('@g.us')) } : {}) } });
         accepted += outcome.accepted; failed += outcome.failed; waiting += outcome.pending;
         allBatches.push(launchId, ...(repeat?.batches ?? []));
         expected += targets.length * (1 + (repeat?.batches.length ?? 0));
@@ -473,7 +476,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       setSubmitted({ batches: allBatches, expected, fingerprint });
       setConfirm(null);
       await client.invalidateQueries({ queryKey: ['personal-wa-campaign', workspace] });
-      if (sendNow) {
+      if (immediateSend) {
         if (accepted > 0) toast.success(`וואטסאפ אישר ${accepted} הודעות`);
         if (failed > 0) toast.error(`${failed} הודעות לא נשלחו. הפרטים בסיכום השליחה`);
         if (waiting > 0) toast.info(`${waiting} הודעות עדיין לא נשלחו וממתינות לקצב החשבון`);
@@ -568,7 +571,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   // The content choice slide advances by picking one of its six choices, so it has no continue button.
   const contentContinue = false;
   const continueButton = (step === 1 && allAccountRecipientsReady && !!source) || contentContinue ? <Button type="button" variant="success" className="h-10 px-3 text-sm font-medium" onClick={advance}>{contentContinue ? 'המשך' : kind === 'status' ? 'המשך לתוכן' : `נבחרו ${selectedTotal} והמשך`}</Button> : null;
-  const finalAction = !showResult && step === 3 && sendReady ? <div className="flex items-center gap-2"><label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label><Button type="button" variant="success" className="h-10 gap-2 px-3 text-sm font-medium" onClick={() => { setAcknowledged(true); void submit(true); }}><Send className="h-5 w-5" />{sendNow ? 'שליחה עכשיו' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
+  const finalAction = !showResult && step === 3 && sendReady ? <div className="flex items-center gap-2">{!queueIdle && <label className="flex items-center gap-1.5 text-sm font-semibold"><Switch checked={sendNow} onCheckedChange={value => setPendingSendNow(value)} aria-label="שליחה מיידית" />מיידית</label>}<Button type="button" variant="success" className="h-10 gap-2 px-3 text-sm font-medium" onClick={() => { setAcknowledged(true); void submit(true); }}><Send className="h-5 w-5" />{immediateSend ? 'שליחה מיידית' : 'הוספה לתור'}{selectedTotal > 0 && kind !== 'status' && <span className="tabular-nums">({selectedTotal})</span>}</Button></div> : null;
   const showMissing = missing?.text !== 'יש להשלים את תוכן ההודעה' || personalWaContentWarningVisible(contentValidationAttempted, !!(message.trim() || media));
   const missingNote = showMissing && connected && !continueButton && !finalAction && missing && source && missing.step !== 1 ? <button type="button" className="flex max-w-[15rem] items-center gap-1 !border-0 !bg-transparent !bg-none p-0 text-right text-sm font-semibold !text-destructive !shadow-none" onClick={() => { setRecipientsOpen(true); setStep(missing.step); }}>{missing.text}<ChevronLeft className="h-4 w-4 shrink-0" /></button> : null;
 
@@ -634,7 +637,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
 
     <Dialog open={pendingSendNow !== null} onOpenChange={open => { if (!open) setPendingSendNow(null); }}>
       <DialogContent dir="rtl" className="max-w-md text-right"><DialogHeader><DialogTitle>{pendingSendNow ? 'מעבר לשליחה מיידית' : 'מעבר להוספה לתור'}</DialogTitle><DialogDescription className="sr-only">אופן השליחה</DialogDescription></DialogHeader>
-        <p className="text-base">{pendingSendNow ? 'ההודעות יוצאות מיד. שליחה מהירה עלולה לגרום לחסימה.' : 'ההודעות יוצאות בהדרגה לפי התור.'}</p>
+        <p className="text-base">{pendingSendNow ? 'ההודעות עוקפות את התור ויוצאות מיד, בכל יום ובכל שעה. שליחה מהירה עלולה לגרום לחסימה.' : 'ההודעות יוצאות בהדרגה לפי התור.'}</p>
         <DialogFooter className="flex-row justify-end gap-3"><Button variant="success" className="min-w-28" onClick={() => { const requested = pendingSendNow; setSendNow(current => confirmedPersonalWaChoice(current, requested === true, true)); setPendingSendNow(null); }}>אישור</Button></DialogFooter>
       </DialogContent>
     </Dialog>
