@@ -11,6 +11,11 @@ export const getPersonalWaChats = createServerFn({method:'POST'}).middleware([re
   const [logs,jobs]=await Promise.all([logsQuery.order('created_at',{ascending:false}).range(data.page*500,data.page*500+499),jobsQuery.order('created_at',{ascending:false}).range(data.page*500,data.page*500+499)]);
   if(logs.error||jobs.error)throw new Error('לא ניתן לטעון את השיחות כרגע');
   const rows:PersonalWaChatMessage[]=[];
+  // A chat that got a Rita draft or answer after a campaign counts as a system chat, also for group members answered in private.
+  let repliesQuery=context.supabase.from('personal_wa_campaign_replies').select('instance_id,chat_id,incoming_external_id,incoming_text,created_at').eq('workspace_owner_id',context.userId);
+  if(data.instance&&data.chat)repliesQuery=repliesQuery.eq('instance_id',data.instance).eq('chat_id',data.chat);
+  const replies=await repliesQuery.order('created_at',{ascending:false}).limit(200);
+  for(const reply of replies.data??[])rows.push({id:reply.incoming_external_id,instance:reply.instance_id,chat:reply.chat_id,name:reply.chat_id,body:reply.incoming_text,time:reply.created_at,outgoing:false,initiated:true,status:''});
   for(const job of jobs.data??[]){const payload=job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload:{};const id=payload['provider_message_id'];if(typeof id!=='string'||!id||!job.wa_instance_id||!job.target_ref||!personalWaChatTarget(job.target_ref))continue;rows.push({id,instance:job.wa_instance_id,chat:job.target_ref,name:job.target_label??job.target_ref,body:typeof payload['body']==='string'?payload['body']:'',time:job.completed_at??job.created_at,outgoing:true,initiated:true,status:'accepted'});}
   for(const log of logs.data??[]){if(!log.chat_id||!personalWaChatTarget(log.chat_id))continue;const payload=log.payload&&typeof log.payload==='object'&&!Array.isArray(log.payload)?log.payload:{};rows.push({id:log.external_id,instance:log.instance_id,chat:log.chat_id,name:typeof payload['chatName']==='string'?payload['chatName']:log.chat_id,body:log.body??'',time:log.provider_timestamp??log.created_at,outgoing:log.direction!=='in',initiated:false,status:log.delivery_status,...(log.direction==='status'?{statusOnly:true}:{})});}
   let liveError:string|null=null;
