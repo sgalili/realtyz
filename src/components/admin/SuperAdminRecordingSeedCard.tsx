@@ -20,7 +20,7 @@ export function SuperAdminRecordingSeedCard() {
   return <Card dir="rtl" className="border-primary/20">
     <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Clapperboard className="h-4 w-4 text-primary" />חשבון צילום להדרכות</CardTitle></CardHeader>
     <CardContent className="grid gap-3">
-      <p className="text-sm text-muted-foreground">ממלא חשבון נפרד בנכסים ובלקוחות המומצאים של ההדגמה. ריטה במצב חצי אוטומטי בלבד, ורק שי ויורם מקבלים מספרים אמיתיים.</p>
+      <p className="text-sm text-muted-foreground">ממלא חשבון נפרד בנכסים ובלקוחות המומצאים של ההדגמה. ריטה במצב חצי אוטומטי בלבד, והלקוח היחיד עם מספר אמיתי הוא יורם וקנין (0537929952).</p>
       <div className="grid gap-1.5"><Label htmlFor="rec-phone">הנייד של חשבון הצילום</Label><Input id="rec-phone" inputMode="tel" dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} /></div>
       <div className="flex justify-end"><Button disabled={!ready || seed.isPending} onClick={() => seed.mutate()}>{seed.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'מילוי נתוני הדגמה'}</Button></div>
     </CardContent>
