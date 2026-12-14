@@ -41,6 +41,23 @@ export async function loadPersonalConnectionByInstance(admin: Client, owner: str
   if (error || !secondary) throw new Error('connection_changed');
   return loadPersonalConnection(admin, owner, secondary.id);
 }
+/**
+ * Clears a safety pause the system set by itself (never one the user chose): checks the connection,
+ * closes stale in-flight sends without resending them, and lets the queue and replies continue.
+ */
+export async function healPersonalPause(admin: Client, workspace: string, connection: PersonalGreenConnection): Promise<{ paused: boolean; byUser: boolean }> {
+  const { data: limit } = await admin.from('personal_whatsapp_campaign_limits').select('paused,pause_reason').eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).maybeSingle();
+  if (!limit?.paused) return { paused: false, byUser: false };
+  if (limit.pause_reason === 'user_paused') return { paused: true, byUser: true };
+  const { checkPersonalGreen } = await import('./personalWhatsAppProvider.server');
+  await checkPersonalGreen(connection);
+  const now = new Date();
+  await admin.from('campaign_activity_queue').update({ status: 'failed', last_error: 'uncertain_delivery_review' }).eq('workspace_owner_id', workspace).eq('wa_instance_id', connection.instance).eq('status', 'processing').or(`claim_expires_at.lt.${now.toISOString()},updated_at.lt.${new Date(now.getTime() - 10 * 60_000).toISOString()}`);
+  const { count } = await admin.from('campaign_activity_queue').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', workspace).eq('wa_instance_id', connection.instance).eq('status', 'processing');
+  if (count) return { paused: true, byUser: false };
+  const { error } = await admin.from('personal_whatsapp_campaign_limits').update({ paused: false, pause_reason: null }).eq('workspace_owner_id', workspace).eq('instance_id', connection.instance).neq('pause_reason', 'user_paused');
+  return { paused: !!error, byUser: false };
+}
 export async function readPersonalQueue(client: Client, workspace: string, instance?: string) {
   let limitsQuery = client.from('personal_whatsapp_campaign_limits').select('instance_id,next_send_at,paused,pause_reason,attempts,status_attempts,day').eq('workspace_owner_id', workspace);
   let jobsQuery = client.from('campaign_activity_queue').select('id,wa_instance_id,target_ref,target_label,status,scheduled_for,last_error,payload,completed_at,processed_at').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null);

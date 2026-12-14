@@ -23,7 +23,7 @@ export const approveCampaignReply = createServerFn({ method: 'POST' }).middlewar
   const { admin, row } = await ownReply(context.userId, data.id);
   if (row.status !== 'draft' && row.status !== 'received') throw new Error('הטיוטה כבר טופלה');
   const { sendCampaignReply } = await import('./campaignReplies.server');
-  await sendCampaignReply(admin, row, data.text);
+  await sendCampaignReply(admin, row, data.text, true);
   return { ok: true };
 });
 
@@ -32,4 +32,18 @@ export const dismissCampaignReply = createServerFn({ method: 'POST' }).middlewar
   const saved = await admin.from('personal_wa_campaign_replies').update({ status: 'dismissed', updated_at: new Date().toISOString() }).eq('id', row.id).in('status', ['draft', 'received']);
   if (saved.error) throw new Error('לא ניתן לבטל את הטיוטה');
   return { ok: true };
+});
+
+/** Picks up replies the webhook could not hand over, so no reply waits without a draft. */
+export const syncMyCampaignReplies = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { syncCampaignReplies } = await import('./campaignReplies.server');
+  return syncCampaignReplies(supabaseAdmin, context.userId, 15_000);
+});
+
+/** Open drafts per chat for the campaign cards: one line with the newest draft. */
+export const listCampaignDrafts = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const rows = await context.supabase.from('personal_wa_campaign_replies').select('instance_id,chat_id,status').eq('workspace_owner_id', context.userId).in('status', ['draft', 'uncertain']).order('created_at', { ascending: false }).limit(200);
+  if (rows.error) return [];
+  return rows.data.map(row => `${row.instance_id}:${row.chat_id}`);
 });

@@ -22,6 +22,7 @@ vi.mock("@/lib/personalWhatsAppCampaign.functions", () => ({
   getPersonalWaContactDetails: undefined,
   getPersonalWaGroupDetails: undefined,
 }));
+vi.mock("@/lib/campaignReplies.functions", () => ({ listCampaignDrafts: undefined, syncMyCampaignReplies: undefined, listCampaignReplies: undefined, approveCampaignReply: undefined, dismissCampaignReply: undefined }));
 vi.mock("@/lib/personalWhatsAppAccounts.functions", () => ({ getPersonalWaAccounts: undefined }));
 vi.mock("@tanstack/react-router", () => ({ Link: () => null }));
 vi.mock("@/lib/router-compat", () => ({ useNavigate: () => vi.fn() }));
