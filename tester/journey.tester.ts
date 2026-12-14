@@ -177,8 +177,10 @@ async function finalStep(c: Ctx, mode = 'semi:self', modeLabel = '') {
 
 async function sendAndVerify(c: Ctx, send: Locator) {
   await banner(c, 'שליחה אמיתית לבדיקה');
-  await send.click(); await c.page.waitForTimeout(3000);
-  if (await visible(c.page.getByText('סיכום השליחה'))) ok(c, 'מוצג "סיכום השליחה"');
+  await send.click();
+  const summary = c.page.getByText('סיכום השליחה').first();
+  await summary.waitFor({ state: 'visible', timeout: 20_000 }).catch(() => undefined);
+  if (await visible(summary)) ok(c, 'מוצג "סיכום השליחה"');
   else await fail(c, 'שליחה', 'אחרי השליחה לא הוצג סיכום', 'לבדוק את מסך הסיכום');
 }
 
