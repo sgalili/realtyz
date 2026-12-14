@@ -45,3 +45,5 @@ project_id = "gvylyghwfysvydygqdtf"
     verify_jwt = false
   [functions.whatsapp-webhook]
     verify_jwt = false
+  [functions.tester-session]
+    verify_jwt = false

@@ -1,0 +1,29 @@
+name: בודק מתווך
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npx playwright install --with-deps chromium
+      - name: הרצת הבודק
+        run: npx playwright test -c tester
+        continue-on-error: true
+        env:
+          TESTER_SESSION_SECRET: ${{ secrets.TESTER_SESSION_SECRET }}
+      - name: דוח
+        run: node tester/report.mjs >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broker-tester-report
+          path: tester/report
+          if-no-files-found: ignore
