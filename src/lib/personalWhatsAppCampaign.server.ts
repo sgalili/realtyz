@@ -64,7 +64,8 @@ export async function readPersonalCampaignCards(client: Client, workspace: strin
   const { data: rows, error } = await client.from('campaign_activity_queue').select('id,wa_instance_id,target_ref,target_label,status,scheduled_for,created_at,completed_at,last_error,payload').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null).order('created_at', { ascending: false }).limit(1000);
   if (error) throw new Error('טעינת קמפייני הוואטסאפ נכשלה');
   const text = (payload: Json, key: string) => payload && typeof payload === 'object' && !Array.isArray(payload) && typeof payload[key] === 'string' ? payload[key] as string : null;
-  const jobs = (rows ?? []).map(row => ({ id: row.id, instanceId: row.wa_instance_id, targetRef: row.target_ref, target: row.target_label, status: row.status, scheduledFor: row.scheduled_for, createdAt: row.created_at, completedAt: row.completed_at, error: row.last_error, batch: text(row.payload, 'wa_batch'), kind: text(row.payload, 'wa_kind'), name: text(row.payload, 'campaign_name'), body: text(row.payload, 'body'), providerId: text(row.payload, 'provider_message_id') }));
+  // Cards the user removed from the list stay out of it.
+  const jobs = (rows ?? []).filter(row => !text(row.payload, 'hidden_at')).map(row => ({ id: row.id, instanceId: row.wa_instance_id, targetRef: row.target_ref, target: row.target_label, status: row.status, scheduledFor: row.scheduled_for, createdAt: row.created_at, completedAt: row.completed_at, error: row.last_error, batch: text(row.payload, 'wa_batch'), kind: text(row.payload, 'wa_kind'), name: text(row.payload, 'campaign_name'), body: text(row.payload, 'body'), providerId: text(row.payload, 'provider_message_id') }));
   const providerIds = [...new Set(jobs.flatMap(job => job.providerId ? [job.providerId] : []))];
   const receipts: { providerId: string; status: string; at: string | null }[] = [];
   for (let index = 0; index < providerIds.length; index += 200) {
@@ -104,6 +105,19 @@ export async function readPersonalCampaignCards(client: Client, workspace: strin
     const lastMessage = only ? (logged && (!own || logged.at >= own.at) ? logged : own) : null;
     return { ...card, recipients, lastMessage };
   });
+}
+/** Marks finished launches as hidden from the campaign cards; jobs still waiting or sending are never hidden. */
+export async function hidePersonalBatches(admin: Client, workspace: string, batches: string[]) {
+  const { data: rows, error } = await admin.from('campaign_activity_queue').select('id,payload,status').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null).in('payload->>wa_batch', batches);
+  if (error) throw new Error('הסרת הכרטיסייה נכשלה');
+  const done = (rows ?? []).filter(row => row.status !== 'pending' && row.status !== 'processing');
+  const at = new Date().toISOString();
+  for (const row of done) {
+    const payload = row.payload && typeof row.payload === 'object' && !Array.isArray(row.payload) ? row.payload : {};
+    const { error: updateError } = await admin.from('campaign_activity_queue').update({ payload: { ...payload, hidden_at: at } }).eq('id', row.id).eq('workspace_owner_id', workspace);
+    if (updateError) throw new Error('הסרת הכרטיסייה נכשלה');
+  }
+  return { hidden: done.length };
 }
 /** Cancels only the not yet sent jobs of one launch; sent or in-flight messages are untouched. */
 export async function cancelPersonalBatch(admin: Client, workspace: string, batch: string) {
