@@ -384,7 +384,8 @@ export function ConnectionsTab() {
 
   // Single WhatsApp parent card: the collapsed header shows the live number
   // (official first, personal as fallback) instead of "לא הוגדר".
-  const waHeaderPhone = officialPhone ?? personalPhone;
+  // The header shows the number that actually sends: the personal one when the personal number is chosen.
+  const waHeaderPhone = waMode === 'qr_session' ? personalPhone ?? officialPhone : officialPhone ?? personalPhone;
   const waStatus: [string, Tone] = waHeaderPhone
     ? [formatPhoneDisplay(waHeaderPhone), 'ok']
     : greenLive || waMode
@@ -524,14 +525,7 @@ export function ConnectionsTab() {
           )}
           {waMode === 'qr_session' && (
             <section className="space-y-2 border-t pt-4">
-              <h4 className="text-sm font-semibold">
-                מספר ווטסאפ אישי
-                {personalPhone && (
-                  <span className="ms-2 text-xs font-normal text-muted-foreground" dir="ltr">
-                    {formatPhoneDisplay(personalPhone)}
-                  </span>
-                )}
-              </h4>
+              <h4 className="text-sm font-semibold">וואטסאפ אישי</h4>
               <PersonalWhatsAppAccountsManager />
             </section>
           )}
