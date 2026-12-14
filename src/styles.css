@@ -2754,3 +2754,16 @@ button.wa-bare-icon,
 .whatsapp-campaign-glass .personal-wa-source-button[role="tab"][data-state="active"].wa-source-official { background: var(--wa-source-tint); }
 .whatsapp-campaign-glass .personal-wa-source-button[role="tab"][data-state="active"]::after { content: ""; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); border-inline: 7px solid transparent; border-top: 7px solid var(--wa-source-color); }
 .whatsapp-campaign-glass .personal-wa-source-button[role="tab"]:not([data-state="active"]) :where(span, p, div) { color: hsl(var(--muted-foreground)); }
+
+/* Monitoring tabs reuse the same source tab look; Facebook groups in Meta blue. */
+.monitor-source-tabs .personal-wa-source-button[role="tab"].wa-source-personal,
+.monitor-source-tabs .personal-wa-source-button[role="tab"].wa-source-facebook { position: relative; overflow: visible; border: 2px solid transparent; background: linear-gradient(180deg, hsl(var(--muted) / .55), hsl(var(--muted))); color: hsl(var(--muted-foreground)); }
+/* The tab that is not chosen stays borderless, gray and with a grayed photo; brand logos keep their colors. */
+.monitor-source-tabs .personal-wa-source-button[role="tab"]:not([data-state="active"]) img { filter: grayscale(0.8); opacity: .75; }
+.monitor-source-tabs .personal-wa-source-button[role="tab"][data-state="active"] { border-color: var(--wa-source-color); color: hsl(var(--foreground)); }
+.monitor-source-tabs .personal-wa-source-button[role="tab"].wa-source-personal { --wa-source-color: #25d366; --wa-source-tint: rgba(37, 211, 102, 0.14); }
+.monitor-source-tabs .personal-wa-source-button[role="tab"].wa-source-facebook { --wa-source-color: #0866ff; --wa-source-tint: rgba(8, 102, 255, 0.12); }
+.monitor-source-tabs .personal-wa-source-button[role="tab"][data-state="active"].wa-source-personal,
+.monitor-source-tabs .personal-wa-source-button[role="tab"][data-state="active"].wa-source-facebook { background: var(--wa-source-tint); }
+.monitor-source-tabs .personal-wa-source-button[role="tab"][data-state="active"]::after { content: ""; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); border-inline: 7px solid transparent; border-top: 7px solid var(--wa-source-color); }
+.monitor-source-tabs .personal-wa-source-button[role="tab"]:not([data-state="active"]) :where(span, p, div) { color: hsl(var(--muted-foreground)); }

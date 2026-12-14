@@ -17,6 +17,7 @@ describe('three-step monitoring form', () => {
   it('requires a selected group in manual selection', () => {
     render(<MonitoringRuleForm groups={[{ id: 'one', name: 'הרצליה' }]} onRefresh={() => {}} onSave={vi.fn()} onCancel={() => {}} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'מילות מפתח לניטור' }), { target: { value: 'דירה' } });
+    fireEvent.click(screen.getByRole('button', { name: 'איפה לנטר' }));
     fireEvent.click(screen.getByRole('radio', { name: 'בחירה ידנית' }));
     expect(screen.getByRole('button', { name: 'הפעל ניטור' })).toBeDisabled();
     fireEvent.click(screen.getByRole('checkbox'));
