@@ -144,22 +144,28 @@ async function writeFree(c: Ctx, text: string) {
 }
 
 /** Step 4: choose the one activity mode of this journey, then check the send button. */
-async function finalStep(c: Ctx, mode = 'alert', modeLabel = '') {
+async function finalStep(c: Ctx, mode = 'semi:self', modeLabel = '') {
   await banner(c, `שלב 4: אופן הפעילות "${modeLabel || mode}"`);
   const cont = c.page.getByRole('button', { name: /^המשך$/ });
   if (await visible(cont)) { await cont.click(); await c.page.waitForTimeout(700); }
+  const [kind, who] = mode.split(':') as ['semi' | 'auto', 'self' | 'rita'];
+  const name = modeLabel || mode;
   const group = c.page.locator('[role="radiogroup"]:has([data-mode])').first();
-  if (!(await visible(group))) note(c, 'לא נמצאו קוביות "אופן הפעילות" בשלב השליחה');
-  else {
-    const chosen = group.locator(`[data-mode="${mode}"]`);
-    if (!(await visible(chosen))) await fail(c, 'אופן הפעילות', `אין קובייה "${modeLabel || mode}"`, 'לבדוק את קוביות אופן הפעילות');
-    else {
-      if ((await chosen.getAttribute('aria-checked')) !== 'true') { await chosen.click(); await c.page.waitForTimeout(500); }
-      const checked = await group.locator('[role="radio"][aria-checked="true"]').count();
-      if ((await chosen.getAttribute('aria-checked')) === 'true' && checked === 1) ok(c, `נבחר אופן הפעילות "${modeLabel || mode}"`);
-      else await fail(c, 'אופן הפעילות', `אחרי בחירת "${modeLabel || mode}" מסומנות ${checked} קוביות`, 'לוודא בחירה אחת');
-    }
+  if (!(await visible(group))) { await fail(c, 'אופן הפעילות', 'לא נמצאו קוביות "אופן הפעילות"', 'לבדוק את שלב השליחה'); return null; }
+  const pick = async (loc: Locator) => { if ((await loc.getAttribute('aria-checked')) !== 'true') { await loc.click(); await c.page.waitForTimeout(500); } return (await loc.getAttribute('aria-checked')) === 'true'; };
+  const identityGroup = c.page.locator('[role="radiogroup"]:has([data-identity])').first();
+  if (await visible(group.locator('[data-mode="semi"], [data-mode="auto"]').first())) {
+    // New layout: the mode cube, then "בשמי / בשם ריטה" which appears only for semi and auto.
+    if (!(await pick(group.locator(`[data-mode="${kind}"]`)))) { await fail(c, 'אופן הפעילות', `הקובייה של "${name}" לא נבחרה`, 'לבדוק את הקוביות'); return null; }
+    if (!(await visible(identityGroup))) { await fail(c, 'אופן הפעילות', 'בחירת "בשמי / בשם ריטה" לא הופיעה', 'להציג את בחירת השם'); return null; }
+    if (!(await pick(identityGroup.locator(`[data-identity="${who}"]`)))) { await fail(c, 'אופן הפעילות', `"${who === 'self' ? 'בשמי' : 'בשם ריטה'}" לא נבחר`, 'לבדוק את בחירת השם'); return null; }
+  } else {
+    // Current layout: four cubes that mix the mode and the name.
+    const legacy = { 'semi:self': 'copilot', 'auto:self': 'self', 'auto:rita': 'autopilot' }[mode];
+    if (!legacy) { await fail(c, 'אופן הפעילות', `אין אפשרות "${name}" במסך`, 'להוסיף בחירת שם לחצי אוטומט'); return null; }
+    if (!(await pick(group.locator(`[data-mode="${legacy}"]`)))) { await fail(c, 'אופן הפעילות', `"${name}" לא נבחר`, 'לבדוק את הקוביות'); return null; }
   }
+  ok(c, `נבחר אופן הפעילות "${name}"`);
   const send = c.page.getByRole('button', { name: /שליחה מיידית|הוספה לתור/ }).first();
   if (!(await visible(send))) { await fail(c, 'שליחה', 'כפתור השליחה לא מוצג בשלב האחרון', 'לבדוק מה חסר לשליחה'); return null; }
   const label = (await send.innerText()).trim();
@@ -215,7 +221,7 @@ async function verifyFollowup(c: Ctx, sentText: string, mode: string, label: str
   if (!after.some((m) => !m.out)) { note(c, `יורם לא ענה בזמן במצב "${label}", שיחת ההמשך לא נבדקה`); return; }
   ok(c, 'התקבלה תשובה מיורם');
   await banner(c, `בודק את תגובת המערכת במצב "${label}"`);
-  const expectsReply = mode === 'self' || mode === 'autopilot';
+  const expectsReply = mode.startsWith('auto');
   let replied = false;
   for (let t = 0; t < 18; t++) { // up to 3 minutes for an automatic answer
     const rest = await tail() ?? [];
@@ -226,7 +232,7 @@ async function verifyFollowup(c: Ctx, sentText: string, mode: string, label: str
   }
   if (expectsReply) { if (replied) ok(c, `נשלח מענה אוטומטי במצב "${label}"`); else await fail(c, 'שיחת המשך', `במצב "${label}" לא נשלח מענה אוטומטי תוך 3 דקות`, 'לבדוק את מנוע ההמשך'); }
   else if (replied) await fail(c, 'שיחת המשך', `במצב "${label}" נשלחה תשובה בלי אישור`, 'לבדוק שהמצב לא עונה לבד');
-  else ok(c, mode === 'copilot' ? 'חצי אוטומט: לא נשלח לבד (אמור להמתין לאישור)' : 'התראה בלבד: לא נשלחה תשובה');
+  else ok(c, `${label}: לא נשלח לבד (ממתין לאישור)`);
 }
 
 async function journey(c: Ctx, name: string, run: () => Promise<void>) {
@@ -252,7 +258,7 @@ test('מתווך: קמפיינים מקצה לקצה', async ({ page }, info) =>
   const real = process.env.TESTER_REAL_SEND === '1';
 
   // Each channel runs to the end once per activity mode, with a real send to the owner only.
-  const MODES: [string, string][] = [['alert', 'התראה בלבד'], ['self', 'מענה בשמי'], ['copilot', 'חצי אוטומט'], ['autopilot', 'טייס אוטומטי']];
+  const MODES: [string, string][] = [['semi:self', 'חצי אוטומט בשמי'], ['semi:rita', 'חצי אוטומט בשם ריטה'], ['auto:self', 'אוטומטי בשמי'], ['auto:rita', 'אוטומטי בשם ריטה']];
   const channels = [
     { name: 'אנשי קשר', query: REPLIER_PHONE, row: /7929952|יורם/, group: false },
     { name: 'קבוצות', query: OWN_GROUP, row: new RegExp(OWN_GROUP), group: true },
