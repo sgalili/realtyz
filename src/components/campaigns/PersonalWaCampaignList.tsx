@@ -270,6 +270,7 @@ export function PersonalWaCampaignList({
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-row justify-between gap-2">
             <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={busy}
               onClick={(event) => {
                 event.preventDefault();
@@ -298,6 +299,7 @@ export function PersonalWaCampaignList({
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-row justify-between gap-2">
             <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={busy}
               onClick={(event) => {
                 event.preventDefault();

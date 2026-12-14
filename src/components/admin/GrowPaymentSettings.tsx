@@ -106,7 +106,7 @@ export function GrowPaymentSettings({ collapsible = false }: { collapsible?: boo
       {status.data && status.data.notify_ready === false && <p className="text-sm text-amber-800">חסר סוד אימות לאישורי תשלום מ־Make, לכן לא ניתן עדיין לזכות קרדיטים אוטומטית.</p>}
     </div>
     <div className="space-y-2 sm:max-w-xs"><Label>אופן שליחה ברירת מחדל</Label><Select value={form.sending_mode} onValueChange={v => set('sending_mode', v)}><SelectTrigger aria-label="אופן שליחה"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">ללא שליחה</SelectItem><SelectItem value="sms">SMS</SelectItem></SelectContent></Select></div>
-    <Label className="flex items-center gap-3"><Switch checked={form.enabled} onCheckedChange={v => set('enabled', v)} />הפעלת תשלומים</Label>
+    <Label className="flex items-center gap-3"><Switch aria-label="הפעלת תשלומים" checked={form.enabled} onCheckedChange={v => set('enabled', v)} />הפעלת תשלומים</Label>
     <div className="flex justify-between gap-3"><Button variant="outline" onClick={test} disabled={!!busy || !urlValue || urlInvalid}>{busy === 'test' ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}בדיקת חיבור</Button><Button onClick={save} disabled={!!busy}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button></div>
     <GrowPathDiagnostics />
     {result && <p role="status" className={`rounded-md border p-3 text-sm ${result.ok ? 'border-green-300 bg-green-50 text-green-800' : 'border-red-300 bg-red-50 text-red-800'}`}>{result.text}</p>}
