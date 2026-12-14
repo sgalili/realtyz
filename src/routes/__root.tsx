@@ -6,6 +6,7 @@ import {
   Scripts,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import appCss from "../styles.css?url";
@@ -15,6 +16,7 @@ import { runClientBoot } from "@/app/clientBoot";
 import { NotFound, PageLoader } from "@/app/AppRoutes";
 import { Suspense } from "react";
 import { siteRootHeadExtras } from "@/lib/site/seoHead";
+import { StaticSiteText } from "@/components/site/StaticSiteText";
 
 // ported from main.tsx
 if (typeof window !== "undefined") runClientBoot();
@@ -80,13 +82,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: RootError,
 });
 
+// Runs before anything paints: marks the document as script capable so the static
+// crawler text below stays hidden for people, while non-JS crawlers still read it.
+const JS_FLAG_SCRIPT = "document.documentElement.classList.add('js')";
+const JS_FLAG_STYLE = ".js #site-text{display:none!important}#site-text{max-width:720px;margin:0 auto;padding:24px 16px;font-family:system-ui,sans-serif;line-height:1.6}";
+
 function RootShell({ children }: { children: React.ReactNode }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   return (
     <html lang="he" dir="rtl" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: JS_FLAG_SCRIPT }} />
+        <style dangerouslySetInnerHTML={{ __html: JS_FLAG_STYLE }} />
         <HeadContent />
       </head>
       <body>
+        <StaticSiteText pathname={pathname} />
         <div id="root">{children}</div>
         <Scripts />
       </body>

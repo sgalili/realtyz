@@ -242,3 +242,8 @@
 ## 39. טיוטה מובטחת אחרי סריקת כרטיס, וגישת צוות לטיוטות (14.12.2026, Claude Code)
 - אם הניתוח מחזיר reply ריק בחצי אוטומטי או באוטומטי, נכתבת טיוטת מעקב בנפרד (writeFollowupDraft). כשל בשמירת הטיוטה נשמר בעמודת error של הסריקה שהושלמה (draft_empty או draft_failed), לאבחון.
 - listCampaignReplies, approve ו-dismiss בודקים גישה דרך RLS של המשתמש (ws_current_access) ולא דורשים שהמשתמש יהיה בעל סביבת העבודה. כך חברי צוות רואים ומאשרים טיוטות.
+
+## 40. טקסט סטטי לסורקים בלי JavaScript (14.12.2026)
+- הבעיה: האפליקציה מרונדרת בדפדפן (defaultSsr data-only), ולכן סורקים שלא מריצים JS (Grok, GPTBot וכו') ראו רק את הכותרת. SSR מלא נכשל כי רכיבים כמו BootGate ניגשים ל-window בשרת.
+- הפתרון: src/components/site/StaticSiteText.tsx מרונדר ב-RootShell לעמודים הציבוריים בלבד (publicPage + about-toraff), עם H1, תיאור, ABOUT_SECTIONS, יכולות, שאלות ותשובות וקישורים, מאותו מקור תוכן ציבורי.
+- סקריפט inline ב-head מוסיף class "js" ל-html, וה-CSS מסתיר את #site-text כשהיא קיימת, כך שאנשים לא רואים אותו ואין הבהוב. עמודי אפליקציה לא מקבלים את הבלוק.
