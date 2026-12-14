@@ -43,6 +43,11 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('personal_wa_offer') }),
   z.object({ action: z.literal('personal_wa_create'), terms_accepted: z.literal(true), connection_id: z.string().uuid().optional(), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
   z.object({ action: z.literal('personal_wa_cancel'), connection_id: z.string().uuid() }),
+  // Super Admin one-off card charge; it was missing here, so every quick charge was rejected as invalid_request.
+  z.object({ action: z.literal('quick_charge'), amount_ils: z.number(), full_name: z.string().max(150).default(''), phone: z.string(), title: z.string().max(150).default('') }),
+  // Super Admin end-to-end check of one environment, step by step, without charging anyone.
+  z.object({ action: z.literal('diagnose'), environment: z.enum(['sandbox', 'live']) }),
+  z.object({ action: z.literal('diagnose_order'), order_id: z.string().uuid() }),
   z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128) }),
 ]);
 
@@ -67,6 +72,43 @@ async function syncCustomerContact(admin: ReturnType<typeof adminClient>, userId
     if (mail && z.string().email().safeParse(mail).success && (data.email ?? '').toLowerCase() !== mail) patch.email = mail;
     if (Object.keys(patch).length) await admin.from('profiles').update(patch).eq('id', userId);
   } catch (e) { console.error('[grow-payments] contact sync failed', e instanceof Error ? e.message : 'unknown'); }
+}
+
+type DiagnoseStep = { step: string; ok: boolean; detail: string };
+/**
+ * Runs the payment path of one environment in order and stops at the first failure.
+ * A payment link is created only in sandbox, as a 1 ILS diagnostic order; live never creates a link here.
+ */
+async function diagnose(admin: ReturnType<typeof adminClient>, environment: 'sandbox' | 'live', userId: string): Promise<DiagnoseStep[]> {
+  const steps: DiagnoseStep[] = [];
+  const reason = (e: unknown) => e instanceof Error && /^make_/.test(e.message) ? e.message : 'make_network';
+  const { url } = await growMakeTarget(environment);
+  steps.push({ step: 'webhook', ok: !!url, detail: url ? new URL(url).hostname : 'make_not_configured' });
+  const secret = Boolean(Deno.env.get('GROW_MAKE_NOTIFY_SECRET'));
+  steps.push({ step: 'notify_secret', ok: secret, detail: secret ? 'ok' : 'missing_GROW_MAKE_NOTIFY_SECRET' });
+  if (!url) return steps;
+  try {
+    const result = await callGrowMake(environment, { action: 'test', environment, sent_at: new Date().toISOString() }, 15000);
+    const ok = result?.connected === true && (result?.environment === undefined || result?.environment === environment);
+    steps.push({ step: 'test', ok, detail: ok ? 'connected' : result?.environment && result.environment !== environment ? `make_environment_mismatch:${String(result.environment).slice(0, 20)}` : 'make_not_connected' });
+    if (!ok) return steps;
+  } catch (e) { steps.push({ step: 'test', ok: false, detail: reason(e) }); return steps; }
+  try {
+    const raw = await callGrowMake(environment, { action: 'capabilities', environment }, 20000);
+    const methods = normalizeCapabilities(raw);
+    steps.push({ step: 'capabilities', ok: !!methods, detail: methods ? methods.map(m => m.id).join(',') : `no_methods:${describeMakeResponse(raw)}` });
+  } catch (e) { steps.push({ step: 'capabilities', ok: false, detail: reason(e) }); return steps; }
+  if (environment !== 'sandbox') { steps.push({ step: 'create', ok: true, detail: 'skipped_live' }); return steps; }
+  const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: userId, workspace_owner_id: null, purpose: 'quick_charge', environment, amount_ils: 1, duration_days: 1, title: 'בדיקת מסלול תשלום', benefits: '', customer_phone: '0500000000', payment_method: 'card' }).select('id').single();
+  if (error || !order) { steps.push({ step: 'create', ok: false, detail: 'order_creation_failed' }); return steps; }
+  try {
+    const result = await callGrowMake(environment, { action: 'create', order_id: order.id, purpose: 'quick_charge', environment, amount_ils: 1, vat_included: true, currency: 'ILS', title: 'בדיקת מסלול תשלום', full_name: 'בדיקת מערכת', phone: '0500000000', payment_method: 'card', sending_mode: 'none', payment_type: 'payments', charge_type: 'regular charge', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/super-admin?section=finance` });
+    const paymentUrl = extractGrowPaymentUrl(result);
+    if (paymentUrl) await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: paymentUrl }).eq('id', order.id).eq('status', 'pending');
+    steps.push({ step: 'create', ok: !!paymentUrl, detail: paymentUrl ? new URL(paymentUrl).hostname : `invalid_payment_url:${describeMakeResponse(result)}` });
+    if (paymentUrl) steps.push({ step: 'payment_url', ok: true, detail: paymentUrl }, { step: 'order', ok: true, detail: order.id });
+  } catch (e) { steps.push({ step: 'create', ok: false, detail: reason(e) }); }
+  return steps;
 }
 
 Deno.serve(async req => {
@@ -189,6 +231,16 @@ Deno.serve(async req => {
       const { data: cancelled, error: cancelError } = await admin.rpc('cancel_personal_wa_additional_billing', { _owner: caller.userId, _account: account.id });
       if (cancelError || !cancelled) return json({ error: 'cancellation_save_failed' }, 503);
       return json({ ok: true, cancelled: true });
+    }
+    if (body.action === 'diagnose') {
+      if (!superAdmin) return json({ error: 'forbidden' }, 403);
+      return json({ environment: body.environment, active: environment === body.environment, steps: await diagnose(admin, body.environment, caller.userId) });
+    }
+    if (body.action === 'diagnose_order') {
+      // After paying the sandbox test link with a test card, this shows whether Make's notify, verify and approve completed.
+      if (!superAdmin) return json({ error: 'forbidden' }, 403);
+      const { data: order } = await admin.from('grow_payment_orders').select('status,transaction_id,environment').eq('id', body.order_id).eq('user_id', caller.userId).maybeSingle();
+      return json(order ? { status: order.status, paid: order.status === 'paid', transaction: Boolean(order.transaction_id), environment: order.environment } : { error: 'order_not_found' });
     }
     if (body.action === 'status') return json({ configured: Boolean((await growMakeTarget(environment)).url), notify_ready: Boolean(Deno.env.get('GROW_MAKE_NOTIFY_SECRET')), environment, terms_ready: growConfigurationReady(settings ?? {}) });
     if (body.action === 'test') {

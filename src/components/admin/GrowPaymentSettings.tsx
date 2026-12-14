@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, BookOpen, ChevronDown, Copy, FlaskConical, Loader2, PlugZap, Save } from 'lucide-react';
+import { GrowPathDiagnostics } from './GrowPathDiagnostics';
 import makeGuide from '../../../docs/grow-make.md?raw';
 import { toast } from 'sonner';
 
@@ -107,6 +108,7 @@ export function GrowPaymentSettings({ collapsible = false }: { collapsible?: boo
     <div className="space-y-2 sm:max-w-xs"><Label>אופן שליחה ברירת מחדל</Label><Select value={form.sending_mode} onValueChange={v => set('sending_mode', v)}><SelectTrigger aria-label="אופן שליחה"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">ללא שליחה</SelectItem><SelectItem value="sms">SMS</SelectItem></SelectContent></Select></div>
     <Label className="flex items-center gap-3"><Switch checked={form.enabled} onCheckedChange={v => set('enabled', v)} />הפעלת תשלומים</Label>
     <div className="flex justify-between gap-3"><Button variant="outline" onClick={test} disabled={!!busy || !urlValue || urlInvalid}>{busy === 'test' ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}בדיקת חיבור</Button><Button onClick={save} disabled={!!busy}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button></div>
+    <GrowPathDiagnostics />
     {result && <p role="status" className={`rounded-md border p-3 text-sm ${result.ok ? 'border-green-300 bg-green-50 text-green-800' : 'border-red-300 bg-red-50 text-red-800'}`}>{result.text}</p>}
     <Button variant="ghost" size="sm" onClick={() => setGuide(g => !g)}><BookOpen className="h-4 w-4" />{guide ? 'הסתרת מדריך החיבור' : 'מדריך חיבור Make ו־Grow'}</Button>
     {guide && <pre dir="ltr" className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">{makeGuide}</pre>}
