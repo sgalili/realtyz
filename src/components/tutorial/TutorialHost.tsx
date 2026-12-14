@@ -51,7 +51,7 @@ const TUTORIAL_ICONS: Record<TutorialIcon, LucideIcon> = {
 
 /** Renders **bold** keywords as highlighted text. */
 function Rich({ text }: { text: string }) {
-  return <>{text.split(/(\*\*[^*]+\*\*)/g).map((p, k) => p.startsWith('**') ? <strong key={k} className="font-extrabold text-brand-gold">{p.slice(2, -2)}</strong> : p)}</>;
+  return <>{text.split(/(\*\*[^*]+\*\*)/g).map((p, k) => p.startsWith('**') ? <strong key={k} className="explainer-keyword">{p.slice(2, -2)}</strong> : p)}</>;
 }
 
 /** Single dialog for all tutorials; automatic guides repeat until explicitly dismissed. */
@@ -131,6 +131,9 @@ export function TutorialHost() {
   return <ExplainerCard tutorial={tut} index={i} onIndex={setI} gender={gender} onDone={gotIt} onNever={never} />;
 }
 
+/** Sparkle positions: top %, left %, delay s, size px. */
+const SPARKLES: [number, number, number, number][] = [[8, 22, 0, 12], [14, 70, .8, 9], [30, 8, 1.6, 10], [46, 92, .4, 14], [62, 14, 1.2, 8], [74, 80, 2, 11], [88, 40, .6, 9], [22, 48, 1.9, 7]];
+
 /** The game style explainer: spotlight on the element, an elastic colorful card, Rita, a clip and optional Q&A. */
 export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNever }: {
   tutorial: Tutorial; index: number; onIndex: (i: number) => void; gender: ExplainerGender; onDone: () => void; onNever: () => void;
@@ -153,49 +156,51 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
         <DialogPrimitive.Content
           dir="rtl"
           aria-describedby="explainer-body"
-          className={cn('fixed inset-0 z-[91] flex justify-center px-4 outline-none', placement)}
+          className={cn('explainer-root fixed inset-0 z-[91] flex justify-center px-4 outline-none', placement)}
           onPointerDownOutside={(e) => e.preventDefault()}
           onOpenAutoFocus={(e) => { e.preventDefault(); primaryRef.current?.focus(); }}
         >
-          <div key={tutorial.id} className="explainer-card relative mt-10 w-full max-w-[360px] rounded-3xl bg-gradient-to-br from-brand-deep via-brand-navy to-brand-deep p-5 pt-12 text-white shadow-[0_24px_60px_rgba(0,0,0,.5)] ring-1 ring-white/10">
-            <div aria-hidden className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-brand-gold/25 blur-3xl" />
-            <RitaMascot mood={slide.celebrate ? 'cheer' : index === 0 ? 'enter' : 'idle'} className="absolute -top-10 right-5" />
-            <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-brand-gold">
-              <SlideIcon className="h-3.5 w-3.5" aria-hidden />
-              {total > 1 ? `שלב ${index + 1} מתוך ${total}` : tutorial.title}
-            </div>
-            <div key={index} className="explainer-step max-h-[62dvh] space-y-3 overflow-y-auto">
-              <DialogPrimitive.Title className="text-[22px] font-extrabold leading-tight"><Rich text={t(slide.title)} /></DialogPrimitive.Title>
-              <DialogPrimitive.Description id="explainer-body" className="text-base font-medium leading-relaxed text-white/90"><Rich text={t(slide.body)} /></DialogPrimitive.Description>
-              {slide.bullets && (
-                <ul className="space-y-1.5">
-                  {slide.bullets.map((b, k) => <li key={k} className="flex gap-2 text-base leading-relaxed text-white/90"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-gold" /><span><Rich text={t(b)} /></span></li>)}
-                </ul>
-              )}
-              {slide.video && <ExplainerVideo src={slide.video} label={t(slide.title)} />}
-              {slide.faq?.length ? (
-                <details className="rounded-2xl bg-white/5 px-3 py-2">
-                  <summary className="cursor-pointer text-sm font-bold text-brand-gold">{EXPLAINER_BUTTONS.faq}</summary>
-                  <dl className="mt-2 space-y-2 text-sm">
-                    {slide.faq.map((f, k) => <div key={k}><dt className="font-bold">{t(f.q)}</dt><dd className="text-white/80">{t(f.a)}</dd></div>)}
-                  </dl>
-                </details>
-              ) : null}
-            </div>
-            {total > 1 && (
-              <div className="mt-4 flex items-center justify-center gap-1.5" role="group" aria-label={`שלב ${index + 1} מתוך ${total}`}>
-                {tutorial.slides.map((_, k) => (
-                  <button key={k} type="button" onClick={() => onIndex(k)} aria-label={`שלב ${k + 1}`} className={cn('h-2 rounded-full transition-all', k === index ? 'w-6 bg-brand-gold' : 'w-2 bg-white/30 hover:bg-white/50')} />
-                ))}
+          <div key={tutorial.id} className="explainer-card mt-12 w-full max-w-[360px]">
+            <RitaMascot mood={slide.celebrate ? 'cheer' : index === 0 ? 'enter' : 'idle'} className="absolute -top-12 right-5 z-20" />
+            <div className="explainer-card-inner">
+              <div aria-hidden className="explainer-aurora" />
+              {SPARKLES.map(([top, left, delay, size], k) => <span key={k} aria-hidden className="explainer-sparkle" style={{ top: `${top}%`, left: `${left}%`, animationDelay: `${delay}s`, width: size, height: size }} />)}
+              <div className="explainer-badge absolute left-4 top-4 z-10 flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold text-white">
+                <SlideIcon className="h-3.5 w-3.5" aria-hidden />
+                {total > 1 ? `שלב ${index + 1} מתוך ${total}` : tutorial.title}
               </div>
-            )}
-            <div className="mt-4 flex items-center gap-2">
-              {index > 0 && <Button type="button" variant="ghost" className="h-12 px-3 text-white hover:bg-white/10 hover:text-white" onClick={() => onIndex(index - 1)} aria-label={EXPLAINER_BUTTONS.prev}><ChevronRight className="h-5 w-5" /></Button>}
-              <Button ref={primaryRef} type="button" className="explainer-shine h-12 flex-1 rounded-2xl bg-[linear-gradient(110deg,hsl(var(--brand-gold)),45%,hsl(var(--brand-gold-soft)),55%,hsl(var(--brand-gold)))] text-base font-extrabold text-brand-navy hover:opacity-95" onClick={() => (last ? onDone() : onIndex(index + 1))}>
-                {last ? EXPLAINER_BUTTONS.done : EXPLAINER_BUTTONS.next}
-              </Button>
+              <div key={index} className="explainer-step relative z-10 max-h-[60dvh] space-y-3 overflow-y-auto overscroll-contain pe-1">
+                <DialogPrimitive.Title className="explainer-title">{t(slide.title).replace(/\*\*/g, '')}</DialogPrimitive.Title>
+                <DialogPrimitive.Description id="explainer-body" className="text-[17px] font-medium leading-relaxed text-white/95"><Rich text={t(slide.body)} /></DialogPrimitive.Description>
+                {slide.bullets && (
+                  <ul className="space-y-1.5">
+                    {slide.bullets.map((b, k) => <li key={k} className="flex gap-2 text-base leading-relaxed text-white/90"><span aria-hidden className="mt-1.5 text-sm">✦</span><span><Rich text={t(b)} /></span></li>)}
+                  </ul>
+                )}
+                {slide.faq?.length ? (
+                  <details className="rounded-2xl bg-white/10 px-3 py-2 ring-1 ring-white/15">
+                    <summary className="cursor-pointer font-game text-sm font-extrabold text-white">{EXPLAINER_BUTTONS.faq}</summary>
+                    <dl className="mt-2 space-y-2 text-sm">
+                      {slide.faq.map((f, k) => <div key={k}><dt className="font-bold">{t(f.q)}</dt><dd className="text-white/80">{t(f.a)}</dd></div>)}
+                    </dl>
+                  </details>
+                ) : null}
+                {slide.video && <ExplainerVideo src={slide.video} label={t(slide.title)} />}
+              </div>
+              {total > 1 && (
+                <div className="relative z-10 mt-4 flex items-center gap-2">
+                  <div className="explainer-xp flex-1" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1} aria-label={`שלב ${index + 1} מתוך ${total}`}><span style={{ width: `${((index + 1) / total) * 100}%` }} /></div>
+                  <span className="font-game text-xs font-extrabold text-white/80">{index + 1}/{total}</span>
+                </div>
+              )}
+              <div className="relative z-10 mt-4 flex items-center gap-2">
+                {index > 0 && <button type="button" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20" onClick={() => onIndex(index - 1)} aria-label={EXPLAINER_BUTTONS.prev}><ChevronRight className="h-5 w-5" /></button>}
+                <button ref={primaryRef} type="button" className="explainer-cta h-12 flex-1 rounded-2xl text-lg font-extrabold" onClick={() => (last ? onDone() : onIndex(index + 1))}>
+                  {last ? EXPLAINER_BUTTONS.done : EXPLAINER_BUTTONS.next}
+                </button>
+              </div>
+              <button type="button" onClick={onNever} className="relative z-10 mt-2 w-full py-1.5 text-sm text-white/70 underline-offset-4 hover:text-white hover:underline">{t(EXPLAINER_BUTTONS.never)}</button>
             </div>
-            <button type="button" onClick={onNever} className="mt-2 w-full py-1.5 text-sm text-white/70 underline-offset-4 hover:text-white hover:underline">{t(EXPLAINER_BUTTONS.never)}</button>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

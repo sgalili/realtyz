@@ -1,14 +1,15 @@
 import { test } from '@playwright/test';
-import { point, ready, tap, typeInto } from './clipKit';
+import { hideTitle, point, ready, tap, typeInto } from './clipKit';
 import { saveClip, startClip } from './clipSession';
 
 // Clip: a personal WhatsApp campaign from the first tap to the result card, on a phone.
 // The only recipient is Shay's own number (054-6811841), so the real send is safe.
 test('קמפיין וואטסאפ אישי', async ({ page }, info) => {
-  await startClip(page);
+  await startClip(page, 'קמפיין מהוואטסאפ האישי שלך');
   await page.goto('/campaigns?tab=broadcast&channel=whatsapp&wa=personal');
   await ready(page);
-  await point(page, page.getByLabel('שלבי יצירת הקמפיין'), 900);
+  await hideTitle(page);
+  await point(page, page.getByLabel('שלבי יצירת הקמפיין'), 600);
   await tap(page, page.getByRole('button', { name: 'אנשי קשר', exact: true }).first(), 1500);
   const searchButton = page.locator('button[aria-label*="חיפוש"]:visible').first();
   if (await searchButton.isVisible().catch(() => false)) await tap(page, searchButton, 500);

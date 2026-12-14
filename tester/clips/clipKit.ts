@@ -6,11 +6,14 @@ import type { Locator, Page } from '@playwright/test';
 // (contact names, profile photos, phone numbers and emails).
 
 /** Installs the arrow, the marker layer and the privacy blur on every page of the clip. */
-export async function installClipLayer(page: Page, privateNames: string[]) {
-  await page.addInitScript((names: string[]) => {
-    const PHONE = /(\+?972|0)[\s-]?5\d[\s-]?\d{3}[\s-]?\d{4}|\b05\d[\s-]?\d{7}\b/;
-    const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/;
-    const nameList = names.filter((n) => n && n.trim().length > 1);
+export async function installClipLayer(page: Page, privateNames: string[], title = '') {
+  await page.addInitScript(([names, clipTitle]: [string[], string]) => {
+    // Any Israeli number (mobile or landline), any international number, any email or @handle.
+    const PHONE = /(\+?972[\s-]?|0)\d{1,2}[\s-]?\d{3}[\s-]?\d{4}|\d{9,12}/;
+    const EMAIL = /\S@|@\S/;
+    const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const nameList = names.filter((n) => n && n.trim().length > 2);
+    const NAMES = nameList.length ? new RegExp(`(^|[\\s,.:;!?()"'״׳])(${nameList.map(escape).join('|')})($|[\\s,.:;!?()"'״׳])`) : null;
     const style = () => {
       if (document.getElementById('clip-style')) return;
       const s = document.createElement('style');
@@ -35,14 +38,20 @@ export async function installClipLayer(page: Page, privateNames: string[]) {
       marks.id = 'clip-marks';
       document.body.appendChild(marks);
     };
-    const isPrivateText = (text: string) => PHONE.test(text) || EMAIL.test(text) || nameList.some((n) => text.includes(n));
+    const isPrivateText = (text: string) => PHONE.test(text) || EMAIL.test(text) || (NAMES ? NAMES.test(text) : false);
+    // A row that shows a phone number is a contact: its name, number and photo are all private.
+    const ROWS = 'li, label, tr, [role="option"], [role="row"], [role="listitem"], [data-contact-row]';
     const blur = () => {
       style(); layer();
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const el = node.parentElement;
         if (!el || el.closest('#clip-cursor, #clip-marks, [data-clip-keep]')) continue;
-        if (isPrivateText(node.textContent ?? '')) el.classList.add('clip-private');
+        if (isPrivateText(node.textContent ?? '')) {
+          el.classList.add('clip-private');
+          const row = el.closest(ROWS);
+          if (row && PHONE.test(node.textContent ?? '')) row.querySelectorAll('span, p, div, strong, b, img').forEach((child) => { if (!child.querySelector('input, button') && (child.textContent?.trim() || child.tagName === 'IMG')) child.classList.add('clip-private'); });
+        }
       }
       document.querySelectorAll('input, textarea').forEach((f) => {
         const field = f as HTMLInputElement;
@@ -60,7 +69,25 @@ export async function installClipLayer(page: Page, privateNames: string[]) {
     window.addEventListener('mousemove', (e) => { const c = document.getElementById('clip-cursor'); if (c) c.style.transform = `translate(${e.clientX - 3}px, ${e.clientY - 2}px)`; }, true);
     window.addEventListener('mousedown', () => document.getElementById('clip-cursor')?.classList.add('clip-press'), true);
     window.addEventListener('mouseup', () => document.getElementById('clip-cursor')?.classList.remove('clip-press'), true);
-  }, privateNames);
+    // An opening title card covers the loading screen until the clip calls hideTitle().
+    if (clipTitle && !sessionStorage.getItem('clip-title-done')) {
+      const card = () => {
+        if (!document.body || document.getElementById('clip-title')) return;
+        const t = document.createElement('div');
+        t.id = 'clip-title';
+        t.style.cssText = 'position:fixed;inset:0;z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 80% at 100% 0%,#7c3aed99,transparent 60%),radial-gradient(90% 70% at 0% 100%,#dc262680,transparent 60%),linear-gradient(160deg,#1a0830,#0d0518 70%);color:#fff;font-family:Rubik,Heebo,sans-serif;text-align:center;direction:rtl;transition:opacity .5s';
+        t.innerHTML = `<div style="font-size:15px;font-weight:800;letter-spacing:.06em;color:#f97316">TORAFF</div><div style="font-size:30px;font-weight:900;line-height:1.15;padding:0 24px">${clipTitle}</div>`;
+        document.body.appendChild(t);
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', card); else card();
+    }
+  }, [privateNames, title] as [string[], string]);
+}
+
+/** Fades the opening title card away once the first screen is ready. */
+export async function hideTitle(page: Page) {
+  await page.evaluate(() => { sessionStorage.setItem('clip-title-done', '1'); const t = document.getElementById('clip-title'); if (t) { t.style.opacity = '0'; setTimeout(() => t.remove(), 500); } });
+  await page.waitForTimeout(500);
 }
 
 let cursor = { x: 195, y: 760 };

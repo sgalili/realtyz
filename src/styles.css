@@ -25,6 +25,7 @@
   --font-sans: "Plus Jakarta Sans", "Assistant", "Heebo", "Inter", system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   --font-heading: "Playfair Display", "Assistant", "Heebo", "Inter", system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", serif;
   --font-display: "Playfair Display", "Assistant", "Heebo", "Inter", system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", serif;
+  --font-game: "Rubik", "Heebo", "Assistant", system-ui, sans-serif;
   --font-hebrew: "Assistant", "Heebo", "Plus Jakarta Sans", system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   --font-serif: "Playfair Display", Georgia, serif;
 
@@ -378,6 +379,7 @@ button.publication-limit-link:focus-visible {
     --sidebar-ring: 47 100% 50%;
     --nav-board: 221 75% 44%;
     --nav-tasks: 199 89% 30%;
+    --tasks-purple: 268 78% 56%;
     --nav-dashboard: 245 58% 51%;
     --nav-posts: 17 88% 40%;
     --nav-contacts: 161 94% 30%;
