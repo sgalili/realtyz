@@ -3,6 +3,7 @@ import { useLocation } from '@/lib/router-compat';
 import { usePlatformMode } from '@/hooks/usePlatformMode';
 import { platformPageMetadata } from '@/lib/platformPresentation';
 import { useEffect } from 'react';
+import { publicPage } from '@/lib/site/publicSiteContent';
 
 /** Public-safe setting only; no account or workspace data enters the head. */
 export function PlatformMetadata() {
@@ -26,6 +27,8 @@ export function PlatformMetadata() {
       document.head.querySelectorAll(selector).forEach(node => node.setAttribute('content', content));
     }
   }, [pathname, metadata.title, metadata.description]);
+  // Public pages get their full head (canonical, Open Graph, structured data) from the server route.
+  if (publicPage(pathname) || pathname === '/about-toraff') return null;
   return <Helmet>
     <title>{metadata.title}</title>
     <meta name="description" content={metadata.description} />
