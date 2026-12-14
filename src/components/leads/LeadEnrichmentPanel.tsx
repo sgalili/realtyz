@@ -1,4 +1,5 @@
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
+import { useNavigate } from '@/lib/router-compat';
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useEffect, useState } from 'react';
@@ -77,6 +78,7 @@ function buildInitialSocials(lead: any, prefs: Record<string, any>): SocialEntry
 }
 
 export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, lockedKind }: Props) {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const typeCopy = clientTypePresentation(lockedKind);
   const brokersOnly = useBrokersOnly();
@@ -142,8 +144,10 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
       qc.invalidateQueries({ queryKey: ['buyer-search'] });
       if (fieldKey === 'whatsapp' || fieldKey === 'phone') void supabase.functions.invoke('fetch-wa-avatars', { body:{lead_ids:[lead.id],owner_id:lead.workspace_owner_id,force:true} }).then(() => qc.invalidateQueries({queryKey:['leads-infinite']}));
       toast.success('עודכן');
+      return true;
     } catch (e: any) {
       toast.error(e?.message ?? 'שגיאה בעדכון');
+      return false;
     } finally {
       setSavingField(null);
     }
@@ -278,9 +282,14 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
             </Select>
           </InlineLabeledField>
           <InlineLabeledField icon={savingField === 'lead_kind' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GenderIcon className="h-3.5 w-3.5 text-slate-700" />} label={lockedKind ? 'סוג לקוח' : 'סוג ליד'}>
-            {lockedKind ? <Input aria-label="סוג לקוח" value={typeCopy.singular} readOnly disabled className="h-8 text-sm font-semibold" /> : <Select
+            {<Select
               value={leadKind || undefined}
-              onValueChange={(v) => { setLeadKind(v); persist({ pref: { lead_kind: v } }, 'lead_kind'); }}
+              onValueChange={(v) => {
+                if (v === leadKind) return;
+                setLeadKind(v);
+                // A client moved to another type leaves this type's list: reopen the card in the general view with the new type's fields.
+                void persist({ pref: { lead_kind: v } }, 'lead_kind').then(saved => { if (saved && lockedKind && v !== lockedKind) navigate(`/lead-crm/${lead.id}`); });
+              }}
             >
               <SelectTrigger aria-label="סוג ליד" className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="סוג ליד" /></SelectTrigger>
               <SelectContent>

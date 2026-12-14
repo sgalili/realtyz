@@ -1,4 +1,4 @@
-import { Link2 } from 'lucide-react';
+import { Link2, Pencil } from 'lucide-react';
 import { useCreditWallet } from '@/hooks/useSubscription';
 import { fmtCompactCredits, ilsToCredits } from '@/lib/credits';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
@@ -729,7 +729,7 @@ export function PageHero() {
               <input autoFocus aria-label="שם הלקוח המלא" value={clientNameDraft} onChange={event => setClientNameDraft(event.target.value)} className="h-9 w-[38vw] max-w-48 rounded-md border border-border bg-background px-2 text-base font-bold text-foreground" />
               <button type="submit" aria-label="שמירת שם הלקוח" title="שמירת שם הלקוח" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-success hover:bg-success/10"><Check className="h-5 w-5" /></button>
               <button type="button" aria-label="ביטול עריכת השם" title="ביטול" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(false); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted"><X className="h-5 w-5" /></button>
-            </form> : <h1 className="whitespace-nowrap text-center text-lg font-bold tracking-tight text-foreground sm:text-xl"><button type="button" aria-label={`עריכת שם הלקוח ${clientHeroIdentity.name}`} title="עריכת שם הלקוח" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}>{clientHeroIdentity.name}</button>{' '}<span>({clientHeroIdentity.kindLabel})</span></h1>}
+            </form> : <h1 className="whitespace-nowrap text-center text-lg font-bold tracking-tight text-foreground sm:text-xl"><button type="button" aria-label={`עריכת שם הלקוח ${clientHeroIdentity.name}`} title="עריכת שם הלקוח" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}>{clientHeroIdentity.name}</button>{' '}<span>({clientHeroIdentity.kindLabel})</span><button type="button" aria-label="עריכת השם המלא" title="עריכת השם המלא" className="ms-2 inline-flex h-7 w-7 items-center justify-center rounded-md align-middle text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}><Pencil className="h-4 w-4" /></button></h1>}
           </div>
         </div>
       )}
