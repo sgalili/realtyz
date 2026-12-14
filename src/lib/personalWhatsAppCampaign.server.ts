@@ -130,7 +130,7 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
     return call;
   };
   const { data, error } = await enqueueOne(input.batch);
-  if (error) { console.error('[personal-wa-campaign] enqueue_failed', error.message); throw new Error(personalEnqueueErrorText(error.message)); }
+  if (error) { console.error('[personal-wa-campaign] enqueue_failed', { message: error.message, kind: input.kind, targets: input.targets.length, workspace: input.workspace }); throw new Error(personalEnqueueErrorText(error.message)); }
   if (input.repeat) {
     for (const [index, batch] of input.repeat.batches.entries()) {
       // Each repeat may carry its own AI wording so a group never receives the exact same text twice.
@@ -221,6 +221,7 @@ export function personalEnqueueErrorText(raw: string): string {
     [/missing risk acknowledgement/i, 'תוכן ההודעה ריק או ארוך מדי, או שלא אושר הסיכון'],
     [/invalid_owned_media/i, 'הקובץ המצורף אינו שייך לחשבון. צרפו אותו מחדש'],
     [/invalid_campaign_name/i, 'שם הקמפיין ארוך מדי'],
+    [/Invalid personal WhatsApp job/i, 'השליחה נחסמה בבדיקת הבטיחות של התור. לא נשלחה אף הודעה. הפרטים נשמרו לבדיקת מנהל המערכת'],
   ];
   return reasons.find(([pattern]) => pattern.test(raw))?.[1] ?? `לא ניתן להוסיף לתור (${raw.slice(0, 120)})`;
 }

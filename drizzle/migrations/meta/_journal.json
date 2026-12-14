@@ -3298,6 +3298,13 @@
       "when": 1797169336480,
       "tag": "0470_personal_whatsapp_complimentary_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 471,
+      "version": "7",
+      "when": 1797255736480,
+      "tag": "0471_personal_wa_contact_jobs_guard",
+      "breakpoints": true
     }
   ]
 }

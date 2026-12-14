@@ -92,11 +92,16 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
       <div className="border-t border-border pt-2"><Button type="button" variant="ghost" className="w-full" onClick={() => { setOpen(false); setIntakeOpen(true); }}>הוספת נכס</Button></div>
   </div>;
   const intake = <CampaignPropertyIntake open={intakeOpen} onOpenChange={setIntakeOpen} onCreated={() => { setRefresh(value => value + 1); setQuery(''); setOpen(true); }} />;
-  if (inline) return <section aria-label="נכסים לקמפיין" className="space-y-2">
-    <div className={`flex min-w-0 items-center gap-2 ${inline && title ? 'wa-step-title' : ''}`}>{title}<Input value={query} onChange={event => { setQuery(event.target.value); setOpen(true); }} placeholder="חיפוש נכס" aria-label="חיפוש נכס" className="min-w-0 flex-1 text-right" />
-      <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label="פתיחת רשימת הנכסים" className="shrink-0"><ChevronDown className="h-5 w-5" /></Button></PopoverTrigger><PopoverContent dir="rtl" align="end" className="w-[min(28rem,calc(100vw-2rem))] p-2">{inventory}</PopoverContent></Popover>
-    </div>
-    {value && <p className="text-sm text-muted-foreground">{campaignMessagePropertyLabel(value)}</p>}{intake}
+  if (inline) return <section aria-label="נכסים לקמפיין" className="space-y-3">
+    {title}
+    <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button type="button" variant="outline" role="combobox" aria-expanded={open} aria-label="פתיחת רשימת הנכסים" className="h-12 w-full justify-between gap-2 px-3 text-right text-base font-semibold">
+      <span className="min-w-0 truncate">{value ? campaignMessagePropertyLabel(value) : loading ? 'טוען נכסים…' : `בחירה מתוך ${properties.length.toLocaleString('he-IL')} נכסים`}</span>
+      <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" />
+    </Button></PopoverTrigger><PopoverContent dir="rtl" align="center" className="w-[var(--radix-popover-trigger-width)] p-2">
+      <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="חיפוש נכס" aria-label="חיפוש נכס" className="mb-2 text-right" />
+      {inventory}
+    </PopoverContent></Popover>
+    {intake}
   </section>;
   return <><Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>

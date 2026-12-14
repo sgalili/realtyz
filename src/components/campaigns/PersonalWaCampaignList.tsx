@@ -149,7 +149,7 @@ export function PersonalWaCampaignList({
   return (
     <section
       dir="rtl"
-      className="mx-auto w-full max-w-3xl space-y-4 pb-24 pt-1"
+      className="mx-auto w-full max-w-3xl space-y-4 pb-24 pt-0"
       aria-label="קמפיינים בוואטסאפ אישי"
     >
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 bg-background px-1 py-2">
@@ -484,6 +484,16 @@ function CampaignCard({
   const group = card.kind === "group";
   const first = card.recipients[0];
   const title = card.name.trim();
+  // One contact shows its mobile number, one group its name, several recipients the first and a count.
+  const subtitleIsPhone =
+    card.recipients.length === 1 && !!first?.ref.endsWith("@c.us");
+  const subtitle = !first
+    ? ""
+    : subtitleIsPhone
+      ? formatPhoneDisplay(first.ref.split("@")[0])
+      : card.recipients.length === 1
+        ? first.name
+        : `${first.name} ועוד ${(card.recipients.length - 1).toLocaleString("he-IL")}`;
   const extraBody =
     card.body.trim() && card.body.trim() !== title ? card.body.trim() : "";
   const at =
@@ -518,34 +528,40 @@ function CampaignCard({
             name={first?.name ?? title}
             group={group}
           />
-          <h3 className="line-clamp-2 min-w-0 flex-1 break-words font-semibold text-foreground">
-            {title}
-          </h3>
-          {card.section === "sent" ? (
-            <WhatsAppAction
-              recipient={card.recipients.length === 1 ? card.recipients[0] : undefined}
-              label="פתיחה בוואטסאפ"
-              onFallback={onToggle}
-            />
-          ) : (
-            <span
-              className={cn(
-                "shrink-0 rounded-full px-2 py-0.5 text-xs font-bold",
-                STATUS_TONE[card.status],
-              )}
-            >
-              {PERSONAL_WA_STATUS_LABELS[card.status]}
+          <div className="min-w-0 flex-1">
+            <h3 className="line-clamp-2 break-words font-semibold text-foreground">
+              {title}
+            </h3>
+            {subtitle && (
+              <p
+                dir={subtitleIsPhone ? "ltr" : undefined}
+                className={cn(
+                  "truncate text-xs text-muted-foreground",
+                  subtitleIsPhone && "text-end tabular-nums",
+                )}
+              >
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1 self-start">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+              <CampaignServiceIcon channel="whatsapp" className="h-4 w-4 shrink-0" />
+              {when(at)}
             </span>
-          )}
+            {card.section !== "sent" && (
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-xs font-bold",
+                  STATUS_TONE[card.status],
+                )}
+              >
+                {PERSONAL_WA_STATUS_LABELS[card.status]}
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-2">
-          <CampaignServiceIcon
-            channel="whatsapp"
-            className="h-4 w-4 shrink-0 sm:h-5 sm:w-5"
-          />
-          <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
-            {when(at)}
-          </span>
           <div className="ms-auto flex shrink-0 items-center gap-2">
             <Metric icon={Users} label="נמענים" value={card.total} />
             <Metric icon={Check} label="נשלחו" value={card.sent} />
