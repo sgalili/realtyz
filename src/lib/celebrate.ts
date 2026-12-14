@@ -6,7 +6,10 @@ import confetti from 'canvas-confetti';
 
 const BRAND_COLORS = ['#0b3982', '#1877f2', '#f5c542', '#ffffff', '#25d366'];
 
-export function celebrate(durationMs = 2200): void {
+const GOLD_COLORS = ['#f6e27a', '#d4af37', '#a8862a', '#ffffff'];
+
+export function celebrate(durationMs = 2200, palette: 'brand' | 'gold' = 'brand'): void {
+  const colors = palette === 'gold' ? GOLD_COLORS : BRAND_COLORS;
   try {
     const end = Date.now() + durationMs;
     // A single full-screen canvas on top of everything.
@@ -16,7 +19,7 @@ export function celebrate(durationMs = 2200): void {
         spread: 70,
         startVelocity: 45,
         origin: { x: Math.random() * 0.4, y: Math.random() * 0.3 + 0.1 },
-        colors: BRAND_COLORS,
+        colors,
         zIndex: 99999,
         disableForReducedMotion: true,
       });
@@ -25,7 +28,7 @@ export function celebrate(durationMs = 2200): void {
         spread: 70,
         startVelocity: 45,
         origin: { x: 1 - Math.random() * 0.4, y: Math.random() * 0.3 + 0.1 },
-        colors: BRAND_COLORS,
+        colors,
         zIndex: 99999,
         disableForReducedMotion: true,
       });

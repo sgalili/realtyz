@@ -10,19 +10,10 @@ export function ExplainerVideo({ src, label }: { src: string; label: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="explainer-video-tile group relative mx-auto flex w-full items-center gap-3 rounded-2xl p-2.5 text-start"
-        aria-label={`צפייה בסרטון: ${label}`}
-      >
-        <span className="relative aspect-[9/16] w-[64px] shrink-0 overflow-hidden rounded-xl bg-black">
-          <video src={`${src}#t=0.6`} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden tabIndex={-1} />
-          <span className="absolute inset-0 flex items-center justify-center bg-black/25"><span className="explainer-play flex h-8 w-8 items-center justify-center rounded-full"><Play className="h-4 w-4 fill-current" /></span></span>
-        </span>
-        <span className="min-w-0">
-          <span className="block font-game text-base font-extrabold text-white">צפייה בסרטון</span>
-          <span className="block text-sm text-white/75">ככה זה נראה בטלפון</span>
+      <button type="button" onClick={() => setOpen(true)} className="explainer-video-tile group" aria-label={`צפייה בסרטון: ${label}`}>
+        <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-[14px] bg-black">
+          <video src={`${src}#t=0.05`} poster={src.replace(/\.(webm|mp4)$/, '.jpg')} muted playsInline preload="metadata" className="h-full w-full object-cover" aria-hidden tabIndex={-1} />
+          <span className="absolute inset-0 flex items-center justify-center bg-black/15"><span className="explainer-play flex h-10 w-10 items-center justify-center rounded-full"><Play className="h-4 w-4 translate-x-[-1px] fill-current" /></span></span>
         </span>
       </button>
       {open && <FullScreenClip src={src} label={label} onClose={() => setOpen(false)} />}
@@ -61,7 +52,7 @@ function FullScreenClip({ src, label, onClose }: { src: string; label: string; o
         </div>
         {ended && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/70 text-white">
-            <p className="font-game text-2xl font-black">הסרטון הסתיים</p>
+            <p className="font-game text-2xl font-extrabold">הסרטון הסתיים</p>
             <button type="button" onClick={replay} className="explainer-cta flex h-12 items-center gap-2 rounded-2xl px-6 font-game text-lg font-extrabold">
               <RotateCcw className="h-5 w-5" />צפייה שוב
             </button>

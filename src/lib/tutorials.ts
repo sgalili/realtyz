@@ -8,7 +8,8 @@ export type TutorialIcon =
   | 'guide' | 'board' | 'tasks' | 'dashboard' | 'campaigns' | 'distribution'
   | 'leads' | 'users' | 'properties' | 'ads' | 'commissions' | 'inbox'
   | 'groups' | 'deal' | 'affiliate' | 'activity' | 'developer' | 'wallet'
-  | 'profile' | 'owner' | 'rewards';
+  | 'profile' | 'owner' | 'rewards' | 'clients' | 'signatures' | 'invite' | 'share'
+  | 'monitoring' | 'auto' | 'semi' | 'alert' | 'whatsapp' | 'facebook';
 
 export type TutorialSlide = {
   icon: TutorialIcon;
@@ -21,6 +22,8 @@ export type TutorialSlide = {
   video?: string;
   /** Questions and answers, only where they truly prevent questions. */
   faq?: { q: Gendered; a: Gendered }[];
+  /** The medallion: a Rita pose, or 'icon' for the screen's own icon. Unset rotates between them. */
+  medallion?: 'icon' | 'pointing' | 'avatar' | 'client' | 'day' | 'groups' | 'inquiries' | 'intro' | 'properties' | 'signature';
   /** A celebration moment (confetti and Rita cheering). */
   celebrate?: boolean;
 };

@@ -60,7 +60,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
             <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
           </Button>;
         })}
-        <Button asChild variant="outline" className="group relative h-auto min-h-36 flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות</span><ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground" /></Link></Button>
+        <Button asChild variant="outline" className="group relative h-auto min-h-36 flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות בקבוצות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות בקבוצות</span><ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground" /></Link></Button>
       </div>}
       {isError && <Button variant="link" onClick={() => void refetch()}>טעינת המחירון מחדש</Button>}
     </section>
