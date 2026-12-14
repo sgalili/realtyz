@@ -38,7 +38,7 @@ export function brokerSimulationAck(gender: unknown, stage: 'awaiting_login' | '
 export function brokerFollowupText(firstName: string, gender: unknown, loginLink: string, includeLoginLink = true): string {
   const female = normalizeRitaGender(gender) === 'female';
   const link = includeLoginLink ? `\n\n${BROKER_LOGIN_CTA_LABEL}:\n${loginLink}` : '';
-  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, ${female ? 'כדאי שתיכנסי' : 'כדאי שתיכנס'} עכשיו: החשבון שלך כבר מוכן, וייבאתי נכסים שמחכים לך בתוכו. ההרשמה חינם. כדאי לך להתחיל לעבוד עם הפרסום האוטומטי, סינון הלידים וההתאמות החכמות. זו הצעה חד פעמית מריטה, והיא לא תישלח שוב.${link}`);
+  return stripHebrewNiqqud(`היי ${firstName.trim().split(/\s+/)[0] || ''}, ${female ? 'כדאי שתיכנסי' : 'כדאי שתיכנס'} עכשיו: החשבון שלך כבר מוכן, וייבאתי נכסים שמחכים לך בתוכו. ההרשמה חינם. כדאי לך להתחיל לעבוד עם הפרסום האוטומטי, סינון הלידים וההתאמות החכמות. זו הצעה חד פעמית של ריטה, והיא לא תישלח שוב.${link}`);
 }
 
 export function brokerDemoCallQuestion(gender: unknown): string {

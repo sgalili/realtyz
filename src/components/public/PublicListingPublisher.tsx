@@ -1291,7 +1291,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           <AlertDialogHeader>
             <AlertDialogTitle>פניות ועדכונים על הפעילות שלך</AlertDialogTitle>
             <AlertDialogDescription className="text-right text-base leading-relaxed">
-              רוצה לקבל מריטה ומ־TORAFF הזדמנויות וכלים לקידום הנכס בווטסאפ, ב־SMS, במייל ובטלפון? ההסכמה מאפשרת עדכונים בהתאם להעדפות ולהרשאות שלך, לא שליחה בלתי מוגבלת בשמך. אפשר להמשיך בלי להסכים; פניות לנכס והודעות שירות ימשיכו כרגיל.
+              רוצה לקבל מאת ריטה ו TORAFF הזדמנויות וכלים לקידום הנכס בווטסאפ, ב־SMS, במייל ובטלפון? ההסכמה מאפשרת עדכונים בהתאם להעדפות ולהרשאות שלך, לא שליחה בלתי מוגבלת בשמך. אפשר להמשיך בלי להסכים; פניות לנכס והודעות שירות ימשיכו כרגיל.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">

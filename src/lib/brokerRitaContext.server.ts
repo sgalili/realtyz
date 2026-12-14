@@ -28,7 +28,7 @@ export async function loadBrokerRitaContext(admin: Admin, brokerId: string) {
   const propertyContext=[street,city].filter(Boolean).join(', ');
   const globalBrain=(brain.data??[]).map(row=>row.raw_text.slice(0,4000)).join('\n\n').slice(0,20000);
   const system=buildRitaOutreachPrompt(globalBrain);
-  const facts=JSON.stringify({firstName,gender:gender==='female'?'נקבה':'זכר',hasLoggedIn,propertyContext,draftCount:inventory.count??0,summary:'TORAFF מרכזת נכסים, פניות, משימות, חתימות וקמפיינים',support:`תמיכה ישירה מריטה בוואטסאפ הרשמי ${RITA_OFFICIAL_WA}`,publication:'נכסים אינם מתפרסמים ללא אישור'});
+  const facts=JSON.stringify({firstName,gender:gender==='female'?'נקבה':'זכר',hasLoggedIn,propertyContext,draftCount:inventory.count??0,summary:'TORAFF מרכזת נכסים, פניות, משימות, חתימות וקמפיינים',support:`תמיכה ישירה של ריטה בוואטסאפ הרשמי ${RITA_OFFICIAL_WA}`,publication:'נכסים אינם מתפרסמים ללא אישור'});
   return {firstName,gender,hasLoggedIn,propertyContext,draftCount:inventory.count??0,system,facts};
 }
 

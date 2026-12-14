@@ -2413,7 +2413,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 id: `chat-${ch.id}`,
                 date: ch.created_at || '',
                 type: ch.role === 'assistant' ? 'chat_ai' : 'chat_user',
-                label: ch.role === 'assistant' ? 'תיאום סיור / עדכון מריטה' : 'הערות לקוח עודכנו במערכת',
+                label: ch.role === 'assistant' ? 'תיאום סיור / עדכון של ריטה' : 'הערות לקוח עודכנו במערכת',
                 detail: ch.content?.slice(0, 80) || '',
               });
             });
