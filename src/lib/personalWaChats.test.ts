@@ -21,3 +21,15 @@ it('shows only secure provider-owned media links and rejects active content URLs
   expect(personalWaHistoryMedia({typeMessage:'imageMessage',downloadUrlFile:'https://media.example/own-image.jpg'})?.kind).toBe('image');
   expect(personalWaHistoryMedia({typeMessage:'imageMessage',downloadUrlFile:'javascript:alert(1)'})).toBeNull();
 });
+
+it('a delivery receipt only moves the ticks forward', () => {
+  const base = { instance: 'i', chat: '972537929952@c.us', name: 'יורם', initiated: false, time: '2026-12-14T05:37:00Z' };
+  const merged = mergePersonalWaChatMessages([
+    { ...base, id: 'm1', body: 'שלום', outgoing: true, status: 'sent' },
+    { ...base, id: 'm1', body: '', outgoing: true, status: 'read', statusOnly: true, time: '2026-12-14T05:40:00Z' },
+    { ...base, id: 'm1', body: '', outgoing: true, status: 'delivered', statusOnly: true, time: '2026-12-14T05:38:00Z' },
+    { ...base, id: 'orphan', body: '', outgoing: true, status: 'read', statusOnly: true },
+  ]);
+  expect(merged).toHaveLength(1);
+  expect(merged[0]).toMatchObject({ body: 'שלום', outgoing: true, status: 'read', time: '2026-12-14T05:37:00Z' });
+});
