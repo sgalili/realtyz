@@ -72,3 +72,8 @@ Settings > "בדיקת מסלול מלא" runs `diagnose` for sandbox and then l
 - notify: נשלח לאפליקציה עם action "notify", order_id, transaction_id, amount_ils, status ו-process_id, וכותרת x-grow-notify-secret ששווה ל-GROW_MAKE_NOTIFY_SECRET ב-Supabase.
 - אם אין בתרחיש מסלול verify, האפליקציה מאשרת לפי ההודעה המאומתת בסוד: סטטוס הצלחה וסכום זהה להזמנה. מסלול approve הוא רשות.
 - שדרוג מומלץ בהמשך: להוסיף ב-Make את רכיבי Grow "Approve Transaction" ובדיקת עסקה.
+
+## הוראת קבע וכתובת עדכון לכל קישור (14.12.2026)
+- האפליקציה מוסיפה ל-create את grow_notify_url (כתובת ה-Webhook של Make לאותה סביבה), והתרחיש ממפה אותה ל-notifyUrl של הקישור. כך גם סנדבוקס מקבל עדכונים.
+- chargeType = 2 כש-charge_type הוא recurring (מנוי וואטסאפ אישי), אחרת 1. הערך 2 טרם אומת מול Grow בתשלום אמיתי.
+- החיבור בתרחיש הקיים הוא Grow Sandbox. לסביבה פעילה צריך שכפול של התרחיש עם חיבור Production, וכתובת ה-Webhook שלו נשמרת בהגדרת live.
