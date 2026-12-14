@@ -1,0 +1,35 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+
+const chatInput = z.object({ instance: z.string().regex(/^\d+$/), chat: z.string().regex(/^972\d{8,9}@c\.us$/) });
+
+/** Rita's drafts and answers for one chat, newest last. */
+export const listCampaignReplies = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((value: unknown) => chatInput.parse(value)).handler(async ({ data, context }) => {
+  const rows = await context.supabase.from('personal_wa_campaign_replies').select('id,incoming_text,reply,status,mode,identity,last_error,created_at').eq('workspace_owner_id', context.userId).eq('instance_id', data.instance).eq('chat_id', data.chat).order('created_at', { ascending: false }).limit(20);
+  if (rows.error) throw new Error('לא ניתן לטעון את טיוטות ריטה');
+  return rows.data.reverse();
+});
+
+async function ownReply(userId: string, id: string) {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const row = await supabaseAdmin.from('personal_wa_campaign_replies').select('*').eq('id', id).eq('workspace_owner_id', userId).maybeSingle();
+  if (row.error || !row.data) throw new Error('הטיוטה לא נמצאה');
+  return { admin: supabaseAdmin, row: row.data };
+}
+
+/** The user approved this exact text: send it once. */
+export const approveCampaignReply = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((value: unknown) => z.object({ id: z.string().uuid(), text: z.string().trim().min(1).max(2000) }).parse(value)).handler(async ({ data, context }) => {
+  const { admin, row } = await ownReply(context.userId, data.id);
+  if (row.status !== 'draft' && row.status !== 'received') throw new Error('הטיוטה כבר טופלה');
+  const { sendCampaignReply } = await import('./campaignReplies.server');
+  await sendCampaignReply(admin, row, data.text);
+  return { ok: true };
+});
+
+export const dismissCampaignReply = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((value: unknown) => z.object({ id: z.string().uuid() }).parse(value)).handler(async ({ data, context }) => {
+  const { admin, row } = await ownReply(context.userId, data.id);
+  const saved = await admin.from('personal_wa_campaign_replies').update({ status: 'dismissed', updated_at: new Date().toISOString() }).eq('id', row.id).in('status', ['draft', 'received']);
+  if (saved.error) throw new Error('לא ניתן לבטל את הטיוטה');
+  return { ok: true };
+});

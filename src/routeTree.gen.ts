@@ -147,6 +147,7 @@ import { Route as ApiPublicRitaOutboundRouteImport } from './routes/api/public/r
 import { Route as ApiPublicRitaPostCallRouteImport } from './routes/api/public/rita/post-call'
 import { Route as ApiPublicRitaSearchPropertiesRouteImport } from './routes/api/public/rita/search-properties'
 import { Route as ApiPublicRitaSendWhatsappLinksRouteImport } from './routes/api/public/rita/send-whatsapp-links'
+import { Route as ApiPublicWhatsappCampaignReplyCallbackRouteImport } from './routes/api/public/whatsapp-campaign-reply/callback'
 import { Route as ApiPublicWhatsappMonitorCallbackRouteImport } from './routes/api/public/whatsapp-monitor/callback'
 import { Route as ApiPublicWhatsappContactSyncRouteImport } from './routes/api/public/whatsapp/contact-sync'
 
@@ -854,6 +855,12 @@ const ApiPublicRitaSendWhatsappLinksRoute =
     path: '/api/public/rita/send-whatsapp-links',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWhatsappCampaignReplyCallbackRoute =
+  ApiPublicWhatsappCampaignReplyCallbackRouteImport.update({
+    id: '/api/public/whatsapp-campaign-reply/callback',
+    path: '/api/public/whatsapp-campaign-reply/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWhatsappMonitorCallbackRoute =
   ApiPublicWhatsappMonitorCallbackRouteImport.update({
     id: '/api/public/whatsapp-monitor/callback',
@@ -1006,6 +1013,7 @@ export interface FileRoutesByFullPath {
   '/api/public/rita/post-call': typeof ApiPublicRitaPostCallRoute
   '/api/public/rita/search-properties': typeof ApiPublicRitaSearchPropertiesRoute
   '/api/public/rita/send-whatsapp-links': typeof ApiPublicRitaSendWhatsappLinksRoute
+  '/api/public/whatsapp-campaign-reply/callback': typeof ApiPublicWhatsappCampaignReplyCallbackRoute
   '/api/public/whatsapp-monitor/callback': typeof ApiPublicWhatsappMonitorCallbackRoute
   '/api/public/whatsapp/contact-sync': typeof ApiPublicWhatsappContactSyncRoute
 }
@@ -1148,6 +1156,7 @@ export interface FileRoutesByTo {
   '/api/public/rita/post-call': typeof ApiPublicRitaPostCallRoute
   '/api/public/rita/search-properties': typeof ApiPublicRitaSearchPropertiesRoute
   '/api/public/rita/send-whatsapp-links': typeof ApiPublicRitaSendWhatsappLinksRoute
+  '/api/public/whatsapp-campaign-reply/callback': typeof ApiPublicWhatsappCampaignReplyCallbackRoute
   '/api/public/whatsapp-monitor/callback': typeof ApiPublicWhatsappMonitorCallbackRoute
   '/api/public/whatsapp/contact-sync': typeof ApiPublicWhatsappContactSyncRoute
 }
@@ -1291,6 +1300,7 @@ export interface FileRoutesById {
   '/api/public/rita/post-call': typeof ApiPublicRitaPostCallRoute
   '/api/public/rita/search-properties': typeof ApiPublicRitaSearchPropertiesRoute
   '/api/public/rita/send-whatsapp-links': typeof ApiPublicRitaSendWhatsappLinksRoute
+  '/api/public/whatsapp-campaign-reply/callback': typeof ApiPublicWhatsappCampaignReplyCallbackRoute
   '/api/public/whatsapp-monitor/callback': typeof ApiPublicWhatsappMonitorCallbackRoute
   '/api/public/whatsapp/contact-sync': typeof ApiPublicWhatsappContactSyncRoute
 }
@@ -1435,6 +1445,7 @@ export interface FileRouteTypes {
     | '/api/public/rita/post-call'
     | '/api/public/rita/search-properties'
     | '/api/public/rita/send-whatsapp-links'
+    | '/api/public/whatsapp-campaign-reply/callback'
     | '/api/public/whatsapp-monitor/callback'
     | '/api/public/whatsapp/contact-sync'
   fileRoutesByTo: FileRoutesByTo
@@ -1577,6 +1588,7 @@ export interface FileRouteTypes {
     | '/api/public/rita/post-call'
     | '/api/public/rita/search-properties'
     | '/api/public/rita/send-whatsapp-links'
+    | '/api/public/whatsapp-campaign-reply/callback'
     | '/api/public/whatsapp-monitor/callback'
     | '/api/public/whatsapp/contact-sync'
   id:
@@ -1719,6 +1731,7 @@ export interface FileRouteTypes {
     | '/api/public/rita/post-call'
     | '/api/public/rita/search-properties'
     | '/api/public/rita/send-whatsapp-links'
+    | '/api/public/whatsapp-campaign-reply/callback'
     | '/api/public/whatsapp-monitor/callback'
     | '/api/public/whatsapp/contact-sync'
   fileRoutesById: FileRoutesById
@@ -1862,6 +1875,7 @@ export interface RootRouteChildren {
   ApiPublicRitaPostCallRoute: typeof ApiPublicRitaPostCallRoute
   ApiPublicRitaSearchPropertiesRoute: typeof ApiPublicRitaSearchPropertiesRoute
   ApiPublicRitaSendWhatsappLinksRoute: typeof ApiPublicRitaSendWhatsappLinksRoute
+  ApiPublicWhatsappCampaignReplyCallbackRoute: typeof ApiPublicWhatsappCampaignReplyCallbackRoute
   ApiPublicWhatsappMonitorCallbackRoute: typeof ApiPublicWhatsappMonitorCallbackRoute
   ApiPublicWhatsappContactSyncRoute: typeof ApiPublicWhatsappContactSyncRoute
 }
@@ -2834,6 +2848,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRitaSendWhatsappLinksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/whatsapp-campaign-reply/callback': {
+      id: '/api/public/whatsapp-campaign-reply/callback'
+      path: '/api/public/whatsapp-campaign-reply/callback'
+      fullPath: '/api/public/whatsapp-campaign-reply/callback'
+      preLoaderRoute: typeof ApiPublicWhatsappCampaignReplyCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/whatsapp-monitor/callback': {
       id: '/api/public/whatsapp-monitor/callback'
       path: '/api/public/whatsapp-monitor/callback'
@@ -2995,6 +3016,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRitaPostCallRoute: ApiPublicRitaPostCallRoute,
   ApiPublicRitaSearchPropertiesRoute: ApiPublicRitaSearchPropertiesRoute,
   ApiPublicRitaSendWhatsappLinksRoute: ApiPublicRitaSendWhatsappLinksRoute,
+  ApiPublicWhatsappCampaignReplyCallbackRoute:
+    ApiPublicWhatsappCampaignReplyCallbackRoute,
   ApiPublicWhatsappMonitorCallbackRoute: ApiPublicWhatsappMonitorCallbackRoute,
   ApiPublicWhatsappContactSyncRoute: ApiPublicWhatsappContactSyncRoute,
 }
