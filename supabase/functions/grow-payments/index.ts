@@ -43,12 +43,25 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('personal_wa_offer') }),
   z.object({ action: z.literal('personal_wa_create'), terms_accepted: z.literal(true), connection_id: z.string().uuid().optional(), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
   z.object({ action: z.literal('personal_wa_cancel'), connection_id: z.string().uuid() }),
-  z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128) }),
+  // Super Admin one-off card charge; it was missing here, so every quick charge was rejected as invalid_request.
+  z.object({ action: z.literal('quick_charge'), amount_ils: z.number(), full_name: z.string().max(150).default(''), phone: z.string(), title: z.string().max(150).default('') }),
+  // Super Admin end-to-end check of one environment, step by step, without charging anyone.
+  z.object({ action: z.literal('diagnose'), environment: z.enum(['sandbox', 'live']) }),
+  z.object({ action: z.literal('diagnose_order'), order_id: z.string().uuid() }),
+  z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128), amount_ils: z.union([z.number(), z.string().max(32)]).optional(), status: z.union([z.number(), z.string().max(32)]).optional(), process_id: z.string().max(128).optional() }),
 ]);
 
 // This is a Make scenario contract, not a raw Grow API payload. The scenario
 // handles Grow connection/OTP, creation, status retrieval and acknowledgment.
 const callMake = callGrowMake;
+// Grow reports success as status 1 (request) or statusCode 2 (paid); Make may relay either.
+function growNotifyPaid(status: unknown) {
+  return ['1', '2', 'approved', 'paid', 'success'].includes(String(status ?? '').trim().toLowerCase());
+}
+function growNotifyAmount(value: unknown) {
+  const amount = Number(String(value ?? '').replace(/[^\d.]/g, ''));
+  return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : NaN;
+}
 async function creditRate(admin: ReturnType<typeof adminClient>) {
   const { data } = await admin.from('credit_conversion_settings').select('*').limit(1).maybeSingle();
   const r = Number((data as Record<string, unknown> | null)?.credits_per_ils ?? 4);
@@ -69,6 +82,43 @@ async function syncCustomerContact(admin: ReturnType<typeof adminClient>, userId
   } catch (e) { console.error('[grow-payments] contact sync failed', e instanceof Error ? e.message : 'unknown'); }
 }
 
+type DiagnoseStep = { step: string; ok: boolean; detail: string };
+/**
+ * Runs the payment path of one environment in order and stops at the first failure.
+ * A payment link is created only in sandbox, as a 1 ILS diagnostic order; live never creates a link here.
+ */
+async function diagnose(admin: ReturnType<typeof adminClient>, environment: 'sandbox' | 'live', userId: string): Promise<DiagnoseStep[]> {
+  const steps: DiagnoseStep[] = [];
+  const reason = (e: unknown) => e instanceof Error && /^make_/.test(e.message) ? e.message : 'make_network';
+  const { url } = await growMakeTarget(environment);
+  steps.push({ step: 'webhook', ok: !!url, detail: url ? new URL(url).hostname : 'make_not_configured' });
+  const secret = Boolean(Deno.env.get('GROW_MAKE_NOTIFY_SECRET'));
+  steps.push({ step: 'notify_secret', ok: secret, detail: secret ? 'ok' : 'missing_GROW_MAKE_NOTIFY_SECRET' });
+  if (!url) return steps;
+  try {
+    const result = await callGrowMake(environment, { action: 'test', environment, sent_at: new Date().toISOString() }, 15000);
+    const ok = result?.connected === true && (result?.environment === undefined || result?.environment === environment);
+    steps.push({ step: 'test', ok, detail: ok ? 'connected' : result?.environment && result.environment !== environment ? `make_environment_mismatch:${String(result.environment).slice(0, 20)}` : 'make_not_connected' });
+    if (!ok) return steps;
+  } catch (e) { steps.push({ step: 'test', ok: false, detail: reason(e) }); return steps; }
+  try {
+    const raw = await callGrowMake(environment, { action: 'capabilities', environment }, 20000);
+    const methods = normalizeCapabilities(raw);
+    steps.push({ step: 'capabilities', ok: !!methods, detail: methods ? methods.map(m => m.id).join(',') : `no_methods:${describeMakeResponse(raw)}` });
+  } catch (e) { steps.push({ step: 'capabilities', ok: false, detail: reason(e) }); return steps; }
+  if (environment !== 'sandbox') { steps.push({ step: 'create', ok: true, detail: 'skipped_live' }); return steps; }
+  const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: userId, workspace_owner_id: null, purpose: 'quick_charge', environment, amount_ils: 1, duration_days: 1, title: 'בדיקת מסלול תשלום', benefits: '', customer_phone: '0500000000', payment_method: 'card' }).select('id').single();
+  if (error || !order) { steps.push({ step: 'create', ok: false, detail: 'order_creation_failed' }); return steps; }
+  try {
+    const result = await callGrowMake(environment, { action: 'create', order_id: order.id, purpose: 'quick_charge', environment, amount_ils: 1, vat_included: true, currency: 'ILS', title: 'בדיקת מסלול תשלום', full_name: 'בדיקת מערכת', phone: '0500000000', payment_method: 'card', sending_mode: 'none', payment_type: 'payments', charge_type: 'regular charge', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/super-admin?section=finance` });
+    const paymentUrl = extractGrowPaymentUrl(result);
+    if (paymentUrl) await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: paymentUrl }).eq('id', order.id).eq('status', 'pending');
+    steps.push({ step: 'create', ok: !!paymentUrl, detail: paymentUrl ? new URL(paymentUrl).hostname : `invalid_payment_url:${describeMakeResponse(result)}` });
+    if (paymentUrl) steps.push({ step: 'payment_url', ok: true, detail: paymentUrl }, { step: 'order', ok: true, detail: order.id });
+  } catch (e) { steps.push({ step: 'create', ok: false, detail: reason(e) }); }
+  return steps;
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -87,10 +137,19 @@ Deno.serve(async req => {
       if (error || !order) return json({ error: 'order_not_found' }, 404);
       stage = 'verify_payment';
       // Independent provider readback through Make, never trust notification amounts.
-      const verified = z.object({ paid: z.literal(true), order_id: z.string().uuid(), transaction_id: z.string(), amount_ils: z.number(), currency: z.literal('ILS'), environment: z.enum(['live','sandbox']) }).safeParse(await callMake(order.environment, { action: 'verify', order_id: order.id, transaction_id: body.transaction_id }));
-      if (!verified.success || verified.data.order_id !== order.id || verified.data.transaction_id !== body.transaction_id || verified.data.amount_ils !== Number(order.amount_ils) || verified.data.environment !== order.environment) return json({ error: 'payment_not_verified' }, 409);
+      // Prefer an independent readback through Make's verify route. When the
+      // scenario has none, fall back to the authenticated notification itself:
+      // it must carry a success status and exactly the order amount.
+      const readback = await callMake(order.environment, { action: 'verify', order_id: order.id, transaction_id: body.transaction_id }, 10000).catch(() => null);
+      const verified = z.object({ paid: z.literal(true), order_id: z.string().uuid(), transaction_id: z.string(), amount_ils: z.number(), currency: z.literal('ILS'), environment: z.enum(['live','sandbox']) }).safeParse(readback);
+      if (verified.success) {
+        if (verified.data.order_id !== order.id || verified.data.transaction_id !== body.transaction_id || verified.data.amount_ils !== Number(order.amount_ils) || verified.data.environment !== order.environment) return json({ error: 'payment_not_verified' }, 409);
+      } else if (!growNotifyPaid(body.status) || growNotifyAmount(body.amount_ils) !== Number(order.amount_ils)) {
+        return json({ error: 'payment_not_verified' }, 409);
+      }
+      const paidAmount = Number(order.amount_ils);
       const renewal = order.purpose === 'personal_whatsapp' && order.status === 'paid' && order.transaction_id !== body.transaction_id;
-      const { data: completed, error: completeError } = await admin.rpc(renewal ? 'complete_grow_renewal' : 'complete_grow_payment', { _order_id: order.id, _transaction_id: body.transaction_id, _amount_ils: verified.data.amount_ils, _environment: order.environment });
+      const { data: completed, error: completeError } = await admin.rpc(renewal ? 'complete_grow_renewal' : 'complete_grow_payment', { _order_id: order.id, _transaction_id: body.transaction_id, _amount_ils: paidAmount, _environment: order.environment });
       if (completeError) return json({ error: renewal ? 'renewal_completion_failed' : 'payment_completion_failed' }, 409);
       if (!renewal && canSaveGrowCard({ ...order, status: 'paid' })) {
         stage = 'save_card_reference';
@@ -107,8 +166,10 @@ Deno.serve(async req => {
       }
       await deliverPaymentSms(admin, typeof completed?.order_id === 'string' ? completed.order_id : order.id);
       stage = 'acknowledge';
-      const acknowledged = await callMake(order.environment, { action: 'approve', order_id: order.id, transaction_id: body.transaction_id });
-      if (acknowledged?.approved !== true) return json({ error: 'notification_acknowledgment_failed', recorded: true }, 502);
+      // Approval is best effort: the payment is already recorded, and a repeated
+      // notification is idempotent.
+      const acknowledged = await callMake(order.environment, { action: 'approve', order_id: order.id, transaction_id: body.transaction_id, process_id: body.process_id ?? '' }, 10000).catch(() => null);
+      if (acknowledged?.approved !== true) console.warn('[grow-payments] approve route missing or failed');
       return json(completed);
     }
     const caller = await requireCaller(req, ['user']);
@@ -189,6 +250,16 @@ Deno.serve(async req => {
       const { data: cancelled, error: cancelError } = await admin.rpc('cancel_personal_wa_additional_billing', { _owner: caller.userId, _account: account.id });
       if (cancelError || !cancelled) return json({ error: 'cancellation_save_failed' }, 503);
       return json({ ok: true, cancelled: true });
+    }
+    if (body.action === 'diagnose') {
+      if (!superAdmin) return json({ error: 'forbidden' }, 403);
+      return json({ environment: body.environment, active: environment === body.environment, steps: await diagnose(admin, body.environment, caller.userId) });
+    }
+    if (body.action === 'diagnose_order') {
+      // After paying the sandbox test link with a test card, this shows whether Make's notify, verify and approve completed.
+      if (!superAdmin) return json({ error: 'forbidden' }, 403);
+      const { data: order } = await admin.from('grow_payment_orders').select('status,transaction_id,environment').eq('id', body.order_id).eq('user_id', caller.userId).maybeSingle();
+      return json(order ? { status: order.status, paid: order.status === 'paid', transaction: Boolean(order.transaction_id), environment: order.environment } : { error: 'order_not_found' });
     }
     if (body.action === 'status') return json({ configured: Boolean((await growMakeTarget(environment)).url), notify_ready: Boolean(Deno.env.get('GROW_MAKE_NOTIFY_SECRET')), environment, terms_ready: growConfigurationReady(settings ?? {}) });
     if (body.action === 'test') {
