@@ -3326,6 +3326,13 @@
       "when": 1797255736483,
       "tag": "0474_campaign_reply_followups_access",
       "breakpoints": true
+    },
+    {
+      "idx": 475,
+      "version": "7",
+      "when": 1797255736484,
+      "tag": "0475_monitor_ai_terms",
+      "breakpoints": true
     }
   ]
 }
