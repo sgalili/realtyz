@@ -15,18 +15,21 @@ export async function saveCampaignFollowups(admin: Client, workspace: string, in
   if (error) console.error('[campaign-replies] followup_save_failed', error.message);
 }
 
-/** Sends one reply after a final check; never resends an attempt whose result is unknown. */
-export async function sendCampaignReply(admin: Client, reply: Reply, text: string) {
-  const { loadPersonalConnectionByInstance } = await import('./personalWhatsAppCampaign.server');
+/**
+ * Sends one reply after a final check; never resends an attempt whose result is unknown.
+ * An automatic answer first clears a safety pause the system set; only a pause the user chose stops it.
+ * An answer the user approved is sent as is.
+ */
+export async function sendCampaignReply(admin: Client, reply: Reply, text: string, approved = false) {
+  const { loadPersonalConnectionByInstance, healPersonalPause } = await import('./personalWhatsAppCampaign.server');
   const { sendPersonalGreenCampaign } = await import('./personalWhatsAppProvider.server');
-  const { requireWaActivityRunning } = await import('./waGroupMonitor.server');
   const claim = await admin.from('personal_wa_campaign_replies').update({ status: 'sending', reply: text, updated_at: new Date().toISOString() }).eq('id', reply.id).in('status', ['received', 'draft']).select('id').maybeSingle();
   if (claim.error || !claim.data) throw new Error('ההודעה כבר בטיפול');
   let attempted = false;
   try {
-    await requireWaActivityRunning(admin, reply.workspace_owner_id, reply.instance_id);
     const connection = await loadPersonalConnectionByInstance(admin, reply.workspace_owner_id, reply.instance_id);
     if (connection.instance !== reply.instance_id) throw new Error('החיבור השתנה');
+    if (!approved && (await healPersonalPause(admin, reply.workspace_owner_id, connection)).byUser) throw new Error('השליחה בהשהיה שבחרת. אפשר לאשר את הטיוטה ידנית');
     attempted = true;
     const id = await sendPersonalGreenCampaign(connection, 'contact', reply.chat_id, text);
     await admin.from('personal_wa_campaign_replies').update({ status: 'sent', provider_id: typeof id === 'string' ? id : null, last_error: null, updated_at: new Date().toISOString() }).eq('id', reply.id);
@@ -57,6 +60,9 @@ async function writeReply(admin: Client, reply: Reply, incoming: string): Promis
   return z.object({ reply: z.string().trim().max(2000), closed: z.boolean() }).parse(JSON.parse(output.replace(/^```(?:json)?\s*|\s*```$/g, '')));
 }
 
+type IncomingReply = { instance: string; sender: string; externalId: string; timestamp: number; text: string; group?: string; quotedId?: string };
+const incomingSchema = z.object({ instance: z.string().regex(/^\d+$/), sender: z.string().regex(/^972\d{8,9}@c\.us$/), externalId: z.string().min(1).max(200), timestamp: z.number().int().positive(), text: z.string().trim().min(1).max(4000), group: z.string().regex(/^[\d-]+@g\.us$/).optional(), quotedId: z.string().min(1).max(200).optional() });
+
 /**
  * A private reply arrived (forwarded by greenapi-webhook with the service key).
  * If the chat received a campaign with semi or auto follow-up, Rita drafts the answer;
@@ -65,45 +71,111 @@ async function writeReply(admin: Client, reply: Reply, incoming: string): Promis
 export async function handleCampaignReply(request: Request) {
   const { requireServiceBearer } = await import('./ritaVoiceSecurity.server');
   try { requireServiceBearer(request); } catch { return Response.json({ ok: false }, { status: 401 }); }
-  const parsed = z.object({ instance: z.string().regex(/^\d+$/), sender: z.string().regex(/^972\d{8,9}@c\.us$/), externalId: z.string().min(1).max(200), timestamp: z.number().int().positive(), text: z.string().trim().min(1).max(4000), group: z.string().regex(/^[\d-]+@g\.us$/).optional(), quotedId: z.string().min(1).max(200).optional() }).safeParse(await request.json().catch(() => null));
+  const parsed = incomingSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ ok: false }, { status: 400 });
-  const input = parsed.data;
   const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
+  const result = await processCampaignReply(admin, parsed.data);
+  return Response.json(result, { status: result.ok ? 200 : 500 });
+}
+
+async function processCampaignReply(admin: Client, input: IncomingReply): Promise<Record<string, unknown> & { ok: boolean }> {
   const since = new Date(Date.now() - CAMPAIGN_REPLY_WINDOW_DAYS * 86_400_000).toISOString();
   // The latest campaign message this chat received decides the follow-up.
   // In a group, only a reply that quotes our campaign post counts; the answer goes to the sender in private.
   let jobQuery = admin.from('campaign_activity_queue').select('workspace_owner_id,payload,completed_at').eq('wa_instance_id', input.instance).eq('status', 'completed').gte('completed_at', since);
   jobQuery = input.group ? (input.quotedId ? jobQuery.eq('target_ref', input.group).contains('payload', { provider_message_id: input.quotedId }) : jobQuery.eq('target_ref', '__none__')) : jobQuery.eq('target_ref', input.sender);
+  // Only campaigns sent before this reply count, so an older reply never answers a newer campaign.
+  jobQuery = jobQuery.lte('completed_at', new Date(input.timestamp * 1000 + 60_000).toISOString());
   const job = await jobQuery.order('completed_at', { ascending: false }).limit(1).maybeSingle();
   const batch = job.data?.payload && typeof job.data.payload === 'object' && !Array.isArray(job.data.payload) ? job.data.payload['wa_batch'] : null;
-  if (job.error || !job.data || typeof batch !== 'string') return Response.json({ ok: true, managed: false });
-  if (job.data.completed_at && input.timestamp * 1000 < Date.parse(job.data.completed_at)) return Response.json({ ok: true, ignored: 'before_campaign' });
+  if (job.error) return { ok: false, error: 'job_read_failed' };
+  if (!job.data || typeof batch !== 'string') return { ok: true, managed: false };
   const followup = await admin.from('personal_wa_campaign_followups').select('mode,identity').eq('batch', batch).maybeSingle();
-  if (followup.error || !followup.data || followup.data.mode === 'off') return Response.json({ ok: true, managed: false });
+  if (followup.error) { console.error('[campaign-replies] followup_read_failed', followup.error.message); return { ok: false, error: 'followup_read_failed' }; }
+  if (!followup.data || followup.data.mode === 'off') return { ok: true, managed: false };
   const workspace = job.data.workspace_owner_id;
   const inserted = await admin.from('personal_wa_campaign_replies').insert({ workspace_owner_id: workspace, instance_id: input.instance, chat_id: input.sender, batch, incoming_external_id: input.externalId, incoming_text: input.group ? `(בקבוצה) ${input.text}` : input.text, mode: followup.data.mode, identity: followup.data.identity }).select('*').single();
-  if (inserted.error?.code === '23505') return Response.json({ ok: true, duplicate: true });
-  if (inserted.error) return Response.json({ ok: false }, { status: 500 });
-  const reply = inserted.data;
+  if (inserted.error?.code === '23505') return { ok: true, duplicate: true };
+  if (inserted.error) { console.error('[campaign-replies] insert_failed', inserted.error.message); return { ok: false, error: 'insert_failed' }; }
+  return answerReply(admin, inserted.data, input.text);
+}
+
+/** Drafts Rita's answer for a saved reply; in auto mode sends it unless a safety check asks for review. */
+async function answerReply(admin: Client, reply: Reply, incoming: string): Promise<Record<string, unknown> & { ok: boolean }> {
   const close = () => admin.from('personal_wa_campaign_replies').update({ status: 'closed', updated_at: new Date().toISOString() }).eq('id', reply.id);
-  if (waMonitorConversationEnded(input.text)) { await close(); return Response.json({ ok: true, closed: true }); }
-  try {
-    const result = await writeReply(admin, reply, input.text);
-    if (result.closed || !result.reply) { await close(); return Response.json({ ok: true, closed: true }); }
-    await admin.from('personal_wa_campaign_replies').update({ status: 'draft', reply: result.reply, updated_at: new Date().toISOString() }).eq('id', reply.id);
-    if (reply.mode !== 'autopilot') return Response.json({ ok: true, draft: true });
-    // Auto mode stops for review if a send is unverified or the daily cap for this chat is reached.
-    const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
-    const [open, sentToday] = await Promise.all([
-      admin.from('personal_wa_campaign_replies').select('id').eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).in('status', ['sending', 'uncertain']).limit(1),
-      admin.from('personal_wa_campaign_replies').select('id', { count: 'exact', head: true }).eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).eq('status', 'sent').gte('updated_at', dayAgo),
-    ]);
-    if (open.error || open.data?.length || (sentToday.count ?? 0) >= CAMPAIGN_REPLY_DAILY_LIMIT) return Response.json({ ok: true, review: true });
-    await sendCampaignReply(admin, { ...reply, status: 'draft' }, result.reply);
-    return Response.json({ ok: true, sent: true });
-  } catch (error) {
-    console.error('[campaign-replies] handling_failed', error instanceof Error ? error.message : String(error));
-    await admin.from('personal_wa_campaign_replies').update({ last_error: 'הטיפול נעצר לבדיקה. ההודעה נשמרה', updated_at: new Date().toISOString() }).eq('id', reply.id).in('status', ['received']);
-    return Response.json({ ok: true, review: true });
+  if (waMonitorConversationEnded(incoming)) { await close(); return { ok: true, closed: true }; }
+  let drafted: { reply: string; closed: boolean };
+  try { drafted = await writeReply(admin, reply, incoming); }
+  catch (error) {
+    // Kept as received: the next sync writes the draft again.
+    console.error('[campaign-replies] draft_failed', error instanceof Error ? error.message : String(error));
+    await admin.from('personal_wa_campaign_replies').update({ last_error: 'כתיבת הטיוטה תנסה שוב בעוד רגע', updated_at: new Date().toISOString() }).eq('id', reply.id).eq('status', 'received');
+    return { ok: true, retry: true };
   }
+  if (drafted.closed || !drafted.reply) { await close(); return { ok: true, closed: true }; }
+  await admin.from('personal_wa_campaign_replies').update({ status: 'draft', reply: drafted.reply, last_error: null, updated_at: new Date().toISOString() }).eq('id', reply.id);
+  if (reply.mode !== 'autopilot') return { ok: true, draft: true };
+  // Auto mode stops for review if a send is unverified or the daily cap for this chat is reached.
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+  const [open, sentToday] = await Promise.all([
+    admin.from('personal_wa_campaign_replies').select('id').eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).in('status', ['sending', 'uncertain']).limit(1),
+    admin.from('personal_wa_campaign_replies').select('id', { count: 'exact', head: true }).eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).eq('status', 'sent').gte('updated_at', dayAgo),
+  ]);
+  if (open.error || open.data?.length || (sentToday.count ?? 0) >= CAMPAIGN_REPLY_DAILY_LIMIT) return { ok: true, review: true };
+  try { await sendCampaignReply(admin, { ...reply, status: 'draft' }, drafted.reply); return { ok: true, sent: true }; }
+  catch (error) { console.error('[campaign-replies] auto_send_failed', error instanceof Error ? error.message : String(error)); return { ok: true, review: true }; }
+}
+
+/**
+ * Safety net for replies the webhook could not hand over (site busy, network, AI down):
+ * reads recent incoming messages from the personal log for chats that got a campaign with follow-up,
+ * handles any that have no reply row yet, and writes again drafts that failed. Runs from the queue tick and the campaigns page.
+ */
+export async function syncCampaignReplies(admin: Client, workspace?: string, budgetMs = 20_000) {
+  const started = Date.now();
+  const recent = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  let handled = 0;
+  // 1. Drafts that failed to write.
+  let stuckQuery = admin.from('personal_wa_campaign_replies').select('*').eq('status', 'received').gte('created_at', recent).lt('updated_at', new Date(Date.now() - 60_000).toISOString()).order('created_at').limit(10);
+  if (workspace) stuckQuery = stuckQuery.eq('workspace_owner_id', workspace);
+  const stuck = await stuckQuery;
+  for (const row of stuck.data ?? []) {
+    if (Date.now() - started > budgetMs) return { handled };
+    const claimed = await admin.from('personal_wa_campaign_replies').update({ updated_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'received').eq('updated_at', row.updated_at).select('*').maybeSingle();
+    if (!claimed.data) continue;
+    await answerReply(admin, claimed.data, row.incoming_text.replace(/^\(בקבוצה\) /, ''));
+    handled++;
+  }
+  // 2. Private replies that never reached the handler.
+  const since = new Date(Date.now() - CAMPAIGN_REPLY_WINDOW_DAYS * 86_400_000).toISOString();
+  let followQuery = admin.from('personal_wa_campaign_followups').select('batch,workspace_owner_id,instance_id').neq('mode', 'off').gte('created_at', since).limit(500);
+  if (workspace) followQuery = followQuery.eq('workspace_owner_id', workspace);
+  const follows = await followQuery;
+  const batches = (follows.data ?? []).map(row => row.batch);
+  if (!batches.length) return { handled };
+  const jobs = await admin.from('campaign_activity_queue').select('workspace_owner_id,wa_instance_id,target_ref,completed_at').eq('status', 'completed').gte('completed_at', since).like('target_ref', '%@c.us').in('payload->>wa_batch', batches).limit(2000);
+  const chats = new Map<string, { workspace: string; instance: string; chat: string; after: string }>();
+  for (const job of jobs.data ?? []) {
+    if (!job.wa_instance_id || !job.target_ref || !job.completed_at) continue;
+    const key = `${job.wa_instance_id}:${job.target_ref}`;
+    const known = chats.get(key);
+    if (!known || job.completed_at < known.after) chats.set(key, { workspace: job.workspace_owner_id, instance: job.wa_instance_id, chat: job.target_ref, after: job.completed_at });
+  }
+  const list = [...chats.values()];
+  for (let index = 0; index < list.length; index += 100) {
+    const part = list.slice(index, index + 100);
+    const incoming = await admin.from('personal_whatsapp_message_log').select('instance_id,chat_id,external_id,body,provider_timestamp,created_at').eq('direction', 'in').in('chat_id', [...new Set(part.map(item => item.chat))]).in('instance_id', [...new Set(part.map(item => item.instance))]).gte('created_at', recent).order('created_at').limit(500);
+    const rows = (incoming.data ?? []).filter(row => row.chat_id && row.body?.trim() && row.external_id && (() => { const chat = chats.get(`${row.instance_id}:${row.chat_id}`); return !!chat && (row.provider_timestamp ?? row.created_at) >= chat.after; })());
+    if (!rows.length) continue;
+    const done = await admin.from('personal_wa_campaign_replies').select('instance_id,incoming_external_id').in('incoming_external_id', rows.map(row => row.external_id));
+    const seen = new Set((done.data ?? []).map(row => `${row.instance_id}:${row.incoming_external_id}`));
+    for (const row of rows) {
+      if (seen.has(`${row.instance_id}:${row.external_id}`)) continue;
+      if (Date.now() - started > budgetMs) return { handled };
+      const at = Date.parse(row.provider_timestamp ?? row.created_at);
+      await processCampaignReply(admin, { instance: row.instance_id, sender: row.chat_id!, externalId: row.external_id, timestamp: Math.floor(at / 1000), text: row.body!.trim().slice(0, 4000) });
+      handled++;
+    }
+  }
+  return { handled };
 }

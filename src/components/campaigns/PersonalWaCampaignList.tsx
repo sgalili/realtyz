@@ -30,6 +30,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { CampaignReplyDrafts } from "@/components/inbox/CampaignReplyDrafts";
+import { listCampaignDrafts, syncMyCampaignReplies } from "@/lib/campaignReplies.functions";
 import { formatPhoneDisplay } from "@/lib/formatPhone";
 import {
   cancelPersonalWaBatch,
@@ -101,6 +103,17 @@ export function PersonalWaCampaignList({
         : 30000,
   });
   const cards = useMemo(() => query.data ?? [], [query.data]);
+  // Replies waiting for approval show on the card; a reply the webhook missed is picked up here too.
+  const readDrafts = useServerFn(listCampaignDrafts);
+  const syncReplies = useServerFn(syncMyCampaignReplies);
+  const drafts = useQuery({ queryKey: ["campaign-reply-drafts", workspace], queryFn: async () => (await readDrafts()) ?? [], refetchInterval: 8000, retry: false });
+  useQuery({
+    queryKey: ["campaign-reply-sync", workspace],
+    queryFn: async () => { const result = await syncReplies(); if (result?.handled) await client.invalidateQueries({ queryKey: ["campaign-reply-drafts", workspace] }); return result ?? null; },
+    refetchInterval: 30000,
+    retry: false,
+  });
+  const draftChats = useMemo(() => new Set(drafts.data ?? []), [drafts.data]);
   const counts = personalWaSectionCounts(cards);
   const highlighted = cards.find((card) => card.batch === highlight);
   const [section, setSection] = useState<PersonalWaCardSection | null>(null);
@@ -117,6 +130,13 @@ export function PersonalWaCampaignList({
   const [confirm, setConfirm] = useState<PersonalWaCampaignCard | null>(null);
   const [busy, setBusy] = useState(false);
   const shown = cards.filter((card) => card.section === active);
+  // Each chat's drafts show once, on its newest card.
+  const draftChatFor = (card: PersonalWaCampaignCard, index: number) => {
+    const ref = card.kind === "contact" && card.recipients.length === 1 ? card.recipients[0]?.ref : undefined;
+    if (!ref || !card.instanceId || !draftChats.has(`${card.instanceId}:${ref}`)) return undefined;
+    const earlier = shown.slice(0, index).some((other) => other.instanceId === card.instanceId && other.kind === "contact" && other.recipients.length === 1 && other.recipients[0]?.ref === ref);
+    return earlier ? undefined : { instance: card.instanceId, chat: ref };
+  };
   // The new campaign button lives in the blue hero, opposite Rita's avatar.
   const newCampaign = useRef(onNewCampaign);
   newCampaign.current = onNewCampaign;
@@ -237,10 +257,11 @@ export function PersonalWaCampaignList({
         </p>
       )}
       <div className="space-y-3">
-        {shown.map((card) => (
+        {shown.map((card, index) => (
           <CampaignCard
             key={card.batch}
             card={card}
+            draftChat={draftChatFor(card, index)}
             highlighted={card.batch === highlight}
             open={openBatch === card.batch}
             onToggle={() =>
@@ -554,6 +575,7 @@ function Metric({
 
 function CampaignCard({
   card,
+  draftChat,
   highlighted,
   open,
   onToggle,
@@ -563,6 +585,7 @@ function CampaignCard({
   onRemove,
 }: {
   card: PersonalWaCampaignCard;
+  draftChat?: { instance: string; chat: string };
   highlighted: boolean;
   open: boolean;
   onToggle: () => void;
@@ -729,6 +752,11 @@ function CampaignCard({
           />
         )}
       </header>
+      {draftChat && (
+        <div className="px-4 pb-4">
+          <CampaignReplyDrafts instance={draftChat.instance} chat={draftChat.chat} />
+        </div>
+      )}
       {open && (
         <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">
           {extraBody && (
