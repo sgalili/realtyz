@@ -256,3 +256,8 @@
 - התרחיש "Toraff Payments (מתוקן)" עובר לסביבה החיה: חיבור "Toraff Grow connection" (Production), תזמון Immediately, וב-Capabilities השדה environment מוגדר "live" קבוע.
 - Grow החי דוחה אימייל ריק (427 pageFieldSettings[email][value]), לכן השדה Email ברכיב Create Payment Link הושאר ריק.
 - קישורי תשלום חיים מגיעים מ-pay.grow.link; הדומיין נוסף ל-validGrowPaymentUrl (נדרש deploy של grow-payments).
+
+## 43. חלוניות הסבר: מלאי ומועצת מומחים (14.12.2026)
+- docs/TUTORIALS_INVENTORY.md: כל התוכן הקיים (tutorials.ts, appWalkthrough.ts, GlobalAppTour) ורשימת מסכים בלי הסבר. חשוב: חלונית "לידים" מחוברת רק ל /lead-crm, ולכן /clients/* בלי חלונית.
+- docs/EXPERT_COUNCIL.md: קופירייטרית UI, פסיכולוג משחקים, יועצת UX וגיימיפיקציה. מתכנסת לפני בנייה מחדש של ההדרכה, לפי הנחיות שי.
+- הבודק tester/day.tester.ts עבר למסלולי מתווך בתוך האפליקציה בלבד (בלי SEO).
