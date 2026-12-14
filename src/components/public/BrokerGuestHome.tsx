@@ -73,6 +73,7 @@ export function BrokerGuestHome() {
   };
 
   return <section dir="rtl" data-no-hero-wave className="broker-guest-welcome mx-auto w-full max-w-5xl pb-5">
+    <h1 className="sr-only">TORAFF: מערכת ההפעלה למתווכי נדל״ן, עם ריטה סוכנת ה-AI</h1>
     <div ref={banner} className="broker-guest-intro relative isolate overflow-hidden rounded-[24px] sm:rounded-[28px]" style={{ background: SLIDE_COLORS[active] }}>
       <div aria-hidden="true" className="broker-guest-ambient pointer-events-none absolute inset-0 overflow-hidden"><span /><span /><span /><span /><span />
         <svg className="broker-guest-wave" viewBox="0 0 1440 200" preserveAspectRatio="none"><path d="M0 120 C 240 60 480 180 720 120 S 1200 60 1440 120 V200 H0Z" /></svg>
