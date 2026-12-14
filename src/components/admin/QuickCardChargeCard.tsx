@@ -22,12 +22,22 @@ export function QuickCardChargeCard() {
     setBusy(true);
     try {
       const { data, error } = await supabase.functions.invoke('grow-payments', { body: { action: 'quick_charge', amount_ils: Math.round(value * 100) / 100, full_name: name, phone, title } });
-      if (error || !data?.payment_url) throw new Error(data?.error ?? 'failed');
+      if (error || !data?.payment_url) {
+        // Show the server's own reason (error and stage), so a failed charge says where it stopped.
+        let reason = String(data?.error ?? '');
+        const context = (error as { context?: Response } | null)?.context;
+        if (context && typeof context.json === 'function') {
+          const body = await context.json().catch(() => null) as { error?: unknown; stage?: unknown } | null;
+          if (body?.error) reason = `${String(body.error)}${body.stage ? ` (${String(body.stage)})` : ''} [${context.status}]`;
+        }
+        throw new Error(reason || 'failed');
+      }
       if (tab) tab.location.href = data.payment_url; else window.location.href = data.payment_url;
       toast.success('דף החיוב המאובטח נפתח');
-    } catch {
+    } catch (e) {
       tab?.close();
-      toast.error('לא ניתן לפתוח חיוב. יש לוודא שחיבור Grow פעיל');
+      const reason = e instanceof Error && e.message !== 'failed' ? e.message.slice(0, 160) : '';
+      toast.error(reason ? `לא ניתן לפתוח חיוב. סיבה: ${reason}` : 'לא ניתן לפתוח חיוב. יש לוודא שחיבור Grow פעיל');
     } finally { setBusy(false); }
   }
   return (
