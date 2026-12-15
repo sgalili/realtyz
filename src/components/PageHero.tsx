@@ -412,6 +412,8 @@ export function PageHero() {
     if (!clientHeroIdentity) { document.documentElement.style.removeProperty('--client-sticky-top'); return; }
     // NAME_BELOW: once scrolled, the name sits 3px under the band (5px higher than the photo's 8px margin).
     const START = 16, SIZE = 80, GAP = 4, BELOW = 8, NAME_BELOW = 3, TO_TOOLBAR = 2;
+    // Learned once the toolbar is held, so later frames start right instead of jumping back.
+    let correction = 0;
     const apply = (scrollTop: number) => {
       const root = heroRootRef.current, avatar = clientAvatarRef.current, name = clientNameRef.current, strip = clientStripRef.current;
       if (!root || !avatar || !name || !strip) return;
@@ -426,14 +428,28 @@ export function PageHero() {
       name.style.transform = `translateY(${-travel * p}px)`;
       const nameBottom = nameStart + nameHeight - travel * p;
       strip.style.height = `${Math.max(0, nameBottom + TO_TOOLBAR - band)}px`;
-      // The toolbar sticks right under the name's real bottom, measured against the element that actually scrolls
-      // (main on some phones, the window on others), so no gap ever opens between them.
-      const toolbar = document.querySelector('[role="toolbar"][aria-label="פעולות לקוח"]');
-      let scroller: HTMLElement | null = toolbar?.parentElement ?? null;
-      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      // The toolbar sticks right under the name. Its final place is read from the name itself on screen (where it will
+      // rest once fully scrolled), against the element that really scrolls (main on some phones, the window on others).
+      const toolbar = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="פעולות לקוח"]');
+      const sticky = toolbar?.parentElement ?? null;
+      let scroller: HTMLElement | null = sticky?.parentElement ?? null;
+      // Any clipping box (auto, scroll or hidden) is what a sticky element measures its top from.
+      while (scroller && !/(auto|scroll|hidden)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
       const scrollerTop = scroller ? scroller.getBoundingClientRect().top : 0;
-      const nameBottomOnScreen = root.getBoundingClientRect().top + nameEnd + nameHeight;
-      document.documentElement.style.setProperty('--client-sticky-top', `${Math.max(0, nameBottomOnScreen + TO_TOOLBAR - scrollerTop)}px`);
+      const nameRect = name.getBoundingClientRect();
+      const finalNameBottom = nameRect.bottom - travel * (1 - p);
+      const top = Math.max(0, Math.round(finalNameBottom + TO_TOOLBAR - scrollerTop) + correction);
+      document.documentElement.style.setProperty('--client-sticky-top', `${top}px`);
+      // Self check once the toolbar is held: whatever the page layout, its first button must sit 10px under the name.
+      if (p >= 1 && toolbar && sticky) requestAnimationFrame(() => {
+        // Held = it no longer follows the line just before it in the page.
+        const before = sticky.previousElementSibling;
+        const held = !!before && before.getBoundingClientRect().bottom < sticky.getBoundingClientRect().top - 1;
+        const button = toolbar.querySelector('button');
+        if (!held || !button) return;
+        const drift = Math.round(button.getBoundingClientRect().top - (name.getBoundingClientRect().bottom + 10));
+        if (Math.abs(drift) >= 1) { correction -= drift; document.documentElement.style.setProperty('--client-sticky-top', `${Math.max(0, top - drift)}px`); }
+      });
     };
     const onScroll = (e: Event) => apply(Number((e as CustomEvent<number>).detail) || 0);
     window.addEventListener('client-card:scroll', onScroll);

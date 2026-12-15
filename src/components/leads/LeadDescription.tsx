@@ -9,13 +9,15 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
   const ref = useRef<HTMLSpanElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
-  const [fullHeight, setFullHeight] = useState(84);
+  const [fullHeight, setFullHeight] = useState(56);
+  const [shownHeight, setShownHeight] = useState(28);
 
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const measure = () => {
       setFullHeight(node.scrollHeight);
+      setShownHeight(node.clientHeight);
       if (!expanded) setOverflow(node.scrollHeight > node.clientHeight + 1);
     };
     measure();
@@ -36,20 +38,21 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
   if (!text.trim()) return onSave ? (
     <button type="button" onClick={() => { setDraft(''); setEditing(true); }} className="mx-auto mt-1 inline-flex items-center gap-1.5 text-base text-muted-foreground underline-offset-4 hover:underline"><Pencil className="h-4 w-4" />הוספת תיאור ללקוח</button>
   ) : null;
+  // Two lines by default, ending in "..." when there is more; the edit pencil sits just after the last shown line.
   return (
     <div className="relative mx-auto mt-1 max-w-full text-center">
-      {onSave && <button type="button" aria-label="עריכת תיאור הלקוח" title="עריכת תיאור הלקוח" onClick={() => { setDraft(text); setEditing(true); }} className="absolute -top-1 end-0 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
+      {onSave && <button type="button" aria-label="עריכת תיאור הלקוח" title="עריכת תיאור הלקוח" onClick={() => { setDraft(text); setEditing(true); }} style={{ top: Math.max(0, shownHeight - 30) }} className="absolute end-1 z-10 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
       <button
         type="button"
-        className="w-full rounded-sm px-1 text-center outline-offset-4 transition-colors duration-200 motion-reduce:transition-none"
+        className="w-full rounded-sm px-10 text-center outline-offset-4 transition-colors duration-200 motion-reduce:transition-none"
         aria-label={expanded ? 'כיווץ תיאור הלקוח' : 'הרחבת תיאור הלקוח'}
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
       >
         <span
           ref={ref}
-          className={`block overflow-hidden whitespace-pre-wrap break-words text-base font-normal leading-7 text-muted-foreground transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none ${expanded ? '' : 'line-clamp-3'}`}
-          style={{ maxHeight: expanded ? `${fullHeight}px` : '5.25rem' }}
+          className={`overflow-hidden whitespace-pre-wrap break-words text-base font-normal leading-7 text-muted-foreground transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none ${expanded ? 'block' : 'line-clamp-2'}`}
+          style={{ maxHeight: expanded ? `${fullHeight}px` : '3.5rem' }}
         >
           {text}
         </span>
