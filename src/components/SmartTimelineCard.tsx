@@ -232,6 +232,8 @@ export default function SmartTimelineCard({
     return () => window.clearInterval(timer);
   },[recent.length,timelineOpen,hovered,focused,reducedMotion,scopeKey,workspaceScope]);
   const [autoplay,setAutoplay] = useState(false);
+  /** The folded ticker runs by default; the pause button above the arrow stops it. */
+  const [tickerPaused,setTickerPaused] = useState(false);
   const [holding,setHolding] = useState(false);
   useEffect(() => { setAutoplay(!reducedMotion); },[reducedMotion]);
   useEffect(() => {
@@ -241,10 +243,10 @@ export default function SmartTimelineCard({
   },[carouselApi,autoplay,holding,timelineOpen,visible.length]);
   // Collapsed, the counter keeps running in a loop; opening shows the same activity.
   useEffect(() => {
-    if (timelineOpen || !resizable || reducedMotion || visible.length < 2) return;
+    if (timelineOpen || !resizable || reducedMotion || tickerPaused || visible.length < 2) return;
     const timer = window.setInterval(() => { setTickerFrom('left'); setSlide(value => (value + 1) % visible.length); },TIMELINE_AUTOPLAY_MS);
     return () => window.clearInterval(timer);
-  },[timelineOpen,resizable,reducedMotion,visible.length]);
+  },[timelineOpen,resizable,reducedMotion,tickerPaused,visible.length]);
   useEffect(() => { if (timelineOpen && carouselApi) carouselApi.scrollTo(slide,true); },[timelineOpen,carouselApi]); // eslint-disable-line react-hooks/exhaustive-deps
   const openSource = (event: TimelineEvent) => {
     if (event.messageTarget) { openMessage(event); return; }
@@ -349,7 +351,7 @@ export default function SmartTimelineCard({
               const detail = timelineTextOutsideLabel(evt.label, evt.detail);
               // The title with its date at the end of the same line (today, yesterday or tomorrow in words, a date otherwise), then one line of the content.
               return <span key={slide} aria-live="polite" className={`block min-w-0 flex-1 motion-reduce:animate-none ${tickerFrom === 'left' ? 'animate-[timeline-ticker-from-left_420ms_ease-out]' : 'animate-[timeline-ticker-from-right_420ms_ease-out]'}`}>
-                <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className={`flex min-w-0 items-baseline gap-1.5 ${visible.length > 1 ? 'pl-8' : ''}`}>
                   <EventIcon event={evt} small />
                   <span className="min-w-0 flex-1 truncate text-base font-bold leading-6">{evt.label}</span>
                   <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{tickerWhen(evt.at)}</span>
@@ -361,6 +363,8 @@ export default function SmartTimelineCard({
             : <span>{title}</span>}
           {!resizable && <Badge variant="outline" className="text-sm">{events.length} אירועים</Badge>}
         </button>
+        {/* Folded ticker: pause / play sits right above the expand arrow; the date ends in line with the counter's left side. */}
+        {resizable && !timelineOpen && visible.length > 1 && <button type="button" onClick={event => { event.stopPropagation(); setTickerPaused(value => !value); }} onPointerDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} aria-label={tickerPaused ? 'הפעלת ההרצה האוטומטית' : 'עצירת ההרצה האוטומטית'} title={tickerPaused ? 'הפעלה' : 'עצירה'} className="absolute left-0 top-0 inline-flex h-6 w-7 items-center justify-center text-muted-foreground hover:text-foreground">{tickerPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>}
         {/* Folded ticker: the date runs to the card's left edge, so the counter and arrow drop to the content line below it. */}
         <div className={`flex shrink-0 items-center gap-1 ${resizable && !timelineOpen && visible.length > 0 ? 'absolute bottom-0 left-0' : 'ms-auto'}`}>
           {resizable && visible.length > 0 && <>
