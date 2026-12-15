@@ -40,7 +40,7 @@ export type TaskFormValues = {
   calendarSync?: boolean;
 };
 
-const TASK_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string; icon: LucideIcon }> = [
+export const TASK_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string; icon: LucideIcon }> = [
   { value: 'meeting', label: 'סיור', icon: Footprints },
   { value: 'follow_up', label: 'משימה', icon: BellRing },
   { value: 'call_summary', label: 'סיכום שיחה', icon: FileText },
@@ -207,24 +207,21 @@ export default function TaskFormDialog({
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Content dir="rtl" className="max-h-[90vh] overflow-y-auto text-right sm:max-w-md">
-        <D.Header className="text-right">
+        <D.Header className="pe-0 text-right">
           <D.Title className="sr-only">{title}</D.Title>
-          <div className="flex items-center gap-2">
-            {!personal && <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
-            <div role="radiogroup" aria-label="סוג המשימה" className="grid min-w-0 flex-1 grid-cols-4 gap-1.5">
-              {TASK_TYPE_OPTIONS.map(({ value, label, icon: Icon }) => {
-                const chosen = actionType === value;
-                return <button key={value} type="button" role="radio" aria-checked={chosen} title={label} onClick={() => setActionType(chosen ? '' : value)} className={cn('flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-xs font-semibold transition-colors', chosen ? 'border-lead-task bg-lead-task text-white' : 'border-input bg-background text-foreground hover:bg-muted')}>
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                  <span className="w-full text-center leading-tight">{label}</span>
-                </button>;
-              })}
-            </div>
+          {/* Four equal tiles across the full width; the calendar lives with the date below. */}
+          <div role="radiogroup" aria-label="סוג המשימה" className="grid w-full grid-cols-4 gap-2">
+            {TASK_TYPE_OPTIONS.map(({ value, label, icon: Icon }) => {
+              const chosen = actionType === value;
+              return <button key={value} type="button" role="radio" aria-checked={chosen} title={label} onClick={() => setActionType(chosen ? '' : value)} className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 text-xs font-semibold transition-colors', chosen ? 'border-lead-task bg-lead-task text-white' : 'border-input bg-background text-foreground hover:bg-muted')}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                <span className="w-full text-center leading-tight">{label}</span>
+              </button>;
+            })}
           </div>
         </D.Header>
 
         <div className="space-y-3">
-          {!personal && calendarOpen && <TaskCalendarPanel actionType={actionType} typeLabel={TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? null} when={when} onPick={(v) => { setWhen(v); setCalendarOpen(false); }} onCheckAvailability={loadCalendarSlots} checking={calendarLoading} slots={calendarSlots} />}
           {!personal && !(lockLead && lead) && <div className="space-y-2">
             <Label className="text-sm font-semibold">ליד</Label>
             {lead ? (
@@ -288,30 +285,21 @@ export default function TaskFormDialog({
 
           <Textarea aria-label="משימה או תזכורת" placeholder="משימה או תזכורת" value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />
 
-          <div className={personal ? 'grid grid-cols-1 gap-3 sm:grid-cols-[1fr_130px]' : 'grid grid-cols-[minmax(0,1fr)_130px] gap-2'}>
-            {/* Day in words (today by default, or tomorrow); beyond 48 hours a date is picked. */}
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_92px] gap-2">
-              <Select value={dayChoice(when)} onValueChange={v => { const time = when.slice(11, 16) || '09:00'; if (v === 'today') setWhen(`${localDay(0)}T${time}`); else if (v === 'tomorrow') setWhen(`${localDay(1)}T${time}`); else setWhen(`${localDay(2)}T${time}`); }}>
-                <SelectTrigger aria-label="יום" className="min-w-0"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="today">היום</SelectItem>
-                  <SelectItem value="tomorrow">מחר</SelectItem>
-                  <SelectItem value="other">{dayChoice(when) === 'other' ? otherDayLabel(when) : 'תאריך אחר'}</SelectItem>
-                </SelectContent>
-              </Select>
-              <Input aria-label="שעה" dir="ltr" type="time" value={when.slice(11, 16)} onChange={(e) => e.target.value && setWhen(`${when.slice(0, 10)}T${e.target.value}`)} className="min-w-0 px-2 text-center" />
-            </div>
-            <Select value={priority || MENU} onValueChange={v => setPriority(v === MENU ? '' : v)}>
-              <SelectTrigger aria-label="דחיפות"><SelectValue /></SelectTrigger>
+          {/* Day in words (today by default, or tomorrow); beyond 48 hours a date is picked. */}
+          <div className={cn('grid min-w-0 gap-2', personal ? 'grid-cols-[minmax(0,1fr)_92px]' : 'grid-cols-[minmax(0,1fr)_92px_40px]')}>
+            <Select value={dayChoice(when)} onValueChange={v => { const time = when.slice(11, 16) || '09:00'; if (v === 'today') setWhen(`${localDay(0)}T${time}`); else if (v === 'tomorrow') setWhen(`${localDay(1)}T${time}`); else setWhen(`${localDay(2)}T${time}`); }}>
+              <SelectTrigger aria-label="יום" className="min-w-0"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={MENU}>דחיפות</SelectItem>
-                <SelectItem value="high">גבוהה</SelectItem>
-                <SelectItem value="medium">בינונית</SelectItem>
-                <SelectItem value="low">נמוכה</SelectItem>
+                <SelectItem value="today">היום</SelectItem>
+                <SelectItem value="tomorrow">מחר</SelectItem>
+                <SelectItem value="other">{dayChoice(when) === 'other' ? otherDayLabel(when) : 'תאריך אחר'}</SelectItem>
               </SelectContent>
             </Select>
+            <Input aria-label="שעה" dir="ltr" type="time" value={when.slice(11, 16)} onChange={(e) => e.target.value && setWhen(`${when.slice(0, 10)}T${e.target.value}`)} className="min-w-0 px-2 text-center" />
+            {!personal && <Button type="button" variant="outline" size="icon" className={cn('h-10 w-10', calendarOpen && 'bg-muted')} aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
           </div>
           {dayChoice(when) === 'other' && <Input aria-label="תאריך" dir="ltr" type="date" min={localDay(0)} value={when.slice(0, 10)} onChange={(e) => e.target.value && setWhen(`${e.target.value}T${when.slice(11, 16) || '09:00'}`)} />}
+          {!personal && calendarOpen && <TaskCalendarPanel actionType={actionType} typeLabel={TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? null} when={when} onPick={(v) => { setWhen(v); setCalendarOpen(false); }} onCheckAvailability={loadCalendarSlots} checking={calendarLoading} slots={calendarSlots} />}
 
           {!personal && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
             <span className="text-base font-semibold">פרסום ביומן גוגל</span>
