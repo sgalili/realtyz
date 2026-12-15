@@ -1,6 +1,7 @@
 import { parseBuyerBudget } from './buyerBudget';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
+import { normalizeBuyerCriteria } from './buyerCriteriaText';
 import { buyerPropertyScore, missingCriticalCriteria, normalizeBuyerProperty, rankBuyerProperties, type BuyerProperty } from './buyerMatching';
 import { dealTypeForKind, extractChatRequirements, mergeChatRequirements } from './clientRequirements.server';
 import { buildYad2AiQuery } from './yad2AiQuery';
@@ -68,7 +69,8 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
     await save({ step:'בניית פרופיל דרישות' });
     let chatCriteria: Record<string,unknown> = {};
     try { chatCriteria = (await extractChatRequirements(db,job.lead_id,job.workspace_owner_id)).criteria; } catch { chatCriteria = {}; }
-    criteria = { ...mergeChatRequirements(criteria,chatCriteria),deal_type:dealTypeForKind(kind) };
+    // Requirement chips such as "3-4 חדרים הרצליה" become city, rooms and budget before the search and the critical-facts check.
+    criteria = normalizeBuyerCriteria({ ...mergeChatRequirements(criteria,chatCriteria),deal_type:dealTypeForKind(kind) });
     await db.from('leads').update({ preferences:JSON.parse(JSON.stringify({ ...(preferences ?? {}),chat_requirements:chatCriteria })) }).eq('id',job.lead_id).eq('workspace_owner_id',job.workspace_owner_id);
     const missing = missingCriticalCriteria(criteria);
     if (missing.length) { await save({ status:'failed',step:'חסרים נתונים קריטיים',error:`לא בוצע חיפוש: חסרים בכרטיס ${missing.join(', ')}. אין התאמה מדויקת בלי הנתונים האלה.`,criteria:JSON.parse(JSON.stringify(criteria)),lease_until:null }); return { claimed:true,matched:0,scanned:0 }; }

@@ -1,5 +1,6 @@
 import { normalizePropertyAttributes } from './propertyAttributes';
 import { parseBuyerBudget } from './buyerBudget';
+import { normalizeBuyerCriteria } from './buyerCriteriaText';
 export type BuyerCriteria = Record<string, unknown>;
 export type BuyerProperty = {
   id: string; source: string; title: string; address: string; city: string;
@@ -29,7 +30,10 @@ export type BuyerMatchScore = { matches: boolean; eligible: boolean; exact: bool
  * requires the same explicitly requested city and deal type, allowing the
  * client-card search to present ranked similar properties with every gap shown.
  */
-export function buyerPropertyScore(criteria: BuyerCriteria, property: BuyerProperty): BuyerMatchScore {
+export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: BuyerProperty): BuyerMatchScore {
+  const criteria = normalizeBuyerCriteria(rawCriteria);
+  // A zero price is a missing price, never a bargain inside the budget.
+  const property = rawProperty.price === 0 ? { ...rawProperty, price: null } : rawProperty;
   const mismatches: string[] = [];
   let matches = true;
   let eligible = true;
@@ -66,7 +70,8 @@ export function buyerPropertyScore(criteria: BuyerCriteria, property: BuyerPrope
   for (const { value,min,max,label,unit = '' } of numericRanges) {
     if (min === null && max === null) continue;
     if (value === null) reject(`${label} לא צוינו בנכס`);
-    else if ((min !== null && value < min) || (max !== null && value > max)) reject(`${label}: ${value}${unit} במקום ${rangeText(min,max)}${unit}`);
+    // Rooms and size outside the requested range are a different property, not a partial match.
+    else if ((min !== null && value < min) || (max !== null && value > max)) reject(`${label}: ${value}${unit} במקום ${rangeText(min,max)}${unit}`, true);
   }
 
   if (type) preference(actualType === (types[type] ?? type), 2);
@@ -163,7 +168,8 @@ export function buyerPropertyMatches(criteria: BuyerCriteria, property: BuyerPro
   return buyerPropertyScore(criteria,property).matches;
 }
 
-export function rankBuyerProperties(criteria: BuyerCriteria, properties: BuyerProperty[]): BuyerProperty[] {
+export function rankBuyerProperties(rawCriteria: BuyerCriteria, properties: BuyerProperty[]): BuyerProperty[] {
+  const criteria = normalizeBuyerCriteria(rawCriteria);
   return properties.map((property,index) => ({ property,index,match:buyerPropertyScore(criteria,property) }))
     .filter(item => item.match.eligible)
     .sort((a,b) => Number(b.match.exact) - Number(a.match.exact) || a.match.mismatches.length - b.match.mismatches.length || b.match.score - a.match.score || a.index - b.index)
@@ -203,7 +209,8 @@ export function normalizeBuyerProperty(row: Record<string, unknown>, source: str
 
 export type StrictMatch = { matches: boolean; reasons: string[] };
 /** Exact-only matching for client/property buttons: core facts must be present on both sides. */
-export function strictPropertyMatch(criteria: BuyerCriteria, property: BuyerProperty): StrictMatch {
+export function strictPropertyMatch(rawCriteria: BuyerCriteria, property: BuyerProperty): StrictMatch {
+  const criteria = normalizeBuyerCriteria(rawCriteria);
   const base = buyerPropertyScore(criteria, property);
   if (!base.matches) return { matches:false, reasons:[] };
   const reasons: string[] = [];
@@ -232,7 +239,8 @@ export function strictPropertyMatch(criteria: BuyerCriteria, property: BuyerProp
 }
 
 /** Critical facts a client card must state before any search runs. */
-export function missingCriticalCriteria(criteria: BuyerCriteria): string[] {
+export function missingCriticalCriteria(rawCriteria: BuyerCriteria): string[] {
+  const criteria = normalizeBuyerCriteria(rawCriteria);
   const missing: string[] = [];
   const hasArea = list(criteria['cities']).length > 0 || list(criteria['city']).length > 0;
   if (!hasArea) missing.push('עיר או אזור');
