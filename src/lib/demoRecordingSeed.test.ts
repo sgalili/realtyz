@@ -13,6 +13,7 @@ describe('recording workspace seed', () => {
     expect(seed.leads.every(l => l.ai_autopilot === false && l.rita_mode === 'semi' && l.is_demo)).toBe(true);
     expect(seed.leadListings).toHaveLength(seed.leads.length);
     expect(seed.owners.length).toBeGreaterThan(0);
+    expect(seed.listings.every(l => Number(l.affiliate_tier4_amount) > 0)).toBe(true);
     expect(seed.listings.every(l => l.media_photos.every(u => u.startsWith('https://toraff.co.il/demo/properties/')))).toBe(true);
   });
 });
