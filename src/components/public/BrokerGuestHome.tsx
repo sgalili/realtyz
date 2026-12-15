@@ -33,6 +33,8 @@ const benefits: (Slide & { icon: LucideIcon; card: string; cardText: string })[]
   { icon: FileSignature, card: 'חתימה דיגיטלית בלי ניירת', cardText: 'שליחת מסמכים לחתימה ומעקב אחר כל שלב.', title: 'חתימה דיגיטלית', accent: 'בתוך דקות.', text: 'שולחים מסמך, הלקוח חותם מהנייד ואתם רואים כל שלב. בלי מנוי, משלמים רק כשמשתמשים.', art: { src: ritaSignature.url, shape: ritaShapeSignature.url, pose: 'standing', alt: 'ריטה מציגה קוביית חתימה דיגיטלית' } },
 ];
 const slides: Slide[] = [intro, ...benefits];
+/** The live guest home slides, shown read-only in the super admin tutorials area (brokers only mode). */
+export const BROKER_GUEST_SLIDES = slides.map(s => ({ title: s.title, accent: s.accent, text: s.text, image: s.art?.src ?? null }));
 /** One background color per slide, in slide order. */
 export const SLIDE_COLORS = ['#0B4F4A', '#102A43', '#4A2574', '#0D47A1', '#8C2D19', '#6E470B', '#14532D'];
 /** Slide 1 stays 4 seconds; every following slide stays 6 seconds. */

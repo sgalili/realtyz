@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { RequirementTagsInput } from '@/components/leads/RequirementTagsInput';
 import { Loader2, Pencil, Plus, Search, X } from 'lucide-react';
 import { splitTagInput } from '@/components/leads/RequirementTagsInput';
+import { hasClientCity } from '@/lib/officeServiceCity';
+import { useOfficeServiceCity } from '@/hooks/useOfficeServiceCity';
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { enrichLeadFromHistory } from '@/lib/leadEnrichment.functions';
@@ -20,7 +22,7 @@ const valueLabels: Record<string,string> = {unknown:'לא צוין',cash:'מזו
 const internalKeys = new Set(['lead_kind','deal_side','listing_type','source','lead_source','budget_range','property_type','extra_fields','homely_raw','rita_last_call','financing']);
 const labels: Record<string,string> = {budget_min:'תקציב מינימלי',budget_max:'תקציב',rooms:'חדרים',rooms_min:'מינימום חדרים',rooms_max:'מקסימום חדרים',sqm:'שטח במ״ר',sqm_min:'מינימום שטח',sqm_max:'מקסימום שטח',parking:'חניה',elevator:'מעלית',balcony:'מרפסת',mamad:'ממ״ד',storage:'מחסן',accessibility:'נגישות',requirements:'דרישות',financing:'מימון',move_in_date:'כניסה',preferred_area:'אזור מבוקש',cities:'ערים',neighborhoods:'שכונות',floor:'קומה',floor_min:'קומה מינימלית',floor_max:'קומה מקסימלית',pets:'בעלי חיים',furnished:'ריהוט',raw_details:'פרטים שנמסרו'};
 
-export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullName,kind = 'buyer',matchingOnly = false }: {leadId:string;workspaceId:string;preferences:Record<string,unknown>;address?:string | null;fullName:string;kind?:string;matchingOnly?:boolean}) {
+export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullName,kind = 'buyer',matchingOnly = false,leadCity = null }: {leadId:string;workspaceId:string;preferences:Record<string,unknown>;address?:string | null;fullName:string;kind?:string;matchingOnly?:boolean;leadCity?:string | null}) {
   const queryClient = useQueryClient();
   const [editingRequirements,setEditingRequirements] = useState(false);
   const [requirementsDraft,setRequirementsDraft] = useState('');
@@ -29,6 +31,25 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
   const requirementsChanged = requirementsHaveChanged(requirementsText, requirementsDraft);
   const [reviewing,setReviewing] = useState(false);
   const [adding,setAdding] = useState(false);
+  // No city on the card: ask first, prefilled with the office's service city, then search.
+  const cityMissing = ['buyer','renter'].includes(kind) && !hasClientCity(preferences,leadCity);
+  const { data: serviceCity } = useOfficeServiceCity(workspaceId,cityMissing);
+  const [askingCity,setAskingCity] = useState(false);
+  const [cityDraft,setCityDraft] = useState('');
+  const [savingCity,setSavingCity] = useState(false);
+  const confirmCity = async () => {
+    const city = cityDraft.trim();
+    if (!city) { toast.error('כתבו עיר'); return; }
+    setSavingCity(true);
+    try {
+      const result = await supabase.from('leads').update({ city }).eq('id',leadId).eq('workspace_owner_id',workspaceId);
+      if (result.error) throw result.error;
+      for (const key of ['leads-infinite','lead-single']) void queryClient.invalidateQueries({ queryKey:[key] });
+      setAskingCity(false);
+      window.dispatchEvent(new CustomEvent('client-match:run',{ detail:leadId }));
+    } catch { toast.error('שמירת העיר נכשלה'); }
+    finally { setSavingCity(false); }
+  };
   const [addText,setAddText] = useState('');
   const addTags = (items:string[]) => {
     const base = parseUnifiedRequirements(editingRequirements ? requirementsDraft : requirementsText);
@@ -72,6 +93,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
     }
     setEditingRequirements(false);
     setReviewing(false);
+    if (cityMissing) { setCityDraft(serviceCity ?? ''); setAskingCity(true); return; }
     window.dispatchEvent(new CustomEvent('client-match:run',{ detail:leadId }));
   };
 
@@ -110,7 +132,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
       {numericKeys.filter(key => !key.startsWith('budget') && (['rooms','sqm'].includes(key) || preferences[key] !== undefined)).map(key => <div key={key} className="space-y-1"><Label htmlFor={`buyer-${leadId}-${key}`}>{labels[key]}</Label><Input id={`buyer-${leadId}-${key}`} key={`${leadId}:${key}:${preferences[key]}`} type="text" dir="ltr" inputMode="decimal" defaultValue={formattedNumber(preferences[key])} onChange={e => { e.target.value = formattedNumber(e.target.value.replace(/,/g,'')); }} onBlur={e => { const value = e.target.value === '' ? null : Number(e.target.value.replace(/,/g,'')); if (value !== (preferences[key] ?? null)) void save(key,value); }} /></div>)}
     </div>
     <PropertyAttributeControls value={preferences} onChange={patch => void save('attributes',patch)} /></>}
-    {!owner && <>{['buyer','renter'].includes(kind) && <div className={`flex items-center gap-2 ${matchingOnly ? '' : 'border-t border-border pt-4'}`}><Search className="h-4 w-4 text-[#ff7100]" /><h3 className="flex-1 text-base font-semibold">{`איתור נכסים להתאמה עבור ${fullName}`}</h3></div>}
+    {!owner && <>{['buyer','renter'].includes(kind) && !matchingOnly && <div className="flex items-center gap-2 border-t border-border pt-4"><Search className="h-4 w-4 text-[#ff7100]" /><h3 className="flex-1 text-base font-semibold">{`איתור נכסים להתאמה עבור ${fullName}`}</h3></div>}
     <div ref={panelRef} className={`scroll-mt-24 rounded-xl border bg-muted/20 p-4 transition-colors ${reviewing ? 'border-2 border-success' : 'border-border'}`} aria-label="דרישות ומילות מפתח">
       {reviewing && preparing && <p className="mb-2 text-sm font-semibold text-success" role="status">אוספת דרישות מכל ההיסטוריה…</p>}
       <h4 className="mb-3 text-base font-semibold">דרישות ומילות מפתח</h4>
@@ -130,6 +152,14 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
         <Button type="button" variant="success" data-primary-action="false" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
       </div>}
     </div>
+    {askingCity && <div className="space-y-2 rounded-xl border-2 border-[#ff7100] p-3" role="group" aria-label="עיר לחיפוש">
+      <p className="text-base font-semibold">באיזו עיר לחפש?</p>
+      <p className="text-sm text-muted-foreground">{serviceCity ? `בכרטיס לא מופיעה עיר. הצענו את ${serviceCity}, אזור השירות של המשרד. אפשר לשנות.` : 'בכרטיס לא מופיעה עיר. כתבו עיר כדי להמשיך.'}</p>
+      <div className="flex gap-2">
+        <Input autoFocus dir="rtl" aria-label="עיר" value={cityDraft} onChange={event => setCityDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void confirmCity(); } }} className="text-base" />
+        <Button type="button" variant="success" className="shrink-0" disabled={savingCity} onClick={() => void confirmCity()}>{savingCity && <Loader2 className="h-4 w-4 animate-spin" />}המשך חיפוש</Button>
+      </div>
+    </div>}
     {(reviewing || ['buyer','renter'].includes(kind)) && <Button type="button" className="h-12 w-full text-lg bg-[#ff7100] text-white hover:bg-[#ff7100]/90" disabled={preparing || savingRequirements} onClick={() => void startMatching()}>{savingRequirements || preparing ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search className="h-4 w-4" />}התחל חיפוש התאמות</Button>}</>}
     {!matchingOnly && <dl className="space-y-1 text-sm">{Object.entries(preferences).filter(([key,value]) => (labels[key] || key === 'notes') && !internalKeys.has(key) && !numericKeys.includes(key) && (owner || key !== 'requirements') && value !== null && value !== '').map(([key,value]) => <div key={key} className="flex gap-3 items-start"><dt className="text-muted-foreground shrink-0">{labels[key] ?? 'הערות'}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{display(value)}</dd></div>)}</dl>}
   </section>;

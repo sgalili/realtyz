@@ -1,3 +1,4 @@
+import { hasClientCity, officeServiceCity } from './officeServiceCity';
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
@@ -83,6 +84,15 @@ export const requestBuyerSearch = createServerFn({ method:'POST' }).middleware([
     if (recent.data) return { jobId:recent.data.id };
     await supabaseAdmin.from('buyer_search_jobs').update({ status:'cancelled',updated_at:new Date().toISOString() }).eq('lead_id',data.leadId).eq('workspace_owner_id',data.workspaceId).in('status',['queued','searching']);
     const extra = Object.fromEntries(['city','neighborhood','address','deal_type'].filter(k => row[k] != null && row[k] !== '').map(k => [k,row[k]]));
+    // No city on the card: assume the broker's own service city instead of refusing to search.
+    if (!hasClientCity(prefs, row['city'] as string | null)) {
+      const [profile, office] = await Promise.all([
+        supabaseAdmin.from('profiles').select('service_areas').eq('id',data.workspaceId).maybeSingle(),
+        supabaseAdmin.from('white_label_settings').select('office_city').eq('user_id',data.workspaceId).maybeSingle(),
+      ]);
+      const inferred = officeServiceCity((profile.data as { service_areas?: unknown } | null)?.service_areas, (office.data as { office_city?: unknown } | null)?.office_city);
+      if (inferred) Object.assign(extra, { city:inferred, city_inferred:true });
+    }
     const inserted = await supabaseAdmin.from('buyer_search_jobs').insert({ workspace_owner_id:data.workspaceId,lead_id:data.leadId,buyer_name:String(row['full_name'] ?? ''),criteria:JSON.parse(JSON.stringify({ ...prefs,lead_kind:kind,...extra,deal_type:kind === 'renter' ? 'rent' : 'sale' })) }).select('id').single();
     if (inserted.error) throw new Error('לא ניתן להתחיל חיפוש');
     return { jobId:inserted.data.id };
