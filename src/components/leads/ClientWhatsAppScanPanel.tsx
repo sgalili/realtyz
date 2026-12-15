@@ -1,3 +1,4 @@
+import { scanFailureReason } from '@/lib/scanFailureReason';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -123,7 +124,7 @@ export function ClientWhatsAppScanPanel({
       await queryClient.invalidateQueries({ queryKey: ['client-scan-draft', leadId, workspaceId] });
       if (parsed.status === 'completed') toast.success(`הסריקה הושלמה. נותחו ${parsed.message_count} הודעות`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'הסריקה נכשלה. נסו שוב');
+      toast.error(scanFailureReason(error instanceof Error ? error.message : null));
       await queryClient.invalidateQueries({ queryKey });
     } finally {
       setRunning(false);
@@ -195,7 +196,7 @@ export function ClientWhatsAppScanPanel({
 
         {scansQuery.isLoading && <div className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />טוען סריקות שמורות</div>}
         {selected?.status === 'processing' && <div role="status" className="flex items-center gap-2 rounded-lg bg-muted p-3 text-base"><Loader2 className="h-5 w-5 animate-spin" />הסריקה בעיצומה. התוצאה תופיע כאן כשתהיה מוכנה.</div>}
-        {selected?.status === 'failed' && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-base">הסריקה לא הושלמה. אפשר להפעיל אותה שוב.</div>}
+        {selected?.status === 'failed' && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-base">הסריקה לא הושלמה: {scanFailureReason(selected.error)}. אפשר להפעיל אותה שוב.</div>}
         {selected?.status === 'completed' && (
           <div className="space-y-5" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
