@@ -846,7 +846,8 @@ export default function Properties({ lockedDeal }: { lockedDeal?: 'sale' | 'rent
   const typeFiltered = useMemo(() => {
     // Blank / half-scraped rows never reach the screen.
     const relevant = results.filter(r => !!r.localId || isRelevantListing(r));
-    const results_ = relevant.filter(r => (r.source !== 'homely' || homelyConnected) && (r.sources?.length ? r.sources : [r.source]).some(source => activeSources.includes(source)));
+    // Inside sellers/landlords every office property counts, including ones imported from Yad2 (their source is yad2).
+    const results_ = lockedDeal ? relevant.filter(r => !!r.localId) : relevant.filter(r => (r.source !== 'homely' || homelyConnected) && (r.sources?.length ? r.sources : [r.source]).some(source => activeSources.includes(source)));
     const bySource = sourceFilter
       ? results_.filter((r) => (r.sources ?? [r.source]).includes(sourceFilter))
       : results_;
@@ -855,7 +856,7 @@ export default function Properties({ lockedDeal }: { lockedDeal?: 'sale' | 'rent
     const narrowed = base.filter((r) => r.listing_type === listingType);
     // Never let a toggle blank the table — keep the wider pool instead.
     return narrowed;
-  }, [results, listingType, sourceFilter, activeSources, homelyConnected, advancedFilter, leadFilter, filterLeadConfigs]);
+  }, [results, listingType, lockedDeal, sourceFilter, activeSources, homelyConnected, advancedFilter, leadFilter, filterLeadConfigs]);
 
 
   const sortedResults = useMemo(() => {
