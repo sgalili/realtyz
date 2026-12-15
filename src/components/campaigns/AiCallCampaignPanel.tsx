@@ -1,9 +1,18 @@
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
+import ritaAvatar from '@/assets/rita-avatar.jpg';
+import sarahAvatar from '@/assets/voices/sarah.jpg';
+import danitAvatar from '@/assets/voices/danit.jpg';
+import luluAvatar from '@/assets/voices/lulu.jpg';
+import itamarAvatar from '@/assets/voices/itamar.jpg';
+import nimrodAvatar from '@/assets/voices/nimrod.jpg';
+import gadAvatar from '@/assets/voices/gad.jpg';
+/** The same voice photos as the recorded messages; a cloned voice shows a copy mark. */
+const VOICE_AVATARS: Record<string, string> = { rita: ritaAvatar, sarah: sarahAvatar, danit: danitAvatar, lulu: luluAvatar, itamar: itamarAvatar, nimrod: nimrodAvatar, gad: gadAvatar };
 import { CampaignFollowupControls } from './CampaignFollowupControls';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Phone, Loader2, Users, Play, Pause, Check } from 'lucide-react';
+import { Phone, Loader2, Users, Play, Pause, Check, Copy, ChevronDown } from 'lucide-react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { audibleAudio } from '@/lib/audiblePlayback';
 import { synthesize, SAMPLE_TEXT } from '@/lib/voiceSample';
@@ -20,7 +29,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
 
@@ -100,9 +108,9 @@ export function AiCallCampaignPanel() {
     } catch { if (request === sampleRequest.current) setSampleError('השמעת דוגמת הקול נכשלה. נסו שוב.'); }
     finally { if (request === sampleRequest.current) setLoadingVoice(null); }
   }
-  const voiceItem = (key: string, voiceId: string, label: string) => <SelectPrimitive.Item key={key} value={voiceId} className="relative flex w-full cursor-default select-none items-center rounded-sm py-2 pe-16 ps-8 text-base outline-hidden focus:bg-accent focus:text-accent-foreground">
+  const voiceItem = (key: string, voiceId: string, label: string, avatar?: string) => <SelectPrimitive.Item key={key} value={voiceId} className="relative flex w-full cursor-default select-none items-center rounded-sm py-2 pe-16 ps-8 text-base outline-hidden focus:bg-accent focus:text-accent-foreground">
     <span className="absolute start-2 flex h-4 w-4 items-center justify-center"><SelectPrimitive.ItemIndicator><Check className="h-4 w-4" /></SelectPrimitive.ItemIndicator></span>
-    <SelectPrimitive.ItemText>{label}</SelectPrimitive.ItemText>
+    <SelectPrimitive.ItemText><span className="inline-flex min-w-0 items-center gap-2">{avatar ? <img src={avatar} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted"><Copy className="h-3.5 w-3.5" /></span>}<span className="truncate">{label}</span></span></SelectPrimitive.ItemText>
     <button type="button" aria-label={playingVoice === voiceId ? `עצירת דוגמה: ${label}` : `השמעת דוגמה: ${label}`} className={`absolute end-2 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full ${playingVoice === voiceId ? 'bg-primary text-primary-foreground' : 'text-primary hover:bg-muted'}`} onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onPointerUp={event => { event.preventDefault(); event.stopPropagation(); }} onKeyDown={event => event.stopPropagation()} onClick={event => { event.preventDefault(); event.stopPropagation(); void playSample(voiceId); }}>
       {loadingVoice === voiceId ? <Loader2 className="h-4 w-4 animate-spin" /> : playingVoice === voiceId ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
     </button>
@@ -144,11 +152,10 @@ export function AiCallCampaignPanel() {
   return <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-6 pb-8">
     <fieldset disabled={busy} className="min-w-0 space-y-6 disabled:opacity-70">
       <div className="space-y-2">
-        <label htmlFor="ai-call-voice" className="text-base font-bold">בחירת קול לשיחה</label>
         <Select dir="rtl" value={voice} onValueChange={setVoice}>
-          <SelectTrigger id="ai-call-voice" className="h-12 w-full text-base font-bold"><SelectValue placeholder="בחירת קול AI או קול משובט" /></SelectTrigger>
+          <SelectTrigger id="ai-call-voice" aria-label="בחירת קול לשיחה" className="h-12 w-full text-base font-bold"><SelectValue placeholder="בחירת קול AI או קול משובט" /></SelectTrigger>
           <SelectContent dir="rtl">
-            {IVR_DEFAULT_VOICES.map(item => voiceItem(item.voice_id, item.voice_id, item.label))}
+            {IVR_DEFAULT_VOICES.map(item => voiceItem(item.voice_id, item.voice_id, item.label, VOICE_AVATARS[item.id]))}
             {(voices.data ?? []).filter(item => !IVR_DEFAULT_VOICES.some(preset => preset.voice_id === item.voice_id)).map(item => voiceItem(item.id, item.voice_id, `${item.name} · קול משובט`))}
           </SelectContent>
         </Select>
@@ -158,7 +165,9 @@ export function AiCallCampaignPanel() {
         {voices.isError && <p role="alert" className="text-sm text-destructive">לא ניתן לטעון קולות משובטים. <Button variant="link" onClick={() => void voices.refetch()}>נסו שוב</Button></p>}
       </div>
       {voice && <div className="space-y-2">
-        <Popover open={audienceOpen} onOpenChange={setAudienceOpen}><PopoverTrigger asChild><Button variant="outline" className="h-12 w-full justify-start gap-2 text-base font-bold"><Users className="h-5 w-5" />{targets.length ? `למי שולחים? (${targets.length})` : 'למי שולחים?'}</Button></PopoverTrigger><PopoverContent align="start" dir="rtl" className="max-h-[70dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto"><WaAudiencePanel onApply={rows => { setTargets(rows); setAudienceOpen(false); setConsent(false); }} /></PopoverContent></Popover>
+        {/* Opens inline under the button so the list scrolls with the page and the search keeps its place when the keyboard opens. */}
+        <Button type="button" variant="outline" aria-expanded={audienceOpen} onClick={() => setAudienceOpen(v => !v)} className="h-12 w-full justify-start gap-2 text-base font-bold"><Users className="h-5 w-5" />{targets.length ? `למי שולחים? (${targets.length})` : 'למי שולחים?'}<ChevronDown className={`ms-auto h-5 w-5 transition-transform ${audienceOpen ? 'rotate-180' : ''}`} /></Button>
+        {audienceOpen ? <div dir="rtl" className="rounded-xl border bg-card p-3"><WaAudiencePanel initialSelection={targets.flatMap(row => row.leadId ? [row.leadId] : [])} onApply={rows => { setTargets(rows); setAudienceOpen(false); setConsent(false); }} /></div> : null}
         {targets.length > 0 && <p className="text-sm text-muted-foreground break-words">{targets.map(target => target.name).join(', ')}</p>}
       </div>}
       {recipientsChosen && <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in">

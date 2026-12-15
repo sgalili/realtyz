@@ -21,6 +21,7 @@ import { Plus,
   Check,
   ArrowLeft,
   History,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -622,6 +623,19 @@ export function PageHero() {
               className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
               onClick={() => navigate(campaignChannelListUrl(campaignChannel))}>
               <History className="!h-6 !w-6" strokeWidth={2.2} />
+            </Button>
+          )}
+          {/* In the channel's history view the same spot becomes an arrow back to where the user came from. */}
+          {campaignChannel && (searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (
+            <Button size="icon" variant="ghost" aria-label="חזרה לעמוד הקודם" title="חזרה"
+              className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
+              onClick={() => {
+                const idx = (window.history.state as { idx?: number } | null)?.idx;
+                if (typeof idx === 'number' && idx > 0) { navigate(-1); return; }
+                const next = new URLSearchParams(searchParams); next.delete('view'); if (next.get('tab') === 'published') next.set('tab', 'broadcast');
+                navigate(`${location.pathname}?${next.toString()}`);
+              }}>
+              <ArrowRight className="!h-6 !w-6" strokeWidth={2.2} />
             </Button>
           )}
           {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
