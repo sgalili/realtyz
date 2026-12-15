@@ -18,7 +18,8 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     if (!/^05\d{8}$/.test(local)) throw new Error('יש להזין נייד ישראלי תקין.');
     const intl = `972${local.slice(1)}`;
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { data: profiles, error: profileError } = await supabaseAdmin.from('profiles').select('id').or(`phone.eq.${local},phone.eq.${intl},phone.eq.+${intl}`).limit(2);
+    // Accounts created silently by a super admin carry the number in the phone field or in a placeholder email (972…@…).
+    const { data: profiles, error: profileError } = await supabaseAdmin.from('profiles').select('id').or(`phone.eq.${local},phone.eq.${intl},phone.eq.+${intl},email.ilike.${intl}@*`).limit(2);
     if (profileError) throw new Error('חיפוש החשבון נכשל.');
     if (!profiles?.length) throw new Error('לא נמצא חשבון עם המספר הזה. יש ליצור אותו קודם.');
     if (profiles.length > 1) throw new Error('נמצא יותר מחשבון אחד עם המספר הזה.');

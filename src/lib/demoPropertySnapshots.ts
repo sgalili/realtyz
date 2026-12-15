@@ -17,4 +17,10 @@ export const demoPropertySnapshots = [
     description: 'דירת 5 חדרים מומצאת להדגמה בקומה גבוהה עם נוף פתוח, מרפסת גדולה, יחידת הורים ושתי חניות. נכס לדוגמה בלבד.' },
   { city: 'פתח תקווה', address: 'רחוב השקד', price: 6200, rooms: 2.5, floor: 1, deal_type: 'rent', sqm: 64, features: f('דירת גן', 3, { elevator: false }), photos: photos(5),
     description: 'להשכרה, דירת גן 2.5 חדרים מומצאת להדגמה עם חצר פרטית, מטבח חדש ומחסן. הנכס והתמונות הם הדמיה בלבד.' },
+  { city: 'הרצליה', address: 'רחוב הדקל', price: 3950000, rooms: 4, floor: 8, deal_type: 'sale', sqm: 140, features: f('פנטהאוז', 8), photos: photos(6),
+    description: 'פנטהאוז 4 חדרים מומצא להדגמה עם מרפסת גג גדולה, נוף פתוח, מטבח מעוצב וחניה כפולה. נכס זה אינו קיים ומשמש להצגת המערכת בלבד.' },
+  { city: 'ראשון לציון', address: 'רחוב האלה', price: 2450000, rooms: 3.5, floor: 5, deal_type: 'sale', sqm: 92, features: f('דירה', 9), photos: photos(7),
+    description: 'דירת 3.5 חדרים מומצאת להדגמה, מוארת ושמורה, עם מרפסת שמש, ממ״ד ומעלית. הנכס, הכתובת והתמונות הם הדמיה בלבד.' },
+  { city: 'רמת השרון', address: 'רחוב הערבה', price: 9500, rooms: 4, floor: 3, deal_type: 'rent', sqm: 118, features: f('דופלקס', 4), photos: photos(8),
+    description: 'להשכרה, דופלקס 4 חדרים מומצא להדגמה עם מרפסת גדולה, חדר עבודה וחניה. כל הפרטים הם הדמיה בלבד.' },
 ];
