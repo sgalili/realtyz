@@ -4,7 +4,8 @@ import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getBuyerSearchMatches, requestBuyerSearch, startBuyerSearch } from '@/lib/buyerSearch.functions';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
-import { Search, Loader2, ExternalLink, BedDouble, Ruler, MapPin, ChevronDown, Download, Send } from 'lucide-react';
+import { Loader2, BedDouble, Ruler, MapPin, ChevronDown, Download, Send, Check, ExternalLink } from 'lucide-react';
+import yad2Symbol from '@/assets/yad2-source-symbol.png.asset.json';
 import { supabase } from '@/integrations/supabase/client';
 import { autoImportResult } from '@/lib/propertyAutoImport';
 import type { UnifiedResult } from '@/lib/propertySearch';
@@ -18,8 +19,18 @@ import { Button } from '@/components/ui/button';
 import { SendPropertyToClient } from '@/components/leads/SendPropertyToClient';
 
 const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',network:'נכסי מתווכים',additional:'מקורות נוספים' }[source] ?? source);
-const price = (value:number | null) => value === null ? 'מחיר לא צוין' : `₪${value.toLocaleString('he-IL')}`;
+const price = (value:number | null) => value === null ? '' : `₪${value.toLocaleString('he-IL')}`;
 const IGNORED = new Set(['rita_last_call','homely_raw','extra_fields']);
+/** Scrolls an element up to just under the sticky client toolbar, never behind it. */
+function scrollBelowToolbar(el: HTMLElement | null) {
+  if (!el) return;
+  const main = el.closest('main') as HTMLElement | null;
+  const bar = document.querySelector('[role=toolbar][aria-label="פעולות לקוח"]');
+  const limit = (bar?.getBoundingClientRect().bottom ?? 0) + 12;
+  const delta = el.getBoundingClientRect().top - limit;
+  if (delta > 0 && el.getBoundingClientRect().top < window.innerHeight - 120) return;
+  (main ?? window).scrollBy({ top: delta, behavior: 'smooth' });
+}
 const propertyKey = (property:BuyerProperty) => `${property.source}:${property.id}`;
 
 export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:string;preferences?:Record<string,unknown>;kind:'buyer' | 'renter' }) {
@@ -78,7 +89,7 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
   const isNew = (p: BuyerProperty) => earlier.length > 0 && !known.has(propertyKey(p)) && !(p.url && known.has(p.url));
   // The card's action-row icon scrolls here and starts the same explicit manual search.
   useEffect(() => {
-    const onRun = (event: Event) => { if ((event as CustomEvent<string>).detail !== leadId) return; document.getElementById(`buyer-matching-${leadId}`)?.scrollIntoView({ behavior:'smooth',block:'start' }); if (!active && workspaceId) trigger.mutate(); };
+    const onRun = (event: Event) => { if ((event as CustomEvent<string>).detail !== leadId) return; scrollBelowToolbar(document.getElementById(`buyer-matching-${leadId}`)); if (!active && workspaceId) trigger.mutate(); };
     window.addEventListener('client-match:run',onRun);
     return () => window.removeEventListener('client-match:run',onRun);
   },[leadId,active,workspaceId,trigger]);
@@ -107,27 +118,45 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
       {matches.map(property => {
         const key = propertyKey(property);
         const isExpanded = expanded === key;
+        const toggle = () => setExpanded(current => current === key ? null : key);
+        const iconButton = 'inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50';
         return <article key={key} className="bg-card text-card-foreground">
-          <Button type="button" variant="ghost" aria-expanded={isExpanded} className="h-auto min-h-16 w-full items-start justify-start gap-3 whitespace-normal rounded-none px-0 py-3 text-start hover:bg-muted/30" onClick={() => setExpanded(current => current === key ? null : key)}>
-            {property.photos[0] && <img src={property.photos[0]} alt="" className="h-16 w-20 shrink-0 self-start rounded-sm object-cover" loading="lazy" />}
+          <div role="button" tabIndex={0} aria-expanded={isExpanded} className="flex min-h-16 w-full cursor-pointer items-start gap-3 py-3 text-start hover:bg-muted/30" onClick={toggle} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}>
+            <span className="flex shrink-0 flex-col items-center gap-0.5 self-start">
+              {property.photos[0] ? <img src={property.photos[0]} alt="" className="h-16 w-20 rounded-sm object-cover" loading="lazy" /> : <span className="h-16 w-20 rounded-sm bg-muted" />}
+              <ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} />
+            </span>
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 min-w-0">{isNew(property) && <span className="shrink-0 rounded-full bg-success px-2 py-0.5 text-[13px] font-semibold text-success-foreground">חדש</span>}<span className="block truncate text-base font-medium">{property.title || property.address}</span></span>
+              <span className="flex min-w-0 items-center gap-1.5">{isNew(property) && <span className="shrink-0 rounded-full bg-success px-2 py-0.5 text-[13px] font-semibold text-success-foreground">חדש</span>}<span className="block truncate text-base font-medium">{property.title || property.address}</span></span>
               <span className="mt-1 block text-sm text-muted-foreground">{[property.city,property.rooms ? `${property.rooms} חדרים` : '',sourceName(property.source)].filter(Boolean).join(' · ')}</span>
               {!!property.match_mismatches?.length && <span className="mt-1 line-clamp-2 text-sm font-medium leading-6 text-foreground">התאמה חלקית: {property.match_mismatches.join(' · ')}</span>}
             </span>
-            <span className="flex shrink-0 items-center gap-1 text-base font-semibold"><span>{price(property.price)}</span><ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} /></span>
-          </Button>
-          {isExpanded && <div className="space-y-3 rounded-b-lg bg-muted/30 px-3 pb-4 pt-1 text-base text-foreground">
-            {!!property.match_reasons?.length && <p className="leading-7 text-muted-foreground">התאמה: {property.match_reasons.join(' · ')}</p>}
-            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground"><span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{[property.city,property.neighborhood,property.address].filter(Boolean).join(' · ')}</span>{property.rooms !== null && <span className="flex items-center gap-1"><BedDouble className="h-4 w-4" />{property.rooms} חדרים</span>}{property.sqm !== null && <span className="flex items-center gap-1"><Ruler className="h-4 w-4" />{property.sqm.toLocaleString('he-IL')} מ״ר</span>}</div>
-            {property.description && <p className="whitespace-pre-wrap leading-7">{property.description}</p>}
-            <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground"><span>{sourceName(property.source)}{property.last_seen_at ? ` · ${new Date(property.last_seen_at).toLocaleDateString('he-IL')}` : ''}</span>{property.url && <Button variant="outline" size="sm" asChild><a href={property.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />למודעה המקורית</a></Button>}</div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" className="gap-1.5" aria-expanded={composing === key} disabled={!!busy || composing === key} onClick={() => setComposing(key)}><Send className="h-4 w-4" />שליחה ללקוח</Button>
-              {property.source === 'yad2' && property.url && <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={!!busy || !!imported[key]} onClick={() => void importOnly(property)}>{busy === `import:${key}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{imported[key] ? 'יובא למאגר' : 'ייבוא למאגר הנכסים'}</Button>}
+            <span className="flex shrink-0 flex-col items-end gap-1">
+              {/* Send and import sit on the folded card's top corner; the clicks never fold or unfold it. */}
+              <span className="flex items-center gap-0.5" onClick={event => event.stopPropagation()}>
+                {property.source === 'yad2' && property.url && <button type="button" className={iconButton} aria-label={imported[key] ? 'יובא למאגר' : 'ייבוא למאגר הנכסים'} title={imported[key] ? 'יובא למאגר' : 'ייבוא למאגר הנכסים'} disabled={!!busy || !!imported[key]} onClick={() => void importOnly(property)}>{busy === `import:${key}` ? <Loader2 className="h-4 w-4 animate-spin" /> : imported[key] ? <Check className="h-4 w-4 text-success" /> : <Download className="h-4 w-4" />}</button>}
+                <button type="button" className={`${iconButton} text-primary`} aria-label="שליחה ללקוח" title="שליחה ללקוח" aria-expanded={composing === key} disabled={!!busy} onClick={() => setComposing(current => current === key ? null : key)}><Send className="h-4 w-4" /></button>
+              </span>
+              {price(property.price) && <span className="text-base font-semibold">{price(property.price)}</span>}
+            </span>
+          </div>
+          {/* Opens downward with a soft elastic ease. */}
+          <div className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)] motion-reduce:transition-none ${isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} aria-hidden={!isExpanded}>
+            <div className="min-h-0 overflow-hidden">
+              <div className="space-y-3 rounded-b-lg bg-muted/30 px-3 pb-4 pt-1 text-base text-foreground">
+                {!!property.match_reasons?.length && <p className="leading-7 text-muted-foreground">התאמה: {property.match_reasons.join(' · ')}</p>}
+                <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                  {property.url && property.source === 'yad2' && <a href={property.url} target="_blank" rel="noopener noreferrer" aria-label="המודעה ביד 2" title="המודעה ביד 2" tabIndex={isExpanded ? 0 : -1} className="inline-flex shrink-0"><img src={yad2Symbol.url} alt="יד 2" className="h-7 w-7 rounded-md" /></a>}
+                  {property.url && property.source !== 'yad2' && <a href={property.url} target="_blank" rel="noopener noreferrer" aria-label="למודעה המקורית" title="למודעה המקורית" tabIndex={isExpanded ? 0 : -1} className="inline-flex shrink-0 text-primary"><ExternalLink className="h-5 w-5" /></a>}
+                  {[property.city,property.neighborhood,property.address].some(Boolean) && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{[property.city,property.neighborhood,property.address].filter(Boolean).join(' · ')}</span>}
+                  {property.rooms !== null && <span className="flex items-center gap-1"><BedDouble className="h-4 w-4" />{property.rooms} חדרים</span>}
+                  {property.sqm !== null && <span className="flex items-center gap-1"><Ruler className="h-4 w-4" />{property.sqm.toLocaleString('he-IL')} מ״ר</span>}
+                </div>
+                {property.description && <p className="whitespace-pre-wrap leading-7">{property.description}</p>}
+              </div>
             </div>
-            {composing === key && <SendPropertyToClient leadId={leadId} property={property} ensureListing={ensureListing} onClose={() => setComposing(null)} onOpenChat={() => void openChat()} />}
-          </div>}
+          </div>
+          {composing === key && <SendPropertyToClient leadId={leadId} property={property} ensureListing={ensureListing} onClose={() => setComposing(null)} onOpenChat={() => void openChat()} />}
         </article>;
       })}
     </div>
