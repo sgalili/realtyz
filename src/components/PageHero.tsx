@@ -378,8 +378,10 @@ export function PageHero() {
   const [clientCardOpen, setClientCardOpen] = React.useState(false);
   const [clientHeroIdentity, setClientHeroIdentity] = React.useState<ClientHeroIdentity | null>(null);
   const [clientPhotoOpen, setClientPhotoOpen] = React.useState(false);
-  // While the card is scrolled, the frozen toolbar shows the name, so the hanging photo and name step aside (no overlap on iPhone).
-  const [clientHeroScrolled, setClientHeroScrolled] = React.useState(false);
+  const heroRootRef = React.useRef<HTMLDivElement>(null);
+  const clientAvatarRef = React.useRef<HTMLElement>(null);
+  const clientNameRef = React.useRef<HTMLDivElement>(null);
+  const clientStripRef = React.useRef<HTMLDivElement>(null);
   const [clientNameEditing, setClientNameEditing] = React.useState(false);
   const [clientNameDraft, setClientNameDraft] = React.useState('');
   React.useEffect(() => {
@@ -392,13 +394,10 @@ export function PageHero() {
           setClientPhotoOpen(false);
           setClientNameEditing(false);
           setClientNameDraft(detail?.name ?? '');
-          setClientHeroScrolled(false);
         }
         return detail?.open ? detail : null;
       });
     };
-    const onScrolled = (e: Event) => setClientHeroScrolled((e as CustomEvent<boolean>).detail === true);
-    window.addEventListener('client-card:scrolled', onScrolled);
     window.addEventListener('client-card:state', onState);
     window.addEventListener('client-card:hero', onIdentity);
     const timer = window.setTimeout(() => window.dispatchEvent(new Event('client-card:request-hero')), 0);
@@ -406,9 +405,40 @@ export function PageHero() {
       window.clearTimeout(timer);
       window.removeEventListener('client-card:state', onState);
       window.removeEventListener('client-card:hero', onIdentity);
-      window.removeEventListener('client-card:scrolled', onScrolled);
     };
   }, []);
+  // While the client card scrolls up, the photo shrinks into the blue band (8px above and below) and the name rises with
+  // the content, keeping 8px under the band; a white strip under the band hides the content sliding beneath the name.
+  React.useEffect(() => {
+    if (!clientHeroIdentity) { document.documentElement.style.removeProperty('--client-sticky-top'); return; }
+    const START = 16, SIZE = 80, GAP = 4, BELOW = 8, TO_TOOLBAR = 2;
+    const apply = (scrollTop: number) => {
+      const root = heroRootRef.current, avatar = clientAvatarRef.current, name = clientNameRef.current, strip = clientStripRef.current;
+      if (!root || !avatar || !name || !strip) return;
+      const band = root.offsetHeight, nameHeight = name.offsetHeight || 28;
+      const nameStart = START + SIZE + GAP, nameEnd = band + BELOW;
+      const travel = Math.max(1, nameStart - nameEnd);
+      const p = Math.min(1, Math.max(0, scrollTop / travel));
+      const size = SIZE + (band - 2 * BELOW - SIZE) * p;
+      avatar.style.transformOrigin = 'top center';
+      avatar.style.transform = `translateY(${(BELOW - START) * p}px) scale(${size / SIZE})`;
+      // The name follows the content one to one, so the gap to the toolbar never changes.
+      name.style.transform = `translateY(${-travel * p}px)`;
+      const nameBottom = nameStart + nameHeight - travel * p;
+      strip.style.height = `${Math.max(0, nameBottom + TO_TOOLBAR - band)}px`;
+      const main = document.querySelector('main');
+      const offset = main ? root.getBoundingClientRect().bottom - main.getBoundingClientRect().top : 0;
+      document.documentElement.style.setProperty('--client-sticky-top', `${Math.max(0, offset + BELOW + nameHeight + TO_TOOLBAR)}px`);
+    };
+    const onScroll = (e: Event) => apply(Number((e as CustomEvent<number>).detail) || 0);
+    window.addEventListener('client-card:scroll', onScroll);
+    const frame = requestAnimationFrame(() => apply(0));
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('client-card:scroll', onScroll);
+      document.documentElement.style.removeProperty('--client-sticky-top');
+    };
+  }, [clientHeroIdentity?.leadId, Boolean(clientHeroIdentity)]);
   React.useEffect(() => {
     setClientCardOpen(false);
     setClientHeroIdentity(null);
@@ -518,6 +548,7 @@ export function PageHero() {
 
   return (
     <div
+      ref={heroRootRef}
       dir="rtl"
       data-page-hero
       className={cn("relative mb-0 w-full shrink-0 bg-[hsl(var(--page-hero-bg))] text-primary-foreground print:hidden", clientHeroIdentity ? "overflow-visible" : "overflow-hidden")}
@@ -728,9 +759,13 @@ export function PageHero() {
         </div>
       </div>
       {clientHeroIdentity && (
-        <div className={cn("absolute left-1/2 top-4 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center text-foreground transition-opacity duration-200", clientHeroScrolled && "pointer-events-none invisible opacity-0")} aria-hidden={clientHeroScrolled || undefined}>
+        <div ref={clientStripRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full z-[35] bg-background" style={{ height: 78 }} />
+      )}
+      {clientHeroIdentity && (
+        <div className="absolute left-1/2 top-4 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center text-foreground">
           {clientHeroIdentity.avatarUrl ? (
             <button
+              ref={clientAvatarRef as React.RefObject<HTMLButtonElement>}
               type="button"
               aria-label={`פתיחת תמונת הפרופיל של ${clientHeroIdentity.name}`}
               title="פתיחת תמונת הפרופיל במסך מלא"
@@ -739,8 +774,8 @@ export function PageHero() {
             >
               <VoterAvatar fullName={clientHeroIdentity.name} profilePictureUrl={clientHeroIdentity.avatarUrl} className="h-20 w-20 border-4 border-background" fallbackClassName="bg-muted text-foreground" textClassName="text-xl" />
             </button>
-          ) : <VoterAvatar fullName={clientHeroIdentity.name} className="h-20 w-20 border-4 border-background" fallbackClassName="bg-muted text-foreground" textClassName="text-xl" />}
-          <div data-client-hero-name className="mt-1 flex min-h-7 max-w-full items-center justify-center">
+          ) : <span ref={clientAvatarRef as React.RefObject<HTMLSpanElement>} className="shrink-0"><VoterAvatar fullName={clientHeroIdentity.name} className="h-20 w-20 border-4 border-background" fallbackClassName="bg-muted text-foreground" textClassName="text-xl" /></span>}
+          <div ref={clientNameRef} data-client-hero-name className="mt-1 flex min-h-7 max-w-full items-center justify-center">
             {clientNameEditing ? <form className="flex min-w-0 items-center gap-1" onSubmit={event => { event.preventDefault(); const name = clientNameDraft.trim(); if (!name) return; window.dispatchEvent(new CustomEvent('client-card:rename', { detail: { leadId: clientHeroIdentity.leadId, name } })); setClientNameEditing(false); }}>
               <input autoFocus aria-label="שם הלקוח המלא" value={clientNameDraft} onChange={event => setClientNameDraft(event.target.value)} className="h-9 w-[38vw] max-w-48 rounded-md border border-border bg-background px-2 text-base font-bold text-foreground" />
               <button type="submit" aria-label="שמירת שם הלקוח" title="שמירת שם הלקוח" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-success hover:bg-success/10"><Check className="h-5 w-5" /></button>

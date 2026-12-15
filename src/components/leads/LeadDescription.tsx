@@ -1,7 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Pencil, X } from 'lucide-react';
 
-export function LeadDescription({ text }: { text: string }) {
+/** The client's description under the name: expands on tap, and the pencil edits it by hand. */
+export function LeadDescription({ text, onSave }: { text: string; onSave?: (value: string) => Promise<void> | void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(text);
+  const [saving, setSaving] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
@@ -20,8 +24,21 @@ export function LeadDescription({ text }: { text: string }) {
     return () => observer.disconnect();
   }, [text, expanded]);
 
+  if (editing) return (
+    <form className="mx-auto mt-1 max-w-xl space-y-2 text-start" onSubmit={async event => { event.preventDefault(); if (!onSave) return; setSaving(true); try { await onSave(draft.trim()); setEditing(false); } finally { setSaving(false); } }}>
+      <textarea autoFocus aria-label="תיאור הלקוח" rows={4} value={draft} onChange={event => setDraft(event.target.value)} className="w-full rounded-lg border border-border bg-background p-3 text-base leading-7 text-foreground" />
+      <div className="flex justify-center gap-2">
+        <button type="submit" disabled={saving} className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary px-4 text-base font-semibold text-primary-foreground disabled:opacity-60"><Check className="h-4 w-4" />שמירה</button>
+        <button type="button" onClick={() => { setDraft(text); setEditing(false); }} className="inline-flex h-10 items-center gap-1.5 rounded-md border border-border px-4 text-base"><X className="h-4 w-4" />ביטול</button>
+      </div>
+    </form>
+  );
+  if (!text.trim()) return onSave ? (
+    <button type="button" onClick={() => { setDraft(''); setEditing(true); }} className="mx-auto mt-1 inline-flex items-center gap-1.5 text-base text-muted-foreground underline-offset-4 hover:underline"><Pencil className="h-4 w-4" />הוספת תיאור ללקוח</button>
+  ) : null;
   return (
-    <div className="mx-auto mt-1 max-w-full text-center">
+    <div className="relative mx-auto mt-1 max-w-full text-center">
+      {onSave && <button type="button" aria-label="עריכת תיאור הלקוח" title="עריכת תיאור הלקוח" onClick={() => { setDraft(text); setEditing(true); }} className="absolute -top-1 end-0 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
       <button
         type="button"
         className="w-full rounded-sm px-1 text-center outline-offset-4 transition-colors duration-200 motion-reduce:transition-none"

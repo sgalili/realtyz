@@ -5,7 +5,7 @@ import { Switch } from '@/components/ui/switch';
 import { MONITORING_TREATMENTS } from '@/lib/monitoringPresentation';
 import { MonitorSettings, SCAN_DAYS, type MonitorGroup, type MonitorSettingsValue } from './MonitorSettings';
 
-export type MonitorRow = { id: string; title: string; enabled: boolean; settings: MonitorSettingsValue; terms?: string; status?: ReactNode; error?: string | null; result?: string | null; scanning: boolean };
+export type MonitorRow = { id: string; title: string; enabled: boolean; settings: MonitorSettingsValue; terms?: string; status?: ReactNode; error?: string | null; result?: string | null; scanning: boolean; source?: string | null };
 
 /** Saved monitors in one card, folded by default. Each monitor opens to its own settings, editable while it runs. */
 export function MonitorList({ focusId = null, rows, groups, groupsLoading, groupsError, onRefreshGroups, note, onToggle, onScan, onEdit, onRemove, onSettings }: {
@@ -27,6 +27,7 @@ export function MonitorList({ focusId = null, rows, groups, groupsLoading, group
           <button type="button" aria-expanded={isOpen} className="min-w-0 flex-1 text-right" onClick={() => setExpanded(isOpen ? null : row.id)}><span className="flex items-start gap-1"><ChevronDown aria-hidden className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} /><span className="line-clamp-2 break-words text-base font-semibold">{row.title}</span></span><span className="block ps-5 text-sm text-muted-foreground">{MONITORING_TREATMENTS[row.settings.treatment]} · {SCAN_DAYS[row.settings.days]}{row.terms ? ` · ריטה מחפשת: ${row.terms}` : ''}</span></button>
           <Switch checked={row.enabled} aria-label={`הפעלת ${row.title}`} onCheckedChange={enabled => onToggle(row.id, enabled)} />
         </div>
+        {row.source && <p className="text-sm text-muted-foreground">{row.source}</p>}
         {row.error && <p role="alert" className="text-sm text-destructive">הסריקה האחרונה נכשלה: {row.error}</p>}
         {!row.error && !row.scanning && row.result && <p role="status" className="text-sm text-muted-foreground">{row.result}</p>}
         {row.status}
