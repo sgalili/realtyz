@@ -3,13 +3,25 @@ import { demoPropertySnapshots } from './demoPropertySnapshots';
 import { importCommissionPayload } from './importCommissionDefaults';
 
 /** The only real client in a recording workspace: Yoram Vaknin, a test WhatsApp Shay answers by hand. Every other client keeps a fictional number. */
-export const RECORDING_REAL_CONTACT = { name: 'יורם וקנין', phone: '972537929952', email: 'yoram.vaknin@demo.toraff.co.il' } as const;
+export const RECORDING_REAL_CONTACT = { name: 'יורם וקנין', phone: '972537929952', email: null } as const;
 
 const uuid = (): string => crypto.randomUUID();
 const toIntl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
 
 /** Recording account identity: the demo broker, with a license number no real broker holds. */
 export const RECORDING_ACCOUNT = { name: demoPersonas.broker.name, license: '9999999999' } as const;
+
+/** Listing texts that read like real ads: the recording account never says "demo" or "example" anywhere. */
+const RECORDING_DESCRIPTIONS = [
+  'קוטג׳ מטופח ברחוב שקט: 5 חדרים, גינה פרטית עם פרגולה, סלון מרווח ומטבח פתוח. יחידת הורים בקומה העליונה, ממ״ד וחניה כפולה. כניסה גמישה.',
+  'דירת 4 חדרים בבניין בוטיק חדש: מרפסת שמש מערבית, ממ״ד, מעלית שבת ושתי חניות בטאבו. 5 דקות הליכה מהפארק ומבתי הספר.',
+  'להשכרה: דירת 3 חדרים משופצת ומרוהטת חלקית, מרפסת קטנה עם נוף ירוק, מזגנים בכל החדרים. מתאימה לזוג, כניסה מיידית.',
+  'דירת 5 חדרים בקומה 11 עם נוף פתוח לים: מרפסת 16 מ״ר, יחידת הורים, ממ״ד ושתי חניות. בניין עם לובי מפואר ובריכה.',
+  'להשכרה: דירת גן 2.5 חדרים עם חצר פרטית, מטבח חדש ומחסן. שכונה שקטה, קרוב לתחבורה ציבורית ולמרכז המסחרי.',
+  'פנטהאוז 4 חדרים עם מרפסת גג של 80 מ״ר ונוף פתוח, מטבח מעוצב, חניה כפולה ומחסן. מפרט טכני גבוה.',
+  'דירת 3.5 חדרים מוארת ושמורה, מרפסת שמש, ממ״ד ומעלית. ליד בתי ספר וגני ילדים, כניסה בתיאום.',
+  'להשכרה: דופלקס 4 חדרים עם מרפסת גדולה, חדר עבודה ושתי חניות. אפשרות לחוזה ארוך טווח.',
+];
 
 /** Rows that copy the demo workspace's fictional properties and clients into a real recording workspace. */
 export function buildRecordingSeed(owner: string, origin: string) {
@@ -22,7 +34,7 @@ export function buildRecordingSeed(owner: string, origin: string) {
     return {
       ...rewards,
       id: uuid(), user_id: owner, owner_id: owner, workspace_owner_id: owner, slug: `demo-rec-${owner.slice(0, 8)}-${i + 1}`,
-      property_title: title, description: s.description, long_description: s.description, city: s.city, address: s.address,
+      property_title: title, description: RECORDING_DESCRIPTIONS[i] ?? s.description, long_description: RECORDING_DESCRIPTIONS[i] ?? s.description, city: s.city, address: s.address,
       deal_type: s.deal_type, asking_price: s.price, rooms: s.rooms, sqm: s.sqm, floor: s.floor, features: s.features,
       elevator: Boolean((s.features as Record<string, unknown>).elevator ?? true), parking: true,
       media_photos: s.photos.map(abs), image_url: abs(s.photos[0]), status: 'live', is_published: true, source: 'manual',
@@ -39,7 +51,7 @@ export function buildRecordingSeed(owner: string, origin: string) {
     if (useReal) realAssigned = true;
     return {
       id: uuid(), workspace_owner_id: owner, assigned_to: owner, full_name: useReal ? RECORDING_REAL_CONTACT.name : c.name, gender: c.gender,
-      phone_number: useReal ? RECORDING_REAL_CONTACT.phone : toIntl(c.phone), email: useReal ? RECORDING_REAL_CONTACT.email : c.email,
+      phone_number: useReal ? RECORDING_REAL_CONTACT.phone : toIntl(c.phone), email: null,
       city: c.city, neighborhood: c.neighborhood, operating_area: c.city, profile_picture_url: abs(c.avatar),
       address: c.kind === 'seller' || c.kind === 'landlord' ? `${linked.address}, ${linked.city}` : null,
       // lead_category is computed by the database from preferences.lead_kind.
@@ -57,6 +69,96 @@ export function buildRecordingSeed(owner: string, origin: string) {
   }
   const leadListings = leads.map(lead => ({ id: uuid(), lead_id: lead.id, listing_id: lead.linked_listing_id, relation: lead.preferences.lead_kind === 'seller' || lead.preferences.lead_kind === 'landlord' ? 'owner' : 'interested', created_at: now }));
   const persona = demoPersonas.broker;
-  const profile = { full_name: persona.name, gender: persona.gender, avatar_url: abs(persona.avatar) };
+  const profile = { full_name: persona.name, gender: persona.gender, avatar_url: abs(persona.avatar), city: 'רעננה', bio: 'מתווך מורשה בשרון ובמרכז, 12 שנות ניסיון בדירות יוקרה ובבתים צמודי קרקע.' };
   return { listings, leads, owners, leadListings, profile };
+}
+
+type SeedLead = { id: string; full_name: string | null; phone_number: string | null; preferences: Record<string, unknown> | null };
+type SeedListing = { id: string; property_title: string | null; address: string | null; city: string | null; deal_type: string | null };
+
+/** Tours, tasks, call summaries and notes that read like a real week in the office (no "example" wording). */
+export function buildRecordingActivity(owner: string, leads: SeedLead[], listings: SeedListing[], now = new Date()) {
+  const at = (days: number, hour: number, minute = 0) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
+  const kind = (l: SeedLead) => String(l.preferences?.['lead_kind'] ?? '');
+  const by = (k: string) => leads.filter(l => kind(l) === k);
+  const deal = (d: string) => listings.filter(l => l.deal_type === d);
+  const buyers = by('buyer'), renters = by('renter'), sellers = by('seller'), landlords = by('landlord');
+  const sale = deal('sale'), rent = deal('rent');
+  const pick = <T,>(list: T[], i: number) => list.length ? list[i % list.length] : undefined;
+  const where = (l?: SeedListing) => l ? [l.address, l.city].filter(Boolean).join(', ') : null;
+  const first = (l?: SeedLead) => (l?.full_name ?? '').split(' ')[0] || 'הלקוח';
+  const seed = { recording_seed: true };
+
+  const tourPlan: Array<[SeedLead | undefined, SeedListing | undefined, number, number, number, string, string]> = [
+    [pick(buyers, 0), pick(sale, 1), 1, 10, 30, 'pending', 'מגיעים עם ההורים, לבדוק חניה ומחסן.'],
+    [pick(renters, 0), pick(rent, 0), 1, 17, 0, 'confirmed', 'אישרה בוואטסאפ, מבקשת לראות גם את המרפסת בשעות הערב.'],
+    [pick(buyers, 1), pick(sale, 0), 2, 12, 0, 'pending', 'משכנתא מאושרת עקרונית, מחפש להחליט עד סוף החודש.'],
+    [pick(renters, 1), pick(rent, 2), 4, 18, 30, 'pending', 'עובדת מהבית, חשוב לה חדר עבודה שקט.'],
+    [pick(buyers, 2), pick(sale, 3), 0, 19, 0, 'confirmed', 'ביקור שני, להביא את תוכנית הדירה ונסח טאבו.'],
+  ];
+  const tours = tourPlan.filter(([lead, listing]) => lead && listing).map(([lead, listing, days, h, m, status, notes]) => ({
+    id: uuid(), owner_id: owner, lead_id: lead!.id, listing_id: listing!.id, client_name: lead!.full_name ?? 'לקוח', client_phone: lead!.phone_number ?? '',
+    scheduled_at: at(days, h, m), ends_at: at(days, h, m + 45), property_title: listing!.property_title, property_address: where(listing), status, notes,
+    // Recording data must never trigger the automatic reminder or feedback messages.
+    reminder_sent: true, feedback_sent: true, metadata: seed,
+  }));
+
+  const taskPlan: Array<[string, string, string, SeedLead | undefined, SeedListing | undefined, number, number, string]> = [
+    ['follow_up', `לחזור ל${first(pick(buyers, 1))} לגבי ההצעה`, 'ביקש לחשוב עד הערב, לבדוק אם המוכר גמיש במחיר ובמועד הכניסה.', pick(buyers, 1), pick(sale, 0), 0, 14, 'high'],
+    ['property_matching', `לשלוח ל${first(pick(buyers, 2))} דירות עם נוף לים`, 'שלוש אפשרויות בקומה גבוהה עד 3.7 מיליון, כולל תמונות וסרטון.', pick(buyers, 2), pick(sale, 3), 1, 9, 'medium'],
+    ['status_check', 'לבדוק מועד כניסה עם בעל הדירה', 'השוכרים המעוניינים רוצים להיכנס ב־1 לחודש, לוודא שהדירה מתפנה בזמן.', pick(landlords, 0), pick(rent, 0), 1, 11, 'medium'],
+    ['marketing_followup', 'להעלות את הפנטהאוז לקבוצות ולסטטוס', 'תמונות חדשות מהצלם הגיעו, לפרסם בקבוצות השרון ובסטטוס.', pick(sellers, 0), pick(sale, 3), 2, 10, 'low'],
+    ['follow_up', 'לתאם חתימה על הסכם תיווך', 'המוכר מעדיף חתימה דיגיטלית, לשלוח לו קישור אחרי השיחה.', pick(sellers, 1), pick(sale, 1), 3, 16, 'high'],
+    ['property_search', `למצוא ל${first(pick(renters, 2))} דירת 3 חדרים`, 'תקציב עד 7,500, חייב מעלית וחניה, אזור הוד השרון או רעננה.', pick(renters, 2), undefined, 2, 13, 'medium'],
+  ];
+  const tasks = taskPlan.map(([action, title, content, lead, listing, days, hour, priority]) => ({
+    id: uuid(), user_id: owner, workspace_owner_id: owner, item_type: 'task', status: 'pending', title, content,
+    scheduled_for: at(days, hour), metadata: { ...seed, lead_id: lead?.id ?? null, listing_id: listing?.id ?? null, action_type: action, priority },
+  }));
+
+  const callPlan: Array<[SeedLead | undefined, SeedListing | undefined, number, number, string]> = [
+    [pick(buyers, 0), pick(sale, 1), -1, 11, 'שיחה עם הקונים: אהבו את המיקום, מתלבטים לגבי הקומה. סיכמנו סיור נוסף ביום ראשון ובדיקת אפשרות לחניה נוספת.'],
+    [pick(sellers, 0), pick(sale, 0), -1, 15, 'המוכר מוכן לרדת עד 4.1 מיליון אם הכניסה תוך שלושה חודשים. ביקש עדכון שבועי על פניות.'],
+    [pick(renters, 0), pick(rent, 0), -2, 10, 'השוכרת מחפשת חוזה לשנתיים עם אופציה, יש לה שני ממליצים. תשלח צילום תלושים עד מחר.'],
+    [pick(landlords, 1), pick(rent, 1), -3, 18, 'בעלת הדירה מאשרת חיות מחמד קטנות. מבקשת ערבות בנקאית של שלושה חודשים.'],
+  ];
+  const notePlan: Array<[SeedLead | undefined, SeedListing | undefined, number, number, string]> = [
+    [undefined, pick(sale, 3), -1, 9, 'לתקן את התיאור: מרפסת הגג 80 מ״ר ולא 60. להוסיף תמונה של הנוף בשקיעה.'],
+    [pick(buyers, 3), undefined, -2, 13, 'מעדיפים קומה נמוכה בגלל ההורים, לא להציע מעל קומה 4.'],
+    [undefined, pick(rent, 2), -2, 17, 'השכנים מלמעלה משפצים עד סוף החודש, לציין בפני המתעניינים.'],
+    [pick(sellers, 2), pick(sale, 2), -4, 12, 'יש משכנתא על הנכס, לבקש אישור יתרה לסילוק לפני חתימה.'],
+  ];
+  const log = (action: 'interaction' | 'note', [lead, listing, days, hour, content]: [SeedLead | undefined, SeedListing | undefined, number, number, string]) => ({
+    id: uuid(), user_id: owner, workspace_owner_id: owner, action_type: action, platform: action === 'interaction' ? 'phone' : 'manual',
+    thread_key: lead?.id ?? listing?.id ?? owner, content, created_at: at(days, hour), metadata: { ...seed, lead_id: lead?.id ?? null, listing_id: listing?.id ?? null },
+  });
+  const activity = [...callPlan.map(p => log('interaction', p)), ...notePlan.map(p => log('note', p))];
+  return { tours, tasks, activity };
+}
+
+/** Personal WhatsApp campaign history. Sent batches go to fictional numbers and are already completed; scheduled ones go only to Yoram. */
+export function buildRecordingCampaigns(owner: string, instance: string, activityType: string, leads: SeedLead[], now = new Date()) {
+  const at = (days: number, hour: number) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d.toISOString(); };
+  const fictional = leads.filter(l => l.phone_number && l.phone_number !== RECORDING_REAL_CONTACT.phone);
+  const yoram = leads.find(l => l.phone_number === RECORDING_REAL_CONTACT.phone);
+  const rows: Record<string, unknown>[] = [];
+  const add = (name: string, body: string, kind: 'contact' | 'group', targets: Array<{ ref: string; label: string }>, status: 'completed' | 'pending', when: string) => {
+    const batch = uuid();
+    targets.forEach((t, i) => rows.push({
+      id: uuid(), workspace_owner_id: owner, created_by: owner, activity_type: activityType, wa_instance_id: instance, target_ref: t.ref, target_label: t.label,
+      status, scheduled_for: when, completed_at: status === 'completed' ? new Date(Date.parse(when) + i * 90_000).toISOString() : null, created_at: when,
+      payload: { wa_batch: batch, wa_kind: kind, campaign_name: name, body, recording_seed: true },
+    }));
+  };
+  const contacts = (from: number, count: number) => fictional.slice(from, from + count).map(l => ({ ref: `${l.phone_number}@c.us`, label: l.full_name ?? '' }));
+  add('דירת 5 חדרים עם נוף לים בנתניה', 'היי, נכנסה לבלעדיות דירת 5 חדרים בקומה 11 עם נוף פתוח לים ומרפסת 16 מ״ר. 3,650,000 ₪. רוצים לקבוע ביקור השבוע?', 'contact', contacts(0, 6), 'completed', at(-3, 10));
+  add('פרסום בקבוצות השרון', 'קוטג׳ 5 חדרים ברעננה עם גינה פרטית וחניה כפולה. 4,250,000 ₪. לפרטים ולתיאום ביקור בפרטי.', 'group', [
+    { ref: '120363041122334455@g.us', label: 'נדל״ן השרון' }, { ref: '120363041122334466@g.us', label: 'דירות למכירה ברעננה וכפר סבא' }, { ref: '120363041122334477@g.us', label: 'משקיעי נדל״ן במרכז' },
+  ], 'completed', at(-1, 9));
+  add('דירות להשכרה החודש', 'היי, יש לי כרגע שתי דירות מעולות להשכרה בהוד השרון ובפתח תקווה, כניסה מיידית. לשלוח פרטים?', 'contact', contacts(6, 5), 'completed', at(0, 8));
+  if (yoram?.phone_number) {
+    add('פנטהאוז חדש בהרצליה', 'היי יורם, נכנס פנטהאוז 4 חדרים בהרצליה עם מרפסת גג של 80 מ״ר. רוצה לראות תמונות?', 'contact', [{ ref: `${yoram.phone_number}@c.us`, label: yoram.full_name ?? 'יורם וקנין' }], 'pending', at(2, 10));
+    add('עדכון שבועי על נכסים חדשים', 'היי יורם, אלה הנכסים החדשים של השבוע בשרון. מה מעניין אותך?', 'contact', [{ ref: `${yoram.phone_number}@c.us`, label: yoram.full_name ?? 'יורם וקנין' }], 'pending', at(5, 11));
+  }
+  return rows;
 }
