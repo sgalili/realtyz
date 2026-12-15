@@ -1,7 +1,7 @@
 import { isVisitorIntroduction, hasPropertyIdentity } from './visitorWhatsAppPolicy.ts';
 import { createResponsesCall } from './visitorWaResponses.ts';
 import { VISITOR_WA_PROMPT } from './visitorWaPrompt.ts';
-import { brokerIntroduction, readRitaPlatformMode, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from './ritaBrokerMessaging.ts';
+import { brokerIntroduction, newBrokerContactOpening, readRitaPlatformMode, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from './ritaBrokerMessaging.ts';
 import { sendRitaOpening, orderedRitaSend } from './ritaOpeningFlow.ts';
 import { isPersonalWaSetupRequest, personalWaSetupReply } from './personalWaOnboarding.ts';
 
@@ -17,10 +17,14 @@ export async function isVisitorWhatsApp(admin: any, phone: string, text: string)
 
 export async function handleVisitorWhatsApp(admin: any, input: {
   phone: string; name?: string | null; text: string; messageId?: string; officialPhoneNumberId?: string;
+  /** A number no workspace ever wrote to: opens a visitor conversation with any first text. */
+  newContact?: boolean;
 }, request?: Request): Promise<boolean> {
   const startedAt = Date.now();
-  if (!await isVisitorWhatsApp(admin, input.phone, input.text)) return false;
-  const introduction = isVisitorIntroduction(input.text);
+  if (!input.newContact && !await isVisitorWhatsApp(admin, input.phone, input.text)) return false;
+  const { data: openSession, error: openSessionError } = input.newContact ? await admin.from('visitor_whatsapp_sessions').select('phone').eq('phone', input.phone).maybeSingle() : { data: null, error: null };
+  if (openSessionError) throw new Error('visitor_session_lookup_failed');
+  const introduction = isVisitorIntroduction(input.text) || (Boolean(input.newContact) && !openSession);
   if (!input.messageId || input.text.length > 3000 || !/^[0-9]{8,15}$/.test(input.phone)) {
     console.error('[visitor-whatsapp] invalid_inbound', { has_message_id: Boolean(input.messageId), phone_last4: input.phone.slice(-4) });
     return true;
@@ -56,7 +60,7 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   // Public, deterministic welcome: no private tools, no AI queue or paid-provider wait.
   if (introduction) {
     try {
-      const reply=brokerOnly ? 'האם תרצה שאשלח לך קישור להתחברות?' : 'היי, כאן ריטה מ־TORAFF.\n\n🏠 לוח נכסים ושיתופי פעולה במקום אחד\n\n💬 ניהול פניות ושיחות\n\n📢 פרסום וקמפיינים\n\n📋 משימות וחתימות דיגיטליות\n\n🤖 ריטה כאן כדי לעזור לך להכיר את המערכת\n\nכניסה לTORAFF:\nhttps://toraff.co.il/auth';
+      const reply=brokerOnly && input.newContact && !isVisitorIntroduction(input.text) ? newBrokerContactOpening(input.name) : brokerOnly ? 'האם תרצה שאשלח לך קישור להתחברות?' : 'היי, כאן ריטה מ־TORAFF.\n\n🏠 לוח נכסים ושיתופי פעולה במקום אחד\n\n💬 ניהול פניות ושיחות\n\n📢 פרסום וקמפיינים\n\n📋 משימות וחתימות דיגיטליות\n\n🤖 ריטה כאן כדי לעזור לך להכיר את המערכת\n\nכניסה לTORAFF:\nhttps://toraff.co.il/auth';
       const send=async (payload:Record<string,unknown>)=>{
         const response=await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
         const raw=await response.text();
