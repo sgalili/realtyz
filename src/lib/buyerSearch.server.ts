@@ -22,7 +22,8 @@ export function yad2LiveQueries(criteria: Record<string,unknown>) {
     // Native Yad2 AI receives the full Hebrew request; structured fallback keeps area filtering local.
     neighborhood:undefined, query:buildYad2AiQuery(criteria), ai_search:true, preferred_neighborhood:hood ? String(hood) : undefined,
     property_type:criteria['property_type'], amenities:Object.fromEntries(['parking','elevator','balcony','mamad','storage','bicycle_storage','pets','accessibility','furnished','balcony_types','view_type','proximity','move_in_date'].filter(k => criteria[k] != null).map(k => [k,criteria[k]])),
-    limit:30, pages:1,
+    // A neighborhood narrows the city a lot, so read more pages to keep enough exact results after the local filter.
+    limit:hood ? 60 : 30, pages:hood ? 3 : 1,
   }));
 }
 
@@ -141,7 +142,7 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
         // Empty native-AI results also trigger the structured fallback; sparse optional facts stay local ranking signals.
         if ((payload.error || payload.connected === false || !(payload.results ?? []).length) && deadline-Date.now() > 20000) {
           if (payload.retry_after_ms) await new Promise(r => setTimeout(r,Math.min(8000,payload.retry_after_ms ?? 0)));
-          payload = await call({ city:body.city,listing_type:body.listing_type,min_price:body.min_price,max_price:body.max_price,rooms_min:body.rooms_min,rooms_max:body.rooms_max,sqm_min:body.sqm_min,ai_search:false,limit:40,pages:1 });
+          payload = await call({ city:body.city,listing_type:body.listing_type,min_price:body.min_price,max_price:body.max_price,rooms_min:body.rooms_min,rooms_max:body.rooms_max,sqm_min:body.sqm_min,ai_search:false,limit:body.preferred_neighborhood ? 60 : 40,pages:body.preferred_neighborhood ? 3 : 1 });
         }
         if ((payload.error || payload.connected === false) && !(payload.results ?? []).length) { liveFailures++; continue; }
         for (const row of payload.results ?? []) {

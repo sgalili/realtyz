@@ -17,10 +17,10 @@ describe('requirement chips become criteria', () => {
     expect(c).toMatchObject({ city: 'הרצליה', rooms_min: 3, rooms_max: 4, budget_max: 2600000, requirements: [] });
     expect(missingCriticalCriteria(c)).toEqual([]);
   });
-  it('drops properties with the wrong room count and treats a zero price as unknown', () => {
+  it('drops properties with the wrong room count or no price, like the Yad2 filters', () => {
     const c = { deal_type: 'sale', requirements: ['3-4 חדרים הרצליה', 'עד 2600000 ש״ח'] };
     const ranked = rankBuyerProperties(c, [prop({ id: 'six', rooms: 6, price: 0 }), prop({ id: 'five', rooms: 5, price: 2590000 }), prop({ id: 'four', rooms: 4 }), prop({ id: 'free', rooms: 3, price: 0 })]);
-    expect(ranked.map(p => p.id)).toEqual(['four', 'free']);
+    expect(ranked.map(p => p.id)).toEqual(['four']);
     expect(ranked[0]!.match_mismatches).toEqual([]);
   });
 });
