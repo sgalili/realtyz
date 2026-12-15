@@ -281,28 +281,6 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
               </SelectContent>
             </Select>
           </InlineLabeledField>
-          <InlineLabeledField icon={savingField === 'lead_kind' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GenderIcon className="h-3.5 w-3.5 text-slate-700" />} label={lockedKind ? 'סוג לקוח' : 'סוג ליד'}>
-            {<Select
-              value={leadKind || undefined}
-              onValueChange={(v) => {
-                if (v === leadKind) return;
-                setLeadKind(v);
-                // A client moved to another type leaves this type's list: reopen the card in the general view with the new type's fields.
-                void persist({ pref: { lead_kind: v } }, 'lead_kind').then(saved => { if (saved && lockedKind && v !== lockedKind) navigate(`/lead-crm/${lead.id}`); });
-              }}
-            >
-              <SelectTrigger aria-label="סוג ליד" className="h-8 text-sm font-semibold text-slate-900"><SelectValue placeholder="סוג ליד" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="buyer">קונה</SelectItem>
-                <SelectItem value="seller">{female ? 'מוכרת' : 'מוכר'}</SelectItem>
-                <SelectItem value="renter">{female ? 'שוכרת' : 'שוכר'}</SelectItem>
-                <SelectItem value="landlord">{female ? 'משכירה' : 'משכיר'}</SelectItem>
-                <SelectItem value="trader">{female ? 'משקיעה' : 'משקיע'}</SelectItem>
-                <SelectItem value="broker">מתווך/ת</SelectItem>
-                {!brokersOnly && <SelectItem value="affiliate">{female ? 'שותפה' : 'שותף'}</SelectItem>}
-              </SelectContent>
-            </Select>}
-          </InlineLabeledField>
         </div>
       </div>
 

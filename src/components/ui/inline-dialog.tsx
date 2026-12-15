@@ -15,7 +15,7 @@ export function dialogParts(inline: boolean, onClose?: () => void) {
     Root: ({ open, children }: { open: boolean; onOpenChange?: (v: boolean) => void; children?: ReactNode }) => (open ? <>{children}</> : null),
     Content: ({ children, className, dir }: Div) => (
       <section dir={dir ?? 'rtl'} className={cn('relative space-y-3 rounded-xl border border-border bg-card p-4 text-right', className, 'max-h-none overflow-visible')}>
-        {onClose && <button type="button" aria-label="סגירה" onClick={onClose} className="absolute end-3 top-3 rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="h-5 w-5" /></button>}
+        {onClose && <button type="button" data-inline-close aria-label="סגירה" onClick={onClose} className="absolute end-3 top-3 rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="h-5 w-5" /></button>}
         {children}
       </section>
     ),

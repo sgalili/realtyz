@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { setRecordingMode, useRecordingMode } from '@/lib/recordingMode';
 import { seedRecordingWorkspace } from '@/lib/demoRecordingSeed.functions';
 import { RECORDING_ACCOUNT } from '@/lib/demoRecordingSeed';
 import { supabase } from '@/integrations/supabase/client';
@@ -29,11 +31,13 @@ export function SuperAdminRecordingSeedCard() {
     onError: (e: Error) => toast.error(e.message),
   });
   const ready = /^(?:05\d{8}|\+?9725\d{8})$/.test(phone.replace(/[-\s]/g, ''));
+  const recording = useRecordingMode();
   return <Card dir="rtl" className="border-primary/20">
     <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Clapperboard className="h-4 w-4 text-primary" />חשבון צילום להדרכות</CardTitle></CardHeader>
     <CardContent className="grid gap-3">
       <p className="text-sm text-muted-foreground">יוצר חשבון אמיתי נפרד בשם יואב כהן וממלא אותו בנכסים ובלקוחות המומצאים של ההדגמה. ההתחברות אליו בקוד SMS לנייד הזה. ריטה במצב חצי אוטומטי בלבד, והלקוח היחיד עם מספר אמיתי הוא יורם וקנין (0537929952).</p>
       <div className="grid gap-1.5"><Label htmlFor="rec-phone">הנייד של חשבון הצילום</Label><Input id="rec-phone" inputMode="tel" dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} /></div>
+      <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 p-3"><Label htmlFor="recording-mode" className="text-base">מצב צילום: מסתיר את פס ההדגמה ואת כפתורי ההרשמה וההתחברות בדפדפן הזה</Label><Switch id="recording-mode" checked={recording} onCheckedChange={setRecordingMode} /></div>
       <div className="flex justify-end"><Button disabled={!ready || seed.isPending} onClick={() => seed.mutate()}>{seed.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'יצירת חשבון הצילום'}</Button></div>
     </CardContent>
   </Card>;

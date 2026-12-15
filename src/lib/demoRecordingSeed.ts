@@ -10,6 +10,8 @@ const toIntl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
 
 /** Recording account identity: the demo broker, with a license number no real broker holds. */
 export const RECORDING_ACCOUNT = { name: demoPersonas.broker.name, license: '9999999999' } as const;
+/** Credits shown everywhere for the recording broker and the public demo broker. */
+export const RECORDING_CREDITS = 485;
 
 /** Listing texts that read like real ads: the recording account never says "demo" or "example" anywhere. */
 const RECORDING_DESCRIPTIONS = [
@@ -161,4 +163,55 @@ export function buildRecordingCampaigns(owner: string, instance: string, activit
     add('עדכון שבועי על נכסים חדשים', 'היי יורם, אלה הנכסים החדשים של השבוע בשרון. מה מעניין אותך?', 'contact', [{ ref: `${yoram.phone_number}@c.us`, label: yoram.full_name ?? 'יורם וקנין' }], 'pending', at(5, 11));
   }
   return rows;
+}
+
+/**
+ * Dashboard content for the recording account: real looking WhatsApp chats, two listings Rita spotted in chats
+ * and waits for approval, lead to property matches and open market alerts. Yoram (the real number) is left out.
+ */
+export function buildRecordingDashboard(owner: string, leads: SeedLead[], listings: SeedListing[], now = new Date()) {
+  const at = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * 60000).toISOString();
+  const fictional = leads.filter(lead => lead.phone_number !== RECORDING_REAL_CONTACT.phone);
+  const kind = (lead: SeedLead) => String(lead.preferences?.lead_kind ?? '');
+  const first = (name: string | null) => (name ?? '').split(' ')[0] ?? '';
+  const threads: Array<[string, string, string]> = [
+    ['שלום, ראיתי את הדירה ברעננה, היא עדיין זמינה?', 'כן, עדיין זמינה. רוצה לתאם ביקור השבוע?', 'מעולה, יום רביעי אחרי חמש מתאים לי'],
+    ['אפשר לקבל את התשריט של הדירה?', 'שלחתי לך עכשיו את התשריט ואת נסח הטאבו.', 'תודה, נראה טוב. מה הגמישות במחיר?'],
+    ['אנחנו מחפשים 4 חדרים עם מרפסת, יש משהו חדש?', 'נכנסה היום דירה מתאימה בהרצליה, שולחת לך קישור.', 'נשמע מעולה, אשמח לראות אותה'],
+    ['הדירה שלי מתפנה בחודש הבא, אפשר להתחיל לפרסם?', 'בהחלט. אצלם אותה ביום שני ואעלה מודעה.', 'סגור, תודה רבה'],
+    ['יש חניה בבניין?', 'כן, חניה מקורה בטאבו ומחסן צמוד.', 'מעולה, אני רוצה לבוא לראות'],
+    ['מה המחיר הסופי בשכירות?', 'המחיר 9,500 ₪ כולל ועד בית, כניסה גמישה.', 'מתאים לנו, אפשר לקבוע סיור?'],
+  ];
+  const chatLeads = fictional.slice(0, threads.length);
+  const messages = chatLeads.flatMap((lead, i) => threads[i]!.map((content, j) => ({
+    id: uuid(), lead_id: lead.id, content, channel: 'whatsapp', platform: 'whatsapp',
+    direction: j === 1 ? 'outbound' : 'inbound', sender_type: j === 1 ? (i % 2 ? 'ai' : 'broker') : 'lead',
+    created_at: at(i * 190 + (2 - j) * 7 + 12), metadata: { recording_seed: true },
+  })));
+  const sellers = fictional.filter(lead => kind(lead) === 'seller' || kind(lead) === 'landlord');
+  const pendingListings = [
+    { title: 'דירת 3 חדרים ברחוב ויצמן, כפר סבא', city: 'כפר סבא', address: 'רחוב ויצמן 41', deal: 'sale', price: 2350000, rooms: 3, sqm: 78, floor: 2, note: 'הלקוח ציין בשיחה שהוא רוצה למכור עד סוף הרבעון.' },
+    { title: 'דירת גן 4 חדרים להשכרה ברעננה', city: 'רעננה', address: 'רחוב אחוזה 112', deal: 'rent', price: 8200, rooms: 4, sqm: 105, floor: 0, note: 'הלקוחה שלחה תמונות של הגינה וביקשה הערכת שכירות.' },
+  ].map((p, i) => ({
+    id: uuid(), user_id: owner, owner_id: owner, workspace_owner_id: owner, slug: `rec-pending-${owner.slice(0, 8)}-${i + 1}`,
+    property_title: p.title, description: p.note, city: p.city, address: p.address, deal_type: p.deal, asking_price: p.price,
+    rooms: p.rooms, sqm: p.sqm, floor: p.floor, parking: true, elevator: i === 0, status: 'pending', is_published: false, source: 'whatsapp',
+    extracted_from_lead_id: sellers[i]?.id ?? null, extraction_metadata: { recording_seed: true, from: 'whatsapp_chat' }, created_at: at(60 * (i + 3)),
+  }));
+  const seekers = fictional.filter(lead => kind(lead) === 'buyer' || kind(lead) === 'renter');
+  const matches = seekers.slice(0, 4).flatMap((lead, i) => {
+    const deal = kind(lead) === 'renter' ? 'rent' : 'sale';
+    const listing = listings.filter(l => l.deal_type === deal)[i % 2];
+    return listing ? [{ id: uuid(), broker_id: owner, lead_id: lead.id, listing_id: listing.id, match_score: [94, 88, 82, 77][i], match_reasons: [['עיר', 'תקציב', 'מספר חדרים'], ['שכונה', 'מרפסת', 'תקציב'], ['חניה', 'מספר חדרים'], ['עיר', 'כניסה גמישה']][i], status: 'new', created_at: at(i < 2 ? 40 + i * 30 : 60 * 24 * (i + 1)) }] : [];
+  });
+  const alertText: Array<[string, string, string]> = [
+    ['price', 'אם תורידו 50 אלף אנחנו סוגרים היום', 'high'],
+    ['meeting', `${first(chatLeads[2]?.full_name ?? null) || 'הלקוח'} מבקש לראות את הדירה מחר בבוקר`, 'medium'],
+    ['human', 'אני רוצה לדבר עם המתווך עצמו לפני שאני מתקדם', 'medium'],
+  ];
+  const alerts = alertText.map(([category, message, severity], i) => ({
+    id: uuid(), user_id: owner, lead_id: chatLeads[i]?.id ?? null, lead_message: message, channel: 'whatsapp', trigger_category: category,
+    severity, status: 'open', notified_agent: true, metadata: { recording_seed: true }, created_at: at(25 + i * 55),
+  }));
+  return { messages, pendingListings, matches, alerts };
 }

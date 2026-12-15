@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react';
+import { ChevronUp, Plus, User, type LucideProps } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import './cardTools.css';
+
+/** One color per client card tool, so the WhatsApp logo and the scan never look alike. */
+export const CARD_TOOL_TONES = {
+  rita: { idle: 'text-primary hover:bg-primary/10', active: 'bg-primary text-primary-foreground [&_.tool-plus]:bg-primary', arrow: 'text-primary' },
+  // Hex colors on purpose: a global rule repaints any class that names sky or orange backgrounds.
+  scan: { idle: 'text-[#0284c7] hover:bg-[#0284c7]/10', active: 'bg-[#0284c7] text-white [&_.tool-plus]:bg-[#0284c7]', arrow: 'text-[#0284c7]' },
+  signature: { idle: 'text-[#f97316] hover:bg-[#f97316]/10', active: 'bg-[#f97316] text-white [&_.tool-plus]:bg-[#f97316]', arrow: 'text-[#f97316]' },
+  matching: { idle: 'text-success hover:bg-success/10', active: 'bg-success text-white [&_.tool-plus]:bg-success', arrow: 'text-success' },
+  task: { idle: 'text-lead-task hover:bg-lead-task/10', active: 'bg-lead-task text-white [&_.tool-plus]:bg-lead-task', arrow: 'text-lead-task' },
+} as const;
+export type CardToolTone = keyof typeof CARD_TOOL_TONES;
+
+/** Line only half triangle, 10px under the chosen tool. */
+export function CardToolArrow({ tone }: { tone: CardToolTone }) {
+  return <svg aria-hidden="true" viewBox="0 0 12 7" className={cn('crm-tool-arrow pointer-events-none absolute left-1/2 top-[calc(100%+10px)] h-[7px] w-3 -translate-x-1/2', CARD_TOOL_TONES[tone].arrow)}><path d="M1 6 6 1 11 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+
+export function cardToolButtonClass(tone: CardToolTone, active: boolean, extra?: string) {
+  return cn('relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors duration-300 disabled:opacity-50', active ? CARD_TOOL_TONES[tone].active : cn('bg-transparent', CARD_TOOL_TONES[tone].idle), extra);
+}
+
+export function CardToolButton({ tone, active, label, title, onClick, disabled, children }: { tone: CardToolTone; active: boolean; label: string; title?: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return <button type="button" aria-label={label} title={title ?? label} aria-expanded={active} aria-pressed={active} disabled={disabled} onClick={onClick} className={cardToolButtonClass(tone, active)}>
+    {children}
+    {active && <CardToolArrow tone={tone} />}
+  </button>;
+}
+
+/** Find buyers: one person with a plus in the top right corner, like the task bell. */
+export function PersonPlusIcon({ className, ...props }: LucideProps) {
+  return <span className="relative inline-flex shrink-0">
+    <User className={className} {...props} />
+    <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />
+  </span>;
+}
+
+/**
+ * The panel a tool opens: drops in slowly with an elastic ease, shows the same logo as the toolbar,
+ * and closes with an up arrow (or by tapping the tool again). Inner close buttons are hidden.
+ */
+export function CardToolPanel({ tone, icon, title, onClose, children }: { tone: CardToolTone; icon: ReactNode; title: string; onClose: () => void; children: ReactNode }) {
+  return <section dir="rtl" aria-label={title} className="crm-tool-panel relative z-20 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+    <header className="flex items-center gap-2 border-b border-border px-3 py-2">
+      <span className={cn('inline-flex h-10 w-10 shrink-0 items-center justify-center', CARD_TOOL_TONES[tone].arrow)}>{icon}</span>
+      <h2 className="min-w-0 flex-1 truncate text-base font-bold">{title}</h2>
+      <button type="button" aria-label={`סגירת ${title}`} title="סגירה" onClick={onClose} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronUp className="h-6 w-6" /></button>
+    </header>
+    <div className="crm-tool-panel-body">{children}</div>
+  </section>;
+}

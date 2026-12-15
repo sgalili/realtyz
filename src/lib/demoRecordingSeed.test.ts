@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRecordingActivity, buildRecordingCampaigns, buildRecordingSeed, RECORDING_REAL_CONTACT } from './demoRecordingSeed';
+import { buildRecordingActivity, buildRecordingCampaigns, buildRecordingDashboard, buildRecordingSeed, RECORDING_REAL_CONTACT } from './demoRecordingSeed';
 
 describe('recording workspace seed', () => {
   const seed = buildRecordingSeed('11111111-2222-3333-4444-555555555555', 'https://toraff.co.il');
@@ -38,5 +38,15 @@ describe('recording workspace activity and campaigns', () => {
     expect(pending.length).toBeGreaterThan(0);
     expect(pending.every(r => r.target_ref === `${RECORDING_REAL_CONTACT.phone}@c.us`)).toBe(true);
     expect(rows.filter(r => r.status === 'completed').length).toBeGreaterThan(5);
+  });
+  it('fills every dashboard card with chats, spotted listings, matches and alerts, never touching Yoram', () => {
+    const d = buildRecordingDashboard('owner', leads, listings);
+    const yoram = leads.find(l => l.phone_number === RECORDING_REAL_CONTACT.phone)!.id;
+    expect(new Set(d.messages.map(m => m.lead_id)).size).toBeGreaterThanOrEqual(5);
+    expect(d.pendingListings.every(l => l.status === 'pending' && !l.slug.startsWith('demo-rec-'))).toBe(true);
+    expect(d.matches.length).toBeGreaterThanOrEqual(3);
+    expect(d.alerts.length).toBe(3);
+    expect(JSON.stringify(d)).not.toContain(yoram);
+    expect(JSON.stringify(d)).not.toMatch(/דוגמה|מומצא|הדמיה|להדגמה/);
   });
 });

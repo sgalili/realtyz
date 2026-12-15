@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleHelp, Loader2, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { RitaAvatar } from '@/components/RitaAvatar';
+import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -165,7 +165,7 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName,
         {/* Concentric radii: each 2px border + 1px gap adds exactly 3px to the 6px photo corner. */}
         <span className={cn('inline-flex', callRing ? (ritaMode === 'off' ? 'rounded-[9px] border-2 border-call p-px' : 'rounded-[12px] border-2 border-call p-px') : '')}>
           <span className={cn('inline-flex', ritaMode === 'off' ? (callRing ? 'rounded-[6px]' : 'rounded-[8px] border-2 border-muted-foreground/60') : cn('rounded-[9px] border-2 p-px', ritaMode === 'autopilot' ? 'border-success' : 'border-[#f97316]'))}>
-            <RitaAvatar className={cn('h-[24px] w-[24px] !rounded-[6px] ring-0', avatarClassName)} imageClassName={cn(ritaMode === 'off' && 'grayscale')} />
+            <RitaAutomationIcon mode={ritaMode} scopes={clientKind && clientKind !== 'all' ? [`client:${clientKind}`] : []} className={avatarClassName} iconClassName="h-[24px] w-[24px]" plusClassName="bg-primary text-primary-foreground" />
           </span>
         </span>
       </span>

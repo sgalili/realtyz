@@ -163,10 +163,10 @@ export function ClientWhatsAppScanPanel({
 
   return (
     <Card dir="rtl" className="relative border-primary/20 shadow-none">
-      <Button type="button" variant="ghost" size="icon" className="absolute left-2 top-2 z-10" aria-label="סגירת סריקת וואטסאפ" title="סגירה" onClick={onClose}><X className="h-5 w-5" /></Button>
+      <Button type="button" variant="ghost" size="icon" data-inline-close className="absolute left-2 top-2 z-10" aria-label="סגירת סריקת וואטסאפ" title="סגירה" onClick={onClose}><X className="h-5 w-5" /></Button>
       <CardContent className="space-y-5 p-4 sm:p-5">
-        <div className="flex items-start gap-3 pl-8">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ScanSearch className="h-5 w-5" /></div>
+        <div className="flex items-start gap-3 pl-8 [.crm-tool-panel-body_&]:pl-0">
+          <div data-panel-icon className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ScanSearch className="h-5 w-5" /></div>
           <div className="min-w-0">
             <h2 className="text-lg font-bold">סריקת וואטסאפ מול {fullName || 'הלקוח'}</h2>
             <p className="mt-1 text-base leading-6 text-muted-foreground">ייבוא שיחה, תקציר ומשימות. בחצי אוטומטי ובאוטומטי ריטה מכינה גם טיוטה, ושום הודעה לא נשלחת בלי אישורך.</p>
@@ -189,8 +189,7 @@ export function ClientWhatsAppScanPanel({
           {range === 'all' && <p className="text-base text-muted-foreground">ייסרק כל מה שהחיבור האישי מספק, עד 1,000 הודעות אחרונות.</p>}
         </section>
 
-        <section aria-labelledby="scan-rita-title" className="rounded-xl border border-border bg-muted/20 p-3">
-          <h3 id="scan-rita-title" className="mb-3 text-base font-semibold">מצב ריטה מול הלקוח הזה</h3>
+        <section aria-label="מצב ריטה ללקוח" className="rounded-xl border border-border bg-muted/20 p-3">
           <RitaModeSelector size="lg" showCurrent hints={SCAN_RITA_HINTS} className="w-full [&_[role=radiogroup]]:grid [&_[role=radiogroup]]:grid-cols-3" label="מצב ריטה ללקוח בסריקת וואטסאפ" identityScopes={[`lead:${leadId}`]} value={ritaMode} onChange={mode => void onRitaModeChange(mode)} />
         </section>
 
