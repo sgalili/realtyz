@@ -20,6 +20,7 @@ import { Plus,
   User,
   Check,
   ArrowLeft,
+  History,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -615,6 +616,14 @@ export function PageHero() {
             {searchParams.get('search') === '1' && <Button size="icon" variant="ghost" aria-label="סגירת חיפוש פרויקטים" title="סגירת חיפוש" className="absolute -end-1 -top-1 h-5 w-5 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.delete('search'); return next; }, { replace: true })}><X className="!h-3 !w-3" /></Button>}
           </div>}
           {access.properties && location.pathname === '/properties' && <PropertiesHeroSearchButton />}
+          {/* Inside a channel's campaign creation: opposite the back arrow, the channel's campaign history and reports (sent, queued, scheduled). */}
+          {campaignChannel && !(searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (
+            <Button size="icon" variant="ghost" aria-label="דוחות והיסטוריית הקמפיינים בערוץ" title="דוחות והיסטוריית הקמפיינים"
+              className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
+              onClick={() => navigate(campaignChannelListUrl(campaignChannel))}>
+              <History className="!h-6 !w-6" strokeWidth={2.2} />
+            </Button>
+          )}
           {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {(location.pathname === '/affiliate' || location.pathname.startsWith('/affiliate-network')) && <AffiliateProgramHelp />}
           {false && isMyAdsPage && (

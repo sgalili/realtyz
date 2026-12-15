@@ -25,6 +25,7 @@ type Doc = {
   pdf_url: string | null;
   property_address?: string | null;
   tour_date?: string | null;
+  intro_text?: string | null;
 };
 
 /** "יום שני, 14/09/2026, 17:30" from an ISO / datetime-local tour date. */
@@ -242,6 +243,7 @@ export default function SignDocument() {
       </header>
 
       <div className="max-w-4xl mx-auto px-4 py-6 pb-24 space-y-5 sm:px-6">
+        {doc.intro_text && <Card className="whitespace-pre-wrap break-words p-4 text-base leading-7">{doc.intro_text}</Card>}
         <Card className="overflow-hidden">
           {doc.pdf_url ? (
             <PdfInlineViewer url={doc.pdf_url} className="h-[75dvh] min-h-[30rem]" />

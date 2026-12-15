@@ -68,7 +68,7 @@ export const runWaGroupRules = createServerFn({ method: 'POST' }).middleware([re
   const { runWaRules } = await import('./waGroupMonitor.server');
   return runWaRules(supabaseAdmin, context.userId, data.workspace, data.ids, data.accountId, data.days);
 });
-export const actOnWaGroupFinding = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => identity.extend({ action: z.enum(['mode', 'draft', 'send', 'dismiss']), mode: z.enum(['manual', 'autopilot', 'copilot']).optional(), confirmed: z.boolean().default(false), text: z.string().trim().max(2000).optional() }).parse(input)).handler(async ({ data, context }) => {
+export const actOnWaGroupFinding = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => identity.extend({ action: z.enum(['mode', 'draft', 'send', 'dismiss']), mode: z.enum(['manual', 'autopilot', 'copilot']).optional(), confirmed: z.boolean().default(false), text: z.string().trim().max(2000).optional(), guidance: z.string().trim().max(1000).optional() }).parse(input)).handler(async ({ data, context }) => {
   await guard(context.supabase, context.userId, data.workspace);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { draftWaReply, requireWaActivityRunning } = await import('./waGroupMonitor.server');
@@ -78,7 +78,7 @@ export const actOnWaGroupFinding = createServerFn({ method: 'POST' }).middleware
   const finding = found.data;
   if (data.action === 'dismiss') { await supabaseAdmin.from('wa_group_monitor_findings').update({ status: 'dismissed', mode: 'manual' }).eq('id', data.id); return { ok: true }; }
   await requireWaActivityRunning(supabaseAdmin, data.workspace, finding.instance_id);
-  if (data.action === 'draft') { await draftWaReply(supabaseAdmin, finding); return { ok: true }; }
+  if (data.action === 'draft') { const drafted = await draftWaReply(supabaseAdmin, finding, data.guidance); return { ok: true, questions: drafted.questions as string[] }; }
   if (data.action === 'mode') {
     if (!data.mode) throw new Error('יש לבחור מצב');
     if (data.mode === 'autopilot' && !data.confirmed) throw new Error('טייס אוטומטי דורש הסכמה נפרדת לשליחה');

@@ -2776,3 +2776,11 @@ button.wa-bare-icon,
 /* Folded activity ticker: the next item slides in from the left (a swipe back comes from the right). */
 @keyframes timeline-ticker-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 @keyframes timeline-ticker-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+
+/* Chat bubble tail: a small rounded point at the top corner, toward the sender's photo. */
+.chat-tail-left, .chat-tail-right { position: relative; }
+.chat-tail-left { border-top-left-radius: 0; }
+.chat-tail-right { border-top-right-radius: 0; }
+.chat-tail-left::before, .chat-tail-right::before { content: ''; position: absolute; top: 0; width: 10px; height: 14px; background: inherit; }
+.chat-tail-left::before { left: -9px; -webkit-mask: radial-gradient(circle at 0 100%, transparent 11.5px, #000 12px); mask: radial-gradient(circle at 0 100%, transparent 11.5px, #000 12px); }
+.chat-tail-right::before { right: -9px; -webkit-mask: radial-gradient(circle at 100% 100%, transparent 11.5px, #000 12px); mask: radial-gradient(circle at 100% 100%, transparent 11.5px, #000 12px); }

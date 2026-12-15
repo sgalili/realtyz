@@ -186,13 +186,13 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
         <div ref={listRef} className={cn('space-y-2 overflow-y-auto px-1 pb-2 text-xs', chatHeight == null ? 'max-h-40' : 'min-h-0 flex-1')}>
           <div className="is-assistant group flex w-full items-start gap-2">
             <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />
-            <p className="max-w-[78%] whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2 text-xs text-foreground">{firstName ? `היי ${firstName}, מה עושים היום?` : RITA_CHAT_GREETING}</p>
+            <p className="chat-tail-right max-w-[78%] whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2 text-xs text-foreground">{firstName ? `היי ${firstName}, מה עושים היום?` : RITA_CHAT_GREETING}</p>
           </div>
           {messages.map((message, index) => {
             const mine = message.role === 'user';
             return <div key={index} className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
               {mine ? <RitaUserAvatar className="mt-0.5 h-7 w-7 shrink-0 border border-border" /> : <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />}
-              {(() => { const parsed = mine ? { text: message.content, links: [] } : extractRitaActionLinks(message.content); return <div className="min-w-0"><p className={cn('whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-xs', mine ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground')}>{parsed.text}</p>{parsed.links.map(link => <Button key={link.href} type="button" size="sm" variant="outline" className="mt-1.5 h-8 text-xs" data-primary-action="false" onClick={() => navigate(link.href)}>{link.label}</Button>)}</div>; })()}
+              {(() => { const parsed = mine ? { text: message.content, links: [] } : extractRitaActionLinks(message.content); return <div className="min-w-0"><p className={cn('whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-xs', mine ? 'chat-tail-left bg-[#d9fdd3] text-[#111b21]' : 'chat-tail-right bg-muted text-foreground')}>{parsed.text}</p>{parsed.links.map(link => <Button key={link.href} type="button" size="sm" variant="outline" className="mt-1.5 h-8 text-xs" data-primary-action="false" onClick={() => navigate(link.href)}>{link.label}</Button>)}</div>; })()}
             </div>;
           })}
           {loading && <div className="flex items-center gap-2"><RitaAvatar className="h-7 w-7" /><p className="animate-pulse text-muted-foreground">ריטה חושבת…</p></div>}
@@ -228,7 +228,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
         ) : text.trim() ? (
           <ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="mb-1 h-10 w-10 shrink-0" aria-label="שליחה" />
         ) : (
-          <Button type="button" size="icon" onClick={startRecording} className="mb-1 h-9 w-9 shrink-0 rounded-full" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
+          <Button type="button" size="icon" onClick={startRecording} className="mb-1 h-9 w-9 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
         )}
       </form>
     </div>

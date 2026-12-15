@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Timer } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -43,7 +43,7 @@ export function DeliverySettings({ enabled, campaignSettings = false, locked = f
   const safeDelay = Math.max(delayMin, Math.min(delayMax, 240));
   return <div className="space-y-3" dir="rtl">
     {(!headless || campaignSettings) && <button type="button" className={`wa-settings-trigger flex w-full items-center justify-between gap-3 py-2 text-sm font-semibold ${unframed ? '' : 'rounded-md border border-border bg-card px-3'}`} aria-expanded={expanded} aria-label={campaignSettings ? "שליחה מדורגת" : "הגדרות שליחה"} onClick={() => setExpanded(open => !open)}>
-      <span className="flex items-center gap-2"><span className="sr-only">{enabled ? 'פעיל' : 'כבוי'}</span><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${enabled ? 'bg-success' : 'bg-muted-foreground/40'}`} /><span>{campaignSettings ? "שליחה מדורגת" : "הגדרות שליחה"}</span></span>
+      <span className="flex items-center gap-2"><span className="sr-only">{enabled ? 'פעיל' : 'כבוי'}</span>{campaignSettings && <Timer aria-hidden className="h-[18px] w-[18px] text-muted-foreground" />}<span>{campaignSettings ? "שליחה מדורגת" : "הגדרות שליחה"}</span><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${enabled ? 'bg-success' : campaignSettings ? 'bg-destructive' : 'bg-muted-foreground/40'}`} /></span>
       <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
     </button>}
     <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
