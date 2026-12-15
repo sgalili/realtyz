@@ -43,7 +43,8 @@ export default function PropertyContactActions({
   compact = false,
   showShare = true,
   shareOnly = false,
-  defaultAllActions = false,
+  // Every property shows all three actions (details, WhatsApp, phone) unless its owner turned one off.
+  defaultAllActions = true,
   shareButtonClassName,
   className,
   style,

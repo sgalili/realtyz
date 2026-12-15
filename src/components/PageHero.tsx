@@ -652,7 +652,9 @@ export function PageHero() {
               <ArrowLeft className="!h-5 !w-5 -scale-x-100" strokeWidth={2.5} />
             </Button>
           )}
-          {/^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
+          {/^\/clients\/(sellers|landlords)\/?$/.test(location.pathname) && searchParams.get('view') !== 'clients' && !searchParams.get('lead') && !clientCardOpen
+            ? <PropertiesHeroSearchButton />
+            : /^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
           {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}
           {/* Calling the client lives in the band, white, on the right, opposite the back arrow: one tap dials. */}
           {clientCardOpen && clientHeroIdentity?.phone && <a href={`tel:${clientHeroIdentity.phone}`} aria-label={`חיוג אל ${clientHeroIdentity.name}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><Phone className="h-6 w-6" strokeWidth={2.2} /></a>}

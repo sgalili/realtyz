@@ -23,8 +23,7 @@ import {
   Settings,
   Mail,
   Eye,
-  type LucideProps,
-} from 'lucide-react';
+  type LucideProps, MessageSquare } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useEffect, useState } from 'react';
 import { NavLink } from '@/components/NavLink';
@@ -149,8 +148,8 @@ const NAV_ITEMS: NavItem[] = [
   {
     title: 'צ׳אטים/קהילה',
     url: '/inbox',
-    icon: MessageCircle,
-    iconColor: '!text-[hsl(var(--nav-chats))]', // cyan-700
+    icon: MessageSquare,
+    iconColor: '!text-[hsl(var(--nav-chats))] chats-glow', // glowing blue, rectangular bubble
     badgeClass: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
     aliases: ['/communication'],
   },
@@ -194,8 +193,8 @@ const PARTNER_NAV_ITEMS: NavItem[] = [
   {
     title: 'צ׳אטים/קהילה',
     url: '/partner/chats',
-    icon: MessageCircle,
-    iconColor: '!text-[hsl(var(--nav-chats))]', // cyan-700
+    icon: MessageSquare,
+    iconColor: '!text-[hsl(var(--nav-chats))] chats-glow', // glowing blue, rectangular bubble
     badgeClass: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
   },
   {

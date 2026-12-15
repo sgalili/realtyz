@@ -385,7 +385,7 @@ button.publication-limit-link:focus-visible {
     --nav-contacts: 161 94% 30%;
     --nav-properties: 37 91% 37%;
     --nav-developers: 215 25% 27%;
-    --nav-chats: 189 94% 30%;
+    --nav-chats: 214 100% 52%;
     --nav-deals: 347 77% 41%;
     --nav-partners: 263 70% 50%;
     --nav-invite: 175 77% 26%;
@@ -2784,3 +2784,6 @@ button.wa-bare-icon,
 .chat-tail-left::before, .chat-tail-right::before { content: ''; position: absolute; top: 0; width: 10px; height: 14px; background: inherit; }
 .chat-tail-left::before { left: -9px; -webkit-mask: radial-gradient(circle at 0 100%, transparent 11.5px, #000 12px); mask: radial-gradient(circle at 0 100%, transparent 11.5px, #000 12px); }
 .chat-tail-right::before { right: -9px; -webkit-mask: radial-gradient(circle at 100% 100%, transparent 11.5px, #000 12px); mask: radial-gradient(circle at 100% 100%, transparent 11.5px, #000 12px); }
+
+/* Chats icon: glowing blue rectangular bubble everywhere it marks chats. */
+.chats-glow { filter: drop-shadow(0 0 3px hsl(var(--nav-chats) / 0.55)); }

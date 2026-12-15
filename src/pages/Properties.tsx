@@ -173,7 +173,8 @@ function saveCache(s: SavedState, scope: string) {
   try { sessionStorage.setItem(`${CACHE_KEY}:${scope}`, JSON.stringify(s)); } catch { /* ignore */ }
 }
 
-export default function Properties() {
+/** lockedDeal: the same page inside the sellers (sale) or landlords (rent) page, showing only the office's own properties of that deal. */
+export default function Properties({ lockedDeal }: { lockedDeal?: 'sale' | 'rent' } = {}) {
   const brokersOnly = useBrokersOnly();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -185,7 +186,7 @@ export default function Properties() {
   // Exact total of live workspace listings — the table only lazy-loads up to
   // 200 rows, so the counter pill must not rely on the rendered length.
   const { data: totalListingsCount } = useQuery({
-    queryKey: ['properties-total-count', activeWorkspaceId ?? 'anon'],
+    queryKey: ['properties-total-count', activeWorkspaceId ?? 'anon', lockedDeal ?? 'all'],
     enabled: !!user && !!activeWorkspaceId,
     staleTime: 60_000,
     queryFn: async () => {
@@ -193,16 +194,18 @@ export default function Properties() {
         .from('listings')
         .select('*', { count: 'exact', head: true })
         .eq('workspace_owner_id', activeWorkspaceId as string)
-        .neq('status', 'discarded').is('canonical_duplicate_of', null).not('status', 'in', '(sold,removed,deleted,closed,archived,off_market,נמכר,הוסר)');
+        .neq('status', 'discarded').is('canonical_duplicate_of', null).in('deal_type', lockedDeal ? [lockedDeal] : ['sale', 'rent']).not('status', 'in', '(sold,removed,deleted,closed,archived,off_market,נמכר,הוסר)');
       if (error) return null;
       return (count as number) ?? 0;
     },
   });
-  const cacheScope = user?.id && activeWorkspaceId ? `${user.id}:${activeWorkspaceId}` : 'anon';
+  const cacheScope = `${user?.id && activeWorkspaceId ? `${user.id}:${activeWorkspaceId}` : 'anon'}${lockedDeal ? `:${lockedDeal}` : ''}`;
   const cached = useMemo(() => loadCache(cacheScope), [cacheScope]);
 
   const [q, setQ] = useState<string>(cached?.q ?? '');
-  const [listingType, setListingType] = useState<ListingType | 'all'>(cached?.listingType ?? 'all');
+  const [listingTypeState, setListingTypeState] = useState<ListingType | 'all'>(lockedDeal ?? cached?.listingType ?? 'all');
+  const listingType: ListingType | 'all' = lockedDeal ?? listingTypeState;
+  const setListingType: typeof setListingTypeState = (next) => { if (!lockedDeal) setListingTypeState(next); };
   const [city, setCity] = useState<string>(cached?.city ?? 'כל הערים');
   const [propertyType, setPropertyType] = useState<PropertyType | 'all'>(cached?.propertyType ?? 'all');
   const [rooms, setRooms] = useState<string>(cached?.rooms ?? 'any');
@@ -213,7 +216,7 @@ export default function Properties() {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [leadFilter, setLeadFilter] = useState(EMPTY_LEAD_FILTER);
-  const [advancedFilter, setAdvancedFilter] = useState<PropertyFilterState>(() => ({ ...EMPTY_PROPERTY_FILTER, dealType: cached?.listingType ?? 'all', city: cached?.city && cached.city !== 'כל הערים' ? cached.city : 'all', propertyType: cached?.propertyType ?? 'all', roomsMin: cached?.rooms && cached.rooms !== 'any' ? Number(cached.rooms) : null, priceMax: cached?.maxPrice && cached.maxPrice < PRICE_MAX ? cached.maxPrice : null, sizeMin: cached?.areaMin ? Number(cached.areaMin) : null }));
+  const [advancedFilter, setAdvancedFilter] = useState<PropertyFilterState>(() => ({ ...EMPTY_PROPERTY_FILTER, dealType: lockedDeal ?? cached?.listingType ?? 'all', city: cached?.city && cached.city !== 'כל הערים' ? cached.city : 'all', propertyType: cached?.propertyType ?? 'all', roomsMin: cached?.rooms && cached.rooms !== 'any' ? Number(cached.rooms) : null, priceMax: cached?.maxPrice && cached.maxPrice < PRICE_MAX ? cached.maxPrice : null, sizeMin: cached?.areaMin ? Number(cached.areaMin) : null }));
   const updateAdvancedFilter = (next: PropertyFilterState) => {
     setAdvancedFilter(next);
     setListingType(next.dealType);
@@ -232,7 +235,7 @@ export default function Properties() {
   const [sourceFilter, setSourceFilter] = useState<PropertySource | null>(null);
   const [selectedSources, setSelectedSources] = useState<PropertySource[]>(['yad2', 'homely', 'mine']);
   const { connected: homelyConnected } = useHomelyConnection();
-  const availableSources = useMemo<PropertySource[]>(() => homelyConnected ? ['yad2', 'homely', 'mine'] : ['yad2', 'mine'], [homelyConnected]);
+  const availableSources = useMemo<PropertySource[]>(() => lockedDeal ? ['mine'] : homelyConnected ? ['yad2', 'homely', 'mine'] : ['yad2', 'mine'], [homelyConnected, lockedDeal]);
   const activeSources = useMemo(() => selectedSources.filter(source => availableSources.includes(source)), [selectedSources, availableSources]);
   const [completedResults, setCompletedResults] = useState<UnifiedResult[] | null>(null);
   const toggleSource = (source: PropertySource) => { setSourceFilter(null); setSelectedSources(current => current.includes(source) ? current.filter(s => s !== source) : [...current, source]); };
@@ -1221,9 +1224,9 @@ export default function Properties() {
             <span className="whitespace-nowrap">{sourceLabel(source)}</span>
           </Button>)}
         </div>
-        <div className="inline-flex shrink-0 items-center gap-2.5" role="group" aria-label="סוג עסקה">
+        {!lockedDeal && <div className="inline-flex shrink-0 items-center gap-2.5" role="group" aria-label="סוג עסקה">
           {(['rent', 'sale'] as const).map(t => { const active = listingType === 'all' || listingType === t; return <Button key={t} size="sm" variant="ghost" onClick={() => setListingType(current => current === 'all' ? (t === 'rent' ? 'sale' : 'rent') : current === t ? current : 'all')} aria-pressed={active} className={`h-8 gap-1 px-0 text-[13px] hover:bg-transparent hover:text-inherit focus-visible:bg-transparent ${active ? 'font-bold text-foreground' : 'font-normal text-muted-foreground/40'}`}><span className={`h-2 w-2 rounded-full ${t === 'rent' ? 'bg-sale' : 'bg-success'} ${active ? 'opacity-100' : 'opacity-30'}`} />{LISTING_TYPE_LABELS_HE[t]}</Button>; })}
-        </div>
+        </div>}
           </div>
               {searchOpen && renderToolsRow("property-tools-row")}
             </div>

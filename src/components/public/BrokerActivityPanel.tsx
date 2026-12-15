@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import { useNavigate } from '@/lib/router-compat';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, CalendarClock, MessageCircle, Megaphone, Users } from 'lucide-react';
+import { Building2, CalendarClock, MessageCircle, Megaphone, Users, MessageSquare } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { TERMINAL_LISTING_STATUSES } from '@/lib/publicationSettings';
 
@@ -55,7 +55,7 @@ export function BrokerActivityShortcuts({ owner, onNavigate }: { owner: string; 
   const items = [
     { icon: Building2, label: 'הנכסים שלי', value: counts?.listings, to: '/properties' },
     { icon: Users, label: 'קונים', value: counts?.leads, to: '/clients/buyers' },
-    { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox' },
+    { icon: MessageSquare, label: 'צ׳אטים', to: '/inbox' },
     { icon: Megaphone, label: 'קמפיינים', to: '/campaigns' },
     { icon: CalendarClock, label: 'סיורים ושיחות קרובים', value: counts?.meetings, to: '/command-center' },
   ];

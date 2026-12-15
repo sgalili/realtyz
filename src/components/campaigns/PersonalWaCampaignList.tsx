@@ -12,8 +12,7 @@ import {
   Clock,
   UserRound,
   Users,
-  X,
-} from "lucide-react";
+  X, } from 'lucide-react';
 import { Link } from "@tanstack/react-router";
 import { useNavigate } from "@/lib/router-compat";
 import { toast } from "sonner";
@@ -510,7 +509,7 @@ function ChatAction({ href, name, batch, chat }: { href: string; name: string; b
       }}
     >
       {/* Same icon and color as Chats in the side menu. */}
-      <MessageCircle className="h-4 w-4 !text-[hsl(var(--nav-chats))]" />
+      <MessageSquare className="chats-glow h-4 w-4 !text-[hsl(var(--nav-chats))]" />
     </Button>
   );
 }
