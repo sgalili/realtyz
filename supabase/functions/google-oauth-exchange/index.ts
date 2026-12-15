@@ -132,6 +132,7 @@ async function fetchGmailIdentity(accessToken: string) {
     platform: 'gmail' as const,
     account_name: json.email ?? 'Gmail',
     email: json.email,
+    picture: typeof json.picture === 'string' ? json.picture : null,
     verified_at: new Date().toISOString(),
   };
 }

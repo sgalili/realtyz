@@ -303,7 +303,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
         youtube:     isLiveGeneric(findSC('youtube')),
         facebook:    isLiveGeneric(findSC('facebook')),
       });
-      setEmailAccountInfo({ count: gmailAccountCount, addresses: gmailAddresses });
+      setEmailAccountInfo({ count: gmailAccountCount, addresses: gmailAddresses, picture: liveGmailRows.map((r) => r?.credentials?.verified_identity?.picture ?? r?.credentials?.picture ?? r?.credentials?.avatar_url ?? null).find(Boolean) ?? null });
       setConnectedAccounts({
         email: gmailLive
           ? (gmailAccountCount > 1
@@ -561,7 +561,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   // of personal Gmail. Auto-suggested when recipient count > 100.
   const [emailSendRate, setEmailSendRate] = useState<'burst' | 'safe' | 'slow'>('safe');
   const [preferResend, setPreferResend] = useState(false);
-  const [emailAccountInfo, setEmailAccountInfo] = useState<{ count: number; addresses: string[] }>({ count: 0, addresses: [] });
+  const [emailAccountInfo, setEmailAccountInfo] = useState<{ count: number; addresses: string[]; picture?: string | null }>({ count: 0, addresses: [] });
   const [resendReady, setResendReady] = useState(false);
   // Dedicated-email sender setup: branded @toraff.co.il alias or connected Gmail.
   const [emailAlias, setEmailAlias] = useState<string | null>(null);
@@ -1259,28 +1259,26 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     return (
       <div className="mx-auto w-full max-w-3xl space-y-6" dir="rtl">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base text-center">הגדרת שולח ההודעות</CardTitle>
-            <p className="text-center text-sm text-muted-foreground">בחרו מאיזו תיבה תישלח ההודעה לפני בחירת נמענים.</p>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-2 rounded-lg border border-border p-3">
-              <Label>כתובת דומיין TORAFF</Label>
+          <CardContent className="space-y-3 pt-6">
+            {/* Top: personal Gmail. Google's neutral (silver) sign in button with the official logo; once connected, the account's photo. */}
+            {emailAccountInfo.count > 0
+              ? <button type="button" onClick={() => setEmailSenderChosen('gmail')} className="inline-flex h-12 w-full items-center justify-center gap-[10px] rounded-full bg-[#F2F2F2] px-4 text-[15px] font-medium leading-5 text-[#1F1F1F] transition hover:bg-[#E8E8E8]" style={{ fontFamily: "'Google Sans', Roboto, Arial, sans-serif" }}>
+                  {emailAccountInfo.picture ? <img src={emailAccountInfo.picture} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full object-cover" /> : <svg aria-hidden="true" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>}
+                  <span className="min-w-0 truncate">שליחה מחשבון Gmail{emailAccountInfo.addresses[0] ? <span dir="ltr" className="ms-1 font-normal">{emailAccountInfo.addresses[0]}</span> : null}</span>
+                </button>
+              : <button type="button" onClick={() => handleConnectChannel('email')} className="inline-flex h-12 w-full items-center justify-center gap-[10px] rounded-full bg-[#F2F2F2] px-4 text-[15px] font-medium leading-5 text-[#1F1F1F] transition hover:bg-[#E8E8E8]" style={{ fontFamily: "'Google Sans', Roboto, Arial, sans-serif" }}><svg aria-hidden="true" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>התחברות עם Gmail</button>}
+            <div className="flex items-center gap-3 text-sm text-muted-foreground" aria-hidden><span className="h-px flex-1 bg-border" />או<span className="h-px flex-1 bg-border" /></div>
+            {/* Below: a TORAFF domain address. The save button appears only once the name is edited; the server refuses a name another user holds. */}
+            <div className="space-y-2">
               <div dir="ltr" className="flex items-stretch overflow-hidden rounded-lg border border-border bg-background focus-within:ring-2 focus-within:ring-primary/50">
-                <Input value={aliasPrefix} onChange={(e) => setAliasPrefix(e.target.value)} aria-label="שם התיבה" dir="ltr" className="h-11 flex-1 rounded-none border-0 text-left font-mono text-base focus-visible:ring-0 focus-visible:ring-offset-0" />
+                <Input value={aliasPrefix} onChange={(e) => setAliasPrefix(e.target.value)} placeholder="your name" aria-label="שם התיבה בדומיין TORAFF" dir="ltr" className="h-11 flex-1 rounded-none border-0 text-left font-mono text-base placeholder:text-[#b8bec7] focus-visible:ring-0 focus-visible:ring-offset-0" />
                 <div className="flex items-center border-l border-border bg-muted/60 px-3 font-mono text-sm" dir="ltr">@{EMAIL_SENDER_DOMAIN}</div>
               </div>
               {emailAlias && sanitizeEmailAlias(aliasPrefix) === emailAlias
                 ? <Button type="button" className="w-full" onClick={() => setEmailSenderChosen('alias')}>שליחה מ־<span dir="ltr">{emailAlias}@{EMAIL_SENDER_DOMAIN}</span></Button>
-                : <Button type="button" className="w-full" disabled={sanitizeEmailAlias(aliasPrefix).length < 2 || aliasSaving} onClick={() => void saveAlias().then((ok) => { if (ok) setEmailSenderChosen('alias'); })}>
+                : aliasPrefix.trim() && <Button type="button" variant="success" className="w-full" disabled={sanitizeEmailAlias(aliasPrefix).length < 2 || aliasSaving} onClick={() => void saveAlias().then((ok) => { if (ok) setEmailSenderChosen('alias'); })}>
                   {aliasSaving ? 'שומר…' : 'שמור והמשך עם כתובת זו'}
                 </Button>}
-            </div>
-            <div className="space-y-2 rounded-lg border border-border p-3 text-center">
-              <Label className="block">או חיבור Gmail אישי</Label>
-              {emailAccountInfo.count > 0
-                ? <Button type="button" variant="outline" className="w-full gap-2" onClick={() => setEmailSenderChosen('gmail')}><Mail className="h-4 w-4" />שליחה מחשבון Gmail המחובר</Button>
-                : <button type="button" onClick={() => handleConnectChannel('email')} className="inline-flex h-10 w-full items-center justify-center gap-[10px] rounded-md border border-[#747775] bg-[#FFFFFF] px-3 text-sm font-medium leading-5 text-[#1F1F1F] transition hover:bg-[#F8F9FA]" style={{ fontFamily: "'Google Sans', Roboto, Arial, sans-serif" }}><svg aria-hidden="true" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg><span>התחברות עם Google</span></button>}
             </div>
           </CardContent>
         </Card>
