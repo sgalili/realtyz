@@ -652,7 +652,7 @@ export function PageHero() {
               <ArrowLeft className="!h-5 !w-5 -scale-x-100" strokeWidth={2.5} />
             </Button>
           )}
-          {/^\/clients\/(sellers|landlords)\/?$/.test(location.pathname) && searchParams.get('view') !== 'clients' && !searchParams.get('lead') && !clientCardOpen
+          {/^\/clients\/(sellers|landlords|all)\/?$/.test(location.pathname) && searchParams.get('view') !== 'clients' && !searchParams.get('lead') && !clientCardOpen
             ? <PropertiesHeroSearchButton />
             : /^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
           {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}

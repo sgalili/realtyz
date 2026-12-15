@@ -1,3 +1,4 @@
+import { TERMINAL_LISTING_STATUSES } from '@/lib/publicationSettings';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/hooks/useAuth';
@@ -39,7 +40,9 @@ export function useSidebarCounts() {
           .select('id', { count: 'exact', head: true })
           .eq('workspace_owner_id', workspaceOwnerId)
           .eq('deal_type', deal)
-          .neq('status', 'discarded');
+          // Same rule as the properties list itself, so the menu, hero and page agree.
+          .is('canonical_duplicate_of', null)
+          .not('status', 'in', `(${TERMINAL_LISTING_STATUSES.join(',')})`);
         if (countError) throw countError;
         return count ?? 0;
       };

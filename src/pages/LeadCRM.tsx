@@ -5,6 +5,7 @@ import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { lazy, Suspense } from 'react';
+import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
 // The chats page in embedded mode: only this client's WhatsApp conversation, inside the card's tool panel.
 const EmbeddedClientChat = lazy(() => import('@/pages/OmnichannelInbox'));
@@ -2017,7 +2018,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const messageSentiment = getSentimentFromMessages(activeVoterMessages);
   const managedLeadOpen = showFullClientCard(user?.id, activeWorkspaceId, selectedVoter, selectedVoterId);
   // Sellers and landlords open on their properties; ?view=clients shows the clients list.
-  const ownerKind = lockedKind === 'seller' || lockedKind === 'landlord';
+  const ownerKind = lockedKind === 'seller' || lockedKind === 'landlord' || (allClients && !lockedKind);
+  const { data: ownerCounts } = useSidebarCounts();
+  const propertiesCount = lockedKind === 'seller' ? ownerCounts?.sellers : lockedKind === 'landlord' ? ownerCounts?.landlords : (ownerCounts ? (ownerCounts.sellers ?? 0) + (ownerCounts.landlords ?? 0) : undefined);
+  const peopleCount = lockedKind === 'seller' ? ownerCounts?.sellerClients : lockedKind === 'landlord' ? ownerCounts?.landlordClients : ownerCounts?.clients;
+  const peopleLabel = lockedKind === 'seller' ? 'מוכרים' : lockedKind === 'landlord' ? 'משכירים' : 'לקוחות';
   const [ownerSearch, setOwnerSearch] = useSearchParams();
   const ownerView: 'properties' | 'clients' = ownerSearch.get('view') === 'clients' ? 'clients' : 'properties';
   const setOwnerView = (v: 'properties' | 'clients') => setOwnerSearch(current => { const next = new URLSearchParams(current); if (v === 'clients') next.set('view', 'clients'); else next.delete('view'); return next; }, { replace: true });
@@ -2148,9 +2153,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
       {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="mx-auto mb-2 mt-3 flex w-full max-w-xs rounded-full bg-muted p-1">
-        {(['properties', 'clients'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? 'נכסים' : 'לקוחות'}</button>)}
+        {(['properties', 'clients'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} נכסים`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
       </div>}
-      {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage lockedDeal={lockedKind === 'seller' ? 'sale' : 'rent'} /></Suspense>}
+      {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : undefined} ownOnly /></Suspense>}
       {/* Data Table */}
       {!embeddedLeadId && !managedLeadOpen && !(ownerKind && ownerView === 'properties') && <Card className="rounded-none border-0 bg-transparent shadow-none">
         {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
