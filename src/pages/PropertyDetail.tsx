@@ -810,6 +810,8 @@ export default function PropertyDetail() {
         ...(form.status ? { status: form.status } : {}),
         source_url: form.source_url || null,
         media_photos: form.photos,
+        // The cover follows the gallery, so lists never keep showing a removed photo.
+        image_url: (form.photos[0] as string | undefined) ?? null,
         features: preserveListingFeatures(data?.row?.features, Array.from(new Set([...manualFeatures, ...featureLabels]))) as never,
         source_metadata: newMeta as never,
       }).eq('id', id);

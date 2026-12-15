@@ -235,6 +235,8 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
           parking,
           elevator,
           media_photos: photos,
+          // The cover follows the gallery, so lists never keep showing a removed photo.
+          image_url: (photos[0] as string | undefined) ?? null,
           source_metadata: {
             ...((property as any)?.source_metadata ?? {}),
             photos,
