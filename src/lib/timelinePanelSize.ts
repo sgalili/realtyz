@@ -1,7 +1,7 @@
-export const TIMELINE_PANEL_DEFAULT_HEIGHT = 176; // One heading line and two detail lines beside the activity date.
-export const TIMELINE_PANEL_MIN_HEIGHT = 144;
+export const TIMELINE_PANEL_DEFAULT_HEIGHT = 124; // Three lines: the date, the title and one line of content.
+export const TIMELINE_PANEL_MIN_HEIGHT = 108;
 export const TIMELINE_PANEL_MAX_HEIGHT = 720;
-export const TIMELINE_PANEL_COLLAPSE_BELOW = 120;
+export const TIMELINE_PANEL_COLLAPSE_BELOW = 90;
 
 export function timelinePanelHeightFromDrag(startHeight: number, deltaY: number) {
   return Math.round(Math.min(TIMELINE_PANEL_MAX_HEIGHT, Math.max(0, startHeight + deltaY)));
@@ -17,5 +17,5 @@ export function normalizeTimelinePanelHeight(value: number) {
 }
 
 export function timelinePanelStorageKey(userId: string | null | undefined, workspaceOwnerId: string | null | undefined) {
-  return `client-timeline-height:v2:${userId ?? 'anonymous'}:${workspaceOwnerId ?? userId ?? 'none'}`;
+  return `client-timeline-height:v3:${userId ?? 'anonymous'}:${workspaceOwnerId ?? userId ?? 'none'}`;
 }

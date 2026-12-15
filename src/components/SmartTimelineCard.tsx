@@ -58,11 +58,14 @@ const CHANNEL_STYLE: Record<string, string> = {
 };
 const TIMELINE_FILTER_CHANNELS = ['whatsapp', 'facebook', 'messenger', 'instagram', 'telegram', 'email', 'sms'];
 const KIND_LABEL: Record<string, string> = { ...NOTE_CATEGORY_LABEL, task: 'משימות', system: 'מערכת', signature: 'חתימה' };
-function EventIcon({ event, bare = false }: { event: TimelineEvent; bare?: boolean }) {
+function EventIcon({ event, bare = false, small = false }: { event: TimelineEvent; bare?: boolean; small?: boolean }) {
   const Icon = KIND_STYLE[event.kind]?.icon ?? Clock;
   const branded = event.channel && ['whatsapp', 'facebook', 'messenger', 'instagram', 'telegram'].includes(event.channel);
   const style = CHANNEL_STYLE[event.channel ?? ''] ?? (KIND_STYLE[event.kind] ?? KIND_STYLE.system)!.cls;
   const color = style.split(' ').filter(name => name.startsWith('text-')).join(' ');
+  if (small) return <span aria-hidden="true" className={`inline-flex h-4 w-4 shrink-0 items-center justify-center self-center ${color}`}>
+    {branded ? <BrandIcon name={event.channel!} className="h-4 w-4" /> : event.channel === 'email' ? <Mail className="h-4 w-4" /> : event.channel === 'sms' ? <MessageSquareText className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+  </span>;
   return <span aria-hidden="true" className={bare ? `flex h-6 w-6 shrink-0 items-center justify-center ${color}` : `flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${style}`}>
     {branded ? <BrandIcon name={event.channel!} className="h-5 w-5" /> : event.channel === 'email' ? <Mail className="h-5 w-5" /> : event.channel === 'sms' ? <MessageSquareText className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
   </span>;
@@ -111,6 +114,9 @@ export default function SmartTimelineCard({
   const [timelineOpen, setTimelineOpen] = useState(!collapsible);
   const [carouselApi, setCarouselApi] = useState<CarouselApi>();
   const [slide, setSlide] = useState(0);
+  // Which way the folded ticker moved last: the next item comes in from the left, a swipe back from the right.
+  const [tickerFrom, setTickerFrom] = useState<'left' | 'right'>('left');
+  const swipeRef = useRef<{ x: number; y: number; swiped: boolean } | null>(null);
   const [panelHeight, setPanelHeight] = useState(TIMELINE_PANEL_DEFAULT_HEIGHT);
   const [draftHeight, setDraftHeight] = useState<number | null>(null);
   const resizeRef = useRef<{ pointerId: number; startY: number; startHeight: number; height: number } | null>(null);
@@ -236,7 +242,7 @@ export default function SmartTimelineCard({
   // Collapsed, the counter keeps running in a loop; opening shows the same activity.
   useEffect(() => {
     if (timelineOpen || !resizable || reducedMotion || visible.length < 2) return;
-    const timer = window.setInterval(() => setSlide(value => (value + 1) % visible.length),TIMELINE_AUTOPLAY_MS);
+    const timer = window.setInterval(() => { setTickerFrom('left'); setSlide(value => (value + 1) % visible.length); },TIMELINE_AUTOPLAY_MS);
     return () => window.clearInterval(timer);
   },[timelineOpen,resizable,reducedMotion,visible.length]);
   useEffect(() => { if (timelineOpen && carouselApi) carouselApi.scrollTo(slide,true); },[timelineOpen,carouselApi]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -256,12 +262,19 @@ export default function SmartTimelineCard({
     if (facet === 'channel') setChannelFilters(current => current.includes(value) ? current.filter(item => item !== value) : [...current,value]);
     else setKindFilters(current => current.includes(value) ? current.filter(item => item !== value) : [...current,value]);
   };
+  const panelRef = useRef<HTMLDivElement>(null);
+  // The panel never grows past the longest activity: beyond it there would be only empty space.
+  const contentMaxHeight = () => {
+    const items = panelRef.current?.querySelectorAll<HTMLElement>('[data-timeline-content]');
+    if (!items?.length) return Infinity;
+    return Math.max(TIMELINE_PANEL_DEFAULT_HEIGHT, ...Array.from(items, item => item.scrollHeight + 34));
+  };
   const commitPanelHeight = (height: number) => {
     if (shouldCollapseTimelinePanel(height)) {
       setTimelineOpen(false);
       return;
     }
-    const next = normalizeTimelinePanelHeight(height);
+    const next = normalizeTimelinePanelHeight(Math.min(height, contentMaxHeight()));
     setPanelHeight(next);
     try { window.localStorage.setItem(heightStorageKey, String(next)); } catch { /* Storage may be unavailable in private browsing. */ }
   };
@@ -277,7 +290,7 @@ export default function SmartTimelineCard({
     const drag = resizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
-    const height = timelinePanelHeightFromDrag(drag.startHeight,event.clientY - drag.startY);
+    const height = Math.min(timelinePanelHeightFromDrag(drag.startHeight,event.clientY - drag.startY), contentMaxHeight());
     drag.height = height;
     setDraftHeight(height);
   };
@@ -315,7 +328,19 @@ export default function SmartTimelineCard({
   return <div className={`flex flex-col gap-4 ${className ?? ''}`} dir="rtl">
     <div className={`rounded-xl border border-border bg-card p-3 ${!timelineOpen && resizable ? 'cursor-pointer' : ''}`} onClick={!timelineOpen && resizable ? () => setTimelineOpen(true) : undefined} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
       <div className={`relative flex w-full items-center gap-2 text-lg font-bold ${timelineOpen ? 'mb-3' : ''}`}>
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-start" onClick={() => setTimelineOpen(value => !value)} aria-expanded={timelineOpen}>
+        <button type="button" className="flex min-w-0 flex-1 touch-pan-y items-center gap-2 text-start" aria-expanded={timelineOpen}
+          onClick={event => { if (swipeRef.current?.swiped) { event.stopPropagation(); swipeRef.current = null; return; } setTimelineOpen(value => !value); }}
+          onTouchStart={event => { const touch = event.touches[0]; if (touch) swipeRef.current = { x:touch.clientX,y:touch.clientY,swiped:false }; }}
+          onTouchEnd={event => {
+            const start = swipeRef.current; const touch = event.changedTouches[0];
+            if (!start || !touch || timelineOpen || !resizable || visible.length < 2) return;
+            const dx = touch.clientX - start.x;
+            if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(touch.clientY - start.y)) return;
+            start.swiped = true;
+            // A swipe to the right continues the ticker's own direction; to the left goes back one.
+            setTickerFrom(dx > 0 ? 'left' : 'right');
+            setSlide(value => (value + (dx > 0 ? 1 : visible.length - 1)) % visible.length);
+          }}>
           {!resizable && <Clock className="h-5 w-5" />}
           {/* Folded, the title runs through the activities one by one (titles only, one line); open, it is the card title. */}
           {resizable && !timelineOpen && visible.length > 0
@@ -323,8 +348,9 @@ export default function SmartTimelineCard({
               const evt = visible[Math.min(slide, visible.length - 1)]!;
               const detail = timelineTextOutsideLabel(evt.label, evt.detail);
               // The title with its date at the end of the same line (today, yesterday or tomorrow in words, a date otherwise), then one line of the content.
-              return <span key={slide} aria-live="polite" className="block min-w-0 flex-1 animate-fade-in">
-                <span className="flex min-w-0 items-baseline gap-2">
+              return <span key={slide} aria-live="polite" className={`block min-w-0 flex-1 motion-reduce:animate-none ${tickerFrom === 'left' ? 'animate-[timeline-ticker-from-left_420ms_ease-out]' : 'animate-[timeline-ticker-from-right_420ms_ease-out]'}`}>
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <EventIcon event={evt} small />
                   <span className="min-w-0 flex-1 truncate text-base font-bold leading-6">{evt.label}</span>
                   <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{tickerWhen(evt.at)}</span>
                 </span>
@@ -348,7 +374,7 @@ export default function SmartTimelineCard({
         {summary ? <><EventIcon event={summary} /><span className="min-w-0 flex-1"><span className="block text-xl font-bold">{summary.label}</span>{timelineTextOutsideLabel(summary.label,summary.detail) && <span className="mt-1 block line-clamp-2 text-lg text-foreground/80">{timelineTextOutsideLabel(summary.label,summary.detail)}</span>}<span className="mt-2 block text-base font-medium text-muted-foreground">{format(new Date(summary.at),'dd/MM/yyyy HH:mm')} · {recent.length > 1 ? `${rotation % recent.length + 1}/${recent.length}` : 'פעילות אחרונה'}</span></span></> : <span className="text-base text-muted-foreground">{isLoading ? 'טוען פעילות…' : 'אין אירועים מתועדים'}</span>}
       </button>}
       <AnimatedExpansion open={timelineOpen} autoReveal={false}>
-        <div data-testid={resizable ? 'timeline-resizable-panel' : undefined} className={resizable ? 'relative flex min-h-0 flex-col overflow-hidden' : ''} style={resizable ? { height:displayedHeight } : undefined}>
+        <div ref={panelRef} data-testid={resizable ? 'timeline-resizable-panel' : undefined} className={resizable ? 'relative flex min-h-0 flex-col overflow-hidden' : ''} style={resizable ? { height:displayedHeight } : undefined}>
           {!resizable && <div className="scrollbar-none mb-4 flex shrink-0 flex-nowrap items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="סינון אירועי ציר הזמן">
             <button type="button" aria-label="כל הפעילויות" title="כל הפעילויות" aria-pressed={!channelFilters.length && !kindFilters.length} onClick={() => { setChannelFilters([]);setKindFilters([]); }} className={`inline-flex h-9 shrink-0 items-center gap-1 border-0 bg-transparent px-1 shadow-none ${!channelFilters.length && !kindFilters.length ? 'text-foreground' : 'text-muted-foreground opacity-60'}`}><ListFilter className="h-5 w-5" /><span className="text-xs tabular-nums">({events.length})</span></button>
             {filterOptions.map(option => {
@@ -368,12 +394,12 @@ export default function SmartTimelineCard({
                   const hasSource = !!((leadId && evt.messageTarget) || timelineSourceUrl(evt));
                   return <CarouselItem key={evt.id} className={`pl-0 ${resizable ? 'h-full min-h-0' : ''}`} aria-label={evt.label}>
                     <div role={hasSource ? 'link' : undefined} tabIndex={hasSource ? 0 : undefined} onClick={hasSource ? () => { if (!window.getSelection()?.toString()) openSource(evt); } : undefined} onKeyDown={hasSource ? event => { if (event.key === 'Enter') openSource(evt); } : undefined} className={`flex items-start overflow-hidden rounded-lg bg-muted/30 p-4 ${resizable ? 'gap-0' : 'gap-3'} ${hasSource ? 'cursor-pointer hover:bg-muted/50' : ''} ${resizable ? 'h-full min-h-0' : 'min-h-44'} w-full`}>
-                      <div aria-label={resizable ? 'תוכן הפעילות' : undefined} className={`min-w-0 flex-1 ${resizable ? 'h-full min-h-0 overflow-y-auto overscroll-contain pe-1' : ''}`}>
+                      <div data-timeline-content aria-label={resizable ? 'תוכן הפעילות' : undefined} className={`min-w-0 flex-1 ${resizable ? 'h-full min-h-0 overflow-y-auto overscroll-contain pe-1' : ''}`}>
                         <div className="mb-1 flex items-center gap-2 text-sm font-medium text-muted-foreground sm:text-base">{!resizable && <EventIcon event={evt} />}<span dir="ltr" className="tabular-nums">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>
                         <div className="mb-1 w-full">
                           <div className="flex min-w-0 w-full flex-wrap items-center gap-2"><span className={`text-lg font-bold ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-1' : ''}`}>{evt.label}</span>{evt.taskStatus && !timelineStatusInLabel(evt.label, evt.taskStatus) && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}</div>
                         </div>
-                        {detail && <p className={`whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80 ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-2' : ''}`}>{detail}</p>}
+                        {detail && <p className={`whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80 ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-1' : ''}`}>{detail}</p>}
                         {guidance && guidance !== detail && (!resizable || displayedHeight > TIMELINE_PANEL_DEFAULT_HEIGHT) && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-lg font-semibold text-primary">הפעולה הבאה: {guidance}</p>}
                         {hasSource && <button type="button" className="mt-2 inline-flex items-center gap-1 text-base font-medium text-primary hover:underline" onClick={event => { event.stopPropagation();openSource(evt); }} aria-label="מעבר למקור הפעילות">{!resizable && <Link2 className="h-4 w-4" />}{evt.messageTarget ? 'פתיחה בשיחה' : 'מעבר למקור'}</button>}
                       </div>

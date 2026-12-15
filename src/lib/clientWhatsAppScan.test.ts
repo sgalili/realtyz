@@ -10,6 +10,9 @@ describe('client WhatsApp scan', () => {
     expect(whatsappScanWindow('4', now).start?.toISOString()).toBe('2026-12-05T20:00:00.000Z');
     expect(whatsappScanWindow('7', now).start?.toISOString()).toBe('2026-12-02T20:00:00.000Z');
     expect(whatsappScanWindow('all', now).start).toBeNull();
+    // Since the previous scan: starts where it ended, or a week back when there was none.
+    expect(whatsappScanWindow('since_last', now, new Date('2026-12-08T10:00:00.000Z')).start?.toISOString()).toBe('2026-12-08T10:00:00.000Z');
+    expect(whatsappScanWindow('since_last', now, null).start?.toISOString()).toBe('2026-12-02T20:00:00.000Z');
   });
 
   it('imports only the exact client chat inside the selected window', () => {

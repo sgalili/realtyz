@@ -6,7 +6,8 @@ import { CalendarClock, Check, FileSignature, Lightbulb, ListChecks, Loader2, Pl
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 import { WHATSAPP_SCAN_RANGES, storedWhatsappTasksSchema, type WhatsAppScanRange, type WhatsAppScanTask } from '@/lib/clientWhatsAppScan';
 import { approveClientWhatsAppScanTask, getClientScanDraftChat, startClientWhatsAppScan } from '@/lib/clientWhatsAppScan.functions';
 import { CampaignReplyDrafts } from '@/components/inbox/CampaignReplyDrafts';
@@ -14,7 +15,6 @@ import type { RitaMode } from '@/lib/ritaMode';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { toast } from 'sonner';
 import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
-import { PersonalWaAccountSelector } from '@/components/campaigns/PersonalWaAccountSelector';
 import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 
 export type ClientWhatsAppScan = {
@@ -70,7 +70,7 @@ export function ClientWhatsAppScanPanel({
   onRitaModeChange?: (mode: RitaMode) => void | Promise<void>;
   onClose: () => void;
 }) {
-  const [range, setRange] = useState<WhatsAppScanRange>('7');
+  const [rangeChoice, setRangeChoice] = useState<WhatsAppScanRange | null>(null);
   const [running, setRunning] = useState(false);
   const [savingTask, setSavingTask] = useState<string | null>(null);
   const [selectedScanId, setSelectedScanId] = useState<string | null>(null);
@@ -81,10 +81,9 @@ export function ClientWhatsAppScanPanel({
   const readDraftChat = useServerFn(getClientScanDraftChat);
   const draftQuery = useQuery({ queryKey: ['client-scan-draft', leadId, workspaceId], queryFn: () => readDraftChat({ data: { leadId, workspaceId } }), enabled: ritaMode !== 'off', retry: false });
   const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', workspaceId], queryFn: () => readAccounts() });
-  const [accountId, setAccountId] = useState<string | null>(null);
   const accounts = accountsQuery.data ?? [];
   const primary = accounts.find(account => !account.secondary);
-  const resolvedAccountId = accountId ?? primary?.id ?? null;
+  const resolvedAccountId = primary?.id ?? accounts[0]?.id ?? null;
   const selectedAccount = accounts.find(account => account.id === resolvedAccountId);
   const setup = usePersonalWhatsAppSetup(selectedAccount?.secondary ? selectedAccount.id : undefined);
   const navigate = useNavigate();
@@ -100,6 +99,10 @@ export function ClientWhatsAppScanPanel({
     refetchInterval: query => query.state.data?.some(scan => scan.status === 'processing') ? 3000 : false,
   });
   const scans = scansQuery.data ?? [];
+  // After a first scan, the natural next one picks up where it ended.
+  const hasCompletedScan = scans.some(scan => scan.status === 'completed');
+  const range: WhatsAppScanRange = rangeChoice ?? (hasCompletedScan ? 'since_last' : '7');
+  const rangeText = WHATSAPP_SCAN_RANGES.find(item => item.value === range)?.label ?? '';
   const selected = scans.find(scan => scan.id === selectedScanId) ?? scans[0] ?? null;
 
   const run = async () => {
@@ -158,30 +161,26 @@ export function ClientWhatsAppScanPanel({
     <Card dir="rtl" className="relative border-primary/20 shadow-none">
       <Button type="button" variant="ghost" size="icon" data-inline-close className="absolute left-2 top-2 z-10" aria-label="סגירת סריקת וואטסאפ" title="סגירה" onClick={onClose}><X className="h-5 w-5" /></Button>
       <CardContent className="space-y-5 p-4 sm:p-5">
-        <div className="flex items-start gap-3 pl-8 [.crm-tool-panel-body_&]:pl-0">
-          <div data-panel-icon className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ScanSearch className="h-5 w-5" /></div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold">סריקת וואטסאפ מול {fullName || 'הלקוח'}</h2>
-          </div>
-        </div>
-
-        {/* The account box only matters when there is more than one personal WhatsApp to scan from. */}
-        {accounts.length > 1 && <PersonalWaAccountSelector accounts={accounts} selectedIds={resolvedAccountId ? [resolvedAccountId] : []} activeId={resolvedAccountId} onActive={setAccountId} onChange={ids => { if (ids[0]) setAccountId(ids[0]); }} adding={false} />}
-        <section aria-labelledby="scan-range-title" className="space-y-3">
-          <h3 id="scan-range-title" className="text-base font-semibold">טווח זמן לסריקה</h3>
-          <Select value={range} onValueChange={value => setRange(value as WhatsAppScanRange)}>
-            <SelectTrigger aria-label="טווח זמן לסריקת וואטסאפ" className="h-11 text-base font-medium"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {WHATSAPP_SCAN_RANGES.map(item => <SelectItem key={item.value} value={item.value} className="text-base">{item.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Button type="button" variant="success" size="lg" className="w-full text-base" disabled={running || !phone} onClick={() => void run()}>
-            {running ? <Loader2 className="h-5 w-5 animate-spin" /> : <Play className="h-5 w-5" />}
-            {running ? 'סורק ומנתח את השיחה' : 'הפעל סריקה'}
-          </Button>
-          {!phone && <p role="alert" className="text-base text-destructive">יש להוסיף מספר וואטסאפ ללקוח לפני הסריקה.</p>}
-          {range === 'all' && <p className="text-base text-muted-foreground">ייסרק כל מה שהחיבור האישי מספק, עד 1,000 הודעות אחרונות.</p>}
-        </section>
+        {/* Council decision (docs/council/whatsapp-scan.md): one sentence says what happens and what comes back,
+            and the only choice, the range, is the bold word inside it. The account is the main personal WhatsApp. */}
+        <p className="text-base leading-7 text-foreground">
+          ריטה תסרוק את הוואטסאפ עם {fullName || 'הלקוח'}{' '}
+          <DropdownMenu dir="rtl">
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="בחירת טווח הסריקה" className="inline font-bold text-foreground underline decoration-dotted decoration-2 underline-offset-4 hover:text-primary">{range === 'since_last' ? rangeText : `מ${rangeText}`}</button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-52">
+              {WHATSAPP_SCAN_RANGES.filter(item => item.value !== 'since_last' || hasCompletedScan).map(item => <DropdownMenuItem key={item.value} onSelect={() => setRangeChoice(item.value)} className={cn('text-base', item.value === range && 'font-bold')}>{item.label}</DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {' '}ותחזיר סיכום מצב והמלצה לצעד הבא.
+        </p>
+        <Button type="button" variant="success" size="lg" className="w-full text-base" disabled={running || !phone} onClick={() => void run()}>
+          {running ? <Loader2 className="h-5 w-5 animate-spin" /> : <Play className="h-5 w-5" />}
+          {running ? 'סורקת ומנתחת את השיחה' : 'סרוק עכשיו'}
+        </Button>
+        {!phone && <p role="alert" className="text-base text-destructive">יש להוסיף מספר וואטסאפ ללקוח לפני הסריקה.</p>}
+        {range === 'all' && <p className="text-sm text-muted-foreground">עד 1,000 ההודעות האחרונות שהוואטסאפ האישי מספק.</p>}
 
         {/* The automation mode is set only in the card's automation tool, never twice. */}
 

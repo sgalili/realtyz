@@ -2772,3 +2772,7 @@ button.wa-bare-icon,
 .monitor-source-tabs .personal-wa-source-button[role="tab"][data-state="active"].wa-source-facebook { background: var(--wa-source-tint); }
 .monitor-source-tabs .personal-wa-source-button[role="tab"][data-state="active"]::after { content: ""; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); border-inline: 7px solid transparent; border-top: 7px solid var(--wa-source-color); }
 .monitor-source-tabs .personal-wa-source-button[role="tab"]:not([data-state="active"]) :where(span, p, div) { color: hsl(var(--muted-foreground)); }
+
+/* Folded activity ticker: the next item slides in from the left (a swipe back comes from the right). */
+@keyframes timeline-ticker-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes timeline-ticker-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }

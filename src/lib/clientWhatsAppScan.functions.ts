@@ -16,7 +16,7 @@ const scanInput = z.object({
   leadId: z.string().uuid(),
   workspaceId: z.string().uuid(),
   accountId: z.string().uuid().optional(),
-  range: z.enum(['1', '2', '3', '4', '7', 'all']),
+  range: z.enum(['since_last', '1', '2', '3', '4', '7', 'all']),
   requestId: z.string().uuid(),
   draftReply: z.boolean().optional(),
 }).strict();
@@ -94,7 +94,12 @@ export const startClientWhatsAppScan = createServerFn({ method: 'POST' })
     const { checkPersonalGreenReadable, personalGreenRequest } = await import('./personalWhatsAppProvider.server');
     await checkPersonalGreenReadable(connection);
 
-    const window = whatsappScanWindow(data.range);
+    let lastScanEnd: Date | null = null;
+    if (data.range === 'since_last') {
+      const last = await supabaseAdmin.from('lead_whatsapp_scans').select('range_end').eq('lead_id', lead.id).eq('workspace_owner_id', data.workspaceId).eq('status', 'completed').order('range_end', { ascending: false }).limit(1).maybeSingle();
+      lastScanEnd = last.data?.range_end ? new Date(String(last.data.range_end)) : null;
+    }
+    const window = whatsappScanWindow(data.range, new Date(), lastScanEnd);
     const base = {
       lead_id: lead.id,
       workspace_owner_id: data.workspaceId,

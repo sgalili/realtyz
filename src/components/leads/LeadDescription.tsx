@@ -1,5 +1,20 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Pencil, X } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
+
+/** Short lines ("מרכז הרצליה", "ממ"ד חובה") read as tags; a long line stays a sentence. Consecutive tags share one row. */
+export function descriptionBlocks(text: string): Array<{ kind: 'tags'; items: string[] } | { kind: 'text'; value: string }> {
+  const blocks: Array<{ kind: 'tags'; items: string[] } | { kind: 'text'; value: string }> = [];
+  for (const raw of text.split(/\n+/)) {
+    const line = raw.replace(/^[\s•·*]+/, '').trim();
+    if (!line) continue;
+    const last = blocks[blocks.length - 1];
+    if (line.length <= 32) {
+      if (last?.kind === 'tags') last.items.push(line);
+      else blocks.push({ kind: 'tags', items: [line] });
+    } else blocks.push({ kind: 'text', value: line });
+  }
+  return blocks;
+}
 
 /** The client's description under the name: expands on tap, and the pencil edits it by hand. */
 export function LeadDescription({ text, onSave }: { text: string; onSave?: (value: string) => Promise<void> | void }) {
@@ -8,7 +23,6 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
   const [saving, setSaving] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const [overflow, setOverflow] = useState(false);
   const [fullHeight, setFullHeight] = useState(56);
   const [shownHeight, setShownHeight] = useState(28);
 
@@ -18,7 +32,6 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
     const measure = () => {
       setFullHeight(node.scrollHeight);
       setShownHeight(node.clientHeight);
-      if (!expanded) setOverflow(node.scrollHeight > node.clientHeight + 1);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -38,6 +51,9 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
   if (!text.trim()) return onSave ? (
     <button type="button" onClick={() => { setDraft(''); setEditing(true); }} className="mx-auto mt-1 inline-flex items-center gap-1.5 text-base text-muted-foreground underline-offset-4 hover:underline"><Pencil className="h-4 w-4" />הוספת תיאור ללקוח</button>
   ) : null;
+  const blocks = descriptionBlocks(text);
+  // Folded, the lines run on one after another so the two lines are full, not broken.
+  const collapsedText = blocks.map(block => block.kind === 'tags' ? block.items.join(' · ') : block.value).join(' · ');
   // Two lines by default, ending in "..." when there is more; the edit pencil sits just after the last shown line.
   return (
     <div className="relative mx-auto mt-1 max-w-full text-center">
@@ -54,14 +70,12 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
           className={`overflow-hidden whitespace-pre-wrap break-words text-base font-normal leading-7 text-muted-foreground transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none ${expanded ? 'block' : 'line-clamp-2'}`}
           style={{ maxHeight: expanded ? `${fullHeight}px` : '3.5rem' }}
         >
-          {text}
+          {expanded && blocks.some(block => block.kind === 'tags')
+            ? blocks.map((block, index) => block.kind === 'tags'
+              ? <span key={index} className="my-1 flex flex-wrap justify-center gap-1.5">{block.items.map(item => <span key={item} className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-sm leading-6 text-foreground/80">{item}</span>)}</span>
+              : <span key={index} className="block">{block.value}</span>)
+            : expanded ? text : collapsedText}
         </span>
-        {(overflow || expanded) && (
-          <ChevronDown
-            aria-hidden="true"
-            className={`mx-auto mt-1 h-4 w-4 text-muted-foreground transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
-          />
-        )}
       </button>
     </div>
   );

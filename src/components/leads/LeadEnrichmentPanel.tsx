@@ -233,7 +233,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
                 if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toast.error('דוא״ל לא תקין'); return; }
                 if ((v || null) !== (lead.email ?? null)) persist({ col: { email: v || null } }, 'email');
               }}
-              className="h-8 text-sm"
+              className="h-8 text-right text-sm"
               dir="ltr"
               maxLength={255}
             />

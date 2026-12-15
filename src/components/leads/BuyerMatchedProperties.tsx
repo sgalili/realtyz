@@ -15,6 +15,7 @@ import type { BuyerProperty } from '@/lib/buyerMatching';
 import { BUYER_MATCH_PAGE_SIZE } from '@/lib/buyerSearchPagination';
 import { mergeBuyerSearchHistory } from '@/lib/buyerSearchHistory';
 import { Button } from '@/components/ui/button';
+import { SendPropertyToClient } from '@/components/leads/SendPropertyToClient';
 
 const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',network:'נכסי מתווכים',additional:'מקורות נוספים' }[source] ?? source);
 const price = (value:number | null) => value === null ? 'מחיר לא צוין' : `₪${value.toLocaleString('he-IL')}`;
@@ -51,19 +52,11 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
     catch (error) { toast.error(error instanceof Error && /[\u0590-\u05ff]/.test(error.message) ? error.message : 'ייבוא הנכס נכשל. נסו שוב'); }
     finally { setBusy(null); }
   };
-  const sendToClient = async (property:BuyerProperty) => {
-    setBusy(`send:${propertyKey(property)}`);
-    try {
-      // Our own property page when the property can live in the office; otherwise the original ad.
-      const id = ['crm','yad2'].includes(property.source) ? await ensureListing(property) : null;
-      const { data: row } = id ? await supabase.from('listings').select('slug').eq('id', id).maybeSingle() : { data: null };
-      const link = id ? `${window.location.origin}/p/${(row as { slug?: string } | null)?.slug || id}` : property.url ?? '';
-      const facts = [property.city, property.neighborhood, property.rooms ? `${property.rooms} חדרים` : '', property.sqm ? `${property.sqm} מ״ר` : '', property.price ? `₪${property.price.toLocaleString('he-IL')}` : ''].filter(Boolean).join(' · ');
-      const draftMessage = `היי, מצאתי נכס שיכול להתאים לך:\n${property.title || property.address || 'נכס'}\n${facts}\n${link}`;
-      const { data: lead } = await supabase.from('leads').select('full_name, profile_picture_url').eq('id', leadId).maybeSingle();
-      navigate(`/inbox?lead=${encodeURIComponent(leadId)}&channel=whatsapp`, { state: { draftMessage, ...buildClientChatNavigation({ leadId, name: (lead as { full_name?: string } | null)?.full_name || 'ללא שם', avatarUrl: (lead as { profile_picture_url?: string | null } | null)?.profile_picture_url ?? null, returnTo: `${window.location.pathname}${window.location.search}` }) } });
-    } catch (error) { toast.error(error instanceof Error && /[\u0590-\u05ff]/.test(error.message) ? error.message : 'הכנת ההודעה נכשלה. נסו שוב'); }
-    finally { setBusy(null); }
+  // Sending starts with a full preview; nothing is imported or sent before the broker confirms there.
+  const [composing,setComposing] = useState<string | null>(null);
+  const openChat = async () => {
+    const { data: lead } = await supabase.from('leads').select('full_name, profile_picture_url').eq('id', leadId).maybeSingle();
+    navigate(`/inbox?lead=${encodeURIComponent(leadId)}&channel=whatsapp`, { state: buildClientChatNavigation({ leadId, name: (lead as { full_name?: string } | null)?.full_name || 'ללא שם', avatarUrl: (lead as { profile_picture_url?: string | null } | null)?.profile_picture_url ?? null, returnTo: `${window.location.pathname}${window.location.search}` }) });
   };
   const trigger = useMutation({
     mutationFn:() => request({ data:{ leadId,workspaceId:workspaceId ?? '',kind } }),
@@ -120,7 +113,7 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 min-w-0">{isNew(property) && <span className="shrink-0 rounded-full bg-success px-2 py-0.5 text-[13px] font-semibold text-success-foreground">חדש</span>}<span className="block truncate text-base font-medium">{property.title || property.address}</span></span>
               <span className="mt-1 block text-sm text-muted-foreground">{[property.city,property.rooms ? `${property.rooms} חדרים` : '',sourceName(property.source)].filter(Boolean).join(' · ')}</span>
-              {!!property.match_mismatches?.length && <span className="mt-1 block text-sm font-medium leading-6 text-foreground">התאמה חלקית: {property.match_mismatches.join(' · ')}</span>}
+              {!!property.match_mismatches?.length && <span className="mt-1 line-clamp-2 text-sm font-medium leading-6 text-foreground">התאמה חלקית: {property.match_mismatches.join(' · ')}</span>}
             </span>
             <span className="flex shrink-0 items-center gap-1 text-base font-semibold"><span>{price(property.price)}</span><ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} /></span>
           </Button>
@@ -130,9 +123,10 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
             {property.description && <p className="whitespace-pre-wrap leading-7">{property.description}</p>}
             <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground"><span>{sourceName(property.source)}{property.last_seen_at ? ` · ${new Date(property.last_seen_at).toLocaleDateString('he-IL')}` : ''}</span>{property.url && <Button variant="outline" size="sm" asChild><a href={property.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />למודעה המקורית</a></Button>}</div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" className="gap-1.5" disabled={!!busy} onClick={() => void sendToClient(property)}>{busy === `send:${key}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}שליחה ללקוח</Button>
+              <Button type="button" size="sm" className="gap-1.5" aria-expanded={composing === key} disabled={!!busy || composing === key} onClick={() => setComposing(key)}><Send className="h-4 w-4" />שליחה ללקוח</Button>
               {property.source === 'yad2' && property.url && <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={!!busy || !!imported[key]} onClick={() => void importOnly(property)}>{busy === `import:${key}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{imported[key] ? 'יובא למאגר' : 'ייבוא למאגר הנכסים'}</Button>}
             </div>
+            {composing === key && <SendPropertyToClient leadId={leadId} property={property} ensureListing={ensureListing} onClose={() => setComposing(null)} onOpenChat={() => void openChat()} />}
           </div>}
         </article>;
       })}
