@@ -9,7 +9,8 @@ import { PropertyAttributeControls } from '@/components/properties/PropertyAttri
 import { propertyTypeOptions as types, formattedNumber } from '@/lib/propertyAttributes';
 import { Button } from '@/components/ui/button';
 import { RequirementTagsInput } from '@/components/leads/RequirementTagsInput';
-import { Loader2, Pencil, Search } from 'lucide-react';
+import { Loader2, Pencil, Plus, Search, X } from 'lucide-react';
+import { splitTagInput } from '@/components/leads/RequirementTagsInput';
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { enrichLeadFromHistory } from '@/lib/leadEnrichment.functions';
@@ -27,6 +28,16 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
   const requirementsText = requirementsToText(preferences['requirements']);
   const requirementsChanged = requirementsHaveChanged(requirementsText, requirementsDraft);
   const [reviewing,setReviewing] = useState(false);
+  const [adding,setAdding] = useState(false);
+  const [addText,setAddText] = useState('');
+  const addTags = (items:string[]) => {
+    const base = parseUnifiedRequirements(editingRequirements ? requirementsDraft : requirementsText);
+    const next = [...base];
+    for (const raw of items) { const item = raw.trim(); if (item && !next.includes(item)) next.push(item); }
+    if (next.length === base.length) return;
+    setRequirementsDraft(next.join('\n'));
+    setEditingRequirements(true);
+  };
   const [preparing,setPreparing] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const runEnrichment = useServerFn(enrichLeadFromHistory);
@@ -36,7 +47,8 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
       if ((event as CustomEvent<string>).detail !== leadId) return;
       setReviewing(true);
       setPreparing(true);
-      window.setTimeout(() => panelRef.current?.scrollIntoView({ behavior:'smooth',block:'start' }),50);
+      // No scrolling here: the panel opens right under the toolbar, so its title must stay in view.
+      if (!matchingOnly) window.setTimeout(() => panelRef.current?.scrollIntoView({ behavior:'smooth',block:'start' }),50);
       void runEnrichment({ data:{ leadId,workspaceId } })
         .then(async result => {
           const fresh = await supabase.from('leads').select('preferences').eq('id',leadId).eq('workspace_owner_id',workspaceId).maybeSingle();
@@ -49,7 +61,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
     };
     window.addEventListener('client-requirements:review',onReview);
     return () => window.removeEventListener('client-requirements:review',onReview);
-  },[leadId,workspaceId,requirementsText]);
+  },[leadId,workspaceId,requirementsText,matchingOnly]);
   const startMatching = async () => {
     if (savingRequirements) return;
     if (editingRequirements && requirementsChanged) {
@@ -90,7 +102,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
   const display = (value:unknown):string => Array.isArray(value) ? value.map(display).join(' · ') : value && typeof value === 'object' ? Object.entries(value).map(([k,v]) => `${labels[k] ?? k}: ${display(v)}`).join(' · ') : value === true ? 'כן' : value === false ? 'לא' : valueLabels[String(value)] ?? formattedNumber(value);
   const owner = kind === 'seller' || kind === 'landlord';
   const sectionTitle = owner ? `פרטי הנכס של ${fullName}` : `הדרישות של ${fullName}`;
-  return <section className="space-y-3 border-t border-border pt-4" aria-label={sectionTitle}><h3 className="text-base font-semibold">{sectionTitle}</h3>
+  return <section className={matchingOnly ? 'space-y-3' : 'space-y-3 border-t border-border pt-4'} aria-label={sectionTitle}>{!matchingOnly && <h3 className="text-base font-semibold">{sectionTitle}</h3>}
     {address && <p className="text-sm"><span className="font-medium text-muted-foreground">רחוב / אזור: </span>{address}</p>}
     {!matchingOnly && <><div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label>סוג נכס</Label><Select value={type} onValueChange={value => void save('property_type',value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{options.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent></Select></div>
       {kind === 'buyer' && <div className="space-y-1"><Label>מימון</Label><Select value={String(preferences['financing'] ?? 'unknown')} onValueChange={value => void save('financing',value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Object.entries(valueLabels).map(([value,label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>}
@@ -98,22 +110,27 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
       {numericKeys.filter(key => !key.startsWith('budget') && (['rooms','sqm'].includes(key) || preferences[key] !== undefined)).map(key => <div key={key} className="space-y-1"><Label htmlFor={`buyer-${leadId}-${key}`}>{labels[key]}</Label><Input id={`buyer-${leadId}-${key}`} key={`${leadId}:${key}:${preferences[key]}`} type="text" dir="ltr" inputMode="decimal" defaultValue={formattedNumber(preferences[key])} onChange={e => { e.target.value = formattedNumber(e.target.value.replace(/,/g,'')); }} onBlur={e => { const value = e.target.value === '' ? null : Number(e.target.value.replace(/,/g,'')); if (value !== (preferences[key] ?? null)) void save(key,value); }} /></div>)}
     </div>
     <PropertyAttributeControls value={preferences} onChange={patch => void save('attributes',patch)} /></>}
-    {!owner && <>{['buyer','renter'].includes(kind) && <div className="flex items-center gap-2 border-t border-border pt-4"><Search className="h-4 w-4 text-primary" /><h3 className="flex-1 text-base font-semibold">איתור נכסים להתאמה</h3></div>}
+    {!owner && <>{['buyer','renter'].includes(kind) && <div className={`flex items-center gap-2 ${matchingOnly ? '' : 'border-t border-border pt-4'}`}><Search className="h-4 w-4 text-[#ff7100]" /><h3 className="flex-1 text-base font-semibold">{`איתור נכסים להתאמה עבור ${fullName}`}</h3></div>}
     <div ref={panelRef} className={`scroll-mt-24 rounded-xl border bg-muted/20 p-4 transition-colors ${reviewing ? 'border-2 border-success' : 'border-border'}`} aria-label="דרישות ומילות מפתח">
       {reviewing && preparing && <p className="mb-2 text-sm font-semibold text-success" role="status">אוספת דרישות מכל ההיסטוריה…</p>}
-      <div className="mb-3 flex items-center gap-2">
-        <h4 className="min-w-0 flex-1 text-base font-semibold">דרישות ומילות מפתח</h4>
-        {!editingRequirements && <Button type="button" variant="ghost" size="icon" aria-label="עריכת דרישות ומילות מפתח" title="עריכת דרישות ומילות מפתח" onClick={() => { setRequirementsDraft(requirementsText); setEditingRequirements(true); }}><Pencil className="h-5 w-5" /></Button>}
+      <h4 className="mb-3 text-base font-semibold">דרישות ומילות מפתח</h4>
+      {/* The saved keywords show as removable tags; the plus opens a free field (comma separates keywords). Save appears only after a change. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {parseUnifiedRequirements(editingRequirements ? requirementsDraft : requirementsText).map(tag => <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-base font-medium text-foreground">
+          <span className="min-w-0 break-words">{tag}</span>
+          <button type="button" aria-label={`מחיקת ${tag}`} className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-primary/20 hover:text-foreground" onClick={() => { const base = parseUnifiedRequirements(editingRequirements ? requirementsDraft : requirementsText); setRequirementsDraft(base.filter(item => item !== tag).join('\n')); setEditingRequirements(true); }}><X className="h-4 w-4" /></button>
+        </span>)}
+        {adding ? <input autoFocus dir="rtl" aria-label="הוספת דרישה או מילת מפתח" value={addText} placeholder="חיפוש חופשי או מילים מופרדות בפסיק" className="min-w-40 flex-1 border-b border-input bg-transparent px-1 py-1 text-base outline-hidden placeholder:text-muted-foreground"
+          onChange={event => { const { tags, rest } = splitTagInput(event.target.value); if (tags.length) addTags(tags); setAddText(rest); }}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTags([addText]); setAddText(''); } else if (event.key === 'Escape') { setAdding(false); setAddText(''); } }}
+          onBlur={() => { addTags([addText]); setAddText(''); setAdding(false); }} />
+          : <button type="button" aria-label="הוספת דרישה או מילת מפתח" title="הוספת דרישה או מילת מפתח" className="inline-flex h-8 w-8 items-center justify-center text-foreground/70 hover:text-foreground" onClick={() => setAdding(true)}><Plus className="h-5 w-5" strokeWidth={2.2} /></button>}
       </div>
-      {editingRequirements ? <div className="space-y-3">
-        <RequirementTagsInput id={`buyer-${leadId}-requirements`} tags={parseUnifiedRequirements(requirementsDraft)} onChange={tags => setRequirementsDraft(tags.join('\n'))} placeholder="לדוגמה: דירה חדשה, מרפסת שמש, ללא תמ״א" />
-        <div className="flex items-center justify-between gap-3">
-          <Button type="button" variant="outline" disabled={savingRequirements} onClick={() => setEditingRequirements(false)}>ביטול</Button>
-          <Button type="button" variant="success" data-primary-action="false" className="disabled:bg-success disabled:text-success-foreground disabled:opacity-100" disabled={savingRequirements || !requirementsChanged} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
-        </div>
-      </div> : requirementsText ? <div className="flex flex-wrap gap-2">{parseUnifiedRequirements(requirementsText).map(tag => <span key={tag} className="rounded-full bg-primary/10 px-3 py-1 text-base font-medium text-foreground">{tag}</span>)}</div> : null}
+      {editingRequirements && requirementsChanged && <div className="mt-3 flex justify-end">
+        <Button type="button" variant="success" data-primary-action="false" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
+      </div>}
     </div>
-    {(reviewing || ['buyer','renter'].includes(kind)) && <Button type="button" className="h-12 w-full text-lg bg-success text-success-foreground hover:bg-success/90" disabled={preparing || savingRequirements} onClick={() => void startMatching()}>{savingRequirements || preparing ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search className="h-4 w-4" />}התחל חיפוש התאמות</Button>}</>}
+    {(reviewing || ['buyer','renter'].includes(kind)) && <Button type="button" className="h-12 w-full text-lg bg-[#ff7100] text-white hover:bg-[#ff7100]/90" disabled={preparing || savingRequirements} onClick={() => void startMatching()}>{savingRequirements || preparing ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search className="h-4 w-4" />}התחל חיפוש התאמות</Button>}</>}
     {!matchingOnly && <dl className="space-y-1 text-sm">{Object.entries(preferences).filter(([key,value]) => (labels[key] || key === 'notes') && !internalKeys.has(key) && !numericKeys.includes(key) && (owner || key !== 'requirements') && value !== null && value !== '').map(([key,value]) => <div key={key} className="flex gap-3 items-start"><dt className="text-muted-foreground shrink-0">{labels[key] ?? 'הערות'}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{display(value)}</dd></div>)}</dl>}
   </section>;
 }
