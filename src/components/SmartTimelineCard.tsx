@@ -328,13 +328,15 @@ export default function SmartTimelineCard({
                   <span className="min-w-0 flex-1 truncate text-base font-bold leading-6">{evt.label}</span>
                   <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{tickerWhen(evt.at)}</span>
                 </span>
-                {detail && <span className="block truncate text-xs font-normal leading-4 text-muted-foreground">{detail}</span>}
+                {/* The second line leaves room on the left for the counter and the expand arrow. */}
+                <span className="block min-h-7 truncate pl-20 text-xs font-normal leading-7 text-muted-foreground">{detail}</span>
               </span>;
             })()
             : <span>{title}</span>}
           {!resizable && <Badge variant="outline" className="text-sm">{events.length} אירועים</Badge>}
         </button>
-        <div className="ms-auto flex shrink-0 items-center gap-1">
+        {/* Folded ticker: the date runs to the card's left edge, so the counter and arrow drop to the content line below it. */}
+        <div className={`flex shrink-0 items-center gap-1 ${resizable && !timelineOpen && visible.length > 0 ? 'absolute bottom-0 left-0' : 'ms-auto'}`}>
           {resizable && visible.length > 0 && <>
             {timelineOpen && visible.length > 1 && <button type="button" onClick={() => setAutoplay(value => !value)} aria-label={autoplay ? 'עצירת אנימציה' : 'הפעלת אנימציה'} title={autoplay ? 'עצירת אנימציה' : 'הפעלת אנימציה'} className="inline-flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-foreground">{autoplay ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button>}
             <span dir="ltr" className="text-sm font-medium text-muted-foreground tabular-nums">{Math.min(slide + 1, visible.length)} / {visible.length}</span>
