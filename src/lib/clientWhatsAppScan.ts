@@ -1,18 +1,25 @@
 import { z } from 'zod';
 import { normalizePhoneForStorage } from './formatPhone';
 
+/** The phrase each choice reads as inside the sentence "סריקה של ... ". */
 export const WHATSAPP_SCAN_RANGES = [
-  { value: '1', days: 1, label: 'יום אחד' },
-  { value: '2', days: 2, label: 'יומיים' },
-  { value: '3', days: 3, label: '3 ימים' },
-  { value: '4', days: 4, label: '4 ימים' },
-  { value: '7', days: 7, label: '7 ימים' },
-  { value: 'all', days: null, label: 'הכל' },
+  { value: 'since_last', days: null, label: 'מאז הסריקה הקודמת' },
+  { value: '1', days: 1, label: 'היום האחרון' },
+  { value: '2', days: 2, label: 'היומיים האחרונים' },
+  { value: '3', days: 3, label: '3 הימים האחרונים' },
+  { value: '4', days: 4, label: '4 הימים האחרונים' },
+  { value: '7', days: 7, label: '7 הימים האחרונים' },
+  { value: 'all', days: null, label: 'כל ההיסטוריה' },
 ] as const;
 
 export type WhatsAppScanRange = (typeof WHATSAPP_SCAN_RANGES)[number]['value'];
 
-export function whatsappScanWindow(range: WhatsAppScanRange, now = new Date()) {
+/** "since_last" starts where the previous scan ended (7 days back when there was none). */
+export function whatsappScanWindow(range: WhatsAppScanRange, now = new Date(), lastScanEnd?: Date | null) {
+  if (range === 'since_last') {
+    const start = lastScanEnd && lastScanEnd < now ? lastScanEnd : new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    return { days: Math.max(1, Math.ceil((now.getTime() - start.getTime()) / (24 * 60 * 60 * 1000))), start, end: now };
+  }
   const days = WHATSAPP_SCAN_RANGES.find(item => item.value === range)?.days;
   if (days === undefined) throw new Error('טווח הסריקה אינו תקין');
   return {

@@ -16,10 +16,10 @@ describe('client timeline panel sizing', () => {
   });
 
   it('collapses fully below the threshold and preserves a usable minimum otherwise', () => {
-    expect(shouldCollapseTimelinePanel(119)).toBe(true);
-    expect(shouldCollapseTimelinePanel(120)).toBe(false);
-    expect(TIMELINE_PANEL_DEFAULT_HEIGHT).toBe(176);
-    expect(normalizeTimelinePanelHeight(140)).toBe(144);
+    expect(shouldCollapseTimelinePanel(89)).toBe(true);
+    expect(shouldCollapseTimelinePanel(90)).toBe(false);
+    expect(TIMELINE_PANEL_DEFAULT_HEIGHT).toBe(124);
+    expect(normalizeTimelinePanelHeight(100)).toBe(108);
     expect(normalizeTimelinePanelHeight(437)).toBe(437);
   });
 

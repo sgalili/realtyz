@@ -381,6 +381,7 @@ export function PageHero() {
   const clientAvatarRef = React.useRef<HTMLElement>(null);
   const clientNameRef = React.useRef<HTMLDivElement>(null);
   const clientStripRef = React.useRef<HTMLDivElement>(null);
+  const clientTrashRef = React.useRef<HTMLButtonElement>(null);
   const [clientNameEditing, setClientNameEditing] = React.useState(false);
   const [clientNameDraft, setClientNameDraft] = React.useState('');
   React.useEffect(() => {
@@ -426,6 +427,8 @@ export function PageHero() {
       avatar.style.transform = `translateY(${(BELOW - START) * p}px) scale(${size / SIZE})`;
       // The name follows the content one to one, so the gap to the toolbar never changes.
       name.style.transform = `translateY(${-travel * p}px)`;
+      const trash = clientTrashRef.current;
+      if (trash) { trash.style.top = `${nameStart + (nameHeight - 32) / 2}px`; trash.style.transform = name.style.transform; }
       const nameBottom = nameStart + nameHeight - travel * p;
       strip.style.height = `${Math.max(0, nameBottom + TO_TOOLBAR - band)}px`;
       // The toolbar sticks right under the name. Its final place is read from the name itself on screen (where it will
@@ -440,23 +443,46 @@ export function PageHero() {
       const finalNameBottom = nameRect.bottom - travel * (1 - p);
       const top = Math.max(0, Math.round(finalNameBottom + TO_TOOLBAR - scrollerTop) + correction);
       document.documentElement.style.setProperty('--client-sticky-top', `${top}px`);
-      // Self check once the toolbar is held: whatever the page layout, its first button must sit 10px under the name.
-      if (p >= 1 && toolbar && sticky) requestAnimationFrame(() => {
-        // Held = it no longer follows the line just before it in the page.
-        const before = sticky.previousElementSibling;
-        const held = !!before && before.getBoundingClientRect().bottom < sticky.getBoundingClientRect().top - 1;
-        const button = toolbar.querySelector('button');
-        if (!held || !button) return;
-        const drift = Math.round(button.getBoundingClientRect().top - (name.getBoundingClientRect().bottom + 10));
-        if (Math.abs(drift) >= 1) { correction -= drift; document.documentElement.style.setProperty('--client-sticky-top', `${Math.max(0, top - drift)}px`); }
-      });
+      lastTop = top;
+      requestAnimationFrame(align);
     };
+    let lastTop = 0;
+    // Measured on screen after every scroll, whatever scrolls (main, the window or an app frame): once the toolbar is
+    // held, its first button must sit 10px under the name, and the white strip reaches down to it so nothing shows between.
+    const align = () => {
+      const name = clientNameRef.current, strip = clientStripRef.current, root = heroRootRef.current;
+      const toolbar = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="פעולות לקוח"]');
+      const sticky = toolbar?.parentElement ?? null;
+      if (!name || !toolbar || !sticky) return;
+      const before = sticky.previousElementSibling;
+      const held = !!before && before.getBoundingClientRect().bottom < sticky.getBoundingClientRect().top - 1;
+      const button = toolbar.querySelector('button');
+      if (held && button) {
+        const drift = Math.round(button.getBoundingClientRect().top - (name.getBoundingClientRect().bottom + 10));
+        if (Math.abs(drift) >= 1) {
+          correction -= drift;
+          lastTop = Math.max(0, lastTop - drift);
+          document.documentElement.style.setProperty('--client-sticky-top', `${lastTop}px`);
+        }
+      }
+      if (strip && root) {
+        const bandBottom = root.getBoundingClientRect().bottom;
+        const gapBottom = sticky.getBoundingClientRect().top;
+        const needed = Math.ceil(gapBottom - bandBottom);
+        if (held && needed > strip.offsetHeight) strip.style.height = `${needed}px`;
+      }
+    };
+    const onAnyScroll = () => requestAnimationFrame(align);
+    window.addEventListener('scroll', onAnyScroll, { capture: true, passive: true });
+    window.addEventListener('resize', onAnyScroll, { passive: true });
     const onScroll = (e: Event) => apply(Number((e as CustomEvent<number>).detail) || 0);
     window.addEventListener('client-card:scroll', onScroll);
     const frame = requestAnimationFrame(() => apply(0));
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('client-card:scroll', onScroll);
+      window.removeEventListener('scroll', onAnyScroll, { capture: true });
+      window.removeEventListener('resize', onAnyScroll);
       document.documentElement.style.removeProperty('--client-sticky-top');
     };
   }, [clientHeroIdentity?.leadId, Boolean(clientHeroIdentity)]);
@@ -779,8 +805,8 @@ export function PageHero() {
         <div ref={clientStripRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full z-[35] bg-background" style={{ height: 78 }} />
       )}
       {clientHeroIdentity && (
-        /* Deleting the client sits quietly in the top left corner of the white area, small and gray. */
-        <button type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="absolute left-2 top-full z-40 mt-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/45 transition-colors hover:bg-muted hover:text-destructive">
+        /* Deleting the client sits quietly on the name's row at the left, small and gray, and moves with the name. */
+        <button ref={clientTrashRef} type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" style={{ top: 104 }} onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="absolute left-2 top-0 z-40 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/45 transition-colors hover:bg-muted hover:text-destructive">
           <Trash2 className="h-4 w-4" strokeWidth={1.8} />
         </button>
       )}
