@@ -4708,6 +4708,37 @@ export type Database = {
         }
         Relationships: []
       }
+      demo_workspace_rows: {
+        Row: {
+          data: NonNullable<Json>
+          deleted: boolean
+          demo_role: string
+          row_id: string
+          table_name: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          data?: NonNullable<Json>
+          deleted?: boolean
+          demo_role: string
+          row_id: string
+          table_name: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          data?: NonNullable<Json>
+          deleted?: boolean
+          demo_role?: string
+          row_id?: string
+          table_name?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       developer_import_identities: {
         Row: {
           developer_id: string | null
