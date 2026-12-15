@@ -6,7 +6,7 @@ const chatInput = z.object({ instance: z.string().regex(/^\d+$/), chat: z.string
 
 /** Rita's drafts and answers for one chat, newest last. RLS limits rows to workspaces the caller may access. */
 export const listCampaignReplies = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((value: unknown) => chatInput.parse(value)).handler(async ({ data, context }) => {
-  const rows = await context.supabase.from('personal_wa_campaign_replies').select('id,incoming_text,reply,status,mode,identity,last_error,created_at').eq('instance_id', data.instance).eq('chat_id', data.chat).order('created_at', { ascending: false }).limit(20);
+  const rows = await context.supabase.from('personal_wa_campaign_replies').select('id,batch,incoming_text,reply,status,mode,identity,last_error,created_at').eq('instance_id', data.instance).eq('chat_id', data.chat).order('created_at', { ascending: false }).limit(20);
   if (rows.error) throw new Error('לא ניתן לטעון את טיוטות ריטה');
   return rows.data.reverse();
 });

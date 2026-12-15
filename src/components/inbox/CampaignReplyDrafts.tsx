@@ -7,14 +7,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { approveCampaignReply, dismissCampaignReply, listCampaignReplies } from '@/lib/campaignReplies.functions';
 
 /** Rita's drafts after a campaign reply: edit, send or drop, right inside the chat. */
-export function CampaignReplyDrafts({ instance, chat }: { instance: string; chat: string }) {
+/** batch narrows the list to one flow, e.g. a client scan shows only its own draft and never a campaign draft of the same chat. */
+export function CampaignReplyDrafts({ instance, chat, batch }: { instance: string; chat: string; batch?: string }) {
   const read = useServerFn(listCampaignReplies); const approve = useServerFn(approveCampaignReply); const dismiss = useServerFn(dismissCampaignReply);
   const client = useQueryClient();
   const key = ['campaign-replies', instance, chat];
   const replies = useQuery({ queryKey: key, queryFn: () => read({ data: { instance, chat } }), refetchInterval: 5000, retry: false });
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const rows = replies.data ?? [];
+  const rows = (replies.data ?? []).filter(row => !batch || (row as { batch?: string | null }).batch === batch);
   const drafts = rows.filter(row => row.status === 'draft' && row.reply);
   const uncertain = rows.filter(row => row.status === 'uncertain');
   if (!drafts.length && !uncertain.length) return null;
