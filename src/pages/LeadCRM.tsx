@@ -37,6 +37,10 @@ import { showFullClientCard } from '@/lib/clientCardVisibility';
 import { leadProgressFloor } from '@/lib/leadProgress';
 
 import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { requestBuyerSearch, startBuyerSearch } from '@/lib/buyerSearch.functions';
+import { BulkClientActions, type BulkClientAction } from '@/components/leads/BulkClientActions';
+import { TemperatureGauge } from '@/components/leads/TemperatureGauge';
 import { Link, useParams, useNavigate, useLocation } from '@/lib/router-compat';
 import { supabase } from '@/lib/supabaseClient';
 import { useRealtimeSubscription } from '@/hooks/useRealtimeSubscription';
@@ -994,7 +998,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   });
   const listingsById: Record<string, any> = ownerListings ?? {};
 
-  const totalColCount = baseColCount + extraColumns.length + (isOwnerView ? HOMELY_OWNER_COLUMNS.length : 0) + 1;
+  const totalColCount = baseColCount + extraColumns.length + (isOwnerView ? HOMELY_OWNER_COLUMNS.length : 0) + 1 + (selectMode ? 1 : 0);
 
   // Lightweight query for filter options (distinct values)
   const { data: filterOptions } = useQuery({
@@ -1241,12 +1245,43 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     setSelectedIds(next);
   };
 
+  // Selection starts with a long press on a row (no select-all button by default): the row is picked and a checkbox
+  // column opens with one box above it for everyone. Clearing every row leaves selection.
+  const pressTimer = useRef<number | null>(null);
+  const pressStart = useRef<{ x: number; y: number } | null>(null);
+  const pressFired = useRef(false);
+  const cancelPress = () => { if (pressTimer.current) window.clearTimeout(pressTimer.current); pressTimer.current = null; pressStart.current = null; };
+  const rowPressHandlers = (id: string) => ({
+    onPointerDown: (event: React.PointerEvent) => {
+      if (event.button !== 0) return;
+      cancelPress();
+      pressFired.current = false;
+      pressStart.current = { x: event.clientX, y: event.clientY };
+      pressTimer.current = window.setTimeout(() => {
+        pressFired.current = true;
+        pressTimer.current = null;
+        if (!selectMode) { setSelectMode(true); setSelectedIds(new Set([id])); }
+        else toggleOne(id);
+        try { navigator.vibrate?.(15); } catch { /* not every device vibrates */ }
+      }, 480);
+    },
+    onPointerMove: (event: React.PointerEvent) => { const start = pressStart.current; if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) cancelPress(); },
+    onPointerUp: cancelPress,
+    onPointerCancel: cancelPress,
+    onPointerLeave: cancelPress,
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+  });
+  /** True once, for the click that ends a long press, so it does not also open the card. */
+  const consumePressClick = () => { const fired = pressFired.current; pressFired.current = false; return fired; };
+  const exitSelectMode = () => { setSelectMode(false); setSelectedIds(new Set()); };
+  useEffect(() => { if (selectMode && selectedIds.size === 0) setSelectMode(false); }, [selectMode, selectedIds.size]);
+
   const [bulkRitaBusy, setBulkRitaBusy] = useState(false);
   const { settings: ritaWsSettings } = usePlatformSettings();
   // Explicit per-card autopilot for every selected card; it overrides the workspace mode for those cards only.
   const handleBulkRitaAutopilot = async () => {
     const ids = [...selectedIds];
-    if (!ids.length || !window.confirm(`להפעיל את ריטה בטייס אוטומטי עבור ${ids.length} כרטיסים? ריטה תענה ותשלח בעצמה בשיחות שלהם.`)) return;
+    if (!ids.length) return;
     setBulkRitaBusy(true);
     try {
       for (let i = 0; i < ids.length; i += 200) {
@@ -1374,6 +1409,62 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       toast.error('שגיאה בעדכון תגית: ' + (err?.message || ''));
     }
   };
+
+  const requestSearch = useServerFn(requestBuyerSearch);
+  const runSearch = useServerFn(startBuyerSearch);
+  const selectedLeads = () => (leads ?? []).filter(v => selectedIds.has(v.id));
+  const buyerSide = lockedKind === 'buyer' || lockedKind === 'renter';
+  // The actions offered for the selected clients, by list: each opens a confirmation first (BulkClientActions).
+  const bulkActions: BulkClientAction[] = [
+    ...(buyerSide ? [{
+      key: 'match', label: 'איתור נכסים לכל הנבחרים', icon: <HousePlusIcon className="h-5 w-5 text-[#16a34a]" strokeWidth={1.8} />, confirmLabel: 'אשר והפעל איתור', limit: 10,
+      summary: (n: number) => `ריטה תחפש נכסים מתאימים ביד2 ובמאגר שלך לכל אחד מ־${n} הלקוחות לפי הדרישות בכרטיס. התוצאות יופיעו בכרטיס של כל לקוח. לא נשלח דבר ללקוחות.`,
+      run: async () => {
+        if (!activeWorkspaceId) return;
+        const picked = selectedLeads().slice(0, 10);
+        for (const lead of picked) {
+          const { jobId } = await requestSearch({ data: { leadId: lead.id, workspaceId: activeWorkspaceId, kind: lockedKind === 'renter' ? 'renter' : 'buyer' } });
+          void runSearch({ data: { jobId } }).catch(() => {});
+        }
+        toast.success(`איתור נכסים הופעל עבור ${picked.length} לקוחות`);
+        void queryClient.invalidateQueries({ queryKey: ['buyer-search'] });
+      },
+    }] : []),
+    {
+      key: 'scan', label: 'סריקת וואטסאפ', icon: <WhatsAppScanIcon className="h-5 w-5 text-[#25D366]" />, confirmLabel: 'אשר והתחל סריקה', limit: 25,
+      summary: (n: number) => `ריטה תסרוק את שיחות הוואטסאפ עם ${n} הלקוחות מ־7 הימים האחרונים, תסכם כל שיחה ותציע מטלות לאישורך. לא נשלחת אף הודעה.`,
+      run: () => navigate(`/whatsapp-scan?range=7&ids=${selectedLeads().slice(0, 25).map(v => v.id).join(',')}`),
+    },
+    {
+      key: 'task', label: 'מטלת מעקב לכולם', icon: <TaskBellIcon className="h-5 w-5 text-[#7c3aed]" strokeWidth={1.8} />, confirmLabel: 'אשר וצור מטלות',
+      summary: (n: number) => `תיווצר מטלת מעקב למחר ב־10:00 לכל אחד מ־${n} הלקוחות, בעמוד המטלות ובכרטיס שלו.`,
+      run: async () => {
+        if (!user) return;
+        const when = new Date(); when.setDate(when.getDate() + 1); when.setHours(10, 0, 0, 0);
+        const rows = selectedLeads().map(lead => ({ user_id: user.id, title: `מעקב: ${lead.full_name || 'לקוח'}`.slice(0, 120), content: `מעקב אחרי ${lead.full_name || 'הלקוח'}`, item_type: 'task', channel: 'internal', status: 'pending', scheduled_for: when.toISOString(), metadata: { lead_id: lead.id, lead_name: lead.full_name, priority: 'medium', action_type: 'follow_up' } }));
+        const { error } = await (supabase as any).from('scheduled_items').insert(rows);
+        if (error) { toast.error('יצירת המטלות נכשלה'); return; }
+        toast.success(`נוצרו ${rows.length} מטלות מעקב למחר`);
+        void queryClient.invalidateQueries({ queryKey: ['command-center-tasks'] });
+      },
+    },
+    {
+      key: 'rita', label: 'ריטה בטייס אוטומטי', icon: <RitaAvatar className="h-5 w-5 rounded-md" />, confirmLabel: 'אשר והפעל את ריטה',
+      summary: (n: number) => `ריטה תענה ותמשיך בעצמה את השיחות עם ${n} הלקוחות, בלי לחכות לאישורך לכל הודעה. אפשר לשנות בכל כרטיס בנפרד.`,
+      run: () => handleBulkRitaAutopilot(),
+    },
+    ...(recruitmentMode ? [{
+      key: 'outreach', label: 'הודעת פתיחה למתווכים', icon: <Send className="h-5 w-5 text-primary" />, confirmLabel: 'אשר ושלח',
+      summary: (n: number) => `תישלח הודעת פתיחה בוואטסאפ ל־${n} המתווכים הנבחרים.`,
+      run: () => handleBrokerFirstOutreach(),
+    }] : []),
+    {
+      key: 'excel', label: 'ייצוא לאקסל', icon: <ExcelIcon className="h-5 w-5" />, confirmLabel: 'אשר והורד קובץ',
+      summary: (n: number) => `יורד קובץ אקסל עם הפרטים של ${n} הלקוחות.`,
+      run: () => handleExportExcel('selected'),
+    },
+    { key: 'delete', label: 'מחיקה', icon: <Trash2 className="h-5 w-5" />, confirmLabel: 'מחיקה', danger: true, ownConfirm: true, summary: () => '', run: () => openBatchDeleteDialog() },
+  ];
 
   const openBatchDeleteDialog = () => {
     if (blockDemoAction('delete-leads')) return;
@@ -2054,16 +2145,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 })}
               </div>
             </div>}
-            {selectMode && (
-              <div className="flex shrink-0 animate-fade-in items-center gap-1 overflow-x-auto whitespace-nowrap" role="toolbar" aria-label={`פעולות על ${typeCopy.plural} נבחרים`}>
-                <span className="px-1 text-sm tabular-nums">{selectedIds.size} נבחרו</span>
-                <PersonalWhatsAppGate source="לידים" compact />
-                {recruitmentMode && <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" onClick={handleBrokerFirstOutreach} disabled={sendingFirstOutreach || selectedIds.size === 0} aria-label="הודעת פתיחה למתווכים" title="הודעת פתיחה למתווכים"><Send className="h-4 w-4" /></Button>}
-                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" disabled={selectedIds.size === 0 || bulkRitaBusy} onClick={() => void handleBulkRitaAutopilot()} aria-label="הפעלת ריטה בטייס אוטומטי לנבחרים" title="הפעלת ריטה בטייס אוטומטי לנבחרים"><RitaAvatar className="h-5 w-5 rounded-md" style={{ boxShadow: ritaAvatarRings('autopilot', false) }} /></Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent hover:bg-transparent" disabled={selectedIds.size === 0} onClick={() => handleExportExcel('selected')} aria-label="ייצוא נבחרים" title="ייצוא נבחרים"><ExcelIcon className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 bg-transparent text-destructive hover:bg-transparent hover:text-destructive" disabled={selectedIds.size === 0} aria-label="מחק נבחרים" title="מחק נבחרים" onClick={openBatchDeleteDialog}><Trash2 className="h-4 w-4" /></Button>
-              </div>
-            )}
             {searchOpen && (
               <div id="lead-search-drawer" className={`relative min-w-0 flex-1 origin-top animate-fade-in rounded-lg border border-border/60 bg-background shadow-sm transition-[padding] duration-200 ${searchExpanded ? 'p-3' : 'p-2'}`}>
                 <Search className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -2148,9 +2229,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         </CardHeader>}
         {/* Sellers and landlords: the property cards above are the page; an empty client table under them only confuses. */}
         <CardContent className={`p-0${(lockedKind === 'seller' || lockedKind === 'landlord') && !isLoading && filtered?.length === 0 && !search ? ' hidden' : ''}`}>
+          {selectMode && <BulkClientActions count={selectedIds.size} names={(filtered ?? []).filter(v => selectedIds.has(v.id)).map(v => v.full_name || '')} actions={bulkActions} onExit={exitSelectMode}>
+            <PersonalWhatsAppGate source="לידים" compact />
+          </BulkClientActions>}
           <HorizontalTableScroll
             ref={tableContainerRef}
-            className="scrollbar-none h-[calc(100dvh-11rem)] min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
+            className="scrollbar-none [&>[data-table-edge-hint]]:hidden h-[calc(100dvh-11rem)] min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && hasNextPage && !isFetchingNextPage) {
@@ -2161,29 +2245,15 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             <Table scrollMode="table" className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
               <TableHeader>
                 <TableRow className="hover:bg-transparent bg-muted/30">
-                  <TableHead data-locked-column className="w-20 min-w-20 text-center">
-                    <div className="flex items-center justify-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-primary"
-                        aria-label={selectMode ? 'סגירת בחירה מרובה' : 'בחירה מרובה'}
-                        title={selectMode ? 'סגירת בחירה מרובה' : 'בחירה מרובה'}
-                        aria-pressed={selectMode}
-                        onClick={() => { setSelectMode((value) => !value); setSelectedIds(new Set()); }}
-                      >
-                        {selectMode ? <SquareCheckBig className="h-4 w-4" /> : <Square className="h-4 w-4" />}
-                      </Button>
-                      {selectMode && <Checkbox className="rounded-none align-middle" checked={allFilteredSelected} onCheckedChange={toggleAll} aria-label="בחר הכל" title="בחר הכל" />}
-                    </div>
-                  </TableHead>
+                  {/* A long press on a row opens this column: a box per row and, above them, one for all. */}
+                  {selectMode && <TableHead data-locked-column className="w-10 min-w-10 text-center"><Checkbox className="rounded-none align-middle" checked={allFilteredSelected} onCheckedChange={toggleAll} aria-label="בחירת כולם" title="בחירת כולם" /></TableHead>}
+                  <TableHead data-locked-column className="w-14 min-w-14" aria-label="תמונה" />
                   <TableHead className="w-auto text-start font-semibold text-xs">שם</TableHead>
-                  <TableHead className="w-auto font-semibold text-xs text-left">טלפון</TableHead>
-                  <TableHead className="w-auto font-semibold text-xs text-left">עיר</TableHead>
-                  <TableHead className="w-auto text-center font-semibold text-xs">סוג</TableHead>
-                  <TableHead className="w-auto text-center font-semibold text-xs">שלב</TableHead>
-                  {lockedKind && <TableHead className="w-auto text-center font-semibold text-xs">ציר זמן</TableHead>}
+                  <TableHead className="w-auto text-start font-semibold text-xs">טלפון</TableHead>
+                  <TableHead className="w-auto text-start font-semibold text-xs">עיר</TableHead>
+                  <TableHead className="w-auto text-start font-semibold text-xs">סוג</TableHead>
+                  <TableHead className="w-auto text-start font-semibold text-xs">שלב</TableHead>
+                  {lockedKind && <TableHead className="w-auto text-start font-semibold text-xs">פעילויות</TableHead>}
                   {extraColumns.map((col) => (
                     <TableHead key={`h-${col}`} className="w-auto font-semibold text-xs text-center">{col}</TableHead>
                   ))}
@@ -2241,9 +2311,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   {filtered?.map((lead) => {
                     const profile = getPoliticalProfile(lead.status, lead.engagement_score, lead);
                     const eng = profile.score;
-                    const rowCls = compactMode
-                      ? 'cursor-pointer hover:bg-accent/40 transition-colors text-sm leading-snug [&>td]:!px-0 [&>td]:py-1.5'
-                      : 'cursor-pointer hover:bg-accent/40 transition-colors text-base [&>td]:!px-0 [&>td]:py-2';
+                    const picked = selectMode && selectedIds.has(lead.id);
+                    const rowCls = `${picked ? 'bg-primary/10 ' : ''}cursor-pointer select-none [-webkit-touch-callout:none] hover:bg-accent/40 transition-colors ${compactMode ? 'text-sm leading-snug [&>td]:py-1.5' : 'text-base [&>td]:py-2'} [&>td]:!px-3`;
                     const prefs = (lead as any).preferences ?? {};
                     const sourceLabel = homelyConnected && (prefs.homely_id || prefs.source === 'homely') ? 'הומלי' : 'TORAFF CRM';
                     const sourceCls = prefs.homely_id || prefs.source === 'homely'
@@ -2253,17 +2322,17 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     const waHref = cleanPhone ? `/inbox?lead=${encodeURIComponent(lead.id)}&channel=whatsapp` : null;
                     const homelyId = prefs.homely_id ? String(prefs.homely_id) : null;
                     return (
-                      <TableRow key={lead.id} data-lead-row={lead.id} className={rowCls} tabIndex={0} onClick={() => openLeadCard(lead.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openLeadCard(lead.id); } }}>
-                        <TableCell className="w-20 min-w-20 text-center">
+                      <TableRow key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined} className={rowCls} tabIndex={0} {...rowPressHandlers(lead.id)} onClickCapture={event => { const afterPress = consumePressClick(); if (!afterPress && !selectMode) return; event.stopPropagation(); event.preventDefault(); if (!afterPress) toggleOne(lead.id); }} onClick={() => openLeadCard(lead.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (selectMode) toggleOne(lead.id); else openLeadCard(lead.id); } }}>
+                        {selectMode && <TableCell className="w-10 min-w-10 text-center"><Checkbox className="pointer-events-none rounded-none align-middle" checked={picked} aria-label={`בחירת ${lead.full_name || 'הלקוח'}`} /></TableCell>}
+                        <TableCell className="w-14 min-w-14 text-center">
                           <div className="flex items-center justify-center gap-1">
-                            {selectMode && <span onClick={(event) => event.stopPropagation()}><Checkbox className="rounded-none align-middle" checked={selectedIds.has(lead.id)} onCheckedChange={() => toggleOne(lead.id)} aria-label={`בחר ליד ${lead.full_name || ''}`} /></span>}
                             <VoterAvatar fullName={lead.full_name} profilePictureUrl={(lead as any).profile_picture_url} className="h-9 w-9" textClassName="text-xs" />
                           </div>
                         </TableCell>
-                        <TableCell className="text-start font-medium whitespace-nowrap" onClick={() => openLeadCard(lead.id)}>
-                          <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                        <TableCell className="text-start font-medium !whitespace-normal">
+                          <div className="flex min-w-0 items-center gap-2">
                             <div className="flex flex-col min-w-0">
-                              <span className="min-w-0 truncate whitespace-nowrap text-sm font-semibold">{lead.full_name || '-'}</span>
+                              <span className="line-clamp-2 max-w-[9.5rem] whitespace-pre-line break-words text-sm font-semibold leading-5">{(lead.full_name || '-').replace(/\s*\(/, '\n(')}</span>
                               <RitaLatestCallBadge summary={parseRitaCallSummary(prefs.rita_last_call)} />
                               {(() => { const call = parseRitaCallSummary(prefs.rita_last_call); return call ? <div className="max-w-72 whitespace-normal"><RitaQualificationTags summary={call} /></div> : null; })()}
                               <div className="flex items-center gap-1.5">
@@ -2277,9 +2346,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm font-mono text-right" dir="ltr"><span>{isValidIsraeliPhone(lead.phone_number) ? formatPhoneDisplay(lead.phone_number) : '—'}</span></TableCell>
-                        <TableCell className="text-sm" onClick={() => openLeadCard(lead.id)}>{lead.city || '-'}</TableCell>
-                        <TableCell className="text-center" onClick={() => openLeadCard(lead.id)}>
+                        <TableCell className="text-start text-sm tabular-nums"><span dir="ltr">{isValidIsraeliPhone(lead.phone_number) ? formatPhoneDisplay(lead.phone_number) : '—'}</span></TableCell>
+                        <TableCell className="text-start text-sm">{lead.city || '-'}</TableCell>
+                        <TableCell className="text-start">
                           {(() => {
                             const kind = resolveLeadKind(lead as any) ?? undefined;
                             const map: Record<string, { label: string; cls: string }> = {
@@ -2296,27 +2365,16 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                               : <span className="text-xs text-muted-foreground">-</span>;
                           })()}
                         </TableCell>
-                        <TableCell className="text-center !px-0" onClick={() => openLeadCard(lead.id)}>
-                          <TooltipProvider delayDuration={150}>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <div className="inline-flex items-center justify-center w-full">
-                                  {(() => {
-                                    const b = profile.badge;
-                                    const [Icon, tone] = b === 'נסגר' ? [Handshake, 'text-success'] : b === 'בסיור נכסים' ? [Flame, 'text-orange-500'] : b === 'במשא ומתן' ? [PenLine, 'text-amber-600'] : b === 'ליד רותח' ? [Mountain, 'text-destructive'] : b === 'ליד חם' ? [Flame, 'text-orange-500'] : b === 'ליד פושר' ? [Sun, 'text-amber-500'] : [Snowflake, 'text-emerald-600'];
-                                    return <Icon className={`h-5 w-5 ${tone}`} strokeWidth={1.75} aria-label={b} />;
-                                  })()}
-                                </div>
-                              </TooltipTrigger>
-                              <TooltipContent side="top" className="text-right">
-                                {profile.badge} · ציון לידים {eng}/100 · סנטימנט {profile.label}
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
+                        <TableCell className="text-start">
+                          {/* A dial from cold to hot: the needle shows the stage, the colour its heat. */}
+                          <span className="inline-flex flex-col items-center gap-0.5" title={`${profile.badge} · ציון חום ${eng}/100`}>
+                            <TemperatureGauge stage={profile.badge} score={eng} />
+                            <span className="text-[11px] font-medium leading-none text-muted-foreground">{profile.badge.replace(/^ליד /, '')}</span>
+                          </span>
                         </TableCell>
 
-                        {lockedKind && <TableCell className="text-center">
-                          <button type="button" onClick={() => openLeadTimeline(lead.id)} aria-label={`פתיחת ציר הזמן של ${lead.full_name || 'הלקוח'}`} title="פתיחת ציר הזמן" className="min-w-8 rounded px-2 py-1 text-sm font-semibold tabular-nums text-primary hover:underline">{timelineCounts?.[lead.id] ?? '…'}</button>
+                        {lockedKind && <TableCell className="text-start">
+                          <button type="button" onClick={() => openLeadTimeline(lead.id)} aria-label={`פתיחת הפעילויות של ${lead.full_name || 'הלקוח'}`} title="פתיחת הפעילויות" className="min-w-8 rounded px-2 py-1 text-sm font-semibold tabular-nums text-primary hover:underline">{timelineCounts?.[lead.id] ?? '…'}</button>
                         </TableCell>}
                         {extraColumns.map((col) => {
                           const ex = (lead as any).preferences?.extra_fields ?? {};
