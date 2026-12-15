@@ -7,10 +7,12 @@ import './cardTools.css';
 export const CARD_TOOL_TONES = {
   rita: { idle: 'text-primary hover:bg-primary/10', active: 'bg-primary text-primary-foreground [&_.tool-plus]:bg-primary', arrow: 'text-primary' },
   // Hex colors on purpose: a global rule repaints any class that names sky or orange backgrounds.
-  scan: { idle: 'text-[#0284c7] hover:bg-[#0284c7]/10', active: 'bg-[#0284c7] text-white [&_.tool-plus]:bg-[#0284c7]', arrow: 'text-[#0284c7]' },
+  // WhatsApp scan: exactly the WhatsApp logo green.
+  scan: { idle: 'text-[#25D366] hover:bg-[#25D366]/10', active: 'bg-[#25D366] text-white [&_.tool-plus]:bg-[#25D366]', arrow: 'text-[#25D366]' },
   signature: { idle: 'text-[#f97316] hover:bg-[#f97316]/10', active: 'bg-[#f97316] text-white [&_.tool-plus]:bg-[#f97316]', arrow: 'text-[#f97316]' },
   matching: { idle: 'text-success hover:bg-success/10', active: 'bg-success text-white [&_.tool-plus]:bg-success', arrow: 'text-success' },
-  whatsapp: { idle: 'text-social-whatsapp hover:bg-social-whatsapp/10', active: 'bg-social-whatsapp text-white', arrow: 'text-social-whatsapp' },
+  // Chats: the same chat bubble and color as the side menu.
+  chats: { idle: 'text-[hsl(var(--nav-chats))] hover:bg-[hsl(var(--nav-chats))]/10', active: 'bg-[hsl(var(--nav-chats))] text-white', arrow: 'text-[hsl(var(--nav-chats))]' },
   task: { idle: 'text-lead-task hover:bg-lead-task/10', active: 'bg-lead-task text-white [&_.tool-plus]:bg-lead-task', arrow: 'text-lead-task' },
 } as const;
 export type CardToolTone = keyof typeof CARD_TOOL_TONES;
@@ -95,4 +97,30 @@ export function CardToolPanel({ tone, icon, title, onClose, children }: { tone: 
     </header>
     <div className="crm-tool-panel-body">{children}</div>
   </section>;
+}
+
+/**
+ * Stretches a tool panel's body from where it sits (right under the sticky toolbar, once the panel aligned itself)
+ * down to the bottom edge of the scrolling area, so a chat's message box rests on the bottom of the screen.
+ */
+export function FitToScreenBottom({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let scroller: HTMLElement | null = el.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    const fit = () => {
+      const bottom = scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight;
+      el.style.height = `${Math.max(320, Math.round(bottom - el.getBoundingClientRect().top - 2))}px`;
+    };
+    fit();
+    // The panel scrolls itself under the toolbar on the next frames: measure again once it settled.
+    let second = 0;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(fit); });
+    const late = window.setTimeout(fit, 950);
+    window.addEventListener('resize', fit);
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); window.clearTimeout(late); window.removeEventListener('resize', fit); };
+  }, []);
+  return <div ref={ref} className="min-h-80">{children}</div>;
 }

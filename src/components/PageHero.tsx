@@ -764,7 +764,7 @@ export function PageHero() {
       )}
       {clientHeroIdentity && (
         /* Deleting the client sits quietly in the top left corner of the white area, small and gray. */
-        <button type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="absolute left-2 top-full z-40 mt-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive">
+        <button type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="absolute left-2 top-full z-40 mt-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/45 transition-colors hover:bg-muted hover:text-destructive">
           <Trash2 className="h-4 w-4" strokeWidth={1.8} />
         </button>
       )}
