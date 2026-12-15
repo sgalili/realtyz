@@ -755,6 +755,23 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const tableContainerRef = useRef<HTMLDivElement>(null);
+  // The table always runs down to the bottom of the page area (just above the footer), on every screen size.
+  useLayoutEffect(() => {
+    const el = tableContainerRef.current;
+    const main = el?.closest('main') as HTMLElement | null;
+    if (!el || !main) return;
+    const fit = () => {
+      const offset = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      const pad = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+      el.style.height = `${Math.max(240, Math.floor(main.clientHeight - offset - pad))}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(main);
+    if (el.parentElement) observer.observe(el.parentElement.parentElement ?? el.parentElement);
+    window.addEventListener('resize', fit);
+    return () => { observer.disconnect(); window.removeEventListener('resize', fit); };
+  });
 
   // Debounce search input
   useEffect(() => {
@@ -2106,7 +2123,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   }, [cardPanel, selectedVoter?.id]);
 
   return (
-    <div className={managedLeadOpen ? "relative pb-20 pt-[84px]" : lockedKind ? "relative pb-20 pt-0" : "space-y-4 relative pb-20 pt-0"}>
+    <div className={managedLeadOpen ? "relative pb-20 pt-[84px]" : lockedKind ? "relative pb-0 pt-0" : "space-y-4 relative pb-20 pt-0"}>
       {/* Header + add menu live in the global PageHero (top bar) */}
 
 
@@ -2241,7 +2258,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           </BulkClientActions>}
           <HorizontalTableScroll
             ref={tableContainerRef}
-            className="scrollbar-none [&>[data-table-edge-hint]]:hidden h-[calc(100dvh-11rem)] min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
+            className="scrollbar-none [&>[data-table-edge-hint]]:hidden h-[calc(100dvh-11rem)] !max-h-none min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && hasNextPage && !isFetchingNextPage) {
