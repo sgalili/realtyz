@@ -57,7 +57,7 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
   // Two lines by default, ending in "..." when there is more; the edit pencil sits just after the last shown line.
   return (
     <div className="relative mx-auto mt-1 max-w-full text-center">
-      {onSave && <button type="button" aria-label="עריכת תיאור הלקוח" title="עריכת תיאור הלקוח" onClick={() => { setDraft(text); setEditing(true); }} style={{ top: Math.max(0, shownHeight - 30) }} className="absolute end-1 z-10 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
+      {onSave && <button type="button" aria-label="עריכת תיאור הלקוח" title="עריכת תיאור הלקוח" onClick={() => { setDraft(text); setEditing(true); }} style={{ top: Math.max(0, shownHeight - 30) }} className="absolute end-1 z-10 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/60 hover:bg-muted hover:text-foreground"><Pencil className="h-3.5 w-3.5" strokeWidth={1.7} /></button>}
       <button
         type="button"
         className="w-full rounded-sm px-10 text-center outline-offset-4 transition-colors duration-200 motion-reduce:transition-none"

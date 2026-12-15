@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BellRing, CalendarDays, FileText, Footprints, Loader2, Phone, Search, type LucideIcon } from 'lucide-react';
+import { BellRing, CalendarDays, FileText, Footprints, Loader2, Search, StickyNote, type LucideIcon } from 'lucide-react';
 import { BrandIcon } from '@/components/BrandIcon';
 import { cn } from '@/lib/utils';
 import { TaskCalendarPanel } from '@/components/tasks/TaskCalendarPanel';
@@ -41,10 +41,10 @@ export type TaskFormValues = {
 };
 
 const TASK_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string; icon: LucideIcon }> = [
-  { value: 'follow_up', label: 'תזכורת', icon: BellRing },
   { value: 'meeting', label: 'סיור', icon: Footprints },
+  { value: 'follow_up', label: 'משימה', icon: BellRing },
   { value: 'call_summary', label: 'סיכום שיחה', icon: FileText },
-  { value: 'call', label: 'שיחת טלפון', icon: Phone },
+  { value: 'note', label: 'הערה', icon: StickyNote },
 ];
 
 const pad2 = (n: number) => String(n).padStart(2, '0');

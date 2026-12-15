@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ChevronUp, FileSignature, House, Plus, User, type LucideProps } from 'lucide-react';
+import { ChevronUp, FileSignature, House, Plus, Search, User, type LucideProps } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { BrandIcon } from '@/components/BrandIcon';
 import './cardTools.css';
 
 /** One color per client card tool, so the WhatsApp logo and the scan never look alike. */
@@ -33,11 +34,14 @@ export function CardToolButton({ tone, active, label, title, onClick, disabled, 
   </button>;
 }
 
-/** Find buyers for the seller's property: a house with a plus in the top right corner, like the task bell. */
+/** Finding properties is a search, so the corner holds a magnifying glass, not a plus. */
+const CornerSearch = () => <Search aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />;
+
+/** Find properties for the client: a house with a magnifying glass in the top right corner. */
 export function HousePlusIcon({ className, ...props }: LucideProps) {
   return <span className="relative inline-flex shrink-0">
     <House className={className} {...props} />
-    <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />
+    <CornerSearch />
   </span>;
 }
 
@@ -49,20 +53,19 @@ export function SignaturePlusIcon({ className, ...props }: LucideProps) {
   </span>;
 }
 
-/** WhatsApp scan: the WhatsApp speech bubble outline, with a magnifying glass where the handset would be. */
+/** WhatsApp scan: the WhatsApp logo itself (bubble and handset), with a magnifying glass in the top right corner. */
 export function WhatsAppScanIcon({ className }: { className?: string }) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
-    <path d="M12 2.8a9.2 9.2 0 0 0-7.95 13.83L2.8 21.2l4.69-1.21A9.2 9.2 0 1 0 12 2.8Z" />
-    <circle cx="11.2" cy="11.2" r="3.3" />
-    <path d="m13.6 13.6 2.6 2.6" />
-  </svg>;
+  return <span className="relative inline-flex shrink-0">
+    <BrandIcon name="whatsapp" className={className} />
+    <CornerSearch />
+  </span>;
 }
 
-/** Find buyers: one person with a plus in the top right corner, like the task bell. */
+/** Find buyers: one person with a magnifying glass in the top right corner. */
 export function PersonPlusIcon({ className, ...props }: LucideProps) {
   return <span className="relative inline-flex shrink-0">
     <User className={className} {...props} />
-    <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />
+    <CornerSearch />
   </span>;
 }
 
