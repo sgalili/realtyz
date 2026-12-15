@@ -5,7 +5,7 @@ import { importCommissionPayload } from './importCommissionDefaults';
 /** The only real client in a recording workspace: Yoram Vaknin, a test WhatsApp Shay answers by hand. Every other client keeps a fictional number. */
 export const RECORDING_REAL_CONTACT = { name: 'יורם וקנין', phone: '972537929952', email: 'yoram.vaknin@demo.toraff.co.il' } as const;
 
-const uuid = () => crypto.randomUUID();
+const uuid = (): string => crypto.randomUUID();
 const toIntl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
 
 /** Recording account identity: the demo broker, with a license number no real broker holds. */
@@ -42,7 +42,8 @@ export function buildRecordingSeed(owner: string, origin: string) {
       phone_number: useReal ? RECORDING_REAL_CONTACT.phone : toIntl(c.phone), email: useReal ? RECORDING_REAL_CONTACT.email : c.email,
       city: c.city, neighborhood: c.neighborhood, operating_area: c.city, profile_picture_url: abs(c.avatar),
       address: c.kind === 'seller' || c.kind === 'landlord' ? `${linked.address}, ${linked.city}` : null,
-      lead_category: c.kind, deal_type: deal, interest_tag: deal, notes: c.notes, linked_listing_id: linked.id,
+      // lead_category is computed by the database from preferences.lead_kind.
+      deal_type: deal, interest_tag: deal, notes: c.notes, linked_listing_id: linked.id,
       status: ['new', 'qualified', 'contacted'][i % 3], lead_stage: ['new', 'tour', 'negotiation', 'closed'][i % 4], lifecycle_stage: ['lead', 'active', 'active', 'client'][i % 4],
       preferences: { lead_kind: c.kind, rooms: c.rooms, budget: c.budget, notes: c.notes, areas: [c.city] },
       // Never let Rita write on her own in the recording workspace: drafts only.
@@ -52,9 +53,9 @@ export function buildRecordingSeed(owner: string, origin: string) {
   });
   const owners: Array<[string, string]> = [];
   for (const lead of leads) {
-    if ((lead.lead_category === 'seller' || lead.lead_category === 'landlord') && !owners.some(([id]) => id === lead.linked_listing_id)) owners.push([lead.linked_listing_id, lead.id]);
+    if ((lead.preferences.lead_kind === 'seller' || lead.preferences.lead_kind === 'landlord') && !owners.some(([id]) => id === lead.linked_listing_id)) owners.push([lead.linked_listing_id, lead.id]);
   }
-  const leadListings = leads.map(lead => ({ id: uuid(), lead_id: lead.id, listing_id: lead.linked_listing_id, relation: lead.lead_category === 'seller' || lead.lead_category === 'landlord' ? 'owner' : 'interested', created_at: now }));
+  const leadListings = leads.map(lead => ({ id: uuid(), lead_id: lead.id, listing_id: lead.linked_listing_id, relation: lead.preferences.lead_kind === 'seller' || lead.preferences.lead_kind === 'landlord' ? 'owner' : 'interested', created_at: now }));
   const persona = demoPersonas.broker;
   const profile = { full_name: persona.name, gender: persona.gender, avatar_url: abs(persona.avatar) };
   return { listings, leads, owners, leadListings, profile };

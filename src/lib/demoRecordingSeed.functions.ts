@@ -35,18 +35,26 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
       const set = sets[listing.deal_type]?.shift();
       if (set) Object.assign(listing, { media_photos: set, image_url: set[0] });
     }
+    await supabaseAdmin.from('profiles').update(seed.profile as never).eq('id', owner);
+    // Each step runs only if it is missing, so a repeated click finishes a partly filled account without duplicates.
     const { data: existing } = await supabaseAdmin.from('listings').select('id, slug').eq('workspace_owner_id', owner).like('slug', 'demo-rec-%');
     if (existing?.length) {
-      // Already filled: refresh the photos only.
-      for (const row of existing) {
-        const match = seed.listings.find(l => l.slug === row.slug);
-        if (match) await supabaseAdmin.from('listings').update({ media_photos: match.media_photos, image_url: match.image_url } as never).eq('id', row.id);
+      const idBySlug = new Map(existing.map(row => [row.slug as string, row.id as string]));
+      for (const listing of seed.listings) {
+        const id = idBySlug.get(listing.slug);
+        if (!id) continue;
+        await supabaseAdmin.from('listings').update({ media_photos: listing.media_photos, image_url: listing.image_url } as never).eq('id', id);
+        for (const lead of seed.leads) if (lead.linked_listing_id === listing.id) lead.linked_listing_id = id;
+        for (const link of seed.leadListings) if (link.listing_id === listing.id) link.listing_id = id;
+        for (const pair of seed.owners) if (pair[0] === listing.id) pair[0] = id;
+        listing.id = id;
       }
-      return { listings: existing.length, leads: 0, photosOnly: true };
+    } else {
+      const listings = await supabaseAdmin.from('listings').insert(seed.listings as never);
+      if (listings.error) throw new Error(`הוספת הנכסים נכשלה: ${listings.error.message}`);
     }
-    await supabaseAdmin.from('profiles').update(seed.profile as never).eq('id', owner);
-    const listings = await supabaseAdmin.from('listings').insert(seed.listings as never);
-    if (listings.error) throw new Error(`הוספת הנכסים נכשלה: ${listings.error.message}`);
+    const { count } = await supabaseAdmin.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).eq('is_demo', true);
+    if (count) return { listings: seed.listings.length, leads: 0, photosOnly: true };
     const leads = await supabaseAdmin.from('leads').insert(seed.leads as never);
     if (leads.error) throw new Error(`הוספת הלקוחות נכשלה: ${leads.error.message}`);
     for (const [id, leadId] of seed.owners) await supabaseAdmin.from('listings').update({ extracted_from_lead_id: leadId } as never).eq('id', id);

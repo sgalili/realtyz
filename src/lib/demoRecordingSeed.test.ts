@@ -12,6 +12,7 @@ describe('recording workspace seed', () => {
   it('keeps Rita off autopilot and links every client to a property', () => {
     expect(seed.leads.every(l => l.ai_autopilot === false && l.rita_mode === 'semi' && l.is_demo)).toBe(true);
     expect(seed.leadListings).toHaveLength(seed.leads.length);
+    expect(seed.leads.every(l => !('lead_category' in l))).toBe(true);
     expect(seed.owners.length).toBeGreaterThan(0);
     expect(seed.listings.every(l => Number(l.affiliate_tier4_amount) > 0)).toBe(true);
     expect(seed.listings.every(l => l.media_photos.every(u => u.startsWith('https://toraff.co.il/demo/properties/')))).toBe(true);
