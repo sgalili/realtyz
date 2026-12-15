@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { buildRecordingSeed } from './demoRecordingSeed';
+import { buildRecordingActivity, buildRecordingCampaigns, buildRecordingSeed } from './demoRecordingSeed';
 
 /**
  * Super admin only: fills a real recording workspace (for tutorial videos) with the fictional demo
@@ -37,13 +37,15 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     }
     await supabaseAdmin.from('profiles').update(seed.profile as never).eq('id', owner);
     // Each step runs only if it is missing, so a repeated click finishes a partly filled account without duplicates.
-    const { data: existing } = await supabaseAdmin.from('listings').select('id, slug').eq('workspace_owner_id', owner).like('slug', 'demo-rec-%');
+    const { data: existing } = await supabaseAdmin.from('listings').select('id, slug, description').eq('workspace_owner_id', owner).like('slug', 'demo-rec-%');
     if (existing?.length) {
       const idBySlug = new Map(existing.map(row => [row.slug as string, row.id as string]));
       for (const listing of seed.listings) {
         const id = idBySlug.get(listing.slug);
         if (!id) continue;
-        await supabaseAdmin.from('listings').update({ media_photos: listing.media_photos, image_url: listing.image_url } as never).eq('id', id);
+        // Photos the broker edited stay as they are; only the old "demo" wording is replaced.
+        const row = existing.find(r => r.id === id);
+        if (/מומצא|הדמיה|להדגמה/.test(String(row?.description ?? ''))) await supabaseAdmin.from('listings').update({ description: listing.description, long_description: listing.long_description } as never).eq('id', id);
         for (const lead of seed.leads) if (lead.linked_listing_id === listing.id) lead.linked_listing_id = id;
         for (const link of seed.leadListings) if (link.listing_id === listing.id) link.listing_id = id;
         for (const pair of seed.owners) if (pair[0] === listing.id) pair[0] = id;
@@ -54,12 +56,41 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
       if (listings.error) throw new Error(`הוספת הנכסים נכשלה: ${listings.error.message}`);
     }
     const { count } = await supabaseAdmin.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).eq('is_demo', true);
-    if (count) return { listings: seed.listings.length, leads: 0, photosOnly: true };
+    let addedLeads = 0;
+    if (!count) {
     const leads = await supabaseAdmin.from('leads').insert(seed.leads as never);
     if (leads.error) throw new Error(`הוספת הלקוחות נכשלה: ${leads.error.message}`);
     for (const [id, leadId] of seed.owners) await supabaseAdmin.from('listings').update({ extracted_from_lead_id: leadId } as never).eq('id', id);
     const links = await supabaseAdmin.from('lead_listings').insert(seed.leadListings as never);
     if (links.error) throw new Error(`קישור הלקוחות לנכסים נכשל: ${links.error.message}`);
-    await supabaseAdmin.from('audit_logs').insert({ actor_id: context.userId, action: 'super_admin.recording_workspace_seed', target_table: 'profiles', target_id: owner, details: { listings: seed.listings.length, leads: seed.leads.length } } as never);
-    return { listings: seed.listings.length, leads: seed.leads.length, photosOnly: false };
+    addedLeads = seed.leads.length;
+    }
+    // Activity and campaigns are built from the rows in the database, so a repeated click completes whatever is missing.
+    const [{ data: dbLeads }, { data: dbListings }] = await Promise.all([
+      supabaseAdmin.from('leads').select('id,full_name,phone_number,preferences').eq('workspace_owner_id', owner).eq('is_demo', true),
+      supabaseAdmin.from('listings').select('id,property_title,address,city,deal_type').eq('workspace_owner_id', owner).like('slug', 'demo-rec-%'),
+    ]);
+    const leadRows = (dbLeads ?? []) as never[]; const listingRows = (dbListings ?? []) as never[];
+    const activity = buildRecordingActivity(owner, leadRows, listingRows);
+    const notes: string[] = [];
+    const { count: tourCount } = await supabaseAdmin.from('property_tours').select('id', { count: 'exact', head: true }).eq('owner_id', owner).contains('metadata', { recording_seed: true });
+    if (!tourCount && activity.tours.length) { const r = await supabaseAdmin.from('property_tours').insert(activity.tours as never); if (r.error) notes.push(`סיורים: ${r.error.message}`); }
+    const { count: taskCount } = await supabaseAdmin.from('scheduled_items').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('metadata', { recording_seed: true });
+    if (!taskCount) { const r = await supabaseAdmin.from('scheduled_items').insert(activity.tasks as never); if (r.error) notes.push(`משימות: ${r.error.message}`); }
+    const { count: logCount } = await supabaseAdmin.from('interaction_activity_log').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('metadata', { recording_seed: true });
+    if (!logCount) { const r = await supabaseAdmin.from('interaction_activity_log').insert(activity.activity as never); if (r.error) notes.push(`שיחות והערות: ${r.error.message}`); }
+    // Campaign history needs the connected personal WhatsApp; the job type is copied from a real personal campaign row.
+    const { data: wa } = await supabaseAdmin.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status').eq('workspace_owner_id', owner).maybeSingle();
+    let campaigns = 0;
+    if (wa?.green_api_instance_id && wa.qr_status === 'connected') {
+      const { count: campaignCount } = await supabaseAdmin.from('campaign_activity_queue').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('payload', { recording_seed: true });
+      const { data: sample } = await supabaseAdmin.from('campaign_activity_queue').select('activity_type').not('wa_instance_id', 'is', null).limit(1).maybeSingle();
+      if (!campaignCount && sample?.activity_type) {
+        const rows = buildRecordingCampaigns(owner, wa.green_api_instance_id, sample.activity_type, leadRows);
+        const r = await supabaseAdmin.from('campaign_activity_queue').insert(rows as never);
+        if (r.error) notes.push(`קמפיינים: ${r.error.message}`); else campaigns = new Set(rows.map(row => (row.payload as { wa_batch: string }).wa_batch)).size;
+      } else if (!campaignCount) notes.push('קמפיינים: לא נמצא סוג משימה של קמפיין אישי');
+    } else notes.push('קמפיינים: יתווספו אחרי חיבור הוואטסאפ האישי ולחיצה נוספת');
+    await supabaseAdmin.from('audit_logs').insert({ actor_id: context.userId, action: 'super_admin.recording_workspace_seed', target_table: 'profiles', target_id: owner, details: { listings: seed.listings.length, leads: addedLeads, campaigns, notes } } as never);
+    return { listings: seed.listings.length, leads: addedLeads, photosOnly: !addedLeads, tours: activity.tours.length, tasks: activity.tasks.length, campaigns, notes };
   });

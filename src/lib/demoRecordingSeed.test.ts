@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRecordingSeed, RECORDING_REAL_CONTACT } from './demoRecordingSeed';
+import { buildRecordingActivity, buildRecordingCampaigns, buildRecordingSeed, RECORDING_REAL_CONTACT } from './demoRecordingSeed';
 
 describe('recording workspace seed', () => {
   const seed = buildRecordingSeed('11111111-2222-3333-4444-555555555555', 'https://toraff.co.il');
@@ -16,5 +16,27 @@ describe('recording workspace seed', () => {
     expect(seed.owners.length).toBeGreaterThan(0);
     expect(seed.listings.every(l => Number(l.affiliate_tier4_amount) > 0)).toBe(true);
     expect(seed.listings.every(l => l.media_photos.every(u => u.startsWith('https://toraff.co.il/demo/properties/')))).toBe(true);
+  });
+});
+
+describe('recording workspace activity and campaigns', () => {
+  const seed = buildRecordingSeed('11111111-2222-3333-4444-555555555555', 'https://toraff.co.il');
+  const leads = seed.leads.map(l => ({ id: l.id, full_name: l.full_name, phone_number: l.phone_number, preferences: l.preferences as Record<string, unknown> }));
+  const listings = seed.listings.map(l => ({ id: l.id, property_title: l.property_title, address: l.address, city: l.city, deal_type: l.deal_type }));
+  it('fills tours, tasks, calls and notes without demo wording and without automatic messages', () => {
+    const a = buildRecordingActivity('owner', leads, listings);
+    expect(a.tours.length).toBeGreaterThanOrEqual(4);
+    expect(a.tours.every(t => t.reminder_sent && t.feedback_sent)).toBe(true);
+    expect(a.tasks.length).toBeGreaterThanOrEqual(5);
+    expect(a.activity.filter(x => x.action_type === 'interaction').length).toBeGreaterThanOrEqual(3);
+    expect(a.activity.filter(x => x.action_type === 'note').length).toBeGreaterThanOrEqual(3);
+    expect(JSON.stringify({ a, d: seed.listings.map(l => l.description) })).not.toMatch(/דוגמה|מומצא|הדמיה|להדגמה/);
+  });
+  it('only completed history goes to fictional numbers; anything still to be sent goes to Yoram alone', () => {
+    const rows = buildRecordingCampaigns('owner', 'inst', 'type', leads);
+    const pending = rows.filter(r => r.status === 'pending');
+    expect(pending.length).toBeGreaterThan(0);
+    expect(pending.every(r => r.target_ref === `${RECORDING_REAL_CONTACT.phone}@c.us`)).toBe(true);
+    expect(rows.filter(r => r.status === 'completed').length).toBeGreaterThan(5);
   });
 });
