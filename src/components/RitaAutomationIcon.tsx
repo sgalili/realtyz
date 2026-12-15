@@ -1,23 +1,26 @@
 import { Bot, Plus } from 'lucide-react';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
-import { ritaIdentitySaved } from '@/lib/ritaIdentity';
+import { ritaIdentityFor, ritaIdentitySaved } from '@/lib/ritaIdentity';
 import type { RitaMode } from '@/lib/ritaMode';
 import { cn } from '@/lib/utils';
 
 /**
  * The Rita automation button face everywhere: a robot by default, Rita's photo for "בשם ריטה",
- * the personal WhatsApp photo for "בשמי". The small plus shows only with showPlus (the client card toolbar).
+ * the personal WhatsApp photo for "בשמי". With showPlus (the client card toolbar) the corner tells the mode:
+ * a plus when off, a small orange dot in semi automatic, a bright green dot in full automatic; the face is then the
+ * chosen identity (the default is "בשמי"), and the robot only when off.
  */
 export function RitaAutomationIcon({ mode, scopes = [], className, iconClassName, plusClassName = 'bg-background text-current', showPlus = false }: { showPlus?: boolean; mode: RitaMode; scopes?: string[]; className?: string; iconClassName?: string; plusClassName?: string }) {
   const { settings } = usePlatformSettings();
-  const identity = mode === 'off' ? null : ritaIdentitySaved(settings.extra, scopes);
+  const identity = mode === 'off' ? null : showPlus ? ritaIdentityFor(settings.extra, scopes) : ritaIdentitySaved(settings.extra, scopes);
   return (
     <span className={cn('relative inline-flex shrink-0', className)} data-rita-identity={identity ?? 'none'}>
       {identity
         ? <IdentityAvatar who={identity} className={cn('h-[23px] w-[23px] shrink-0 rounded-full object-cover', iconClassName)} />
         : <Bot className={cn('h-[23px] w-[23px]', iconClassName)} strokeWidth={1.8} aria-hidden />}
-      {showPlus && <Plus aria-hidden="true" className={cn('tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full', plusClassName)} strokeWidth={3} />}
+      {showPlus && mode === 'off' && <Plus aria-hidden="true" className={cn('tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full', plusClassName)} strokeWidth={3} />}
+      {showPlus && mode !== 'off' && <span aria-hidden="true" data-rita-mode-dot={mode} className={cn('absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ring-2 ring-background', mode === 'autopilot' ? 'bg-[#22c55e] shadow-[0_0_6px_#22c55e]' : 'bg-[#f97316]')} />}
     </span>
   );
 }

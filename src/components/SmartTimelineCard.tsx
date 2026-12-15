@@ -322,10 +322,12 @@ export default function SmartTimelineCard({
             ? (() => {
               const evt = visible[Math.min(slide, visible.length - 1)]!;
               const detail = timelineTextOutsideLabel(evt.label, evt.detail);
-              // Small date above (today, yesterday or tomorrow in words, a date otherwise), the title, then one line of the content.
+              // The title with its date at the end of the same line (today, yesterday or tomorrow in words, a date otherwise), then one line of the content.
               return <span key={slide} aria-live="polite" className="block min-w-0 flex-1 animate-fade-in">
-                <span className="block text-[11px] font-medium leading-4 text-muted-foreground">{tickerWhen(evt.at)}</span>
-                <span className="block truncate text-base font-bold leading-6">{evt.label}</span>
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="min-w-0 flex-1 truncate text-base font-bold leading-6">{evt.label}</span>
+                  <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{tickerWhen(evt.at)}</span>
+                </span>
                 {detail && <span className="block truncate text-xs font-normal leading-4 text-muted-foreground">{detail}</span>}
               </span>;
             })()
