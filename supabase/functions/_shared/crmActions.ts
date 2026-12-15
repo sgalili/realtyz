@@ -1,3 +1,4 @@
+import { cityFromText } from "./israelCities.ts";
 /**
  * Deterministic CRM write layer for the internal (dashboard) agent.
  *
@@ -526,6 +527,12 @@ export async function executeCrmActions(
     if (a.full_name) patch.full_name = String(a.full_name).trim();
     if (a.email) patch.email = String(a.email).trim();
     if (a.city) patch.city = String(a.city).trim();
+    // The city often arrives only inside this contact's own requirements or notes ("3-4 חדרים הרצליה").
+    // Never from raw_details: one message can describe several clients in different cities.
+    else if (!existing.city) {
+      const city = cityFromText([a.requirements, a.notes, a.preferred_area, a.neighborhood, a.address, a.interest_tag].map(v => typeof v === "string" ? v : Array.isArray(v) ? v.join(" ") : "").join(" "));
+      if (city) patch.city = city;
+    }
     if (a.deal_type === "sale" || a.deal_type === "rent") patch.deal_type = a.deal_type;
     if (a.lead_stage) patch.lead_stage = String(a.lead_stage);
     if (a.interest_tag) patch.interest_tag = String(a.interest_tag);
