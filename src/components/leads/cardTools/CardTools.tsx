@@ -8,6 +8,10 @@ import './cardTools.css';
 /** One color per client card tool, so the WhatsApp logo and the scan never look alike. */
 export const CARD_TOOL_TONES = {
   rita: { idle: 'text-primary hover:bg-primary/10', active: 'bg-primary text-primary-foreground', arrow: 'text-primary' },
+  // Automatic mode: the chosen button wears the color of the client's current mode.
+  ritaSemi: { idle: 'text-[#f97316] hover:bg-[#f97316]/10', active: 'bg-[#f97316] text-white', arrow: 'text-[#f97316]' },
+  ritaAuto: { idle: 'text-[#16a34a] hover:bg-[#16a34a]/10', active: 'bg-[#16a34a] text-white', arrow: 'text-[#16a34a]' },
+  ritaOff: { idle: 'text-[#64748b] hover:bg-[#e2e8f0]/60', active: 'bg-[#e2e8f0] text-[#0f172a]', arrow: 'text-[#94a3b8]' },
   // Hex colors on purpose: a global rule repaints any class that names sky or orange backgrounds.
   // WhatsApp scan: exactly the WhatsApp logo green.
   scan: { idle: 'text-[#25D366] hover:bg-[#25D366]/10', active: 'bg-[#25D366] text-white', arrow: 'text-[#25D366]' },

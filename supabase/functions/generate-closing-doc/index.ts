@@ -7,7 +7,7 @@
  * the private `closing-docs` bucket and creates a `closing_documents` row in
  * status='draft' with a unique sign_token.
  *
- * Body: { lead_id, template_key: 'offer_letter'|'lease_agreement'|'tour_agreement'|'commission_sharing',
+ * Body: { lead_id, template_key: 'offer_letter'|'lease_agreement'|'tour_agreement'|'commission_sharing'|'custom_pdf',
  *         listing_id?, terms?, price_override?, tour_date? }
  *
  * Returns: { document_id, sign_token, pdf_path, sign_url }
@@ -30,7 +30,10 @@ const corsHeaders = {
 const BodySchema = z.object({
   lead_id: z.string().uuid(),
   // tour_agreement = pre-tour broker representation form signed before showings.
-  template_key: z.enum(["offer_letter", "lease_agreement", "tour_agreement", "commission_sharing"]),
+  template_key: z.enum(["offer_letter", "lease_agreement", "tour_agreement", "commission_sharing", "custom_pdf"]),
+  // custom_pdf: the broker's own PDF (base64, up to 8 MB) is sent for signature as is, with the signature page appended on signing.
+  custom_pdf_base64: z.string().max(11_500_000).optional(),
+  custom_title: z.string().trim().max(160).optional(),
   listing_id: z.string().uuid().nullish(),
   tour_id: z.string().uuid().nullish(),
   terms: z.string().max(4000).optional(),
@@ -248,7 +251,20 @@ Deno.serve(async (req) => {
 
     const noteParts = [terms?.trim(), resolvedTourDate ? `סיור מתוכנן בנכס: ${resolvedTourDate}` : ""].filter(Boolean);
 
-    const pdfBytes = await buildBrokerageAgreementPdf({
+    const isCustomPdf = template_key === "custom_pdf";
+    let customBytes: Uint8Array | null = null;
+    if (isCustomPdf) {
+      try {
+        const bin = atob(String(parsed.data.custom_pdf_base64 ?? ""));
+        customBytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      } catch { customBytes = null; }
+      const header = customBytes ? String.fromCharCode(...customBytes.slice(0, 5)) : "";
+      if (!customBytes || header !== "%PDF-" || customBytes.byteLength > 8_000_000) {
+        return new Response(JSON.stringify({ error: "יש לצרף קובץ PDF תקין עד 8MB" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
+
+    const pdfBytes = customBytes ?? await buildBrokerageAgreementPdf({
       dealType,
       documentId: docId,
       formNumber: String(Math.floor(Date.now() / 1000)).slice(-5),
@@ -288,7 +304,9 @@ Deno.serve(async (req) => {
     });
     if (upErr) throw upErr;
 
-    const title = template_key === "tour_agreement"
+    const title = isCustomPdf
+      ? (parsed.data.custom_title || "מסמך לחתימה")
+      : template_key === "tour_agreement"
       ? "הסכם סיור בנכס"
       : isCommissionSharing
         ? "שיתוף בעמלה עם מתווך אחר"
