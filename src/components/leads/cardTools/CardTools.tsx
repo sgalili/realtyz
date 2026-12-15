@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ChevronUp, Plus, User, type LucideProps } from 'lucide-react';
+import { ChevronUp, House, Plus, User, type LucideProps } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import './cardTools.css';
 
@@ -28,6 +28,14 @@ export function CardToolButton({ tone, active, label, title, onClick, disabled, 
     {children}
     {active && <CardToolArrow tone={tone} />}
   </button>;
+}
+
+/** Find buyers for the seller's property: a house with a plus in the top right corner, like the task bell. */
+export function HousePlusIcon({ className, ...props }: LucideProps) {
+  return <span className="relative inline-flex shrink-0">
+    <House className={className} {...props} />
+    <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />
+  </span>;
 }
 
 /** Find buyers: one person with a plus in the top right corner, like the task bell. */

@@ -68,6 +68,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -78,6 +80,7 @@ type ClientHeroIdentity = {
   name: string;
   kindLabel: string;
   kind?: string;
+  kinds?: string[];
   female?: boolean;
   avatarUrl: string | null;
 };
@@ -742,7 +745,7 @@ export function PageHero() {
               <input autoFocus aria-label="שם הלקוח המלא" value={clientNameDraft} onChange={event => setClientNameDraft(event.target.value)} className="h-9 w-[38vw] max-w-48 rounded-md border border-border bg-background px-2 text-base font-bold text-foreground" />
               <button type="submit" aria-label="שמירת שם הלקוח" title="שמירת שם הלקוח" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-success hover:bg-success/10"><Check className="h-5 w-5" /></button>
               <button type="button" aria-label="ביטול עריכת השם" title="ביטול" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(false); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted"><X className="h-5 w-5" /></button>
-            </form> : <h1 className="whitespace-nowrap text-center text-lg font-bold tracking-tight text-foreground sm:text-xl"><button type="button" aria-label={`עריכת שם הלקוח ${clientHeroIdentity.name}`} title="עריכת שם הלקוח" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}>{clientHeroIdentity.name}</button><button type="button" aria-label="עריכת השם המלא" title="עריכת השם המלא" className="ms-1 inline-flex h-7 w-7 items-center justify-center rounded-md align-middle text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}><Pencil className="h-4 w-4" /></button><DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><button type="button" aria-label={`שינוי סוג הלקוח, כרגע ${clientHeroIdentity.kindLabel}`} title="שינוי סוג הלקוח" className="ms-1 align-middle text-base font-semibold leading-tight hover:opacity-80" style={{ color: 'hsl(var(--primary))', borderBottom: '1.5px solid currentColor' }}>{clientHeroIdentity.kindLabel}</button></DropdownMenuTrigger><DropdownMenuContent align="center" className="min-w-36">{clientKindOptions(Boolean(clientHeroIdentity.female), brokersOnly).map(option => <DropdownMenuItem key={option.kind} onSelect={() => window.dispatchEvent(new CustomEvent('client-card:set-kind', { detail: { leadId: clientHeroIdentity.leadId, kind: option.kind } }))} className={option.kind === clientHeroIdentity.kind ? 'font-bold text-primary' : ''}>{option.label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu></h1>}
+            </form> : <h1 className="whitespace-nowrap text-center text-lg font-bold tracking-tight text-foreground sm:text-xl"><button type="button" aria-label={`עריכת שם הלקוח ${clientHeroIdentity.name}`} title="עריכת שם הלקוח" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}>{clientHeroIdentity.name}</button><button type="button" aria-label="עריכת השם המלא" title="עריכת השם המלא" className="ms-1 inline-flex h-7 w-7 items-center justify-center rounded-md align-middle text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => { setClientNameDraft(clientHeroIdentity.name); setClientNameEditing(true); }}><Pencil className="h-4 w-4" /></button><DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><button type="button" aria-label={`שינוי סוג הלקוח, כרגע ${clientHeroIdentity.kindLabel}`} title="שינוי סוג הלקוח" className="ms-1 align-middle text-base font-semibold leading-tight hover:opacity-80" style={{ color: 'hsl(var(--primary))', borderBottom: '1.5px solid currentColor' }}>{clientHeroIdentity.kindLabel}</button></DropdownMenuTrigger><DropdownMenuContent align="center" className="min-w-44"><DropdownMenuLabel className="text-sm font-semibold text-muted-foreground">אפשר לסמן יותר מסוג אחד</DropdownMenuLabel>{clientKindOptions(Boolean(clientHeroIdentity.female), brokersOnly).map(option => { const on = (clientHeroIdentity.kinds?.length ? clientHeroIdentity.kinds : [clientHeroIdentity.kind]).includes(option.kind); return <DropdownMenuCheckboxItem key={option.kind} checked={on} onSelect={event => { event.preventDefault(); window.dispatchEvent(new CustomEvent('client-card:set-kind', { detail: { leadId: clientHeroIdentity.leadId, kind: option.kind } })); }} className={cn('text-base', on && 'font-bold text-primary')}>{option.label}</DropdownMenuCheckboxItem>; })}</DropdownMenuContent></DropdownMenu></h1>}
           </div>
         </div>
       )}
