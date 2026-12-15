@@ -1,4 +1,4 @@
-import { demoContactIdentities } from './demoIdentities';
+import { demoContactIdentities, demoPersonas } from './demoIdentities';
 import { demoPropertySnapshots } from './demoPropertySnapshots';
 
 /** The only real client in a recording workspace: Yoram Vaknin, a test WhatsApp Shay answers by hand. Every other client keeps a fictional number. */
@@ -6,6 +6,9 @@ export const RECORDING_REAL_CONTACT = { name: 'יורם וקנין', phone: '972
 
 const uuid = () => crypto.randomUUID();
 const toIntl = (local: string) => `972${local.replace(/\D/g, '').slice(1)}`;
+
+/** Recording account identity: the demo broker, with a license number no real broker holds. */
+export const RECORDING_ACCOUNT = { name: demoPersonas.broker.name, license: '9999999999' } as const;
 
 /** Rows that copy the demo workspace's fictional properties and clients into a real recording workspace. */
 export function buildRecordingSeed(owner: string, origin: string) {
@@ -48,5 +51,7 @@ export function buildRecordingSeed(owner: string, origin: string) {
     if ((lead.lead_category === 'seller' || lead.lead_category === 'landlord') && !owners.some(([id]) => id === lead.linked_listing_id)) owners.push([lead.linked_listing_id, lead.id]);
   }
   const leadListings = leads.map(lead => ({ id: uuid(), lead_id: lead.id, listing_id: lead.linked_listing_id, relation: lead.lead_category === 'seller' || lead.lead_category === 'landlord' ? 'owner' : 'interested', created_at: now }));
-  return { listings, leads, owners, leadListings };
+  const persona = demoPersonas.broker;
+  const profile = { full_name: persona.name, gender: persona.gender, avatar_url: abs(persona.avatar) };
+  return { listings, leads, owners, leadListings, profile };
 }
