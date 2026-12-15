@@ -1,4 +1,4 @@
-import { Link2, Pencil } from 'lucide-react';
+import { Link2, Pencil, Trash2 } from 'lucide-react';
 import { useCreditWallet } from '@/hooks/useSubscription';
 import { fmtCompactCredits, ilsToCredits } from '@/lib/credits';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
@@ -48,7 +48,6 @@ import { useTasksTotal } from '@/hooks/useTasksTotal';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { RealtyzWave } from "@/components/RealtyzWave";
 import { PublicListingPublisher } from "@/components/public/PublicListingPublisher";
-import { AiResponseToggle } from "@/components/AiResponseToggle";
 // CreditBalancePill moved to /billing (Packages & Payments page).
 import { Button } from "@/components/ui/button";
 import { UsagePriceListButton } from '@/components/billing/UsagePriceListButton';
@@ -487,7 +486,6 @@ export function PageHero() {
   const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns") ? campaignChannelFromSearch(searchParams) : null;
   const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
   const clientPageKind = clientPageKindFromPath(location.pathname);
-  const clientScopeLabel = location.pathname === '/clients/all' ? 'כל הלקוחות' : clientPageKind ? clientTypePresentation(clientPageKind).plural : null;
   const { data: sidebarCounts } = useSidebarCounts();
   const tasksTotal = useTasksTotal();
   const categoryCountKey = location.pathname.startsWith('/clients/all') ? 'clients'
@@ -583,10 +581,7 @@ export function PageHero() {
             </Button>
           )}
           {/^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
-          {location.pathname.startsWith("/lead-crm") && <AiResponseToggle module="leads" />}
-          {/^\/clients\/(all|buyers|sellers|renters|landlords)\/?$/.test(location.pathname) && !searchParams.get("lead") && !clientCardOpen && <AiResponseToggle module="leads" clientKind={clientPageKind ?? 'all'} {...(clientScopeLabel ? { scopeLabel: clientScopeLabel } : {})} />}
-          {isPostsPage && <AiResponseToggle module="campaigns" />}
-          {location.pathname.startsWith("/inbox") && !clientChatMode && <AiResponseToggle module="chats" />}
+          {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}
           {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
           {/* Yad2 scraping balance — owners / super admins, and ONLY on /properties. */}
           {isPublicBoard && user && canSeeMyAds && (
@@ -760,6 +755,12 @@ export function PageHero() {
       </div>
       {clientHeroIdentity && (
         <div ref={clientStripRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full z-[35] bg-background" style={{ height: 78 }} />
+      )}
+      {clientHeroIdentity && (
+        /* Deleting the client sits quietly in the top left corner of the white area, small and gray. */
+        <button type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="absolute left-2 top-full z-40 mt-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive">
+          <Trash2 className="h-4 w-4" strokeWidth={1.8} />
+        </button>
       )}
       {clientHeroIdentity && (
         <div className="absolute left-1/2 top-4 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center text-foreground">

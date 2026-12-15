@@ -6,14 +6,13 @@ import { CalendarClock, Check, FileSignature, Lightbulb, ListChecks, Loader2, Pl
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { RitaModeSelector } from '@/components/RitaModeSelector';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WHATSAPP_SCAN_RANGES, storedWhatsappTasksSchema, type WhatsAppScanRange, type WhatsAppScanTask } from '@/lib/clientWhatsAppScan';
 import { approveClientWhatsAppScanTask, getClientScanDraftChat, startClientWhatsAppScan } from '@/lib/clientWhatsAppScan.functions';
 import { CampaignReplyDrafts } from '@/components/inbox/CampaignReplyDrafts';
 import type { RitaMode } from '@/lib/ritaMode';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
 import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
 import { PersonalWaAccountSelector } from '@/components/campaigns/PersonalWaAccountSelector';
 import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
@@ -51,12 +50,6 @@ export function parseScan(row: Record<string, unknown>): ClientWhatsAppScan {
   };
 }
 
-const SCAN_RITA_HINTS: Record<RitaMode, string> = {
-  off: 'מענה אוטומטי כבוי',
-  semi: 'מענה חצי אוטומטי. הודעות יישלחו רק לאחר אישורך',
-  autopilot: 'מענה אוטומטי מלא מופעל',
-};
-
 function rangeLabel(scan: ClientWhatsAppScan) {
   return scan.range_days === null ? 'כל ההיסטוריה הזמינה' : WHATSAPP_SCAN_RANGES.find(item => item.days === scan.range_days)?.label ?? `${scan.range_days} ימים`;
 }
@@ -67,7 +60,6 @@ export function ClientWhatsAppScanPanel({
   fullName,
   phone,
   ritaMode,
-  onRitaModeChange,
   onClose,
 }: {
   leadId: string;
@@ -75,7 +67,7 @@ export function ClientWhatsAppScanPanel({
   fullName: string;
   phone: string | null;
   ritaMode: RitaMode;
-  onRitaModeChange: (mode: RitaMode) => void | Promise<void>;
+  onRitaModeChange?: (mode: RitaMode) => void | Promise<void>;
   onClose: () => void;
 }) {
   const [range, setRange] = useState<WhatsAppScanRange>('7');
@@ -170,29 +162,28 @@ export function ClientWhatsAppScanPanel({
           <div data-panel-icon className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><ScanSearch className="h-5 w-5" /></div>
           <div className="min-w-0">
             <h2 className="text-lg font-bold">סריקת וואטסאפ מול {fullName || 'הלקוח'}</h2>
-            <p className="mt-1 text-base leading-6 text-muted-foreground">ייבוא שיחה, תקציר ומשימות. בחצי אוטומטי ובאוטומטי ריטה מכינה גם טיוטה, ושום הודעה לא נשלחת בלי אישורך.</p>
           </div>
         </div>
 
-        <PersonalWaAccountSelector accounts={accounts} selectedIds={resolvedAccountId ? [resolvedAccountId] : []} activeId={resolvedAccountId} onActive={setAccountId} onChange={ids => { if (ids[0]) setAccountId(ids[0]); }} adding={false} />
+        {/* The account box only matters when there is more than one personal WhatsApp to scan from. */}
+        {accounts.length > 1 && <PersonalWaAccountSelector accounts={accounts} selectedIds={resolvedAccountId ? [resolvedAccountId] : []} activeId={resolvedAccountId} onActive={setAccountId} onChange={ids => { if (ids[0]) setAccountId(ids[0]); }} adding={false} />}
         <section aria-labelledby="scan-range-title" className="space-y-3">
           <h3 id="scan-range-title" className="text-base font-semibold">טווח זמן לסריקה</h3>
-          <div role="radiogroup" aria-label="טווח זמן לסריקת וואטסאפ" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {WHATSAPP_SCAN_RANGES.map(item => (
-              <button key={item.value} type="button" role="radio" aria-checked={range === item.value} onClick={() => setRange(item.value)} className={cn('min-h-10 rounded-lg border px-2 text-base font-medium transition-colors', range === item.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted')}>{item.label}</button>
-            ))}
-          </div>
+          <Select value={range} onValueChange={value => setRange(value as WhatsAppScanRange)}>
+            <SelectTrigger aria-label="טווח זמן לסריקת וואטסאפ" className="h-11 text-base font-medium"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {WHATSAPP_SCAN_RANGES.map(item => <SelectItem key={item.value} value={item.value} className="text-base">{item.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Button type="button" variant="success" size="lg" className="w-full text-base" disabled={running || !phone} onClick={() => void run()}>
             {running ? <Loader2 className="h-5 w-5 animate-spin" /> : <Play className="h-5 w-5" />}
-            {running ? 'מייבא, סורק ומנתח את השיחה' : 'הפעל ייבוא וסריקה'}
+            {running ? 'סורק ומנתח את השיחה' : 'הפעל סריקה'}
           </Button>
           {!phone && <p role="alert" className="text-base text-destructive">יש להוסיף מספר וואטסאפ ללקוח לפני הסריקה.</p>}
           {range === 'all' && <p className="text-base text-muted-foreground">ייסרק כל מה שהחיבור האישי מספק, עד 1,000 הודעות אחרונות.</p>}
         </section>
 
-        <section aria-label="מצב ריטה ללקוח" className="rounded-xl border border-border bg-muted/20 p-3">
-          <RitaModeSelector size="lg" showCurrent hints={SCAN_RITA_HINTS} className="w-full [&_[role=radiogroup]]:grid [&_[role=radiogroup]]:grid-cols-3" label="מצב ריטה ללקוח בסריקת וואטסאפ" identityScopes={[`lead:${leadId}`]} value={ritaMode} onChange={mode => void onRitaModeChange(mode)} />
-        </section>
+        {/* The automation mode is set only in the card's automation tool, never twice. */}
 
         {scansQuery.isLoading && <div className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />טוען סריקות שמורות</div>}
         {selected?.status === 'processing' && <div role="status" className="flex items-center gap-2 rounded-lg bg-muted p-3 text-base"><Loader2 className="h-5 w-5 animate-spin" />הסריקה בעיצומה. התוצאה תופיע כאן כשתהיה מוכנה.</div>}

@@ -287,9 +287,9 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
             type="button"
             aria-expanded={socialOpen}
             onClick={() => setSocialOpen((s) => !s)}
-            className="relative flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input bg-background pr-9 pl-3 text-sm font-semibold text-slate-900"
+            className="relative flex h-8 w-full items-center justify-between gap-1 rounded-md border border-input bg-background pr-3 pl-2 text-[13px] font-semibold text-slate-900 sm:gap-2 sm:pr-9 sm:pl-3 sm:text-sm"
           >
-            <Share2 className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-700" aria-hidden="true" />
+            <Share2 className="pointer-events-none absolute right-3 top-1/2 hidden h-3.5 w-3.5 -translate-y-1/2 text-slate-700 sm:block" aria-hidden="true" />
             <span className="flex min-w-0 flex-1 items-center gap-1"><span className="truncate">רשתות חברתיות</span><span className="shrink-0">({activeSocialCount})</span></span>
             {socialOpen ? <ChevronUp className="h-4 w-4 shrink-0 opacity-50" /> : <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />}
           </button>

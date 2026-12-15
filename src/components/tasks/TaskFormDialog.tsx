@@ -5,7 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CalendarDays, Loader2, Search } from 'lucide-react';
+import { BellRing, CalendarDays, FileText, Footprints, Loader2, Phone, Search, type LucideIcon } from 'lucide-react';
+import { BrandIcon } from '@/components/BrandIcon';
+import { cn } from '@/lib/utils';
 import { TaskCalendarPanel } from '@/components/tasks/TaskCalendarPanel';
 
 const MENU = '__menu';
@@ -38,12 +40,24 @@ export type TaskFormValues = {
   calendarSync?: boolean;
 };
 
-const TASK_TYPE_OPTIONS = [
-  { value: 'follow_up', label: 'תזכורת' },
-  { value: 'meeting', label: 'סיור' },
-  { value: 'call_summary', label: 'סיכום שיחה' },
-  { value: 'call', label: 'שיחת טלפון' },
-] as const;
+const TASK_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string; icon: LucideIcon }> = [
+  { value: 'follow_up', label: 'תזכורת', icon: BellRing },
+  { value: 'meeting', label: 'סיור', icon: Footprints },
+  { value: 'call_summary', label: 'סיכום שיחה', icon: FileText },
+  { value: 'call', label: 'שיחת טלפון', icon: Phone },
+];
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const localDay = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+/** "היום" and "מחר" in words; anything further is picked as a date. */
+function dayChoice(when: string): 'today' | 'tomorrow' | 'other' {
+  const day = when.slice(0, 10);
+  return day === localDay(0) ? 'today' : day === localDay(1) ? 'tomorrow' : 'other';
+}
+function otherDayLabel(when: string) {
+  const d = new Date(`${when.slice(0, 10)}T12:00`);
+  return Number.isNaN(d.getTime()) ? 'תאריך אחר' : new Intl.DateTimeFormat('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric' }).format(d);
+}
 
 export function localDefaultDue() {
   const d = new Date(Date.now() + 60 * 60 * 1000);
@@ -197,14 +211,14 @@ export default function TaskFormDialog({
           <D.Title className="sr-only">{title}</D.Title>
           <div className="flex items-center gap-2">
             {!personal && <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0" aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
-            <div className="min-w-0 flex-1">
-              <Select value={actionType || MENU} onValueChange={v => setActionType(v === MENU ? '' : v)}>
-                <SelectTrigger aria-label="סוג המשימה" className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={MENU}>סוג המשימה</SelectItem>
-                  {TASK_TYPE_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div role="radiogroup" aria-label="סוג המשימה" className="grid min-w-0 flex-1 grid-cols-4 gap-1.5">
+              {TASK_TYPE_OPTIONS.map(({ value, label, icon: Icon }) => {
+                const chosen = actionType === value;
+                return <button key={value} type="button" role="radio" aria-checked={chosen} title={label} onClick={() => setActionType(chosen ? '' : value)} className={cn('flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-xs font-semibold transition-colors', chosen ? 'border-lead-task bg-lead-task text-white' : 'border-input bg-background text-foreground hover:bg-muted')}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span className="w-full text-center leading-tight">{label}</span>
+                </button>;
+              })}
             </div>
           </div>
         </D.Header>
@@ -275,7 +289,18 @@ export default function TaskFormDialog({
           <Textarea aria-label="משימה או תזכורת" placeholder="משימה או תזכורת" value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />
 
           <div className={personal ? 'grid grid-cols-1 gap-3 sm:grid-cols-[1fr_130px]' : 'grid grid-cols-[minmax(0,1fr)_130px] gap-2'}>
-            <Input aria-label="מועד" dir="ltr" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="min-w-0" />
+            {/* Day in words (today by default, or tomorrow); beyond 48 hours a date is picked. */}
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_92px] gap-2">
+              <Select value={dayChoice(when)} onValueChange={v => { const time = when.slice(11, 16) || '09:00'; if (v === 'today') setWhen(`${localDay(0)}T${time}`); else if (v === 'tomorrow') setWhen(`${localDay(1)}T${time}`); else setWhen(`${localDay(2)}T${time}`); }}>
+                <SelectTrigger aria-label="יום" className="min-w-0"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="today">היום</SelectItem>
+                  <SelectItem value="tomorrow">מחר</SelectItem>
+                  <SelectItem value="other">{dayChoice(when) === 'other' ? otherDayLabel(when) : 'תאריך אחר'}</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input aria-label="שעה" dir="ltr" type="time" value={when.slice(11, 16)} onChange={(e) => e.target.value && setWhen(`${when.slice(0, 10)}T${e.target.value}`)} className="min-w-0 px-2 text-center" />
+            </div>
             <Select value={priority || MENU} onValueChange={v => setPriority(v === MENU ? '' : v)}>
               <SelectTrigger aria-label="דחיפות"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -286,6 +311,7 @@ export default function TaskFormDialog({
               </SelectContent>
             </Select>
           </div>
+          {dayChoice(when) === 'other' && <Input aria-label="תאריך" dir="ltr" type="date" min={localDay(0)} value={when.slice(0, 10)} onChange={(e) => e.target.value && setWhen(`${e.target.value}T${when.slice(11, 16) || '09:00'}`)} />}
 
           {!personal && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
             <span className="text-base font-semibold">פרסום ביומן גוגל</span>
@@ -296,7 +322,7 @@ export default function TaskFormDialog({
           {calendarError && <p role="status" className="text-sm text-destructive">{calendarError}</p>}
 
           {!personal && <Select value={whatsappRecipient || MENU} onValueChange={value => setWhatsappRecipient((value === MENU ? '' : value) as TaskWhatsappRecipient)}>
-            <SelectTrigger aria-label="תזכורת וואטסאפ"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="תזכורת וואטסאפ" className="relative pr-9"><BrandIcon name="whatsapp" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-social-whatsapp" /><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={MENU}>תזכורת וואטסאפ</SelectItem>
               {TASK_WHATSAPP_RECIPIENT_OPTIONS.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
