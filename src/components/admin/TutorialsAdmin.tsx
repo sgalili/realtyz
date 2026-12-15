@@ -12,6 +12,7 @@ import type { Gendered } from '@/lib/explainerText';
 import { useSaveSiteContent, useSiteContent } from '@/lib/siteContent';
 import { DEFAULT_EDITABLE_WELCOME, WelcomeSlides, type EditableWelcomeSlide, type WelcomeSlidesContent } from '@/components/public/WelcomeSlides';
 import { usePlatformMode } from '@/hooks/usePlatformMode';
+import { BROKER_GUEST_SLIDES, SLIDE_COLORS } from '@/components/public/BrokerGuestHome';
 
 const ICONS: TutorialIcon[] = ['guide', 'board', 'tasks', 'dashboard', 'campaigns', 'distribution', 'leads', 'users', 'properties', 'ads', 'commissions', 'inbox', 'groups', 'deal', 'affiliate', 'activity', 'developer', 'wallet', 'profile', 'owner', 'rewards', 'clients', 'signatures', 'invite', 'share', 'monitoring', 'auto', 'semi', 'alert', 'whatsapp', 'facebook'];
 const MEDALLIONS = ['rotate', 'icon', 'pointing', 'avatar', 'client', 'day', 'groups', 'inquiries', 'intro', 'properties', 'signature'] as const;
@@ -221,6 +222,32 @@ function WelcomeEditor({ mode }: { mode: 'brokers_only' | 'full_marketplace' }) 
   );
 }
 
+/** Brokers only mode: the slides visitors really see on the guest home page, in order and color. */
+function BrokerGuestSlides() {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">אלה השקופיות שמוצגות עכשיו בעמוד הבית למבקרים שאינם מחוברים.</p>
+        <Button variant="outline" className="h-11 gap-2" asChild><a href="/" target="_blank" rel="noopener noreferrer"><Eye className="h-4 w-4" />צפייה בעמוד הבית</a></Button>
+      </div>
+      {BROKER_GUEST_SLIDES.map((s, i) => (
+        <Card key={i} className="overflow-hidden">
+          <div className="flex items-stretch gap-3">
+            <div className="flex w-24 shrink-0 items-end justify-center" style={{ background: SLIDE_COLORS[i % SLIDE_COLORS.length] }}>
+              {s.image && <img src={s.image} alt="" className="h-24 w-full object-contain object-bottom" loading="lazy" />}
+            </div>
+            <div className="min-w-0 flex-1 space-y-1 py-3 pe-3">
+              <p className="text-xs font-semibold text-muted-foreground">שקופית {i + 1}</p>
+              <p className="text-base font-bold">{s.title} <span className="text-primary">{s.accent}</span></p>
+              <p className="text-sm leading-6 text-muted-foreground">{s.text}</p>
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 /** One place for the super admin to see and edit every guide, tutorial video and welcome slide. */
 export function TutorialsAdmin() {
   const { data: mode } = usePlatformMode();
@@ -239,7 +266,7 @@ export function TutorialsAdmin() {
             <TabsTrigger value="brokers_only">מצב מתווכים בלבד{mode !== 'full_marketplace' ? ' (פעיל)' : ''}</TabsTrigger>
             <TabsTrigger value="full_marketplace">מצב לוח שותפים פתוח{mode === 'full_marketplace' ? ' (פעיל)' : ''}</TabsTrigger>
           </TabsList>
-          <TabsContent value="brokers_only"><WelcomeEditor mode="brokers_only" /></TabsContent>
+          <TabsContent value="brokers_only"><BrokerGuestSlides /></TabsContent>
           <TabsContent value="full_marketplace"><WelcomeEditor mode="full_marketplace" /></TabsContent>
         </Tabs>
       </TabsContent>
