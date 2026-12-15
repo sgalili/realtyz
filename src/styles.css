@@ -2787,3 +2787,6 @@ button.wa-bare-icon,
 
 /* Chats icon: glowing blue rectangular bubble everywhere it marks chats. */
 .chats-glow { filter: drop-shadow(0 0 3px hsl(var(--nav-chats) / 0.55)); }
+
+/* The open property's summary row stays pinned under the column titles; tapping it closes the property. */
+tr[data-open-row] > td { position: sticky; top: var(--board-head-h, 0px); z-index: 4; background: hsl(var(--card)); box-shadow: 0 1px 0 hsl(var(--border)); }

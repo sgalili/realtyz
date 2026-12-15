@@ -174,7 +174,7 @@ function saveCache(s: SavedState, scope: string) {
 }
 
 /** lockedDeal: the same page inside the sellers (sale) or landlords (rent) page, showing only the office's own properties of that deal. */
-export default function Properties({ lockedDeal }: { lockedDeal?: 'sale' | 'rent' } = {}) {
+export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { lockedDeal?: 'sale' | 'rent'; ownOnly?: boolean } = {}) {
   const brokersOnly = useBrokersOnly();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -199,7 +199,7 @@ export default function Properties({ lockedDeal }: { lockedDeal?: 'sale' | 'rent
       return (count as number) ?? 0;
     },
   });
-  const cacheScope = `${user?.id && activeWorkspaceId ? `${user.id}:${activeWorkspaceId}` : 'anon'}${lockedDeal ? `:${lockedDeal}` : ''}`;
+  const cacheScope = `${user?.id && activeWorkspaceId ? `${user.id}:${activeWorkspaceId}` : 'anon'}${lockedDeal ? `:${lockedDeal}` : ownOnly ? ':own' : ''}`;
   const cached = useMemo(() => loadCache(cacheScope), [cacheScope]);
 
   const [q, setQ] = useState<string>(cached?.q ?? '');
@@ -235,7 +235,7 @@ export default function Properties({ lockedDeal }: { lockedDeal?: 'sale' | 'rent
   const [sourceFilter, setSourceFilter] = useState<PropertySource | null>(null);
   const [selectedSources, setSelectedSources] = useState<PropertySource[]>(['yad2', 'homely', 'mine']);
   const { connected: homelyConnected } = useHomelyConnection();
-  const availableSources = useMemo<PropertySource[]>(() => lockedDeal ? ['mine'] : homelyConnected ? ['yad2', 'homely', 'mine'] : ['yad2', 'mine'], [homelyConnected, lockedDeal]);
+  const availableSources = useMemo<PropertySource[]>(() => ownOnly ? ['mine'] : homelyConnected ? ['yad2', 'homely', 'mine'] : ['yad2', 'mine'], [homelyConnected, ownOnly]);
   const activeSources = useMemo(() => selectedSources.filter(source => availableSources.includes(source)), [selectedSources, availableSources]);
   const [completedResults, setCompletedResults] = useState<UnifiedResult[] | null>(null);
   const toggleSource = (source: PropertySource) => { setSourceFilter(null); setSelectedSources(current => current.includes(source) ? current.filter(s => s !== source) : [...current, source]); };
@@ -847,7 +847,7 @@ export default function Properties({ lockedDeal }: { lockedDeal?: 'sale' | 'rent
     // Blank / half-scraped rows never reach the screen.
     const relevant = results.filter(r => !!r.localId || isRelevantListing(r));
     // Inside sellers/landlords every office property counts, including ones imported from Yad2 (their source is yad2).
-    const results_ = lockedDeal ? relevant.filter(r => !!r.localId) : relevant.filter(r => (r.source !== 'homely' || homelyConnected) && (r.sources?.length ? r.sources : [r.source]).some(source => activeSources.includes(source)));
+    const results_ = ownOnly ? relevant.filter(r => !!r.localId) : relevant.filter(r => (r.source !== 'homely' || homelyConnected) && (r.sources?.length ? r.sources : [r.source]).some(source => activeSources.includes(source)));
     const bySource = sourceFilter
       ? results_.filter((r) => (r.sources ?? [r.source]).includes(sourceFilter))
       : results_;
@@ -856,7 +856,7 @@ export default function Properties({ lockedDeal }: { lockedDeal?: 'sale' | 'rent
     const narrowed = base.filter((r) => r.listing_type === listingType);
     // Never let a toggle blank the table — keep the wider pool instead.
     return narrowed;
-  }, [results, listingType, lockedDeal, sourceFilter, activeSources, homelyConnected, advancedFilter, leadFilter, filterLeadConfigs]);
+  }, [results, listingType, ownOnly, sourceFilter, activeSources, homelyConnected, advancedFilter, leadFilter, filterLeadConfigs]);
 
 
   const sortedResults = useMemo(() => {

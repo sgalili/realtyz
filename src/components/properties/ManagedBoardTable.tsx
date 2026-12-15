@@ -65,6 +65,21 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     return () => ro.disconnect();
   }, []);
   const visible = columns.visible;
+  // An open property fills the screen: the table grows to the viewport and moves to its top, so the
+  // property's row stays pinned at the top (under the column titles) and its three actions at the bottom.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    if (!expandedId) { el.style.maxHeight = ''; return; }
+    const thead = el.querySelector('thead');
+    el.style.setProperty('--board-head-h', `${thead?.getBoundingClientRect().height ?? 0}px`);
+    // Bring the table to the top of whichever owner scrolls the page, then size it to the space left
+    // above any fixed bottom bar, so the pinned actions sit at the bottom of the screen.
+    el.scrollIntoView({ block: 'start', behavior: 'auto' });
+    const fixedBottom = Array.from(document.querySelectorAll<HTMLElement>('footer, [data-fixed-bottom]')).filter(f => getComputedStyle(f).position === 'fixed').reduce((h, f) => Math.max(h, window.innerHeight - f.getBoundingClientRect().top), 0);
+    const top = Math.max(0, el.getBoundingClientRect().top);
+    el.style.maxHeight = `${Math.max(320, Math.round(window.innerHeight - top - fixedBottom))}px`;
+  }, [expandedId]);
 
   return (
     <BoardColumnDragArea controls={columns}>
@@ -86,7 +101,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
               const raw = (result.raw ?? {}) as Record<string, unknown>;
               const live = isLive(raw);
               return [
-                <tr key={result.key} data-row-id={result.key} tabIndex={0} aria-expanded={open} onClick={toggle} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className="cursor-pointer border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                <tr key={result.key} data-row-id={result.key} data-open-row={open || undefined} tabIndex={0} aria-expanded={open} onClick={toggle} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className="cursor-pointer border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                   {selectionMode && <td className="p-2" onClick={e => e.stopPropagation()}>{localId ? <Checkbox checked={selectedIds.has(localId)} onCheckedChange={() => onToggleSelected(localId)} aria-label="בחירת נכס" /> : null}</td>}
                   <td className="p-2 align-middle" onClick={e => e.stopPropagation()}><div className="flex items-center justify-center gap-1">
                     {localId && <OwnerListingActions listingId={localId} />}
