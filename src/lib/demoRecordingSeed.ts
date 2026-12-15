@@ -1,5 +1,6 @@
 import { demoContactIdentities, demoPersonas } from './demoIdentities';
 import { demoPropertySnapshots } from './demoPropertySnapshots';
+import { importCommissionPayload } from './importCommissionDefaults';
 
 /** The only real client in a recording workspace: Yoram Vaknin, a test WhatsApp Shay answers by hand. Every other client keeps a fictional number. */
 export const RECORDING_REAL_CONTACT = { name: 'יורם וקנין', phone: '972537929952', email: 'yoram.vaknin@demo.toraff.co.il' } as const;
@@ -16,7 +17,10 @@ export function buildRecordingSeed(owner: string, origin: string) {
   const abs = (url: string) => (/^https?:/.test(url) ? url : `${origin}${url.startsWith('/') ? '' : '/'}${url}`);
   const listings = demoPropertySnapshots.map((s, i) => {
     const title = `${s.features.property_type} ${s.rooms} חדרים ב${s.city}`;
+    // A published listing must carry a closing fee and lead prices (same defaults as imported ads).
+    const { closing: _closing, ...rewards } = importCommissionPayload(s.deal_type, s.price);
     return {
+      ...rewards,
       id: uuid(), user_id: owner, owner_id: owner, workspace_owner_id: owner, slug: `demo-rec-${owner.slice(0, 8)}-${i + 1}`,
       property_title: title, description: s.description, long_description: s.description, city: s.city, address: s.address,
       deal_type: s.deal_type, asking_price: s.price, rooms: s.rooms, sqm: s.sqm, floor: s.floor, features: s.features,
