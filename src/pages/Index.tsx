@@ -11,8 +11,7 @@ import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger }
 import {
   Building2, Flame, CalendarCheck2, Trophy, MapPin, HelpCircle, FileSignature,
   Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet,
-  UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig,
-} from 'lucide-react';
+  UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig, MessageSquare } from 'lucide-react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { useTasksTotal } from '@/hooks/useTasksTotal';
 import { useCreditWallet } from '@/hooks/useSubscription';
@@ -368,7 +367,7 @@ const RealEstateDashboard = () => {
             { icon: Bell, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'tasks-purple', count: tasksTotal },
             { icon: Building2, label: 'הנכסים שלי', to: '/properties', tone: 'nav-properties', count: sidebarCounts?.listings },
             { icon: UserSearch, label: 'קונים', to: '/clients/buyers', tone: 'nav-tasks', count: sidebarCounts?.buyers },
-            { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: sidebarCounts?.chats },
+            { icon: MessageSquare, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: sidebarCounts?.chats },
             { icon: Megaphone, label: 'קמפיינים', to: '/campaigns', tone: 'nav-posts', count: sidebarCounts?.campaigns },
             { icon: Wallet, label: 'קרדיטים', to: '/wallet', tone: 'success', count: walletCredits },
           ].map(({ icon: Icon, label, to, tone, count }) => (

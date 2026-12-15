@@ -5,13 +5,13 @@ import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { lazy, Suspense } from 'react';
+const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
 // The chats page in embedded mode: only this client's WhatsApp conversation, inside the card's tool panel.
 const EmbeddedClientChat = lazy(() => import('@/pages/OmnichannelInbox'));
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
-import { OwnerPropertiesPanel } from '@/components/leads/OwnerPropertiesPanel';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -43,7 +43,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { requestBuyerSearch, startBuyerSearch } from '@/lib/buyerSearch.functions';
 import { BulkClientActions, type BulkClientAction } from '@/components/leads/BulkClientActions';
 import { TemperatureGauge } from '@/components/leads/TemperatureGauge';
-import { Link, useParams, useNavigate, useLocation } from '@/lib/router-compat';
+import { Link, useParams, useNavigate, useLocation, useSearchParams } from '@/lib/router-compat';
 import { supabase } from '@/lib/supabaseClient';
 import { useRealtimeSubscription } from '@/hooks/useRealtimeSubscription';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -70,8 +70,7 @@ import {
   Heart, MessageCircle, UserPlus, Map, Smile, Meh, Frown,
   Wallet, Compass, Radio, Target, Home as HomeIcon, Phone as PhoneIcon, Mail,
   Loader2, Pencil, Check, Send, SlidersHorizontal, Snowflake, Sun, Flame, Handshake, PenLine, Mountain,
-  Square, SquareCheckBig,
-} from 'lucide-react';
+  Square, SquareCheckBig, MessageSquare } from 'lucide-react';
 import { useState, useRef, useMemo, useCallback, useEffect, useLayoutEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { format } from 'date-fns';
@@ -2017,6 +2016,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
   const messageSentiment = getSentimentFromMessages(activeVoterMessages);
   const managedLeadOpen = showFullClientCard(user?.id, activeWorkspaceId, selectedVoter, selectedVoterId);
+  // Sellers and landlords open on their properties; ?view=clients shows the clients list.
+  const ownerKind = lockedKind === 'seller' || lockedKind === 'landlord';
+  const [ownerSearch, setOwnerSearch] = useSearchParams();
+  const ownerView: 'properties' | 'clients' = ownerSearch.get('view') === 'clients' ? 'clients' : 'properties';
+  const setOwnerView = (v: 'properties' | 'clients') => setOwnerSearch(current => { const next = new URLSearchParams(current); if (v === 'clients') next.set('view', 'clients'); else next.delete('view'); return next; }, { replace: true });
   const clientCardPending = Boolean(selectedVoterId);
   const selectedClientKind = selectedVoter ? String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category ?? '') : '';
   // Every type the client holds: the main one first, then the extra ones (a client can be a seller and a buyer together).
@@ -2142,9 +2146,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         </div>
       )}
 
-      {!embeddedLeadId && !selectedVoterId && (lockedKind === 'seller' || lockedKind === 'landlord') && <OwnerPropertiesPanel deal={lockedKind === 'seller' ? 'sale' : 'rent'} onOpenOwner={openLeadCard} onOpenTimeline={openLeadTimeline} />}
+      {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
+      {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="mx-auto mb-2 mt-3 flex w-full max-w-xs rounded-full bg-muted p-1">
+        {(['properties', 'clients'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? 'נכסים' : 'לקוחות'}</button>)}
+      </div>}
+      {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage lockedDeal={lockedKind === 'seller' ? 'sale' : 'rent'} /></Suspense>}
       {/* Data Table */}
-      {!embeddedLeadId && !managedLeadOpen && <Card className="rounded-none border-0 bg-transparent shadow-none">
+      {!embeddedLeadId && !managedLeadOpen && !(ownerKind && ownerView === 'properties') && <Card className="rounded-none border-0 bg-transparent shadow-none">
         {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
             {/* Category filters stay here; search opens from the blue hero. */}
@@ -2696,7 +2704,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 </div>
 
                 {cardPanel === 'rita' && <CardToolPanel tone={RITA_TONE[selectedRitaMode as RitaMode] ?? 'rita'} icon={<RitaAutomationIcon mode={selectedRitaMode} scopes={[`lead:${selectedVoter.id}`]} />} title={`מצב טיפול: ${selectedRitaMode === 'semi' ? 'חצי אוטומטי' : RITA_MODE_LABEL[selectedRitaMode as RitaMode]}${selectedRitaMode === 'off' ? '' : ritaIdentityFor(ritaWsSettings.extra, [`lead:${selectedVoter.id}`]) === 'rita' ? ' (בשם ריטה)' : ' (בשמי)'}`} onClose={() => setCardPanel(null)}><div className="p-3"><RitaModeSelector label="מצב טיפול אוטומטי ללקוח זה" identityScopes={[`lead:${selectedVoter.id}`]} value={selectedRitaMode} onChange={mode => void setCardRitaMode(selectedVoter.id, mode)} /></div></CardToolPanel>}
-                {cardPanel === 'whatsapp' && <CardToolPanel tone="chats" icon={<MessageCircle className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={`צ׳אטים עם ${selectedVoter.full_name || 'הלקוח'}`} onClose={() => setCardPanel(null)}>
+                {cardPanel === 'whatsapp' && <CardToolPanel tone="chats" icon={<MessageSquare className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={`צ׳אטים עם ${selectedVoter.full_name || 'הלקוח'}`} onClose={() => setCardPanel(null)}>
                   <FitToScreenBottom><Suspense fallback={<div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}><EmbeddedClientChat embeddedLeadId={selectedVoter.id} embeddedName={selectedVoter.full_name || 'ללא שם'} /></Suspense></FitToScreenBottom>
                 </CardToolPanel>}
                 {cardPanel === 'whatsappScan' && <CardToolPanel tone="scan" icon={<WhatsAppScanIcon className="h-[25px] w-[25px]" />} title={`סריקת וואטסאפ (${selectedVoter.full_name || 'ללא שם'})`} onClose={() => setCardPanel(null)}><ClientWhatsAppScanPanel leadId={selectedVoter.id} workspaceId={selectedVoter.workspace_owner_id} fullName={selectedVoter.full_name || 'ללא שם'} phone={effectiveWhatsApp(selectedVoter) || null} ritaMode={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onRitaModeChange={mode => setCardRitaMode(selectedVoter.id, mode)} onClose={() => setCardPanel(null)} /></CardToolPanel>}
