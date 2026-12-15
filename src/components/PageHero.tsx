@@ -1,4 +1,4 @@
-import { Link2, Pencil, Trash2 } from 'lucide-react';
+import { Link2, Pencil, Phone, Trash2 } from 'lucide-react';
 import { useCreditWallet } from '@/hooks/useSubscription';
 import { fmtCompactCredits, ilsToCredits } from '@/lib/credits';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
@@ -82,6 +82,7 @@ type ClientHeroIdentity = {
   kinds?: string[];
   female?: boolean;
   avatarUrl: string | null;
+  phone?: string | null;
 };
 
 const SOURCE_LABELS_HE: Record<string, string> = {
@@ -765,6 +766,8 @@ export function PageHero() {
             <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>
           )}
           {isCrmPage && !clientCardOpen && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
+          {/* Calling the client lives in the band, white, on the left: one tap dials. */}
+          {clientCardOpen && clientHeroIdentity?.phone && <a href={`tel:${clientHeroIdentity.phone}`} aria-label={`חיוג אל ${clientHeroIdentity.name}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><Phone className="h-6 w-6" strokeWidth={2.2} /></a>}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
           {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => navigate(crmChatReturn)} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}

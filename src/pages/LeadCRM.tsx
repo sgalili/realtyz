@@ -1954,12 +1954,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         kinds: selectedClientKinds,
         female: selectedClientFemale,
         avatarUrl: selectedVoter.profile_picture_url || null,
+        phone: (selectedVoter.phone_number || effectiveWhatsApp(selectedVoter) || '').replace(/[^\d+]/g, '') || null,
       } : null,
     }));
     publishHero();
     window.addEventListener('client-card:request-hero', publishHero);
     return () => window.removeEventListener('client-card:request-hero', publishHero);
-  }, [managedLeadOpen, selectedVoter?.id, selectedVoter?.full_name, selectedVoter?.profile_picture_url, selectedClientKindLabel, selectedClientKind, selectedClientKinds.join(','), selectedClientFemale]);
+  }, [managedLeadOpen, selectedVoter?.id, selectedVoter?.full_name, selectedVoter?.profile_picture_url, selectedVoter?.phone_number, selectedClientKindLabel, selectedClientKind, selectedClientKinds.join(','), selectedClientFemale]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent('client-card:hero', { detail: null })); }, []);
   useEffect(() => {
     const rename = async (event: Event) => {
@@ -1968,7 +1969,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       if (!selectedVoter?.id || detail?.leadId !== selectedVoter.id || !name) return;
       const { error } = await supabase.from('leads').update({ full_name: name }).eq('id', selectedVoter.id).eq('workspace_owner_id', selectedVoter.workspace_owner_id);
       if (error) { toast.error('שמירת שם הלקוח נכשלה'); return; }
-      window.dispatchEvent(new CustomEvent('client-card:hero', { detail: { open: true, leadId: selectedVoter.id, name, kindLabel: selectedClientKindLabel, kind: selectedClientKind, female: selectedClientFemale, avatarUrl: selectedVoter.profile_picture_url || null } }));
+      window.dispatchEvent(new CustomEvent('client-card:hero', { detail: { open: true, leadId: selectedVoter.id, name, kindLabel: selectedClientKindLabel, kind: selectedClientKind, female: selectedClientFemale, avatarUrl: selectedVoter.profile_picture_url || null, phone: (selectedVoter.phone_number || '').replace(/[^\d+]/g, '') || null } }));
       toast.success('שם הלקוח עודכן');
       void queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
       void queryClient.invalidateQueries({ queryKey: ['lead-single'] });
@@ -2603,7 +2604,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         {selectedOwnerSide && <ClientMatchButton leadId={selectedVoter.id} inline open={cardPanel === 'clientMatching'} onOpenChange={open => setCardPanel(open ? 'clientMatching' : null)} />}
                         <CardToolButton tone="task" active={cardPanel === 'task'} label="הוספת מטלה ללקוח" onClick={() => setCardPanel(p => p === 'task' ? null : 'task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} /></CardToolButton>
                         {channels.some(item => item.key === 'whatsapp') && <CardToolButton tone="chats" active={cardPanel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${selectedVoter.full_name || 'הלקוח'}`} disabled={channels.find(item => item.key === 'whatsapp')?.disabled} onClick={() => setCardPanel(p => p === 'whatsapp' ? null : 'whatsapp')}><MessageCircle className="h-[24px] w-[24px]" strokeWidth={1.8} /></CardToolButton>}
-                        {(() => { const dialNumber = (selectedVoter.phone_number || effectiveWhatsApp(selectedVoter) || '').replace(/[^\d+]/g, ''); return dialNumber ? <a href={`tel:${dialNumber}`} aria-label={`חיוג אל ${selectedVoter.full_name || 'הלקוח'}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-[#dc2626] transition-colors hover:bg-[#dc2626]/10"><Phone className="h-[23px] w-[23px]" strokeWidth={1.9} /></a> : null; })()}
                       </div>
                     );
                   })()}
