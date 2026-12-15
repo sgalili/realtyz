@@ -375,17 +375,27 @@ export function PageHero() {
   const [clientCardOpen, setClientCardOpen] = React.useState(false);
   const [clientHeroIdentity, setClientHeroIdentity] = React.useState<ClientHeroIdentity | null>(null);
   const [clientPhotoOpen, setClientPhotoOpen] = React.useState(false);
+  // While the card is scrolled, the frozen toolbar shows the name, so the hanging photo and name step aside (no overlap on iPhone).
+  const [clientHeroScrolled, setClientHeroScrolled] = React.useState(false);
   const [clientNameEditing, setClientNameEditing] = React.useState(false);
   const [clientNameDraft, setClientNameDraft] = React.useState('');
   React.useEffect(() => {
     const onState = (e: Event) => setClientCardOpen((e as CustomEvent<boolean>).detail === true);
     const onIdentity = (e: Event) => {
       const detail = (e as CustomEvent<ClientHeroIdentity | null>).detail;
-      setClientHeroIdentity(detail?.open ? detail : null);
-      setClientPhotoOpen(false);
-      setClientNameEditing(false);
-      setClientNameDraft(detail?.name ?? '');
+      // A re-publish of the same client (new photo, label) keeps an open photo or name edit as it is.
+      setClientHeroIdentity(prev => {
+        if (prev?.leadId !== (detail?.open ? detail.leadId : undefined)) {
+          setClientPhotoOpen(false);
+          setClientNameEditing(false);
+          setClientNameDraft(detail?.name ?? '');
+          setClientHeroScrolled(false);
+        }
+        return detail?.open ? detail : null;
+      });
     };
+    const onScrolled = (e: Event) => setClientHeroScrolled((e as CustomEvent<boolean>).detail === true);
+    window.addEventListener('client-card:scrolled', onScrolled);
     window.addEventListener('client-card:state', onState);
     window.addEventListener('client-card:hero', onIdentity);
     const timer = window.setTimeout(() => window.dispatchEvent(new Event('client-card:request-hero')), 0);
@@ -393,6 +403,7 @@ export function PageHero() {
       window.clearTimeout(timer);
       window.removeEventListener('client-card:state', onState);
       window.removeEventListener('client-card:hero', onIdentity);
+      window.removeEventListener('client-card:scrolled', onScrolled);
     };
   }, []);
   React.useEffect(() => {
@@ -714,7 +725,7 @@ export function PageHero() {
         </div>
       </div>
       {clientHeroIdentity && (
-        <div className="absolute left-1/2 top-4 z-20 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center text-foreground">
+        <div className={cn("absolute left-1/2 top-4 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center text-foreground transition-opacity duration-200", clientHeroScrolled && "pointer-events-none invisible opacity-0")} aria-hidden={clientHeroScrolled || undefined}>
           {clientHeroIdentity.avatarUrl ? (
             <button
               type="button"
@@ -748,10 +759,10 @@ export function PageHero() {
               <DialogTitle>תמונת הפרופיל של {clientHeroIdentity.name}</DialogTitle>
               <DialogDescription>התמונה מוצגת במסך מלא. לסגירה יש ללחוץ על כפתור הסגירה.</DialogDescription>
             </DialogHeader>
-            <DialogClose className="absolute end-4 top-4 z-[60] flex h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-base font-semibold text-foreground shadow-lg">
-              <X className="h-5 w-5" aria-hidden="true" />סגירה
+            <DialogClose aria-label="סגירת התמונה" title="סגירה" className="absolute end-4 top-[max(1rem,env(safe-area-inset-top))] z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-lg">
+              <X className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
             </DialogClose>
-            <img src={clientHeroIdentity.avatarUrl} alt={`תמונת הפרופיל של ${clientHeroIdentity.name}`} className="max-h-[calc(100dvh-8rem)] max-w-[calc(100vw-2rem)] object-contain" />
+            <img src={clientHeroIdentity.avatarUrl} alt={`תמונת הפרופיל של ${clientHeroIdentity.name}`} className="max-h-[calc(100dvh-8rem)] max-w-[calc(100vw-2rem)] object-contain" onClick={() => setClientPhotoOpen(false)} />
           </DialogContent>
         </Dialog>
       )}

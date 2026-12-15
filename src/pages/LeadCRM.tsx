@@ -1907,11 +1907,18 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   useEffect(() => {
     // Once the hero leaves the screen (window or the main scroller), the frozen bar also shows the client's name row.
     const node = cardTopRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setCardScrolled(!entry?.isIntersecting && (entry?.boundingClientRect.top ?? 0) < 0));
-    observer.observe(node);
-    return () => observer.disconnect();
-  });
+    if (!node) return;
+    // Watch the element that actually scrolls (main on some phones, the window on others): from the first pixel the
+    // hanging photo and name would sit on the toolbar, so the frozen bar takes over the name at once.
+    let root: HTMLElement | null = node.parentElement;
+    while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) root = root.parentElement;
+    const target: HTMLElement | Window = root ?? window;
+    const read = () => setCardScrolled((root ? root.scrollTop : window.scrollY) > 2);
+    read();
+    target.addEventListener('scroll', read, { passive: true });
+    return () => target.removeEventListener('scroll', read);
+  }, [selectedVoter?.id]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent('client-card:scrolled', { detail: cardScrolled })); }, [cardScrolled]);
   const selectedClientFemale = selectedVoter ? resolveLeadGender(selectedVoter as any) === 'female' : false;
   const selectedClientKindLabel = clientKindLabel(selectedClientKind, selectedClientFemale);
   useEffect(() => {
@@ -2540,7 +2547,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       }));
                     return (
                       <div className="flex h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap sm:gap-2">
-                        <CardToolButton tone="rita" active={cardPanel === 'rita'} label="מצב ריטה ללקוח זה" onClick={() => setCardPanel(p => p === 'rita' ? null : 'rita')}><RitaAutomationIcon mode={selectedRitaMode} scopes={[`lead:${selectedVoter.id}`]} /></CardToolButton>
+                        <CardToolButton tone="rita" active={cardPanel === 'rita'} label="מצב ריטה ללקוח זה" onClick={() => setCardPanel(p => p === 'rita' ? null : 'rita')}><RitaAutomationIcon showPlus mode={selectedRitaMode} scopes={[`lead:${selectedVoter.id}`]} /></CardToolButton>
                         {channels.map((c) => {
                           const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
                           const aria = { 'aria-label': c.label, title: c.label } as const;
