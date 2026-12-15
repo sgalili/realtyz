@@ -25,7 +25,7 @@ export function SuperAdminRecordingSeedCard() {
         throw new Error(!exists && typeof created?.error === 'string' && /לא נמצא חשבון/.test(seedError) ? created.error : seedError);
       }
     },
-    onSuccess: r => toast.success(`חשבון הצילום מוכן. נכסים: ${r.listings}, לקוחות: ${r.leads}`),
+    onSuccess: r => toast.success(r.photosOnly ? `התמונות של ${r.listings} הנכסים עודכנו` : `חשבון הצילום מוכן. נכסים: ${r.listings}, לקוחות: ${r.leads}`),
     onError: (e: Error) => toast.error(e.message),
   });
   const ready = /^(?:05\d{8}|\+?9725\d{8})$/.test(phone.replace(/[-\s]/g, ''));
