@@ -21,6 +21,18 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { NOTE_CATEGORY_LABEL } from '@/lib/noteActions';
+
+/** Within 48 hours in words (היום, אתמול, מחר) with the time; anything else by date. */
+function tickerWhen(at: Date | string | null | undefined) {
+  if (!at) return '';
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return '';
+  const dayStart = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((dayStart(d) - dayStart(new Date())) / 86400000);
+  const time = format(d, 'HH:mm');
+  const word = diff === 0 ? 'היום' : diff === -1 ? 'אתמול' : diff === 1 ? 'מחר' : null;
+  return word ? `${word}, ${time}` : `${format(d, 'dd.MM.yyyy')}, ${time}`;
+}
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 
 const KIND_STYLE: Record<string, { icon: ComponentType<{ className?: string }>; cls: string }> = {
@@ -307,7 +319,16 @@ export default function SmartTimelineCard({
           {!resizable && <Clock className="h-5 w-5" />}
           {/* Folded, the title runs through the activities one by one (titles only, one line); open, it is the card title. */}
           {resizable && !timelineOpen && visible.length > 0
-            ? <span key={slide} aria-live="polite" className="block min-w-0 truncate animate-fade-in">{visible[Math.min(slide, visible.length - 1)]!.label}</span>
+            ? (() => {
+              const evt = visible[Math.min(slide, visible.length - 1)]!;
+              const detail = timelineTextOutsideLabel(evt.label, evt.detail);
+              // Small date above (today, yesterday or tomorrow in words, a date otherwise), the title, then one line of the content.
+              return <span key={slide} aria-live="polite" className="block min-w-0 flex-1 animate-fade-in">
+                <span className="block text-[11px] font-medium leading-4 text-muted-foreground">{tickerWhen(evt.at)}</span>
+                <span className="block truncate text-base font-bold leading-6">{evt.label}</span>
+                {detail && <span className="block truncate text-xs font-normal leading-4 text-muted-foreground">{detail}</span>}
+              </span>;
+            })()
             : <span>{title}</span>}
           {!resizable && <Badge variant="outline" className="text-sm">{events.length} אירועים</Badge>}
         </button>

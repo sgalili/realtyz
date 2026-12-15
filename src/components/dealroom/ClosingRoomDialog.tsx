@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -285,7 +286,7 @@ export function ClosingRoomDialog({
       }
       setPrepared(null);
       toast.success('המסמך נשלח לחתימה', {
-        description: `${lead.full_name || 'הלקוח'} יקבל קישור ב-WhatsApp לעיון וחתימה.`,
+        description: resolveLeadGender(lead as never) === 'female' ? `${lead.full_name || 'הלקוחה'} תקבל קישור בוואטסאפ לעיון וחתימה.` : `${lead.full_name || 'הלקוח'} יקבל קישור בוואטסאפ לעיון וחתימה.`,
       });
       queryClient.invalidateQueries({ queryKey: ['closing-docs', lead.id] });
       queryClient.invalidateQueries({ queryKey: ['lead-signature-docs', lead.id] });
@@ -314,7 +315,8 @@ export function ClosingRoomDialog({
             {DOC_TYPE_LABEL[template]}
           </D.Title>
           <D.Description>
-            בוחרים סוג מסמך, ממלאים פרטים ו{lead?.full_name || 'הלקוח'} חותם מהנייד בוואטסאפ.
+            {/* Always written in the gender saved on the client's profile. */}
+            {resolveLeadGender(lead as never) === 'female' ? <>בוחרים סוג מסמך, ממלאים פרטים ו{lead?.full_name || 'הלקוחה'} חותמת מהנייד בוואטסאפ.</> : <>בוחרים סוג מסמך, ממלאים פרטים ו{lead?.full_name || 'הלקוח'} חותם מהנייד בוואטסאפ.</>}
           </D.Description>
         </D.Header>
 

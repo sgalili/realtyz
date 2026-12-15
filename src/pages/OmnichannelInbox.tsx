@@ -175,10 +175,14 @@ const ChannelIcon = ({ channel, size = 'sm' }: { channel: string | null; size?: 
 
 
 
-const OmnichannelInbox = () => {
+/** `embeddedLeadId` renders only that client's conversation, inside the client card's WhatsApp tool. */
+const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: string; embeddedName?: string } = {}) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const routeLocation = useLocation();
-  const clientChat = readClientChatNavigation(routeLocation.state, searchParams.get('lead'));
+  const embedded = !!embeddedLeadId;
+  const clientChat = embeddedLeadId
+    ? { leadId: embeddedLeadId, name: embeddedName || 'ללא שם', returnTo: routeLocation.pathname }
+    : readClientChatNavigation(routeLocation.state, searchParams.get('lead'));
   const [clientHeroActionsTarget, setClientHeroActionsTarget] = useState<HTMLElement | null>(null);
   const [expandedFailureId, setExpandedFailureId] = useState<string | null>(null);
   const [whatsappSendConfirmation, setWhatsappSendConfirmation] = useState<{ content: string; file: File | null; original: string; target: string | null; phone: string; name: string } | null>(null);
@@ -191,19 +195,20 @@ const OmnichannelInbox = () => {
   // `chat` is the deep-link parameter used by the notification center; `lead`
   // stays supported for existing links.
   const [selectedVoterId, setSelectedVoterId] = useState<string | null>(
-    searchParams.get('chat') || searchParams.get('lead'),
+    embeddedLeadId ?? (searchParams.get('chat') || searchParams.get('lead')),
   );
   const anyChatOpen = !!selectedVoterId || searchParams.has('waChat') || communityChatOpen;
   // Message to scroll to / highlight when arriving from a notification.
   const [highlightMessageId, setHighlightMessageId] = useState<string | null>(searchParams.get('message'));
   useEffect(() => {
+    if (embeddedLeadId) { setSelectedVoterId(embeddedLeadId); setSendChannel('whatsapp'); return; }
     const v = searchParams.get('chat') || searchParams.get('lead');
     if (v) { setSelectedVoterId(v); setInboxSection('leads'); }
     setInboxSection(searchParams.get('community') || searchParams.get('section') === 'community' ? 'community' : 'leads');
     setHighlightMessageId(searchParams.get('message'));
     const requestedChannel = searchParams.get('channel');
     if (requestedChannel && channelConfig[requestedChannel]) setSendChannel(requestedChannel);
-  }, [searchParams]);
+  }, [searchParams, embeddedLeadId]);
   const [search, setSearch] = useState('');
   const { settings: _platformSettings, update: _updatePlatformSettings } = usePlatformSettings();
   // Global autopilot lives in the page hero (affects ALL chats). It's read-only here.
@@ -1272,9 +1277,9 @@ const OmnichannelInbox = () => {
       {contactDetailsId && <InboxLeadDetails leadId={contactDetailsId} onClose={() => setContactDetailsId(null)} />}
       <TabsContent value="leads" forceMount className="m-0 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden data-[state=inactive]:hidden">
       {favoritesOpen && <InboxFavoritesDialog open onOpenChange={setFavoritesOpen} renderLeadActions={leadActions} />}
-      <div className={`${favoritesOpen ? "hidden" : "grid"} min-h-0 flex-1 w-full grid-cols-1 overflow-hidden bg-card lg:grid-cols-[20rem_minmax(0,1fr)]`}>
+      <div className={`${favoritesOpen ? "hidden" : "grid"} min-h-0 flex-1 w-full grid-cols-1 overflow-hidden bg-card ${embedded ? '' : 'lg:grid-cols-[20rem_minmax(0,1fr)]'}`}>
         {/* Right panel - Contact List */}
-        <div className={`${anyChatOpen ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-card`}>
+        <div className={`${embedded ? 'hidden' : anyChatOpen ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-card`}>
           <div className="shrink-0 border-b">
             <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1" data-chat-list-toolbar dir="rtl">
               <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={searchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={searchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => setSearchOpen(v => !v)}>{searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}</Button>

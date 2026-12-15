@@ -5,7 +5,8 @@
   80% { transform: translateY(-1px) scaleY(.995); }
   100% { opacity: 1; transform: none; }
 }
-@keyframes crm-tool-arrow-in { from { opacity: 0; transform: translate(-50%, -4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* Only the vertical drop: the horizontal centering lives in the element's own translate, so it is never applied twice. */
+@keyframes crm-tool-arrow-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .crm-tool-panel { transform-origin: top center; animation: crm-tool-panel-drop .9s cubic-bezier(.22,1,.36,1) both; }
 .crm-tool-arrow { animation: crm-tool-arrow-in .4s ease-out both; }
 /* The frame gives the border, logo and close arrow; inner cards lose theirs. */

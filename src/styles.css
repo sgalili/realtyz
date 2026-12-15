@@ -1995,6 +1995,8 @@ button.publication-limit-link:focus-visible {
   /* Higher-specificity signature exception inside the same important layer. */
   svg.lucide-file-signature,
   svg.lucide-file-pen-line { color: hsl(var(--signature)) !important; stroke: hsl(var(--signature)) !important; }
+  /* A chosen card tool paints its icon white on the full color square. */
+  button[aria-pressed="true"] svg.lucide-file-signature { color: #fff !important; stroke: #fff !important; }
   [class*="bg-emerald"], [class*="bg-green"], [class*="bg-red"], [class*="bg-amber"], [class*="bg-yellow"], [class*="bg-orange"], [class*="bg-pink"], [class*="bg-purple"], [class*="bg-violet"], [class*="bg-sky"] { background-color: hsl(var(--brand-navy) / 0.10) !important; }
   [class*="border-emerald"], [class*="border-green"], [class*="border-red"], [class*="border-amber"], [class*="border-yellow"], [class*="border-orange"], [class*="border-pink"], [class*="border-purple"], [class*="border-violet"], [class*="border-sky"] { border-color: hsl(var(--brand-navy) / 0.40) !important; }
 }

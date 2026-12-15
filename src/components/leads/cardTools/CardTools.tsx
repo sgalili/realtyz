@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ChevronUp, House, Plus, User, type LucideProps } from 'lucide-react';
+import { ChevronUp, FileSignature, House, Plus, User, type LucideProps } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import './cardTools.css';
 
@@ -10,13 +10,14 @@ export const CARD_TOOL_TONES = {
   scan: { idle: 'text-[#0284c7] hover:bg-[#0284c7]/10', active: 'bg-[#0284c7] text-white [&_.tool-plus]:bg-[#0284c7]', arrow: 'text-[#0284c7]' },
   signature: { idle: 'text-[#f97316] hover:bg-[#f97316]/10', active: 'bg-[#f97316] text-white [&_.tool-plus]:bg-[#f97316]', arrow: 'text-[#f97316]' },
   matching: { idle: 'text-success hover:bg-success/10', active: 'bg-success text-white [&_.tool-plus]:bg-success', arrow: 'text-success' },
+  whatsapp: { idle: 'text-social-whatsapp hover:bg-social-whatsapp/10', active: 'bg-social-whatsapp text-white', arrow: 'text-social-whatsapp' },
   task: { idle: 'text-lead-task hover:bg-lead-task/10', active: 'bg-lead-task text-white [&_.tool-plus]:bg-lead-task', arrow: 'text-lead-task' },
 } as const;
 export type CardToolTone = keyof typeof CARD_TOOL_TONES;
 
-/** Line only half triangle, 10px under the chosen tool. */
+/** Line only half triangle, 5px under the chosen tool. */
 export function CardToolArrow({ tone }: { tone: CardToolTone }) {
-  return <svg aria-hidden="true" viewBox="0 0 12 7" className={cn('crm-tool-arrow pointer-events-none absolute left-1/2 top-[calc(100%+10px)] h-[7px] w-3 -translate-x-1/2', CARD_TOOL_TONES[tone].arrow)}><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 12 7" className={cn('crm-tool-arrow pointer-events-none absolute left-1/2 top-[calc(100%+5px)] h-[7px] w-3 -translate-x-1/2', CARD_TOOL_TONES[tone].arrow)}><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 export function cardToolButtonClass(tone: CardToolTone, active: boolean, extra?: string) {
@@ -36,6 +37,23 @@ export function HousePlusIcon({ className, ...props }: LucideProps) {
     <House className={className} {...props} />
     <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />
   </span>;
+}
+
+/** Digital signature: the document with a plus in the top right corner, like the other tools. */
+export function SignaturePlusIcon({ className, ...props }: LucideProps) {
+  return <span className="relative inline-flex shrink-0">
+    <FileSignature className={className} {...props} />
+    <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />
+  </span>;
+}
+
+/** WhatsApp scan: the WhatsApp speech bubble outline, with a magnifying glass where the handset would be. */
+export function WhatsAppScanIcon({ className }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+    <path d="M12 2.8a9.2 9.2 0 0 0-7.95 13.83L2.8 21.2l4.69-1.21A9.2 9.2 0 1 0 12 2.8Z" />
+    <circle cx="11.2" cy="11.2" r="3.3" />
+    <path d="m13.6 13.6 2.6 2.6" />
+  </svg>;
 }
 
 /** Find buyers: one person with a plus in the top right corner, like the task bell. */
