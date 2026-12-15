@@ -740,7 +740,7 @@ export function PageHero() {
               <VoterAvatar fullName={clientHeroIdentity.name} profilePictureUrl={clientHeroIdentity.avatarUrl} className="h-20 w-20 border-4 border-background" fallbackClassName="bg-muted text-foreground" textClassName="text-xl" />
             </button>
           ) : <VoterAvatar fullName={clientHeroIdentity.name} className="h-20 w-20 border-4 border-background" fallbackClassName="bg-muted text-foreground" textClassName="text-xl" />}
-          <div className="mt-1 flex min-h-7 max-w-full items-center justify-center">
+          <div data-client-hero-name className="mt-1 flex min-h-7 max-w-full items-center justify-center">
             {clientNameEditing ? <form className="flex min-w-0 items-center gap-1" onSubmit={event => { event.preventDefault(); const name = clientNameDraft.trim(); if (!name) return; window.dispatchEvent(new CustomEvent('client-card:rename', { detail: { leadId: clientHeroIdentity.leadId, name } })); setClientNameEditing(false); }}>
               <input autoFocus aria-label="שם הלקוח המלא" value={clientNameDraft} onChange={event => setClientNameDraft(event.target.value)} className="h-9 w-[38vw] max-w-48 rounded-md border border-border bg-background px-2 text-base font-bold text-foreground" />
               <button type="submit" aria-label="שמירת שם הלקוח" title="שמירת שם הלקוח" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-success hover:bg-success/10"><Check className="h-5 w-5" /></button>
