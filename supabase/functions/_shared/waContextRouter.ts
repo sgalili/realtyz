@@ -106,3 +106,16 @@ export async function resolveWaContext(
   }
   return { leadId: leads[0].id, ownerId: null, reason: "unowned_lead" };
 }
+
+/** True when some workspace already wrote to this phone; otherwise the sender is a new, unknown contact of the official number. */
+export async function hasWorkspaceConversation(admin: MinimalClient, rawPhone: string): Promise<boolean> {
+  const variants = waPhoneVariants(rawPhone);
+  if (!variants.length) return false;
+  const { data: leads, error } = await admin.from('leads').select('id').in('phone_number', variants).limit(50);
+  if (error) throw new Error('sender_lead_lookup_failed');
+  const ids = ((leads ?? []) as Array<{ id: string }>).map((l) => l.id);
+  if (!ids.length) return false;
+  const { data: sent, error: sentError } = await admin.from('messages').select('id').in('lead_id', ids).eq('direction', 'outbound').limit(1);
+  if (sentError) throw new Error('sender_history_lookup_failed');
+  return Boolean(sent?.length);
+}

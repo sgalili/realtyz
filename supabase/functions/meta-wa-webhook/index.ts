@@ -20,7 +20,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 import { triggerAvatarFetch } from "../_shared/greenApiCreds.ts";
 import { transcribeWaVoiceNote } from "../_shared/waMediaTranscribe.ts";
-import { resolveWaContext } from "../_shared/waContextRouter.ts";
+import { hasWorkspaceConversation, resolveWaContext } from "../_shared/waContextRouter.ts";
 import { handleVisitorWhatsApp, isVisitorWhatsApp } from '../_shared/visitorWaHandler.ts';
 import { outreachReply, brokerReplyContext, shouldRecoverBrokerInvitationHandoff } from '../_shared/brokerOutreachReply.ts';
 import { acceptsInvitedBrokerCall } from '../_shared/invitedBrokerReply.ts';
@@ -313,6 +313,17 @@ Deno.serve(async (req) => {
                   phone: from, text: visitorText, messageId: String(m?.id ?? ''), officialPhoneNumberId: phoneNumberId,
                   name: contacts.find((c: any) => String(c?.wa_id ?? '').replace(/\D/g, '') === from)?.profile?.name,
                 }).catch(() => console.error('[meta-wa-webhook] public visitor processing failed'));
+                EdgeRuntime.waitUntil(work);
+                continue;
+              }
+
+              // Rita answers the official number around the clock: a text from a number no workspace
+              // ever wrote to (and with no property link) is a new contact, handled as a broker by Rita.
+              if (visitorText && !hasPropertyIdentity(visitorText) && !(await hasWorkspaceConversation(admin, from))) {
+                const work = handleVisitorWhatsApp(admin, {
+                  phone: from, text: visitorText, messageId: String(m?.id ?? ''), officialPhoneNumberId: phoneNumberId, newContact: true,
+                  name: contacts.find((c: any) => String(c?.wa_id ?? '').replace(/\D/g, '') === from)?.profile?.name,
+                }).catch(() => console.error('[meta-wa-webhook] new contact processing failed'));
                 EdgeRuntime.waitUntil(work);
                 continue;
               }

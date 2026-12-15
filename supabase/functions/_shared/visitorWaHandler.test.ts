@@ -87,3 +87,31 @@ Deno.test('claimed broker-only introduction asks permission without a link or pi
     globalThis.fetch = originalFetch;
   }
 });
+Deno.test('a plain hello from a new number gets Rita\'s Yad2 opening by first name', async () => {
+  const originalFetch = globalThis.fetch;
+  const sends: Array<Record<string, unknown>> = [];
+  const claims: Array<Record<string, unknown>> = [];
+  const admin = {
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (name === 'claim_visitor_whatsapp_message') claims.push(args);
+      return { data: name === 'claim_rita_ordered_send' ? { claimed: true } : name === 'get_public_platform_settings' ? [{ platform_mode: 'brokers_only' }] : 'claimed', error: null };
+    },
+    from: (_table: string) => {
+      const chain: any = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: null, error: null }), update: () => chain,
+        then: (resolve: (value: unknown) => void) => resolve({ error: null }) };
+      return chain;
+    },
+  };
+  globalThis.fetch = async (_url, init) => {
+    sends.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ success: true, message_id: 'new-contact-reply' }), { status: 200 });
+  };
+  try {
+    assertEquals(await handleVisitorWhatsApp(admin, { phone: '972537759408', name: 'יואב כהן', text: 'היי', messageId: 'new-contact', newContact: true }), true);
+    assertEquals(claims[0]?.['_introduction'], true);
+    assertEquals(sends.length, 1);
+    assertEquals(sends[0]?.['message'], 'היי יואב, כאן ריטה מ־TORAFF 👋\n\nיש לך נכסים שמפורסמים כרגע ביד 2?');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
