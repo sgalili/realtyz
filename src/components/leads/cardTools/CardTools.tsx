@@ -16,7 +16,7 @@ export type CardToolTone = keyof typeof CARD_TOOL_TONES;
 
 /** Line only half triangle, 10px under the chosen tool. */
 export function CardToolArrow({ tone }: { tone: CardToolTone }) {
-  return <svg aria-hidden="true" viewBox="0 0 12 7" className={cn('crm-tool-arrow pointer-events-none absolute left-1/2 top-[calc(100%+10px)] h-[7px] w-3 -translate-x-1/2', CARD_TOOL_TONES[tone].arrow)}><path d="M1 6 6 1 11 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 12 7" className={cn('crm-tool-arrow pointer-events-none absolute left-1/2 top-[calc(100%+10px)] h-[7px] w-3 -translate-x-1/2', CARD_TOOL_TONES[tone].arrow)}><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 export function cardToolButtonClass(tone: CardToolTone, active: boolean, extra?: string) {
