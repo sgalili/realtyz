@@ -25,9 +25,25 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     if (profiles.length > 1) throw new Error('נמצא יותר מחשבון אחד עם המספר הזה.');
     const owner = profiles[0].id;
     if (owner === context.userId) throw new Error('יש לבחור חשבון צילום נפרד, לא את החשבון שלך.');
-    const { count } = await supabaseAdmin.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).eq('is_demo', true);
-    if (count) throw new Error('החשבון כבר מכיל את נתוני ההדגמה.');
     const seed = buildRecordingSeed(owner, data.origin.replace(/\/$/, ''));
+    // Photos: each recording property takes all the photos of one imported Yad2 listing of the same deal type.
+    const { data: pool } = await supabaseAdmin.from('listings').select('deal_type, media_photos').eq('source', 'yad2').neq('workspace_owner_id', owner).not('media_photos', 'is', null).order('created_at', { ascending: false }).limit(300);
+    const photoSets = (deal: string) => (pool ?? []).filter(r => r.deal_type === deal && Array.isArray(r.media_photos) && (r.media_photos as unknown[]).filter(u => typeof u === 'string').length >= 4)
+      .map(r => (r.media_photos as string[]).filter(u => typeof u === 'string').slice(0, 8)).sort(() => Math.random() - 0.5);
+    const sets = { sale: photoSets('sale'), rent: photoSets('rent') } as Record<string, string[][]>;
+    for (const listing of seed.listings) {
+      const set = sets[listing.deal_type]?.shift();
+      if (set) Object.assign(listing, { media_photos: set, image_url: set[0] });
+    }
+    const { data: existing } = await supabaseAdmin.from('listings').select('id, slug').eq('workspace_owner_id', owner).like('slug', 'demo-rec-%');
+    if (existing?.length) {
+      // Already filled: refresh the photos only.
+      for (const row of existing) {
+        const match = seed.listings.find(l => l.slug === row.slug);
+        if (match) await supabaseAdmin.from('listings').update({ media_photos: match.media_photos, image_url: match.image_url } as never).eq('id', row.id);
+      }
+      return { listings: existing.length, leads: 0, photosOnly: true };
+    }
     await supabaseAdmin.from('profiles').update(seed.profile as never).eq('id', owner);
     const listings = await supabaseAdmin.from('listings').insert(seed.listings as never);
     if (listings.error) throw new Error(`הוספת הנכסים נכשלה: ${listings.error.message}`);
@@ -37,5 +53,5 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     const links = await supabaseAdmin.from('lead_listings').insert(seed.leadListings as never);
     if (links.error) throw new Error(`קישור הלקוחות לנכסים נכשל: ${links.error.message}`);
     await supabaseAdmin.from('audit_logs').insert({ actor_id: context.userId, action: 'super_admin.recording_workspace_seed', target_table: 'profiles', target_id: owner, details: { listings: seed.listings.length, leads: seed.leads.length } } as never);
-    return { listings: seed.listings.length, leads: seed.leads.length };
+    return { listings: seed.listings.length, leads: seed.leads.length, photosOnly: false };
   });
