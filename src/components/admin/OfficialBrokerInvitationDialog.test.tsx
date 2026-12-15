@@ -94,7 +94,7 @@ it('restarts and immediately sends the first consent template, closing only afte
   await waitFor(() => expect(trigger).toBeEnabled());
   fireEvent.click(trigger);
   expect(state.restart).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'איפוס ושליחת ההזמנה' }));
+  fireEvent.click(screen.getByRole('button', { name: 'שליחת ההזמנה' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(state.restart).toHaveBeenCalledOnce();
   expect(state.restart).toHaveBeenCalledWith({ data: { brokerId: 'broker-1', requestId: expect.any(String), confirmed: true } });
@@ -103,11 +103,11 @@ it('restarts and immediately sends the first consent template, closing only afte
   expect(send?.[1].body.request_id).not.toBe(state.restart.mock.calls[0]?.[0].data.requestId);
   expect(state.toastSuccess).toHaveBeenCalledWith('Meta קיבלה את ההזמנה לשליחה ב־WhatsApp. מסירה לנמען טרם אומתה.');
 });
-it('does not reset or send when the resend confirmation is cancelled', async () => {
+it('does not reset or send when the resend dialog is closed', async () => {
   mockInvocations();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-1' }} restartOnOpen /></QueryClientProvider>);
   fireEvent.click(await screen.findByRole('button', { name: 'איפוס ושליחה חוזרת של הזמנה' }));
-  fireEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+  fireEvent.click(screen.getByRole('button', { name: 'סגירה' }));
   expect(state.restart).not.toHaveBeenCalled();
   expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);
 });
@@ -116,10 +116,10 @@ it('clears loading and reports a Hebrew error when the protected restart fails',
   state.restart.mockRejectedValue(new Error('לא ניתן לאפס את ההזמנה כרגע. נסו שוב.'));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-1' }} restartOnOpen /></QueryClientProvider>);
   fireEvent.click(await screen.findByRole('button', { name: 'איפוס ושליחה חוזרת של הזמנה' }));
-  fireEvent.click(screen.getByRole('button', { name: 'איפוס ושליחת ההזמנה' }));
+  fireEvent.click(screen.getByRole('button', { name: 'שליחת ההזמנה' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('לא ניתן לאפס את ההזמנה כרגע. נסו שוב.');
-  expect(screen.getByRole('button', { name: 'איפוס ושליחת ההזמנה' })).toBeEnabled();
-  expect(screen.queryByRole('button', { name: 'מאפס ושולח…' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'שליחת ההזמנה' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'שולח…' })).toBeNull();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(state.toastError).toHaveBeenCalledWith('לא ניתן לאפס את ההזמנה כרגע. נסו שוב.');
   expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);
@@ -133,9 +133,9 @@ it('keeps the dialog open, clears loading and never retries automatically when s
     : defaultInvoke?.(name, options));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-1' }} restartOnOpen /></QueryClientProvider>);
   fireEvent.click(await screen.findByRole('button', { name: 'איפוס ושליחה חוזרת של הזמנה' }));
-  fireEvent.click(screen.getByRole('button', { name: 'איפוס ושליחת ההזמנה' }));
+  fireEvent.click(screen.getByRole('button', { name: 'שליחת ההזמנה' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('שליחת ההזמנה נכשלה');
-  expect(screen.getByRole('button', { name: 'איפוס ושליחת ההזמנה' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'שליחת ההזמנה' })).toBeEnabled();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(state.toastSuccess).not.toHaveBeenCalled();
   expect(state.toastError).toHaveBeenCalledWith('שליחת ההזמנה נכשלה');
@@ -152,9 +152,9 @@ it('stays open and busy until the send resolves and ignores duplicate confirmati
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-1' }} restartOnOpen /></QueryClientProvider>);
   fireEvent.click(await screen.findByRole('button', { name: 'איפוס ושליחה חוזרת של הזמנה' }));
-  const confirm = screen.getByRole('button', { name: 'איפוס ושליחת ההזמנה' });
+  const confirm = screen.getByRole('button', { name: 'שליחת ההזמנה' });
   fireEvent.click(confirm);
-  const pending = await screen.findByRole('button', { name: 'מאפס ושולח…' });
+  const pending = await screen.findByRole('button', { name: 'שולח…' });
   expect(pending).toBeDisabled();
   fireEvent.click(pending);
   expect(screen.getByRole('dialog')).toBeInTheDocument();
