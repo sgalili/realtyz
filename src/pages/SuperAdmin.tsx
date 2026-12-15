@@ -32,6 +32,7 @@ import { RotatingMessagesManager } from '@/components/admin/RotatingMessagesMana
 import { DynamicQrManager } from '@/components/admin/DynamicQrManager';
 import { toast } from 'sonner';
 import { VoiceProvidersTab } from '@/components/admin/VoiceProvidersTab';
+import { TutorialsAdmin } from '@/components/admin/TutorialsAdmin';
 import { PlatformModeToggle } from '@/components/admin/PlatformModeToggle';
 import { format } from 'date-fns';
 
@@ -197,6 +198,7 @@ const SuperAdmin = () => {
 
       {section === 'scraping' && <ScrapingUsageReport />}
       {section === 'voice' && <VoiceProvidersTab />}
+      {section === 'tutorials' && <TutorialsAdmin />}
 
       {section === 'connections' && (
         <div className="space-y-4">

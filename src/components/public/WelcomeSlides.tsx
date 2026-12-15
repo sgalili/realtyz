@@ -8,11 +8,31 @@ import { cn } from '@/lib/utils';
 import { dismissWelcome, welcomeDismissed } from '@/lib/welcomePreference';
 import { openFaq } from '@/components/faq/FaqDialog';
 import { useNavigate } from '@/lib/router-compat';
+import { usePlatformMode } from '@/hooks/usePlatformMode';
+import { useSiteContent } from '@/lib/siteContent';
+
+/** A welcome slide as the super admin edits it: plain text, **bold** words, and an optional red second title line. */
+export type EditableWelcomeSlide = { title: string; highlight?: string; text: string; icon: 'network' | 'coins' | 'rita'; theme: 1 | 2 | 3 };
+export type WelcomeSlidesContent = { slides: EditableWelcomeSlide[] };
+/** The built-in slides as editable text, the starting point in the super admin editor. */
+export const DEFAULT_EDITABLE_WELCOME: EditableWelcomeSlide[] = [
+  { icon: 'network', theme: 1, title: 'המהפכה בעולם הנדל״ן', highlight: 'מתחילה כאן!', text: 'מערכת **TORAFF** מבוססת AI, מחברת אוטומטית בין מתווכים, בעלי נכסים ורשת שותפים ענקית שמוכרים ומשכירים את הנכסים שלכם על טייס אוטומטי 24/7 וכולם מרוויחים.\nיותר חשיפה, יותר לידים, יותר עסקאות סגורות באפס מאמץ. **זה מטורף!**' },
+  { icon: 'coins', theme: 2, title: 'כאן כולם מרוויחים', text: '**בעלי נכס / מתווכים** אתם קובעים מראש את עמלת הסגירה ומחיר הלידים שאתם מוכנים לשלם.\n**קונים / שוכרים** משלמים עמלת תיווך קבועה של 1% לאחר הקנייה או 10% מגובה השכירות החודשית לאחר חתימת חוזה.\n**חברים בתוכנית השותפים** משתפים נכסים מהמאגר, יוצרים ומפרסמים קמפיינים ברשתות ומרוויחים עמלות באוטומציה מלאה.' },
+  { icon: 'rita', theme: 3, title: 'היי, אני ריטה.', highlight: 'סוכנת ה-AI האישית שלכם', text: 'מייצגת אתכם נאמנה 24/7 בווטסאפ ובכל הערוצים.\nמאתרת עבורכם נכסים ולקוחות ומזהה התאמות.\nיוצרת ומפרסמת קמפיינים בכל הרשתות דרך השותפים שלנו, עונה לתגובות ומניעה לפעולה.\nבקיצור, אני מייצרת לכם לידים לוהטים גם בזמן שאתם ישנים 😍' },
+];
+
+const richLines = (text: string) => text.split('\n').map((line, i) => <p key={i} className={i ? 'mt-3' : undefined}>{line.split(/(\*\*[^*]+\*\*)/g).map((part, k) => part.startsWith('**') ? <strong key={k} className="font-bold">{part.slice(2, -2)}</strong> : part)}</p>);
+const editableToSlide = (s: EditableWelcomeSlide) => ({
+  icon: s.icon === 'network' ? NetworkHomes : s.icon === 'coins' ? CoinsCurrency : null,
+  theme: s.theme,
+  title: <>{s.title}{s.highlight ? <><br /><span className="text-destructive">{s.highlight}</span></> : null}</>,
+  text: <div>{richLines(s.text)}</div>,
+});
 
 type Accent = 'gold' | 'red' | 'sky';
 const Hi = ({ children, tone }: { children: ReactNode; tone: Accent }) => <span className={`welcome-accent-${tone}`}>{children}</span>;
 
-const SLIDES = [
+const DEFAULT_SLIDES = [
   { icon: NetworkHomes, theme: 1, title: <>המהפכה בעולם הנדל״ן<br /><span className="text-destructive">מתחילה כאן!</span></>, text: <>מערכת <strong className="font-bold text-destructive">TORAFF</strong> מבוססת AI - מחברת אוטומטית בין מתווכים, בעלי נכסים ורשת שותפים ענקית שמוכרים ומשכירים את הנכסים שלכם על טייס אוטמטי 24/7 וכולם מרוויחים.&nbsp;<br /><br />יותר חשיפה, יותר לידים, יותר עסקאות סגורות באפס מאמץ. <strong className="font-bold text-destructive">זה מטורף!</strong><br /></> },
   { icon: CoinsCurrency, theme: 2, title: <>כאן כולם <Hi tone="gold">מרוויחים</Hi></>, text: <div className="space-y-4">
     <p><strong>בעלי נכס / מתווכים</strong><br />אתם קובעים מראש את עמלת הסגירה ומחיר הלידים שאתם מוכנים לשלם.</p>
@@ -28,14 +48,18 @@ export function hasSeenWelcomeSlides() {
   return welcomeDismissed();
 }
 
-export function WelcomeSlides({ onDone }: { onDone: () => void }) {
+export function WelcomeSlides({ onDone, preview }: { onDone: () => void; preview?: EditableWelcomeSlide[] }) {
   const navigate = useNavigate();
   const [index, setIndex] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const backgroundIcon = useRef<HTMLDivElement>(null);
-  const slide = SLIDES[index];
-  const Icon = slide.icon;
+  const { data: mode } = usePlatformMode();
+  const { data: content } = useSiteContent<WelcomeSlidesContent>(mode === 'full_marketplace' ? 'welcome:full_marketplace' : 'welcome:brokers_only');
+  // The super admin's slides for the current platform mode; the built-in slides until any are saved.
+  const SLIDES: readonly { icon: unknown; theme: number; title: ReactNode; text: ReactNode }[] = preview?.length ? preview.map(editableToSlide) : content?.slides?.length ? content.slides.map(editableToSlide) : DEFAULT_SLIDES;
+  const slide = SLIDES[Math.min(index, SLIDES.length - 1)];
+  const Icon = slide.icon as typeof NetworkHomes | null;
   const last = index === SLIDES.length - 1;
   const go = (next: number) => setIndex(Math.max(0, Math.min(SLIDES.length - 1, next)));
 

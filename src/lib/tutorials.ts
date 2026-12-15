@@ -92,6 +92,22 @@ export const TUTORIALS: Record<string, Tutorial> = {
   ]},
 };
 
+/** The built-in content, kept so the super admin can always restore a guide to its original. */
+export const DEFAULT_TUTORIALS: Record<string, Tutorial> = JSON.parse(JSON.stringify(TUTORIALS));
+export type TutorialOverrides = Record<string, { title?: string; slides?: TutorialSlide[] }>;
+
+/** Applies the super admin's saved edits over the built-in guides (a missing entry keeps the default). */
+export function applyTutorialOverrides(overrides: TutorialOverrides | null | undefined) {
+  for (const id of Object.keys(TUTORIALS)) if (!DEFAULT_TUTORIALS[id]) delete TUTORIALS[id];
+  for (const [id, base] of Object.entries(DEFAULT_TUTORIALS)) TUTORIALS[id] = JSON.parse(JSON.stringify(base));
+  for (const [id, o] of Object.entries(overrides ?? {})) {
+    if (!o || !id.startsWith('page:')) continue;
+    const base = TUTORIALS[id] ?? { id, title: o.title ?? id.slice(5), slides: [] };
+    const slides = Array.isArray(o.slides) && o.slides.length ? o.slides.filter(sl => sl && sl.title && sl.body) : base.slides;
+    TUTORIALS[id] = { ...base, title: o.title?.trim() || base.title, slides };
+  }
+}
+
 /** Menu-item tutorials reuse page tutorials by URL. */
 export const tutorialForPath = (path: string): Tutorial | null => {
   const aliases: Record<string, string> = {
