@@ -1915,7 +1915,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     let root: HTMLElement | null = node.parentElement;
     while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) root = root.parentElement;
     const target: HTMLElement | Window = root ?? window;
-    const read = () => setCardScrolled((root ? root.scrollTop : window.scrollY) > 2);
+    const read = () => {
+      const top = root ? root.scrollTop : window.scrollY;
+      setCardScrolled(top > 2);
+      window.dispatchEvent(new CustomEvent('client-card:scroll', { detail: top }));
+    };
     read();
     target.addEventListener('scroll', read, { passive: true });
     return () => target.removeEventListener('scroll', read);
@@ -2533,13 +2537,23 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               }
             };
 
-            const leadDescription = [contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ');
+            // A description the broker wrote by hand wins over the automatic summary.
+            const manualDescription = typeof selectedVoter.preferences?.card_description === 'string' ? selectedVoter.preferences.card_description.trim() : '';
+            const leadDescription = manualDescription || [contactSubtitle(selectedVoter, activeVoterMessages, activeVoterChatHistory as any[]), selectedVoter.preferences?.notes].filter(Boolean).join(' · ');
+            const saveDescription = async (value: string) => {
+              const { data: current, error: readError } = await supabase.from('leads').select('preferences').eq('id', selectedVoter.id).eq('workspace_owner_id', selectedVoter.workspace_owner_id).single();
+              if (readError) { toast.error('שמירת התיאור נכשלה'); throw readError; }
+              const { error } = await supabase.from('leads').update({ preferences: { ...((current?.preferences ?? {}) as Record<string, unknown>), card_description: value } as any }).eq('id', selectedVoter.id).eq('workspace_owner_id', selectedVoter.workspace_owner_id);
+              if (error) { toast.error('שמירת התיאור נכשלה'); throw error; }
+              toast.success('תיאור הלקוח עודכן');
+              void queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
+              void queryClient.invalidateQueries({ queryKey: ['lead-single'] });
+            };
 
             return (
               <>
                 <div ref={cardTopRef} aria-hidden="true" className="h-px" style={heroGapFix ? { marginTop: heroGapFix } : undefined} />
-                <div className="sticky top-0 z-30 bg-background">
-                {cardScrolled && <div className="flex items-center justify-center gap-2 px-4 pt-3 text-lg font-bold" aria-hidden="true"><span className="truncate">{selectedVoter.full_name || 'ללא שם'}</span><span className="shrink-0 text-sm font-semibold text-primary">{selectedClientKindLabel}</span></div>}
+                <div className="sticky top-0 z-30 bg-background" style={managedLeadOpen ? { top: 'var(--client-sticky-top, 0px)' } : undefined}>
                 <div className={`flex min-h-14 items-center justify-center pt-2 ${cardPanel ? 'pb-[27px]' : 'pb-[10px]'}`} role="toolbar" aria-label="פעולות לקוח">
                   {(() => {
                     const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
@@ -2599,9 +2613,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
                 <div className={`transition-opacity duration-500 ${cardPanel ? 'pointer-events-auto cursor-pointer opacity-35' : 'opacity-100'}`} onClickCapture={event => { if (!cardPanel) return; event.preventDefault(); event.stopPropagation(); setCardPanel(null); }} aria-hidden={cardPanel ? true : undefined}>
 
-                {leadDescription && <div className="w-full min-w-0 px-4 pt-2 text-center">
-                  <LeadDescription key={selectedVoter.id} text={leadDescription} />
-                </div>}
+                <div className="w-full min-w-0 px-4 pt-2 text-center">
+                  <LeadDescription key={selectedVoter.id} text={leadDescription} onSave={saveDescription} />
+                </div>
 
                 <div id="lead-full-timeline" className="scroll-mt-24"><SmartTimelineCard leadId={selectedVoter.id} title="היסטוריית פעילות" collapsible resizable forceOpenKey={timelineOpenKey} className="mt-4" /></div>
 

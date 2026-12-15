@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { WaMonitorConversations } from './WaMonitorConversations';
 import { MonitoringRuleForm, type MonitoringFormValue } from './MonitoringRuleForm';
 import { MonitorList } from './MonitorList';
+import { SCAN_DAYS } from './MonitorSettings';
 import type { MonitorSettingsValue } from './MonitorSettings';
 import { ruleSettings } from '@/lib/monitorRuleView';
 import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
@@ -85,7 +86,16 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
   const settingsOf = (rule: Rule) => ruleSettings(rule, treatmentKey(rule.id));
   const updateSettings = (id: string, value: MonitorSettingsValue) => { saveMonitoringTreatment(treatmentKey(id), value.treatment); qc.setQueryData<Data>(['wa-group-monitor', workspace, resolvedAccountId], old => old ? { ...old, rules: old.rules.map(rule => rule.id === id ? { ...rule, group_ids: value.groupIds, scan_days: value.days, treatment: value.treatment } : rule) } : old); void change({ data: { workspace, id, patch: { group_ids: value.groupIds, scan_days: value.days, treatment: value.treatment } } }).then(refresh).catch((e: Error) => toast.error(e.message)); };
   const groupOptions = (groups.data ?? []).map(g => ({ id: g.id, name: g.name, photo: g.photo ?? null, archived: !!(g as { archived?: boolean }).archived }));
-  const monitorList = <MonitorList focusId={focusId} rows={rules.map(rule => ({ id: rule.id, title: rule.keywords.join(' · '), enabled: rule.enabled && !!rule.event_activation_at, settings: settingsOf(rule), terms: aiTermsText((rule as { ai_terms?: unknown }).ai_terms), error: rule.last_run_error, result: scanResults[rule.id], scanning: busy === rule.id }))} groups={groupOptions} groupsLoading={groups.isLoading} groupsError={groups.isError} onRefreshGroups={() => void groups.refetch()} note={blocked} onToggle={(id, enabled) => void change({ data: { workspace, id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} onScan={id => void launch(id)} onEdit={id => setEditor(rules.find(rule => rule.id === id) ?? null)} onRemove={id => setRemove(rules.find(rule => rule.id === id) ?? null)} onSettings={updateSettings} />;
+  // Where each monitor looks, so an empty result is clearly "nothing found there" and not a silent failure.
+  const sourceOf = (rule: Rule) => {
+    const r = rule as Rule & { group_ids?: string[] | null; scan_days?: number | null; last_run_at?: string | null; last_found_count?: number | null };
+    const chosen = Array.isArray(r.group_ids) ? r.group_ids.length : 0;
+    const where = chosen ? `${chosen} קבוצות נבחרות` : `כל הקבוצות${groupOptions.length ? ` (${groupOptions.length})` : ''}`;
+    const days = SCAN_DAYS[(r.scan_days ?? 1) as keyof typeof SCAN_DAYS] ?? 'יום אחרון';
+    const last = r.last_run_at ? `נסרק לאחרונה ${new Date(r.last_run_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · נמצאו ${r.last_found_count ?? 0}` : 'עוד לא נסרק';
+    return `סורק בוואטסאפ האישי: ${where} · טווח: ${days} · ${last}`;
+  };
+  const monitorList = <MonitorList focusId={focusId} rows={rules.map(rule => ({ id: rule.id, title: rule.keywords.join(' · '), enabled: rule.enabled && !!rule.event_activation_at, settings: settingsOf(rule), terms: aiTermsText((rule as { ai_terms?: unknown }).ai_terms), error: rule.last_run_error, result: scanResults[rule.id], scanning: busy === rule.id, source: sourceOf(rule) }))} groups={groupOptions} groupsLoading={groups.isLoading} groupsError={groups.isError} onRefreshGroups={() => void groups.refetch()} note={blocked} onToggle={(id, enabled) => void change({ data: { workspace, id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} onScan={id => void launch(id)} onEdit={id => setEditor(rules.find(rule => rule.id === id) ?? null)} onRemove={id => setRemove(rules.find(rule => rule.id === id) ?? null)} onSettings={updateSettings} />;
   return <section dir="rtl" className="space-y-10">
     <MonitoringRuleForm key={`${editor?.id ?? 'new'}:${formVersion}`} {...(editor ? { initial: { keywords: editor.keywords, ...settingsOf(editor) } } : {})} monitors={monitorList} groups={groupOptions} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
     {q.isError && <p role="alert" className="text-base text-destructive">טעינת הניטורים נכשלה. <Button variant="link" onClick={refresh}>נסו שוב</Button></p>}
