@@ -303,9 +303,12 @@ export default function SmartTimelineCard({
   return <div className={`flex flex-col gap-4 ${className ?? ''}`} dir="rtl">
     <div className={`rounded-xl border border-border bg-card p-3 ${!timelineOpen && resizable ? 'cursor-pointer' : ''}`} onClick={!timelineOpen && resizable ? () => setTimelineOpen(true) : undefined} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
       <div className={`relative flex w-full items-center gap-2 text-lg font-bold ${timelineOpen ? 'mb-3' : ''}`}>
-        <button type="button" className="flex min-w-0 items-center gap-2 text-start" onClick={() => setTimelineOpen(value => !value)} aria-expanded={timelineOpen}>
-          {!resizable && <Clock className="h-5 w-5" />}<span>{title}</span>
-          {resizable && <span className="shrink-0 text-base font-medium text-muted-foreground tabular-nums">({events.length})</span>}
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-start" onClick={() => setTimelineOpen(value => !value)} aria-expanded={timelineOpen}>
+          {!resizable && <Clock className="h-5 w-5" />}
+          {/* Folded, the title runs through the activities one by one (titles only, one line); open, it is the card title. */}
+          {resizable && !timelineOpen && visible.length > 0
+            ? <span key={slide} aria-live="polite" className="block min-w-0 truncate animate-fade-in">{visible[Math.min(slide, visible.length - 1)]!.label}</span>
+            : <span>{title}</span>}
           {!resizable && <Badge variant="outline" className="text-sm">{events.length} אירועים</Badge>}
         </button>
         <div className="ms-auto flex shrink-0 items-center gap-1">

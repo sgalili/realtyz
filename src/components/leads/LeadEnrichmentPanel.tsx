@@ -7,7 +7,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -17,7 +16,7 @@ import { toast } from 'sonner';
 import {
   Sparkles, Facebook, Instagram, Linkedin, Music2,
   Users as GenderIcon, Mars, Venus, Loader2,
-  ChevronDown, ChevronUp, Plus, Trash2, Globe,
+  ChevronDown, ChevronUp, Plus, Trash2, Globe, Share2,
   AtSign, MapPin, Building2, Phone as PhoneIcon,
 } from 'lucide-react';
 import { IsraeliCityPicker } from '@/components/IsraeliCityPicker';
@@ -185,6 +184,8 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
     <div className="space-y-3">
       <LeadHistoryEnrichment key={`history-enrichment:${lead.id}`} lead={lead} />
 
+      <h3 className="text-sm font-bold text-slate-900">פרטים אישיים</h3>
+
       {/* Contact & Location — phone sits in the same row, right before email */}
       <div>
 
@@ -281,37 +282,25 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
               </SelectContent>
             </Select>
           </InlineLabeledField>
+          {/* Social networks share the gender row and the same dropdown look. */}
+          <button
+            type="button"
+            aria-expanded={socialOpen}
+            onClick={() => setSocialOpen((s) => !s)}
+            className="relative flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input bg-background pr-9 pl-3 text-sm font-semibold text-slate-900"
+          >
+            <Share2 className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-700" aria-hidden="true" />
+            <span className="flex min-w-0 flex-1 items-center gap-1"><span className="truncate">רשתות חברתיות</span><span className="shrink-0">({activeSocialCount})</span></span>
+            {socialOpen ? <ChevronUp className="h-4 w-4 shrink-0 opacity-50" /> : <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />}
+          </button>
         </div>
       </div>
 
-
-
-
-      {/* Social Profiles — collapsed by default */}
+      {socialOpen && (
       <div className="rounded-lg border border-slate-200 bg-slate-50/60">
-        <button
-          type="button"
-          onClick={() => setSocialOpen((s) => !s)}
-          className="w-full flex items-center justify-between gap-2 p-3"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-sm font-bold text-slate-900">רשתות חברתיות</span>
-            <Badge variant="outline" className="text-[10px] font-bold border-slate-300 text-slate-700">
-              {activeSocialCount} פעילים
-            </Badge>
-            <div className="flex items-center gap-1">
-              {socials.filter((s) => s.handle.trim()).slice(0, 5).map((s, i) => (
-                <span key={i}>{PLATFORM_META[s.platform]?.icon ?? PLATFORM_META.other.icon}</span>
-              ))}
-            </div>
-          </div>
-          {socialOpen ? <ChevronUp className="h-4 w-4 text-slate-600" /> : <ChevronDown className="h-4 w-4 text-slate-600" />}
-        </button>
-
-        {socialOpen && (
-          <div className="px-3 pb-3 space-y-2 border-t border-slate-200 pt-3">
+          <div className="px-3 pb-3 space-y-2 pt-3">
             {socials.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center py-2">לא הוגדרו פרופילים — הוסף ראשון</p>
+              <p className="text-xs text-muted-foreground text-center py-2">לא הוגדרו פרופילים, אפשר להוסיף ראשון</p>
             )}
             {socials.map((s, idx) => (
               <div key={idx} className="grid grid-cols-[130px_1fr_auto] items-center gap-2">
@@ -368,8 +357,8 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
               <Plus className="h-3.5 w-3.5" /> הוסף פרופיל
             </button>
           </div>
-        )}
       </div>
+      )}
 
       {!hideEnrichmentButton && (
         <>
