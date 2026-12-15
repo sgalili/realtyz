@@ -1,3 +1,4 @@
+import { scanFailureReason } from './scanFailureReason';
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
@@ -205,7 +206,7 @@ export const startClientWhatsAppScan = createServerFn({ method: 'POST' })
       if (error instanceof AnalysisError) throw new Error('ניתוח השיחה לא זמין כרגע. ההודעות נשמרו, נסו שוב בעוד דקה');
       if (error instanceof z.ZodError || (error instanceof SyntaxError)) throw new Error('הניתוח לא החזיר תוצאה תקינה. ההודעות נשמרו ואפשר לנסות שוב');
       if (error instanceof Error && /[\u0590-\u05ff]/.test(error.message)) throw error;
-      throw new Error('הסריקה לא הושלמה. בדקו את החיבור האישי ונסו שוב');
+      throw new Error(scanFailureReason(message));
     }
   });
 
