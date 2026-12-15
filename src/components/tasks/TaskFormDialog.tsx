@@ -47,6 +47,14 @@ export const TASK_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string; ic
   { value: 'note', label: 'הערה', icon: StickyNote },
 ];
 
+/** Panel title for a new item of each type ("משימה חדשה", "הערה חדשה"...). */
+export const TASK_TYPE_NEW_TITLE: Record<string, string> = {
+  meeting: 'סיור חדש',
+  follow_up: 'משימה חדשה',
+  call_summary: 'סיכום שיחה חדש',
+  note: 'הערה חדשה',
+};
+
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const localDay = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 /** "היום" and "מחר" in words; anything further is picked as a date. */
@@ -87,6 +95,7 @@ export default function TaskFormDialog({
   personal = false,
   inline = false,
   lockLead = false,
+  onTypeChange,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -100,6 +109,8 @@ export default function TaskFormDialog({
   inline?: boolean;
   /** Lead is fixed by the page; hide the separate lead picker. */
   lockLead?: boolean;
+  /** Reports the chosen type while the form is shown, and null once it goes away. */
+  onTypeChange?: (type: string | null) => void;
 }) {
   const D = dialogParts(inline, () => onOpenChange(false));
   const ownerId = useActiveWorkspaceOwnerId();
@@ -110,6 +121,8 @@ export default function TaskFormDialog({
   const [when, setWhen] = useState(localDefaultDue());
   const [priority, setPriority] = useState('medium');
   const [actionType, setActionType] = useState('follow_up');
+  useEffect(() => { onTypeChange?.(actionType || null); }, [actionType]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onTypeChange?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [whatsappRecipient, setWhatsappRecipient] = useState<TaskWhatsappRecipient>('none');
   const [text, setText] = useState('');
   const [calendarSync, setCalendarSync] = useState(true);

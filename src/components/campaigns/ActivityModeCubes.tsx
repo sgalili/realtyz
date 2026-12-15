@@ -66,24 +66,24 @@ export function ActivityModeCubes({
             className={cn(
               "flex h-auto min-w-0 flex-col items-center justify-center gap-1 whitespace-normal rounded-xl px-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
               compact ? "min-h-[4.5rem] py-2" : "min-h-24 py-4",
-              selected ? "border-2 shadow-sm" : "border hover:opacity-90",
+              selected ? "border-2 shadow-sm" : "border-[1.5px] shadow-[0_1px_3px_rgba(15,23,42,0.12)] hover:-translate-y-px hover:shadow-md active:translate-y-0",
             )}
             style={{
-              // Off cubes keep only a faint hint of their color; the chosen one is filled.
-              borderColor: selected ? COLOR[mode] : `${COLOR[mode]}40`,
+              // Unchosen cubes stay clearly tappable: a real border, a soft shadow and the full icon color; the chosen one is filled.
+              borderColor: selected ? COLOR[mode] : `${COLOR[mode]}99`,
               backgroundColor: selected ? FILL[mode] : "#ffffff",
               backgroundImage: "none",
               color: selected
                 ? LIGHT_FILL[mode]
                   ? "#0f172a"
                   : "#ffffff"
-                : "#64748b",
+                : "#1e293b",
             }}
             onClick={() => onChange({ mode, identity })}
           >
             <Icon
               className={compact ? "h-5 w-5" : "h-6 w-6"}
-              style={selected ? undefined : { color: COLOR[mode], opacity: 0.45 }}
+              style={selected ? undefined : { color: COLOR[mode] }}
               aria-hidden
             />
             <span
@@ -99,7 +99,7 @@ export function ActivityModeCubes({
                     ? "rgba(255,255,255,0.9)"
                     : selected
                       ? "#475569"
-                      : "#94a3b8",
+                      : "#64748b",
               }}
             >
               {ACTIVITY_MODE_HINTS[mode]}

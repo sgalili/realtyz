@@ -1,21 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { dialogParts } from '@/components/ui/inline-dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { FileSignature, Send, Clock, CheckCircle2, FileText } from 'lucide-react';
+import { FileSignature, Send, Clock, CheckCircle2, FileText, Footprints, HandCoins, Handshake, KeyRound, Plus, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { publicUrl } from '@/lib/publicUrl';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
@@ -27,14 +22,54 @@ import {
   type PropertyOption,
 } from '@/components/leads/LinkedPropertiesField';
 
-type TemplateKey = 'offer_letter' | 'lease_agreement' | 'tour_agreement' | 'commission_sharing';
+type TemplateKey = 'offer_letter' | 'lease_agreement' | 'tour_agreement' | 'commission_sharing' | 'custom_pdf';
 
 const DOC_TYPE_LABEL: Record<TemplateKey, string> = {
   tour_agreement: 'הסכם סיור בנכס',
   offer_letter: 'הצעת רכישה',
   lease_agreement: 'חוזה שכירות',
   commission_sharing: 'שיתוף בעמלה עם מתווך אחר',
+  custom_pdf: 'מסמך PDF',
 };
+
+/** Panel title while a document of each type is being prepared. */
+const DOC_NEW_TITLE: Record<TemplateKey, string> = {
+  tour_agreement: 'הסכם סיור חדש',
+  offer_letter: 'הצעת רכישה חדשה',
+  lease_agreement: 'חוזה שכירות חדש',
+  commission_sharing: 'הסכם שיתוף עמלה חדש',
+  custom_pdf: 'מסמך PDF חדש',
+};
+
+const DOC_TILES: ReadonlyArray<{ value: Exclude<TemplateKey, 'custom_pdf'>; label: string; icon: LucideIcon }> = [
+  { value: 'tour_agreement', label: 'סיור', icon: Footprints },
+  { value: 'offer_letter', label: 'הצעת רכישה', icon: HandCoins },
+  { value: 'lease_agreement', label: 'שכירות', icon: KeyRound },
+  { value: 'commission_sharing', label: 'שיתוף עמלה', icon: Handshake },
+];
+
+const MAX_PDF_BYTES = 8 * 1024 * 1024;
+
+function tourDateText(v: string) {
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return v;
+  const day = new Intl.DateTimeFormat('he-IL', { weekday: 'short' }).format(d);
+  const date = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' }).format(d);
+  const time = new Intl.DateTimeFormat('he-IL', { hour: '2-digit', minute: '2-digit' }).format(d);
+  return `${day} ${date} בשעה ${time}`;
+}
+
+/** A bold keyword inside the sentence that opens a small editor, like the WhatsApp scan range. */
+function Kw({ label, empty, children }: { label: ReactNode; empty?: boolean; children: ReactNode }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className={cn('inline font-bold underline decoration-dotted decoration-2 underline-offset-4 hover:text-primary', empty ? 'text-muted-foreground' : 'text-foreground')}>{label}</button>
+      </PopoverTrigger>
+      <PopoverContent dir="rtl" align="center" className="w-72 space-y-2 p-3 text-right">{children}</PopoverContent>
+    </Popover>
+  );
+}
 
 /** The document a client card suggests first: brokers share commission, rentals sign a lease, sellers get offers. */
 export function defaultSignatureTemplate(kind: string | null | undefined): TemplateKey {
@@ -85,6 +120,7 @@ export function ClosingRoomDialog({
   defaultTourDate,
   defaultTerms,
   inline = false,
+  onTitleChange,
 }: {
   lead: Lead | null;
   open: boolean;
@@ -100,6 +136,8 @@ export function ClosingRoomDialog({
   defaultTerms?: string;
   /** Render inside the page instead of a popup. */
   inline?: boolean;
+  /** Reports the title that fits the chosen document, and null once the form goes away. */
+  onTitleChange?: (title: string | null) => void;
 }) {
   const D = dialogParts(inline, () => onOpenChange(false));
   const demo = usePublicWorkspace();
@@ -121,6 +159,28 @@ export function ClosingRoomDialog({
   const [partnerBrokerLicense, setPartnerBrokerLicense] = useState('');
   const [commissionSharePercent, setCommissionSharePercent] = useState('50');
   const [busy, setBusy] = useState(false);
+  const [customTitle, setCustomTitle] = useState('');
+  const [customPdf, setCustomPdf] = useState<string | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const docTitle = template === 'custom_pdf' ? (customTitle.trim() || DOC_NEW_TITLE.custom_pdf) : DOC_NEW_TITLE[template];
+  useEffect(() => { onTitleChange?.(docTitle); }, [docTitle]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onTitleChange?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function chooseTemplate(next: TemplateKey) {
+    setTemplate(next);
+    if (next === 'commission_sharing' && !partnerBrokerName) setPartnerBrokerName(lead?.full_name ?? '');
+  }
+
+  async function pickPdf(file: File) {
+    if (file.type && file.type !== 'application/pdf') { toast.error('יש לבחור קובץ PDF'); return; }
+    if (file.size > MAX_PDF_BYTES) { toast.error('הקובץ גדול מ 8MB'); return; }
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    setCustomPdf(btoa(bin));
+    setCustomTitle(file.name.replace(/\.pdf$/i, '').slice(0, 120));
+    setTemplate('custom_pdf');
+  }
   const [prepared, setPrepared] = useState<{ id: string; pdfPath: string | null } | null>(null);
   useEffect(() => { if (!open) setPrepared(null); }, [open]);
 
@@ -143,6 +203,8 @@ export function ClosingRoomDialog({
       setPartnerBrokerName('');
       setPartnerBrokerLicense('');
       setCommissionSharePercent('50');
+      setCustomPdf(null);
+      setCustomTitle('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -222,6 +284,7 @@ export function ClosingRoomDialog({
   async function generateAndSend() {
     if (demo) { notifyDemoReadOnly(); return; }
     if (!lead || busy) return;
+    if (template === 'custom_pdf' && !customPdf) { toast.error('יש לבחור קובץ PDF'); return; }
     if (template === 'commission_sharing' && !partnerBrokerName.trim()) {
       toast.error('יש להזין את שם המתווך המשתף');
       return;
@@ -232,6 +295,8 @@ export function ClosingRoomDialog({
         body: {
           lead_id: lead.id,
           template_key: template,
+          custom_pdf_base64: template === 'custom_pdf' ? customPdf ?? undefined : undefined,
+          custom_title: template === 'custom_pdf' ? customTitle.trim() || undefined : undefined,
           listing_id: listingId || undefined,
           tour_id: template === 'tour_agreement' ? defaultTourId || undefined : undefined,
           terms: terms.trim() || undefined,
@@ -306,198 +371,108 @@ export function ClosingRoomDialog({
     toast.success('קישור החתימה הועתק');
   }
 
+  const clientName = lead?.full_name || (resolveLeadGender(lead as never) === 'female' ? 'הלקוחה' : 'הלקוח');
+  const priceLabel = template === 'offer_letter' ? 'מחיר הצעה' : dealType === 'sale' ? 'מחיר הנכס' : 'שכר דירה';
+  const commissionText = commissionMode === 'first_month' ? 'חודש שכירות אחד' : commissionMode === 'percent' ? `${commissionPercent || 0}%` : commissionAmount ? `₪${Number(commissionAmount).toLocaleString('en-US')}` : 'סכום לבחירה';
+  const listingKw = (
+    <Kw label={selectedListing ? propertyFullAddress(selectedListing) : 'לבחירה'} empty={!selectedListing}>
+      <Label className="text-xs">נכס מקושר</Label>
+      <div className="max-h-64 space-y-1 overflow-y-auto">
+        <button type="button" onClick={() => setListingId('')} className={cn('w-full rounded-md px-2 py-1.5 text-right text-sm hover:bg-muted', !listingId && 'font-bold')}>ללא נכס</button>
+        {listings.map((l) => (
+          <button key={l.id} type="button" onClick={() => { setListingId(l.id); setPrice(l.asking_price ? String(l.asking_price) : ''); }} className={cn('flex w-full items-center gap-2 rounded-md p-1.5 text-right hover:bg-muted', l.id === listingId && 'bg-muted')}>
+            <PropertyThumb p={l} size={36} />
+            <span className="min-w-0 truncate text-sm font-semibold">{propertyFullAddress(l)}</span>
+          </button>
+        ))}
+      </div>
+    </Kw>
+  );
+  const priceKw = (
+    <Kw label={price ? `₪${Number(price).toLocaleString('en-US')}` : 'לא צוין'} empty={!price}>
+      <Label className="text-xs">{priceLabel} (₪)</Label>
+      <Input inputMode="numeric" dir="ltr" value={price ? Number(price).toLocaleString('en-US') : ''} onChange={(e) => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))} />
+    </Kw>
+  );
+  const termsKw = <>סעיפים נוספים: <Kw label={terms.trim() ? (terms.trim().length > 40 ? `${terms.trim().slice(0, 40)}…` : terms.trim()) : 'ללא'} empty={!terms.trim()}>
+    <Label className="text-xs">סעיפים מותאמים</Label>
+    <Textarea rows={4} placeholder="השאירו ריק כדי להשתמש בסעיף הסטנדרטי של התבנית." value={terms} onChange={(e) => setTerms(e.target.value)} maxLength={4000} />
+  </Kw>.</>;
+
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
-      <D.Content className="flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden" dir="rtl">
-        <D.Header>
+      <D.Content className={cn("flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden", !inline && "max-w-lg")} dir="rtl">
+        {!inline && <D.Header>
           <D.Title className="flex items-center gap-2">
             <FileSignature data-panel-icon className="h-5 w-5 text-orange-500" />
-            {DOC_TYPE_LABEL[template]}
+            {docTitle}
           </D.Title>
-          <D.Description>
-            {/* Always written in the gender saved on the client's profile. */}
-            {resolveLeadGender(lead as never) === 'female' ? <>בוחרים סוג מסמך, ממלאים פרטים ו{lead?.full_name || 'הלקוחה'} חותמת מהנייד בוואטסאפ.</> : <>בוחרים סוג מסמך, ממלאים פרטים ו{lead?.full_name || 'הלקוח'} חותם מהנייד בוואטסאפ.</>}
-          </D.Description>
-        </D.Header>
+        </D.Header>}
 
         {prepared ? (
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
             <p className="text-base font-bold">סיכום לפני שליחה</p>
             <dl className="space-y-1.5 rounded-lg border border-border p-3 text-sm">
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">מסמך</dt><dd className="font-medium">{docTitle}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{template === 'commission_sharing' ? 'מתווך משתף' : 'לקוח'}</dt><dd className="font-medium">{template === 'commission_sharing' ? partnerBrokerName : lead?.full_name || 'ללא שם'}</dd></div>
-              {price && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{template === 'offer_letter' ? 'מחיר הצעה' : dealType === 'sale' ? 'מחיר הנכס' : 'מחיר ייחוס'}</dt><dd className="font-medium" dir="ltr">₪{Number(price).toLocaleString('en-US')}</dd></div>}
+              {template !== 'custom_pdf' && selectedListing && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">נכס</dt><dd className="truncate font-medium">{propertyFullAddress(selectedListing)}</dd></div>}
+              {template !== 'custom_pdf' && price && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{priceLabel}</dt><dd className="font-medium" dir="ltr">₪{Number(price).toLocaleString('en-US')}</dd></div>}
             </dl>
             <Button type="button" variant="outline" className="w-full gap-2" onClick={() => void viewPrepared()}><FileText className="h-4 w-4" />צפייה בקובץ</Button>
           </div>
         ) : (
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-0.5">
-          <div>
-            <Label className="text-xs">סוג המסמך</Label>
-            <Select value={template} onValueChange={(v) => { const next = v as TemplateKey; setTemplate(next); if (next === 'commission_sharing' && !partnerBrokerName) setPartnerBrokerName(lead?.full_name ?? ''); }}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tour_agreement">הסכם סיור בנכס</SelectItem>
-                <SelectItem value="offer_letter">הצעת רכישה</SelectItem>
-                <SelectItem value="lease_agreement">חוזה שכירות</SelectItem>
-                <SelectItem value="commission_sharing">שיתוף בעמלה עם מתווך אחר</SelectItem>
-              </SelectContent>
-            </Select>
+          {/* Document type: edge to edge tiles like the task types, plus one to upload any PDF. */}
+          <div role="radiogroup" aria-label="סוג המסמך" className="grid grid-cols-5 gap-1.5">
+            {DOC_TILES.map(({ value, label, icon: Icon }) => {
+              const chosen = template === value;
+              return <button key={value} type="button" role="radio" aria-checked={chosen} title={DOC_TYPE_LABEL[value]} onClick={() => chooseTemplate(value)} className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-0.5 text-[11px] font-semibold leading-tight transition-colors sm:text-xs', chosen ? 'border-[#f97316] bg-[#f97316] text-white' : 'border-input bg-background text-foreground hover:bg-muted')}>
+                <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+                <span className="line-clamp-2 w-full text-center">{label}</span>
+              </button>;
+            })}
+            <button type="button" role="radio" aria-checked={template === 'custom_pdf'} title="הוספת מסמך PDF" onClick={() => pdfInputRef.current?.click()} className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-0.5 text-[11px] font-semibold leading-tight transition-colors sm:text-xs', template === 'custom_pdf' ? 'border-[#f97316] bg-[#f97316] text-white' : 'border-dashed border-input bg-background text-foreground hover:bg-muted')}>
+              <Plus className="h-5 w-5 shrink-0" strokeWidth={2} />
+              <span className="line-clamp-2 w-full text-center">מסמך PDF</span>
+            </button>
+            <input ref={pdfInputRef} type="file" accept="application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void pickPdf(f); }} />
           </div>
 
-          {/* Deal type + commission terms written into the form's fee clause. */}
-          {template !== 'commission_sharing' && <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="text-xs">סוג עסקה</Label>
-              <Select value={dealType} onValueChange={(v) => setDealType(v as 'sale' | 'rent')}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sale">מכירה</SelectItem>
-                  <SelectItem value="rent">שכירות</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="text-xs">דמי תיווך</Label>
-              <Select
-                value={commissionMode}
-                onValueChange={(v) => setCommissionMode(v as 'percent' | 'fixed' | 'first_month')}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {dealType === 'rent' && <SelectItem value="first_month">חודש שכירות אחד</SelectItem>}
-                  <SelectItem value="percent">אחוז ממחיר העסקה</SelectItem>
-                  <SelectItem value="fixed">סכום קבוע</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>}
-
-          {template !== 'commission_sharing' && commissionMode === 'percent' && (
-            <div>
-              <Label className="text-xs">אחוז דמי תיווך (%)</Label>
-              <Input
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                value={commissionPercent}
-                onChange={(e) => setCommissionPercent(e.target.value)}
-              />
-            </div>
-          )}
-
-          {template !== 'commission_sharing' && commissionMode === 'fixed' && (
-            <div>
-              <Label className="text-xs">סכום דמי תיווך (₪)</Label>
-              <Input
-                type="number"
-                inputMode="decimal"
-                value={commissionAmount}
-                onChange={(e) => setCommissionAmount(e.target.value)}
-              />
-            </div>
-          )}
-
-
-
-          {template === 'commission_sharing' && <div className="space-y-3 rounded-lg border border-border p-3">
-            <div><Label htmlFor="partner-broker-name">שם המתווך המשתף</Label><Input id="partner-broker-name" value={partnerBrokerName} onChange={event => setPartnerBrokerName(event.target.value)} maxLength={160} /></div>
-            <div><Label htmlFor="partner-broker-license">מספר רישיון של המתווך המשתף</Label><Input id="partner-broker-license" inputMode="numeric" value={partnerBrokerLicense} onChange={event => setPartnerBrokerLicense(event.target.value.replace(/\D/g, '').slice(0, 9))} /></div>
-            <div><Label htmlFor="commission-share-percent">חלק המתווך המשתף מהעמלה (%)</Label><Input id="commission-share-percent" type="number" inputMode="decimal" min="0.1" max="100" step="0.1" value={commissionSharePercent} onChange={event => setCommissionSharePercent(event.target.value)} /></div>
-          </div>}
-
-          <div>
-            <Label className="text-xs">נכס מקושר</Label>
-            <Select value={listingId || 'none'} onValueChange={(v) => setListingId(v === 'none' ? '' : v)}>
-              <SelectTrigger>
-                {/* Plain text only — the rich card is rendered once, below. */}
-                <span className="truncate text-sm">
-                  {selectedListing ? propertyFullAddress(selectedListing) : 'ללא'}
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">— ללא —</SelectItem>
-                {listings.map((l) => (
-                  <SelectItem key={l.id} value={l.id}>
-                    <span className="flex items-center gap-2 text-right">
-                      <PropertyThumb p={l} size={40} />
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold text-sm">{propertyFullAddress(l)}</span>
-                        {l.property_title && (
-                          <span className="block truncate text-[13px] text-slate-500">{l.property_title}</span>
-                        )}
-                        <PropertyMeta p={l} />
-                      </span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {selectedListing && (
-              <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
-                <PropertyThumb p={selectedListing} size={52} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900 truncate">
-                    {propertyFullAddress(selectedListing)}
-                  </p>
-                  {selectedListing.property_title && (
-                    <p className="text-[13px] text-slate-500 truncate">{selectedListing.property_title}</p>
-                  )}
-                  <PropertyMeta p={selectedListing} />
+          {/* One short sentence; every bold word opens a small editor. */}
+          <p className="text-base leading-[2.1] text-foreground">
+            {template === 'custom_pdf' ? <>
+              שליחת <Kw label={customTitle || 'מסמך PDF'}><Label className="text-xs">שם המסמך</Label><Input value={customTitle} maxLength={120} onChange={(e) => setCustomTitle(e.target.value)} /></Kw> ל<b>{clientName}</b> לחתימה דיגיטלית.
+            </> : template === 'commission_sharing' ? <>
+              שליחת <b>הסכם שיתוף עמלה</b> למתווך <Kw label={partnerBrokerName.trim() || 'שם המתווך'} empty={!partnerBrokerName.trim()}><Label className="text-xs">שם המתווך המשתף</Label><Input value={partnerBrokerName} onChange={(e) => setPartnerBrokerName(e.target.value)} maxLength={160} /></Kw>
+              {' '}(רישיון <Kw label={partnerBrokerLicense || 'לא צוין'} empty={!partnerBrokerLicense}><Label className="text-xs">מספר רישיון</Label><Input inputMode="numeric" value={partnerBrokerLicense} onChange={(e) => setPartnerBrokerLicense(e.target.value.replace(/\D/g, '').slice(0, 9))} /></Kw>)
+              {' '}על הנכס {listingKw} במחיר {priceKw}, כשחלקו בעמלה <Kw label={`${commissionSharePercent || 0}%`}><Label className="text-xs">חלק המתווך המשתף (%)</Label><Input type="number" inputMode="decimal" min="0.1" max="100" step="0.1" value={commissionSharePercent} onChange={(e) => setCommissionSharePercent(e.target.value)} /></Kw>. {termsKw}
+            </> : <>
+              שליחת <b>{DOC_TYPE_LABEL[template]}</b> ל<b>{clientName}</b>
+              {template === 'tour_agreement' && <>, לסיור ב<Kw label={tourDate ? tourDateText(tourDate) : 'מועד לבחירה'} empty={!tourDate}><Label className="text-xs">מועד הסיור</Label><Input type="datetime-local" value={tourDate} onChange={(e) => setTourDate(e.target.value)} /></Kw></>}
+              {' '}{template === 'offer_letter' ? 'על' : 'בנכס'} {listingKw}, עבור <Kw label={dealType === 'rent' ? 'שכירות' : 'מכירה'}>
+                {(['sale', 'rent'] as const).map((v) => <Button key={v} type="button" variant={dealType === v ? 'default' : 'outline'} className="w-full" onClick={() => setDealType(v)}>{v === 'rent' ? 'שכירות' : 'מכירה'}</Button>)}
+              </Kw>
+              {' '}{template === 'offer_letter' ? 'בהצעה של' : dealType === 'rent' ? 'בשכר דירה של' : 'במחיר'} {priceKw}, בדמי תיווך של <Kw label={commissionText}>
+                <div className="grid grid-cols-3 gap-1">
+                  {(dealType === 'rent' ? (['first_month', 'percent', 'fixed'] as const) : (['percent', 'fixed'] as const)).map((m) => <Button key={m} type="button" size="sm" variant={commissionMode === m ? 'default' : 'outline'} onClick={() => setCommissionMode(m)}>{m === 'first_month' ? 'חודש' : m === 'percent' ? 'אחוז' : 'סכום'}</Button>)}
                 </div>
+                {commissionMode === 'percent' && <><Label className="text-xs">אחוז (%)</Label><Input type="number" inputMode="decimal" step="0.1" value={commissionPercent} onChange={(e) => setCommissionPercent(e.target.value)} /></>}
+                {commissionMode === 'fixed' && <><Label className="text-xs">סכום (₪)</Label><Input type="number" inputMode="decimal" value={commissionAmount} onChange={(e) => setCommissionAmount(e.target.value)} /></>}
+              </Kw>.
+              {' '}תעודת זהות: <Kw label={identityNumber || 'לא חובה, הלקוח ימלא בחתימה'} empty={!identityNumber}><Label className="text-xs">תעודת זהות של הלקוח (לא חובה)</Label><Input inputMode="numeric" value={identityNumber} onChange={(e) => setIdentityNumber(e.target.value.replace(/\D/g, '').slice(0, 9))} /></Kw>. {termsKw}
+            </>}
+          </p>
+
+          {template !== 'custom_pdf' && selectedListing && (
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
+              <PropertyThumb p={selectedListing} size={52} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-slate-900">{propertyFullAddress(selectedListing)}</p>
+                {selectedListing.property_title && <p className="truncate text-[13px] text-slate-500">{selectedListing.property_title}</p>}
+                <PropertyMeta p={selectedListing} />
               </div>
-            )}
-          </div>
-
-
-          {template === 'tour_agreement' && (
-            <div>
-              <Label className="text-xs">מועד הסיור</Label>
-              <Input
-                type="datetime-local"
-                value={tourDate}
-                onChange={(e) => setTourDate(e.target.value)}
-              />
             </div>
           )}
-
-          {template !== 'commission_sharing' && <div>
-            <Label className="text-xs">תעודת זהות של הלקוח</Label>
-            <Input
-              inputMode="numeric"
-              value={identityNumber}
-              onChange={(e) => setIdentityNumber(e.target.value.replace(/\D/g, '').slice(0, 9))}
-            />
-          </div>}
-
-
-          <div>
-            <Label className="text-xs">
-              {template === 'offer_letter' ? 'מחיר הצעה (₪)' : dealType === 'sale' ? 'מחיר הנכס (₪)' : 'מחיר ייחוס (₪)'}
-            </Label>
-            <Input
-              inputMode="numeric"
-              dir="ltr"
-              value={price ? Number(price).toLocaleString('en-US') : ''}
-              onChange={(e) => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))}
-            />
-          </div>
-
-          <div>
-            <Label className="text-xs">סעיפים מותאמים</Label>
-            <Textarea
-              rows={3}
-              placeholder="השאירו ריק כדי להשתמש בסעיף הסטנדרטי של התבנית."
-              value={terms}
-              onChange={(e) => setTerms(e.target.value)}
-              maxLength={4000}
-            />
-          </div>
 
           {docs.length > 0 && (
             <div className="border rounded-lg">
@@ -538,7 +513,7 @@ export function ClosingRoomDialog({
         </div>
         )}
 
-        <D.Footer className="shrink-0 flex-row justify-between gap-2 border-t border-border pt-3">
+        <D.Footer className={cn('shrink-0 flex-row justify-between gap-2 border-t border-border pt-3', inline && 'sticky bottom-0 z-10 -mx-4 -mb-4 rounded-b-xl bg-card px-4 pb-4')}>
           <Button variant="outline" onClick={() => (prepared ? setPrepared(null) : onOpenChange(false))} disabled={busy}>
             {prepared ? 'חזרה' : 'ביטול'}
           </Button>
@@ -548,7 +523,7 @@ export function ClosingRoomDialog({
               {busy ? 'שולח…' : 'אישור ושליחה'}
             </Button>
           ) : (
-            <Button variant="success" onClick={generateAndSend} disabled={busy || !lead || (template === 'commission_sharing' && !partnerBrokerName.trim()) || (template === 'commission_sharing' && (!Number(commissionSharePercent) || Number(commissionSharePercent) > 100))}>
+            <Button variant="success" onClick={generateAndSend} disabled={busy || !lead || (template === 'custom_pdf' && !customPdf) || (template === 'commission_sharing' && !partnerBrokerName.trim()) || (template === 'commission_sharing' && (!Number(commissionSharePercent) || Number(commissionSharePercent) > 100))}>
               <FileText className="h-4 w-4 ml-1.5" />
               {busy ? 'מפיק…' : 'הפקה וסיכום'}
             </Button>
