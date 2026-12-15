@@ -4,7 +4,12 @@ import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getBuyerSearchMatches, requestBuyerSearch, startBuyerSearch } from '@/lib/buyerSearch.functions';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
-import { Search, Loader2, ExternalLink, BedDouble, Ruler, MapPin, ChevronDown } from 'lucide-react';
+import { Search, Loader2, ExternalLink, BedDouble, Ruler, MapPin, ChevronDown, Download, Send } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { autoImportResult } from '@/lib/propertyAutoImport';
+import type { UnifiedResult } from '@/lib/propertySearch';
+import { useNavigate } from '@/lib/router-compat';
+import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { useBuyerSearch } from '@/hooks/useBuyerSearch';
 import type { BuyerProperty } from '@/lib/buyerMatching';
 import { BUYER_MATCH_PAGE_SIZE } from '@/lib/buyerSearchPagination';
@@ -27,6 +32,39 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
   const run = useServerFn(startBuyerSearch);
   const readMatches = useServerFn(getBuyerSearchMatches);
   const [now,setNow] = useState(Date.now());
+  const navigate = useNavigate();
+  const [busy,setBusy] = useState<string | null>(null);
+  const [imported,setImported] = useState<Record<string,string>>({});
+  // Office properties are already in the office; any other source is imported in full (text, photos, details) first.
+  const ensureListing = async (property:BuyerProperty) => {
+    const key = propertyKey(property);
+    if (property.source === 'crm') return property.id;
+    if (imported[key]) return imported[key];
+    const id = await autoImportResult({ source: property.source, url: property.url ?? null, title: property.title, raw: {} } as unknown as UnifiedResult);
+    setImported(current => ({ ...current,[key]:id }));
+    void queryClient.invalidateQueries({ queryKey:['listings'] });
+    return id;
+  };
+  const importOnly = async (property:BuyerProperty) => {
+    setBusy(`import:${propertyKey(property)}`);
+    try { await ensureListing(property); toast.success('הנכס יובא למאגר הנכסים שלך עם כל הפרטים והתמונות'); }
+    catch (error) { toast.error(error instanceof Error && /[\u0590-\u05ff]/.test(error.message) ? error.message : 'ייבוא הנכס נכשל. נסו שוב'); }
+    finally { setBusy(null); }
+  };
+  const sendToClient = async (property:BuyerProperty) => {
+    setBusy(`send:${propertyKey(property)}`);
+    try {
+      // Our own property page when the property can live in the office; otherwise the original ad.
+      const id = ['crm','yad2'].includes(property.source) ? await ensureListing(property) : null;
+      const { data: row } = id ? await supabase.from('listings').select('slug').eq('id', id).maybeSingle() : { data: null };
+      const link = id ? `${window.location.origin}/p/${(row as { slug?: string } | null)?.slug || id}` : property.url ?? '';
+      const facts = [property.city, property.neighborhood, property.rooms ? `${property.rooms} חדרים` : '', property.sqm ? `${property.sqm} מ״ר` : '', property.price ? `₪${property.price.toLocaleString('he-IL')}` : ''].filter(Boolean).join(' · ');
+      const draftMessage = `היי, מצאתי נכס שיכול להתאים לך:\n${property.title || property.address || 'נכס'}\n${facts}\n${link}`;
+      const { data: lead } = await supabase.from('leads').select('full_name, profile_picture_url').eq('id', leadId).maybeSingle();
+      navigate(`/inbox?lead=${encodeURIComponent(leadId)}&channel=whatsapp`, { state: { draftMessage, ...buildClientChatNavigation({ leadId, name: (lead as { full_name?: string } | null)?.full_name || 'ללא שם', avatarUrl: (lead as { profile_picture_url?: string | null } | null)?.profile_picture_url ?? null, returnTo: `${window.location.pathname}${window.location.search}` }) } });
+    } catch (error) { toast.error(error instanceof Error && /[\u0590-\u05ff]/.test(error.message) ? error.message : 'הכנת ההודעה נכשלה. נסו שוב'); }
+    finally { setBusy(null); }
+  };
   const trigger = useMutation({
     mutationFn:() => request({ data:{ leadId,workspaceId:workspaceId ?? '',kind } }),
     onSuccess:({jobId}) => { void queryClient.invalidateQueries({ queryKey:['buyer-search'] }); void run({data:{jobId}}).catch(() => {}).finally(() => { void queryClient.invalidateQueries({queryKey:['buyer-search']}); }); },
@@ -91,6 +129,10 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
             <div className="flex flex-wrap gap-4 text-sm text-muted-foreground"><span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{[property.city,property.neighborhood,property.address].filter(Boolean).join(' · ')}</span>{property.rooms !== null && <span className="flex items-center gap-1"><BedDouble className="h-4 w-4" />{property.rooms} חדרים</span>}{property.sqm !== null && <span className="flex items-center gap-1"><Ruler className="h-4 w-4" />{property.sqm.toLocaleString('he-IL')} מ״ר</span>}</div>
             {property.description && <p className="whitespace-pre-wrap leading-7">{property.description}</p>}
             <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground"><span>{sourceName(property.source)}{property.last_seen_at ? ` · ${new Date(property.last_seen_at).toLocaleDateString('he-IL')}` : ''}</span>{property.url && <Button variant="outline" size="sm" asChild><a href={property.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />למודעה המקורית</a></Button>}</div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" className="gap-1.5" disabled={!!busy} onClick={() => void sendToClient(property)}>{busy === `send:${key}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}שליחה ללקוח</Button>
+              {property.source === 'yad2' && property.url && <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={!!busy || !!imported[key]} onClick={() => void importOnly(property)}>{busy === `import:${key}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{imported[key] ? 'יובא למאגר' : 'ייבוא למאגר הנכסים'}</Button>}
+            </div>
           </div>}
         </article>;
       })}

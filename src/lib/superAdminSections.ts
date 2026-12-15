@@ -1,4 +1,4 @@
-import { Activity, Phone, Bot, MessageSquareText, PlugZap, QrCode, ScanSearch, ServerCog, Trash2, UserPlus, Users, Wallet } from 'lucide-react';
+import { Activity, GraduationCap, Phone, Bot, MessageSquareText, PlugZap, QrCode, ScanSearch, ServerCog, Trash2, UserPlus, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 export type AdminSection =
@@ -14,6 +14,7 @@ export type AdminSection =
   | 'scraping'
   | 'connections'
   | 'voice'
+  | 'tutorials'
   | 'system';
 
 export interface AdminSectionOption {
@@ -37,6 +38,7 @@ export const ADMIN_SECTIONS: readonly AdminSectionOption[] = [
   { value: 'scraping', label: 'שימוש Bright Data', icon: ScanSearch },
   { value: 'connections', label: 'חיבורים', icon: PlugZap },
   { value: 'voice', label: 'שיחות וקול', icon: Phone },
+  { value: 'tutorials', label: 'הדרכה וסיור', icon: GraduationCap },
   { value: 'system', label: 'שגיאות ומערכת', icon: ServerCog },
 ];
 

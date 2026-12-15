@@ -16,9 +16,10 @@ import { celebrate } from '@/lib/celebrate';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
-  registerTutorialOpener, shouldAutoOpenTutorial, tutorialForPath, tutorialStore,
-  useTutorialState, type Tutorial,
+  applyTutorialOverrides, registerTutorialOpener, shouldAutoOpenTutorial, tutorialForPath, tutorialStore,
+  useTutorialState, type Tutorial, type TutorialOverrides,
 } from '@/lib/tutorials';
+import { readSiteContent } from '@/lib/siteContent';
 
 
 /** Renders **bold** keywords in gold. **[auto]text**, **[semi]text**, **[tasks]text** or **[red]text** keep the app's meaning colors. */
@@ -58,6 +59,8 @@ export function TutorialHost() {
   const autoTimerRef = useRef<number | null>(null);
 
   useEffect(() => { tutorialStore.setUser(user?.id); }, [user?.id]);
+  // The super admin's edits from the tutorials area replace the built-in text once loaded.
+  useEffect(() => { void readSiteContent<TutorialOverrides>('tutorials').then(o => { if (o) applyTutorialOverrides(o); }); }, []);
   useEffect(() => {
     registerTutorialOpener((t) => {
       if (!allowed(t)) return;

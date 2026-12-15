@@ -234,6 +234,14 @@ const OmnichannelInbox = () => {
   const hasSearchFilter = !!(search.trim() || dateFrom || dateTo || categoryFilter.size || unreadOnly || channelFilter.size);
   const clearSearch = () => { setSearch(''); setDateFrom(''); setDateTo(''); setCategoryFilter(new Set()); setUnreadOnly(false); setChannelFilter(new Set()); };
   const [newMessage, setNewMessage] = useState('');
+  // A message prepared elsewhere (a matched property sent from the client card) waits in the composer for approval.
+  const draftFromState = (routeLocation.state as { draftMessage?: unknown } | null)?.draftMessage;
+  const draftAppliedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof draftFromState !== 'string' || !draftFromState.trim() || draftAppliedRef.current === draftFromState) return;
+    draftAppliedRef.current = draftFromState;
+    setNewMessage(draftFromState);
+  }, [draftFromState]);
 
   // Tracks the last AI-generated draft (e.g. from Undo & Regenerate) so manual
   // edits before send can be shipped to learn-from-edit. Cleared on send/switch.
