@@ -27,10 +27,10 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     const owner = profiles[0].id;
     if (owner === context.userId) throw new Error('יש לבחור חשבון צילום נפרד, לא את החשבון שלך.');
     const seed = buildRecordingSeed(owner, data.origin.replace(/\/$/, ''));
-    // Photos: each recording property takes all the photos of one imported Yad2 listing of the same deal type.
+    // Photos: each recording property takes the photos of one imported Yad2 listing of the same deal type, without its first two.
     const { data: pool } = await supabaseAdmin.from('listings').select('deal_type, media_photos').eq('source', 'yad2').neq('workspace_owner_id', owner).not('media_photos', 'is', null).order('created_at', { ascending: false }).limit(300);
-    const photoSets = (deal: string) => (pool ?? []).filter(r => r.deal_type === deal && Array.isArray(r.media_photos) && (r.media_photos as unknown[]).filter(u => typeof u === 'string').length >= 4)
-      .map(r => (r.media_photos as string[]).filter(u => typeof u === 'string').slice(0, 8)).sort(() => Math.random() - 0.5);
+    const photoSets = (deal: string) => (pool ?? []).filter(r => r.deal_type === deal && Array.isArray(r.media_photos) && (r.media_photos as unknown[]).filter(u => typeof u === 'string').length >= 6)
+      .map(r => (r.media_photos as string[]).filter(u => typeof u === 'string').slice(2, 10)).sort(() => Math.random() - 0.5);
     const sets = { sale: photoSets('sale'), rent: photoSets('rent') } as Record<string, string[][]>;
     for (const listing of seed.listings) {
       const set = sets[listing.deal_type]?.shift();
