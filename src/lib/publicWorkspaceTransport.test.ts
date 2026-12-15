@@ -27,9 +27,10 @@ describe('isolated registered-screen simulation', () => {
     expect(store.projects).toHaveLength(4);
     expect(store.projects.every(project=>store.developers.some(d=>d.id===project.developer_id)&&project.apartments.length===4)).toBe(true);
   });
-  it('supplies five public-property snapshots and six to ten photos per property and campaign', () => {
+  it('supplies five sale and three rent property snapshots and six to ten photos per property and campaign', () => {
     const store = createPublicWorkspaceData('broker');
-    expect(store.listings).toHaveLength(5);
+    expect(store.listings.filter(row => row.deal_type === 'sale')).toHaveLength(5);
+    expect(store.listings.filter(row => row.deal_type === 'rent')).toHaveLength(3);
     expect(store.listings.every(row => row.photos.length >= 6 && row.photos.length <= 10)).toBe(true);
     expect(store.tables.campaign_logs?.every(row => row.media_urls.length >= 6 && row.media_urls.length <= 10)).toBe(true);
     expect(store.tables.platform_settings?.[0]?.enable_ai_autopilot).toBe(true);

@@ -18,7 +18,12 @@ export function SuperAdminRecordingSeedCard() {
       // Creates the account silently (no message is sent); an existing account with this number is reused.
       const { data: created } = await supabase.functions.invoke('super-admin-create-user', { body: { full_name: RECORDING_ACCOUNT.name, phone_e164: phone, user_type: 'broker', broker_license_number: RECORDING_ACCOUNT.license, approve_broker: true } });
       try { return await seedRecordingWorkspace({ data: { phone, origin: window.location.origin } }); }
-      catch (e) { throw new Error(typeof created?.error === 'string' && created.code !== 'phone_exists' ? created.error : (e as Error).message); }
+      catch (e) {
+        // An existing account (email or phone already registered) is expected; the seed's own error is the one that matters.
+        const seedError = (e as Error).message;
+        const exists = created?.code === 'email_exists' || created?.code === 'phone_exists';
+        throw new Error(!exists && typeof created?.error === 'string' && /לא נמצא חשבון/.test(seedError) ? created.error : seedError);
+      }
     },
     onSuccess: r => toast.success(`חשבון הצילום מוכן. נכסים: ${r.listings}, לקוחות: ${r.leads}`),
     onError: (e: Error) => toast.error(e.message),
