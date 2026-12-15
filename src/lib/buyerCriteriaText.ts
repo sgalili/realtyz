@@ -1,11 +1,12 @@
 import { CURATED_SERVICE_AREAS } from './serviceAreas';
+import { ISRAEL_CITY_NAMES } from '../../supabase/functions/_shared/israelCities';
 
 /**
  * Free-text requirement chips ("3-4 חדרים הרצליה", "עד 2600000 ש״ח", "פינוי בינוי עד 2.3 מיליון")
  * become structured criteria, so the search filters by them instead of looking for the literal phrase.
  */
-const EXTRA_CITIES = ['ירושלים','חיפה','באר שבע','נתניה','ראשון לציון','פתח תקווה','חולון','בת ים','אשדוד','אשקלון','רחובות','כפר סבא','רעננה','הוד השרון','הרצליה','רמת השרון','רמת גן','גבעתיים','תל אביב','תל אביב יפו','יפו','בני ברק','ראש העין','מודיעין','לוד','רמלה','נס ציונה','יבנה','קריית אונו','אור יהודה','יהוד','כפר יונה','אבן יהודה','קדימה צורן','נתניה','חדרה','זכרון יעקב','קיסריה','פרדס חנה כרכור','עפולה','נהריה','עכו','כרמיאל','טבריה','צפת','אילת','דימונה','קריית גת','שוהם','גני תקווה','סביון','גבעת שמואל','אלעד','בית שמש','מעלה אדומים','אריאל','הרצליה פיתוח','קריית ביאליק','קריית מוצקין','קריית ים','קריית אתא','נשר','טירת כרמל','יקנעם','מבשרת ציון','גדרה','מזכרת בתיה','באר יעקב','כפר קאסם','טייבה'];
-export const KNOWN_CITIES = [...new Set([...CURATED_SERVICE_AREAS.map(a => a.city), ...EXTRA_CITIES])].sort((a, b) => b.length - a.length);
+
+export const KNOWN_CITIES = [...new Set([...CURATED_SERVICE_AREAS.map(a => a.city), ...ISRAEL_CITY_NAMES])].sort((a, b) => b.length - a.length);
 
 const clean = (s: string) => s.replace(/[״"]/g, '"').replace(/[׳']/g, "'").replace(/\s+/g, ' ').trim();
 const num = (s: string) => Number(s.replace(/,/g, ''));
