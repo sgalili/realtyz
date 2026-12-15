@@ -17,7 +17,7 @@ export const DISTRIBUTION_CHANNELS = [
   { id: 'sms', label: 'מסרון' },
   { id: 'ivr', label: 'הודעה טלפונית מוקלטת' },
   { id: 'email', label: 'אימייל' },
-  { id: 'ai-call', label: 'שיחת טלפון אוטומטית' },
+  { id: 'ai-call', label: 'שיחת טלפון AI' },
 ] as const;
 export type DistributionChannel = typeof DISTRIBUTION_CHANNELS[number]['id'];
 export type WhatsAppCampaignSource = 'personal' | 'official';
