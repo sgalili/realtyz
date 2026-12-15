@@ -3,7 +3,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Loader2 } from 'lucide-react';
-import { CardToolArrow, PersonPlusIcon, cardToolButtonClass } from '@/components/leads/cardTools/CardTools';
+import { CardToolArrow, HousePlusIcon, cardToolButtonClass } from '@/components/leads/cardTools/CardTools';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -99,7 +99,7 @@ export function ClientMatchButton({ listingId, leadId, inline = false, open: con
   };
   return <>
     <button type="button" aria-label="איתור קונים ושוכרים" title="איתור קונים ושוכרים לנכס" aria-expanded={open} disabled={!state.workspaceId} onClick={activate} className={cardToolButtonClass('matching', inline && open)}>
-      <PersonPlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
+      <HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
       {open && inline && <CardToolArrow tone="matching" />}
     </button>
     {!inline && <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-h-[85vh] max-w-2xl overflow-y-auto">

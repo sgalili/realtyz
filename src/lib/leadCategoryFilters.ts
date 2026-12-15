@@ -7,10 +7,12 @@ export const LEAD_KINDS: LeadKind[] = ['buyer', 'seller', 'renter', 'landlord', 
  * lead_kind, then interest_tag, then deal_type) so every lead belongs to one category.
  * No selection means unrestricted; any selection matches only the chosen categories (OR).
  */
-export function leadCategoryOrFilter(selected: LeadKind[], available: LeadKind[]): string | undefined {
+export function leadCategoryOrFilter(selected: LeadKind[], available: LeadKind[], withExtraKinds = false): string | undefined {
   const active = [...new Set(selected)].filter((kind) => available.includes(kind));
   if (!active.length) return undefined;
-  return `lead_category.in.(${active.join(',')})`;
+  const base = `lead_category.in.(${active.join(',')})`;
+  // A client can hold more than one type (preferences.lead_kinds), and then shows in each of its lists.
+  return withExtraKinds ? [base, ...active.map((kind) => `preferences->lead_kinds.cs.["${kind}"]`)].join(',') : base;
 }
 
 /** Client fallback mirroring the server column for rows fetched before it existed. */
