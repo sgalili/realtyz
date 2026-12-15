@@ -18,7 +18,7 @@ export function RitaModeSelector({ value, onChange, disabled, className, label =
   const scope = identityScopes[0] ?? 'workspace';
   const identity = ritaIdentityFor(settings.extra, identityScopes);
   return <div dir="rtl" className={cn('flex flex-col gap-2', className)}>
-    {showCurrent && <p className="text-center text-base font-semibold">מצב נוכחי: {RITA_MODE_LABEL[value]}</p>}
+    {showCurrent && <p className="text-center text-base font-semibold">מצב נוכחי: {RITA_MODE_LABEL[value]}{value === 'off' ? '' : identity === 'rita' ? ' בשם ריטה' : ' בשמי'}</p>}
     <ActivityModeCubes compact label={label} disabled={disabled} value={{ mode: TO_CUBE[value], identity }} onChange={next => {
       if (FROM_CUBE[next.mode] !== value) onChange(FROM_CUBE[next.mode]);
       if (next.identity !== identity) void update(ritaIdentityPatch(settings.extra, scope, next.identity)).catch(() => toast.error('שמירת הבחירה נכשלה'));

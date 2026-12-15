@@ -28,6 +28,21 @@ import {
 
 type TemplateKey = 'offer_letter' | 'lease_agreement' | 'tour_agreement' | 'commission_sharing';
 
+const DOC_TYPE_LABEL: Record<TemplateKey, string> = {
+  tour_agreement: 'הסכם סיור בנכס',
+  offer_letter: 'הצעת רכישה',
+  lease_agreement: 'חוזה שכירות',
+  commission_sharing: 'שיתוף בעמלה עם מתווך אחר',
+};
+
+/** The document a client card suggests first: brokers share commission, rentals sign a lease, sellers get offers. */
+export function defaultSignatureTemplate(kind: string | null | undefined): TemplateKey {
+  if (kind === 'broker' || kind === 'affiliate') return 'commission_sharing';
+  if (kind === 'landlord' || kind === 'renter') return 'lease_agreement';
+  if (kind === 'seller') return 'offer_letter';
+  return 'tour_agreement';
+}
+
 type Lead = {
   id: string;
   full_name: string | null;
@@ -295,11 +310,11 @@ export function ClosingRoomDialog({
       <D.Content className="flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden" dir="rtl">
         <D.Header>
           <D.Title className="flex items-center gap-2">
-            <FileSignature className="h-5 w-5 text-orange-500" />
-            {template === 'tour_agreement' ? 'חתימה דיגיטלית לפני סיור' : 'חדר סגירה דיגיטלי'}
+            <FileSignature data-panel-icon className="h-5 w-5 text-orange-500" />
+            {DOC_TYPE_LABEL[template]}
           </D.Title>
           <D.Description>
-            הפיקו מסמך מוכן עבור {lead?.full_name || 'הליד'} ושלחו אותו לחתימה מאובטחת ב-WhatsApp.
+            בוחרים סוג מסמך, ממלאים פרטים ו{lead?.full_name || 'הלקוח'} חותם מהנייד בוואטסאפ.
           </D.Description>
         </D.Header>
 
@@ -315,7 +330,7 @@ export function ClosingRoomDialog({
         ) : (
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-0.5">
           <div>
-            <Label className="text-xs">תבנית</Label>
+            <Label className="text-xs">סוג המסמך</Label>
             <Select value={template} onValueChange={(v) => { const next = v as TemplateKey; setTemplate(next); if (next === 'commission_sharing' && !partnerBrokerName) setPartnerBrokerName(lead?.full_name ?? ''); }}>
               <SelectTrigger>
                 <SelectValue />

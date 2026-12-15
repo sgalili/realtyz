@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Loader2, Users } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { CardToolArrow, PersonPlusIcon, cardToolButtonClass } from '@/components/leads/cardTools/CardTools';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -71,7 +72,7 @@ export function ClientMatchInlineResults(props: ClientMatchProps) {
   return (
     <section dir="rtl" aria-label="לקוחות מתאימים לנכס" className="mt-4 w-full overflow-hidden rounded-xl border border-border bg-card shadow-none">
       <div className="max-h-[65dvh] space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5">
-        <h2 className="text-lg font-bold">לקוחות מתאימים לנכס</h2>
+        <h2 data-panel-icon className="text-lg font-bold">לקוחות מתאימים לנכס</h2>
         <ClientMatchResultsBody match={match} visible={visible} onShowMore={() => setVisible(value => value + 10)} />
       </div>
     </section>
@@ -97,9 +98,9 @@ export function ClientMatchButton({ listingId, leadId, inline = false, open: con
     }
   };
   return <>
-    <button type="button" aria-label="התאמת קונים ושוכרים" title="התאמת קונים ושוכרים לנכס" aria-expanded={open} disabled={!state.workspaceId} onClick={activate} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-success transition-colors hover:bg-success/10 disabled:opacity-50">
-      <Users className="h-[23px] w-[23px]" strokeWidth={1.8} />
-      {open && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute left-1/2 top-[calc(100%+5px)] h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+    <button type="button" aria-label="איתור קונים ושוכרים" title="איתור קונים ושוכרים לנכס" aria-expanded={open} disabled={!state.workspaceId} onClick={activate} className={cardToolButtonClass('matching', inline && open)}>
+      <PersonPlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
+      {open && inline && <CardToolArrow tone="matching" />}
     </button>
     {!inline && <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-h-[85vh] max-w-2xl overflow-y-auto">
       <DialogHeader><DialogTitle>לקוחות מתאימים לנכס</DialogTitle></DialogHeader>

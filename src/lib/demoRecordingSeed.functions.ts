@@ -1,7 +1,8 @@
+import { DEFAULT_CREDITS_PER_ILS } from '@/lib/credits';
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { buildRecordingActivity, buildRecordingCampaigns, buildRecordingSeed } from './demoRecordingSeed';
+import { RECORDING_CREDITS, buildRecordingActivity, buildRecordingDashboard, buildRecordingCampaigns, buildRecordingSeed } from './demoRecordingSeed';
 
 /**
  * Super admin only: fills a real recording workspace (for tutorial videos) with the fictional demo
@@ -36,6 +37,11 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
       if (set) Object.assign(listing, { media_photos: set, image_url: set[0] });
     }
     await supabaseAdmin.from('profiles').update(seed.profile as never).eq('id', owner);
+    // Office logo: the square app mark, never the wide wordmark.
+    const squareLogo = `${data.origin.replace(/\/$/, '')}/icon-512.png`;
+    const { data: brand } = await supabaseAdmin.from('white_label_settings').select('id').eq('user_id', owner).maybeSingle();
+    if (brand) await supabaseAdmin.from('white_label_settings').update({ logo_url: squareLogo, landscape_logo_url: null } as never).eq('user_id', owner);
+    else await supabaseAdmin.from('white_label_settings').insert({ user_id: owner, logo_url: squareLogo } as never);
     // Each step runs only if it is missing, so a repeated click finishes a partly filled account without duplicates.
     const { data: existing } = await supabaseAdmin.from('listings').select('id, slug, description').eq('workspace_owner_id', owner).like('slug', 'demo-rec-%');
     if (existing?.length) {
@@ -79,6 +85,16 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     if (!taskCount) { const r = await supabaseAdmin.from('scheduled_items').insert(activity.tasks as never); if (r.error) notes.push(`משימות: ${r.error.message}`); }
     const { count: logCount } = await supabaseAdmin.from('interaction_activity_log').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('metadata', { recording_seed: true });
     if (!logCount) { const r = await supabaseAdmin.from('interaction_activity_log').insert(activity.activity as never); if (r.error) notes.push(`שיחות והערות: ${r.error.message}`); }
+    // Dashboard cards: chats, listings spotted in chats, matches and market alerts.
+    const board = buildRecordingDashboard(owner, leadRows, listingRows);
+    const { count: chatCount } = await supabaseAdmin.from('messages').select('id', { count: 'exact', head: true }).contains('metadata', { recording_seed: true }).in('lead_id', board.messages.map(m => m.lead_id));
+    if (!chatCount && board.messages.length) { const r = await supabaseAdmin.from('messages').insert(board.messages as never); if (r.error) notes.push(`צ׳אטים: ${r.error.message}`); }
+    const { count: pendingCount } = await supabaseAdmin.from('listings').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).like('slug', 'rec-pending-%');
+    if (!pendingCount) { const r = await supabaseAdmin.from('listings').insert(board.pendingListings as never); if (r.error) notes.push(`נכסים שזוהו: ${r.error.message}`); }
+    const { count: matchCount } = await supabaseAdmin.from('deal_room_matches').select('id', { count: 'exact', head: true }).eq('broker_id', owner);
+    if (!matchCount && board.matches.length) { const r = await supabaseAdmin.from('deal_room_matches').insert(board.matches as never); if (r.error) notes.push(`התאמות: ${r.error.message}`); }
+    const { count: alertCount } = await supabaseAdmin.from('escalation_alerts').select('id', { count: 'exact', head: true }).eq('user_id', owner).contains('metadata', { recording_seed: true });
+    if (!alertCount) { const r = await supabaseAdmin.from('escalation_alerts').insert(board.alerts as never); if (r.error) notes.push(`התראות שוק: ${r.error.message}`); }
     // Campaign history needs the connected personal WhatsApp; the job type is copied from a real personal campaign row.
     const { data: wa } = await supabaseAdmin.from('workspace_whatsapp_settings').select('green_api_instance_id,qr_status').eq('workspace_owner_id', owner).maybeSingle();
     let campaigns = 0;
@@ -91,6 +107,14 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
         if (r.error) notes.push(`קמפיינים: ${r.error.message}`); else campaigns = new Set(rows.map(row => (row.payload as { wa_batch: string }).wa_batch)).size;
       } else if (!campaignCount) notes.push('קמפיינים: לא נמצא סוג משימה של קמפיין אישי');
     } else notes.push('קמפיינים: יתווספו אחרי חיבור הוואטסאפ האישי ולחיצה נוספת');
+    // Wallet: exactly 485 credits, so the dashboard, wallet and every badge show the same number.
+    const { data: wallet } = await supabaseAdmin.from('credit_wallets').select('balance_ils').eq('user_id', owner).maybeSingle();
+    const targetIls = RECORDING_CREDITS / DEFAULT_CREDITS_PER_ILS;
+    const delta = Math.round((targetIls - Number(wallet?.balance_ils ?? 0)) * 100) / 100;
+    if (delta !== 0) {
+      const { error: creditError } = await context.supabase.rpc('admin_adjust_credit' as never, { _user_id: owner, _amount: delta, _reason: 'יתרת חשבון הצילום' } as never);
+      if (creditError) notes.push('עדכון הקרדיטים נכשל');
+    }
     await supabaseAdmin.from('audit_logs').insert({ actor_id: context.userId, action: 'super_admin.recording_workspace_seed', target_table: 'profiles', target_id: owner, details: { listings: seed.listings.length, leads: addedLeads, campaigns, notes } } as never);
     return { listings: seed.listings.length, leads: addedLeads, photosOnly: !addedLeads, tours: activity.tours.length, tasks: activity.tasks.length, campaigns, notes };
   });

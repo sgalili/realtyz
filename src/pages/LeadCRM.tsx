@@ -1,6 +1,8 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
 import { ClientWhatsAppScanPanel } from '@/components/leads/ClientWhatsAppScanPanel';
 import { ScanSearch } from 'lucide-react';
+import { CardToolButton, CardToolPanel, PersonPlusIcon } from '@/components/leads/cardTools/CardTools';
+import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
@@ -91,7 +93,7 @@ import {
 } from 'recharts';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import LinkedPropertiesField from '@/components/leads/LinkedPropertiesField';
-import { ClosingRoomDialog } from '@/components/dealroom/ClosingRoomDialog';
+import { ClosingRoomDialog, defaultSignatureTemplate } from '@/components/dealroom/ClosingRoomDialog';
 import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskFormDialog';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { FileSignature } from 'lucide-react';
@@ -110,7 +112,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useAffiliateLicense } from '@/hooks/useAffiliateLicense';
 import { activeLeadSide, leadCategoryOrFilter, leadKindsForSide, parseLeadSide, resolveLeadKind, visibleLeadKinds, type LeadKind, type LeadSide } from '@/lib/leadCategoryFilters';
 import { leadCategoryRoute } from '@/lib/leadCategoryRoutes';
-import { ALL_CLIENTS_PRESENTATION, CLIENT_TYPE_NAVIGATION, clientTypePresentation, isClientPageKind, type ClientPageKind } from '@/lib/clientTypePresentation';
+import { ALL_CLIENTS_PRESENTATION, CLIENT_TYPE_NAVIGATION, clientKindLabel, clientTypePresentation, isClientPageKind, type ClientPageKind } from '@/lib/clientTypePresentation';
 import { applyRealLeadFilters, isBlankPlaceholderLead } from '@/lib/realLeads';
 
 /**
@@ -1093,7 +1095,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     staleTime: 60_000,
   });
   const selectedVoter = (listedVoter ?? fetchedVoter ?? undefined) as any;
-  const [cardPanel, setCardPanel] = useState<'task' | 'signature' | 'matching' | 'clientMatching' | 'whatsappScan' | null>(null);
+  const [cardPanel, setCardPanel] = useState<'rita' | 'task' | 'signature' | 'matching' | 'clientMatching' | 'whatsappScan' | null>(null);
   useEffect(() => { setCardPanel(null); }, [selectedVoter?.id]);
   const saveCardTask = async (values: TaskFormValues) => {
     const text = values.text.trim();
@@ -1899,7 +1901,19 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const clientCardPending = Boolean(selectedVoterId);
   const selectedMatchKind = selectedVoter ? resolveBuyerLeadKind(selectedVoter.preferences?.lead_kind,(selectedVoter as any).lead_category,lockedKind) : null;
   const selectedClientKind = selectedVoter ? String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category ?? '') : '';
-  const selectedClientKindLabel = ({ buyer: 'קונה', seller: 'מוכר', landlord: 'משכיר', renter: 'שוכר', trader: 'סוחר', broker: 'מתווך', affiliate: 'שותף' } as Record<string, string>)[selectedClientKind] ?? 'לקוח';
+  const selectedRitaMode = selectedVoter ? resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any)) : 'off';
+  const [cardScrolled, setCardScrolled] = useState(false);
+  const cardTopRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    // Once the hero leaves the screen (window or the main scroller), the frozen bar also shows the client's name row.
+    const node = cardTopRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setCardScrolled(!entry?.isIntersecting && (entry?.boundingClientRect.top ?? 0) < 0));
+    observer.observe(node);
+    return () => observer.disconnect();
+  });
+  const selectedClientFemale = selectedVoter ? resolveLeadGender(selectedVoter as any) === 'female' : false;
+  const selectedClientKindLabel = clientKindLabel(selectedClientKind, selectedClientFemale);
   useEffect(() => {
     const publishHero = () => window.dispatchEvent(new CustomEvent('client-card:hero', {
       detail: managedLeadOpen && selectedVoter ? {
@@ -1907,13 +1921,15 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         leadId: selectedVoter.id,
         name: selectedVoter.full_name || 'ללא שם',
         kindLabel: selectedClientKindLabel,
+        kind: selectedClientKind,
+        female: selectedClientFemale,
         avatarUrl: selectedVoter.profile_picture_url || null,
       } : null,
     }));
     publishHero();
     window.addEventListener('client-card:request-hero', publishHero);
     return () => window.removeEventListener('client-card:request-hero', publishHero);
-  }, [managedLeadOpen, selectedVoter?.id, selectedVoter?.full_name, selectedVoter?.profile_picture_url, selectedClientKindLabel]);
+  }, [managedLeadOpen, selectedVoter?.id, selectedVoter?.full_name, selectedVoter?.profile_picture_url, selectedClientKindLabel, selectedClientKind, selectedClientFemale]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent('client-card:hero', { detail: null })); }, []);
   useEffect(() => {
     const rename = async (event: Event) => {
@@ -1922,14 +1938,32 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       if (!selectedVoter?.id || detail?.leadId !== selectedVoter.id || !name) return;
       const { error } = await supabase.from('leads').update({ full_name: name }).eq('id', selectedVoter.id).eq('workspace_owner_id', selectedVoter.workspace_owner_id);
       if (error) { toast.error('שמירת שם הלקוח נכשלה'); return; }
-      window.dispatchEvent(new CustomEvent('client-card:hero', { detail: { open: true, leadId: selectedVoter.id, name, kindLabel: selectedClientKindLabel, avatarUrl: selectedVoter.profile_picture_url || null } }));
+      window.dispatchEvent(new CustomEvent('client-card:hero', { detail: { open: true, leadId: selectedVoter.id, name, kindLabel: selectedClientKindLabel, kind: selectedClientKind, female: selectedClientFemale, avatarUrl: selectedVoter.profile_picture_url || null } }));
       toast.success('שם הלקוח עודכן');
       void queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
       void queryClient.invalidateQueries({ queryKey: ['lead-single'] });
     };
     window.addEventListener('client-card:rename', rename);
     return () => { window.removeEventListener('client-card:rename', rename); };
-  }, [selectedVoter?.id, selectedVoter?.workspace_owner_id, selectedVoter?.profile_picture_url, selectedClientKindLabel, queryClient]);
+  }, [selectedVoter?.id, selectedVoter?.workspace_owner_id, selectedVoter?.profile_picture_url, selectedClientKindLabel, selectedClientKind, selectedClientFemale, queryClient]);
+  useEffect(() => {
+    const setKind = async (event: Event) => {
+      const detail = (event as CustomEvent<{ leadId?: string; kind?: string }>).detail;
+      const kind = String(detail?.kind ?? '');
+      if (!selectedVoter?.id || detail?.leadId !== selectedVoter.id || !kind || kind === selectedClientKind) return;
+      const { data: current, error: readError } = await supabase.from('leads').select('preferences').eq('id', selectedVoter.id).eq('workspace_owner_id', selectedVoter.workspace_owner_id).single();
+      if (readError) { toast.error('עדכון סוג הלקוח נכשל'); return; }
+      const { error } = await supabase.from('leads').update({ preferences: { ...((current?.preferences ?? {}) as Record<string, unknown>), lead_kind: kind } as any }).eq('id', selectedVoter.id).eq('workspace_owner_id', selectedVoter.workspace_owner_id);
+      if (error) { toast.error('עדכון סוג הלקוח נכשל'); return; }
+      toast.success('סוג הלקוח עודכן');
+      void queryClient.invalidateQueries({ queryKey: ['leads-infinite'] });
+      void queryClient.invalidateQueries({ queryKey: ['lead-single'] });
+      // A client moved to another type leaves this type's list: reopen the card in the general view.
+      if (lockedKind && kind !== lockedKind) navigate(`/lead-crm/${selectedVoter.id}`);
+    };
+    window.addEventListener('client-card:set-kind', setKind);
+    return () => { window.removeEventListener('client-card:set-kind', setKind); };
+  }, [selectedVoter?.id, selectedVoter?.workspace_owner_id, selectedClientKind, lockedKind, navigate, queryClient]);
   useEffect(() => {
     if (cardPanel === 'matching' && selectedVoter?.id) {
       window.dispatchEvent(new CustomEvent('client-requirements:review', { detail: selectedVoter.id }));
@@ -2475,7 +2509,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
             return (
               <>
-                <div className={`sticky top-0 z-30 flex min-h-14 items-center justify-center bg-background pt-2 ${cardPanel ? 'pb-[18px]' : 'pb-2'}`} role="toolbar" aria-label="פעולות לקוח">
+                <div ref={cardTopRef} aria-hidden="true" className="h-px" />
+                <div className="sticky top-0 z-30 bg-background">
+                {cardScrolled && <div className="flex items-center justify-center gap-2 px-4 pt-3 text-lg font-bold" aria-hidden="true"><span className="truncate">{selectedVoter.full_name || 'ללא שם'}</span><span className="shrink-0 text-sm font-semibold text-primary">{selectedClientKindLabel}</span></div>}
+                <div className={`flex min-h-14 items-center justify-center pt-2 ${cardPanel ? 'pb-[27px]' : 'pb-[10px]'}`} role="toolbar" aria-label="פעולות לקוח">
                   {(() => {
                     const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
                     const inboundChannels = new Set(
@@ -2502,32 +2539,20 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         icon: <BrandIcon name="whatsapp" className="h-[23px] w-[23px]" />,
                       }));
                     return (
-                      <div className="scrollbar-none flex h-10 min-w-0 items-center justify-center gap-2 overflow-x-auto whitespace-nowrap">
-                        <Popover>
-                          <PopoverTrigger asChild><button type="button" aria-label="מצב ריטה ללקוח זה" title="מצב ריטה ללקוח זה" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent hover:bg-muted"><RitaAvatar className="h-[22.5px] w-[22.5px] !rounded-[6px]" /></button></PopoverTrigger>
-                          <PopoverContent dir="rtl" align="center" className="w-auto p-2"><RitaModeSelector label="מצב ריטה ללקוח זה" identityScopes={[`lead:${selectedVoter.id}`]} value={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onChange={mode => void setCardRitaMode(selectedVoter.id, mode)} /></PopoverContent>
-                        </Popover>
+                      <div className="flex h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap sm:gap-2">
+                        <CardToolButton tone="rita" active={cardPanel === 'rita'} label="מצב ריטה ללקוח זה" onClick={() => setCardPanel(p => p === 'rita' ? null : 'rita')}><RitaAutomationIcon mode={selectedRitaMode} scopes={[`lead:${selectedVoter.id}`]} /></CardToolButton>
                         {channels.map((c) => {
                           const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
                           const aria = { 'aria-label': c.label, title: c.label } as const;
                           return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
-                        <button type="button" aria-label="סריקת וואטסאפ" title="ייבוא וסריקת שיחת הוואטסאפ מול הלקוח" aria-expanded={cardPanel === 'whatsappScan'} onClick={() => setCardPanel(p => p === 'whatsappScan' ? null : 'whatsappScan')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-social-whatsapp transition-colors hover:bg-social-whatsapp/10">
-                          <ScanSearch className="h-[23px] w-[23px]" strokeWidth={1.8} />
-                          {cardPanel === 'whatsappScan' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute left-1/2 top-[calc(100%+5px)] h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-                        </button>
+                        <CardToolButton tone="scan" active={cardPanel === 'whatsappScan'} label="סריקת וואטסאפ" title="ייבוא וסריקת שיחת הוואטסאפ מול הלקוח" onClick={() => setCardPanel(p => p === 'whatsappScan' ? null : 'whatsappScan')}><ScanSearch className="h-[23px] w-[23px]" strokeWidth={1.8} /></CardToolButton>
                         {listingsEnabled && (
-                          <button type="button" aria-label="חתימה דיגיטלית" title="חתימה דיגיטלית" aria-expanded={cardPanel === 'signature'} onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-orange-500 transition-colors hover:bg-muted"><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} />{cardPanel === 'signature' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute left-1/2 top-[calc(100%+5px)] h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}</button>
+                          <CardToolButton tone="signature" active={cardPanel === 'signature'} label="חתימה דיגיטלית" onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')}><FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} /></CardToolButton>
                         )}
-                        {selectedMatchKind && <button type="button" aria-label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" aria-expanded={cardPanel === 'matching'} onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-success transition-colors hover:bg-success/10">
-                          <SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />
-                          {cardPanel === 'matching' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute left-1/2 top-[calc(100%+5px)] h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-                        </button>}
+                        {selectedMatchKind && <CardToolButton tone="matching" active={cardPanel === 'matching'} label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')}><SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} /></CardToolButton>}
                         {['seller','landlord'].includes(String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category)) && <ClientMatchButton leadId={selectedVoter.id} inline open={cardPanel === 'clientMatching'} onOpenChange={open => setCardPanel(open ? 'clientMatching' : null)} />}
-                        <button type="button" aria-label="הוספת מטלה ללקוח" title="הוספת מטלה ללקוח" aria-expanded={cardPanel === 'task'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')} className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-lead-task transition-colors hover:bg-lead-task/10">
-                          <TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />
-                          {cardPanel === 'task' && <svg aria-hidden="true" viewBox="0 0 12 7" className="absolute left-1/2 top-[calc(100%+5px)] h-2 w-3 -translate-x-1/2"><path d="M1 1 6 6 11 1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-                        </button>
+                        <CardToolButton tone="task" active={cardPanel === 'task'} label="הוספת מטלה ללקוח" onClick={() => setCardPanel(p => p === 'task' ? null : 'task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} /></CardToolButton>
                         <button type="button" aria-label="מחק ליד" title="מחק ליד" onClick={() => setSingleDeleteId(selectedVoter.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-[23px] w-[23px]" strokeWidth={1.8} />
                         </button>
@@ -2535,12 +2560,16 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                     );
                   })()}
                 </div>
+                </div>
 
-                {cardPanel === 'whatsappScan' && <div className="mt-4"><ClientWhatsAppScanPanel leadId={selectedVoter.id} workspaceId={selectedVoter.workspace_owner_id} fullName={selectedVoter.full_name || 'ללא שם'} phone={effectiveWhatsApp(selectedVoter) || null} ritaMode={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onRitaModeChange={mode => setCardRitaMode(selectedVoter.id, mode)} onClose={() => setCardPanel(null)} /></div>}
-                {cardPanel === 'matching' && <div className="mt-4"><BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} /></div>}
-                {cardPanel === 'clientMatching' && <ClientMatchInlineResults leadId={selectedVoter.id} />}
-                {cardPanel === 'task' && <div className="mt-4"><TaskFormDialog inline lockLead open onOpenChange={(v) => { if (!v) setCardPanel(null); }} title={`משימה חדשה: ${selectedVoter.full_name || 'ללא שם'}`} submitLabel="שמור משימה" initial={{ lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } as any }} onSubmit={saveCardTask} /></div>}
-                {cardPanel === 'signature' && listingsEnabled && <div className="mt-4"><ClosingRoomDialog inline lead={selectedVoter as any} open onOpenChange={(v) => { if (!v) setCardPanel(null); }} defaultTemplate="tour_agreement" /></div>}
+                {cardPanel === 'rita' && <CardToolPanel tone="rita" icon={<RitaAutomationIcon mode={selectedRitaMode} scopes={[`lead:${selectedVoter.id}`]} />} title="מצב ריטה ללקוח" onClose={() => setCardPanel(null)}><div className="p-3"><RitaModeSelector showCurrent label="מצב ריטה ללקוח זה" identityScopes={[`lead:${selectedVoter.id}`]} value={selectedRitaMode} onChange={mode => void setCardRitaMode(selectedVoter.id, mode)} /></div></CardToolPanel>}
+                {cardPanel === 'whatsappScan' && <CardToolPanel tone="scan" icon={<ScanSearch className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="סריקת וואטסאפ" onClose={() => setCardPanel(null)}><ClientWhatsAppScanPanel leadId={selectedVoter.id} workspaceId={selectedVoter.workspace_owner_id} fullName={selectedVoter.full_name || 'ללא שם'} phone={effectiveWhatsApp(selectedVoter) || null} ritaMode={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onRitaModeChange={mode => setCardRitaMode(selectedVoter.id, mode)} onClose={() => setCardPanel(null)} /></CardToolPanel>}
+                {cardPanel === 'matching' && <CardToolPanel tone="matching" icon={<SearchCheck className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="איתור נכסים" onClose={() => setCardPanel(null)}><BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} /></CardToolPanel>}
+                {cardPanel === 'clientMatching' && <CardToolPanel tone="matching" icon={<PersonPlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="איתור קונים ושוכרים" onClose={() => setCardPanel(null)}><ClientMatchInlineResults leadId={selectedVoter.id} /></CardToolPanel>}
+                {cardPanel === 'task' && <CardToolPanel tone="task" icon={<TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="מטלה חדשה" onClose={() => setCardPanel(null)}><TaskFormDialog inline lockLead open onOpenChange={(v) => { if (!v) setCardPanel(null); }} title={`משימה חדשה: ${selectedVoter.full_name || 'ללא שם'}`} submitLabel="שמור משימה" initial={{ lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } as any }} onSubmit={saveCardTask} /></CardToolPanel>}
+                {cardPanel === 'signature' && listingsEnabled && <CardToolPanel tone="signature" icon={<FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="חתימה דיגיטלית" onClose={() => setCardPanel(null)}><ClosingRoomDialog inline lead={selectedVoter as any} open onOpenChange={(v) => { if (!v) setCardPanel(null); }} defaultTemplate={defaultSignatureTemplate(selectedClientKind)} /></CardToolPanel>}
+
+                <div className={`transition-opacity duration-500 ${cardPanel ? 'pointer-events-auto cursor-pointer opacity-35' : 'opacity-100'}`} onClickCapture={event => { if (!cardPanel) return; event.preventDefault(); event.stopPropagation(); setCardPanel(null); }} aria-hidden={cardPanel ? true : undefined}>
 
                 {leadDescription && <div className="w-full min-w-0 px-4 pt-2 text-center">
                   <LeadDescription key={selectedVoter.id} text={leadDescription} />
@@ -2822,6 +2851,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
 
 
+                </div>
                 </div>
               </>
             );

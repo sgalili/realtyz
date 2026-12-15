@@ -96,7 +96,7 @@ export default function SmartTimelineCard({
   const [channelFilters, setChannelFilters] = useState<string[]>([]);
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const [limit, setLimit] = useState(20);
-  const [timelineOpen, setTimelineOpen] = useState(!collapsible || resizable);
+  const [timelineOpen, setTimelineOpen] = useState(!collapsible);
   const [carouselApi, setCarouselApi] = useState<CarouselApi>();
   const [slide, setSlide] = useState(0);
   const [panelHeight, setPanelHeight] = useState(TIMELINE_PANEL_DEFAULT_HEIGHT);
@@ -221,6 +221,13 @@ export default function SmartTimelineCard({
     const timer = window.setInterval(() => carouselApi.scrollTo(nextTimelineSlide(carouselApi.selectedScrollSnap(),visible.length)),TIMELINE_AUTOPLAY_MS);
     return () => window.clearInterval(timer);
   },[carouselApi,autoplay,holding,timelineOpen,visible.length]);
+  // Collapsed, the counter keeps running in a loop; opening shows the same activity.
+  useEffect(() => {
+    if (timelineOpen || !resizable || reducedMotion || visible.length < 2) return;
+    const timer = window.setInterval(() => setSlide(value => (value + 1) % visible.length),TIMELINE_AUTOPLAY_MS);
+    return () => window.clearInterval(timer);
+  },[timelineOpen,resizable,reducedMotion,visible.length]);
+  useEffect(() => { if (timelineOpen && carouselApi) carouselApi.scrollTo(slide,true); },[timelineOpen,carouselApi]); // eslint-disable-line react-hooks/exhaustive-deps
   const openSource = (event: TimelineEvent) => {
     if (event.messageTarget) { openMessage(event); return; }
     const url = timelineSourceUrl(event);
@@ -294,7 +301,7 @@ export default function SmartTimelineCard({
   ><svg viewBox="0 0 10 10" className={`h-2.5 w-2.5 ${side === 'left' ? '-scale-x-100' : ''}`} aria-hidden="true"><path d="M9 3 3 9M9 6 6 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" fill="none" /></svg></button>;
 
   return <div className={`flex flex-col gap-4 ${className ?? ''}`} dir="rtl">
-    <div className="rounded-xl border border-border bg-card p-3" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
+    <div className={`rounded-xl border border-border bg-card p-3 ${!timelineOpen && resizable ? 'cursor-pointer' : ''}`} onClick={!timelineOpen && resizable ? () => setTimelineOpen(true) : undefined} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
       <div className={`relative flex w-full items-center gap-2 text-lg font-bold ${timelineOpen ? 'mb-3' : ''}`}>
         <button type="button" className="flex min-w-0 items-center gap-2 text-start" onClick={() => setTimelineOpen(value => !value)} aria-expanded={timelineOpen}>
           {!resizable && <Clock className="h-5 w-5" />}<span>{title}</span>

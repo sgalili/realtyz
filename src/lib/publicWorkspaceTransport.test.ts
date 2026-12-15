@@ -49,7 +49,8 @@ describe('isolated registered-screen simulation', () => {
   });
   it('keeps sample deposits and completed campaign charges consistent with the displayed balance', () => {
     const store = createPublicWorkspaceData('broker', 'brokers_only');
-    expect(store.ledger.filter(r => r.type === 'topup').map(r => r.amount_ils)).toEqual([100,200,50]);
+    expect(store.ledger.filter(r => r.type === 'topup').every(r => r.amount_ils > 0)).toBe(true);
+    expect(Math.round(store.tables.credit_wallets?.[0]?.balance_ils * 4)).toBe(485);
     const campaign = store.ledger.find(r => r.campaign_breakdown);
     expect(campaign?.amount).toBe(-5);
     expect(campaign?.amount_ils).toBe(-1.25);

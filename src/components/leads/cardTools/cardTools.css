@@ -1,0 +1,14 @@
+/* Slow elastic drop from the toolbar down, top anchored. */
+@keyframes crm-tool-panel-drop {
+  0% { opacity: 0; transform: translateY(-14px) scaleY(.6); }
+  60% { opacity: 1; transform: translateY(3px) scaleY(1.025); }
+  80% { transform: translateY(-1px) scaleY(.995); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes crm-tool-arrow-in { from { opacity: 0; transform: translate(-50%, -4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.crm-tool-panel { transform-origin: top center; animation: crm-tool-panel-drop .9s cubic-bezier(.22,1,.36,1) both; }
+.crm-tool-arrow { animation: crm-tool-arrow-in .4s ease-out both; }
+/* The frame gives the border, logo and close arrow; inner cards lose theirs. */
+.crm-tool-panel-body > * { margin-top: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+.crm-tool-panel-body [data-inline-close], .crm-tool-panel-body [data-panel-icon] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .crm-tool-panel, .crm-tool-arrow { animation: none; } }

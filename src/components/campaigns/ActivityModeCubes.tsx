@@ -125,7 +125,7 @@ export function ActivityModeCubes({
               disabled={disabled}
               data-identity={who}
               className={cn(
-                "flex h-11 items-center justify-center gap-2 rounded-lg text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+                "flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
                 chosen ? "shadow-sm" : "hover:opacity-90",
               )}
               style={{

@@ -11,7 +11,11 @@ import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger }
 import {
   Building2, Flame, CalendarCheck2, Trophy, MapPin, HelpCircle, FileSignature,
   Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet,
+  UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig,
 } from 'lucide-react';
+import { useSidebarCounts } from '@/hooks/useSidebarCounts';
+import { useTasksTotal } from '@/hooks/useTasksTotal';
+import { useCreditWallet } from '@/hooks/useSubscription';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
@@ -327,38 +331,11 @@ const RealEstateDashboard = () => {
     refetchInterval: 60_000,
   });
 
-  /* ───── Cockpit counters (workspace scoped) ───── */
-  const { data: cockpit } = useQuery({
-    queryKey: ['dashboard-cockpit', user?.id, ownerId],
-    enabled: !!user?.id && !!ownerId,
-    queryFn: async () => {
-      const db = supabase as any;
-      const [leads, campaigns, wallet, imported, messages] = await Promise.all([
-        db.from('leads').select('id, preferences').eq('workspace_owner_id', ownerId),
-        db.from('campaigns').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ownerId),
-        db.from('credit_wallets').select('balance_ils').eq('user_id', user!.id).maybeSingle(),
-        db.from('interaction_activity_log').select('metadata').eq('workspace_owner_id', ownerId).in('action_type', ['crm_import_activity', CRM_IMPORT_TASK]).limit(1000),
-        db.from('messages').select('lead_id, leads!inner(workspace_owner_id)').eq('leads.workspace_owner_id', ownerId).not('lead_id', 'is', null).limit(5000),
-      ]);
-      const chatIds = new Set<string>();
-      for (const lead of leads.data ?? []) {
-        if (lead.preferences && typeof lead.preferences === 'object' && 'crm_import' in lead.preferences) chatIds.add(lead.id);
-      }
-      for (const row of imported.data ?? []) {
-        const leadId = row.metadata?.lead_id;
-        if (typeof leadId === 'string') chatIds.add(leadId);
-      }
-      for (const row of messages.data ?? []) if (row.lead_id) chatIds.add(row.lead_id);
-      return {
-        leads: (leads.data ?? []).length,
-        chats: chatIds.size,
-        campaigns: campaigns.count ?? 0,
-        credits: Math.floor(ilsToCredits(Number(wallet.data?.balance_ils ?? 0))),
-      };
-    },
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-  });
+  /* ───── Cockpit counters: the same sources as the sidebar, tasks page and wallet, so numbers always match. ───── */
+  const { data: sidebarCounts } = useSidebarCounts();
+  const tasksTotal = useTasksTotal();
+  const { data: wallet } = useCreditWallet();
+  const walletCredits = wallet ? Math.floor(ilsToCredits(wallet.balance)) : undefined;
   const { data: taskSummary } = useQuery({
     queryKey: ['workspace-task-summary', ownerId],
     enabled: !!ownerId,
@@ -388,15 +365,15 @@ const RealEstateDashboard = () => {
         </p>
         <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
           {[
-            { icon: Bell, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'tasks-purple', count: taskSummary?.open },
-            { icon: Building2, label: 'הנכסים שלי', to: '/properties', tone: 'nav-properties', count: activeListings },
-            { icon: Users, label: 'קונים', to: '/clients/buyers', tone: 'nav-tasks', count: cockpit?.leads },
-            { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: cockpit?.chats },
-            { icon: Megaphone, label: 'קמפיינים', to: '/campaigns', tone: 'nav-posts', count: cockpit?.campaigns },
-            { icon: Wallet, label: 'קרדיטים', to: '/wallet', tone: 'success', count: cockpit?.credits },
+            { icon: Bell, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'tasks-purple', count: tasksTotal },
+            { icon: Building2, label: 'הנכסים שלי', to: '/properties', tone: 'nav-properties', count: sidebarCounts?.listings },
+            { icon: UserSearch, label: 'קונים', to: '/clients/buyers', tone: 'nav-tasks', count: sidebarCounts?.buyers },
+            { icon: MessageCircle, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: sidebarCounts?.chats },
+            { icon: Megaphone, label: 'קמפיינים', to: '/campaigns', tone: 'nav-posts', count: sidebarCounts?.campaigns },
+            { icon: Wallet, label: 'קרדיטים', to: '/wallet', tone: 'success', count: walletCredits },
           ].map(({ icon: Icon, label, to, tone, count }) => (
             <button key={to} type="button" onClick={() => navigate(to)} className="relative flex flex-col items-center gap-1.5 overflow-hidden rounded-2xl bg-background px-2 pb-3 pt-4 text-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ borderTop: `4px solid hsl(var(--${tone}))` }}>
-              <span className="grid h-12 w-12 place-items-center rounded-2xl" style={{ background: `hsl(var(--${tone}) / 0.15)`, color: `hsl(var(--${tone}))` }}><Icon className="h-7 w-7" strokeWidth={2.25} /></span>
+              <Icon className="h-8 w-8" strokeWidth={1.8} style={{ color: `hsl(var(--${tone}))` }} aria-hidden />
               <span className="text-2xl font-extrabold leading-none tabular-nums" style={{ color: `hsl(var(--${tone}))` }}>{count === undefined ? '·' : count.toLocaleString('he-IL')}</span>
               <span className="text-xs font-bold">{label}</span>
             </button>
@@ -425,12 +402,12 @@ const RealEstateDashboard = () => {
           ] as const).map(([filter, label, tooltip]) => (
             <KpiCard
               key={filter}
-              icon={filter === 'overdue' || filter === 'missing_date' ? AlertCircle : filter === 'completed' ? Trophy : Bell}
+              icon={TASK_SUMMARY_ICONS[filter]}
               label={label}
               value={taskSummary?.[filter] ?? 0}
               loading={!taskSummary}
               tooltip={tooltip}
-              accent={filter === 'overdue' ? 'danger' : filter === 'missing_date' ? 'warning' : filter === 'completed' ? 'success' : 'primary'}
+              accent={TASK_SUMMARY_ACCENTS[filter]}
               to={`/command-center?tab=tasks&filter=${filter}`}
             />
           ))}
@@ -693,6 +670,10 @@ function ActivityRow({ item, onOpen }: { item: ActivityFeedItem; onOpen: (leadId
   );
 }
 
+/** Every task summary cube has its own icon and color; the purple bell stays reserved for tasks themselves. */
+const TASK_SUMMARY_ICONS = { today: Sun, upcoming: CalendarRange, overdue: Hourglass, missing_date: CalendarX2, completed: CircleCheckBig } as const;
+const TASK_SUMMARY_ACCENTS = { today: 'info', upcoming: 'teal', overdue: 'danger', missing_date: 'warning', completed: 'success' } as const;
+
 function KpiCard({
   icon: Icon,
   label,
@@ -708,7 +689,7 @@ function KpiCard({
   value: number;
   loading?: boolean;
   tooltip: string;
-  accent?: 'primary' | 'success' | 'warning' | 'danger';
+  accent?: 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'teal';
   suffix?: string;
   to?: string;
 }) {
@@ -718,18 +699,16 @@ function KpiCard({
     success: 'text-success',
     warning: 'text-warning',
     danger: 'text-destructive',
-  }[accent];
-  const accentBg = {
-    primary: 'bg-primary/10',
-    success: 'bg-success/10',
-    warning: 'bg-warning/10',
-    danger: 'bg-destructive/10',
+    info: 'text-[#0284c7]',
+    teal: 'text-[#0d9488]',
   }[accent];
   const accentStripe = {
     primary: 'before:bg-primary',
     success: 'before:bg-success',
     warning: 'before:bg-warning',
     danger: 'before:bg-destructive',
+    info: 'before:bg-[#0284c7]',
+    teal: 'before:bg-[#0d9488]',
   }[accent];
 
   return (
@@ -765,9 +744,7 @@ function KpiCard({
             </button>
           </TooltipTrigger>
           <CardContent className="flex flex-col items-center gap-2 px-3 py-4 text-center sm:px-4">
-            <div className={`w-10 h-10 rounded-full grid place-items-center ${accentBg}`}>
-              <Icon className={`h-5 w-5 ${accentColor}`} />
-            </div>
+            <Icon className={`h-7 w-7 ${accentColor}`} strokeWidth={1.8} aria-hidden />
             <p className="text-sm font-medium leading-none text-muted-foreground sm:text-[15px]">
               {label}
             </p>

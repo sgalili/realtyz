@@ -79,3 +79,19 @@ export function clientPageKindFromPath(pathname: string): ClientPageKind | null 
 export function clientTypePresentation(kind?: unknown) {
   return isClientPageKind(kind) ? PRESENTATION[kind] : GENERIC;
 }
+
+/** Gendered singular client type label, e.g. משכירה for a woman who rents out a property. */
+export function clientKindLabel(kind: string | null | undefined, female: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    buyer: ['קונה', 'קונה'], seller: ['מוכר', 'מוכרת'], landlord: ['משכיר', 'משכירה'], renter: ['שוכר', 'שוכרת'],
+    trader: ['משקיע', 'משקיעה'], broker: ['מתווך', 'מתווכת'], affiliate: ['שותף', 'שותפה'],
+  };
+  const pair = labels[String(kind ?? '')];
+  return pair ? pair[female ? 1 : 0] : (female ? 'לקוחה' : 'לקוח');
+}
+
+/** Client types a card can switch to, labeled for the client's gender. */
+export function clientKindOptions(female: boolean, brokersOnly: boolean): { kind: string; label: string }[] {
+  return ['buyer', 'seller', 'renter', 'landlord', 'trader', 'broker', ...(brokersOnly ? [] : ['affiliate'])]
+    .map(kind => ({ kind, label: clientKindLabel(kind, female) }));
+}

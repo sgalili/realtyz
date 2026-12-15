@@ -16,3 +16,10 @@ export function ritaIdentityFor(extra: Record<string, unknown> | undefined, scop
 export function ritaIdentityPatch(extra: Record<string, unknown> | undefined, scope: string, identity: RitaIdentity) {
   return { extra: { ...(extra ?? {}), rita_identities: { ...identities(extra), [scope]: identity } } };
 }
+
+/** The saved choice only, or null when nobody chose "בשמי" or "בשם ריטה" for these scopes. */
+export function ritaIdentitySaved(extra: Record<string, unknown> | undefined, scopes: string[]): RitaIdentity | null {
+  const root = identities(extra);
+  for (const scope of [...scopes, 'workspace']) { const value = root[scope]; if (value === 'self' || value === 'rita') return value; }
+  return null;
+}
