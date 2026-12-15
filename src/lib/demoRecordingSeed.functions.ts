@@ -27,6 +27,7 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     const { count } = await supabaseAdmin.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).eq('is_demo', true);
     if (count) throw new Error('החשבון כבר מכיל את נתוני ההדגמה.');
     const seed = buildRecordingSeed(owner, data.origin.replace(/\/$/, ''));
+    await supabaseAdmin.from('profiles').update(seed.profile as never).eq('id', owner);
     const listings = await supabaseAdmin.from('listings').insert(seed.listings as never);
     if (listings.error) throw new Error(`הוספת הנכסים נכשלה: ${listings.error.message}`);
     const leads = await supabaseAdmin.from('leads').insert(seed.leads as never);
