@@ -1,19 +1,32 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Home, Search, UserRound } from 'lucide-react';
+import { Search, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Input } from '@/components/ui/input';
-import { Link } from '@/lib/router-compat';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { PublicListingPublisher } from '@/components/public/PublicListingPublisher';
+import StandardPropertyCard from '@/components/public/StandardPropertyCard';
+import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
+import PropertyContactActions from '@/components/public/PropertyContactActions';
+import { AnimatedExpansion } from '@/components/ui/animated-expansion';
+import { ritaPropertyPremsg } from '@/lib/ritaPremsg';
+import type { PublicCard } from '@/pages/PublicListingsBoard';
 
 type Deal = 'sale' | 'rent';
-type Row = { id: string; property_title: string | null; address: string | null; city: string | null; rooms: number | null; asking_price: number | null; source: string | null; status: string | null; image_url: string | null; media_photos: unknown; source_metadata: Record<string, unknown> | null; extracted_from_lead_id: string | null };
+type Row = { id: string; slug?: string | null; neighborhood?: string | null; sqm?: number | null; floor?: number | null; description?: string | null; deal_type?: string | null; features?: Record<string, unknown> | null; contact_options?: unknown; property_title: string | null; address: string | null; city: string | null; rooms: number | null; asking_price: number | null; source: string | null; status: string | null; image_url: string | null; media_photos: unknown; source_metadata: Record<string, unknown> | null; extracted_from_lead_id: string | null };
 type Owner = { id: string; full_name: string | null; phone: string | null };
 
-const firstPhoto = (r: Row) => r.image_url || (Array.isArray(r.media_photos) ? (r.media_photos as Array<string | { url?: string }>).map(p => typeof p === 'string' ? p : p?.url).find(Boolean) : null) || null;
+// The gallery wins over the stored cover, so a photo removed in editing disappears here too.
+const photoList = (r: Row) => (Array.isArray(r.media_photos) ? (r.media_photos as Array<string | { url?: string }>).map(p => typeof p === 'string' ? p : p?.url).filter((u): u is string => !!u) : []);
+const toCard = (r: Row): PublicCard => {
+  const photos = photoList(r);
+  return { id: r.id, slug: r.slug ?? null, title: r.property_title, city: r.city, neighborhood: r.neighborhood ?? null, street: r.address ?? '', deal_type: r.deal_type ?? null,
+    rooms: r.rooms, sqm: r.sqm ?? null, floor: r.floor ?? null, total_floors: null, price: r.asking_price, description: r.description ?? null,
+    photos: photos.length ? photos : r.image_url ? [r.image_url] : [], contact_options: (r.contact_options ?? null) as PublicCard['contact_options'],
+    property_type: (r.features?.property_type as string | undefined) ?? null, features: r.features ?? undefined };
+};
 const fmt = (n: number | null) => n ? `₪${Math.round(n).toLocaleString('he-IL')}` : 'ללא מחיר';
 const displayPhone = (p: string | null) => { const d = String(p ?? '').replace(/\D/g, ''); const l = d.startsWith('972') ? `0${d.slice(3)}` : d; return l.length === 10 ? `${l.slice(0, 3)}-${l.slice(3)}` : (p ?? ''); };
 
@@ -28,7 +41,7 @@ export function useOwnerProperties(deal: Deal) {
     refetchInterval: 20_000,
     queryFn: async () => {
       const rows = await fetchAllPages<Row>((from, to) => (supabase.from('listings') as any)
-        .select('id,property_title,address,city,rooms,asking_price,source,status,image_url,media_photos,source_metadata,extracted_from_lead_id')
+        .select('id,slug,property_title,address,city,neighborhood,rooms,sqm,floor,description,deal_type,features,contact_options,asking_price,source,status,image_url,media_photos,source_metadata,extracted_from_lead_id')
         .eq('workspace_owner_id', ws).eq('deal_type', deal).neq('status', 'discarded')
         .order('created_at', { ascending: false }).range(from, to));
       const ids = rows.map(r => r.id);
@@ -56,6 +69,7 @@ export function OwnerPropertiesPanel({ deal, onOpenOwner, onOpenTimeline }: { de
   const { data: counts } = useLeadTimelineCounts(data.flatMap(r => r.owner ? [r.owner.id] : []));
   const [q, setQ] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const searchExpanded = searchFocused || q.trim().length > 0;
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -86,22 +100,27 @@ export function OwnerPropertiesPanel({ deal, onOpenOwner, onOpenTimeline }: { de
           <span>{q ? 'לא נמצאו נכסים תואמים' : `אין עדיין ${label} במשרד`}</span>
           {!q.trim() && deal === 'sale' && <PublicListingPublisher label="הוסף נכס" triggerClassName="!h-9 !px-4 !text-[15px]" />}
         </div>
-        : <ul className="max-h-[60vh] divide-y divide-border/50 overflow-y-auto">
-          {rows.map(r => { const photo = firstPhoto(r); return (
-            <li key={r.id} className="grid grid-cols-[56px_minmax(0,1fr)] items-start gap-3 p-2">
-              {photo ? <img src={photo} alt="" loading="lazy" className="h-14 w-14 rounded-md object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-md bg-muted"><Home className="h-5 w-5 text-muted-foreground" /></div>}
+        : <div className="property-card-grid p-2">
+          {/* Same card and in place expansion as the properties page: details, map and the three action buttons. */}
+          {rows.map(r => { const card = toCard(r); const open = expandedId === r.id; return (
+            <Fragment key={r.id}>
               <div className="min-w-0">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-                  <Link to={`/properties/${r.id}`} className="truncate font-medium hover:underline">{r.address || r.property_title || 'נכס'}</Link>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">{fmt(r.asking_price)}{deal === 'rent' && r.asking_price ? ' / לחודש' : ''}</span>
-                </div>
-                <div className="truncate text-xs text-muted-foreground">{[r.city, r.rooms ? `${r.rooms} חד׳` : null, r.source === 'yad2' ? 'יובא מיד2' : 'במאגר המשרד'].filter(Boolean).join(' · ')}</div>
-                {r.owner ? <span className="mt-1 flex min-w-0 items-center gap-3"><button type="button" data-lead-row={r.owner.id} onClick={() => onOpenOwner(r.owner!.id)} className="inline-flex min-w-0 items-center gap-1 text-sm text-primary hover:underline">
+                <StandardPropertyCard card={card} signedIn isMine onFavorite={() => {}} expanded={open} onOpen={() => setExpandedId(id => id === r.id ? null : r.id)} showContact showOwnerMenu />
+                {r.owner ? <span className="mt-1 flex min-w-0 items-center gap-3 px-1"><button type="button" data-lead-row={r.owner.id} onClick={() => onOpenOwner(r.owner!.id)} className="inline-flex min-w-0 items-center gap-1 text-sm text-primary hover:underline">
                   <UserRound className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{r.owner.full_name || 'בעל הנכס'}{r.owner.phone ? ` · ${displayPhone(r.owner.phone)}` : ''}</span>
-                </button><button type="button" onClick={() => onOpenTimeline(r.owner!.id)} title="פתיחת ציר הזמן" aria-label={`ציר זמן: ${counts?.[r.owner.id] ?? 0} אירועים`} className="shrink-0 text-xs text-muted-foreground hover:text-primary hover:underline">ציר זמן ({counts?.[r.owner.id] ?? '…'})</button></span> : <span className="mt-1 block text-xs text-muted-foreground">בעל הנכס לא משויך</span>}
+                </button><button type="button" onClick={() => onOpenTimeline(r.owner!.id)} title="פתיחת ציר הזמן" aria-label={`ציר זמן: ${counts?.[r.owner.id] ?? 0} אירועים`} className="shrink-0 text-xs text-muted-foreground hover:text-primary hover:underline">ציר זמן ({counts?.[r.owner.id] ?? '…'})</button></span>
+                  : <span className="mt-1 block px-1 text-xs text-muted-foreground">בעל הנכס לא משויך</span>}
               </div>
-            </li>); })}
-        </ul>}
+              <div className="col-span-full min-w-0">
+                <AnimatedExpansion open={open}>
+                  {open && <div className="space-y-3 rounded-lg border bg-card p-3 lg:p-5">
+                    <ExpandedPropertyDetails idOrSlug={r.id} isFav={false} onFavorite={() => {}} onClose={() => setExpandedId(null)} />
+                    <PropertyContactActions listingId={r.id} title={card.title || 'נכס'} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="border-t border-border pt-2" />
+                  </div>}
+                </AnimatedExpansion>
+              </div>
+            </Fragment>); })}
+        </div>}
     </section>
   );
 }

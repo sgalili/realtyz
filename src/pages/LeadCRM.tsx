@@ -2075,7 +2075,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             </Select>}
           </div>}
         </CardHeader>}
-        <CardContent className="p-0">
+        {/* Sellers and landlords: the property cards above are the page; an empty client table under them only confuses. */}
+        <CardContent className={`p-0${(lockedKind === 'seller' || lockedKind === 'landlord') && !isLoading && filtered?.length === 0 && !search ? ' hidden' : ''}`}>
           <HorizontalTableScroll
             ref={tableContainerRef}
             className="scrollbar-none h-[calc(100dvh-11rem)] min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
