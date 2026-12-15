@@ -44,12 +44,17 @@ describe('ranked automatic buyer matching',() => {
     expect(buyerPropertyScore({parking:true,storage:true},sparse).matches).toBe(true);
     expect(rankBuyerProperties({city:'הרצליה',parking:true,storage:true},[sparse,property]).map(row => row.id)).toEqual(['one','sparse']);
   });
-  it('keeps relevant similar results and explains price, parking, balcony and floor gaps', () => {
-    const similar = {...property,id:'similar',price:2_900_000,attributes:{parking:false,balcony:false,floor:7}};
-    const [ranked] = rankBuyerProperties({city:'הרצליה',deal_type:'sale',budget_max:3_000_000,parking:true,balcony:true,floor_max:4},[similar]);
+  it('keeps a similar result with an unknown or soft gap, but drops a listing without the required parking, like Yad2', () => {
+    const similar = {...property,id:'similar',price:2_900_000,attributes:{floor:7}};
+    const [ranked] = rankBuyerProperties({city:'הרצליה',deal_type:'sale',budget_max:3_000_000,parking:true,floor_max:4},[similar]);
     expect(ranked?.id).toBe('similar');
     expect(ranked?.match_exact).toBe(false);
-    expect(ranked?.match_mismatches).toEqual(expect.arrayContaining(['אין חניה','אין מרפסת','קומה 7 במקום מקסימום 4']));
+    expect(ranked?.match_mismatches).toEqual(expect.arrayContaining(['חניה לא צוינה בנכס','קומה 7 במקום מקסימום 4']));
+    expect(rankBuyerProperties({city:'הרצליה',deal_type:'sale',parking:true},[{...property,attributes:{parking:false}}])).toEqual([]);
+  });
+  it('drops another neighborhood of the same city when one was requested', () => {
+    const center = {...property,id:'center',neighborhood:'מרכז העיר'}, galil = {...property,id:'galil',neighborhood:'גליל ים'};
+    expect(rankBuyerProperties({city:'הרצליה',deal_type:'sale',requirements:['מרכז הרצליה']},[center,galil]).map(p => p.id)).toEqual(['center']);
   });
   it('explains an explicit TAMA conflict instead of returning zero relevant results', () => {
     const tama = {...property,id:'tama',description:'דירה לאחר תמ״א 38'};

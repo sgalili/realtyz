@@ -18,7 +18,7 @@ const money = (value: string, unit?: string) => {
   return n < 100 ? Math.round(n * 1_000_000) : n; // "עד 2.6" in a sale budget means millions
 };
 
-export type ParsedRequirement = { city?: string; rooms_min?: number; rooms_max?: number; budget_min?: number; budget_max?: number; sqm_min?: number; rest: string };
+export type ParsedRequirement = { city?: string; neighborhood?: string; rooms_min?: number; rooms_max?: number; budget_min?: number; budget_max?: number; sqm_min?: number; rest: string };
 
 export function parseRequirementText(raw: string): ParsedRequirement {
   let rest = ` ${clean(raw)} `;
@@ -33,7 +33,17 @@ export function parseRequirementText(raw: string): ParsedRequirement {
   if (out.budget_max === undefined) take(/(?:עד|מקסימום|תקציב(?:\s*של)?)\s*(\d[\d,.]*)\s*(מיליון|מיל'|אלף|K|M)?\s*(?:ש"ח|₪|שח)?/, m => { const v = money(m[1]!, m[2]); if (v !== null && v > 50_000) out.budget_max = v; });
   take(/(\d{2,4})\s*(?:מ"ר|מטר(?:ים)?)/, m => { out.sqm_min = num(m[1]!); });
   const city = KNOWN_CITIES.find(c => new RegExp(`(^|[\\s,ב])${c}(?=$|[\\s,.])`).test(rest));
-  if (city) { out.city = city; rest = rest.replace(new RegExp(`(^|\\s)ב?${c(city)}`), ' '); }
+  if (city) {
+    out.city = city;
+    // "מרכז הרצליה", "הרצליה מרכז", "צפון העיר": a compass area next to the city is the neighborhood, as on Yad2.
+    const area = '(מרכז|צפון|דרום|מערב|מזרח)(?:\\s+העיר)?';
+    const before = rest.match(new RegExp(`(^|\\s)ב?${area}\\s+(?:של\\s+)?${c(city)}(?=$|[\\s,.])`));
+    const after = rest.match(new RegExp(`(^|\\s)ב?${c(city)}\\s*(?:-|–)?\\s*${area}(?=$|[\\s,.])`));
+    const hit = before ?? after;
+    if (hit) { out.neighborhood ??= hit[2]!; rest = rest.replace(hit[0], ' '); }
+    else rest = rest.replace(new RegExp(`(^|\\s)ב?${c(city)}`), ' ');
+  }
+  take(/(?:^|\s)ב?שכונת\s+([^\s,0-9]+(?:\s+[^\s,0-9]+){0,2}?)(?=\s*(?:$|,|ב?(?:עד|מעל|\d)))/, m => { out.neighborhood = m[1]!.trim(); });
   out.rest = rest.replace(/\s*[,·]\s*/g, ' ').replace(/\s+/g, ' ').trim();
   return out;
 }
@@ -49,6 +59,7 @@ export function normalizeBuyerCriteria<T extends Record<string, unknown>>(criter
   for (const r of reqs) {
     const p = parseRequirementText(String(r ?? ''));
     if (p.city && !has('city') && !has('cities')) next['city'] = p.city;
+    if (p.neighborhood && !has('neighborhood') && !has('neighborhoods')) next['neighborhood'] = p.neighborhood;
     if (p.rooms_min !== undefined && !has('rooms_min') && !has('rooms')) next['rooms_min'] = p.rooms_min;
     if (p.rooms_max !== undefined && !has('rooms_max')) next['rooms_max'] = p.rooms_max;
     if (p.budget_max !== undefined && !has('budget_max') && !has('budget_range')) next['budget_max'] = p.budget_max;

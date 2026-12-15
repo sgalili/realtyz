@@ -19,6 +19,22 @@ const text = (v: unknown) => String(v ?? '').trim().replace(/[״׳"'.,]/g, '').r
 const list = (v: unknown) => Array.isArray(v) ? v.map(text).filter(Boolean) : text(v) ? [text(v)] : [];
 /** Area alternatives are split before punctuation normalization so commas remain separators. */
 export const splitAreas = (values: unknown[]) => values.flatMap(v => String(v ?? '').split(/\s*(?:\/|,|;|\|| או )\s*/)).map(text).filter(Boolean);
+/** Neighborhood names as brokers and Yad2 write them: without the city, "שכונת", "העיר" or dashes ("מרכז העיר" = "מרכז"). */
+const hoodKey = (value: unknown, cities: string[]) => {
+  let v = ` ${text(value).replace(/[-–]/g, ' ')} `;
+  for (const city of cities) v = v.split(` ${city} `).join(' ');
+  return v.replace(/\s(?:שכונת|שכ|העיר|רובע)\s/g, ' ').replace(/\s+/g, ' ').trim();
+};
+export function neighborhoodMatches(wanted: string[], property: Pick<BuyerProperty, 'neighborhood' | 'address' | 'city'>, cities: string[] = []) {
+  const known = [...cities, text(property.city)].filter(Boolean);
+  const actual = hoodKey(property.neighborhood, known);
+  const place = text([property.neighborhood, property.address].join(' '));
+  return wanted.some(raw => {
+    const hood = hoodKey(raw, known);
+    if (!hood) return true;
+    return actual ? actual === hood || actual.includes(hood) || hood.includes(actual) : place.includes(hood);
+  });
+}
 const types: Record<string,string> = { 'דירה':'apartment','בית פרטי':'house','וילה':'house','פנטהאוז':'penthouse','דופלקס':'duplex','מגרש':'land','משרד':'office','דירת גן':'garden_apartment','מיני פנטהאוז':'mini_penthouse','סטודיו':'studio','חנות':'shop','מחסן':'warehouse' };
 const fmt = (n: number) => `₪${n.toLocaleString('he-IL')}`;
 const rangeText = (min: number | null, max: number | null) => min !== null && max !== null ? `${min}–${max}` : min !== null ? `מינימום ${min}` : `מקסימום ${max}`;
@@ -59,7 +75,8 @@ export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: Buye
   const minPrice = number(criteria['budget_min']) ?? budgetRange?.budget_min ?? null;
   const maxPrice = number(criteria['budget_max']) ?? budgetRange?.budget_max ?? null;
   if (minPrice !== null || maxPrice !== null) {
-    if (property.price === null) reject('מחיר הנכס לא צוין');
+    // Like Yad2's own price filter: a listing without a price is not in the results.
+    if (property.price === null) reject('מחיר הנכס לא צוין', true);
     else if (maxPrice !== null && property.price > maxPrice) reject(`חריגת מחיר: ${fmt(property.price)} מעל התקציב ${fmt(maxPrice)}`, true);
     else if (minPrice !== null && property.price < minPrice) reject(`מחיר ${fmt(property.price)} מתחת לטווח המבוקש ${fmt(minPrice)}`);
   }
@@ -69,7 +86,7 @@ export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: Buye
   ];
   for (const { value,min,max,label,unit = '' } of numericRanges) {
     if (min === null && max === null) continue;
-    if (value === null) reject(`${label} לא צוינו בנכס`);
+    if (value === null) reject(`${label} לא צוינו בנכס`, true);
     // Rooms and size outside the requested range are a different property, not a partial match.
     else if ((min !== null && value < min) || (max !== null && value > max)) reject(`${label}: ${value}${unit} במקום ${rangeText(min,max)}${unit}`, true);
   }
@@ -79,10 +96,11 @@ export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: Buye
   const neighborhoods = splitAreas(Array.isArray(rawNeighborhoods) ? rawNeighborhoods : rawNeighborhoods ? [rawNeighborhoods] : []);
   const place = text([property.neighborhood,property.address].join(' '));
   if (neighborhoods.length) {
-    const areaMatch = neighborhoods.some(hood => place.includes(hood) || (!!text(property.neighborhood) && hood.includes(text(property.neighborhood))));
+    const areaMatch = neighborhoodMatches(neighborhoods, property, cities);
     if (!areaMatch) {
       const reason = text(property.neighborhood) ? `שכונה: ${property.neighborhood} במקום ${neighborhoods.join(' / ')}` : 'השכונה לא צוינה בנכס';
-      reject(reason, false);
+      // A different known neighborhood is a different search on Yad2, so it never shows as a partial match.
+      reject(reason, !!text(property.neighborhood));
       // Missing neighborhood metadata used to remain strict-eligible. Keep that
       // compatibility while still surfacing the unknown fact in the result.
       if (!text(property.neighborhood)) matches = true;
@@ -101,7 +119,7 @@ export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: Buye
     const requested = criteria[key] as boolean;
     const label = amenityLabels[key]!;
     if (typeof observed === 'boolean' && observed !== requested) {
-      reject(requested ? `אין ${label}` : `יש ${label} בניגוד לדרישה`);
+      reject(requested ? `אין ${label}` : `יש ${label} בניגוד לדרישה`, true);
     } else if (typeof observed !== 'boolean') {
       mismatches.push(requested ? `${label} לא צוינה בנכס` : `לא צוין אם יש ${label}`);
     }
@@ -225,8 +243,7 @@ export function strictPropertyMatch(rawCriteria: BuyerCriteria, property: BuyerP
   const rawHoods = criteria['neighborhoods'] ?? criteria['neighborhood'];
   const hoods = splitAreas(Array.isArray(rawHoods) ? rawHoods : rawHoods ? [rawHoods] : []);
   if (hoods.length) {
-    const place = text([property.neighborhood, property.address].join(' '));
-    if (!hoods.some(h => place.includes(h))) return { matches:false, reasons:[] };
+    if (!neighborhoodMatches(hoods, property, list(criteria['cities']).length ? list(criteria['cities']) : list(criteria['city']))) return { matches:false, reasons:[] };
     reasons.push(`שכונה: ${property.neighborhood || property.address}`);
   }
   const range = parseBuyerBudget(criteria['budget_range']);
