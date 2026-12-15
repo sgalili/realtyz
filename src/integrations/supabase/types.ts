@@ -14940,6 +14940,10 @@ export type Database = {
         }
         Returns: string
       }
+      claim_whatsapp_login_attempt: {
+        Args: { _id: string; _max: number }
+        Returns: number
+      }
       claim_yad2_item_import: {
         Args: { _item: string; _url: string }
         Returns: Json

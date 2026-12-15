@@ -10,6 +10,7 @@
  * action. It never signs the user in by itself: it reports the verified
  * `token_hash` upward so the caller decides what to do.
  */
+import { OTP_LENGTH } from '@/lib/otpPolicy';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -101,8 +102,8 @@ export function WhatsAppOtpVerify({
 
   const verify = async () => {
     const normalized = normalize(phone);
-    if (!normalized || code.replace(/\D/g, '').length !== 4) {
-      setError('הזן קוד בן 4 ספרות');
+    if (!normalized || code.replace(/\D/g, '').length !== OTP_LENGTH) {
+      setError('הזן קוד בן 6 ספרות');
       return;
     }
     setBusy(true);
@@ -132,7 +133,7 @@ export function WhatsAppOtpVerify({
           <MessageCircle className="h-4 w-4 text-green-600" />
           {title}
         </p>
-        <p className="text-xs text-muted-foreground">{description ?? (smsOnly ? 'נשלח קוד אימות בן 4 ספרות ב-SMS.' : 'נשלח קוד בן 4 ספרות מהמספר הרשמי שלנו בוואטסאפ.')}</p>
+        <p className="text-xs text-muted-foreground">{description ?? (smsOnly ? 'נשלח קוד אימות בן 6 ספרות ב-SMS.' : 'נשלח קוד בן 6 ספרות מהמספר הרשמי שלנו בוואטסאפ.')}</p>
       </div>
 
       {error && (
@@ -161,10 +162,10 @@ export function WhatsAppOtpVerify({
           <Input
             dir="ltr"
             inputMode="numeric"
-            maxLength={4}
+            maxLength={OTP_LENGTH}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            placeholder="1234"
+            placeholder="123456"
           />
         </div>
       )}

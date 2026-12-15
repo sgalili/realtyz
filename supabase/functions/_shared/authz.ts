@@ -4,6 +4,7 @@
 // - user: a valid signed-in session; workspace access checked separately
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { allRequestedRecordsReturned, recordScopeOwners } from './recipientScopePolicy.ts';
+import { memberMaySend } from './outboundSendPolicy.ts';
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -101,6 +102,15 @@ export async function canAccessWorkspace(userId: string, ownerId: string | null 
     .limit(1)
     .maybeSingle();
   if (data) return true;
+  return isSuperAdmin(userId, admin);
+}
+
+/** True when the user may send messages, email or calls in the name of this workspace. */
+export async function canSendForWorkspace(userId: string, ownerId: string | null | undefined, admin = adminClient()): Promise<boolean> {
+  if (!ownerId) return false;
+  if (ownerId === userId) return true;
+  const { data } = await admin.from("workspace_memberships").select("role").eq("user_id", userId).eq("workspace_owner_id", ownerId).limit(1).maybeSingle();
+  if (data) return memberMaySend((data as { role?: unknown }).role);
   return isSuperAdmin(userId, admin);
 }
 

@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { canDeleteOfficialSentStatus, canDeletePersonalSentStatus, canDeleteSentDocument } from './sentItemsPolicy';
+import { canDeleteOfficialSentStatus, canDeletePersonalSentStatus, canDeleteSentDocument, ownedClosingDocPaths } from './sentItemsPolicy';
 
 const idsSchema = z.object({ workspace: z.string().uuid(), ids: z.array(z.string().uuid()).min(1).max(100) });
 type AuthContext = { supabase: any; userId: string };
@@ -47,9 +47,10 @@ export const deleteSentClosingDocuments = createServerFn({ method: 'POST' }).mid
   const { data: rows, error } = await context.supabase.from('closing_documents').select('id,status,sent_at').eq('workspace_owner_id', data.workspace).in('id', ids);
   if (error) throw new Error('בדיקת המסמכים למחיקה נכשלה');
   if ((rows ?? []).length !== ids.length || !(rows ?? []).every(canDeleteSentDocument)) throw new Error('אפשר למחוק רק מסמכים שנשלחו בפועל');
-  const { data: deleted, error: deleteError } = await context.supabase.from('closing_documents').delete().eq('workspace_owner_id', data.workspace).in('id', ids).select('id,pdf_path,signed_pdf_path');
+  const { data: deleted, error: deleteError } = await context.supabase.from('closing_documents').delete().eq('workspace_owner_id', data.workspace).in('id', ids).select('id,user_id,pdf_path,signed_pdf_path');
   if (deleteError || (deleted ?? []).length !== ids.length) throw new Error('מחיקת המסמכים נכשלה. ייתכן שרק יוצר המסמך יכול למחוק אותו.');
-  const paths = [...new Set((deleted ?? []).flatMap((row: { pdf_path: string | null; signed_pdf_path: string | null }) => [row.pdf_path, row.signed_pdf_path]).filter((path: string | null): path is string => !!path))];
+  // Stored paths are editable by the document's creator, so only the files this exact document owns are removed.
+  const paths = [...new Set((deleted ?? []).flatMap(ownedClosingDocPaths))] as string[];
   let filesRemoved = 0;
   if (paths.length) {
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');

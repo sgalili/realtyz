@@ -1,3 +1,8 @@
+## Selected security findings December 15
+- [x] Fixed the fourteen selected findings: listing refresh scope, partner reward evidence, Meta template account pairing, email/SMS/voice sender authorization and recipient binding, appeal sign-in check, Super Admin-only service credentials, signing-file deletion paths, transcript and partner chat access, six-digit atomic sign-in codes and demo row read scope.
+- [x] Migration applied; seven backend functions redeployed; unauthorized requests rejected; 21 focused tests passed. Signed-in sends, real code delivery and the six-box code screens were not exercised.
+- Brokers and their client-handling team still send free text to their own clients by design; the remaining unselected findings stay open.
+
 ## Security review before further publishing December 14
 - [x] Investigate all ten saved critical findings against current source; live definitions also confirm transcript and appeal risks. No findings ignored.
 - [x] Fix and deploy selected WhatsApp lead/phone/workspace binding and missing-record authorization; ten focused tests and function typecheck passed. Unauthorized deployed request returned 401; no messages sent.

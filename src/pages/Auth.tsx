@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { OTP_LENGTH, OTP_SLOTS, otpDigits } from '@/lib/otpPolicy';
 import { toast } from '@/i18n/personalToast';
 import { ArrowRight, Eye, User, UserRound, X } from 'lucide-react';
 import { PlatformBrand } from '@/components/branding/PlatformBrand';
@@ -91,7 +92,7 @@ const Auth = () => {
     finally { setLoading(false); }
   };
   const verify = async (code = otp) => {
-    if (!mobile.success || code.length !== 4 || loading || needsNewCode || attempts >= 3) return;
+    if (!mobile.success || code.length !== OTP_LENGTH || loading || needsNewCode || attempts >= 3) return;
     setLoading(true);
     setFailure(null);
     try {
@@ -142,10 +143,10 @@ const Auth = () => {
         {codeSent ? <div className="space-y-5 text-center">
           <p className={`${brokersOnly ? '' : '-mt-6'} text-base text-muted-foreground`}>נשלח למספר <span dir="ltr" className="font-medium text-foreground">{phone}</span> <Button type="button" variant="link" className="ms-1 h-auto p-0 text-sm" onClick={switchPhone}>החלפת מספר</Button></p>
           {<p className="-mt-3 text-sm text-muted-foreground">אם זה לא המספר שלכם, החליפו מספר. כניסה ממספר אחר תחייב הרשמה מחדש.</p>}
-          <InputOTP maxLength={4} value={otp} onChange={raw => { const value = raw.replace(/\D/g, '').slice(0, 4); setOtp(value); if (value.length === 4) void verify(value); }} pasteTransformer={text => { const d = text.replace(/\D/g, ''); return d.length > 4 ? d.slice(-4) : d; }} inputMode="numeric" autoComplete="one-time-code" containerClassName="justify-center" dir="ltr" disabled={loading || needsNewCode || attempts >= 3}>
-            <InputOTPGroup className="flex-row-reverse gap-2">{[0, 1, 2, 3].map(index => <InputOTPSlot key={index} index={index} className="h-16 w-16 rounded-md border bg-background text-[38px] font-bold text-primary focus-visible:outline-hidden focus-visible:ring-0 aria-[current=true]:ring-0" />)}</InputOTPGroup>
+          <InputOTP maxLength={OTP_LENGTH} value={otp} onChange={raw => { const value = otpDigits(raw); setOtp(value); if (value.length === OTP_LENGTH) void verify(value); }} pasteTransformer={text => { const d = text.replace(/\D/g, ''); return d.length > OTP_LENGTH ? d.slice(-OTP_LENGTH) : d; }} inputMode="numeric" autoComplete="one-time-code" containerClassName="justify-center" dir="ltr" disabled={loading || needsNewCode || attempts >= 3}>
+            <InputOTPGroup className="flex-row-reverse gap-1.5 sm:gap-2">{OTP_SLOTS.map(index => <InputOTPSlot key={index} index={index} className="h-14 w-11 rounded-md border bg-background text-[30px] font-bold sm:h-16 sm:w-14 sm:text-[38px] text-primary focus-visible:outline-hidden focus-visible:ring-0 aria-[current=true]:ring-0" />)}</InputOTPGroup>
           </InputOTP>
-          <Button type="button" className="w-full text-[17px]" disabled={loading || needsNewCode || otp.length !== 4 || attempts >= 3} onClick={() => void verify()}>{loading ? 'מאמת...' : 'אימות הקוד'}</Button>
+          <Button type="button" className="w-full text-[17px]" disabled={loading || needsNewCode || otp.length !== OTP_LENGTH || attempts >= 3} onClick={() => void verify()}>{loading ? 'מאמת...' : 'אימות הקוד'}</Button>
           <Button type="button" variant="link" disabled={loading || resendSeconds > 0} onClick={() => void sendCode()}>{resendSeconds > 0 ? `שליחה חוזרת בעוד ${resendSeconds}` : 'שלחו לי קוד שוב'}</Button>
         </div> : <form onSubmit={sendCode} className="space-y-3">
           {signup && <div className="grid grid-cols-2 gap-3">

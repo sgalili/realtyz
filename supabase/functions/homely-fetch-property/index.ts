@@ -2067,6 +2067,11 @@ function detectMismatchedIdInUrl(url: string, externalId: string): string | null
   return null;
 }
 
+function listingInWorkspace(listing: { user_id?: string | null; workspace_owner_id?: string | null }, workspace: string): boolean {
+  const owner = listing.workspace_owner_id ?? listing.user_id;
+  return !!workspace && owner === workspace;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const __caller = await requireCaller(req, ["service", "cron", "user"]);
@@ -3156,11 +3161,12 @@ Deno.serve(async (req) => {
     const { data: listing } = await admin
       .from("listings")
       .select(
-        "id, user_id, property_title, description, asking_price, city, address, rooms, sqm, floor, features, source_metadata, external_id",
+        "id, user_id, workspace_owner_id, property_title, description, asking_price, city, address, rooms, sqm, floor, features, source_metadata, external_id",
       )
       .eq("id", listing_id)
       .maybeSingle();
-    if (!listing) return json({ error: "listing_not_found" }, 404);
+    // A refresh may only touch a property of the caller's own verified workspace.
+    if (!listing || !listingInWorkspace(listing as any, workspaceOwnerId)) return json({ error: "listing_not_found" }, 404);
 
     const meta = (listing.source_metadata as any) ?? {};
     const serial = listing.external_id || meta.serial || meta.sidur || meta.extras?.["סדורי"];

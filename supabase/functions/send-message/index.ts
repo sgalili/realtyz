@@ -6,6 +6,8 @@ const corsHeaders = {
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { sendSms019 } from "../_shared/sms019.ts";
+import { canSendForWorkspace, userFromRequest } from "../_shared/authz.ts";
+import { leadInWorkspace, samePhone } from "../_shared/outboundSendPolicy.ts";
 
 function escapeXml(str: string): string {
   return String(str)
@@ -152,7 +154,31 @@ serve(async (req) => {
       if (owner) workspaceOwnerId = owner as string;
     } catch (_e) { /* fall back to self */ }
 
-    // A direct phone number must belong to a lead the caller can access (RLS) or to the caller.
+    // View-only demo accounts never send, and a workspace is used only by its owner
+    // or a client-handling team member; anyone else sends from their own account.
+    const verifiedCaller = await userFromRequest(req);
+    if (!verifiedCaller || verifiedCaller.userId !== userData.user.id) {
+      return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (workspaceOwnerId !== userData.user.id && !(await canSendForWorkspace(userData.user.id, workspaceOwnerId, admin as any))) workspaceOwnerId = userData.user.id;
+
+    // The selected client must belong to the verified workspace, or be a client the
+    // server itself linked to this partner. Anything else is refused before any send.
+    let voter: { id: string; phone_number: string | null; full_name: string | null; workspace_owner_id: string | null } | null = null;
+    if (lead_id) {
+      const { data: row } = await admin.from("leads").select("id, phone_number, full_name, workspace_owner_id").eq("id", lead_id).maybeSingle();
+      let allowed = leadInWorkspace(row as any, workspaceOwnerId);
+      if (row && !allowed) {
+        const { data: linked } = await supabase.rpc("affiliate_can_access_lead", { _lead_id: lead_id });
+        allowed = linked === true;
+      }
+      if (!row || !allowed) {
+        return new Response(JSON.stringify({ error: "recipient_not_authorized" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      voter = row as any;
+    }
+
+    // A direct phone number must be the selected client's number, a client of the verified workspace, or the caller's own.
     if (phone_number) {
       const tail = phone_number.replace(/\D/g, "").slice(-9);
       // Direct numbers must be valid Israeli mobiles; foreign numbers are never accepted.
@@ -162,20 +188,14 @@ serve(async (req) => {
       const { data: me } = await admin.from("profiles").select("phone").eq("id", userData.user.id).maybeSingle();
       const mine = [me?.phone, userData.user.phone].some((p) => String(p ?? "").replace(/\D/g, "").endsWith(tail));
       if (!mine) {
-        const { data: match } = await supabase.from("leads").select("id").like("phone_number", `%${tail}`).limit(1);
+        const { data: match } = voter
+          ? { data: samePhone(voter.phone_number, phone_number) ? [voter] : [] }
+          : await admin.from("leads").select("id").eq("workspace_owner_id", workspaceOwnerId).like("phone_number", `%${tail}`).limit(1);
         if (!match?.length) {
           return new Response(JSON.stringify({ error: "recipient_not_authorized" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
         }
       }
     }
-
-    const { data: voter } = lead_id
-      ? await supabase
-        .from("leads")
-        .select("phone_number, full_name")
-        .eq("id", lead_id)
-        .single()
-      : { data: null } as any;
 
     // If this is an invite send, resolve the destination channel deep-link and
     // template {LINK} into the content.

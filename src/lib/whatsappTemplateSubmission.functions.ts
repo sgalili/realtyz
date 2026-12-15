@@ -36,9 +36,11 @@ export const submitBrokerWhatsAppTemplate = createServerFn({ method: 'POST' }).m
     const { data: own, error } = await supabaseAdmin.from('wa_providers').select('config').eq('user_id', owner).eq('provider_name', 'WBA').maybeSingle();
     if (error) throw new Error('בדיקת חיבור Meta נכשלה');
     const cfg = own?.config && typeof own.config === 'object' && !Array.isArray(own.config) ? own.config : {};
-    const wabaId = String(cfg['waba_id'] || process.env['META_WABA_ID'] || '');
-    const token = String(cfg['access_token'] || process.env['META_WA_ACCESS_TOKEN'] || process.env['META_WHATSAPP_TOKEN'] || '');
-    if (!/^\d+$/.test(wabaId) || !token) throw new Error('חיבור Meta אינו זמין ליצירת תבנית כרגע');
+    // A saved business account id is used only with the token saved beside it; the platform token only ever targets the platform account.
+    const { pairedWabaCredentials } = await import('./whatsappTemplateCredentials');
+    const credentials = pairedWabaCredentials(cfg, { wabaId: process.env['META_WABA_ID'], token: process.env['META_WA_ACCESS_TOKEN'] || process.env['META_WHATSAPP_TOKEN'] });
+    if (!credentials) throw new Error('חיבור Meta אינו זמין ליצירת תבנית כרגע');
+    const { wabaId, token } = credentials;
 
     const base = `toraff_campaign_${context.userId.replaceAll('-', '')}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
     const versions = [{ suffix: 'male', body: data.body }, { suffix: 'female', body: female }] as const;

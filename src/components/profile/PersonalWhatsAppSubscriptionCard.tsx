@@ -1,3 +1,4 @@
+import { OTP_LENGTH, OTP_SLOTS } from '@/lib/otpPolicy';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
@@ -203,14 +204,14 @@ function withTimeout<T>(p: Promise<T>, ms = 30000): Promise<T> {
 
 function OtpBoxes({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
-  const set = (i: number, d: string) => { const arr = value.padEnd(4, ' ').split(''); arr[i] = d || ' '; onChange(arr.join('').replace(/\s+$/, '').replace(/ /g, '')); };
-  return <div dir="ltr" className="flex justify-center gap-3" role="group" aria-label="קוד אימות בן 4 ספרות">
-    {[0, 1, 2, 3].map(i => <input key={i} ref={el => { refs.current[i] = el; }} aria-label={`ספרה ${i + 1}`} inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={1} disabled={disabled} value={value[i] ?? ''}
-      className="h-14 w-12 rounded-lg border-2 border-input bg-background text-center text-2xl font-bold focus:border-social-whatsapp focus:outline-hidden"
+  const set = (i: number, d: string) => { const arr = value.padEnd(OTP_LENGTH, ' ').split(''); arr[i] = d || ' '; onChange(arr.join('').replace(/\s+$/, '').replace(/ /g, '')); };
+  return <div dir="ltr" className="flex justify-center gap-2" role="group" aria-label="קוד אימות בן 6 ספרות">
+    {OTP_SLOTS.map(i => <input key={i} ref={el => { refs.current[i] = el; }} aria-label={`ספרה ${i + 1}`} inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} maxLength={1} disabled={disabled} value={value[i] ?? ''}
+      className="h-14 w-10 rounded-lg border-2 border-input bg-background text-center text-2xl font-bold sm:w-12 focus:border-social-whatsapp focus:outline-hidden"
       onFocus={e => e.target.select()}
-      onPaste={e => { const d = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4); if (d) { e.preventDefault(); onChange(d); refs.current[Math.min(d.length, 3)]?.focus(); } }}
-      onChange={e => { const d = e.target.value.replace(/\D/g, '').slice(-1); if (!d) return; if (value.length < i) { onChange((value + d).slice(0, 4)); refs.current[Math.min(value.length + 1, 3)]?.focus(); return; } set(i, d); if (i < 3) refs.current[i + 1]?.focus(); }}
-      onKeyDown={e => { if (e.key === 'Backspace') { e.preventDefault(); if (value[i]) set(i, ''); else if (i > 0) { set(i - 1, ''); refs.current[i - 1]?.focus(); } } else if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus(); else if (e.key === 'ArrowRight' && i < 3) refs.current[i + 1]?.focus(); }} />)}
+      onPaste={e => { const d = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH); if (d) { e.preventDefault(); onChange(d); refs.current[Math.min(d.length, OTP_LENGTH - 1)]?.focus(); } }}
+      onChange={e => { const d = e.target.value.replace(/\D/g, '').slice(-1); if (!d) return; if (value.length < i) { onChange((value + d).slice(0, OTP_LENGTH)); refs.current[Math.min(value.length + 1, OTP_LENGTH - 1)]?.focus(); return; } set(i, d); if (i < OTP_LENGTH - 1) refs.current[i + 1]?.focus(); }}
+      onKeyDown={e => { if (e.key === 'Backspace') { e.preventDefault(); if (value[i]) set(i, ''); else if (i > 0) { set(i - 1, ''); refs.current[i - 1]?.focus(); } } else if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus(); else if (e.key === 'ArrowRight' && i < OTP_LENGTH - 1) refs.current[i + 1]?.focus(); }} />)}
   </div>;
 }
 
@@ -313,7 +314,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
 
   const triedOtp = useRef('');
   useEffect(() => {
-    if (!otpSent || verified || busy || otp.length !== 4 || triedOtp.current === otp) return;
+    if (!otpSent || verified || busy || otp.length !== OTP_LENGTH || triedOtp.current === otp) return;
     triedOtp.current = otp; void verifyOtp();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [otp, otpSent, verified, busy]);

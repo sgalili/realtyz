@@ -5,6 +5,7 @@
 // - Sends via Resend connector gateway (RESEND_API_KEY + LOVABLE_API_KEY)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
+import { requireCaller, denied, canSendForWorkspace } from "../_shared/authz.ts";
 
 const RESEND_URL = "https://connector-gateway.lovable.dev/resend/emails";
 const SENDER_DOMAIN = "realtyz.co.il";
@@ -85,14 +86,20 @@ Deno.serve(async (req) => {
       });
     }
 
-    const authHeader = req.headers.get("Authorization") || "";
-    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: authHeader } } });
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claims, error: authErr } = await sb.auth.getClaims(token);
-    if (authErr || !claims?.claims) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    // Signed-in accounts only; view-only demo accounts are refused by the shared check.
+    const caller = await requireCaller(req, ["user"]);
+    if (caller instanceof Response) return caller;
+    if (caller.kind !== "user") return denied(403);
+    const userId = caller.userId;
+    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${caller.token}` } } });
+    const { data: claims } = await sb.auth.getClaims(caller.token);
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+    // One mailbox per workspace: the sender must be its owner or a client-handling team member.
+    const { data: ownerId } = await sb.rpc("current_workspace_owner");
+    const wsOwner = (ownerId as string) || userId;
+    if (!(await canSendForWorkspace(userId, wsOwner, admin))) {
+      return new Response(JSON.stringify({ error: "אין לחשבון הרשאה לשלוח דואר בשם מרחב העבודה הזה" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const userId = claims.claims.sub as string;
 
     const body = await req.json().catch(() => ({}));
     const {
@@ -115,22 +122,15 @@ Deno.serve(async (req) => {
     // Recipients must be a lead the caller can access (RLS) or the caller's own address.
     {
       const addr = String(recipient_email).trim().toLowerCase();
-      const own = String((claims.claims as any).email ?? "").toLowerCase();
-      if (addr !== own) {
-        // Only leads in the caller's verified active workspace, never leads
-        // that are merely readable through partner or shared access.
-        const { data: wsOwnerForCheck } = await sb.rpc("current_workspace_owner");
-        const scopeOwner = (wsOwnerForCheck as string) || userId;
-        const { data: match } = await sb.from("leads").select("id").eq("workspace_owner_id", scopeOwner).ilike("email", addr.replace(/[%_\\]/g, "")).limit(1);
+      const own = String((claims?.claims as any)?.email ?? "").toLowerCase();
+      if (!own || addr !== own) {
+        // Only saved clients of the verified workspace, matched on the exact address.
+        const { data: match } = await admin.from("leads").select("id").eq("workspace_owner_id", wsOwner).ilike("email", addr.replace(/([%_\\])/g, "\\$1")).limit(1);
         if (!match?.length) {
           return new Response(JSON.stringify({ error: "ניתן לשלוח רק לליד במרחב העבודה" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
         }
       }
     }
-    // One mailbox per workspace: resolve the active workspace owner.
-    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
-    const { data: ownerId } = await sb.rpc("current_workspace_owner");
-    const wsOwner = (ownerId as string) || userId;
     const { data: profile } = await admin.from("profiles")
       .select("full_name, email, email_alias, email_provider").eq("id", wsOwner).maybeSingle();
 
@@ -157,7 +157,7 @@ Deno.serve(async (req) => {
     if (listing_id) {
       const { data: l } = await sb.from("listings")
         .select("property_title, description, city, asking_price, features")
-        .eq("id", listing_id).maybeSingle();
+        .eq("id", listing_id).eq("workspace_owner_id", wsOwner).maybeSingle();
       if (l) {
         const f = (l.features ?? {}) as Record<string, any>;
         listing = {

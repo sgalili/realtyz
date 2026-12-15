@@ -51,6 +51,13 @@ async function chargeLead(admin: any, listingId: string, tier: number, refCode: 
   return data;
 }
 
+/** True only when this phone completed the inquiry code challenge and the clearance is still valid. */
+// deno-lint-ignore no-explicit-any
+async function phoneOwnershipProven(admin: any, phone: string): Promise<boolean> {
+  const { data, error } = await admin.from('inquiry_guard_challenges').select('status,otp_verified_at,cleared_until').eq('phone', phone).eq('status', 'cleared').not('otp_verified_at', 'is', null).gt('cleared_until', new Date().toISOString()).limit(1);
+  return !error && hasVerifiedCallbackPhone(data);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
@@ -90,7 +97,9 @@ Deno.serve(async (req) => {
         return json({ error: "הנכס אינו זמין" }, 404);
       }
       const gid = await guardIdentity(req, body, phone);
-      const guard = await checkGuard(admin, gid, geoOf(listing), body?.verification, listing.workspace_owner_id ?? listing.user_id);
+      // A partner link can earn a reward, so the visitor must prove the phone with a code first.
+      const referred = !brokersOnly && /^[a-z0-9]{4,32}$/i.test(str(body?.ref, 40));
+      const guard = await checkGuard(admin, gid, geoOf(listing), body?.verification, listing.workspace_owner_id ?? listing.user_id, referred);
       if (guard) return json(guard, guard.blocked ? 429 : 200);
       await recordGuard(admin, gid, listing.id, geoOf(listing), "register");
       const ownerId = listing.workspace_owner_id ?? listing.user_id;
@@ -171,7 +180,7 @@ Deno.serve(async (req) => {
         metadata: { listing_id: listing.id, lead_id: leadId, intent, comment: comment || null, form_answers: formAnswers },
       });
 
-      const { error: stateError } = await admin.from('listing_inquiry_states').upsert({ listing_id: listing.id, lead_id: leadId, workspace_owner_id: ownerId, channel: 'web', verified_name: name, evidence_source: 'submitted_name_phone', answers: formAnswers }, { onConflict: 'listing_id,lead_id,channel' });
+      const { error: stateError } = await admin.from('listing_inquiry_states').upsert({ listing_id: listing.id, lead_id: leadId, workspace_owner_id: ownerId, channel: 'web', verified_name: name, evidence_source: (await phoneOwnershipProven(admin, phone)) ? 'verified_phone_challenge' : 'submitted_name_phone', answers: formAnswers }, { onConflict: 'listing_id,lead_id,channel' });
       if (stateError) throw stateError;
       // Only verified name + phone qualifies here, never a screened tier.
       const billing = await chargeLead(admin, listing.id, 1, str(body?.ref, 40), leadId ?? null);
@@ -287,7 +296,7 @@ Deno.serve(async (req) => {
         await admin.from("integration_error_logs").insert({ integration: "elevenlabs", function_name: "rita-outbound", error_message: callError.slice(0, 500), context: { lead_id: leadId, listing_id: listing.id, workspace_owner_id: ownerId } }).then(() => {}, () => {});
       }
 
-      const { error: stateError } = await admin.from('listing_inquiry_states').upsert({ listing_id: listing.id, lead_id: leadId, workspace_owner_id: ownerId, channel: 'phone', verified_name: str(body?.name, 80) || null, questions, answers: [], evidence_source: 'callback_identity_only' }, { onConflict: 'listing_id,lead_id,channel' });
+      const { error: stateError } = await admin.from('listing_inquiry_states').upsert({ listing_id: listing.id, lead_id: leadId, workspace_owner_id: ownerId, channel: 'phone', verified_name: str(body?.name, 80) || null, questions, answers: [], evidence_source: phoneVerified ? 'verified_phone_challenge' : 'callback_identity_only' }, { onConflict: 'listing_id,lead_id,channel' });
       if (stateError) throw stateError;
       // A callback request is identity capture, NOT a satisfactory conversation.
       const billing = await chargeLead(admin, listing.id, 1, refCode, leadId ?? null);

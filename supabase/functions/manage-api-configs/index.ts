@@ -1,4 +1,4 @@
-import { requireCaller, denied } from "../_shared/authz.ts";
+import { requireCaller, denied, isSuperAdmin } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
@@ -12,13 +12,11 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-    // Platform API configs are global: only signed-in admins / Super Admins.
+    // Platform service credentials are global: Super Admins only, matching the screen that edits them.
     const caller = await requireCaller(req, ["user"]);
     if (caller instanceof Response) return caller;
     if (caller.kind !== "user") return denied(403);
-    const { data: roleRows } = await supabase.from("user_roles").select("role")
-      .eq("user_id", caller.userId).in("role", ["admin", "super_admin"]).limit(1);
-    if (!roleRows?.length) return denied(403);
+    if (!(await isSuperAdmin(caller.userId, supabase))) return denied(403);
 
     const method = req.method;
 
@@ -85,7 +83,8 @@ Deno.serve(async (req) => {
 
     return new Response("Method not allowed", { status: 405, headers: corsHeaders });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    console.error("[manage-api-configs] failed", err instanceof Error ? err.message : err);
+    return new Response(JSON.stringify({ error: "request_failed" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

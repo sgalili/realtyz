@@ -19,3 +19,6 @@
 
 - Cross-version client helpers expose only the database methods they use, with explicit client generics. Why: avoid incompatible SDK class identities and inferred never schemas.
 - Recipient authorization requires every referenced record to exist; selected WhatsApp leads bind destination and routing to their saved workspace. Why: prevent missing-ID and destination-substitution bypasses.
+- Email, SMS and voice broadcasts require canSendForWorkspace (owner or client-handling member), refuse view-only demo accounts and bind recipients to saved clients of that verified workspace or server-linked partner clients. Why: no sending in another office's name or to its clients.
+- Sign-in codes are six digits (newLoginCode, src/lib/otpPolicy.ts); each guess is claimed through claim_whatsapp_login_attempt before comparison and a number locks after 15 wrong guesses in 24 hours. Why: no parallel-guess bypass.
+- A saved Meta business account id pairs only with its own saved token (pairedWabaCredentials); platform tokens target only the platform account. Partner rewards need phone-ownership evidence, never a typed name. Why: no borrowed credentials or invented inquiries.

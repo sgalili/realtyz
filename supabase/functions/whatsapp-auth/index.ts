@@ -5,9 +5,20 @@ import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 import { sendSms019 } from "../_shared/sms019.ts";
 import { verifiedPhoneSession } from "../_shared/phoneSession.ts";
 import { invitedBrokerSession, requireInvitedBrokerPhone } from '../_shared/brokerInvitationAuth.ts';
+import { LOGIN_CODE_PATTERN, newLoginCode, pairedWabaCredentials } from '../_shared/outboundSendPolicy.ts';
 
 const OTP_TTL_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
+// Wrong guesses allowed per phone number in 24 hours, across all of its codes.
+const MAX_DAILY_FAILED_ATTEMPTS = 15;
+
+/** True when this number used up its wrong guesses for the day; no new code is sent or checked. */
+const phoneLocked = async (admin: any, phone: string): Promise<boolean> => {
+  const { data, error } = await admin.from("whatsapp_login_otps").select("attempts").eq("phone_number", phone).gte("created_at", new Date(Date.now() - 86_400_000).toISOString()).limit(200);
+  if (error) throw error;
+  return ((data ?? []) as { attempts: number | null }[]).reduce((sum, row) => sum + Number(row.attempts ?? 0), 0) >= MAX_DAILY_FAILED_ATTEMPTS;
+};
+const LOCKED_MESSAGE = "בוצעו יותר מדי ניסיונות שגויים למספר הזה. אפשר לנסות שוב מחר";
 
 const safeErrorDetails = (error: unknown) => ({
   name: error instanceof Error ? error.name : typeof error,
@@ -43,14 +54,14 @@ const normalizeIsraeliPhone = (value: string) => {
 // never allocated to real subscribers, so no code is sent and the fixed test
 // code verifies them. The series deliberately stops below 050-1000000, which
 // falls inside a real 050-1 allocation block where actual subscribers exist.
-const TEST_OTP_CODE = "9321";
+const TEST_OTP_CODE = "932100";
 // Fixed test codes are a sign-in backdoor in production, so they are disabled
 // unless an operator explicitly enables them for an isolated QA environment.
 const TEST_SERIES_ENABLED = Deno.env.get("ENABLE_TEST_OTP_SERIES") === "true";
 const isTestSeriesPhone = (phone: string) => TEST_SERIES_ENABLED && (/^972500\d{6}$/.test(phone) || phone === MARKETING_DEMO_PHONE);
 // Owner-approved marketing-company demo account: fixed number and code, isolated demo workspace only.
 const MARKETING_DEMO_PHONE = "972501234567";
-const MARKETING_DEMO_CODE = "1234";
+const MARKETING_DEMO_CODE = "123400";
 
 const hashCode = async (phone: string, code: string) => {
   const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "realtyz-auth";
@@ -248,11 +259,10 @@ const resolveWabaCreds = async (admin: any): Promise<{ wabaId: string; token: st
       .limit(10);
     for (const row of (data ?? []) as any[]) {
       const cfg = (row?.config ?? {}) as Record<string, unknown>;
-      const wabaId = String(cfg.waba_id ?? envWaba ?? "").trim();
-      const token = String(cfg.access_token ?? envToken ?? "").trim();
-      if (wabaId && token) {
-        return { wabaId, token, apiVersion: String(cfg.api_version ?? "v21.0") };
-      }
+      // A saved account id is used only with its own saved token, never with the platform token.
+      if (!cfg.waba_id && !cfg.access_token) continue;
+      const own = pairedWabaCredentials(cfg, {});
+      if (own) return { ...own, apiVersion: String(cfg.api_version ?? "v21.0") };
     }
   } catch { /* fall through to env */ }
   if (envWaba && envToken) return { wabaId: envWaba, token: envToken, apiVersion: "v21.0" };
@@ -416,7 +426,8 @@ Deno.serve(async (req) => {
         console.info("whatsapp-auth test-series code requested (no SMS sent)", { phone_last4: phone.slice(-4) });
         return json({ success: true, channel: "sms", test: true });
       }
-      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, "0");
+      if (await phoneLocked(admin, phone)) return json({ error: LOCKED_MESSAGE, code: "otp_locked" }, 429);
+      const code = newLoginCode(crypto.getRandomValues(new Uint32Array(1))[0]);
       const codeHash = await hashCode(phone, code);
       const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60_000).toISOString();
       const owner = await resolveWorkspaceOwnerForPhone(admin, phone);
@@ -450,7 +461,8 @@ Deno.serve(async (req) => {
         console.info("whatsapp-auth test-series code requested (no message sent)", { phone_last4: phone.slice(-4) });
         return json({ success: true, test: true });
       }
-      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, "0");
+      if (await phoneLocked(admin, phone)) return json({ error: LOCKED_MESSAGE, code: "otp_locked" }, 429);
+      const code = newLoginCode(crypto.getRandomValues(new Uint32Array(1))[0]);
       const codeHash = await hashCode(phone, code);
       const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60_000).toISOString();
 
@@ -608,17 +620,18 @@ Deno.serve(async (req) => {
     // Personal WhatsApp: confirms the signed-in user owns the number, never signs anyone in.
     if (action === "personal_wa_verify") {
       const code = String(body.code ?? "").replace(/\D/g, "");
-      if (!/^\d{4}$/.test(code)) return json({ error: "יש להזין קוד בן 4 ספרות" }, 400);
+      if (!LOGIN_CODE_PATTERN.test(code)) return json({ error: "יש להזין קוד בן 6 ספרות" }, 400);
       const { data: auth, error: authError } = await admin.auth.getUser((req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''));
       if (authError || !auth.user) return json({ error: 'יש להתחבר לחשבון האישי' }, 401);
       const { data: row, error: rowError } = await admin.from("whatsapp_login_otps").select("id, code_hash, attempts").eq("phone_number", phone).is("consumed_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (rowError) throw rowError;
       if (!row) return json({ error: "תוקף הקוד פג. יש לבקש קוד חדש" }, 400);
-      if (row.attempts >= MAX_ATTEMPTS) return json({ error: "נוצלו כל הניסיונות. יש לבקש קוד חדש" }, 400);
-      if (await hashCode(phone, code) !== row.code_hash) {
-        await admin.from("whatsapp_login_otps").update({ attempts: row.attempts + 1 }).eq("id", row.id);
-        return json({ error: "הקוד שהוזן שגוי" }, 400);
-      }
+      if (await phoneLocked(admin, phone)) return json({ error: LOCKED_MESSAGE, code: "otp_locked" }, 429);
+      // Every guess is counted in the database before the comparison, so parallel requests cannot share one attempt.
+      const { data: claimed, error: claimError } = await admin.rpc("claim_whatsapp_login_attempt", { _id: row.id, _max: MAX_ATTEMPTS });
+      if (claimError) throw claimError;
+      if (typeof claimed !== "number") return json({ error: "נוצלו כל הניסיונות. יש לבקש קוד חדש" }, 400);
+      if (await hashCode(phone, code) !== row.code_hash) return json({ error: "הקוד שהוזן שגוי" }, 400);
       const { data: used } = await admin.from("whatsapp_login_otps").update({ consumed_at: new Date().toISOString() }).eq("id", row.id).is("consumed_at", null).select("id");
       if (!used?.length) return json({ error: "הקוד כבר נוצל" }, 400);
       const { error: saveError } = await admin.from("personal_wa_phone_verifications").upsert({ user_id: auth.user.id, phone, verified_at: new Date().toISOString() });
@@ -628,7 +641,7 @@ Deno.serve(async (req) => {
 
     if (action === "verify" || action === "broker_verify") {
       const code = String(body.code ?? "").replace(/\D/g, "");
-      if (!/^\d{4}$/.test(code)) return json({ error: "יש להזין קוד בן 4 ספרות" }, 400);
+      if (!LOGIN_CODE_PATTERN.test(code)) return json({ error: "יש להזין קוד בן 6 ספרות" }, 400);
 
       // Fictional QA test series: fixed code, no OTP row needed. Real phone
       // numbers always go through the stored-code check below.
@@ -655,13 +668,16 @@ Deno.serve(async (req) => {
         console.warn("whatsapp-auth verify: no active code", { phone_last4: phone.slice(-4) });
         return json({ error: "תוקף הקוד פג. יש לבקש קוד חדש", code: "otp_expired" }, 400);
       }
-      if (otpRow.attempts >= MAX_ATTEMPTS) return json({ error: "נוצלו כל הניסיונות. יש לבקש קוד חדש", code: "otp_attempts" }, 400);
+      if (await phoneLocked(admin, phone)) return json({ error: LOCKED_MESSAGE, code: "otp_locked" }, 429);
+      // Every guess is counted in the database before the comparison, so parallel requests cannot share one attempt.
+      const { data: claimed, error: claimError } = await admin.rpc("claim_whatsapp_login_attempt", { _id: otpRow.id, _max: MAX_ATTEMPTS });
+      if (claimError) throw claimError;
+      if (typeof claimed !== "number") return json({ error: "נוצלו כל הניסיונות. יש לבקש קוד חדש", code: "otp_attempts" }, 400);
 
       const expectedHash = await hashCode(phone, code);
       if (expectedHash !== otpRow.code_hash) {
-        await admin.from("whatsapp_login_otps").update({ attempts: otpRow.attempts + 1 }).eq("id", otpRow.id);
-        console.warn("whatsapp-auth verify: code mismatch", { phone_last4: phone.slice(-4), attempt: otpRow.attempts + 1 });
-        const left = MAX_ATTEMPTS - otpRow.attempts - 1;
+        console.warn("whatsapp-auth verify: code mismatch", { phone_last4: phone.slice(-4), attempt: claimed });
+        const left = MAX_ATTEMPTS - claimed;
         return json({ error: left > 0 ? `הקוד שהוזן שגוי. נותרו ${left} ניסיונות` : "הקוד שגוי. יש לבקש קוד חדש", code: "otp_mismatch" }, 400);
       }
 

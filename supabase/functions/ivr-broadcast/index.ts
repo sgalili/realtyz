@@ -2,7 +2,7 @@
 // uploads to public `ivr-audio` bucket, then dials each lead via Twilio
 // using inline TwiML <Play>. Honors per-broker Twilio creds stored in
 // user_api_keys.api_key as "SID:TOKEN:NUMBER".
-import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
+import { requireCaller, enforceRequestScope, canSendForWorkspace } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from 'npm:zod@3';
@@ -125,6 +125,8 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "unauthenticated", stage }, 401);
     const { data: workspaceId, error: workspaceError } = await userClient.rpc('current_workspace_owner');
     if (workspaceError || !workspaceId) return json({ error: 'workspace_unavailable', stage, detail: workspaceError?.message }, 403);
+    // Voice broadcasts speak in the office's name: only its owner or a client-handling team member may start one.
+    if (!(await canSendForWorkspace(user.id, String(workspaceId), admin))) return json({ error: 'אין לחשבון הרשאה לשדר הודעות קוליות במרחב העבודה הזה', stage }, 403);
 
     stage = 'parse_request';
     let rawBody: any;
