@@ -107,7 +107,7 @@ export function TutorialHost() {
   return <ExplainerCard tutorial={tut} index={i} onIndex={setI} gender={gender} onDone={gotIt} onNever={never} />;
 }
 
-const AUTO_ADVANCE_MS = 6000;
+const AUTO_ADVANCE_MS = 10000;
 
 /**
  * VIP explainer carousel: the steps glide from left to right every 6 seconds and loop seamlessly

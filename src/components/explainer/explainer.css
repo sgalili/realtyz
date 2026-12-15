@@ -44,9 +44,10 @@
 .explainer-bullet { width: 6px; height: 6px; margin-top: .6rem; flex-shrink: 0; rotate: 45deg; background: var(--ex-gold); }
 
 /* Carousel: steps glide left to right with a soft elastic settle */
-.explainer-viewport { transition: height .5s cubic-bezier(.22,1,.36,1); position: relative; z-index: 10; overflow: hidden; margin: 0 -1.25rem; padding: 0 1.25rem; }
+.explainer-viewport { transition: height .5s cubic-bezier(.22,1,.36,1); position: relative; z-index: 10; overflow: hidden; margin: 0; padding: 0; }
+/* Only the current slide is ever visible: no edge of the previous or next one peeks in. */
 .explainer-track { display: flex; flex-direction: row-reverse; align-items: flex-start; }
-.explainer-track[data-animate] { transition: transform .9s cubic-bezier(.34,1.25,.5,1); }
+.explainer-track[data-animate] { transition: transform 1s cubic-bezier(.16,1,.3,1); }
 .explainer-slide { flex: 0 0 100%; min-width: 0; }
 .explainer-cta-line { text-align: center; font-size: .95rem; color: rgba(255,255,255,.75); padding-top: .25rem; }
 
