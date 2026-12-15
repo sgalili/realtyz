@@ -50,7 +50,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
-import { LeadSnapshot } from '@/components/leads/LeadSnapshot';
 import { CallHistoryList } from '@/components/dealroom/CallHistoryList';
 import { RitaLatestCallBadge, RitaQualificationTags } from '@/components/dealroom/RitaCallSummary';
 import { parseRitaCallSummary } from '@/lib/ritaCallSummary';
@@ -2626,7 +2625,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
                 <div id="lead-full-timeline" className="scroll-mt-24"><SmartTimelineCard leadId={selectedVoter.id} title="היסטוריית פעילות" collapsible resizable forceOpenKey={timelineOpenKey} className="mt-4" /></div>
 
-                <LeadSnapshot lead={selectedVoter} chat={activeVoterChatHistory as any} messages={activeVoterMessages as any} />
 
                 <div className="mt-3 space-y-6">
 

@@ -410,12 +410,13 @@ export function PageHero() {
   // the content, keeping 8px under the band; a white strip under the band hides the content sliding beneath the name.
   React.useEffect(() => {
     if (!clientHeroIdentity) { document.documentElement.style.removeProperty('--client-sticky-top'); return; }
-    const START = 16, SIZE = 80, GAP = 4, BELOW = 8, TO_TOOLBAR = 2;
+    // NAME_BELOW: once scrolled, the name sits 3px under the band (5px higher than the photo's 8px margin).
+    const START = 16, SIZE = 80, GAP = 4, BELOW = 8, NAME_BELOW = 3, TO_TOOLBAR = 2;
     const apply = (scrollTop: number) => {
       const root = heroRootRef.current, avatar = clientAvatarRef.current, name = clientNameRef.current, strip = clientStripRef.current;
       if (!root || !avatar || !name || !strip) return;
       const band = root.offsetHeight, nameHeight = name.offsetHeight || 28;
-      const nameStart = START + SIZE + GAP, nameEnd = band + BELOW;
+      const nameStart = START + SIZE + GAP, nameEnd = band + NAME_BELOW;
       const travel = Math.max(1, nameStart - nameEnd);
       const p = Math.min(1, Math.max(0, scrollTop / travel));
       const size = SIZE + (band - 2 * BELOW - SIZE) * p;
@@ -425,9 +426,14 @@ export function PageHero() {
       name.style.transform = `translateY(${-travel * p}px)`;
       const nameBottom = nameStart + nameHeight - travel * p;
       strip.style.height = `${Math.max(0, nameBottom + TO_TOOLBAR - band)}px`;
-      const main = document.querySelector('main');
-      const offset = main ? root.getBoundingClientRect().bottom - main.getBoundingClientRect().top : 0;
-      document.documentElement.style.setProperty('--client-sticky-top', `${Math.max(0, offset + BELOW + nameHeight + TO_TOOLBAR)}px`);
+      // The toolbar sticks right under the name's real bottom, measured against the element that actually scrolls
+      // (main on some phones, the window on others), so no gap ever opens between them.
+      const toolbar = document.querySelector('[role="toolbar"][aria-label="פעולות לקוח"]');
+      let scroller: HTMLElement | null = toolbar?.parentElement ?? null;
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      const scrollerTop = scroller ? scroller.getBoundingClientRect().top : 0;
+      const nameBottomOnScreen = root.getBoundingClientRect().top + nameEnd + nameHeight;
+      document.documentElement.style.setProperty('--client-sticky-top', `${Math.max(0, nameBottomOnScreen + TO_TOOLBAR - scrollerTop)}px`);
     };
     const onScroll = (e: Event) => apply(Number((e as CustomEvent<number>).detail) || 0);
     window.addEventListener('client-card:scroll', onScroll);
