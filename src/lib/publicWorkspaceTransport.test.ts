@@ -96,8 +96,8 @@ describe('isolated registered-screen simulation', () => {
       expect((await window.fetch('https://example.com/rest/v1/leads')).status).toBe(403);
       expect((await window.fetch('https://example.com/storage/v1/object/photos/test',{method:'POST'})).status).toBe(403);
       expect((await window.fetch('https://example.com/functions/v1/admin-broker-invitation',{method:'POST'})).status).toBe(403);
-      // The only real request: reading the super admin's saved demo edits.
-      const realCalls = () => remote.mock.calls.filter(([u]) => !String(u).includes('/rest/v1/demo_workspace_rows'));
+      // The only real requests: reading the super admin's saved demo edits and the photo only demo pool.
+      const realCalls = () => remote.mock.calls.filter(([u]) => !String(u).includes('/rest/v1/demo_workspace_rows') && String(u) !== '/api/public/demo-photos');
       expect(realCalls()).toHaveLength(0);
       const {supabase}=await import('@/integrations/supabase/client');
       expect((await supabase.auth.getSession()).data.session).toBeNull();

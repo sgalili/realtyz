@@ -4,7 +4,7 @@
  * Shared list/calendar switch plus month grid, used by BOTH the tours tab and
  * the tasks tab so the display toggle behaves identically in each of them.
  */
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { CalendarDays, ChevronLeft, ChevronRight, List } from 'lucide-react';
 
@@ -78,12 +78,16 @@ export function ScheduleViewToggle({
 export function ScheduleMonthNav({
   monthCursor,
   onMonthChange,
+  action,
 }: {
   monthCursor: Date;
   onMonthChange: (d: Date) => void;
+  /** Optional icon on the right edge of the month row (for example the sort menu). */
+  action?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-center gap-1">
+    <div className="relative flex items-center justify-center gap-1">
+      {action && <div className="absolute right-0 top-1/2 -translate-y-1/2">{action}</div>}
       <Button
         size="icon"
         variant="ghost"
@@ -118,7 +122,9 @@ export function ScheduleMonthGrid<T extends ScheduleItem>({
   onOpenDay,
   renderItem,
   emptyLabel = 'אין פריטים ביום שנבחר',
+  headerAction,
 }: {
+  headerAction?: ReactNode;
   items: T[];
   monthCursor: Date;
   onMonthChange?: (d: Date) => void;
@@ -160,7 +166,7 @@ export function ScheduleMonthGrid<T extends ScheduleItem>({
 
   return (
     <div className="space-y-3">
-      {onMonthChange ? <ScheduleMonthNav monthCursor={monthCursor} onMonthChange={onMonthChange} /> : null}
+      {onMonthChange ? <ScheduleMonthNav monthCursor={monthCursor} onMonthChange={onMonthChange} action={headerAction} /> : null}
       <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground">
         {DAY_LABELS.map((d) => <div key={d}>{d}</div>)}
       </div>

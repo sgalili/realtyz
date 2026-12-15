@@ -111,6 +111,7 @@ function AppTree({ queryClient }: { queryClient: QueryClient }) {
   React.useEffect(() => () => { runtime?.restore(); if (runtime) cache.clear(); }, [runtime, cache]);
   // Saved super admin edits arrive after the first paint; refresh the demo screens once they do.
   React.useEffect(() => { let alive = true; void runtime?.ready.then(() => { if (alive) void cache.invalidateQueries(); }); return () => { alive = false; }; }, [runtime, cache]);
+  React.useEffect(() => { if (!runtime) return; const refresh = () => void cache.invalidateQueries(); window.addEventListener('demo:photos-ready', refresh); return () => window.removeEventListener('demo:photos-ready', refresh); }, [runtime, cache]);
   if (route && !demoPlatformMode) return <div className="flex min-h-screen items-center justify-center"><RealtyzLoader size="lg" /></div>;
   return <PublicWorkspaceProvider key={route?.base ?? 'registered'} store={runtime?.store ?? null}><QueryClientProvider client={cache}>
     <CreditRateSync>

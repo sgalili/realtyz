@@ -1,3 +1,5 @@
+import { applyDemoPhotoMap, demoPhotoMap } from './demoPropertyPhotos';
+import { demoPropertySnapshots } from './demoPropertySnapshots';
 import { supabase } from '@/integrations/supabase/client';
 import { createPublicWorkspaceData, type DemoRow, type PublicWorkspaceData } from './publicWorkspaceData';
 import type { DemoType } from '@/pages/demo/demoData';
@@ -115,6 +117,12 @@ export function installPublicWorkspaceTransport(role: DemoType, platformMode: Pl
   Storage.prototype.setItem = function(key, value) { if (this === window.localStorage) local.set(String(key), String(value)); else saved.setItem.call(this, key, value); };
   Storage.prototype.removeItem = function(key) { if (this === window.localStorage) local.delete(String(key)); else saved.removeItem.call(this, key); };
   Storage.prototype.clear = function() { if (this === window.localStorage) local.clear(); else saved.clear.call(this); };
+  // Demo photos: random photo sets from the listings pool (photos only), swapped in once they arrive.
+  void saved.fetch.call(window, '/api/public/demo-photos').then(r => (r.ok ? r.json() : null)).then((pool) => {
+    if (!pool) return;
+    applyDemoPhotoMap(store, demoPhotoMap(pool, demoPropertySnapshots.map(s => s.deal_type)));
+    window.dispatchEvent(new Event('demo:photos-ready'));
+  }).catch(() => {});
   client.from = (name: string) => simulationQuery(store, name);
   client.rpc = (name: string, args?: DemoRow) => Promise.resolve(simulationRpc(store, name, args));
   client.functions.invoke = (name: string, opts?: DemoRow) => Promise.resolve(simulationFunction(store, name, opts));
