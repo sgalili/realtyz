@@ -106,7 +106,13 @@ export async function draftWaReply(admin: Client, finding: Finding, guidance?: s
   let output = '';
   for await (const event of stream) { if ('choices' in event) for (const choice of event.choices ?? []) { const c = choice.delta?.content; if (typeof c === 'string') output += c; } }
   const parsed = z.object({ reply: z.string().trim().max(2000), questions: z.array(z.string().trim().max(200)).max(2).optional().catch(undefined), next_step: z.string().trim().max(500).optional() }).parse(JSON.parse(output.replace(/^```(?:json)?\s*|\s*```$/g, '')));
-  if (!parsed.reply) throw new Error('ריטה ממליצה לא לפנות: הכותב ביקש בלי מתווכים');
+  // No reply means Rita advises not to approach: keep her reason on the finding (shown in the card) instead of failing.
+  if (!parsed.reply) {
+    const reason = `ריטה ממליצה לא לפנות${parsed.next_step ? `: ${parsed.next_step}` : ' להודעה הזו'}`;
+    const kept = await admin.from('wa_group_monitor_findings').update({ last_error: reason, updated_at: new Date().toISOString() }).eq('id', finding.id).select('*').maybeSingle();
+    if (kept.error || !kept.data) throw new Error('הממצא השתנה, יש לרענן');
+    return Object.assign(kept.data, { questions: [] as string[] });
+  }
   const saved = await admin.from('wa_group_monitor_findings').update({ draft_message: parsed.reply, draft_version: finding.draft_version + 1, last_error: null, updated_at: new Date().toISOString() }).eq('id', finding.id).eq('draft_version', finding.draft_version).select('*').maybeSingle();
   if (saved.error || !saved.data) throw new Error('הממצא השתנה, יש לרענן');
   return Object.assign(saved.data, { questions: (parsed.questions ?? []).filter(Boolean) });

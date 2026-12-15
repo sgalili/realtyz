@@ -128,24 +128,31 @@ function FindingCard({ finding: f, workspace, paused, onDone }: { finding: Findi
   const phone = f.sender_chat_id?.split('@')[0] ?? null;
   const sent = f.status === 'replied';
   const canReply = f.status === 'new' && !!phone;
-  const draft = async (guidance?: string) => {
+  // A new draft from Rita replaces the text box, unless the broker already started writing their own.
+  const lastDraft = useRef(f.draft_message ?? '');
+  useEffect(() => { const next = f.draft_message ?? ''; if (next && next !== lastDraft.current) { setText(current => (!current.trim() || current === lastDraft.current ? next : current)); lastDraft.current = next; } }, [f.draft_message]);
+  const draft = async (guidance?: string, quiet = false) => {
     setBusy(true);
     try {
-      const result = await act({ data: { workspace, id: f.id, action: 'draft', ...(guidance ? { guidance } : {}) } }) as { questions?: string[] };
+      const result = await act({ data: { workspace, id: f.id, action: 'draft', ...(guidance ? { guidance } : {}) } }) as { questions?: string[]; draft_message?: string | null };
+      if (result?.draft_message) { setText(result.draft_message); lastDraft.current = result.draft_message; }
       setQuestions(result?.questions ?? []); setAnswer(''); onDone();
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'הניסוח נכשל'); }
+    } catch (e) { if (!quiet) toast.error(e instanceof Error ? e.message : 'הניסוח נכשל'); }
     finally { setBusy(false); }
   };
   // Rita always prepares a draft in her wording, even when the message gives little to go on.
   const drafted = useRef(false);
-  useEffect(() => { if (canReply && !f.draft_message && !paused && !drafted.current) { drafted.current = true; void draft(); } }, [canReply, f.draft_message, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (canReply && !f.draft_message && !f.last_error && !paused && !drafted.current) { drafted.current = true; void draft(undefined, true); } }, [canReply, f.draft_message, paused]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = async () => { setBusy(true); try { await act({ data: { workspace, id: f.id, action: 'send', confirmed: true, text: text.trim() } }); toast.success('ההודעה נשלחה'); setConfirm(false); onDone(); } catch (e) { toast.error(e instanceof Error ? e.message : 'השליחה נכשלה'); } finally { setBusy(false); } };
   const who = f.sender_name ?? (phone ? phone.replace(/^972/, '0') : 'השולח');
+  // Some senders have no saved name and WhatsApp returns their number as the name: show the number once.
+  const nameIsNumber = !!f.sender_name && !!phone && f.sender_name.replace(/\D/g, '').replace(/^0/, '972') === phone;
+  const senderLabel = nameIsNumber ? '' : (f.sender_name ?? 'שולח');
   return <article className="min-w-0 space-y-2 rounded-lg border border-border bg-card p-3">
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">{f.group_name ?? 'קבוצה'}</p>
-        <p className="text-xs text-muted-foreground">{f.sender_name ?? 'שולח'}{phone && <span dir="ltr" className="ms-2 inline-block">{phone.replace(/^972/, '0')}</span>}{f.message_at ? ` · ${new Date(f.message_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+        <p className="text-xs text-muted-foreground">{senderLabel}{phone && <span dir="ltr" className={senderLabel ? 'ms-2 inline-block' : 'inline-block'}>{phone.replace(/^972/, '0')}</span>}{f.message_at ? ` · ${new Date(f.message_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}</p>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         {f.lead_id && <Button asChild size="icon" variant="ghost" className="h-9 w-9" aria-label="כרטיס לקוח"><Link to="/lead-profile/$leadId" params={{ leadId: f.lead_id }}><UserRound className="size-5" /></Link></Button>}
@@ -165,7 +172,7 @@ function FindingCard({ finding: f, workspace, paused, onDone }: { finding: Findi
         <Button size="sm" variant="ghost" disabled={busy || paused} onClick={() => void draft()}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}ניסוח מחדש ע״י ריטה</Button>
       </div>
     </div> : !phone ? <p className="text-xs text-muted-foreground">מספר השולח לא זוהה, אפשר להגיב רק ידנית מתוך הקבוצה.</p> : null}
-    {f.last_error && <p className="text-xs text-destructive">{f.last_error}</p>}
+    {f.last_error && <p className={`text-xs ${f.last_error.startsWith('ריטה ממליצה') ? 'text-muted-foreground' : 'text-destructive'}`}>{f.last_error}</p>}
     <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl" className="max-w-md"><DialogHeader><DialogTitle>שליחת הודעה פרטית</DialogTitle></DialogHeader>
       <p className="text-sm">ההודעה תישלח מהוואטסאפ האישי שלך ל{who} (נמען אחד).</p>
       <p className="whitespace-pre-wrap rounded-md bg-muted p-2 text-sm">{text.trim()}</p>
