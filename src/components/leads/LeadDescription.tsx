@@ -22,22 +22,33 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
   const [draft, setDraft] = useState(text);
   const [saving, setSaving] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const measureRef = useRef<HTMLSpanElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const [fullHeight, setFullHeight] = useState(56);
-  const [shownHeight, setShownHeight] = useState(28);
+  /** How many characters of the folded text fit in two lines with "…" and the pencil; null when all of it fits. */
+  const [cut, setCut] = useState<number | null>(null);
+  const foldedText = descriptionBlocks(text).map(block => block.kind === 'tags' ? block.items.join(' · ') : block.value).join(' · ');
 
   useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
+    const box = measureRef.current;
+    if (!box) return;
+    const textNode = box.firstElementChild as HTMLSpanElement;
     const measure = () => {
-      setFullHeight(node.scrollHeight);
-      setShownHeight(node.clientHeight);
+      const limit = 2 * 28 + 2;
+      textNode.textContent = foldedText;
+      if (box.offsetHeight <= limit) { setCut(null); return; }
+      let lo = 0, hi = foldedText.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        textNode.textContent = `${foldedText.slice(0, mid).trimEnd()}…`;
+        if (box.offsetHeight <= limit) lo = mid; else hi = mid - 1;
+      }
+      setCut(lo);
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(node);
+    observer.observe(box.parentElement as HTMLElement);
     return () => observer.disconnect();
-  }, [text, expanded]);
+  }, [foldedText, editing]);
 
   if (editing) return (
     <form className="mx-auto mt-1 max-w-xl space-y-2 text-start" onSubmit={async event => { event.preventDefault(); if (!onSave) return; setSaving(true); try { await onSave(draft.trim()); setEditing(false); } finally { setSaving(false); } }}>
@@ -53,30 +64,31 @@ export function LeadDescription({ text, onSave }: { text: string; onSave?: (valu
   ) : null;
   const blocks = descriptionBlocks(text);
   // Folded, the lines run on one after another so the two lines are full, not broken.
-  const collapsedText = blocks.map(block => block.kind === 'tags' ? block.items.join(' · ') : block.value).join(' · ');
-  // Two lines by default, ending in "..." when there is more; the edit pencil sits just after the last shown line.
+  const collapsedText = foldedText;
+  // Two lines by default, ending in "..." when there is more; the edit pencil follows the last word, 6px after it.
+  const pencil = onSave ? <button type="button" aria-label="עריכת תיאור הלקוח" title="עריכת תיאור הלקוח" onClick={event => { event.stopPropagation(); setDraft(text); setEditing(true); }} className="ms-1.5 inline-flex h-5 w-5 translate-y-[3px] items-center justify-center rounded text-muted-foreground/40 align-baseline hover:bg-muted hover:text-foreground"><Pencil className="h-3.5 w-3.5" strokeWidth={1.6} /></button> : null;
+  const shown = expanded || cut == null ? collapsedText : `${collapsedText.slice(0, cut).trimEnd()}…`;
   return (
-    <div className="relative mx-auto mt-1 max-w-full text-center">
-      {onSave && <button type="button" aria-label="עריכת תיאור הלקוח" title="עריכת תיאור הלקוח" onClick={() => { setDraft(text); setEditing(true); }} style={{ top: Math.max(0, shownHeight - 30) }} className="absolute end-1 z-10 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/60 hover:bg-muted hover:text-foreground"><Pencil className="h-3.5 w-3.5" strokeWidth={1.7} /></button>}
-      <button
-        type="button"
-        className="w-full rounded-sm px-10 text-center outline-offset-4 transition-colors duration-200 motion-reduce:transition-none"
+    <div className="relative mt-0 w-full text-center">
+      {/* Hidden twin used to find how much text fits in two lines with the pencil after it. */}
+      <span ref={measureRef} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 block whitespace-pre-wrap break-words text-base leading-7"><span /><span className="ms-1.5 inline-block w-5" /></span>
+      <div
+        role="button"
+        tabIndex={0}
+        className="w-full cursor-pointer rounded-sm text-center outline-offset-4"
         aria-label={expanded ? 'כיווץ תיאור הלקוח' : 'הרחבת תיאור הלקוח'}
         aria-expanded={expanded}
-        onClick={() => setExpanded((value) => !value)}
+        onClick={() => setExpanded(value => !value)}
+        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setExpanded(value => !value); } }}
       >
-        <span
-          ref={ref}
-          className={`overflow-hidden whitespace-pre-wrap break-words text-base font-normal leading-7 text-muted-foreground transition-[max-height] duration-300 ease-in-out motion-reduce:transition-none ${expanded ? 'block' : 'line-clamp-2'}`}
-          style={{ maxHeight: expanded ? `${fullHeight}px` : '3.5rem' }}
-        >
+        <span ref={ref} className="block whitespace-pre-wrap break-words text-base font-normal leading-7 text-muted-foreground">
           {expanded && blocks.some(block => block.kind === 'tags')
-            ? blocks.map((block, index) => block.kind === 'tags'
+            ? <>{blocks.map((block, index) => block.kind === 'tags'
               ? <span key={index} className="my-1 flex flex-wrap justify-center gap-1.5">{block.items.map(item => <span key={item} className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-sm leading-6 text-foreground/80">{item}</span>)}</span>
-              : <span key={index} className="block">{block.value}</span>)
-            : expanded ? text : collapsedText}
+              : <span key={index} className="block">{block.value}</span>)}{pencil}</>
+            : <>{expanded ? text : shown}{pencil}</>}
         </span>
-      </button>
+      </div>
     </div>
   );
 }

@@ -1,20 +1,21 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ChevronUp, FileSignature, House, Plus, Search, User, type LucideProps } from 'lucide-react';
+import { ChevronUp, FileSignature, House, MessageCircle, Plus, Search, User, type LucideProps } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BrandIcon } from '@/components/BrandIcon';
+import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
 import './cardTools.css';
 
 /** One color per client card tool, so the WhatsApp logo and the scan never look alike. */
 export const CARD_TOOL_TONES = {
-  rita: { idle: 'text-primary hover:bg-primary/10', active: 'bg-primary text-primary-foreground [&_.tool-plus]:bg-primary', arrow: 'text-primary' },
+  rita: { idle: 'text-primary hover:bg-primary/10', active: 'bg-primary text-primary-foreground', arrow: 'text-primary' },
   // Hex colors on purpose: a global rule repaints any class that names sky or orange backgrounds.
   // WhatsApp scan: exactly the WhatsApp logo green.
-  scan: { idle: 'text-[#25D366] hover:bg-[#25D366]/10', active: 'bg-[#25D366] text-white [&_.tool-plus]:bg-[#25D366]', arrow: 'text-[#25D366]' },
-  signature: { idle: 'text-[#f97316] hover:bg-[#f97316]/10', active: 'bg-[#f97316] text-white [&_.tool-plus]:bg-[#f97316]', arrow: 'text-[#f97316]' },
-  matching: { idle: 'text-success hover:bg-success/10', active: 'bg-success text-white [&_.tool-plus]:bg-success', arrow: 'text-success' },
+  scan: { idle: 'text-[#25D366] hover:bg-[#25D366]/10', active: 'bg-[#25D366] text-white', arrow: 'text-[#25D366]' },
+  signature: { idle: 'text-[#f97316] hover:bg-[#f97316]/10', active: 'bg-[#f97316] text-white', arrow: 'text-[#f97316]' },
+  matching: { idle: 'text-[#ff7100] hover:bg-[#ff7100]/10', active: 'bg-[#ff7100] text-white', arrow: 'text-[#ff7100]' },
   // Chats: the same chat bubble and color as the side menu.
   chats: { idle: 'text-[hsl(var(--nav-chats))] hover:bg-[hsl(var(--nav-chats))]/10', active: 'bg-[hsl(var(--nav-chats))] text-white', arrow: 'text-[hsl(var(--nav-chats))]' },
-  task: { idle: 'text-lead-task hover:bg-lead-task/10', active: 'bg-lead-task text-white [&_.tool-plus]:bg-lead-task', arrow: 'text-lead-task' },
+  task: { idle: 'text-lead-task hover:bg-lead-task/10', active: 'bg-lead-task text-white', arrow: 'text-lead-task' },
 } as const;
 export type CardToolTone = keyof typeof CARD_TOOL_TONES;
 
@@ -35,7 +36,7 @@ export function CardToolButton({ tone, active, label, title, onClick, disabled, 
 }
 
 /** Finding properties is a search, so the corner holds a magnifying glass, not a plus. */
-const CornerSearch = () => <Search aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />;
+const CornerSearch = () => <Search aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 text-current" strokeWidth={3} />;
 
 /** Find properties for the client: a house with a magnifying glass in the top right corner. */
 export function HousePlusIcon({ className, ...props }: LucideProps) {
@@ -46,10 +47,18 @@ export function HousePlusIcon({ className, ...props }: LucideProps) {
 }
 
 /** Digital signature: the document with a plus in the top right corner, like the other tools. */
-export function SignaturePlusIcon({ className, ...props }: LucideProps) {
+export function SignaturePlusIcon({ className, count = 0, ...props }: LucideProps & { count?: number }) {
   return <span className="relative inline-flex shrink-0">
     <FileSignature className={className} {...props} />
-    <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-background text-current" strokeWidth={3} />
+    {count > 0 ? <ToolCountBadge count={count} /> : <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 text-current" strokeWidth={3} />}
+  </span>;
+}
+
+/** Chats: the bubble, with the number of unread messages from the client when there are any. */
+export function ChatsIcon({ className, count = 0, ...props }: LucideProps & { count?: number }) {
+  return <span className="relative inline-flex shrink-0">
+    <MessageCircle className={className} {...props} />
+    {count > 0 && <ToolCountBadge count={count} />}
   </span>;
 }
 

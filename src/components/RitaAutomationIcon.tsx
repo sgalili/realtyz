@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
  * a plus when off, a small orange robot in semi automatic, a green robot in full automatic (no background or frame); the face is then the
  * chosen identity (the default is "בשמי"), and the robot only when off.
  */
-export function RitaAutomationIcon({ mode, scopes = [], className, iconClassName, plusClassName = 'bg-background text-current', showPlus = false }: { showPlus?: boolean; mode: RitaMode; scopes?: string[]; className?: string; iconClassName?: string; plusClassName?: string }) {
+export function RitaAutomationIcon({ mode, scopes = [], className, iconClassName, plusClassName = 'text-current', showPlus = false }: { showPlus?: boolean; mode: RitaMode; scopes?: string[]; className?: string; iconClassName?: string; plusClassName?: string }) {
   const { settings } = usePlatformSettings();
   const identity = mode === 'off' ? null : showPlus ? ritaIdentityFor(settings.extra, scopes) : ritaIdentitySaved(settings.extra, scopes);
   return (
