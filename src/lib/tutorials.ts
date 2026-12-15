@@ -41,6 +41,13 @@ export const TUTORIALS: Record<string, Tutorial> = {
   ]},
   'page:/dashboard': { id: 'page:/dashboard', title: 'לוח בקרה', slides: [
     { icon: 'dashboard', title: 'הפעילות שלך בזמן אמת', body: 'מקבלים תמונת מצב עדכנית של לידים, נכסים, פניות ועסקאות, בלי לאסוף נתונים ממסכים שונים.', bullets: ['**מגמות ופעילות** מוצגות בצורה ברורה', '**לחיצה על נתון** מובילה לפרטים הרלוונטיים'] },
+    { icon: 'dashboard', target: '.dashboard-hero', title: 'המספרים של כל העמודים', body: 'מטלות, נכסים, קונים, צ׳אטים, קמפיינים וקרדיטים. אותם מספרים בדיוק כמו בתפריט, ולחיצה על קובייה פותחת את העמוד שלה.' },
+    { icon: 'tasks', target: '[data-dashboard-section="workspace-task-summary"]', title: 'מטלות ומעקבים', body: 'כמה משימות להיום, לשבוע הקרוב, באיחור, ללא תאריך וכמה הושלמו. לחיצה פותחת את הרשימה המסוננת.' },
+    { icon: 'properties', target: '[data-dashboard-section="kpis"]', title: 'מדדים מרכזיים', body: 'נכסים בטיפול, לידים חדשים, פגישות ועסקאות שנסגרו החודש מול היעד.' },
+    { icon: 'activity', target: '[data-dashboard-section="activity-and-neighborhoods"]', title: 'פעילות נדל״ן ושכונות', body: 'פניות, סיורים וחוזים אחרונים, ואיפה מתרכזים הנכסים שלך.' },
+    { icon: 'auto', target: '[data-dashboard-section="pending-listings"]', title: 'נכסים שזוהו אוטומטית', body: 'ריטה מזהה נכסים מתוך שיחות הוואטסאפ ומכינה אותם לאישור שלך. מאשרים, עורכים או מוחקים.' },
+    { icon: 'clients', target: '[data-dashboard-section="match-progress"]', title: 'התאמות לידים ונכסים', body: 'לכל לקוח מחפש רואים כמה נכסים התאימו לו. לחיצה פותחת את כרטיס הלקוח עם ההתאמות.' },
+    { icon: 'alert', target: '[data-dashboard-section="market-alerts"]', title: 'התראות שוק', body: 'רגעים שדורשים אותך עכשיו: בקשת הנחה, לקוח שמבקש סיור או מבקש לדבר איתך.', cta: 'פותחים כרטיסייה ומתחילים לעבוד' },
   ]},
   'page:/campaigns': { id: 'page:/campaigns', title: 'קמפיינים', slides: [
     { icon: 'campaigns', title: 'מהכנה ועד הפצה', body: 'בוחרים נכס, יוצרים תוכן ובודקים טיוטה לפני שליחה. ללא חיבור אפשר לשמור בממתין לפרסום; לאחר החיבור משחררים לפרסום או לתזמון באישור שלך.', bullets: ['**תזמון ושליחה** מהמסך שאתם כבר מכירים', '**מעקב אחרי סטטוס ההפצה** לכל יעד'] },

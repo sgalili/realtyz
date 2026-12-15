@@ -1,5 +1,6 @@
 import type { DemoType } from '@/pages/demo/demoData';
 import { DEMO_TYPES } from '@/pages/demo/demoData';
+import { buildRecordingDashboard } from './demoRecordingSeed';
 // Square app logo: the office logo slot shows the square TORAFF mark, never the wide wordmark.
 const logo = '/icon-512.png';
 const DEMO_WALLET_CREDITS = 485;
@@ -138,6 +139,12 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
   ledger.push(...[60, 40, lastTopup].map((amount_ils, i) => ({ id: demoId(1600+i), user_id: owner, workspace_owner_id: owner, amount_ils, amount: amount_ils*4, type: 'topup', note: 'הפקדה בכרטיס אשראי', reference_id: null, created_at: new Date(Date.now() - (20-i*6)*86400000).toISOString() })));
   const balance = ledger.reduce((sum,row) => sum + Number(row.amount_ils), 0);
   tables.credit_wallets = [{ user_id: owner, balance_ils: balance, locked_at: null, frozen: false }];
+  // Dashboard cards: listings Rita spotted in chats, lead to property matches and open market alerts.
+  const board = buildRecordingDashboard(owner, leads.map(l => ({ id: String(l.id), full_name: (l.full_name as string) ?? null, phone_number: (l.phone_number as string) ?? null, preferences: { lead_kind: l.lead_kind } })), listings.map(l => ({ id: String(l.id), property_title: (l.property_title as string) ?? null, address: (l.address as string) ?? null, city: (l.city as string) ?? null, deal_type: (l.deal_type as string) ?? null })));
+  tables.listings = [...(tables.listings ?? listings), ...board.pendingListings.map(row => ({ ...row, photos: [], images: [] }))];
+  tables.deal_room_matches = board.matches.map(m => { const lead = leads.find(l => l.id === m.lead_id); const listing = listings.find(l => l.id === m.listing_id); return { ...m, leads: { full_name: lead?.full_name ?? null, profile_picture_url: lead?.avatar_url ?? null }, listings: { property_title: listing?.property_title ?? null, city: listing?.city ?? null } }; });
+  tables.escalation_alerts = board.alerts;
+  tables.buyer_search_jobs = board.buyerSearchJobs;
   projects.forEach((p,i) => { Object.assign(p, { photos: demoPropertyPhotos(i), images: demoPropertyPhotos(i), price_from: 2200000, available_units: 4, project_stage: 'construction', deal_type: 'sale' }); p.apartments.forEach((unit,j) => Object.assign(unit, { photos: demoPropertyPhotos(i+j), sqm: unit.area_sqm, size_sqm: unit.area_sqm })); });
   return { role, platformMode, owner, name, user, profile, workspaces: platformMode === 'brokers_only' ? workspaces.filter(w => w.is_self) : workspaces, roles: platformMode === 'brokers_only' ? ['agent'] : demoRoles[role], tables, listings, leads, developers, projects, groups, ledger };
 }

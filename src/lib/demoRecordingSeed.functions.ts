@@ -61,7 +61,10 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
       const listings = await supabaseAdmin.from('listings').insert(seed.listings as never);
       if (listings.error) throw new Error(`הוספת הנכסים נכשלה: ${listings.error.message}`);
     }
-    const { count } = await supabaseAdmin.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).eq('is_demo', true);
+    // Earlier seeds flagged the clients as is_demo, which hides them from every list and counter: turn them into real rows.
+    const { data: hidden } = await supabaseAdmin.from('leads').select('id, preferences').eq('workspace_owner_id', owner).eq('is_demo', true);
+    for (const row of hidden ?? []) await supabaseAdmin.from('leads').update({ is_demo: false, preferences: { ...((row.preferences ?? {}) as Record<string, unknown>), recording_seed: true } } as never).eq('id', row.id);
+    const { count } = await supabaseAdmin.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('preferences', { recording_seed: true });
     let addedLeads = 0;
     if (!count) {
     const leads = await supabaseAdmin.from('leads').insert(seed.leads as never);
@@ -73,7 +76,7 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     }
     // Activity and campaigns are built from the rows in the database, so a repeated click completes whatever is missing.
     const [{ data: dbLeads }, { data: dbListings }] = await Promise.all([
-      supabaseAdmin.from('leads').select('id,full_name,phone_number,preferences').eq('workspace_owner_id', owner).eq('is_demo', true),
+      supabaseAdmin.from('leads').select('id,full_name,phone_number,preferences').eq('workspace_owner_id', owner).contains('preferences', { recording_seed: true }),
       supabaseAdmin.from('listings').select('id,property_title,address,city,deal_type').eq('workspace_owner_id', owner).like('slug', 'demo-rec-%'),
     ]);
     const leadRows = (dbLeads ?? []) as never[]; const listingRows = (dbListings ?? []) as never[];
@@ -93,6 +96,8 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     if (!pendingCount) { const r = await supabaseAdmin.from('listings').insert(board.pendingListings as never); if (r.error) notes.push(`נכסים שזוהו: ${r.error.message}`); }
     const { count: matchCount } = await supabaseAdmin.from('deal_room_matches').select('id', { count: 'exact', head: true }).eq('broker_id', owner);
     if (!matchCount && board.matches.length) { const r = await supabaseAdmin.from('deal_room_matches').insert(board.matches as never); if (r.error) notes.push(`התאמות: ${r.error.message}`); }
+    const { count: jobCount } = await supabaseAdmin.from('buyer_search_jobs').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('criteria', { recording_seed: true });
+    if (!jobCount && board.buyerSearchJobs.length) { const r = await supabaseAdmin.from('buyer_search_jobs').insert(board.buyerSearchJobs as never); if (r.error) notes.push(`חיפושי קונים: ${r.error.message}`); }
     const { count: alertCount } = await supabaseAdmin.from('escalation_alerts').select('id', { count: 'exact', head: true }).eq('user_id', owner).contains('metadata', { recording_seed: true });
     if (!alertCount) { const r = await supabaseAdmin.from('escalation_alerts').insert(board.alerts as never); if (r.error) notes.push(`התראות שוק: ${r.error.message}`); }
     // Campaign history needs the connected personal WhatsApp; the job type is copied from a real personal campaign row.

@@ -41,7 +41,7 @@ export function CollapsibleSection({
   useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen, setOpen]);
 
   return (
-    <section className={cn('overflow-hidden rounded-2xl border border-border/60 bg-card py-2 shadow-xs', className)} dir="rtl">
+    <section data-dashboard-section={id} className={cn('overflow-hidden rounded-2xl border border-border/60 bg-card py-2 shadow-xs', className)} dir="rtl">
       <Button variant="ghost"
         type="button"
         onClick={() => setOpen((v) => !v)}
