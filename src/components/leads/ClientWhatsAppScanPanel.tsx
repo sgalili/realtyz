@@ -210,7 +210,7 @@ export function ClientWhatsAppScanPanel({
             {ritaMode !== 'off' && draftQuery.data && (
               <section aria-labelledby="scan-draft-title" className="space-y-2">
                 <h3 id="scan-draft-title" className="text-base font-bold">טיוטה לשליחה ללקוח</h3>
-                <CampaignReplyDrafts instance={draftQuery.data.instance} chat={draftQuery.data.chat} />
+                <CampaignReplyDrafts instance={draftQuery.data.instance} chat={draftQuery.data.chat} batch={`scan:${leadId}`} />
               </section>
             )}
 
