@@ -27,15 +27,17 @@ function SelfAvatar({ className = SIZE }: { className?: string }) {
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const read = useServerFn(getPersonalWaProfile);
-  const profile = useQuery({ queryKey: ['personal-wa-identity', workspace, user?.id, 'primary'], enabled: !!workspace && !!user && user.id === workspace, staleTime: 300000, retry: false, refetchOnWindowFocus: false, queryFn: () => read({ data: { workspace: workspace ?? '' } }) });
-  const image = profile.data?.avatarUrl;
+  const profile = useQuery({ queryKey: ['personal-wa-identity', workspace, user?.id, 'primary'], enabled: !!workspace && !!user, staleTime: 300000, retry: false, refetchOnWindowFocus: false, queryFn: () => read({ data: { workspace: workspace ?? '' } }) });
+  // The same read as the profile card (any workspace the user works in), then the user's own saved photo.
+  const own = useQuery({ queryKey: ['own-profile-avatar', user?.id], enabled: !!user, staleTime: 300000, queryFn: async () => (await supabase.from('profiles').select('avatar_url').eq('id', user!.id).maybeSingle()).data?.avatar_url ?? null });
+  const image = profile.data?.avatarUrl || own.data || (user?.user_metadata as { avatar_url?: string } | undefined)?.avatar_url;
   // No photo from the connection: fetch the WhatsApp photo once into the profile, then read again.
   useEffect(() => {
-    if (!profile.isFetched || image || !user || user.id !== workspace || syncTried.has(user.id)) return;
+    if (!profile.isFetched || !own.isFetched || image || !user || syncTried.has(user.id)) return;
     syncTried.add(user.id);
     void supabase.functions.invoke('sync-owner-wa-avatar', { body: {} }).then(({ data }) => {
-      if ((data as { updated?: boolean; avatar_url?: string } | null)?.updated || (data as { avatar_url?: string } | null)?.avatar_url) void profile.refetch();
+      if ((data as { updated?: boolean; avatar_url?: string } | null)?.updated || (data as { avatar_url?: string } | null)?.avatar_url) { void profile.refetch(); void own.refetch(); }
     }).catch(() => {});
-  }, [profile.isFetched, image, user, workspace]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile.isFetched, own.isFetched, image, user]); // eslint-disable-line react-hooks/exhaustive-deps
   return image ? <img src={image} alt="" referrerPolicy="no-referrer" className={className} /> : <Fallback className={className} />;
 }
