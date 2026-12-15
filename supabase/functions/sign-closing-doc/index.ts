@@ -83,6 +83,7 @@ Deno.serve(async (req) => {
           pdf_url: signed?.signedUrl ?? null,
           property_address: (doc.fields as any)?.property_address ?? null,
           tour_date: (doc.fields as any)?.tour_date ?? null,
+          intro_text: (doc.fields as any)?.intro_text ?? null,
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );

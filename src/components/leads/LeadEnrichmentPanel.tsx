@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { FieldEditActions } from '@/components/ui/field-edit-actions';
 import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -172,6 +173,36 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
     }
   }
 
+  const phoneDirty = phone !== formatPhoneAsTyped(lead.phone_number);
+  const whatsappDirty = whatsapp !== formatPhoneAsTyped(effectiveWhatsApp(lead));
+  const emailDirty = email.trim() !== (lead.email ?? '');
+  const addressDirty = address.trim() !== (lead.address ?? '');
+  function savePhone() {
+    if (phone && !/^05\d-\d{7}$/.test(phone)) {
+      toast.error('מספר טלפון לא תקין. יש להזין בפורמט 05X-XXXXXXX');
+      setPhone(formatPhoneAsTyped(lead.phone_number));
+      return;
+    }
+    const normalized = phone ? normalizePhoneForStorage(phone) : null;
+    if (normalized !== (lead.phone_number ?? null)) void persist({ col: { phone_number: normalized } }, 'phone');
+  }
+  function saveWhatsapp() {
+    if (whatsapp && !/^05\d-\d{7}$/.test(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
+    const normalized = whatsapp ? normalizePhoneForStorage(whatsapp) : null;
+    const override = normalized === lead.phone_number ? null : normalized;
+    if (override !== (prefs.whatsapp_number ?? null)) void persist({ pref: { whatsapp_number: override } }, 'whatsapp');
+    if (!whatsapp) setWhatsapp(formatPhoneAsTyped(lead.phone_number));
+  }
+  function saveEmail() {
+    const v = email.trim();
+    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toast.error('דוא״ל לא תקין'); return; }
+    if ((v || null) !== (lead.email ?? null)) void persist({ col: { email: v || null } }, 'email');
+  }
+  function saveAddress() {
+    const v = address.trim();
+    if ((v || null) !== (lead.address ?? null)) void persist({ col: { address: v || null } }, 'address');
+  }
+
   async function persistSocials(next: SocialEntry[]) {
     setSocials(next);
     const clean = next.filter((s) => s.handle.trim().length > 0);
@@ -191,67 +222,49 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
+            <FieldEditActions dirty={phoneDirty} onSave={savePhone} onCancel={() => setPhone(formatPhoneAsTyped(lead.phone_number))}>
             <InlineLabeledField icon={savingField === 'phone' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PhoneIcon className="h-3.5 w-3.5 text-slate-700" />} label="טלפון">
               <Input
                 type="tel"
                 inputMode="tel"
                 value={phone}
                 onChange={(e) => setPhone(formatPhoneAsTyped(e.target.value))}
-                onBlur={() => {
-                  if (phone && !/^05\d-\d{7}$/.test(phone)) {
-                    toast.error('מספר טלפון לא תקין. יש להזין בפורמט 05X-XXXXXXX');
-                    setPhone(formatPhoneAsTyped(lead.phone_number));
-                    return;
-                  }
-                  const normalized = phone ? normalizePhoneForStorage(phone) : null;
-                  if (normalized !== (lead.phone_number ?? null)) {
-                    persist({ col: { phone_number: normalized } }, 'phone');
-                  }
-                }}
                 className="h-8 text-sm"
                 dir="ltr"
                 maxLength={11}
               />
             </InlineLabeledField>
+            </FieldEditActions>
+            <FieldEditActions dirty={whatsappDirty} onSave={saveWhatsapp} onCancel={() => setWhatsapp(formatPhoneAsTyped(effectiveWhatsApp(lead)))}>
             <InlineLabeledField icon={<BrandIcon name="whatsapp" className="h-4 w-4 text-foreground" />} label="מספר וואטסאפ">
-              <Input id={`wa-${lead.id}`} type="tel" inputMode="tel" dir="ltr" maxLength={11} value={whatsapp} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} onBlur={() => {
-                if (whatsapp && !/^05\d-\d{7}$/.test(whatsapp)) { toast.error('מספר וואטסאפ לא תקין'); return; }
-                const normalized = whatsapp ? normalizePhoneForStorage(whatsapp) : null;
-                const override = normalized === lead.phone_number ? null : normalized;
-                if (override !== (prefs.whatsapp_number ?? null)) void persist({pref:{whatsapp_number:override}},'whatsapp');
-                if (!whatsapp) setWhatsapp(formatPhoneAsTyped(lead.phone_number));
-              }} className="h-8 text-sm" />
+              <Input id={`wa-${lead.id}`} type="tel" inputMode="tel" dir="ltr" maxLength={11} value={whatsapp} onChange={e => setWhatsapp(formatPhoneAsTyped(e.target.value))} className="h-8 text-sm" />
             </InlineLabeledField>
+            </FieldEditActions>
           </div>
+          <FieldEditActions dirty={emailDirty} onSave={saveEmail} onCancel={() => setEmail(lead.email ?? '')}>
           <InlineLabeledField icon={savingField === 'email' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AtSign className="h-3.5 w-3.5 text-slate-700" />} label="דוא״ל">
             <Input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              onBlur={() => {
-                const v = email.trim();
-                if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toast.error('דוא״ל לא תקין'); return; }
-                if ((v || null) !== (lead.email ?? null)) persist({ col: { email: v || null } }, 'email');
-              }}
               className="h-8 text-right text-sm"
               dir="ltr"
               maxLength={255}
             />
           </InlineLabeledField>
+          </FieldEditActions>
           {/* Address sits before city, matching how brokers dictate a location. */}
           <div className="grid grid-cols-2 gap-3">
+            <FieldEditActions dirty={addressDirty} onSave={saveAddress} onCancel={() => setAddress(lead.address ?? '')}>
             <InlineLabeledField icon={savingField === 'address' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5 text-slate-700" />} label="כתובת">
               <Input
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                onBlur={() => {
-                  const v = address.trim();
-                  if ((v || null) !== (lead.address ?? null)) persist({ col: { address: v || null } }, 'address');
-                }}
                 className="h-8 text-sm"
                 maxLength={200}
               />
             </InlineLabeledField>
+            </FieldEditActions>
             <InlineLabeledField icon={savingField === 'city' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Building2 className="h-3.5 w-3.5 text-slate-700" />} label="עיר">
               <IsraeliCityPicker
                 value={city}

@@ -24,6 +24,8 @@ const BodySchema = z.object({
   document_id: z.string().uuid(),
   message: z.string().max(2000).optional(),
   site_url: z.string().url().optional(),
+  // The document name as edited by the broker in the message preview.
+  title: z.string().trim().min(1).max(200).optional(),
 });
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -87,6 +89,10 @@ Deno.serve(async (req) => {
     }
     if (doc.status === "signed") {
       return new Response(JSON.stringify({ error: "Document already signed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (parsed.data.title && parsed.data.title !== doc.title) {
+      const { error: titleErr } = await admin.from("closing_documents").update({ title: parsed.data.title }).eq("id", doc.id);
+      if (!titleErr) doc.title = parsed.data.title;
     }
 
     // ---- Workspace identity: the verified WhatsApp number of THIS workspace ----

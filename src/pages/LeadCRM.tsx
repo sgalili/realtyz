@@ -2707,7 +2707,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
                 <div className={`transition-opacity duration-500 ${cardPanel ? 'pointer-events-auto cursor-pointer opacity-35' : 'opacity-100'}`} onClickCapture={event => { if (!cardPanel) return; event.preventDefault(); event.stopPropagation(); setCardPanel(null); }} aria-hidden={cardPanel ? true : undefined}>
 
-                <div className="-mt-[10px] w-full min-w-0 px-2 text-center">
+                <div className="-mt-[6px] w-full min-w-0 px-2 pt-0.5 text-center">
                   <LeadDescription key={selectedVoter.id} text={leadDescription} onSave={saveDescription} />
                 </div>
 

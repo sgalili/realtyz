@@ -739,7 +739,7 @@ ${shareUrl}
             const mine = msg.role === 'user';
             return <div key={i}>{shouldShowChatDateDivider(msg.created_at, i > 0 ? messages[i - 1]?.created_at : null) && <ChatDateDivider date={msg.created_at} />}<div className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
               {mine ? <RitaUserAvatar className="mt-0.5 h-7 w-7 shrink-0 border border-border" /> : <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />}
-              <MessageContent className={cn('rounded-lg px-3 py-2 text-xs', mine ? 'bg-primary text-primary-foreground' : msg.type === 'error' ? 'bg-muted text-destructive' : 'bg-muted text-foreground')}>
+              <MessageContent className={cn('rounded-lg px-3 py-2 text-xs', mine ? 'chat-tail-left !bg-[#d9fdd3] !text-[#111b21]' : msg.type === 'error' ? 'chat-tail-right bg-muted text-destructive' : 'chat-tail-right bg-muted text-foreground')}>
                   {(() => { const parsed = mine ? { text: String(msg.content ?? ''), links: [] } : extractRitaActionLinks(String(msg.content ?? '')); return <><MessageResponse className="leading-relaxed">{parsed.text}</MessageResponse>{parsed.links.map(link => <Button key={link.href} type="button" size="sm" variant="outline" className="mt-2 h-8 text-xs" data-primary-action="false" onClick={() => navigate(link.href)}>{link.label}</Button>)}</>; })()}
 
                 {msg.data && Array.isArray(msg.data) && msg.data.length > 0 && (

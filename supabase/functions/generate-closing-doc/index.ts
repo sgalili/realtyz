@@ -34,6 +34,8 @@ const BodySchema = z.object({
   // custom_pdf: the broker's own PDF (base64, up to 8 MB) is sent for signature as is, with the signature page appended on signing.
   custom_pdf_base64: z.string().max(11_500_000).optional(),
   custom_title: z.string().trim().max(160).optional(),
+  // Optional note from the broker, shown to the client above the document on the signing page.
+  intro_text: z.string().trim().max(1500).optional(),
   listing_id: z.string().uuid().nullish(),
   tour_id: z.string().uuid().nullish(),
   terms: z.string().max(4000).optional(),
@@ -320,7 +322,7 @@ Deno.serve(async (req) => {
       lead_id,
       listing_id: resolvedListingId,
       template_key,
-      title: `${title} — ${signerName}`,
+      title: `${title} עבור ${signerName}`,
       status: "draft",
       pdf_path: path,
       sign_token: signToken,
@@ -341,6 +343,7 @@ Deno.serve(async (req) => {
         partner_broker_name: isCommissionSharing ? partnerBrokerName : null,
         partner_broker_license: isCommissionSharing ? parsed.data.partner_broker_license ?? null : null,
         commission_share_percent: isCommissionSharing ? sharePercent : null,
+        intro_text: parsed.data.intro_text || null,
 
       },
     });
