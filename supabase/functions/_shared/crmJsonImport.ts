@@ -1,3 +1,4 @@
+import { cityFromText } from "./israelCities.ts";
 /**
  * JSON CRM ingestion engine (contacts + properties).
  *
@@ -196,8 +197,14 @@ export function mapContact(rec: Record<string, any>) {
   }
   const notes = str(pick(rec, ["notes", "note", "הערות", "הערה", "סיכום"]));
   const prefs = pick(rec, ["preferences", "העדפות", "דרישות"]);
+  // A buyer's city often arrives only inside the requirements or notes ("3-4 חדרים הרצליה"): keep it in the card's city field too.
+  if (!out.city) {
+    const freeText = [typeof prefs === "string" ? prefs : prefs && typeof prefs === "object" ? JSON.stringify(prefs) : "", notes ?? "", out.interest_tag ?? "", out.address ?? "", out.neighborhood ?? ""].join(" ");
+    out.city = cityFromText(freeText) ?? undefined;
+  }
+  const preferenceObject = prefs && typeof prefs === "object" ? prefs : typeof prefs === "string" && prefs.trim() ? { requirements: [prefs.trim()] } : undefined;
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
-  return { fields: out, notes, preferences: prefs && typeof prefs === "object" ? prefs : undefined };
+  return { fields: out, notes, preferences: preferenceObject };
 }
 
 export function mapProperty(rec: Record<string, any>) {
