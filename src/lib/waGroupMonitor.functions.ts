@@ -78,7 +78,7 @@ export const actOnWaGroupFinding = createServerFn({ method: 'POST' }).middleware
   const finding = found.data;
   if (data.action === 'dismiss') { await supabaseAdmin.from('wa_group_monitor_findings').update({ status: 'dismissed', mode: 'manual' }).eq('id', data.id); return { ok: true }; }
   await requireWaActivityRunning(supabaseAdmin, data.workspace, finding.instance_id);
-  if (data.action === 'draft') { const drafted = await draftWaReply(supabaseAdmin, finding, data.guidance); return { ok: true, questions: drafted.questions as string[] }; }
+  if (data.action === 'draft') { const drafted = await draftWaReply(supabaseAdmin, finding, data.guidance); return { ok: true, questions: drafted.questions as string[], draft_message: drafted.draft_message ?? null }; }
   if (data.action === 'mode') {
     if (!data.mode) throw new Error('יש לבחור מצב');
     if (data.mode === 'autopilot' && !data.confirmed) throw new Error('טייס אוטומטי דורש הסכמה נפרדת לשליחה');
@@ -88,7 +88,8 @@ export const actOnWaGroupFinding = createServerFn({ method: 'POST' }).middleware
     if (data.mode === 'autopilot' && saved.data.status === 'new' && maySendFinding('autopilot', false, true)) {
       const drafted = await draftWaReply(supabaseAdmin, saved.data);
       const { sendInitialMonitorReply } = await import('./waMonitorConversation.server');
-      await sendInitialMonitorReply(supabaseAdmin, drafted, drafted.draft_message ?? '', context.userId);
+      // Rita may advise not to approach: then nothing is sent.
+      if (drafted.draft_message) await sendInitialMonitorReply(supabaseAdmin, drafted, drafted.draft_message, context.userId);
     }
     return { ok: true };
   }
