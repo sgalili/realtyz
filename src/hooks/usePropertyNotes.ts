@@ -25,13 +25,13 @@ export type PropertyNote = {
 };
 
 const NOTE_KIND_LABEL: Record<PropertyNote['kind'], string> = {
-  note: 'פתק',
+  note: 'הערה',
   interaction: 'סיכום שיחה',
   office: 'הערת משרד',
 };
 
 export function propertyNoteKindLabel(kind: PropertyNote['kind']) {
-  return NOTE_KIND_LABEL[kind] ?? 'פתק';
+  return NOTE_KIND_LABEL[kind] ?? 'הערה';
 }
 
 /** First usable photo URL out of a listing row. */

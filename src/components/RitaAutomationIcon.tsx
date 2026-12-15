@@ -17,7 +17,7 @@ export function RitaAutomationIcon({ mode, scopes = [], className, iconClassName
   return (
     <span className={cn('relative inline-flex shrink-0', className)} data-rita-identity={identity ?? 'none'}>
       {identity
-        ? <IdentityAvatar who={identity} className={cn(showPlus ? 'h-[30px] w-[30px]' : 'h-[23px] w-[23px]', 'shrink-0 rounded-full object-cover', showPlus ? undefined : iconClassName)} />
+        ? <IdentityAvatar who={identity} className={cn(showPlus ? 'h-[27px] w-[27px]' : 'h-[23px] w-[23px]', 'shrink-0 rounded-full object-cover', showPlus ? undefined : iconClassName)} />
         : <Bot className={cn('h-[23px] w-[23px]', iconClassName)} strokeWidth={1.8} aria-hidden />}
       {showPlus && mode === 'off' && <Plus aria-hidden="true" className={cn('tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 rounded-full', plusClassName)} strokeWidth={3} />}
       {showPlus && mode !== 'off' && <Bot aria-hidden="true" data-rita-mode-dot={mode} className={cn('absolute -right-2 -top-2 h-3.5 w-3.5', mode === 'autopilot' ? 'text-[#00e640]' : 'text-[#f97316]')} strokeWidth={2.6} />}

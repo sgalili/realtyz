@@ -84,7 +84,7 @@ export const TASK_STATUS_LABEL: Record<string, string> = {
 };
 
 export const NOTE_ACTION_LABEL: Record<string, string> = {
-  note: 'פתק',
+  note: 'הערה',
   interaction: 'סיכום שיחה',
 };
 
@@ -321,8 +321,8 @@ export function useCommandCenterTasks() {
           id: n.id,
           source: 'note',
           title: lead?.full_name
-            ? `${NOTE_ACTION_LABEL[kind] ?? 'פתק'} · ${lead.full_name}`
-            : (labelOfListing(listing) ?? NOTE_ACTION_LABEL[kind] ?? 'פתק'),
+            ? `${NOTE_ACTION_LABEL[kind] ?? 'הערה'} · ${lead.full_name}`
+            : (labelOfListing(listing) ?? NOTE_ACTION_LABEL[kind] ?? 'הערה'),
           description: n.content ?? null,
           priority: 'low',
           status: 'note',
