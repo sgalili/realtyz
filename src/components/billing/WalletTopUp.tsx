@@ -9,7 +9,8 @@ import type { GrowCustomerField, GrowPaymentMethod } from '../../../supabase/fun
 import { toast } from 'sonner';
 import { PaymentMethodLogo } from './PaymentMethodLogo';
 import { WalletPackageSelector } from './WalletPackageSelector';
-import { validWalletPackage } from '../../../supabase/functions/_shared/walletPackage';
+import { validWalletPackage, walletPackage } from '../../../supabase/functions/_shared/walletPackage';
+import { getCreditsPerIls } from '@/lib/credits';
 
 const methods: { id: GrowPaymentMethod; label: string }[] = [
   { id: 'bit', label: 'ביט' },
@@ -20,7 +21,7 @@ const methods: { id: GrowPaymentMethod; label: string }[] = [
 ];
 const labels: Record<GrowCustomerField, string> = { full_name: 'שם מלא', phone: 'מה הטלפון הנייד שלך?', email: 'אימייל', national_id: 'תעודת זהות' };
 type Offer = { available: boolean; methods: { id: GrowPaymentMethod; fields: GrowCustomerField[] }[] };
-export function WalletTopUp() {
+export function WalletTopUp({ onCancel }: { onCancel?: () => void } = {}) {
   const [method, setMethod] = useState<GrowPaymentMethod | null>(null);
   const [amount, setAmount] = useState('5');
   const [values, setValues] = useState({ full_name: '', phone: '', email: '', national_id: '' });
@@ -59,6 +60,16 @@ export function WalletTopUp() {
   }
   return <div className="space-y-4">
     <WalletPackageSelector value={amount} onChange={setAmount} />
+    {validWalletPackage(Number(amount)) && (() => {
+      const pkg = walletPackage(Number(amount), getCreditsPerIls());
+      return <dl aria-label="סיכום הרכישה" className="space-y-1.5 rounded-xl bg-muted/50 p-4 text-sm">
+        <div className="flex justify-between"><dt className="text-muted-foreground">חבילה</dt><dd className="tabular-nums">{Number(amount).toLocaleString('he-IL')} ₪</dd></div>
+        {pkg.percent > 0 && <div className="flex justify-between text-success"><dt>בונוס {pkg.percent}%</dt><dd className="tabular-nums">+{pkg.bonusIls.toLocaleString('he-IL')} ₪</dd></div>}
+        <div className="flex justify-between"><dt className="text-muted-foreground">קרדיטים לארנק</dt><dd className="tabular-nums">{pkg.credits.toLocaleString('he-IL', { maximumFractionDigits: 2 })}</dd></div>
+        <div className="flex justify-between border-t border-border pt-1.5 text-base font-bold"><dt>לתשלום</dt><dd className="tabular-nums">{Number(amount).toLocaleString('he-IL')} ₪</dd></div>
+      </dl>;
+    })()}
+    {!method && <p className="text-sm font-semibold">אמצעי תשלום</p>}
     {(offer.data as { environment?: string } | undefined)?.environment === 'sandbox' && <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">מצב בדיקות: תשלום זה אינו אמיתי והארנק לא יזוכה.</p>}
     {offer.isLoading && <Loader2 role="status" aria-label="טעינת אמצעי תשלום" className="mx-auto h-5 w-5 animate-spin" />}
     {offer.isError && <div role="alert" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">לא ניתן לטעון אמצעי תשלום<Button variant="ghost" onClick={() => void offer.refetch()}>ניסיון נוסף</Button></div>}
@@ -71,8 +82,10 @@ export function WalletTopUp() {
       {method === 'bit' && <p className="text-sm text-muted-foreground">אימות המספר ואישור התשלום יושלמו בביט.</p>}
       {method === 'bank_transfer' && <div className="border-s-2 border-border ps-3 text-sm text-muted-foreground"><p>פרטי הבנק, הסניף, החשבון והאסמכתה יוצגו בעמוד התשלום.</p><p>הארנק יזוכה רק לאחר אישור קבלת ההעברה.</p></div>}
       {!selected && <p role="status" className="text-sm text-muted-foreground">התשלום ייפתח לאחר השלמת חיבור אמצעי התשלום.</p>}
-      <Button type="submit" className="min-h-12 w-full" disabled={!valid || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : method === 'apple_pay' || method === 'google_pay' ? <PaymentMethodLogo method={method} /> : <LockKeyhole className="h-4 w-4" />}{method === 'apple_pay' ? 'תשלום עם Apple Pay' : method === 'google_pay' ? 'תשלום עם Google Pay' : 'תשלום מאובטח'}</Button>
+      <div className="flex gap-2">{onCancel && <Button type="button" variant="outline" className="min-h-12 flex-1" onClick={onCancel}>ביטול</Button>}
+      <Button type="submit" className="min-h-12 flex-[2]" disabled={!valid || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : method === 'apple_pay' || method === 'google_pay' ? <PaymentMethodLogo method={method} /> : <LockKeyhole className="h-4 w-4" />}{method === 'apple_pay' ? 'תשלום עם Apple Pay' : method === 'google_pay' ? 'תשלום עם Google Pay' : 'תשלום מאובטח'}</Button></div>
     </form>}
+    {!method && onCancel && <Button type="button" variant="outline" className="min-h-12 w-full" onClick={onCancel}>ביטול</Button>}
   </div>;
 }
 function localPhone(raw: string) {

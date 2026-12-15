@@ -144,7 +144,7 @@ export default function Wallet() {
           <h2 className="flex items-center gap-2 text-lg font-bold"><WalletIcon className="h-5 w-5" />טעינת ארנק</h2>
           <Button variant="ghost" size="icon" aria-label="סגירת טעינת ארנק" onClick={() => setTopupOpen(false)}><X className="h-4 w-4" /></Button>
         </div>
-        <WalletTopUp />
+        <WalletTopUp onCancel={() => setTopupOpen(false)} />
       </section>}
 
       <Tabs defaultValue="payments">
