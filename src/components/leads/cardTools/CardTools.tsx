@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ChevronUp, Plus, User, type LucideProps } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import './cardTools.css';
@@ -43,7 +43,25 @@ export function PersonPlusIcon({ className, ...props }: LucideProps) {
  * and closes with an up arrow (or by tapping the tool again). Inner close buttons are hidden.
  */
 export function CardToolPanel({ tone, icon, title, onClose, children }: { tone: CardToolTone; icon: ReactNode; title: string; onClose: () => void; children: ReactNode }) {
-  return <section dir="rtl" aria-label={title} className="crm-tool-panel relative z-20 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+  const ref = useRef<HTMLElement>(null);
+  // Opening a tool while scrolled down inserts the panel above the viewport (and scroll anchoring pushes it further up):
+  // bring its top right under the sticky toolbar.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const scroller = el?.closest('main');
+    if (!el || !scroller) return;
+    const align = () => {
+      let bar: Element | null = el.previousElementSibling;
+      while (bar && getComputedStyle(bar).position !== 'sticky') bar = bar.previousElementSibling;
+      const limit = bar ? bar.getBoundingClientRect().bottom : scroller.getBoundingClientRect().top;
+      const top = el.getBoundingClientRect().top;
+      if (top < limit - 1 || top > scroller.getBoundingClientRect().bottom - 80) scroller.scrollTop += top - limit;
+    };
+    align();
+    const frame = requestAnimationFrame(align);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <section ref={ref} dir="rtl" aria-label={title} className="crm-tool-panel relative z-20 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
     <header className="flex items-center gap-2 border-b border-border px-3 py-2">
       <span className={cn('inline-flex h-10 w-10 shrink-0 items-center justify-center', CARD_TOOL_TONES[tone].arrow)}>{icon}</span>
       <h2 className="min-w-0 flex-1 truncate text-base font-bold">{title}</h2>
