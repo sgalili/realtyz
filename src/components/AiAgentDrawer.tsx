@@ -298,13 +298,14 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
         return;
       }
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         if (!mounted.current) return;
-        const dataUrl = String(reader.result || '');
+        // Phone screenshots are several MB each: shrink them so a batch of images reaches Rita quickly.
+        const dataUrl = f.type.startsWith('image/') ? await shrinkImageDataUrl(String(reader.result || '')) : String(reader.result || '');
         if (!dataUrl) return;
         setPendingAttachments((prev) => [
           ...prev,
-          { name: f.name, mime: f.type || 'application/octet-stream', data_url: dataUrl, size: f.size },
+          { name: f.name, mime: dataUrl.match(/^data:([^;]+);/)?.[1] || f.type || 'application/octet-stream', data_url: dataUrl, size: f.size },
         ]);
       };
       reader.readAsDataURL(f);
@@ -550,7 +551,7 @@ ${shareUrl}
         };
       }
 
-      const { data, error } = await supabase.functions.invoke('ai-agent', {
+      const { data, error } = await withRitaTimeout(supabase.functions.invoke('ai-agent', {
         body: {
           messages: chatMessages,
           expected_workspace_owner_id: ownerId,
@@ -560,7 +561,7 @@ ${shareUrl}
             .map((a) => ({ name: a.name, mime: a.mime, data_url: a.data_url })),
           enable_research: researchMode ? true : undefined,
         },
-      });
+      }));
 
 
       if (!mounted.current) return;
@@ -610,10 +611,13 @@ ${shareUrl}
     } catch (e) {
       if (!mounted.current) return;
       console.error('AI Agent error:', e);
+      const slow = e instanceof Error && e.message === RITA_SLOW;
+      // A long batch may still finish on the server: refresh the lists so created cards appear.
+      if (slow) { invalidateLiveData(queryClient); void queryClient.invalidateQueries({ queryKey: ['buyer-search'] }); }
       const errMsg: Message = {
         role: 'assistant',
         created_at: new Date().toISOString(),
-        content: GRACEFUL_FALLBACK_HE,
+        content: slow ? 'זה לוקח לי יותר מהרגיל. מה שהתחלתי ממשיך ברקע: בדקו את רשימת הלקוחות בעוד דקה, ואם משהו חסר שלחו לי שוב רק אותו.' : GRACEFUL_FALLBACK_HE,
         type: 'text',
       };
       setMessages(prev => [...prev, errMsg]);
@@ -1079,4 +1083,30 @@ ${shareUrl}
       </SheetContent>
     </Sheet>
   );
+}
+
+const RITA_SLOW = 'rita_slow';
+/** Rita never spins forever: after 100 seconds the chat answers, while the server may still finish. */
+function withRitaTimeout<T>(work: Promise<T>, ms = 100_000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(RITA_SLOW)), ms);
+    work.then(value => { window.clearTimeout(timer); resolve(value); }, error => { window.clearTimeout(timer); reject(error); });
+  });
+}
+
+/** Longest side up to 1600px as JPEG; falls back to the original on any failure. */
+async function shrinkImageDataUrl(dataUrl: string, max = 1600): Promise<string> {
+  try {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error('image')); img.src = dataUrl; });
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const out = canvas.toDataURL('image/jpeg', 0.82);
+    return out.length < dataUrl.length ? out : dataUrl;
+  } catch { return dataUrl; }
 }
