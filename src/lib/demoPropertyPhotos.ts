@@ -5,3 +5,35 @@ export function demoPropertyPhotos(index: number) {
   const start = (index * 6) % photos.length;
   return [...photos.slice(start), ...photos.slice(0, start)].slice(0, 6).map(url => `${origin}${url}`);
 }
+
+type PhotoPool = { sale?: string[][]; rent?: string[][] };
+
+/** Maps every /demo/properties/pN-K.jpg to a photo from the pool, by the demo property's deal type. */
+export function demoPhotoMap(pool: PhotoPool, deals: string[]): Map<string, string> {
+  const map = new Map<string, string>();
+  const next: Record<string, number> = { sale: 0, rent: 0 };
+  deals.forEach((deal, i) => {
+    const key = deal === 'rent' ? 'rent' : 'sale';
+    const sets = pool[key] ?? [];
+    const set = sets.length ? sets[next[key]++ % sets.length] : undefined;
+    if (!set?.length) return;
+    for (let k = 1; k <= 6; k++) map.set(`/demo/properties/p${i + 1}-${k}.jpg`, set[(k - 1) % set.length]!);
+  });
+  return map;
+}
+
+/** Replaces demo photo paths inside every row, in place, so arrays shared between tables update together. */
+export function applyDemoPhotoMap(root: unknown, map: Map<string, string>) {
+  if (!map.size) return;
+  const swap = (value: string) => { const m = value.match(/\/demo\/properties\/p\d+-\d+\.jpg/); return m ? map.get(m[0]) ?? value : value; };
+  const seen = new Set<unknown>();
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) { node.forEach((item, i) => { if (typeof item === 'string') node[i] = swap(item); else walk(item); }); return; }
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      if (typeof value === 'string') (node as Record<string, unknown>)[key] = swap(value); else walk(value);
+    }
+  };
+  walk(root);
+}

@@ -1,4 +1,5 @@
-import { ListChecks } from 'lucide-react';
+import { ListChecks, ListFilter } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
@@ -147,6 +148,15 @@ function IconAction({
     </Tooltip>
   );
 }
+
+const TASK_FILTERS = [
+  ['open', 'פתוחות'],
+  ['today', 'היום'],
+  ['upcoming', '7 הימים הקרובים'],
+  ['overdue', 'באיחור'],
+  ['missing_date', 'ללא תאריך'],
+  ['completed', 'הושלמו וסגורו'],
+] as const;
 
 export default function CommandCenter() {
   const { roles, loading } = useUserRole();
@@ -494,16 +504,9 @@ function ProfessionalCommandCenter() {
           </Button>
         </div>
 
-        {tab === 'tasks' && (
+        {tab === 'tasks' && taskView !== 'calendar' && (
           <div className="mb-4 flex flex-wrap justify-center gap-2" aria-label="סינון משימות">
-            {([
-              ['open', 'פתוחות'],
-              ['today', 'היום'],
-              ['upcoming', '7 הימים הקרובים'],
-              ['overdue', 'באיחור'],
-              ['missing_date', 'ללא תאריך'],
-              ['completed', 'הושלמו וסגורו'],
-            ] as const).map(([value, label]) => (
+            {TASK_FILTERS.map(([value, label]) => (
               <Button key={value} type="button" size="sm" variant={taskFilter === value ? 'default' : 'outline'} onClick={() => changeTaskFilter(value)} aria-pressed={taskFilter === value}>
                 {label} ({taskFilterCounts[value]})
               </Button>
@@ -536,6 +539,7 @@ function ProfessionalCommandCenter() {
                 onMonthChange={setTaskMonth}
                 openDay={taskDay}
                 onOpenDay={setTaskDay}
+                headerAction={tab === 'tasks' ? <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><button type="button" aria-label="מיון וסינון משימות" title="מיון וסינון משימות" className="inline-flex h-8 w-8 items-center justify-center text-primary"><ListFilter className="h-5 w-5" /></button></DropdownMenuTrigger><DropdownMenuContent align="start" className="min-w-48">{TASK_FILTERS.map(([value, label]) => <DropdownMenuItem key={value} onSelect={() => changeTaskFilter(value)} className={taskFilter === value ? 'font-bold text-primary' : ''}>{label} ({taskFilterCounts[value]})</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu> : undefined}
                 emptyLabel={tab === 'calls' ? 'אין שיחות ביום שנבחר' : tab === 'notes' ? 'אין הערות ביום שנבחר' : 'אין משימות ביום שנבחר'}
                 renderItem={(item) => (
                   <ul className="space-y-2" key={item.id}>{renderTaskCard(item.task)}</ul>

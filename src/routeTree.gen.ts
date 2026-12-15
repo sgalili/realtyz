@@ -133,6 +133,7 @@ import { Route as TourConfirmTokenRouteImport } from './routes/tour-confirm/$tok
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicContentDotjsonRouteImport } from './routes/api/public/content[.]json'
 import { Route as ApiPublicContentDotmdRouteImport } from './routes/api/public/content[.]md'
+import { Route as ApiPublicDemoPhotosRouteImport } from './routes/api/public/demo-photos'
 import { Route as ApiPublicOgImageRouteImport } from './routes/api/public/og-image'
 import { Route as CommunityOfficeUserIdRouteImport } from './routes/community/office/$userId'
 import { Route as CommunityProfileUserIdRouteImport } from './routes/community/profile/$userId'
@@ -780,6 +781,11 @@ const ApiPublicContentDotmdRoute = ApiPublicContentDotmdRouteImport.update({
   path: '/api/public/content.md',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicDemoPhotosRoute = ApiPublicDemoPhotosRouteImport.update({
+  id: '/api/public/demo-photos',
+  path: '/api/public/demo-photos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOgImageRoute = ApiPublicOgImageRouteImport.update({
   id: '/api/public/og-image',
   path: '/api/public/og-image',
@@ -1053,6 +1059,7 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
   '/api/public/content.md': typeof ApiPublicContentDotmdRoute
+  '/api/public/demo-photos': typeof ApiPublicDemoPhotosRoute
   '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
@@ -1205,6 +1212,7 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
   '/api/public/content.md': typeof ApiPublicContentDotmdRoute
+  '/api/public/demo-photos': typeof ApiPublicDemoPhotosRoute
   '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
@@ -1358,6 +1366,7 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
   '/api/public/content.md': typeof ApiPublicContentDotmdRoute
+  '/api/public/demo-photos': typeof ApiPublicDemoPhotosRoute
   '/api/public/og-image': typeof ApiPublicOgImageRoute
   '/community/office/$userId': typeof CommunityOfficeUserIdRoute
   '/community/profile/$userId': typeof CommunityProfileUserIdRoute
@@ -1512,6 +1521,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/content.json'
     | '/api/public/content.md'
+    | '/api/public/demo-photos'
     | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
@@ -1664,6 +1674,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/content.json'
     | '/api/public/content.md'
+    | '/api/public/demo-photos'
     | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
@@ -1816,6 +1827,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/api/public/content.json'
     | '/api/public/content.md'
+    | '/api/public/demo-photos'
     | '/api/public/og-image'
     | '/community/office/$userId'
     | '/community/profile/$userId'
@@ -1969,6 +1981,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicContentDotjsonRoute: typeof ApiPublicContentDotjsonRoute
   ApiPublicContentDotmdRoute: typeof ApiPublicContentDotmdRoute
+  ApiPublicDemoPhotosRoute: typeof ApiPublicDemoPhotosRoute
   ApiPublicOgImageRoute: typeof ApiPublicOgImageRoute
   CommunityOfficeUserIdRoute: typeof CommunityOfficeUserIdRoute
   CommunityProfileUserIdRoute: typeof CommunityProfileUserIdRoute
@@ -2867,6 +2880,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicContentDotmdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/demo-photos': {
+      id: '/api/public/demo-photos'
+      path: '/api/public/demo-photos'
+      fullPath: '/api/public/demo-photos'
+      preLoaderRoute: typeof ApiPublicDemoPhotosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/og-image': {
       id: '/api/public/og-image'
       path: '/api/public/og-image'
@@ -3177,6 +3197,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicContentDotjsonRoute: ApiPublicContentDotjsonRoute,
   ApiPublicContentDotmdRoute: ApiPublicContentDotmdRoute,
+  ApiPublicDemoPhotosRoute: ApiPublicDemoPhotosRoute,
   ApiPublicOgImageRoute: ApiPublicOgImageRoute,
   CommunityOfficeUserIdRoute: CommunityOfficeUserIdRoute,
   CommunityProfileUserIdRoute: CommunityProfileUserIdRoute,
