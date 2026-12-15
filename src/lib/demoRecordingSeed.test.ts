@@ -10,7 +10,7 @@ describe('recording workspace seed', () => {
     for (const p of phones) expect(p === RECORDING_REAL_CONTACT.phone || /^9725000000\d\d$/.test(p)).toBe(true);
   });
   it('keeps Rita off autopilot and links every client to a property', () => {
-    expect(seed.leads.every(l => l.ai_autopilot === false && l.rita_mode === 'semi' && l.is_demo)).toBe(true);
+    expect(seed.leads.every(l => l.ai_autopilot === false && l.rita_mode === 'semi' && !l.is_demo && l.preferences.recording_seed)).toBe(true);
     expect(seed.leadListings).toHaveLength(seed.leads.length);
     expect(seed.leads.every(l => !('lead_category' in l))).toBe(true);
     expect(seed.owners.length).toBeGreaterThan(0);

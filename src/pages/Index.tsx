@@ -390,7 +390,7 @@ const RealEstateDashboard = () => {
         description="סיכום חי של המשימות באותו מרחב עבודה"
         icon={<Bell />}
         tone="tasks-purple"
-        badge={taskSummary?.open}
+        badge={tasksTotal}
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {([
@@ -422,14 +422,14 @@ const RealEstateDashboard = () => {
         description="נכסים, לידים, פגישות ועסקאות"
         icon={<Trophy />}
         tone="primary"
-        badge={activeListings ?? undefined}
+        badge={sidebarCounts?.listings}
       >
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in">
         <KpiCard
           icon={Building2}
           label="נכסים בטיפול"
-          value={activeListings ?? 0}
-          loading={loadingListings}
+          value={sidebarCounts?.listings ?? activeListings ?? 0}
+          loading={!sidebarCounts && loadingListings}
           tooltip={brokersOnly ? 'כמות הנכסים הפעילים במאגר שלך.' : 'כמות הנכסים שמשווקים כרגע ופורסמו לציבור.'}
           accent="success"
           to={access.properties || brokersOnly ? '/properties' : '/my-ads'}

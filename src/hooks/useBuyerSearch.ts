@@ -6,6 +6,7 @@ import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { getBuyerSearches } from '@/lib/buyerSearch.functions';
+import { supabase } from '@/integrations/supabase/client';
 
 export function useBuyerSearch(leadId?: string) {
   const { user } = useAuth();
@@ -16,9 +17,11 @@ export function useBuyerSearch(leadId?: string) {
   const read = useServerFn(getBuyerSearches);
   return useQuery({
     queryKey:['buyer-search',user?.id,workspaceId,leadId ?? 'recent'],
-    enabled:!!user && !!workspaceId && brokersOnly && !isDemoMode && !publicWorkspace,
+    enabled:!!user && !!workspaceId && brokersOnly && !isDemoMode,
     queryFn:async () => {
       if (!workspaceId) return [];
+      // The demo workspace reads its simulated finished searches; nothing runs.
+      if (publicWorkspace) { let q = (supabase as any).from('buyer_search_jobs').select('*').eq('workspace_owner_id',workspaceId).order('created_at',{ ascending:false }); if (leadId) q = q.eq('lead_id',leadId); const r = await q; return (r.data ?? []) as Awaited<ReturnType<typeof read>>; }
       return read({ data:{ workspaceId,...(leadId ? { leadId } : {}) } });
     },
     staleTime: 10_000,

@@ -59,9 +59,10 @@ export function buildRecordingSeed(owner: string, origin: string) {
       // lead_category is computed by the database from preferences.lead_kind.
       deal_type: deal, interest_tag: deal, notes: c.notes, linked_listing_id: linked.id,
       status: ['new', 'qualified', 'contacted'][i % 3], lead_stage: ['new', 'tour', 'negotiation', 'closed'][i % 4], lifecycle_stage: ['lead', 'active', 'active', 'client'][i % 4],
-      preferences: { lead_kind: c.kind, rooms: c.rooms, budget: c.budget, notes: c.notes, areas: [c.city] },
+      preferences: { lead_kind: c.kind, rooms: c.rooms, budget: c.budget, notes: c.notes, areas: [c.city], recording_seed: true },
       // Never let Rita write on her own in the recording workspace: drafts only.
-      rita_mode: 'semi', ai_autopilot: false, is_demo: true, sentiment: 'positive',
+      // Real rows (not is_demo), or every list and counter would skip them; marked in preferences instead.
+      rita_mode: 'semi', ai_autopilot: false, is_demo: false, sentiment: 'positive',
       received_at: new Date(Date.now() - (30 - i) * 86400000).toISOString(), created_at: now,
     };
   });
@@ -213,5 +214,16 @@ export function buildRecordingDashboard(owner: string, leads: SeedLead[], listin
     id: uuid(), user_id: owner, lead_id: chatLeads[i]?.id ?? null, lead_message: message, channel: 'whatsapp', trigger_category: category,
     severity, status: 'open', notified_agent: true, metadata: { recording_seed: true }, created_at: at(25 + i * 55),
   }));
-  return { messages, pendingListings, matches, alerts };
+  // Brokers only mode shows matches as buyer searches: finished jobs with the workspace's own listings as results.
+  const buyerSearchJobs = seekers.slice(0, 4).map((lead, i) => {
+    const deal = kind(lead) === 'renter' ? 'rent' : 'sale';
+    const found = listings.filter(l => l.deal_type === deal).slice(0, 3 - (i % 2));
+    return {
+      id: uuid(), workspace_owner_id: owner, lead_id: lead.id, buyer_name: lead.full_name ?? '', status: 'completed', step: 'הושלם',
+      criteria: { deal_type: deal, city: found[0]?.city ?? null, recording_seed: true }, scanned_count: 180 + i * 37, matched_count: found.length, sources: ['internal'],
+      matches: found.map(l => ({ id: l.id, source: 'manual', title: l.property_title ?? '', address: l.address ?? '', city: l.city ?? '', neighborhood: '', price: null, rooms: null, sqm: null, property_type: 'דירה', deal_type: deal, photos: [], url: null, attributes: {}, description: '', last_seen_at: at(30), match_reasons: ['עיר', 'סוג עסקה'] })),
+      created_at: at(60 * (i + 1)), updated_at: at(60 * (i + 1)),
+    };
+  });
+  return { messages, pendingListings, matches, alerts, buyerSearchJobs };
 }
