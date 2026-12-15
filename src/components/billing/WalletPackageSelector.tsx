@@ -1,10 +1,10 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Info, X } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { getCreditsPerIls, subscribeCreditRate } from '@/lib/credits';
-import { WALLET_PACKAGE_MIN, WALLET_PACKAGE_MAX, walletPackage, validWalletPackage } from '../../../supabase/functions/_shared/walletPackage';
+import { WALLET_BONUS_TIERS, WALLET_PACKAGE_MIN, WALLET_PACKAGE_MAX, walletPackage, validWalletPackage } from '../../../supabase/functions/_shared/walletPackage';
 
 const fmt = (n: number) => n.toLocaleString('he-IL', { maximumFractionDigits: 2 });
 
@@ -31,7 +31,22 @@ export function WalletPackageSelector({ value, onChange }: { value: string; onCh
   const pkg = valid ? walletPackage(amount, rate) : null;
   const baseCredits = valid ? Math.round(amount * rate * 100) / 100 : 0;
   const bonusCredits = pkg ? Math.round((pkg.credits - baseCredits) * 100) / 100 : 0;
+  const packages = WALLET_BONUS_TIERS.filter(tier => tier.percent > 0 && tier.amount < WALLET_PACKAGE_MAX);
   return <section className="space-y-4 border-b border-border pb-5" aria-label="חבילת קרדיטים">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="חבילות קרדיטים">
+      {packages.map(tier => {
+        const on = valid && amount === tier.amount;
+        const credits = walletPackage(tier.amount, rate).credits;
+        return <button key={tier.amount} type="button" role="radio" aria-checked={on} onClick={() => onChange(String(tier.amount))}
+          className={`relative rounded-xl border-2 px-3 pb-3 pt-4 text-center transition ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'}`}>
+          <span className="absolute -top-2.5 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 whitespace-nowrap rounded-full bg-success px-2 py-0.5 text-[11px] font-bold text-white">{tier.percent}% בונוס</span>
+          <span className="block text-xl font-extrabold tabular-nums">{fmt(tier.amount)} ₪</span>
+          <span className="block text-sm text-muted-foreground tabular-nums">{fmt(credits)} קרדיטים</span>
+        </button>;
+      })}
+    </div>
+    <p className="flex items-start gap-2 text-sm text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" />הקרדיטים נטענים לארנק מיד אחרי התשלום ואינם פגים. ככל שהחבילה גדולה יותר, הבונוס גדל.</p>
+    <p className="text-center text-sm font-semibold text-muted-foreground">או בחירת סכום אחר</p>
     <div className="space-y-1 text-center" aria-live="polite" aria-atomic="true">
       <p className="text-3xl font-bold text-primary">
         <EditableFigure label="סכום להפקדה בשקלים" display={valid ? `${fmt(amount)} ₪` : '—'} initial={value} onConfirm={onChange} />
