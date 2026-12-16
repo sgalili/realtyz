@@ -93,7 +93,7 @@ export function PropertyRowActions({
  * the listing's workspace_owner_id read through RLS, never by public data.
  */
 /** swipe: the row's revealed strip, three full-height toggles (favorite, share, edit) and the menu on white. */
-export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false }: { listingId: string; onOpenNewPage?: () => void; swipe?: boolean }) {
+export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, onMenuOpenChange }: { listingId: string; onOpenNewPage?: () => void; swipe?: boolean; onMenuOpenChange?: (open: boolean) => void }) {
   const brokersOnly = useBrokersOnly();
   const { user } = useAuth();
   const { activeWorkspaceId } = useWorkspace();
@@ -130,18 +130,19 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false }:
   const affiliateActive = !!rawAff.affiliate_enabled && Number(rawAff.affiliate_reward_amount ?? 0) > 0;
   const fav = isFavorite(listingId);
   const openEdit = () => { const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; setNavIntent({ ...EDIT_INTENT_COPY, go: () => navigate(`/properties/${listingId}`, { state }) }); };
-  const tile = 'flex h-full w-14 shrink-0 items-center justify-center border-2 transition-colors duration-200 [&_svg]:h-6 [&_svg]:w-6';
+  const tile = 'flex h-full w-14 shrink-0 items-center justify-center bg-white transition-colors duration-200 [&_svg]:h-6 [&_svg]:w-6';
   return (
-    <div className={swipe ? 'absolute inset-0 flex items-stretch' : 'relative flex items-center justify-start'} onClick={(e) => e.stopPropagation()}>
+    <div className={swipe ? 'absolute inset-0 flex items-stretch bg-white' : 'relative flex items-center justify-start'} onClick={(e) => e.stopPropagation()}>
       <ConfirmNavigationDialog intent={navIntent} onClose={() => setNavIntent(null)} />
+      {/* Swipe strip, from the row's edge: the menu, edit, share and favorite. Only the heart changes when on: it fills red. */}
       {swipe && <>
-        <button type="button" aria-pressed={fav} title={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} aria-label={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} onClick={() => void toggleFavorite(listingId)} className={`${tile} ${fav ? 'border-destructive bg-destructive text-white' : 'border-destructive/40 bg-white text-destructive'}`}><Heart className={fav ? 'fill-current' : ''} /></button>
-        <button type="button" aria-pressed={shareOpen} title="שיתוף" aria-label="שיתוף" onClick={() => setShareOpen(true)} className={`${tile} ${shareOpen ? 'border-primary bg-primary text-primary-foreground' : 'border-primary/40 bg-white text-primary'}`}><Share2 /></button>
-        <button type="button" aria-pressed={!!navIntent} title="עריכת הנכס" aria-label="עריכת הנכס" onClick={openEdit} className={`${tile} ${navIntent ? 'border-success bg-success text-white' : 'border-success/40 bg-white text-success'}`}><Pencil /></button>
+        <button type="button" title="עריכת הנכס" aria-label="עריכת הנכס" onClick={openEdit} className={`${tile} order-2 text-foreground`}><Pencil /></button>
+        <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => setShareOpen(true)} className={`${tile} order-3 text-primary`}><Share2 /></button>
+        <button type="button" aria-pressed={fav} title={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} aria-label={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} onClick={() => void toggleFavorite(listingId)} className={`${tile} order-4 text-destructive`}><Heart className={fav ? 'fill-current' : ''} /></button>
       </>}
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={onMenuOpenChange}>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" className={swipe ? 'h-full w-10 shrink-0 rounded-none bg-white text-foreground hover:bg-white' : 'h-8 w-8 bg-transparent hover:bg-transparent'} title="ניהול המודעה שלי" aria-label="ניהול המודעה שלי">
+          <Button size="icon" variant="ghost" className={swipe ? 'order-1 h-full w-10 shrink-0 rounded-none bg-white text-foreground hover:bg-white' : 'h-8 w-8 bg-transparent hover:bg-transparent'} title="ניהול המודעה שלי" aria-label="ניהול המודעה שלי">
             <MoreVertical className={swipe ? 'h-5 w-5' : 'h-4 w-4'} />
           </Button>
         </DropdownMenuTrigger>

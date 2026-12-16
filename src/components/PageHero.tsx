@@ -15,7 +15,7 @@ import { useBrokersOnly } from '@/hooks/usePlatformMode';
  */
 import * as React from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "@/lib/router-compat";
-import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as TasksListIcon, NotebookPen as NotesIcon, Speech as CallsIcon,
+import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as TasksListIcon, NotebookPen as NotesIcon, MessagesSquare as CallsIcon,
   FileSpreadsheet,
   User,
   Check,
@@ -732,7 +732,7 @@ export function PageHero() {
                   {([['', 'כל המטלות'], ...((taskTabLive?.tabs ?? ['tours', 'tasks', 'calls', 'notes']).map(tab => [tab, TASK_TAB_LABELS[tab] ?? tab]))] as Array<[string, string]>).map(([tab, label]) => {
                     const count = tab ? taskTabLive?.counts[tab] : tasksTotal;
                     const TabIcon = tab === 'tours' ? ToursIcon : tab === 'tasks' ? TasksListIcon : tab === 'notes' ? NotesIcon : tab === 'calls' ? CallsIcon : TasksBell;
-                    const tone = tab === 'tours' ? 'text-sale' : tab === 'tasks' ? 'text-[hsl(270_70%_55%)]' : tab === 'notes' ? 'text-warning' : tab === 'calls' ? 'text-lead-phone' : 'text-[hsl(var(--tasks-purple))]';
+                    const tone = tab === 'tours' ? 'text-sale' : tab === 'tasks' ? 'text-[hsl(270_70%_55%)]' : tab === 'notes' ? 'text-[#0b3982]' : tab === 'calls' ? 'text-lead-phone' : 'text-[hsl(var(--tasks-purple))]';
                     return <DropdownMenuItem key={label} onSelect={() => navigate(tab ? `/tasks?tab=${tab}` : '/tasks')} className={cn('min-w-52 justify-between gap-6 text-base', tasksTab === tab && 'font-bold')}><span className="flex items-center gap-2"><TabIcon className={cn('h-5 w-5', tone)} />{label}</span>{typeof count === 'number' && <span className="font-bold tabular-nums">{count}</span>}</DropdownMenuItem>;
                   })}
                 </DropdownMenuContent>
@@ -773,7 +773,7 @@ export function PageHero() {
         <div className="relative z-30 flex items-center justify-end gap-2" style={{ marginLeft: "-5px" }}>
           {location.pathname === '/dashboard' && <Button size="icon" variant="ghost" onClick={() => { const index = (location.state as { __TSR_index?: number } | null)?.__TSR_index; if (typeof index === 'number' && index > 0) navigate(-1); else navigate('/properties'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {isTasksPage && !tasksTab && <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="יצירה מהירה" title="יצירה מהירה" className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><Plus className="!h-5 !w-5" strokeWidth={2.5} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{([['tasks','מטלה חדשה'],['tours','סיור חדש'],['tasks','משימה חדשה'],['summary','סיכום שיחה'],['calls','שיחה חדשה']] as const).map(([section,label]) => <DropdownMenuItem key={label} onClick={() => window.dispatchEvent(new CustomEvent('tasks:quick-create', { detail: { section } }))}>{label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>}
+          
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}
           {isAdminUsers && <Button size="icon" variant="ghost" aria-label="הוסף משתמש" title="הוסף משתמש" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-users:add'))}><UserPlus className="h-5 w-5" /></Button>}
           {isAdminImport && <Button size="icon" variant="ghost" aria-label="איתור וייבוא" title="איתור וייבוא" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-broker-import:new'))}><ScanSearch className="h-5 w-5" /></Button>}
