@@ -13,7 +13,7 @@ import { leadModePatch, resolveRitaMode, workspaceRitaMode, type RitaMode } from
  * Who handles this client, next to the card's actions: a grey robot for notify only, otherwise the broker's
  * photo ("בשמי") or Rita's photo ("בשם ריטה") with an orange (semi) or green (auto) robot. A tap opens the mode window.
  */
-export function LeadRitaModeBadge({ leadId, leadMode, leadAutopilot }: { leadId: string; leadMode?: string | null; leadAutopilot?: boolean | null }) {
+export function LeadRitaModeBadge({ leadId, leadMode, leadAutopilot, className }: { leadId: string; leadMode?: string | null; leadAutopilot?: boolean | null; className?: string }) {
   const { settings } = usePlatformSettings();
   const mode = resolveRitaMode(leadMode, leadAutopilot, workspaceRitaMode(settings));
   const [open, setOpen] = useState(false);
@@ -34,7 +34,7 @@ export function LeadRitaModeBadge({ leadId, leadMode, leadAutopilot }: { leadId:
   return <>
     {/* Inline, no background or frame. Notify only: a grey robot. Semi or full auto: the chosen face (mine or Rita's) with a robot on its corner, orange for semi and green for auto. */}
     <button type="button" onClick={(event) => { event.stopPropagation(); setOpen(true); }} aria-label="אופן הפעילות של ריטה מול הלקוח" title="מי מטפל בלקוח"
-      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-muted">
+      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-muted ${className ?? ''}`}>
       {shown === 'off'
         ? <Bot className="h-6 w-6 text-muted-foreground" strokeWidth={1.8} aria-hidden />
         : <RitaAutomationIcon mode={shown} scopes={[`lead:${leadId}`]} showPlus />}
