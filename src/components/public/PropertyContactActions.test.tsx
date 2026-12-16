@@ -24,6 +24,9 @@ describe('property inquiry submission', () => {
     expect(screen.getByRole('button', { name: 'השארת פרטים' })).toBeTruthy();
     cleanup();
     setup({ phone: false });
+    expect(screen.getByRole('button', { name: 'שיחת טלפון' })).toBeTruthy();
+    cleanup();
+    setup({ phone: false, manual_visibility: true });
     expect(screen.queryByRole('button', { name: 'שיחת טלפון' })).toBeNull();
     expect(screen.getByRole('button', { name: 'שיחה בוואטסאפ' })).toBeTruthy();
   });
@@ -34,7 +37,7 @@ describe('property inquiry submission', () => {
     expect(screen.getByRole('button', { name: 'שיחה בוואטסאפ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'השארת פרטים' })).toBeTruthy();
     cleanup();
-    setup({ whatsapp: false, digital: false }, { defaultAllActions: true });
+    setup({ whatsapp: false, digital: false, manual_visibility: true }, { defaultAllActions: true });
     expect(screen.queryByRole('button', { name: 'שיחה בוואטסאפ' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'השארת פרטים' })).toBeNull();
     expect(screen.getByRole('button', { name: 'שיחת טלפון' })).toBeTruthy();

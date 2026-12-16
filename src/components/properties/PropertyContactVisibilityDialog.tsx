@@ -26,7 +26,7 @@ export function PropertyContactVisibilityDialog({ listingId, workspaceOwnerId, o
   useEffect(() => { if (open) setDraft(options ?? {}); }, [open, options]);
   async function save() {
     setSaving(true);
-    const next: ContactOptions = { ...(options ?? {}), phone: draft.phone !== false, whatsapp: draft.whatsapp !== false, digital: draft.digital !== false };
+    const next: ContactOptions = { ...(options ?? {}), phone: draft.phone !== false, whatsapp: draft.whatsapp !== false, digital: draft.digital !== false, manual_visibility: true };
     const { error } = await supabase.from('listings').update({ contact_options: next }).eq('id', listingId).eq('workspace_owner_id', workspaceOwnerId);
     setSaving(false);
     if (error) { toast.error('שמירת כפתורי הפנייה נכשלה'); return; }

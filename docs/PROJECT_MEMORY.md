@@ -431,3 +431,6 @@
 - כל הלקוחות (allClients) קיבל את אותן לשוניות; תצוגת נכסים = Properties עם ownOnly (נכסי המשרד, מכירה והשכרה).
 - useSidebarCounts.countListings מסנן כמו רשימת הנכסים (בלי כפילויות canonical ובלי סטטוסים סופיים), כדי שהתפריט, הכותרת והעמוד יציגו אותו מספר.
 - ManagedBoardTable: בפתיחת נכס הטבלה עולה לראש המסך וגובהה נקבע לשטח הפנוי מעל הפוטר הקבוע; שורת הנכס הפתוח מוצמדת מתחת לכותרות העמודות (tr[data-open-row], לחיצה סוגרת), ו־3 כפתורי הפנייה מוצמדים לתחתית.
+
+## 3 כפתורי פנייה תמיד, הסתרה רק ידנית
+- contact_options.manual_visibility=true נכתב רק מחלון הגדרת הכפתורים (PropertyContactVisibilityDialog). PropertyContactActions מסתיר כפתור רק אם manual_visibility=true והערך שלו false. false שנשאר מתמחור לידים (deriveContactOptions) כבר לא מסתיר. הסתרות ידניות ישנות (לפני השינוי) לא נשמרו ולכן הכפתורים חוזרים.

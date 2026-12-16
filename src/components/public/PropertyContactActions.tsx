@@ -81,9 +81,11 @@ export default function PropertyContactActions({
   const settings = liveOptions ?? options ?? {};
   // Preserve priced identity capture, but avoid a redundant form when a
   // configured conversation can collect it itself.
-  const showWhatsapp = !shareOnly && (settings.whatsapp === true || ((brokersOnly || defaultAllActions) && settings.whatsapp !== false));
-  const showPhone = !shareOnly && (settings.phone === true || ((brokersOnly || defaultAllActions) && settings.phone !== false));
-  const showDigital = !shareOnly && (settings.digital === true || ((brokersOnly || defaultAllActions) && settings.digital !== false));
+  // All three actions show unless the owner hid one by hand (a false left by lead pricing does not hide it).
+  const hidden = (key: 'whatsapp' | 'phone' | 'digital') => settings.manual_visibility === true && settings[key] === false;
+  const showWhatsapp = !shareOnly && (settings.whatsapp === true || ((brokersOnly || defaultAllActions) && !hidden('whatsapp')));
+  const showPhone = !shareOnly && (settings.phone === true || ((brokersOnly || defaultAllActions) && !hidden('phone')));
+  const showDigital = !shareOnly && (settings.digital === true || ((brokersOnly || defaultAllActions) && !hidden('digital')));
   const [mode, setMode] = useState<'digital' | 'phone' | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
