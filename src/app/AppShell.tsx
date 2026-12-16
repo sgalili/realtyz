@@ -12,6 +12,7 @@ import { Suspense } from 'react';
 import { DirectionProvider } from '@radix-ui/react-direction';
 import { PlatformMetadata } from '@/components/PlatformMetadata';
 import { PublicWorkspaceProvider, InitialDemoWorkspaceChoice, publicWorkspaceRoute } from '@/components/demo/PublicWorkspaceProvider';
+import { DEMO_STAY_KEY } from '@/components/admin/DemoRoleSwitcher';
 import { installPublicWorkspaceTransport } from '@/lib/publicWorkspaceTransport';
 import type { RotatingMessage } from '@/lib/rotatingMessages';
 import { BrokerDemoRouteGate } from '@/components/demo/BrokerDemoRouteGate';
@@ -99,7 +100,17 @@ function AppTree({ queryClient }: { queryClient: QueryClient }) {
     return () => { alive = false; controller.abort(); window.clearTimeout(timeout); };
   }, [route?.base, demoPlatformMode]);
   React.useEffect(() => {
-    const sync = () => setRoute(previous => { const next = publicWorkspaceRoute(window.location.pathname); return next?.base === previous?.base ? previous : next; });
+    // A super admin inside a demo workspace stays there: back or a stray address outside /demo returns to the last demo page until an explicit exit.
+    const stayInDemo = () => {
+      let stay: string | null = null;
+      try { stay = window.sessionStorage.getItem(DEMO_STAY_KEY); } catch { /* ignore */ }
+      if (!stay) return false;
+      if (publicWorkspaceRoute(window.location.pathname)) { try { window.sessionStorage.setItem(DEMO_STAY_KEY, `${window.location.pathname}${window.location.search}`); } catch { /* ignore */ } return false; }
+      window.history.pushState(null, '', stay);
+      return true;
+    };
+    const sync = () => { const returned = stayInDemo(); setRoute(previous => { const next = publicWorkspaceRoute(window.location.pathname); return next?.base === previous?.base ? previous : next; }); if (returned) router.history.replace(`${window.location.pathname}${window.location.search}${window.location.hash}`); };
+    sync();
     // Demo role switches write the address bar directly; let the router re-read it.
     const roleSwitch = () => { sync(); router.history.replace(`${window.location.pathname}${window.location.search}${window.location.hash}`); };
     window.addEventListener('toraff:public-demo-role', roleSwitch); window.addEventListener('popstate', sync);

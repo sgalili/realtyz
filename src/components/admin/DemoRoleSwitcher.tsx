@@ -6,6 +6,9 @@ import { cn } from '@/lib/utils';
 import { DEMO_TYPES, type DemoType } from '@/pages/demo/demoData';
 
 export const ADMIN_DEMO_RETURN_KEY = 'toraff-admin-demo-return';
+/** Last demo address while a super admin is inside a demo workspace; back and stray links return there until an explicit exit. */
+export const DEMO_STAY_KEY = 'toraff-demo-stay';
+export const leaveDemoWorkspace = () => { try { window.sessionStorage.removeItem(DEMO_STAY_KEY); window.sessionStorage.removeItem(ADMIN_DEMO_RETURN_KEY); } catch { /* ignore */ } };
 
 const DEMO_ICONS: Record<DemoType, LucideIcon> = {
   broker: Store, marketing: Megaphone, developer: Building2, owner: Home, buyer: Search, affiliate: Share2,
@@ -21,6 +24,7 @@ export function DemoRoleSwitcher({ onEntered }: { onEntered?: () => void }) {
     onEntered?.();
     // Lets the demo drawer offer a one-click return; the real session stays signed in.
     try { window.sessionStorage.setItem(ADMIN_DEMO_RETURN_KEY, window.location.pathname === '/' || window.location.pathname.startsWith('/demo') ? '/super-admin' : window.location.pathname); } catch { /* ignore */ }
+    try { window.sessionStorage.setItem(DEMO_STAY_KEY, `/demo/${type}`); } catch { /* ignore */ }
     window.location.assign(`/demo/${type}`);
   };
 
