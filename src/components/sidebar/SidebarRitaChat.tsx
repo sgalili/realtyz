@@ -64,7 +64,18 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
     window.dispatchEvent(new Event('rita:state-request'));
     return () => window.removeEventListener('rita:state', onState);
   }, [scope]);
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [messages, loading, chatHeight]);
+  // Sending or waiting scrolls to the bottom; Rita's new answer scrolls to its own first line.
+  const seenCount = useRef(0);
+  useEffect(() => {
+    const box = listRef.current;
+    if (!box) return;
+    const last = messages.length - 1;
+    const fresh = messages.length > seenCount.current && seenCount.current > 0 && messages[last]?.role === 'assistant';
+    seenCount.current = messages.length;
+    const el = fresh ? box.querySelector<HTMLElement>(`[data-rita-msg="${last}"]`) : null;
+    if (el) box.scrollTo({ top: Math.max(0, el.offsetTop - box.offsetTop - 6), behavior: 'smooth' });
+    else box.scrollTo({ top: box.scrollHeight });
+  }, [messages, loading, chatHeight]);
   useEffect(() => { if (textareaRef.current) resizeRitaTextarea(textareaRef.current); }, [text]);
 
   useEffect(() => {
@@ -190,7 +201,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           </div>
           {messages.map((message, index) => {
             const mine = message.role === 'user';
-            return <div key={index} className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
+            return <div key={index} data-rita-msg={index} className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
               {mine ? <RitaUserAvatar className="mt-0.5 h-7 w-7 shrink-0 border border-border" /> : <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />}
               {(() => { const parsed = mine ? { text: message.content, links: [] } : extractRitaActionLinks(message.content); return <div className="min-w-0"><p className={cn('whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-xs', mine ? 'chat-tail-left bg-[#d9fdd3] text-[#111b21]' : 'chat-tail-right bg-muted text-foreground')}>{parsed.text}</p>{parsed.links.map(link => <Button key={link.href} type="button" size="sm" variant="outline" className="mt-1.5 h-8 text-xs" data-primary-action="false" onClick={() => navigate(link.href)}>{link.label}</Button>)}</div>; })()}
             </div>;
@@ -199,6 +210,8 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
         </div>
       </div>
       <form className="mt-2 flex shrink-0 items-end gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
+        {/* The user's photo sits inside the field, at its start. */}
+        <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 focus-within:border-primary/50">
         <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>
         <textarea
           ref={textareaRef}
@@ -211,8 +224,9 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           onFocus={(event) => { setInputFocused(true); const textarea = event.currentTarget; window.setTimeout(() => textarea.scrollIntoView({ block: 'nearest' }), 300); }}
           aria-label="הודעה לריטה"
           rows={1}
-          className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border-2 border-foreground/35 bg-background px-2.5 py-2 text-xs text-foreground shadow-sm outline-hidden [field-sizing:fixed] focus:border-primary focus:ring-2 focus:ring-primary/25"
+          className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden [field-sizing:fixed] focus:ring-0"
         />
+        </div>
         {rec.isRecording || rec.isStarting ? (
           <div className="mb-1 flex shrink-0 items-center gap-1" aria-live="polite">
             <button type="button" onClick={discardRecording} aria-label="מחיקת ההקלטה" title="מחיקה" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" /></button>
