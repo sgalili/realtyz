@@ -227,14 +227,9 @@ const resolveOtpTemplate = async (admin: any, code: string) => {
     };
   }
 
-  // 3. Any approved service template with a variable slot for the code.
-  for (const cat of ["UTILITY", "MARKETING"]) {
-    for (const row of candidates.filter((r) => r.category === cat)) {
-      const hit = pick(row);
-      if (hit) return hit;
-    }
-  }
-
+  // No borrowing of other templates: a tour confirmation or property links template would arrive as
+  // "שלום 6246 ... בתאריך TORAFF". Without an authentication template the code goes as free text
+  // (open 24h window), then by SMS.
   return null;
 };
 
@@ -563,6 +558,12 @@ Deno.serve(async (req) => {
               console.info("whatsapp-auth OTP delivered via free-text retry", { phone_last4: phone.slice(-4) });
               return json({ success: true, channel: "whatsapp" });
             }
+            await logIntegrationError({
+              integration: "whatsapp",
+              functionName: "whatsapp-auth",
+              errorMessage: `OTP free-text retry failed: ${String(retryPayload?.error ?? retryRes.status).slice(0, 300)}`,
+              context: { phone_last4: phone.slice(-4), status: retryRes.status, skipped: retryPayload?.skipped ?? null },
+            });
           } catch (retryError) {
             console.warn("whatsapp-auth free-text retry failed", safeErrorDetails(retryError));
           }
