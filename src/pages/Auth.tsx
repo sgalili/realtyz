@@ -1,4 +1,5 @@
 import { classifyHebrewName } from '@/lib/hebrewNameGender';
+import { readWebOtp } from '@/lib/webOtp';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -65,6 +66,18 @@ const Auth = () => {
       setResendSeconds(Math.max(0, 60 - Math.floor((Date.now() - saved.sentAt) / 1000)));
     } catch { localStorage.removeItem(PENDING_OTP_KEY); }
   }, []);
+  // Android Chrome: fill the SMS code automatically after one tap on Allow, then continue as if typed.
+  useEffect(() => {
+    if (!codeSent || delivery !== 'sms') return;
+    const controller = new AbortController();
+    void readWebOtp(controller.signal).then(code => {
+      if (!code || controller.signal.aborted) return;
+      const value = otpDigits(code);
+      setOtp(value);
+      if (value.length === OTP_LENGTH) void verify(value);
+    });
+    return () => controller.abort();
+  }, [codeSent, delivery]);
   const switchPhone = () => { localStorage.removeItem(PENDING_OTP_KEY); setCodeSent(false); setOtp(''); setAttempts(0); setPhone(''); setFailure(null); };
   useEffect(() => {
     if (resendSeconds <= 0) return;
