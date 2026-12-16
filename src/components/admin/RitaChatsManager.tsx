@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from '@/lib/router-compat';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Loader2, Send, UserRound, Hand, MessageCircle, Mail, Flag, RefreshCw } from 'lucide-react';
+import { Bot, Loader2, UserRound, Hand, MessageCircle, Mail, Flag, RefreshCw } from 'lucide-react';
 import { resumeBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { supabase } from '@/integrations/supabase/client';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
+import { ChatComposerField, ChatComposerForm, ChatSendButton } from '@/components/chat/ChatComposer';
+import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
+import { setRitaChatHero } from '@/lib/ritaChatHero';
 import { Badge } from '@/components/ui/badge';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { cn } from '@/lib/utils';
@@ -165,7 +166,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.data?.length]);
   const call = async (body: Record<string, unknown>) => {
     const { data, error } = await supabase.functions.invoke('rita-live', { body: { session_id: session.id, ...body } });
-    if (error || data?.error) throw new Error('הפעולה נכשלה');
+    if (error || data?.error) throw new Error(typeof data?.message === 'string' ? data.message : 'הפעולה נכשלה');
   };
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['rita-live-messages', gate.uid, session.id] }); void qc.invalidateQueries({ queryKey: ['rita-live-sessions', gate.uid] }); void qc.invalidateQueries({ queryKey: ['rita-live-session-meta', gate.uid] }); };
   const reply = useMutation({ mutationFn: () => call({ action: 'admin_reply', content: text.trim() }), onSuccess: () => { setText(''); refresh(); }, onError: (e: Error) => toast.error(e.message) });
@@ -189,43 +190,70 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
   const canResume = wa && !!session.user_id && !!journey && !journey.first_otp_login_at && !journey.opted_out_at && (!hasLoginLink || !voiceComplete)
     && !['sending', 'needs_review'].includes(journey.voice_status ?? '') && !/outreach_send_uncertain/.test(journey.last_error ?? '')
     && (['prepared', 'interested', 'positive_reply'].includes(journey.stage ?? '') || ['pending', 'accepted', 'sent', 'delivered', 'read'].includes(journey.voice_status ?? '') || generatingStalled);
-  return <Dialog open onOpenChange={o => !o && onClose()}>
-    <DialogContent dir="rtl" className="flex h-[88dvh] max-w-2xl flex-col gap-3">
-      <DialogHeader className="text-right">
-        <DialogTitle className="flex min-w-0 items-center gap-3"><Identity profile={profile} guest={guest} /><span className="min-w-0 truncate">{name}</span>{wa && <MessageCircle aria-label="WhatsApp" className="h-5 w-5 shrink-0 text-[#25D366]" />}{status && <Badge variant="secondary" className="shrink-0">{status}</Badge>}</DialogTitle>
-        <DialogDescription className={human || wa ? undefined : 'sr-only'}>{wa ? 'שיחת הזמנה והצטרפות · וואטסאפ, מייל ושיחות' : human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה'}</DialogDescription>
-      </DialogHeader>
-      {canResume && <div className="flex justify-start">
-        <Button type="button" variant="outline" size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
+  const navigate = useNavigate();
+  const openCrm = async () => {
+    if (!session.user_id) return;
+    const { data: owner } = await supabase.from('profiles').select('phone').eq('id', session.user_id).maybeSingle();
+    const digits = (owner?.phone ?? '').replace(/\D/g, '');
+    const local = digits.startsWith('972') ? `0${digits.slice(3)}` : digits;
+    const intl = local.startsWith('0') ? `972${local.slice(1)}` : digits;
+    if (digits) {
+      const { data: lead } = await supabase.from('leads').select('id').in('phone_number', [local, intl, `+${intl}`]).limit(1).maybeSingle();
+      if (lead?.id) { navigate(`/lead-crm/${lead.id}`, { state: { crmReturnTo: window.location.pathname + window.location.search } }); return; }
+    }
+    navigate(`/broker/${session.user_id}`);
+  };
+  const avatarUrl = guest ? null : profile?.avatar_url ?? null;
+  const closeRef = useRef(onClose); closeRef.current = onClose;
+  const crmRef = useRef(openCrm); crmRef.current = openCrm;
+  useEffect(() => {
+    setRitaChatHero({ name, avatarUrl, onAvatar: guest ? undefined : () => { void crmRef.current(); }, onBack: () => closeRef.current() });
+    return () => setRitaChatHero(null);
+  }, [name, avatarUrl, guest]);
+  const subtitle = [wa ? 'שיחת הזמנה והצטרפות · וואטסאפ, מייל ושיחות' : human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה', status].filter(Boolean).join(' · ');
+  return <div dir="rtl" className="flex h-[calc(100dvh-13rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/50 px-3 py-2 text-sm text-muted-foreground">
+      <span className="min-w-0 break-words">{subtitle}</span>
+      <div className="flex items-center gap-2">
+        {canResume && <Button type="button" variant="outline" size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
           {resume.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           המשך ההזמנה מהנקודה שנעצרה
-        </Button>
-      </div>}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-lg bg-muted/40 p-3">
-        {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map((m, index, all) => {
-          const mine = m.role === 'user';
-          const divider = shouldShowChatDateDivider(m.created_at, index > 0 ? all[index - 1]?.created_at : null) ? <ChatDateDivider date={m.created_at} /> : null;
-          if (m.role === 'event') return <div key={m.id}>{divider}<div className="flex justify-center"><span role={m.error ? 'alert' : undefined} className={cn('inline-flex max-w-full items-start gap-1 rounded-full px-3 py-1 text-xs', m.error ? 'bg-destructive/10 text-destructive' : 'bg-background text-muted-foreground')}><Flag className="mt-0.5 h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{m.content} · {formatChatTime(m.created_at)}</span></span></div></div>;
-          return <div key={m.id}>{divider}<div className={cn('flex items-start gap-2', mine ? 'flex-row' : 'flex-row-reverse')}>
-            {mine ? <Identity profile={profile} guest={guest} size="h-7 w-7" /> : m.role === 'assistant' ? <RitaAvatar className="h-7 w-7 shrink-0" /> : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Hand className="h-4 w-4" /></span>}
-            <div className={cn('min-w-0 max-w-[80%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-base', mine ? 'bg-background border border-border' : m.role === 'admin' ? 'bg-primary text-primary-foreground' : 'bg-card border border-border')}>
-              <Linkified text={m.content} /><div className="mt-1 flex items-center gap-1 text-xs opacity-70">{wa && (m.channel === 'email' ? <Mail className="h-3 w-3" /> : <MessageCircle className="h-3 w-3 text-[#25D366]" />)}{wa ? `${channelLabel(m.channel)} · ` : ''}{m.role === 'admin' ? 'מענה ידני · ' : ''}{formatChatTime(m.created_at)}</div>
-            </div>
-          </div></div>;
-        })}
-        <div ref={endRef} />
+        </Button>}
+        {!wa && (human
+          ? <Button variant="outline" size="sm" disabled={mode.isPending} onClick={() => mode.mutate('ai')}><Bot className="h-4 w-4" />החזרה לריטה</Button>
+          : <Button variant="outline" size="sm" disabled={mode.isPending} onClick={() => mode.mutate('human')}><Hand className="h-4 w-4" />השתלטות על השיחה</Button>)}
       </div>
-      {!wa && <div className="flex flex-wrap items-center justify-between gap-2">
-        {human
-          ? <Button variant="outline" disabled={mode.isPending} onClick={() => mode.mutate('ai')}><Bot className="h-4 w-4" />החזרה לריטה</Button>
-          : <Button variant="outline" disabled={mode.isPending} onClick={() => mode.mutate('human')}><Hand className="h-4 w-4" />השתלטות על השיחה</Button>}
-      </div>}
-      {human && !wa && <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); if (text.trim()) reply.mutate(); }}>
-        <Textarea aria-label="מענה ידני למשתמש" rows={2} className="min-h-12 text-base" value={text} onChange={e => setText(e.target.value)} placeholder="כתיבת מענה ידני (ישהה את ריטה)" />
-        <Button type="submit" size="icon" className="h-12 w-12 shrink-0" aria-label="שליחת מענה" disabled={!text.trim() || reply.isPending}>{reply.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
-      </form>}
-    </DialogContent>
-  </Dialog>;
+    </div>
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/30 p-3">
+      {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map((m, index, all) => {
+        const mine = m.role === 'user';
+        const divider = shouldShowChatDateDivider(m.created_at, index > 0 ? all[index - 1]?.created_at : null) ? <ChatDateDivider date={m.created_at} /> : null;
+        if (m.role === 'event') return <div key={m.id}>{divider}<div className="flex justify-center"><span role={m.error ? 'alert' : undefined} className={cn('inline-flex max-w-full items-start gap-1 rounded-full px-3 py-1 text-xs', m.error ? 'bg-destructive/10 text-destructive' : 'bg-background text-muted-foreground')}><Flag className="mt-0.5 h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{m.content} · {formatChatTime(m.created_at)}</span></span></div></div>;
+        const avatar = mine
+          ? (guest ? <Identity profile={profile} guest size="h-8 w-8" /> : <button type="button" className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label={`כרטיס הלקוח של ${name}`} onClick={() => { void openCrm(); }}><Identity profile={profile} guest={false} size="h-8 w-8" /></button>)
+          : m.role === 'assistant' ? <RitaAvatar className="h-8 w-8 shrink-0" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Hand className="h-4 w-4" /></span>;
+        // RTL: the contact sits on the right with the avatar first, Rita and manual replies on the left.
+        return <div key={m.id}>{divider}<div className={cn('flex items-start gap-2', mine ? 'justify-start' : 'justify-end')}>
+          {mine && avatar}
+          <article className={cn('relative min-w-0 max-w-[78%] rounded-lg px-3 py-1.5 text-base leading-snug', mine ? 'border border-slate-300 bg-whatsapp-bubble-in' : 'bg-whatsapp-bubble-out')}>
+            <span aria-hidden className={cn('absolute top-2.5 h-2.5 w-2.5 rotate-45', mine ? '-right-[5px] border-r border-t border-slate-300 bg-whatsapp-bubble-in' : '-left-[5px] bg-whatsapp-bubble-out')} />
+            <div className="relative whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+              <Linkified text={m.content} />
+              <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">{wa && (m.channel === 'email' ? <Mail className="h-3 w-3" /> : <MessageCircle className="h-3 w-3 text-[#25D366]" />)}{wa ? `${channelLabel(m.channel)} · ` : ''}{m.role === 'admin' ? 'מענה ידני · ' : ''}{formatChatTime(m.created_at)}</div>
+            </div>
+          </article>
+          {!mine && avatar}
+        </div></div>;
+      })}
+      <div ref={endRef} />
+    </div>
+    <ChatComposerForm onSubmit={() => { if (text.trim() && !reply.isPending) reply.mutate(); }}>
+      <ChatComposerField>
+        <ChatMessageInput aria-label="תוכן ההודעה" placeholder={wa ? 'הקלד הודעה בוואטסאפ...' : 'הקלד הודעה (ריטה תושהה)...'} value={text} onChange={e => setText(e.target.value)} onText={t => setText(current => current ? `${current} ${t}` : t)} />
+      </ChatComposerField>
+      <ChatSendButton type="submit" pending={reply.isPending} disabled={!text.trim() || reply.isPending} />
+    </ChatComposerForm>
+  </div>;
 }
 
 /** Super Admin view of every sidebar Rita chat, with live transcripts and manual takeover. */
@@ -236,26 +264,42 @@ export function RitaChatsManager() {
   const setOpen = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('session', id); else next.delete('session'); setParams(next, { replace: true }); };
   const sessions = q.data?.sessions ?? [];
   const open = sessions.find(s => s.id === openId || s.sessionIds.includes(openId ?? ''));
+  if (open) return <section dir="rtl" className="min-w-0 max-w-full py-3 text-right">
+    <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id)) : null} onClose={() => setOpen(null)} />
+  </section>;
   return <section dir="rtl" className="min-w-0 max-w-full space-y-4 overflow-x-hidden py-5 text-right">
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError ? <p role="alert" className="text-destructive">קריאת השיחות נכשלה</p> : sessions.length === 0 ? <p className="text-muted-foreground">עדיין לא התקיימו שיחות עם ריטה.</p> :
       <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">{sessions.map(s => {
         const profile = s.user_id ? q.data!.profiles.get(s.user_id) : undefined;
         const guest = !s.user_id;
-        const wa = s.channel === 'whatsapp';
-        const status = wa && s.user_id ? invitationStatus(q.data!.journeys.get(s.user_id)) : null;
-        return <li key={s.id} className="min-w-0"><button type="button" onClick={() => setOpen(s.id)} className="flex w-full min-w-0 max-w-full items-center gap-3 overflow-hidden rounded-xl border border-border/70 p-3 text-right transition-colors hover:bg-muted/50">
+        return <li key={s.id} className="min-w-0"><button type="button" onClick={() => setOpen(s.id)} className="flex w-full min-w-0 max-w-full items-start gap-3 overflow-hidden rounded-xl border border-border/70 p-3 text-right transition-colors hover:bg-muted/50">
           <Identity profile={profile} guest={guest} />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2"><span className="truncate text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}</span><span className="shrink-0 text-xs text-muted-foreground">{when(s.last_message_at)}</span></div>
+            <span className="block break-words text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}</span>
             <p className="line-clamp-2 break-words [overflow-wrap:anywhere] text-sm text-muted-foreground">{s.last_role === 'assistant' ? 'ריטה: ' : s.last_role === 'admin' ? 'אתה: ' : ''}{s.last_message}</p>
           </div>
-          {wa && <MessageCircle aria-label="WhatsApp" className="h-4 w-4 shrink-0 text-[#25D366]" />}
-          {status && <Badge variant="secondary" className="shrink-0">{status}</Badge>}
-          {guest && <Badge variant="secondary" className="shrink-0">אורח</Badge>}
-          {s.sessionIds.length > 1 && <Badge variant="outline" className="shrink-0">{s.sessionIds.length}</Badge>}
-          {s.mode === 'human' && <Badge className="shrink-0">ידני</Badge>}
+          <div className="flex shrink-0 flex-col items-end gap-2 self-stretch">
+            <span className="text-xs text-muted-foreground">{when(s.last_message_at)}</span>
+            <MessageCount sessionIds={s.sessionIds} lastAt={s.last_message_at} />
+          </div>
         </button></li>;
       })}</ul>}
-    {open && <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id)) : null} onClose={() => setOpen(null)} />}
   </section>;
+}
+
+/** Number of messages in the card's conversation, the only marker on a chat card. */
+function MessageCount({ sessionIds, lastAt }: { sessionIds: string[]; lastAt: string }) {
+  const gate = useSuperAdminGate();
+  const count = useQuery({
+    queryKey: ['rita-live-message-count', gate.uid, [...sessionIds].sort(), lastAt],
+    enabled: gate.enabled,
+    staleTime: 60000,
+    queryFn: async () => {
+      const { count: total, error } = await supabase.from('rita_live_messages').select('id', { count: 'exact', head: true }).in('session_id', sessionIds);
+      if (error) throw error;
+      return total ?? 0;
+    },
+  });
+  if (!count.data) return null;
+  return <Badge variant="outline" className="min-w-8 justify-center rounded-full tabular-nums" aria-label={`${count.data} הודעות`}>{count.data}</Badge>;
 }

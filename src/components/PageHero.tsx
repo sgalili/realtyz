@@ -39,6 +39,7 @@ import { Plus,
 } from "lucide-react";
 import { SuperAdminSectionSelect } from "@/components/admin/SuperAdminSectionSelect";
 import { adminSectionFromParams } from "@/lib/superAdminViewState";
+import { useRitaChatHero } from "@/lib/ritaChatHero";
 import { useAffiliatePreferences } from "@/hooks/useAffiliate";
 import { useAppMode } from "@/hooks/useAppMode";
 import { useAuth } from "@/hooks/useAuth";
@@ -512,6 +513,7 @@ export function PageHero() {
     const ts = [50, 300, 800].map((d) => window.setTimeout(() => window.scrollTo({ top: y }), d));
     return () => ts.forEach(clearTimeout);
   }, [location.key]);
+  const ritaChatHero = useRitaChatHero();
   const crmChatReturn = (() => { if (!/^\/lead-crm\/[^/]+/.test(location.pathname)) return null; const v = (location.state as { crmReturnTo?: unknown } | null)?.crmReturnTo; return typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : null; })();
   const dashboardDestination = origin?.ret.returnTo?.split('?')[0] === '/dashboard' ? location.pathname : null;
   const goBackToOrigin = async () => {
@@ -676,7 +678,14 @@ export function PageHero() {
 
         {/* Absolute-centered page title — locked to screen center. On Super
             Admin the section switcher takes the title's place. */}
-        {location.pathname.startsWith('/super-admin') ? (
+        {location.pathname.startsWith('/super-admin') && ritaChatHero ? (
+          <div className="absolute left-1/2 top-1/2 flex max-w-[60vw] -translate-x-1/2 -translate-y-1/2 items-center gap-2">
+            {ritaChatHero.onAvatar
+              ? <button type="button" onClick={ritaChatHero.onAvatar} aria-label={`כרטיס הלקוח של ${ritaChatHero.name}`} title="כרטיס הלקוח" className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-foreground/60"><VoterAvatar fullName={ritaChatHero.name} profilePictureUrl={ritaChatHero.avatarUrl} className="h-9 w-9" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /></button>
+              : <VoterAvatar fullName={ritaChatHero.name} profilePictureUrl={ritaChatHero.avatarUrl} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" />}
+            <h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{ritaChatHero.name}</h1>
+          </div>
+        ) : location.pathname.startsWith('/super-admin') ? (
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             <SuperAdminSectionSelect />
           </div>
@@ -795,6 +804,7 @@ export function PageHero() {
           {isCrmPage && !clientCardOpen && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
           {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {ritaChatHero && location.pathname.startsWith('/super-admin') && <Button size="icon" variant="ghost" onClick={ritaChatHero.onBack} aria-label="חזרה לצ'אטים עם ריטה" title="חזרה לצ'אטים עם ריטה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => navigate(crmChatReturn)} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {/* A client card always offers a way back, however it was reached: the saved origin, else browser history, else the clients list. */}
           {/^\/lead-crm\/[^/]+/.test(location.pathname) && !crmChatReturn && !dashboardDestination && <Button size="icon" variant="ghost" onClick={() => { if (origin) { void goBackToOrigin(); return; } const index = (location.state as { __TSR_index?: number } | null)?.__TSR_index; if ((typeof index === 'number' && index > 0) || window.history.length > 1) navigate(-1); else navigate('/clients/buyers'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}

@@ -85,8 +85,21 @@ Deno.serve(async req => {
       const { error } = await admin.from('rita_live_sessions').update({ mode: input.mode, handled_by: input.mode === 'human' ? userId : null }).eq('id', input.session_id).eq('channel', 'sidebar');
       return error ? json({ error: 'update_failed' }, 500) : json({ ok: true, mode: input.mode });
     }
-    const { data: target } = await admin.from('rita_live_sessions').select('channel').eq('id', input.session_id).maybeSingle();
-    if (target?.channel !== 'sidebar') return json({ error: 'whatsapp_read_only' }, 409);
+    const { data: target } = await admin.from('rita_live_sessions').select('channel,user_id').eq('id', input.session_id).maybeSingle();
+    if (target?.channel === 'whatsapp') {
+      // Manual reply into an invited broker's WhatsApp, from the official number; send-whatsapp mirrors it into this transcript.
+      if (!target.user_id) return json({ error: 'send_failed', message: 'לא נמצא חשבון לשיחה' });
+      const { data: p } = await admin.from('profiles').select('phone').eq('id', target.user_id).maybeSingle();
+      const phone = String(p?.phone ?? '').replace(/\D/g, '');
+      if (phone.length < 9) return json({ error: 'send_failed', message: 'לא נמצא מספר וואטסאפ למשתמש' });
+      const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`, { method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ phone_number: phone, message: input.content, tenant_id: userId, force_official: true }) }).catch(() => null);
+      const out = r ? await r.json().catch(() => ({})) : {};
+      if (!r?.ok || out.success !== true || !out.message_id) return json({ error: 'send_failed', message: out.skipped ? 'השליחה נחסמה למספר הזה' : 'השליחה בוואטסאפ נכשלה. ייתכן שעברו 24 שעות מההודעה האחרונה של המשתמש' });
+      await admin.from('rita_live_messages').update({ role: 'admin' }).eq('external_id', out.message_id);
+      await admin.from('rita_live_sessions').update({ last_role: 'admin' }).eq('id', input.session_id);
+      return json({ ok: true });
+    }
+    if (target?.channel !== 'sidebar') return json({ error: 'not_found' }, 404);
     const now = new Date().toISOString();
     const { error } = await admin.from('rita_live_messages').insert({ session_id: input.session_id, role: 'admin', content: input.content, created_at: now });
     if (error) return json({ error: 'send_failed' }, 500);
