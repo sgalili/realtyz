@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import type { CommandTask } from '@/hooks/useCommandCenter';
 import { sectionOf, type SectionTab } from '@/lib/commandCenterSections';
+import { isClosedTaskStatus } from '@/lib/crmImport';
 
 /** One line on the tasks home, from any kind of task. */
 type HubRow = {
@@ -58,7 +59,7 @@ function shortDate(iso: string | null) {
   return d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-/** Tours for the home list: the latest ones, history included. */
+/** Tours for the home list: from today onward. */
 function useHubTours(enabled: boolean) {
   const ownerId = useActiveWorkspaceOwnerId();
   return useQuery({
@@ -71,15 +72,16 @@ function useHubTours(enabled: boolean) {
         .select('id, client_name, scheduled_at, property_title, property_address, notes, status')
         .eq('owner_id', ownerId!)
         .neq('status', 'cancelled')
-        .order('scheduled_at', { ascending: false })
-        .limit(100);
+        .gte('scheduled_at', new Date(Date.now() - 86_400_000).toISOString())
+        .order('scheduled_at', { ascending: true })
+        .limit(200);
       if (error) throw error;
       return data ?? [];
     },
   });
 }
 
-/** Every kind of task in one compact list, newest first; a row opens its full card on its own page. */
+/** Every kind of task in one compact list, from today onward by date; a row opens its full card on its own page. */
 export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; tabs: SectionTab[]; loading: boolean }) {
   const navigate = useNavigate();
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
     const list: HubRow[] = [];
     for (const task of tasks) {
       const section = sectionOf(task);
-      if (!tabs.includes(section)) continue;
+      if (!tabs.includes(section) || isClosedTaskStatus(task.status)) continue;
       const key = `${task.source}-${task.id}`;
       list.push({
         key,
@@ -104,6 +106,7 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
       });
     }
     for (const tour of tours.data ?? []) {
+      if (tour.status === 'completed') continue;
       list.push({
         key: `tour-${tour.id}`,
         section: 'tours',
@@ -115,8 +118,12 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
         property: tour.property_title || tour.property_address,
       });
     }
-    const time = (row: HubRow) => (row.at ? new Date(row.at).getTime() || 0 : 0);
-    return list.sort((a, b) => time(b) - time(a));
+    // Today first, then tomorrow and onward; past and undated items stay on their own pages.
+    const todayKey = dayKey(new Date());
+    const time = (row: HubRow) => (row.at ? new Date(row.at).getTime() : NaN);
+    return list
+      .filter((row) => !Number.isNaN(time(row)) && dayKey(new Date(row.at!)) >= todayKey)
+      .sort((a, b) => time(a) - time(b));
   }, [tasks, tabs, tours.data]);
 
   const open = (row: HubRow) => navigate(`/tasks?tab=${row.section}&focus=${encodeURIComponent(row.focus)}`);
@@ -125,7 +132,7 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
   if (!rows.length) return null;
 
   return (
-    <section dir="rtl" aria-label="כל המטלות לפי תאריך" className="mx-auto mt-5 w-full max-w-3xl">
+    <section dir="rtl" aria-label="המטלות מהיום והלאה" className="mx-auto mt-5 w-full max-w-3xl">
       <ul className="overflow-hidden rounded-lg border bg-card">
         {rows.slice(0, limit).map((row, index, shown) => {
           const isOpen = openKey === row.key;
