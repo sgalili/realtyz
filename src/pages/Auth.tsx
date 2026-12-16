@@ -142,7 +142,6 @@ const Auth = () => {
       <div className={`min-h-0 w-full overflow-y-auto overscroll-contain ${brokersOnly ? 'broker-auth-form rounded-lg px-5 py-5' : ''}`}>
         {codeSent ? <div className="space-y-5 text-center">
           <p className={`${brokersOnly ? '' : '-mt-6'} text-base text-muted-foreground`}>נשלח למספר <span dir="ltr" className="font-medium text-foreground">{phone}</span> <Button type="button" variant="link" className="ms-1 h-auto p-0 text-sm" onClick={switchPhone}>החלפת מספר</Button></p>
-          {<p className="-mt-3 text-sm text-muted-foreground">אם זה לא המספר שלכם, החליפו מספר. כניסה ממספר אחר תחייב הרשמה מחדש.</p>}
           <InputOTP maxLength={OTP_LENGTH} value={otp} onChange={raw => { const value = otpDigits(raw); setOtp(value); if (value.length === OTP_LENGTH) void verify(value); }} pasteTransformer={text => { const d = text.replace(/\D/g, ''); return d.length > OTP_LENGTH ? d.slice(-OTP_LENGTH) : d; }} inputMode="numeric" autoComplete="one-time-code" containerClassName="justify-center" dir="ltr" disabled={loading || needsNewCode || attempts >= 3}>
             <InputOTPGroup className="flex-row-reverse gap-1.5 sm:gap-2">{OTP_SLOTS.map(index => <InputOTPSlot key={index} index={index} className="h-14 w-11 rounded-md border bg-background text-[30px] font-bold sm:h-16 sm:w-14 sm:text-[38px] text-primary focus-visible:outline-hidden focus-visible:ring-0 aria-[current=true]:ring-0" />)}</InputOTPGroup>
           </InputOTP>
