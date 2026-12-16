@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, CircleHelp, MessageCircle, MessageSquareWarning } from 'lucide-react';
+import { ChevronDown, CircleHelp, MessageCircle, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
@@ -17,7 +17,7 @@ export function ContactMenu({ onRita, onHuman, onFeedback }: { onRita: () => voi
       <Button variant="ghost" className={item} onClick={()=>{setOpen(false);onFeedback?.();navigate('/faq');}}><span className={box}><CircleHelp className="h-6 w-6 text-primary"/></span>שאלות ותשובות</Button>
       <Button variant="ghost" className={item} onClick={()=>{setOpen(false);onRita();}}><span className={box}><RitaAvatar className="h-7 w-7"/></span>שיחה עם ריטה</Button>
       <Button asChild variant="ghost" className={item}><a href={humanSupportLink()} target="_blank" rel="noopener noreferrer" onClick={()=>{setOpen(false);onHuman?.();}}><span className={box}><WhatsAppIcon className="h-6 w-6 text-social-whatsapp"/></span>שיחה עם נציג אנושי</a></Button>
-      <Button variant="ghost" className={item} onClick={()=>{setOpen(false);onFeedback?.();navigate('/feedback');}}><span className={box}><MessageSquareWarning className="h-6 w-6 text-warning"/></span>דווחו לנו</Button>
+      <Button variant="ghost" className={item} onClick={()=>{setOpen(false);onFeedback?.();navigate('/feedback');}}><span className={box}><TriangleAlert className="h-6 w-6 text-destructive"/></span>דווחו לנו</Button>
     </div>}
   </div>;
 }

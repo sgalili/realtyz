@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarCheck, ListChecks, ListFilter, NotebookPen, PhoneCall } from 'lucide-react';
+import { CalendarCheck, ListChecks, ListFilter, NotebookPen, PhoneCall } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -502,10 +502,9 @@ function ProfessionalCommandCenter() {
             <Button type="button" variant="outline" onClick={() => changeTab(key)} aria-label={`${TAB_LABEL[key]}, ${counts[key]}`}
               className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent focus-visible:ring-primary [&_svg]:size-7">
               <span className={TAB_TONE[key]}>{TAB_ICON[key]}</span>
-              <span className="flex flex-col items-center gap-1"><span className="text-base font-semibold">{TAB_LABEL[key]}</span><span className="text-xs font-normal tabular-nums text-muted-foreground">{counts[key].toLocaleString('he-IL')}</span></span>
-              <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
+              <span className="flex items-baseline justify-center gap-1.5 text-base"><span className="text-xl font-extrabold tabular-nums">{counts[key].toLocaleString('he-IL')}</span><span className="font-semibold">{TAB_LABEL[key]}</span></span>
             </Button>
-            <button type="button" onClick={() => addNew(key)} aria-label={ADD_LABEL[key]} title={ADD_LABEL[key]} className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full bg-success text-success-foreground shadow-sm hover:bg-success/90"><Plus className="h-4 w-4" strokeWidth={2.75} /></button>
+            <button type="button" onClick={() => addNew(key)} aria-label={ADD_LABEL[key]} title={ADD_LABEL[key]} className="absolute bottom-2 left-2 flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted"><Plus className="h-6 w-6" strokeWidth={2.5} /></button>
           </div>)}
         </div>
       ) : <>
@@ -520,10 +519,10 @@ function ProfessionalCommandCenter() {
             tasksHeroHost,
           )}
           </div>
-          <Button size="sm" className="h-10 gap-1 bg-success text-lg font-bold text-success-foreground hover:bg-success/90 md:mt-[50px]" onClick={() => addNew(tab)}>
+          {counts[tab] === 0 && <Button size="sm" className="h-10 gap-1 bg-success text-lg font-bold text-success-foreground hover:bg-success/90 md:mt-[50px]" onClick={() => addNew(tab)}>
             <Plus className="h-4 w-4" />
             {ADD_LABEL[tab]}
-          </Button>
+          </Button>}
         </div>
 
         {tab === 'tasks' && taskView !== 'calendar' && (

@@ -47,7 +47,8 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
-import { useTasksTotal } from '@/hooks/useTasksTotal';
+import { useTasksTotal, useTaskTabCountsLive } from '@/hooks/useTasksTotal';
+import { FEEDBACK_TOPICS } from '@/lib/appFeedbackPolicy';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { RealtyzWave } from "@/components/RealtyzWave";
 import { PublicListingPublisher } from "@/components/public/PublicListingPublisher";
@@ -541,6 +542,10 @@ export function PageHero() {
   const clientPageKind = clientPageKindFromPath(location.pathname);
   const { data: sidebarCounts } = useSidebarCounts();
   const tasksTotal = useTasksTotal();
+  const taskTabLive = useTaskTabCountsLive();
+  const isTasksPage = /^\/(command-center|tasks)/.test(location.pathname);
+  const tasksTab = isTasksPage ? searchParams.get('tab') ?? '' : '';
+  const TASK_TAB_LABELS: Record<string, string> = { tours: 'סיורים', tasks: 'משימות', calls: 'סיכום שיחות', notes: 'הערות', leads: 'לידים', demos: 'הדגמות' };
   const categoryCountKey = location.pathname.startsWith('/clients/all') ? 'clients'
     : location.pathname.startsWith('/clients/sellers') ? 'sellers'
     : location.pathname.startsWith('/clients/buyers') ? 'buyers'
@@ -553,7 +558,11 @@ export function PageHero() {
       : location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? sidebarCounts?.chats
         : isPostsPage ? (campaignChannel ? sidebarCounts?.campaignChannels?.[campaignChannel] ?? 0 : sidebarCounts?.campaigns)
           : location.pathname.startsWith('/signatures') ? sidebarCounts?.signatures : undefined;
-  const displayTitleWithCount = typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
+  const tasksTitleCount = tasksTab ? taskTabLive?.counts[tasksTab] : categoryCount;
+  const displayTitleWithCount = isTasksPage
+    ? `${tasksTab ? TASK_TAB_LABELS[tasksTab] ?? 'מטלות' : 'כל המטלות'}${typeof tasksTitleCount === 'number' ? ` (${tasksTitleCount})` : ''}`
+    : location.pathname.startsWith('/feedback') ? (searchParams.get('topic') ?? 'משוב כללי')
+    : typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
   const [inboxSearchOpen, setInboxSearchOpen] = React.useState(false);
   const inboxSection = searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads';
   React.useEffect(() => {
@@ -697,7 +706,20 @@ export function PageHero() {
           </div>
         ) : !isFaqPage ? (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            {clientHeroIdentity ? null : /^\/(command-center|tasks)/.test(location.pathname) ? (
+            {clientHeroIdentity ? null : location.pathname.startsWith('/feedback') ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
+                    <button type="button" className="inline-flex items-center gap-1 rounded-md text-xl font-bold outline-hidden focus-visible:ring-0 sm:text-2xl" aria-label={`בחירת נושא המשוב, הנוכחי ${displayTitleWithCount}`}>
+                      {displayTitleWithCount}<ChevronDown className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </h1>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center" className="border-0 shadow-lg">
+                  {FEEDBACK_TOPICS.map(topic => <DropdownMenuItem key={topic} onSelect={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('topic', topic); return next; }, { replace: true })} className={cn('text-base', displayTitleWithCount === topic && 'font-bold')}>{topic}</DropdownMenuItem>)}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : isTasksPage ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
@@ -707,9 +729,9 @@ export function PageHero() {
                   </h1>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" className="border-0 shadow-lg">
-                  {([['', 'כל המטלות'], ['tours', 'סיורים'], ['tasks', 'משימות'], ['calls', 'סיכום שיחות'], ['notes', 'הערות']] as const).map(([tab, label]) => {
-                    const current = new URLSearchParams(location.search).get('tab') ?? '';
-                    return <DropdownMenuItem key={label} onSelect={() => navigate(tab ? `/tasks?tab=${tab}` : '/tasks')} className={cn('text-base', current === tab && 'font-bold')}>{label}</DropdownMenuItem>;
+                  {([['', 'כל המטלות'], ...((taskTabLive?.tabs ?? ['tours', 'tasks', 'calls', 'notes']).map(tab => [tab, TASK_TAB_LABELS[tab] ?? tab]))] as Array<[string, string]>).map(([tab, label]) => {
+                    const count = tab ? taskTabLive?.counts[tab] : tasksTotal;
+                    return <DropdownMenuItem key={label} onSelect={() => navigate(tab ? `/tasks?tab=${tab}` : '/tasks')} className={cn('min-w-48 justify-between gap-6 text-base', tasksTab === tab && 'font-bold')}><span>{label}</span>{typeof count === 'number' && <span className="font-bold tabular-nums">{count}</span>}</DropdownMenuItem>;
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -747,7 +769,8 @@ export function PageHero() {
 
         {/* Visual left (RTL flex end): page-specific action button */}
         <div className="relative z-30 flex items-center justify-end gap-2" style={{ marginLeft: "-5px" }}>
-          {/^\/(command-center|tasks)/.test(location.pathname) && <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="יצירה מהירה" title="יצירה מהירה" className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><Plus className="!h-5 !w-5" strokeWidth={2.5} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{([['tasks','מטלה חדשה'],['tours','סיור חדש'],['tasks','משימה חדשה'],['summary','סיכום שיחה'],['calls','שיחה חדשה']] as const).map(([section,label]) => <DropdownMenuItem key={label} onClick={() => window.dispatchEvent(new CustomEvent('tasks:quick-create', { detail: { section } }))}>{label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>}
+          {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {isTasksPage && !tasksTab && <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="יצירה מהירה" title="יצירה מהירה" className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><Plus className="!h-5 !w-5" strokeWidth={2.5} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{([['tasks','מטלה חדשה'],['tours','סיור חדש'],['tasks','משימה חדשה'],['summary','סיכום שיחה'],['calls','שיחה חדשה']] as const).map(([section,label]) => <DropdownMenuItem key={label} onClick={() => window.dispatchEvent(new CustomEvent('tasks:quick-create', { detail: { section } }))}>{label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>}
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}
           {isAdminUsers && <Button size="icon" variant="ghost" aria-label="הוסף משתמש" title="הוסף משתמש" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-users:add'))}><UserPlus className="h-5 w-5" /></Button>}
           {isAdminImport && <Button size="icon" variant="ghost" aria-label="איתור וייבוא" title="איתור וייבוא" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-broker-import:new'))}><ScanSearch className="h-5 w-5" /></Button>}

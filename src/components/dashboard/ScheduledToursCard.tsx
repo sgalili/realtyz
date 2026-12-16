@@ -238,14 +238,15 @@ export function ScheduledToursCard({
     [tours],
   );
   const { data: listingPhotos } = useQuery({
-    queryKey: ['tour-listing-photos', ownerId, listingIds.join(',')],
+    queryKey: ['tour-listing-photos-places', ownerId, listingIds.join(',')],
     enabled: listingIds.length > 0,
     queryFn: async () => {
       const { data } = await supabase
         .from('listings')
-        .select('id, image_url, media_photos')
+        .select('id, image_url, media_photos, neighborhood, city')
         .in('id', listingIds);
       const map = new Map<string, string>();
+      const places = new Map<string, string>();
       for (const row of (data ?? []) as any[]) {
         const arr = Array.isArray(row.media_photos) ? row.media_photos : [];
         const fromArray = arr
@@ -259,8 +260,10 @@ export function ScheduledToursCard({
           .find((u: string | null) => !!u && /^(https?:\/\/|\/)/.test(u));
         const url = (typeof row.image_url === 'string' && row.image_url.trim()) || fromArray || null;
         if (url) map.set(String(row.id), url);
+        const place = [row.neighborhood, row.city].filter((v: unknown) => typeof v === 'string' && v.trim()).join(', ');
+        if (place) places.set(String(row.id), place);
       }
-      return map;
+      return Object.assign(map, { places });
     },
   });
 
@@ -374,14 +377,13 @@ export function ScheduledToursCard({
       },
     });
 
-    if (formSent) return null;
-    if (!leadId) return null;
-    const qs = new URLSearchParams({ lead: leadId, tour: t.id, template: 'tour_agreement' });
+    const qs = new URLSearchParams({ tour: t.id, template: 'tour_agreement' });
+    if (leadId) qs.set('lead', leadId);
     if (t.listing_id) qs.set('listing', t.listing_id);
     return (
-      <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="הכנת הסכם סיור לחתימה" title="הכנת הסכם סיור לחתימה"
+      <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-orange-600 hover:text-orange-700 [&_svg]:!size-5" aria-label={formSent ? 'הסכם הסיור נשלח, פתיחת החתימות' : 'הכנת הסכם סיור לחתימה'} title={formSent ? 'הסכם הסיור נשלח' : 'מסמך דיגיטלי לחתימה'}
         onClick={() => navigate(`/signatures?${qs.toString()}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } })}>
-        <FileSignature className="h-4 w-4" />
+        <FileSignature />
       </Button>
     );
   }
@@ -416,26 +418,24 @@ export function ScheduledToursCard({
           </div>
         </div>
         <div className="mt-2 flex items-center gap-1">
-            {leadId ? (
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8 text-[hsl(var(--social-whatsapp))]"
-                onClick={() => navigate(`/inbox?lead=${leadId}&channel=whatsapp`)}
+                className="h-9 w-9 text-[hsl(var(--social-whatsapp))] [&_svg]:!size-5"
+                onClick={() => { if (leadId) navigate(`/inbox?lead=${leadId}&channel=whatsapp`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } }); else window.open(`https://wa.me/${(t.client_phone ?? '').replace(/\D/g, '').replace(/^0/, '972')}`, '_blank', 'noopener'); }}
                 aria-label="פתיחת WhatsApp"
                 title="WhatsApp"
               >
-                <BrandIcon name="whatsapp" className="h-4 w-4" />
+                <BrandIcon name="whatsapp" className="h-5 w-5" />
               </Button>
-            ) : null}
-            <Button size="icon" variant="ghost" className="h-8 w-8" asChild>
+            <Button size="icon" variant="ghost" className="h-9 w-9 text-sky-600 hover:text-sky-700 [&_svg]:!size-5" asChild>
               <a href={`tel:${t.client_phone}`} aria-label="שיחת טלפון" title="שיחת טלפון">
-                <Phone className="h-4 w-4" />
+                <Phone />
               </a>
             </Button>
             <DigiformAction t={t} />
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditTarget(t)} aria-label="עריכת הסיור" title="עריכה">
-              <Pencil className="h-4 w-4" />
+            <Button size="icon" variant="ghost" className="h-9 w-9 text-violet-600 hover:text-violet-700 [&_svg]:!size-5" onClick={() => setEditTarget(t)} aria-label="עריכת הסיור" title="עריכה">
+              <Pencil />
             </Button>
           <select
             aria-label="שלב הסיור"
@@ -446,35 +446,28 @@ export function ScheduledToursCard({
             {Object.entries(STAGE_HE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
-          {displayStatus(t) !== 'pending' && <button type="button" onClick={() => setConfirmTarget(t)} title="לחיצה לעדכון אישור הלקוח">
-            <Badge variant="outline" className={`cursor-pointer text-sm transition-opacity hover:opacity-80 ${STATUS_CLASS[displayStatus(t)] ?? ''}`}>
-              {STATUS_HE[displayStatus(t)] ?? t.status}
-            </Badge>
-          </button>}
-          {t.google_event_id ? <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[13px] font-medium text-sky-700"><CalendarClock className="h-3.5 w-3.5" />ביומן Google</span> : t.metadata && typeof t.metadata === 'object' && (t.metadata as Record<string, unknown>).calendar_sync === false ? <span className="text-[13px] text-muted-foreground">לא ביומן Google</span> : null}
-        </div>
+        {(t.property_title || t.property_address) && (() => {
+          const photo = t.listing_id ? listingPhotos?.get(t.listing_id) : undefined;
+          const title = t.property_title || t.property_address || '';
+          const openProperty = () => { if (t.listing_id) navigate(`/properties/${t.listing_id}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } }); };
+          return (
+            <button type="button" disabled={!t.listing_id} onClick={openProperty} className="mt-2 flex w-full items-center gap-2 rounded-md text-start disabled:cursor-default" aria-label={`פתיחת הנכס ${title}`}>
+              {photo ? <img src={photo} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 shrink-0 rounded-md border object-cover" /> : null}
+              <span className="line-clamp-2 min-w-0 text-[15px] font-semibold leading-snug text-foreground hover:underline" title={title}>{title}</span>
+            </button>
+          );
+        })()}
         <div className="mt-1.5 space-y-1 text-[15px] text-muted-foreground">
+          {t.listing_id && listingPhotos?.places.get(t.listing_id) ? (
+            <p className="flex items-center gap-1.5">
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{listingPhotos.places.get(t.listing_id)}</span>
+            </p>
+          ) : null}
           <p className="flex items-center gap-1.5">
             <CalendarClock className="h-3.5 w-3.5" />
             {formatWhen(t.scheduled_at)}
           </p>
-          {(t.property_title || t.property_address) && (
-            <div className="flex items-center gap-2">
-              {t.listing_id && listingPhotos?.get(t.listing_id) ? (
-                <img
-                  src={listingPhotos.get(t.listing_id) as string}
-                  alt={t.property_title ?? 'תמונת הנכס'}
-                  loading="lazy"
-                  className="h-12 w-12 shrink-0 rounded-md border object-cover"
-                />
-              ) : null}
-              <p className="flex min-w-0 items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate" title={[t.property_title, t.property_address].filter(Boolean).join(', ')}>{[t.property_title, t.property_address].filter(Boolean).join(', ')}</span>
-              </p>
-            </div>
-          )}
           {t.whatsapp_sent_at ? <p className="text-emerald-600">אישור נשלח בוואטסאפ</p> : null}
           {t.client_email ? (
             <p className="flex items-center gap-1.5">
@@ -488,6 +481,14 @@ export function ScheduledToursCard({
               {notes}
             </p>
           ) : null}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+          {displayStatus(t) !== 'pending' && <button type="button" onClick={() => setConfirmTarget(t)} title="לחיצה לעדכון אישור הלקוח">
+            <Badge variant="outline" className={`cursor-pointer text-sm transition-opacity hover:opacity-80 ${STATUS_CLASS[displayStatus(t)] ?? ''}`}>
+              {STATUS_HE[displayStatus(t)] ?? t.status}
+            </Badge>
+          </button>}
+          {t.google_event_id ? <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[13px] font-medium text-sky-700"><CalendarClock className="h-3.5 w-3.5" />ביומן Google</span> : t.metadata && typeof t.metadata === 'object' && (t.metadata as Record<string, unknown>).calendar_sync === false ? <span className="text-[13px] text-muted-foreground">לא ביומן Google</span> : null}
         </div>
         <SignatureStatusStrip leadId={leadId} listingId={t.listing_id} />
       </div>

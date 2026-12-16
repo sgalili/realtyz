@@ -16,7 +16,7 @@ import { RITA_PROMPTS, ritaWorkflow } from '@/lib/ritaPrompts';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Database, X, FileText, Paperclip, Globe, MessageCircle, Share2, Copy, Trash2, Send, ArrowUp, Maximize2, Minimize2, Mic, Plus } from 'lucide-react';
+import { Database, X, FileText, Paperclip, Globe, MessageCircle, Share2, Copy, Trash2, Send, ArrowUp, Maximize2, Minimize2, Mic, Plus, Pause, Play, Check, Loader2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNavigate } from '@/lib/router-compat';
 import { extractRitaActionLinks } from '@/lib/ritaChatPresentation';
@@ -29,6 +29,8 @@ import { InputGroupAddon } from '@/components/ui/input-group';
 import { cn } from '@/lib/utils';
 import { ritaChatKeyAction } from '@/lib/ritaChatKeys';
 import { RITA_CHAT_GREETING, resizeRitaTextarea } from '@/lib/ritaChatPresentation';
+import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
+import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { useVisualViewportBox } from '@/hooks/useVisualViewportBox';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import {
@@ -274,7 +276,7 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
   const [researchMode, setResearchMode] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const inputWrapRef = useRef<HTMLDivElement>(null);
+  const inputWrapRef = useRef<HTMLFormElement>(null);
 
   // Allow opening from header button
   useEffect(() => {
@@ -355,7 +357,19 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
     setInput(prev => (prev ? prev + ' ' + text : text));
   }, []);
 
-  const { isListening, toggle: toggleVoice } = useVoiceInput(handleVoiceResult);
+  const voiceBaseRef = useRef('');
+  const joinVoice = (base: string, add: string) => [base.trim(), add.trim()].filter(Boolean).join(' ');
+  const rec = useVoiceRecorder({
+    language: 'he',
+    livePreview: true,
+    onInterim: (live) => setInput(joinVoice(voiceBaseRef.current, live)),
+    onTranscript: (spoken) => { setInput(joinVoice(voiceBaseRef.current, spoken)); window.setTimeout(() => inputWrapRef.current?.querySelector('textarea')?.focus(), 0); },
+    onError: (message) => { setInput(voiceBaseRef.current); toast.error(message); },
+  });
+  const startRecording = () => { voiceBaseRef.current = input; void rec.start(); };
+  const discardRecording = () => { rec.cancel(); setInput(voiceBaseRef.current); };
+  const recClock = `${Math.floor(rec.seconds / 60)}:${String(rec.seconds % 60).padStart(2, '0')}`;
+  void handleVoiceResult;
 
   useEffect(() => {
     const textarea = inputWrapRef.current?.querySelector('textarea');
@@ -1054,52 +1068,54 @@ ${shareUrl}
             className="hidden"
             onChange={(e) => onFilePick(e.target.files)}
           />
-          <div ref={inputWrapRef}>
-            <PromptInput
-              onSubmit={() => {
-                void sendMessage(input);
-                const textarea = inputWrapRef.current?.querySelector('textarea');
-                if (textarea) textarea.style.height = '';
-              }}
-              className="min-h-12 rounded-3xl border border-border bg-background shadow-none has-[textarea:focus]:border-primary/50 has-[textarea:focus]:ring-0"
-            >
-              <InputGroupAddon align="inline-start" className="shrink-0 self-end gap-0 px-1 pb-1.5">
-                <DropdownMenu dir="rtl">
-                  <DropdownMenuTrigger asChild>
-                    <PromptInputButton disabled={isLoading} aria-label="צירוף ואפשרויות" className={researchMode ? 'text-primary' : undefined}><Plus className="h-5 w-5" /></PromptInputButton>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="min-w-52">
-                    <DropdownMenuItem className="gap-2 text-base" onSelect={() => fileInputRef.current?.click()}><Paperclip className="h-4 w-4" />צירוף קובץ או תמונה</DropdownMenuItem>
-                    <DropdownMenuItem className="gap-2 text-base" onSelect={() => setResearchMode(value => !value)}><Globe className={cn('h-4 w-4', researchMode && 'text-primary')} />{researchMode ? 'כיבוי חיפוש באינטרנט' : 'חיפוש באינטרנט'}</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </InputGroupAddon>
-              <PromptInputTextarea
+          {/* The same composer as the side menu chat: the user's photo inside a thin field, then the microphone or the send button. */}
+          <form ref={inputWrapRef} className="flex shrink-0 items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (!input.trim() && !pendingAttachments.length) return; void sendMessage(input); const textarea = inputWrapRef.current?.querySelector('textarea'); if (textarea) textarea.style.height = ''; }}>
+            <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 focus-within:border-primary/50">
+              <DropdownMenu dir="rtl">
+                <DropdownMenuTrigger asChild>
+                  <button type="button" aria-label="צירוף ואפשרויות" title="צירוף ואפשרויות" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-52">
+                  <DropdownMenuItem className="gap-2 text-base" onSelect={() => fileInputRef.current?.click()}><Paperclip className="h-4 w-4" />צירוף קובץ או תמונה</DropdownMenuItem>
+                  <DropdownMenuItem className="gap-2 text-base" onSelect={() => setResearchMode(value => !value)}><Globe className={cn('h-4 w-4', researchMode && 'text-primary')} />{researchMode ? 'כיבוי חיפוש באינטרנט' : 'חיפוש באינטרנט'}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <textarea
                 id="rita-chat-input"
                 rows={1}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
+                readOnly={rec.isBusy}
                 onInput={(event) => resizeRitaTextarea(event.currentTarget)}
                 onKeyDown={handleInputKeyDown}
                 onFocus={(event) => {
-                  // The keyboard pans the page and can scroll the sheet itself, pushing the header and this box out of view.
-                  // The sheet already follows the visible viewport, so only undo any scroll of the sheet.
                   const sheet = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
                   const reset = () => { if (sheet && sheet.scrollTop) sheet.scrollTop = 0; };
                   reset(); window.setTimeout(reset, 150); window.setTimeout(reset, 400);
                 }}
-                placeholder={isListening ? 'האזנה…' : researchMode ? 'מה נבדוק באזור שמעניין אותך?' : workflow === 'partner' ? 'איזה נכס נשתף היום?' : workflow === 'private' ? 'איך אוכל לעזור לך היום?' : gender === 'female' ? 'מה תרצי לבדוק היום?' : gender === 'male' ? 'מה תרצה לבדוק היום?' : 'מה נבדוק היום?'}
-                className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto py-3 text-base [field-sizing:fixed]"
+                aria-label="הודעה לריטה"
+                className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden [field-sizing:fixed] focus:ring-0"
                 disabled={isLoading}
               />
-              <InputGroupAddon align="inline-end" className="shrink-0 self-end px-1.5 pb-1.5">
-                {/* Empty box: the microphone types by voice. Any text or file: the send arrow. */}
-                {input.trim() || pendingAttachments.length > 0
-                  ? <PromptInputSubmit status="ready" disabled={isLoading} aria-label="שליחה לריטה" className="h-9 w-9 rounded-full bg-[#00a884] text-white hover:bg-[#008f6f] [&_svg]:!size-5"><ArrowUp /></PromptInputSubmit>
-                  : <Button type="button" size="icon" disabled={isLoading} onClick={toggleVoice} aria-label={isListening ? 'עצירת ההקלדה הקולית' : 'הקלדה קולית'} title={isListening ? 'עצירה' : 'הקלדה קולית'} className={cn('h-9 w-9 rounded-full text-white [&_svg]:!size-5', isListening ? 'animate-pulse bg-destructive hover:bg-destructive/90' : 'bg-[#00a884] hover:bg-[#008f6f]')}><Mic /></Button>}
-              </InputGroupAddon>
-            </PromptInput>
-          </div>
+            </div>
+            {rec.isRecording || rec.isStarting ? (
+              <div className="mb-1 flex shrink-0 items-center gap-1" aria-live="polite">
+                <button type="button" onClick={discardRecording} aria-label="מחיקת ההקלטה" title="מחיקה" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" /></button>
+                <span className="flex min-w-[3.25rem] items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
+                  <span className={cn('h-2 w-2 rounded-full', rec.isStarting ? 'bg-muted-foreground/50' : rec.isPaused ? 'bg-amber-500' : 'animate-pulse bg-red-500')} />
+                  {rec.isStarting ? 'רגע…' : recClock}
+                </span>
+                <button type="button" disabled={rec.isStarting} onClick={() => (rec.isPaused ? rec.resume() : rec.pause())} aria-label={rec.isPaused ? 'המשך הקלטה' : 'השהיית הקלטה'} title={rec.isPaused ? 'המשך' : 'השהיה'} className="flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted disabled:opacity-40">{rec.isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>
+                <Button type="button" size="icon" disabled={rec.isStarting} onClick={() => { void rec.stop(); }} className="h-9 w-9 rounded-full" aria-label="סיום ההקלטה והעברה לתיבה" title="סיום"><Check className="h-4 w-4" /></Button>
+              </div>
+            ) : rec.isTranscribing ? (
+              <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-label="מתמלל"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>
+            ) : input.trim() || pendingAttachments.length > 0 ? (
+              <ChatSendButton type="submit" disabled={isLoading} pending={isLoading} className="mb-1 h-10 w-10 shrink-0" aria-label="שליחה" />
+            ) : (
+              <Button type="button" size="icon" onClick={startRecording} disabled={isLoading} className="mb-1 h-9 w-9 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
+            )}
+          </form>
         </div>
       </SheetContent>
     </Sheet>
