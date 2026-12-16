@@ -16,14 +16,13 @@ import { RITA_PROMPTS, ritaWorkflow } from '@/lib/ritaPrompts';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Database, X, FileText, Paperclip, Globe, MessageCircle, Share2, Copy, Trash2, Send, ArrowUp, Maximize2, Minimize2 } from 'lucide-react';
+import { Database, X, FileText, Paperclip, Globe, MessageCircle, Share2, Copy, Trash2, Send, ArrowUp, Maximize2, Minimize2, Mic, Plus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNavigate } from '@/lib/router-compat';
 import { extractRitaActionLinks } from '@/lib/ritaChatPresentation';
 import { toast } from 'sonner';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { RitaUserAvatar } from '@/components/rita/RitaUserAvatar';
-import { Conversation, ConversationContent, ConversationScrollButton } from '@/components/ai-elements/conversation';
 import { MessageContent, MessageResponse } from '@/components/ai-elements/message';
 import { PromptInput, PromptInputTextarea, PromptInputButton, PromptInputSubmit } from '@/components/ai-elements/prompt-input';
 import { InputGroupAddon } from '@/components/ui/input-group';
@@ -356,7 +355,7 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
     setInput(prev => (prev ? prev + ' ' + text : text));
   }, []);
 
-  const { isListening } = useVoiceInput(handleVoiceResult);
+  const { isListening, toggle: toggleVoice } = useVoiceInput(handleVoiceResult);
 
   useEffect(() => {
     const textarea = inputWrapRef.current?.querySelector('textarea');
@@ -386,6 +385,23 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
   }, []);
 
   const conversationWrapRef = useRef<HTMLDivElement>(null);
+  // A sent message scrolls to the bottom; Rita's answer scrolls to its own first line, however long it is.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const seenCount = useRef(0);
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const last = messages.length - 1;
+    const grew = messages.length > seenCount.current;
+    const first = seenCount.current === 0;
+    seenCount.current = messages.length;
+    window.requestAnimationFrame(() => {
+      if (first || !grew || messages[last]?.role === 'user') { box.scrollTop = box.scrollHeight; return; }
+      const el = box.querySelector<HTMLElement>(`[data-rita-msg="${last}"]`);
+      if (el) box.scrollTo({ top: Math.max(0, el.offsetTop - 8), behavior: 'smooth' });
+    });
+  }, [messages]);
+  useEffect(() => { if (isLoading) window.requestAnimationFrame(() => { const box = scrollRef.current; if (box) box.scrollTop = box.scrollHeight; }); }, [isLoading]);
 
 
 
@@ -687,9 +703,10 @@ ${shareUrl}
         className={expanded ? "flex left-2 right-2 w-auto max-w-none flex-col overflow-hidden rounded-2xl p-0 sm:left-8 sm:right-8 lg:left-[15vw] lg:right-[15vw]" : "flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden p-0 sm:max-w-md"}
         dir="rtl"
       >
-        <div className="relative flex min-h-14 shrink-0 items-center border-b bg-background px-3 py-2 pe-28">
-          <SheetTitle className="w-full text-right text-[15px] font-semibold leading-tight text-foreground">{RITA_CHAT_GREETING}</SheetTitle>
-          <div className="absolute end-12 top-2 flex items-center gap-1">
+        <div className="relative flex min-h-14 shrink-0 items-center gap-1 border-b bg-background py-2 pe-12 ps-3">
+          <RitaAvatar className="h-9 w-9 shrink-0" />
+          <SheetTitle className="line-clamp-2 min-w-0 flex-1 text-right text-[15px] font-semibold leading-tight text-foreground">ריטה</SheetTitle>
+          <div className="flex shrink-0 items-center gap-0.5">
             <PersonalWhatsAppGate source="ריטה" compact />
             {messages.length > 0 && <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -722,8 +739,8 @@ ${shareUrl}
 
         {/* Messages */}
         <div ref={conversationWrapRef} className="flex min-h-0 flex-1 flex-col">
-        <Conversation className="min-h-0 flex-1" initial="instant" resize="instant">
-          <ConversationContent className="gap-3 px-4 py-3" style={{ overflowAnchor: 'none' }}>
+        <div ref={scrollRef} role="log" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="flex flex-col gap-3 px-4 py-3">
             <div className="is-assistant group flex w-full items-start gap-2">
               <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />
               <MessageContent className="max-w-[78%] rounded-lg bg-muted px-3 py-2 text-xs font-normal">{RITA_CHAT_GREETING}</MessageContent>
@@ -737,7 +754,7 @@ ${shareUrl}
 
           {messages.map((msg, i) => {
             const mine = msg.role === 'user';
-            return <div key={i}>{shouldShowChatDateDivider(msg.created_at, i > 0 ? messages[i - 1]?.created_at : null) && <ChatDateDivider date={msg.created_at} />}<div className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
+            return <div key={i} data-rita-msg={i}>{shouldShowChatDateDivider(msg.created_at, i > 0 ? messages[i - 1]?.created_at : null) && <ChatDateDivider date={msg.created_at} />}<div className={cn('group flex w-full max-w-[92%] items-start gap-2', mine ? 'is-user mr-auto flex-row-reverse' : 'is-assistant ml-auto')}>
               {mine ? <RitaUserAvatar className="mt-0.5 h-7 w-7 shrink-0 border border-border" /> : <RitaAvatar className="mt-0.5 h-7 w-7 shrink-0" />}
               <MessageContent className={cn('rounded-lg px-3 py-2 text-xs', mine ? 'chat-tail-left !bg-[#d9fdd3] !text-[#111b21]' : msg.type === 'error' ? 'chat-tail-right bg-muted text-destructive' : 'chat-tail-right bg-muted text-foreground')}>
                   {(() => { const parsed = mine ? { text: String(msg.content ?? ''), links: [] } : extractRitaActionLinks(String(msg.content ?? '')); return <><MessageResponse className="leading-relaxed">{parsed.text}</MessageResponse>{parsed.links.map(link => <Button key={link.href} type="button" size="sm" variant="outline" className="mt-2 h-8 text-xs" data-primary-action="false" onClick={() => navigate(link.href)}>{link.label}</Button>)}</>; })()}
@@ -1005,10 +1022,8 @@ ${shareUrl}
               <Shimmer className="text-[16px]">ריטה חושבת...</Shimmer>
             </div>
           )}
-            <div aria-hidden="true" className="h-px" style={{ overflowAnchor: 'auto' }} />
-          </ConversationContent>
-          <ConversationScrollButton />
-        </Conversation>
+          </div>
+        </div>
         </div>
 
 
@@ -1046,15 +1061,18 @@ ${shareUrl}
                 const textarea = inputWrapRef.current?.querySelector('textarea');
                 if (textarea) textarea.style.height = '';
               }}
-              className="rounded-xl border-2 border-foreground/35 bg-background shadow-sm has-[textarea:focus]:border-primary has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-primary/25"
+              className="min-h-12 rounded-3xl border border-border bg-background shadow-none has-[textarea:focus]:border-primary/50 has-[textarea:focus]:ring-0"
             >
-              <InputGroupAddon align="inline-start" className="shrink-0 self-end gap-0 px-1 pb-1">
-                <PromptInputButton variant={researchMode ? 'default' : 'ghost'} onClick={() => setResearchMode((value) => !value)} disabled={isLoading} tooltip={researchMode ? 'כבה מצב מחקר חי' : 'הפעל מצב מחקר חי'}>
-                  <Globe className="h-4 w-4" />
-                </PromptInputButton>
-                <PromptInputButton onClick={() => fileInputRef.current?.click()} disabled={isLoading} tooltip="צרף קבצים">
-                  <Paperclip className="h-4 w-4" />
-                </PromptInputButton>
+              <InputGroupAddon align="inline-start" className="shrink-0 self-end gap-0 px-1 pb-1.5">
+                <DropdownMenu dir="rtl">
+                  <DropdownMenuTrigger asChild>
+                    <PromptInputButton disabled={isLoading} aria-label="צירוף ואפשרויות" className={researchMode ? 'text-primary' : undefined}><Plus className="h-5 w-5" /></PromptInputButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="min-w-52">
+                    <DropdownMenuItem className="gap-2 text-base" onSelect={() => fileInputRef.current?.click()}><Paperclip className="h-4 w-4" />צירוף קובץ או תמונה</DropdownMenuItem>
+                    <DropdownMenuItem className="gap-2 text-base" onSelect={() => setResearchMode(value => !value)}><Globe className={cn('h-4 w-4', researchMode && 'text-primary')} />{researchMode ? 'כיבוי חיפוש באינטרנט' : 'חיפוש באינטרנט'}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </InputGroupAddon>
               <PromptInputTextarea
                 id="rita-chat-input"
@@ -1071,11 +1089,14 @@ ${shareUrl}
                   reset(); window.setTimeout(reset, 150); window.setTimeout(reset, 400);
                 }}
                 placeholder={isListening ? 'האזנה…' : researchMode ? 'מה נבדוק באזור שמעניין אותך?' : workflow === 'partner' ? 'איזה נכס נשתף היום?' : workflow === 'private' ? 'איך אוכל לעזור לך היום?' : gender === 'female' ? 'מה תרצי לבדוק היום?' : gender === 'male' ? 'מה תרצה לבדוק היום?' : 'מה נבדוק היום?'}
-                className="!min-h-10 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto py-2 text-xs [field-sizing:fixed]"
+                className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto py-3 text-base [field-sizing:fixed]"
                 disabled={isLoading}
               />
-              <InputGroupAddon align="inline-end" className="shrink-0 self-end px-2 pb-1.5">
-                <PromptInputSubmit status="ready" disabled={(!input.trim() && pendingAttachments.length === 0) || isLoading} aria-label="שליחה לריטה"><ArrowUp className="h-4 w-4" /></PromptInputSubmit>
+              <InputGroupAddon align="inline-end" className="shrink-0 self-end px-1.5 pb-1.5">
+                {/* Empty box: the microphone types by voice. Any text or file: the send arrow. */}
+                {input.trim() || pendingAttachments.length > 0
+                  ? <PromptInputSubmit status="ready" disabled={isLoading} aria-label="שליחה לריטה" className="h-9 w-9 rounded-full bg-[#00a884] text-white hover:bg-[#008f6f] [&_svg]:!size-5"><ArrowUp /></PromptInputSubmit>
+                  : <Button type="button" size="icon" disabled={isLoading} onClick={toggleVoice} aria-label={isListening ? 'עצירת ההקלדה הקולית' : 'הקלדה קולית'} title={isListening ? 'עצירה' : 'הקלדה קולית'} className={cn('h-9 w-9 rounded-full text-white [&_svg]:!size-5', isListening ? 'animate-pulse bg-destructive hover:bg-destructive/90' : 'bg-[#00a884] hover:bg-[#008f6f]')}><Mic /></Button>}
               </InputGroupAddon>
             </PromptInput>
           </div>
