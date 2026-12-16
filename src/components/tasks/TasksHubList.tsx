@@ -31,6 +31,26 @@ const ROW_ICON: Partial<Record<SectionTab, JSX.Element>> = {
 const ROW_KIND: Partial<Record<SectionTab, string>> = { tours: 'סיור', tasks: 'משימה', calls: 'שיחה', notes: 'הערה' };
 const PAGE = 30;
 
+const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+
+/** The day line, like the chats: yesterday, today or tomorrow, otherwise the date. */
+function dayLine(iso: string | null, now = new Date()) {
+  if (!iso) return 'ללא תאריך';
+  const day = new Date(iso);
+  if (Number.isNaN(day.getTime())) return 'ללא תאריך';
+  const key = dayKey(day);
+  if (key === dayKey(now)) return 'היום';
+  if (key === dayKey(new Date(now.getTime() - 86_400_000))) return 'אתמול';
+  if (key === dayKey(new Date(now.getTime() + 86_400_000))) return 'מחר';
+  return day.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'long', year: day.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+}
+
+function timeOf(iso: string | null) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
+}
+
 function shortDate(iso: string | null) {
   if (!iso) return 'ללא תאריך';
   const d = new Date(iso);
@@ -106,33 +126,34 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
 
   return (
     <section dir="rtl" aria-label="כל המטלות לפי תאריך" className="mx-auto mt-5 w-full max-w-3xl">
-      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
-        {rows.slice(0, limit).map(row => {
+      <ul className="overflow-hidden rounded-lg border bg-card">
+        {rows.slice(0, limit).map((row, index, shown) => {
           const isOpen = openKey === row.key;
+          const day = dayLine(row.at);
+          const showDay = index === 0 || dayLine(shown[index - 1].at) !== day;
+          const time = timeOf(row.at);
           return (
             <li key={row.key}>
-              <div className="flex items-center gap-2.5 px-3 py-2.5">
-                <span className="shrink-0" aria-label={ROW_KIND[row.section]} title={ROW_KIND[row.section]}>{ROW_ICON[row.section]}</span>
-                <button type="button" onClick={() => setOpenKey(isOpen ? null : row.key)} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-2 text-right">
+              {showDay && <div role="separator" aria-label={day} className="flex items-center gap-3 px-3 py-2 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" /><span className="rounded-full bg-muted px-3 py-1 font-medium">{day}</span><span className="h-px flex-1 bg-border" /></div>}
+              <div className="mx-0 border-b bg-card">
+                <button type="button" onClick={() => setOpenKey(isOpen ? null : row.key)} aria-expanded={isOpen} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-right">
+                  <span className="shrink-0" aria-label={ROW_KIND[row.section]} title={ROW_KIND[row.section]}>{ROW_ICON[row.section]}</span>
                   <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{row.title}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shortDate(row.at)}</span>
+                  {time && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{time}</span>}
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
-                <button type="button" onClick={() => open(row)} aria-label={`מעבר לכרטיסייה: ${row.title}`} title="מעבר לכרטיסייה" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-primary hover:bg-muted">
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
+                <AnimatedExpansion open={isOpen}>
+                  <div className="space-y-1 px-3 pb-3 ps-10 text-sm text-foreground/80">
+                    <p className="text-xs font-semibold text-muted-foreground">{ROW_KIND[row.section]} · {shortDate(row.at)}</p>
+                    {row.client && <p>לקוח: {row.client}</p>}
+                    {row.property && <p>נכס: {row.property}</p>}
+                    {row.description && <p className="whitespace-pre-line">{row.description}</p>}
+                    <Button type="button" size="sm" variant="outline" onClick={() => open(row)} className="mt-1.5 h-8 gap-1">
+                      מעבר לכרטיסייה <ArrowLeft className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </AnimatedExpansion>
               </div>
-              <AnimatedExpansion open={isOpen}>
-                <div className="space-y-1 px-3 pb-3 pe-11 ps-10 text-sm text-foreground/80">
-                  <p className="text-xs font-semibold text-muted-foreground">{ROW_KIND[row.section]} · {shortDate(row.at)}</p>
-                  {row.client && <p>לקוח: {row.client}</p>}
-                  {row.property && <p>נכס: {row.property}</p>}
-                  {row.description && <p className="whitespace-pre-line">{row.description}</p>}
-                  <Button type="button" size="sm" variant="outline" onClick={() => open(row)} className="mt-1.5 h-8 gap-1">
-                    מעבר לכרטיסייה <ArrowLeft className="h-4 w-4" />
-                  </Button>
-                </div>
-              </AnimatedExpansion>
             </li>
           );
         })}
