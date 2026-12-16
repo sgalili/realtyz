@@ -3,12 +3,14 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { adminClient, isSuperAdmin } from '../_shared/authz.ts';
+import { officialWa, RITA_MEDIA_BUCKET, ritaMediaKind } from '../_shared/ritaChatMedia.ts';
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('log'), visitor_token: token.optional(), role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(6000) }),
   z.object({ action: z.literal('poll'), visitor_token: token.optional(), after: z.string().datetime().optional() }),
-  z.object({ action: z.literal('admin_reply'), session_id: z.string().uuid(), content: z.string().trim().min(1).max(4000) }),
+  z.object({ action: z.literal('admin_reply'), session_id: z.string().uuid(), content: z.string().trim().max(4000).default(''), file: z.object({ base64: z.string().min(8).max(22_000_000), name: z.string().trim().min(1).max(160), mime: z.string().trim().min(3).max(120) }).optional() }),
+  z.object({ action: z.literal('media_url'), message_id: z.string().uuid() }),
   z.object({ action: z.literal('set_mode'), session_id: z.string().uuid(), mode: z.enum(['ai', 'human']) }),
 ]);
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -79,31 +81,82 @@ Deno.serve(async req => {
   const { data: auth } = bearer ? await admin.auth.getUser(bearer) : { data: null };
   const userId: string | null = auth?.user?.id ?? null;
 
+  if (input.action === 'media_url') {
+    if (!userId || !await isSuperAdmin(userId, admin)) return json({ error: 'forbidden' }, 403);
+    const { data: row } = await admin.from('rita_live_messages').select('media').eq('id', input.message_id).maybeSingle();
+    const path = typeof row?.media?.path === 'string' ? row.media.path : '';
+    if (!path) return json({ error: 'not_found' }, 404);
+    const { data, error } = await admin.storage.from(RITA_MEDIA_BUCKET).createSignedUrl(path, 3600);
+    return error || !data?.signedUrl ? json({ error: 'unavailable' }, 503) : json({ url: data.signedUrl });
+  }
+
   if (input.action === 'admin_reply' || input.action === 'set_mode') {
     if (!userId || !await isSuperAdmin(userId, admin)) return json({ error: 'forbidden' }, 403);
     if (input.action === 'set_mode') {
       const { error } = await admin.from('rita_live_sessions').update({ mode: input.mode, handled_by: input.mode === 'human' ? userId : null }).eq('id', input.session_id).eq('channel', 'sidebar');
       return error ? json({ error: 'update_failed' }, 500) : json({ ok: true, mode: input.mode });
     }
+    const fail = (message: string) => json({ error: 'send_failed', message });
+    if (!input.content && !input.file) return json({ error: 'invalid_input' }, 400);
+    const file = input.file ? { bytes: Uint8Array.from(atob(input.file.base64), c => c.charCodeAt(0)), name: input.file.name, mime: input.file.mime.split(';')[0]! } : null;
+    if (file && file.bytes.byteLength > 16 * 1024 * 1024) return fail('הקובץ גדול מדי. אפשר לשלוח עד 16MB');
+    const shown = input.content || (file ? `📎 ${file.name}` : '');
+    const store = async (path: string) => {
+      if (!file) return null;
+      const { error } = await admin.storage.from(RITA_MEDIA_BUCKET).upload(path, file.bytes, { contentType: file.mime, upsert: true });
+      return error ? null : { kind: ritaMediaKind(file.mime), path, mime: file.mime, name: file.name };
+    };
     const { data: target } = await admin.from('rita_live_sessions').select('channel,user_id').eq('id', input.session_id).maybeSingle();
     if (target?.channel === 'whatsapp') {
-      // Manual reply into an invited broker's WhatsApp, from the official number; send-whatsapp mirrors it into this transcript.
-      if (!target.user_id) return json({ error: 'send_failed', message: 'לא נמצא חשבון לשיחה' });
-      const { data: p } = await admin.from('profiles').select('phone').eq('id', target.user_id).maybeSingle();
+      // Manual reply into an invited broker's WhatsApp, from the official number, inside Meta's 24 hour window.
+      if (!target.user_id) return fail('לא נמצא חשבון לשיחה');
+      const [{ data: p }, { data: journey }] = await Promise.all([
+        admin.from('profiles').select('phone').eq('id', target.user_id).maybeSingle(),
+        admin.from('broker_outreach_journeys').select('opted_out_at').eq('broker_id', target.user_id).maybeSingle(),
+      ]);
+      if (journey?.opted_out_at) return fail('המשתמש ביקש לא לקבל הודעות');
       const phone = String(p?.phone ?? '').replace(/\D/g, '');
-      if (phone.length < 9) return json({ error: 'send_failed', message: 'לא נמצא מספר וואטסאפ למשתמש' });
-      const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`, { method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ phone_number: phone, message: input.content, tenant_id: userId, force_official: true }) }).catch(() => null);
-      const out = r ? await r.json().catch(() => ({})) : {};
-      if (!r?.ok || out.success !== true || !out.message_id) return json({ error: 'send_failed', message: out.skipped ? 'השליחה נחסמה למספר הזה' : 'השליחה בוואטסאפ נכשלה. ייתכן שעברו 24 שעות מההודעה האחרונה של המשתמש' });
-      await admin.from('rita_live_messages').update({ role: 'admin' }).eq('external_id', out.message_id);
+      if (phone.length < 9) return fail('לא נמצא מספר וואטסאפ למשתמש');
+      const windowFail = 'השליחה בוואטסאפ נכשלה. ייתכן שעברו 24 שעות מההודעה האחרונה של המשתמש';
+      let messageId = '';
+      if (!file) {
+        // Text goes through send-whatsapp, which also mirrors it into this transcript.
+        const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`, { method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ phone_number: phone, message: input.content, tenant_id: userId, force_official: true }) }).catch(() => null);
+        const out = r ? await r.json().catch(() => ({})) : {};
+        if (!r?.ok || out.success !== true || !out.message_id) return fail(out.skipped ? 'השליחה נחסמה למספר הזה' : windowFail);
+        messageId = String(out.message_id);
+        await admin.from('rita_live_messages').update({ role: 'admin', delivery_status: 'sent' }).eq('external_id', messageId);
+      } else {
+        // A file leaves as a native WhatsApp image, video, voice or document, with the text as its caption.
+        const cfg = await officialWa(admin);
+        if (!cfg) return fail('הוואטסאפ הרשמי אינו מוגדר');
+        // WhatsApp plays only some audio formats (a browser recording is often webm): others go as a file.
+        const detected = ritaMediaKind(file.mime);
+        const kind = detected === 'audio' && !/^audio\/(aac|mp4|mpeg|amr|ogg)$/i.test(file.mime) ? 'document' : detected;
+        const form = new FormData();
+        form.append('messaging_product', 'whatsapp'); form.append('type', file.mime); form.append('file', new Blob([file.bytes], { type: file.mime }), file.name);
+        const up = await fetch(`https://graph.facebook.com/${cfg.api_version}/${cfg.phone_number_id}/media`, { method: 'POST', headers: { Authorization: `Bearer ${cfg.access_token}` }, body: form }).then(r => r.json()).catch(() => null);
+        if (!up?.id) return fail('העלאת הקובץ לוואטסאפ נכשלה');
+        const node: Record<string, unknown> = { id: up.id };
+        if (kind !== 'audio' && input.content) node.caption = input.content;
+        if (kind === 'document') node.filename = file.name;
+        const sent = await fetch(`https://graph.facebook.com/${cfg.api_version}/${cfg.phone_number_id}/messages`, { method: 'POST', headers: { Authorization: `Bearer ${cfg.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: phone, type: kind, [kind]: node }) }).then(r => r.json()).catch(() => null);
+        messageId = String(sent?.messages?.[0]?.id ?? '');
+        if (!messageId) return fail(windowFail);
+        await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: shown, _external_id: messageId, _kind: kind });
+        const media = await store(`outbound/${messageId.replace(/[^A-Za-z0-9_-]/g, '')}`);
+        await admin.from('rita_live_messages').update({ role: 'admin', delivery_status: 'sent', media }).eq('external_id', messageId);
+      }
       await admin.from('rita_live_sessions').update({ last_role: 'admin' }).eq('id', input.session_id);
       return json({ ok: true });
     }
     if (target?.channel !== 'sidebar') return json({ error: 'not_found' }, 404);
     const now = new Date().toISOString();
-    const { error } = await admin.from('rita_live_messages').insert({ session_id: input.session_id, role: 'admin', content: input.content, created_at: now });
+    const media = await store(`sidebar/${crypto.randomUUID()}`);
+    if (file && !media) return fail('שמירת הקובץ נכשלה');
+    const { error } = await admin.from('rita_live_messages').insert({ session_id: input.session_id, role: 'admin', content: shown, created_at: now, media });
     if (error) return json({ error: 'send_failed' }, 500);
-    await admin.from('rita_live_sessions').update({ mode: 'human', handled_by: userId, last_message: input.content.slice(0, 300), last_role: 'admin', last_message_at: now }).eq('id', input.session_id);
+    await admin.from('rita_live_sessions').update({ mode: 'human', handled_by: userId, last_message: shown.slice(0, 300), last_role: 'admin', last_message_at: now }).eq('id', input.session_id);
     return json({ ok: true });
   }
 
