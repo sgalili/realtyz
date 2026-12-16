@@ -149,7 +149,7 @@ const NAV_ITEMS: NavItem[] = [
     title: 'צ׳אטים/קהילה',
     url: '/inbox',
     icon: MessageSquare,
-    iconColor: '!text-[hsl(var(--nav-chats))] chats-glow', // glowing blue, rectangular bubble
+    iconColor: '!text-[hsl(var(--nav-chats))]', // glowing blue, rectangular bubble
     badgeClass: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
     aliases: ['/communication'],
   },
@@ -194,7 +194,7 @@ const PARTNER_NAV_ITEMS: NavItem[] = [
     title: 'צ׳אטים/קהילה',
     url: '/partner/chats',
     icon: MessageSquare,
-    iconColor: '!text-[hsl(var(--nav-chats))] chats-glow', // glowing blue, rectangular bubble
+    iconColor: '!text-[hsl(var(--nav-chats))]', // glowing blue, rectangular bubble
     badgeClass: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
   },
   {
@@ -502,7 +502,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                     aria-label="פתיחת תפריט נגישות"
                     className="group flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-900 hover:bg-slate-50 transition-all"
                   >
-                    <Accessibility className="h-4 w-4 shrink-0 text-[#1e90ff] drop-shadow-[0_0_6px_rgba(30,144,255,0.75)]" />
+                    <Accessibility className="h-4 w-4 shrink-0 text-[#1e90ff]" />
                     {!collapsed && <span className="text-sm font-medium">נגישות</span>}
                   </SidebarMenuButton>
                 } />
