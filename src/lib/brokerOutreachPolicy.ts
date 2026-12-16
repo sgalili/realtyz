@@ -16,7 +16,13 @@ export function brokerPostInviteContext(gender: unknown, firstLoginAt: unknown, 
 export const BROKER_LOGIN_CTA_LABEL = 'כניסה לחשבון בחינם';
 
 /** Short scannable first spec message; blank lines keep each emoji on its own paragraph. */
-export const BROKER_SHORT_BENEFITS = ['📢 פרסום אוטומטי לקבוצות פייסבוק', '💬 מענה וסינון לידים', '🏠 התאמת נכסים חכמה ללקוחות', '📋 מעקב מסודר אחרי כל ליד'] as const;
+export const BROKER_SHORT_BENEFITS = [
+  '📱 חיבור הוואטסאפ האישי שלך: פרסום אוטומטי של הנכסים בקבוצות וואטסאפ',
+  '🔎 ניטור קבוצות וואטסאפ ופייסבוק לפי מילות מפתח, ואיתור מי שמחפש נכס',
+  '💬 מענה אוטומטי או חצי אוטומטי ללקוחות ולהודעות בקבוצות',
+  '📢 פרסום אוטומטי לקבוצות פייסבוק',
+  '🏠 התאמת נכסים חכמה ללקוחות',
+] as const;
 
 export function brokerLoginLinkQuestion(gender: unknown): string {
   return normalizeRitaGender(gender) === 'female' ? 'האם תרצי שאשלח לך קישור להתחברות?' : 'האם תרצה שאשלח לך קישור להתחברות?';
