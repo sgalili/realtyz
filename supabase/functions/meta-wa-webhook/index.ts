@@ -264,7 +264,16 @@ Deno.serve(async (req) => {
               if(replyText&&!hasPropertyIdentity(replyText)&&isSimulationOpeningText(replyText)){
                 const {data:restart,error:restartError}=await admin.rpc('restart_broker_invitation_on_opening',{_phone:from,_message:String(m?.id??'')});
                 if(restartError)console.error('[opening-restart]',restartError.message);
-                else console.log('[opening-restart]',{phone_last4:from.slice(-4),...(restart as Record<string,unknown>??{})});
+                else{
+                  console.log('[opening-restart]',{phone_last4:from.slice(-4),...(restart as Record<string,unknown>??{})});
+                  // The broker opened the conversation, so this inbound is the invitation itself: no Meta template is
+                  // needed (and a marketing template may be blocked). The journey continues to Rita's first reply below.
+                  const r=(restart??{}) as {restarted?:boolean;duplicate?:boolean;broker_id?:string};
+                  if(r.restarted&&!r.duplicate&&r.broker_id){
+                    const {error:openError}=await admin.from('broker_outreach_journeys').update({outreach_channel:'whatsapp',outreach_message_id:String(m?.id??''),stage:'outreach_accepted',message_consent_at:new Date().toISOString(),consent_note:'המתווך פתח את השיחה במשפט הפתיחה',updated_at:new Date().toISOString()}).eq('broker_id',r.broker_id).is('outreach_message_id',null);
+                    if(openError)console.error('[opening-restart] journey',openError.message);
+                  }
+                }
               }
               // Super Admin rehearsal runs first so an admin's own broker journey or account never hijacks it.
               // Saved invitations and exact personal WhatsApp identity only; no role grants.
