@@ -478,6 +478,7 @@ Deno.serve(async (req) => {
         ? {
             phone_number: phone,
             force_official: true,
+            login_code: true,
             template_id: template.name,
             template_language: template.language,
             template_components: template.components,
@@ -485,6 +486,7 @@ Deno.serve(async (req) => {
         : {
             phone_number: phone,
             force_official: true,
+            login_code: true,
             message: `קוד האימות שלך ל-TORAFF: ${code}`,
           };
 
@@ -550,7 +552,7 @@ Deno.serve(async (req) => {
                 Authorization: `Bearer ${serviceRoleKey}`,
                 apikey: serviceRoleKey,
               },
-              body: JSON.stringify({ phone_number: phone, force_official: true, message: `קוד האימות שלך ל-TORAFF: ${code}` }),
+              body: JSON.stringify({ phone_number: phone, force_official: true, login_code: true, message: `קוד האימות שלך ל-TORAFF: ${code}` }),
             });
             const retryPayload: any = await retryRes.json().catch(() => ({}));
             if (retryRes.ok && retryPayload?.message_id) {
