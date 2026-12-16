@@ -161,10 +161,7 @@ function IconAction({
 const TASK_FILTERS = [
   ['open', 'פתוחות'],
   ['today', 'היום'],
-  ['upcoming', '7 הימים הקרובים'],
   ['overdue', 'באיחור'],
-  ['missing_date', 'ללא תאריך'],
-  ['completed', 'הושלמו וסגורו'],
 ] as const;
 
 export default function CommandCenter() {
@@ -198,7 +195,7 @@ function ProfessionalCommandCenter() {
   const hub = !searchParams.get('tab');
   const [taskFilter, setTaskFilter] = useState<TaskFilter>(() => {
     const requested = searchParams.get('filter');
-    return ['open', 'today', 'upcoming', 'overdue', 'completed', 'missing_date'].includes(requested ?? '') ? requested as TaskFilter : 'open';
+    return ['open', 'today', 'overdue'].includes(requested ?? '') ? requested as TaskFilter : 'open';
   });
   const changeTab = (next: SectionTab) => {
     setTab(next);
@@ -229,7 +226,7 @@ function ProfessionalCommandCenter() {
     const requestedTab = searchParams.get('tab') as SectionTab | null;
     if (requestedTab && visibleTabs.includes(requestedTab) && requestedTab !== tab) setTab(requestedTab);
     const requestedFilter = searchParams.get('filter') as TaskFilter | null;
-    if (requestedFilter && ['open', 'today', 'upcoming', 'overdue', 'completed', 'missing_date'].includes(requestedFilter) && requestedFilter !== taskFilter) setTaskFilter(requestedFilter);
+    if (requestedFilter && ['open', 'today', 'overdue'].includes(requestedFilter) && requestedFilter !== taskFilter) setTaskFilter(requestedFilter);
   }, [searchParams, visibleTabs, tab, taskFilter]);
 
   const [editing, setEditing] = useState<CommandTask | null>(null);
@@ -356,144 +353,44 @@ function ProfessionalCommandCenter() {
     const cardKey = `${task.source}-${task.id}`;
     const isOpen = openIds.has(cardKey);
     const callSummary = isCallSummary(task);
-    if (callSummary) {
-      /* Call summaries: the property's photo and title (a tap opens or closes the full text), three lines when closed, then the date with edit and delete on the same row. */
-      const heading = (task.title ?? '').trim() || `סיכום שיחה${task.leadName ? ` עם ${task.leadName}` : ''}`;
-      return (
-        <li key={cardKey} id={`task-${cardKey}`} className={`w-full scroll-mt-24 rounded-lg border-2 bg-card p-3 ${PRIORITY_BORDER[task.priority]}`}>
-          <div className="flex items-start gap-2.5">
-            {task.listingThumb ? <img src={task.listingThumb} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 shrink-0 rounded-md border object-cover" /> : null}
-            <div className="min-w-0 flex-1">
-              <button type="button" onClick={() => toggleCard(cardKey)} aria-expanded={isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{heading}</button>
-              {task.leadName && <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} className="mt-0.5 flex items-center gap-1.5 text-[15px] font-medium text-foreground/80 hover:underline"><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-6 w-6" />{task.leadName}</button>}
-            </div>
-          </div>
-          {task.description && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <span dir="rtl" className="text-[15px] text-muted-foreground">{due.text}</span>
-            <div className="flex items-center gap-1">
-              {task.source !== 'imported_activity' && <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>}
-              {task.source !== 'imported_task' && task.source !== 'imported_activity' && <IconAction label="מחיקה" destructive onClick={() => removeTask(task)}><Trash2 className="h-4 w-4" /></IconAction>}
-            </div>
-          </div>
-        </li>
-      );
-    }
+    /* One compact card for every kind (calls, tasks, notes): the property's photo and the title (a tap opens or closes the full text),
+       the client, three lines when closed, then the date with the actions on the same row. */
+    const heading = (task.title ?? '').trim() || (callSummary ? `סיכום שיחה${task.leadName ? ` עם ${task.leadName}` : ''}` : 'משימה');
+    const propertyLabel = task.listingMeta ?? task.listingLabel ?? task.relatedProperty;
+    const canOpenProperty = !!task.listingId && listingsEnabled && access.properties;
+    const openProperty = () => { if (canOpenProperty) navigate(`/properties/${task.listingId}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } }); };
     return (
-      <li
-        key={cardKey}
-        id={`task-${cardKey}`}
-        className={`w-full scroll-mt-24 rounded-lg border-2 bg-card p-3 transition-colors hover:bg-accent/40 ${PRIORITY_BORDER[task.priority]}`}
-      >
-        <div className="min-w-0">
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => toggleCard(cardKey)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                toggleCard(cardKey);
-              }
-            }}
-            aria-expanded={isOpen}
-            className="flex min-w-0 cursor-pointer items-start gap-2 text-right"
-          >
-            {task.leadId || task.leadName || task.leadAvatar ? (
+      <li key={cardKey} id={`task-${cardKey}`} className={`w-full scroll-mt-24 rounded-lg border-2 bg-card p-3 ${PRIORITY_BORDER[task.priority]}`}>
+        <div className="flex items-start gap-2.5">
+          {task.listingThumb ? <button type="button" onClick={openProperty} disabled={!canOpenProperty} aria-label={`פתיחת הנכס ${propertyLabel ?? ''}`} className="shrink-0 disabled:cursor-default"><img src={task.listingThumb} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 rounded-md border object-cover" /></button> : null}
+          <div className="min-w-0 flex-1">
+            <button type="button" onClick={() => toggleCard(cardKey)} aria-expanded={isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{heading}</button>
+            {task.leadName && <span className="mt-1.5 flex items-center gap-2">
               <span className="relative shrink-0">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (task.leadId) openLeadCard(task.leadId);
-                }}
-                disabled={!task.leadId}
-                aria-label={`פתיחת כרטיס ליד של ${task.leadName ?? 'ליד'}`}
-              >
-                <VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-10 w-10 shrink-0" />
-              </button>
-              {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} />}
+                <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} aria-label={`פתיחת כרטיס של ${task.leadName}`}><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-8 w-8" /></button>
+                {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} />}
               </span>
-            ) : null}
-            <span className="min-w-0 flex-1">
-              {(() => {
-                const heading = (task.title ?? '').trim() || (callSummary ? `סיכום שיחה${task.leadName ? ` עם ${task.leadName}` : ''}` : 'משימה');
-                const snippet = (task.description ?? '').trim().split('\n')[0] ?? '';
-                return <>
-                  {!task.leadName && <span className="block break-words text-[17px] font-bold leading-snug text-foreground">{heading}</span>}
-                  {!task.leadName && !isOpen && snippet && snippet !== heading && <span className="mt-0.5 block line-clamp-1 break-words text-[15px] text-muted-foreground">{snippet}</span>}
-                  {!task.leadName && <span dir="rtl" className={`mt-0.5 block whitespace-nowrap text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{due.overdue ? `באיחור · ${due.text}` : due.text}</span>}
-                </>;
-              })()}
-              {task.leadName && (
-                <span className="block min-w-0">
-                  <span className="block min-w-0">
-                    <button
-                      type="button"
-                      className="block max-w-full whitespace-normal break-words text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary hover:underline"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        if (task.leadId) openLeadCard(task.leadId);
-                      }}
-                      disabled={!task.leadId}
-                    >
-                      {task.leadName}
-                    </button>
-                    <span dir="rtl" className={`mt-0.5 block whitespace-nowrap text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
-                      {due.overdue ? `באיחור · ${due.text}` : due.text}
-                    </span>
-                    {(() => { const heading = (task.title ?? '').trim(); const snippet = (task.description ?? '').trim().split('\n')[0] ?? ''; return <>{heading && heading !== task.leadName && <span className="mt-0.5 block break-words text-[15px] font-semibold text-foreground/90">{heading}</span>}{!isOpen && snippet && snippet !== heading && <span className="mt-0.5 block line-clamp-1 break-words text-[15px] text-muted-foreground">{snippet}</span>}</>; })()}
-                    {task.relatedProperty && !task.listingId && (
-                      <span className="mt-1 block break-words text-[15px] text-muted-foreground">נכס קשור: {task.relatedProperty}</span>
-                    )}
-                    {task.listingId && listingsEnabled && access.properties && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="mt-1 h-auto max-w-full justify-start border-0 bg-transparent p-0 text-[15px] font-medium leading-5 text-primary shadow-none hover:bg-transparent hover:underline"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          navigate(`/properties/${task.listingId}`, { state: { returnTo: '/command-center' } });
-                        }}
-                      >
-                        <span className="break-words text-right">{task.listingMeta ?? task.listingLabel ?? 'כרטיס נכס'}</span>
-                      </Button>
-                    )}
-                  </span>
-                </span>
-              )}
-            </span>
-            {TASK_STATUS_LABEL[task.status] && (
-              <Badge variant="outline" className="shrink-0 self-start text-[15px]" onClick={(event) => event.stopPropagation()}>{TASK_STATUS_LABEL[task.status]}</Badge>
-            )}
+              <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} className="min-w-0 truncate text-[15px] font-medium text-foreground/80 hover:underline">{task.leadName}</button>
+            </span>}
+            {propertyLabel && !callSummary && (canOpenProperty
+              ? <button type="button" onClick={openProperty} className="mt-0.5 block max-w-full truncate text-right text-[15px] font-medium text-primary hover:underline">{propertyLabel}</button>
+              : <span className="mt-0.5 block truncate text-[15px] text-muted-foreground">{propertyLabel}</span>)}
           </div>
-          {/* Action row sits at the bottom of the card so it never covers the text */}
-          <div className="mt-3 flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center gap-2">
-              {task.leadId && <IconAction label="WhatsApp" onClick={() => navigate(`/inbox?lead=${task.leadId}&channel=whatsapp`)}><BrandIcon name="whatsapp" className="h-4 w-4 text-[hsl(var(--social-whatsapp))]" /></IconAction>}
-              {task.leadPhone && <Button asChild type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-foreground"><a href={`tel:${task.leadPhone}`} aria-label="שיחת טלפון" title="שיחת טלפון"><Phone className="h-4 w-4" /></a></Button>}
-              {task.source !== 'imported_activity' && <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>}
-              {(task.source === 'task' || task.source === 'imported_task' || task.source === 'meeting') && !closed && (
-                <IconAction label="בוצע" onClick={() => completeTask(task)}><Check className="h-4 w-4 text-success" /></IconAction>
-              )}
-              {task.source !== 'imported_task' && task.source !== 'imported_activity' && <IconAction label="מחיקה" destructive onClick={() => removeTask(task)}><Trash2 className="h-4 w-4" /></IconAction>}
-              <IconAction label={isOpen ? 'סגירה' : 'פתיחה'} onClick={() => toggleCard(cardKey)}>
-                <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? '' : 'rotate-90'}`} />
-              </IconAction>
-            </div>
+          {TASK_STATUS_LABEL[task.status] && <Badge variant="outline" className="shrink-0 self-start text-[13px]">{TASK_STATUS_LABEL[task.status]}</Badge>}
+        </div>
+        {task.description && task.description.trim() !== heading && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span dir="rtl" className={`text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{due.overdue ? `באיחור · ${due.text}` : due.text}</span>
+          <div className="flex items-center gap-1">
+            {task.leadPhone && <Button asChild type="button" size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive/80"><a href={`tel:${task.leadPhone}`} aria-label="שיחת טלפון" title="שיחת טלפון"><Phone className="h-4 w-4" /></a></Button>}
+            {task.leadId && <IconAction label="WhatsApp" onClick={() => navigate(`/inbox?lead=${task.leadId}&channel=whatsapp`)}><BrandIcon name="whatsapp" className="h-4 w-4 text-[hsl(var(--social-whatsapp))]" /></IconAction>}
+            {(task.source === 'task' || task.source === 'imported_task' || task.source === 'meeting') && !closed && (
+              <IconAction label="בוצע" onClick={() => completeTask(task)}><Check className="h-4 w-4 text-success" /></IconAction>
+            )}
+            {task.source !== 'imported_activity' && <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>}
+            {task.source !== 'imported_task' && task.source !== 'imported_activity' && <IconAction label="מחיקה" destructive onClick={() => removeTask(task)}><Trash2 className="h-4 w-4" /></IconAction>}
           </div>
         </div>
-
-        <AnimatedExpansion open={isOpen}>
-          <div className="mt-3 space-y-3 border-t border-border/60 pt-3">
-            {task.description && (
-              <p className="w-full whitespace-pre-wrap break-words text-base leading-relaxed text-foreground/90">
-                {task.description}
-              </p>
-            )}
-          </div>
-        </AnimatedExpansion>
       </li>
     );
   };
