@@ -417,7 +417,6 @@ export function ScheduledToursCard({
             <button type="button" onClick={() => { if (leadId) navigate(`/lead-crm/${leadId}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } }); }} disabled={!leadId} aria-label={`תמונת ${t.client_name}`} className="block rounded-full">
               <VoterAvatar fullName={t.client_name} profilePictureUrl={avatarOf(t)} className="h-10 w-10" />
             </button>
-            {leadId && <LeadRitaModeBadge leadId={leadId} leadMode={contactOf(t)?.mode} leadAutopilot={contactOf(t)?.autopilot} />}
           </span>
           <button
             type="button"
@@ -440,6 +439,7 @@ export function ScheduledToursCard({
             <Button size="icon" variant="ghost" className="h-10 w-10 text-destructive [&_svg]:!size-6" onClick={() => setCancelTarget(t)} aria-label="ביטול הסיור" title="ביטול">
               <X strokeWidth={2.75} />
             </Button>
+            {leadId && <LeadRitaModeBadge leadId={leadId} leadMode={contactOf(t)?.mode} leadAutopilot={contactOf(t)?.autopilot} />}
           </div>
         </div>
         <div className="mt-2 flex items-center gap-1">
