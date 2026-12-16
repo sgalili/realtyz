@@ -32,6 +32,8 @@ export type LeadContactOptions = {
   questions?: string[];
   questions_phone?: string[];
   form_fields?: LeadFormField[];
+  /** Set when the owner chose the visible buttons by hand; only then may a false hide a button. */
+  manual_visibility?: boolean;
 };
 
 export function defaultQuestions(dealType: string | null | undefined): string[] {

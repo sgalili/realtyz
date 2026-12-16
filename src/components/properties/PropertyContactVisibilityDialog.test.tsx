@@ -17,7 +17,7 @@ describe('per-property inquiry visibility', () => {
     fireEvent.click(screen.getByLabelText('שיחת טלפון'));
     fireEvent.click(screen.getByRole('button', { name: 'שמירת הכפתורים' }));
     await waitFor(() => expect(finalEq).toHaveBeenCalledWith('workspace_owner_id', 'workspace-1'));
-    expect(mocks.update).toHaveBeenCalledWith({ contact_options: { questions: ['תקציב?'], phone: false, whatsapp: true, digital: true } });
+    expect(mocks.update).toHaveBeenCalledWith({ contact_options: { questions: ['תקציב?'], phone: false, whatsapp: true, digital: true, manual_visibility: true } });
     expect(mocks.eq).toHaveBeenCalledWith('id', 'listing-1');
   });
 });
