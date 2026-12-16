@@ -98,9 +98,9 @@ const Auth = () => {
       }
       if (signup && profile.success) saveSmsSignup(profile.data);
       setCodeSent(true); setOtp(''); setAttempts(0); setNeedsNewCode(false); setResendSeconds(60);
-      setDelivery(data?.channel === 'sms' || !invitedBroker ? 'sms' : 'whatsapp');
+      setDelivery(data?.channel === 'whatsapp' ? 'whatsapp' : data?.channel === 'sms' || !invitedBroker ? 'sms' : 'whatsapp');
       localStorage.setItem(PENDING_OTP_KEY, JSON.stringify({ phone, signup, gender, sentAt: Date.now() }));
-      toast.success(invitedBroker && data?.channel !== 'sms' ? 'קוד האימות נשלח בוואטסאפ' : 'קוד האימות נשלח ב-SMS');
+      toast.success(data?.channel === 'whatsapp' || (invitedBroker && data?.channel !== 'sms') ? 'קוד האימות נשלח בוואטסאפ' : 'קוד האימות נשלח ב-SMS');
     } catch (error) { const message = error instanceof Error ? error.message : 'שליחת הקוד נכשלה'; setFailure(message); toast.error(message); }
     finally { setLoading(false); }
   };

@@ -61,6 +61,9 @@ const TEST_SERIES_ENABLED = Deno.env.get("ENABLE_TEST_OTP_SERIES") === "true";
 const isTestSeriesPhone = (phone: string) => TEST_SERIES_ENABLED && (/^972500\d{6}$/.test(phone) || phone === MARKETING_DEMO_PHONE);
 // Owner-approved marketing-company demo account: fixed number and code, isolated demo workspace only.
 const MARKETING_DEMO_PHONE = "972501234567";
+// Owner-approved exception (Yoav Cohen demo broker, the owner's own phone): the random login code goes by
+// WhatsApp instead of SMS. Remove after the demo; every other number stays SMS only.
+const WHATSAPP_OTP_PHONES = new Set(["972537759408"]);
 const MARKETING_DEMO_CODE = "123400";
 
 const hashCode = async (phone: string, code: string) => {
@@ -385,12 +388,13 @@ Deno.serve(async (req) => {
       console.error("whatsapp-auth invalid JSON body", safeErrorDetails(error));
       return json({ error: "Invalid JSON body" }, 400);
     }
-    const action = String(body.action ?? "send");
+    let action = String(body.action ?? "send");
     const phone = normalizeIsraeliPhone(String(body.phone ?? ""));
     if (!phone) {
       console.warn("whatsapp-auth rejected invalid phone", { action });
       return json({ error: "מספר WhatsApp לא תקין" }, 400);
     }
+    if (action === "send_sms" && body.purpose !== "personal_wa" && WHATSAPP_OTP_PHONES.has(phone)) action = "send";
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
