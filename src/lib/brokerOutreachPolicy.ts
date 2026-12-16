@@ -15,10 +15,13 @@ export function brokerPostInviteContext(gender: unknown, firstLoginAt: unknown, 
 
 export const BROKER_LOGIN_CTA_LABEL = 'כניסה לחשבון בחינם';
 
+/** Reply button under the first message (Meta allows up to 20 characters); its tap is the link consent. */
+export const BROKER_LINK_BUTTON_TITLE = 'שלחו לי קישור כניסה';
+
 /** Short scannable first spec message; blank lines keep each emoji on its own paragraph. */
 export const BROKER_SHORT_BENEFITS = [
-  '📱 חיבור הוואטסאפ האישי שלך: פרסום אוטומטי של הנכסים בקבוצות וואטסאפ',
-  '🔎 ניטור קבוצות וואטסאפ ופייסבוק לפי מילות מפתח, ואיתור מי שמחפש נכס',
+  '🟢 חיבור הוואטסאפ האישי שלך: פרסום אוטומטי של הנכסים בקבוצות וואטסאפ',
+  '🔎 ניטור קבוצות וואטסאפ ופייסבוק לפי מילות מפתח, ואיתור קונים ומוכרים',
   '💬 מענה אוטומטי או חצי אוטומטי ללקוחות ולהודעות בקבוצות',
   '📢 פרסום אוטומטי לקבוצות פייסבוק',
   '🏠 התאמת נכסים חכמה ללקוחות',
@@ -29,12 +32,13 @@ export function brokerLoginLinkQuestion(gender: unknown): string {
 }
 
 /** With introduce, the first reply greets by name and explains in short; otherwise only the link question. */
-export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, _sameLoginPhone = true, introduce = false) {
+export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, _sameLoginPhone = true, introduce = false, withButton = false) {
   if (!introduce) return brokerLoginLinkQuestion(gender);
   const first = String(firstName ?? '').trim().split(/\s+/)[0] ?? '';
   const hello = /^[\u0590-\u05FF]{2,}$/.test(first) ? `היי ${first}` : 'היי';
   const ready = draftCount > 0 ? `החשבון שלך בTORAFF כבר מוכן, וכבר מחכים בו ${draftCount} נכסים שלך.` : 'החשבון שלך בTORAFF כבר מוכן.';
-  return stripHebrewNiqqud(`${hello}, כאן ריטה מTORAFF 👋\n\n${ready}\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}\n\n${brokerLoginLinkQuestion(gender)}`);
+  const body = `${hello}, כאן ריטה מTORAFF 👋\n\n${ready}\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}`;
+  return stripHebrewNiqqud(withButton ? body : `${body}\n\n${brokerLoginLinkQuestion(gender)}`);
 }
 
 /** Immediate text acknowledgement so a WhatsApp message never waits silently for audio or a call. */
