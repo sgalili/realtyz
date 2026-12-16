@@ -370,13 +370,15 @@ function ProfessionalCommandCenter() {
                 <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} aria-label={`פתיחת כרטיס של ${task.leadName}`}><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-8 w-8" /></button>
               </span>
               <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} className="min-w-0 truncate text-[15px] font-medium text-foreground/80 hover:underline">{task.leadName}</button>
-              {task.leadId && <span className="ms-auto"><LeadRitaModeBadge leadId={task.leadId} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} /></span>}
+
             </span>}
             {propertyLabel && !callSummary && (canOpenProperty
               ? <button type="button" onClick={openProperty} className="mt-0.5 block max-w-full truncate text-right text-[15px] font-medium text-primary hover:underline">{propertyLabel}</button>
               : <span className="mt-0.5 block truncate text-[15px] text-muted-foreground">{propertyLabel}</span>)}
           </div>
           {TASK_STATUS_LABEL[task.status] && <Badge variant="outline" className="shrink-0 self-start text-[13px]">{TASK_STATUS_LABEL[task.status]}</Badge>}
+          {/* Who handles the client, in the top left corner beside the status; negative margins keep the card height. */}
+          {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} className="-my-1.5 -me-1.5 self-start" />}
         </div>
         {task.description && task.description.trim() !== heading && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
         <div className="mt-1 flex items-center justify-between gap-2">
@@ -447,10 +449,20 @@ function ProfessionalCommandCenter() {
         </>
       ) : <>
       {/* Page content sits exactly 20px below the hero header — no outer frame. */}
+      {/* Task filters: the same pill tabs and spacing as the clients page. */}
+      {tab === 'tasks' && taskView !== 'calendar' && (
+        <div role="tablist" aria-label="סינון משימות" className="mx-auto mb-2 mt-0.5 flex w-full max-w-sm rounded-full bg-muted p-1">
+          {TASK_FILTERS.map(([value, label]) => (
+            <button key={value} type="button" role="tab" aria-selected={taskFilter === value} onClick={() => changeTaskFilter(value)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${taskFilter === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>
+              {taskFilterCounts[value]} {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mt-[-5px]">
         {/* Tabs first, then the "add new" button below them. Desktop keeps an
             exact 50px gap under the tabs; mobile stays as it was. */}
-        <div className="mb-4 flex flex-col items-center justify-center gap-[25px] md:gap-0">
+        <div className={`flex flex-col items-center justify-center gap-[25px] md:gap-0 ${counts[tab] === 0 ? 'mb-4' : ''}`}>
           <div dir="rtl" className="-mx-[6px] flex w-[calc(100%+12px)] max-w-none items-center gap-2 self-stretch md:mx-auto md:w-full md:max-w-2xl md:self-auto">
           {tasksHeroHost && createPortal(
             <ScheduleViewToggle view={taskView} onViewChange={setTaskView} monthCursor={taskMonth} onMonthChange={setTaskMonth} />,
@@ -463,15 +475,6 @@ function ProfessionalCommandCenter() {
           </Button>}
         </div>
 
-        {tab === 'tasks' && taskView !== 'calendar' && (
-          <div className="mb-4 flex flex-wrap justify-center gap-2" aria-label="סינון משימות">
-            {TASK_FILTERS.map(([value, label]) => (
-              <Button key={value} type="button" size="sm" variant={taskFilter === value ? 'default' : 'outline'} onClick={() => changeTaskFilter(value)} aria-pressed={taskFilter === value}>
-                {label} ({taskFilterCounts[value]})
-              </Button>
-            ))}
-          </div>
-        )}
 
         {tab === 'tours' ? (
           <ScheduledToursCard focusId={searchParams.get('focus')} view={taskView} onViewChange={setTaskView} month={taskMonth} onMonthChange={setTaskMonth} />
