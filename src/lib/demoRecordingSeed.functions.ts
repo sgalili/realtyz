@@ -29,14 +29,18 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     // Stored image links always use the live site, even when the button is pressed in a preview.
     const site = 'https://toraff.co.il';
     const seed = buildRecordingSeed(owner, site);
-    // Photos: each recording property takes the photos of one imported Yad2 listing of the same deal type, without its first two.
+    // Photos: each recording property takes the photos of one imported Yad2 listing of the same deal type. Agency logos sit at
+    // the start or the end of such galleries and are often PNG, so the first two, the last two and every PNG are left out.
     const { data: pool } = await supabaseAdmin.from('listings').select('deal_type, media_photos').eq('source', 'yad2').neq('workspace_owner_id', owner).not('media_photos', 'is', null).order('created_at', { ascending: false }).limit(300);
-    const photoSets = (deal: string) => (pool ?? []).filter(r => r.deal_type === deal && Array.isArray(r.media_photos) && (r.media_photos as unknown[]).filter(u => typeof u === 'string').length >= 6)
-      .map(r => (r.media_photos as string[]).filter(u => typeof u === 'string').slice(2, 10)).sort(() => Math.random() - 0.5);
+    const photoSets = (deal: string) => (pool ?? []).filter(r => r.deal_type === deal && Array.isArray(r.media_photos))
+      .map(r => (r.media_photos as unknown[]).filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)))
+      .map(list => list.slice(2, -2).filter(u => !/\.png(\?|$)/i.test(u)).slice(0, 8))
+      .filter(list => list.length >= 4).sort(() => Math.random() - 0.5);
     const sets = { sale: photoSets('sale'), rent: photoSets('rent') } as Record<string, string[][]>;
+    const fromPool = new Set<string>();
     for (const listing of seed.listings) {
       const set = sets[listing.deal_type]?.shift();
-      if (set) Object.assign(listing, { media_photos: set, image_url: set[0] });
+      if (set) { Object.assign(listing, { media_photos: set, image_url: set[0] }); fromPool.add(listing.slug); }
     }
     await supabaseAdmin.from('profiles').update(seed.profile as never).eq('id', owner);
     // Office logo: the square app mark, never the wide wordmark.
@@ -51,7 +55,8 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
       for (const listing of seed.listings) {
         const id = idBySlug.get(listing.slug);
         if (!id) continue;
-        // Photos the broker edited stay as they are; only the old "demo" wording is replaced.
+        // The recording account's photos are always replaced: older runs left dead preview links and agency logos.
+        if (fromPool.has(listing.slug)) await supabaseAdmin.from('listings').update({ media_photos: listing.media_photos, image_url: listing.image_url } as never).eq('id', id);
         const row = existing.find(r => r.id === id);
         if (/מומצא|הדמיה|להדגמה/.test(String(row?.description ?? ''))) await supabaseAdmin.from('listings').update({ description: listing.description, long_description: listing.long_description } as never).eq('id', id);
         for (const lead of seed.leads) if (lead.linked_listing_id === listing.id) lead.linked_listing_id = id;
@@ -75,6 +80,10 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     const links = await supabaseAdmin.from('lead_listings').insert(seed.leadListings as never);
     if (links.error) throw new Error(`קישור הלקוחות לנכסים נכשל: ${links.error.message}`);
     addedLeads = seed.leads.length;
+    // New clients: tours, tasks and call notes from an earlier run point to clients that no longer exist, so they are rebuilt.
+    await supabaseAdmin.from('property_tours').delete().eq('owner_id', owner).contains('metadata', { recording_seed: true });
+    await supabaseAdmin.from('scheduled_items').delete().eq('workspace_owner_id', owner).contains('metadata', { recording_seed: true });
+    await supabaseAdmin.from('interaction_activity_log').delete().eq('workspace_owner_id', owner).contains('metadata', { recording_seed: true });
     }
     // Activity and campaigns are built from the rows in the database, so a repeated click completes whatever is missing.
     const [{ data: dbLeads }, { data: dbListings }] = await Promise.all([

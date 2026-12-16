@@ -697,7 +697,23 @@ export function PageHero() {
           </div>
         ) : !isFaqPage ? (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            {clientHeroIdentity ? null : clientPageKind || location.pathname.startsWith('/clients/all') ? (
+            {clientHeroIdentity ? null : /^\/(command-center|tasks)/.test(location.pathname) ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
+                    <button type="button" className="inline-flex items-center gap-1 rounded-md text-xl font-bold outline-hidden focus:outline-hidden focus-visible:outline-hidden focus-visible:ring-0 sm:text-2xl" aria-label={`מעבר בין סוגי המטלות, הנוכחי ${displayTitleWithCount}`}>
+                      {displayTitleWithCount}<ChevronDown className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </h1>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center" className="border-0 shadow-lg">
+                  {([['', 'כל המטלות'], ['tours', 'סיורים'], ['tasks', 'משימות'], ['calls', 'סיכום שיחות'], ['notes', 'הערות']] as const).map(([tab, label]) => {
+                    const current = new URLSearchParams(location.search).get('tab') ?? '';
+                    return <DropdownMenuItem key={label} onSelect={() => navigate(tab ? `/tasks?tab=${tab}` : '/tasks')} className={cn('text-base', current === tab && 'font-bold')}>{label}</DropdownMenuItem>;
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : clientPageKind || location.pathname.startsWith('/clients/all') ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
