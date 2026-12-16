@@ -117,6 +117,8 @@ const BodySchema = z
     cta_url: z.string().url().max(600).refine(value => value.startsWith('https://'), 'CTA URL must use HTTPS').optional(),
     cta_label: z.string().trim().min(1).max(20).optional(),
     // One quick reply button under a free text message (official number only).
+    // Login code requested by the person themselves (whatsapp-auth, service caller only).
+    login_code: z.boolean().optional(),
     reply_button: z.object({ id: z.string().trim().min(1).max(200), title: z.string().trim().min(1).max(20) }).optional(),
   })
   .refine((v) => !!v.lead_id || !!v.phone_number, {
@@ -945,7 +947,8 @@ Deno.serve(async (req) => {
     if (silenceError) return json({ success: false, error: 'onboarding_delivery_guard_unavailable' }, 503);
     if (__caller.kind === 'user' && (parsed.data.visitor_reply_message_id || parsed.data.broker_id || parsed.data.broker_outreach_id || parsed.data.official_phone_number_id || parsed.data.image_url)) return json({ success: false, error: 'Internal reply routing only' }, 403);
     if (parsed.data.image_url && (!parsed.data.force_official || parsed.data.message || parsed.data.body || parsed.data.template_id || parsed.data.file || parsed.data.audio_url || parsed.data.cta_url)) return json({ error: 'Opening image must be a separate official message without a caption' }, 400);
-    if (silent === true) {
+    // A login code the person just asked for is not onboarding outreach, so silence never blocks it.
+    if (silent === true && !(__caller.kind === 'service' && parsed.data.login_code === true)) {
       // Silence blocks automatic onboarding outreach, not a claimed customer-initiated reply.
       let visitorReply = false;
       if (__caller.kind === 'service' && parsed.data.force_official && parsed.data.visitor_reply_message_id) {
