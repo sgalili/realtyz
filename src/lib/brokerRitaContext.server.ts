@@ -14,7 +14,8 @@ export async function loadBrokerRitaContext(admin: Admin, brokerId: string) {
   const [profile, property, inventory, brain, onboarding] = await Promise.all([
     admin.from('profiles').select('full_name,gender').eq('id',brokerId).single(),
     admin.from('listings').select('address,city,property_title').eq('workspace_owner_id',brokerId).eq('is_published',false).order('created_at',{ascending:false}).limit(1).maybeSingle(),
-    admin.from('listings').select('id',{count:'exact',head:true}).eq('workspace_owner_id',brokerId).eq('is_published',false),
+    // Every property already waiting in the account (imported ones may be published), without duplicates.
+    admin.from('listings').select('id',{count:'exact',head:true}).eq('workspace_owner_id',brokerId).is('canonical_duplicate_of',null),
     admin.from('global_ai_documents').select('raw_text').order('created_at',{ascending:true}).limit(40),
     admin.from('admin_broker_onboarding').select('first_login_at').eq('user_id',brokerId).maybeSingle(),
   ]);
