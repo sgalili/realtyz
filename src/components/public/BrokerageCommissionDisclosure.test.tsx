@@ -9,14 +9,17 @@ describe('public brokerage commission disclosure', () => {
     const { container } = render(<MemoryRouter><BrokerageCommissionDisclosure /></MemoryRouter>);
     expect(container).toBeEmptyDOMElement();
   });
-  it.each(['buyer', 'renter', 'seller', 'landlord'] as const)('shows only the relevant notice for %s', (audience) => {
+  it('shows no TORAFF fee to buyers', () => {
+    const { container } = render(<MemoryRouter><BrokerageCommissionDisclosure audience="buyer" /></MemoryRouter>);
+    expect(container).toBeEmptyDOMElement();
+  });
+  it.each(['renter', 'seller', 'landlord'] as const)('shows only the relevant notice for %s', (audience) => {
     render(<MemoryRouter><BrokerageCommissionDisclosure audience={audience} /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'תנאי התיווך' })).toHaveAttribute('href', '/terms#brokerage-commissions');
     expect(screen.getByRole('complementary')).not.toHaveTextContent('80%');
     const notice = screen.getByRole('complementary');
     expect(notice).not.toHaveTextContent('לעומת');
-    if (audience === 'buyer') { expect(notice).toHaveTextContent('1%'); expect(notice).not.toHaveTextContent('10%'); }
-    else if (audience === 'renter') { expect(notice).toHaveTextContent('10%'); expect(notice).not.toHaveTextContent('לקונים'); }
+    if (audience === 'renter') { expect(notice).toHaveTextContent('10%'); expect(notice).not.toHaveTextContent('לקונים'); }
     else { expect(notice).toHaveTextContent('הסכם התיווך הספציפי החתום'); expect(notice).not.toHaveTextContent('%'); }
   });
   it('publishes a readable dedicated legal section with signed-agreement conditions', () => {
@@ -24,7 +27,8 @@ describe('public brokerage commission disclosure', () => {
     const heading = screen.getByRole('heading', { name: /עמלות תיווך ותנאי שירות/ });
     const section = heading.closest('section');
     expect(section).toHaveAttribute('id', 'brokerage-commissions');
-    expect(section).toHaveTextContent('1% ממחיר הסגירה הסופי');
+    expect(section).toHaveTextContent('קונים אינם משלמים עמלת תיווך');
+    expect(section).not.toHaveTextContent('1% ממחיר');
     expect(section).toHaveTextContent('10% משכר דירה של חודש אחד');
     expect(section).toHaveTextContent('מוכרים ומשכירים');
     expect(section).toHaveTextContent('הזמנת השירות בכתב');

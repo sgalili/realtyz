@@ -8,6 +8,15 @@ import { useRotatingMessages } from '@/hooks/useRotatingMessages';
 import { resolveRotatingMessageAudience, rotatingMessageNavigation } from '@/lib/rotatingMessages';
 import { advanceTypewriter, INITIAL_TYPEWRITER_STATE, typewriterDelay } from '@/lib/typewriter';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { X } from 'lucide-react';
+
+/** Closing the banner hides it for this session; a new session, or 24 hours later, shows it again. */
+const DISMISS_KEY = 'toraff:typewriter-dismissed-at';
+const DISMISS_EVENT = 'toraff:typewriter-dismissed';
+const DISMISS_MS = 24 * 60 * 60 * 1000;
+function dismissedNow(): boolean {
+  try { const at = Number(sessionStorage.getItem(DISMISS_KEY) ?? 0); return at > 0 && Date.now() - at < DISMISS_MS; } catch { return false; }
+}
 
 /** Brokers-only demo for visitors: broker-focused tips only, no partners, commissions or public board. */
 const BROKER_DEMO_MESSAGES = [
@@ -33,6 +42,9 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
   const messages = useMemo(() => messageRows.map((message) => message.message_text), [messageRows]);
   const signature = messages.join('\u0000');
   const [state, setState] = useState(INITIAL_TYPEWRITER_STATE);
+  const [dismissed, setDismissed] = useState(dismissedNow);
+  useEffect(() => { const sync = () => setDismissed(dismissedNow()); window.addEventListener(DISMISS_EVENT, sync); return () => window.removeEventListener(DISMISS_EVENT, sync); }, []);
+  const dismiss = () => { try { sessionStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* storage unavailable */ } setDismissed(true); window.dispatchEvent(new Event(DISMISS_EVENT)); };
 
   useEffect(() => setState(INITIAL_TYPEWRITER_STATE), [signature]);
 
@@ -74,9 +86,11 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
     return () => observer.disconnect();
   }, [signature]);
 
+  if (dismissed) return null;
   if (messages.length === 0) return <div className="min-w-0 flex-1" aria-hidden="true" />;
 
   return (
+    <div className="flex min-w-0 flex-1 items-center">
     <button
       type="button"
       disabled={!currentAction}
@@ -103,6 +117,8 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
         </span>
       </span>
     </button>
+    <button type="button" onClick={dismiss} aria-label="סגירת הטיפים" title="סגירה" className="-me-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>
+    </div>
   );
 }
 

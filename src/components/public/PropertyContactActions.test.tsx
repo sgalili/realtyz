@@ -21,7 +21,7 @@ describe('property inquiry submission', () => {
     setup({});
     expect(screen.getByRole('button', { name: 'טלפון' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'וואטסאפ' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'השארת פרטים' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'פרטים' })).toBeTruthy();
     cleanup();
     setup({ phone: false });
     expect(screen.getByRole('button', { name: 'טלפון' })).toBeTruthy();
@@ -35,17 +35,17 @@ describe('property inquiry submission', () => {
     setup({}, { defaultAllActions: true });
     expect(screen.getByRole('button', { name: 'טלפון' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'וואטסאפ' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'השארת פרטים' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'פרטים' })).toBeTruthy();
     cleanup();
     setup({ whatsapp: false, digital: false, manual_visibility: true }, { defaultAllActions: true });
     expect(screen.queryByRole('button', { name: 'וואטסאפ' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'השארת פרטים' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'פרטים' })).toBeNull();
     expect(screen.getByRole('button', { name: 'טלפון' })).toBeTruthy();
     cleanup();
     setup({}, { defaultAllActions: true, shareOnly: true });
     expect(screen.queryByRole('button', { name: 'טלפון' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'וואטסאפ' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'השארת פרטים' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'פרטים' })).toBeNull();
   });
   it('opens visitor-initiated WhatsApp immediately without submitting the lead form', () => {
     const open = vi.fn();
@@ -58,7 +58,7 @@ describe('property inquiry submission', () => {
   });
   it('requires name and phone and sends the selected property through the existing gate', async () => {
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'השארת פרטים' }));
+    fireEvent.click(screen.getByRole('button', { name: 'פרטים' }));
     expect(screen.getByRole('button', { name: 'שליחת פרטים' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/שם מלא/), { target: { value: 'ישראל ישראלי' } });
     fireEvent.change(screen.getByLabelText(/מספר טלפון/), { target: { value: '0501234567' } });

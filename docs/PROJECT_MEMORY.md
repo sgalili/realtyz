@@ -467,3 +467,10 @@
 - Auth: מספר ההתחברות המוצלחת האחרונה נשמר ב-localStorage (toraff:last-login-phone) וממולא מראש.
 - whatsapp-auth: חריגת WHATSAPP_OTP_PHONES חלה עכשיו גם על חיבור וואטסאפ אישי (purpose personal_wa). להסיר אחרי בדיקת יואב.
 - PersonalWhatsAppSubscriptionCard: הכפתורים הירוקים מקבלים data-mode="solid", כדי שעיצוב הכסף של whatsapp-campaign-glass לא ידרוס אותם.
+
+## 2026-12-16 כרטיסיית נכס, טקסט רץ ועמלת קונה
+- ManagedBoardTable: החלקה שמאלה מזיזה את השורה ב־208px (STRIP) באנימציה אלסטית וחושפת את OwnerListingActions במצב swipe: לב, שיתוף ועריכה בגובה מלא (מלא בצבע כשדלוק, מסגרת ואייקון כשכבוי) ושלוש נקודות על לבן. נסגר אחרי 5 שניות.
+- תפריט שלוש הנקודות: "פעילות הנכס" פותח ListingActivityDialog (שיתופים מ־property_shares, לקוחות מ־lead_listings, מתעניינים מ־public_listing_interest, סיורים מ־property_tours, שיחות מ־rita_call_contexts). לחיצה על פריט עם ליד פותחת את ה־CRM שלו.
+- במורחב: הכותרת נשארת בשורה למעלה. המחיר מוצג בראש הפריים (ExpandedPropertyDetails headline), ולצדו כפתור קיבוץ עגול עם חץ למעלה (onCollapse). כפתור הפנייה נקרא עכשיו "פרטים".
+- TypewriterBanner: כפתור X סוגר את הטקסט הרץ לכל הסשן (sessionStorage), ולכל היותר ל־24 שעות.
+- עמלת הקונה 1% הוסרה מהתקנון, ממנגנון העמלות, משקפי הפתיחה ומחלונית השארת הפרטים. קונים לא משלמים עמלה. במצב מתווכים בלבד לא מוצגת שום עמלת TORAFF. עמלת השוכר 10% נשארה.

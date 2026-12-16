@@ -4,7 +4,8 @@ import { returnState } from "@/lib/returnNav";
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
-import { ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Activity, ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2 } from 'lucide-react';
+import { ListingActivityDialog } from './ListingActivityDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -91,7 +92,8 @@ export function PropertyRowActions({
  * belongs to the signed-in user's active workspace. Ownership is decided by
  * the listing's workspace_owner_id read through RLS, never by public data.
  */
-export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: string; onOpenNewPage?: () => void }) {
+/** swipe: the row's revealed strip, three full-height toggles (favorite, share, edit) and the menu on white. */
+export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false }: { listingId: string; onOpenNewPage?: () => void; swipe?: boolean }) {
   const brokersOnly = useBrokersOnly();
   const { user } = useAuth();
   const { activeWorkspaceId } = useWorkspace();
@@ -102,6 +104,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
   const [rewardOpen, setRewardOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [navIntent, setNavIntent] = useState<NavigationIntent | null>(null);
 
@@ -125,24 +128,35 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
   const live = sourceYad2Url(row);
   const rawAff = raw;
   const affiliateActive = !!rawAff.affiliate_enabled && Number(rawAff.affiliate_reward_amount ?? 0) > 0;
+  const fav = isFavorite(listingId);
+  const openEdit = () => { const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; setNavIntent({ ...EDIT_INTENT_COPY, go: () => navigate(`/properties/${listingId}`, { state }) }); };
+  const tile = 'flex h-full w-14 shrink-0 items-center justify-center border-2 transition-colors duration-200 [&_svg]:h-6 [&_svg]:w-6';
   return (
-    <div className="relative flex items-center justify-start" onClick={(e) => e.stopPropagation()}>
+    <div className={swipe ? 'absolute inset-0 flex items-stretch' : 'relative flex items-center justify-start'} onClick={(e) => e.stopPropagation()}>
       <ConfirmNavigationDialog intent={navIntent} onClose={() => setNavIntent(null)} />
+      {swipe && <>
+        <button type="button" aria-pressed={fav} title={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} aria-label={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} onClick={() => void toggleFavorite(listingId)} className={`${tile} ${fav ? 'border-destructive bg-destructive text-white' : 'border-destructive/40 bg-white text-destructive'}`}><Heart className={fav ? 'fill-current' : ''} /></button>
+        <button type="button" aria-pressed={shareOpen} title="שיתוף" aria-label="שיתוף" onClick={() => setShareOpen(true)} className={`${tile} ${shareOpen ? 'border-primary bg-primary text-primary-foreground' : 'border-primary/40 bg-white text-primary'}`}><Share2 /></button>
+        <button type="button" aria-pressed={!!navIntent} title="עריכת הנכס" aria-label="עריכת הנכס" onClick={openEdit} className={`${tile} ${navIntent ? 'border-success bg-success text-white' : 'border-success/40 bg-white text-success'}`}><Pencil /></button>
+      </>}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" className="h-8 w-8 bg-transparent hover:bg-transparent" title="ניהול המודעה שלי" aria-label="ניהול המודעה שלי">
-            <MoreVertical className="h-4 w-4" />
+          <Button size="icon" variant="ghost" className={swipe ? 'h-full w-10 shrink-0 rounded-none bg-white text-foreground hover:bg-white' : 'h-8 w-8 bg-transparent hover:bg-transparent'} title="ניהול המודעה שלי" aria-label="ניהול המודעה שלי">
+            <MoreVertical className={swipe ? 'h-5 w-5' : 'h-4 w-4'} />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-52" onClick={(e) => e.stopPropagation()}>
           <DropdownMenuLabel className="text-xs">ניהול המודעה שלי</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => void toggleFavorite(listingId)} aria-pressed={isFavorite(listingId)}>
-            <Heart className={`h-4 w-4 text-destructive ${isFavorite(listingId) ? 'fill-current' : ''}`} /> {isFavorite(listingId) ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setActivityOpen(true)}>
+            <Activity className="h-4 w-4 text-primary" /> פעילות הנכס
           </DropdownMenuItem>
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setShareOpen(true)}>
+          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => void toggleFavorite(listingId)} aria-pressed={fav}>
+            <Heart className={`h-4 w-4 text-destructive ${fav ? 'fill-current' : ''}`} /> {fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}
+          </DropdownMenuItem>}
+          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setShareOpen(true)}>
             <Share2 className="h-4 w-4" /> שתף נכס
-          </DropdownMenuItem>
+          </DropdownMenuItem>}
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...CAMPAIGN_INTENT_COPY, go: () => navigate(`/campaigns?tab=create&channel=facebook&properties=${row.localId}&listing=${row.localId}&fresh=1`, { state: returnState() }) })}>
             <Megaphone className="h-4 w-4" /> צור קמפיין לנכס
           </DropdownMenuItem>
@@ -150,9 +164,9 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
             <Handshake className={`h-4 w-4 ${affiliateActive ? 'text-success' : ''}`} /> {affiliateActive ? 'שיווק שותפים פעיל' : 'הגדר שיווק שותפים'}
           </DropdownMenuItem>}
           {onOpenNewPage ? <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...OPEN_PAGE_INTENT_COPY, go: onOpenNewPage })}><ExternalLink className="h-4 w-4" /> פתיחה בעמוד חדש</DropdownMenuItem> : null}
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => { const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; setNavIntent({ ...EDIT_INTENT_COPY, go: () => navigate(`/properties/${listingId}`, { state }) }); }}>
+          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={openEdit}>
             <Pencil className="h-4 w-4" /> עריכת הנכס
-          </DropdownMenuItem>
+          </DropdownMenuItem>}
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setContactOpen(true)}><MousePointerClick className="h-4 w-4" />כפתורי פנייה בנכס</DropdownMenuItem>
           <RotateFirstTwoPhotosAction scope={{ type: 'listing', listingId, label: row.title || 'הנכס' }} onCompleted={() => setReloadKey(key => key + 1)} />
           <DropdownMenuSeparator />
@@ -161,6 +175,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage }: { listingId: s
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ListingActivityDialog listingId={listingId} title={row.title || 'הנכס'} open={activityOpen} onOpenChange={setActivityOpen} />
       <PropertyShareMenu results={[row]} iconOnly variant="ghost" hidePublish hideTrigger open={shareOpen} onOpenChange={setShareOpen} />
       <RewardDialog listing={rewardOpen ? raw : null} open={rewardOpen}
         onOpenChange={(v) => { setRewardOpen(v); if (!v) setReloadKey((k) => k + 1); }} />
