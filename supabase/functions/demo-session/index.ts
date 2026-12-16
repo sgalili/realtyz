@@ -59,6 +59,9 @@ Deno.serve(async (req) => {
       if (regErr) throw regErr;
       await admin.from('profiles').upsert({ id: u.id, full_name: cfg.name, primary_user_type: cfg.primary, phone: `0${cfg.phone.slice(3)}`, workspace_owner_id: u.id });
       if (cfg.role) await admin.from('user_roles').upsert([{ user_id: u.id, role: 'user' }, { user_id: u.id, role: cfg.role }], { onConflict: 'user_id,role', ignoreDuplicates: true });
+    } else {
+      // Keep the view only account clearly labelled, so it is never confused with the recording account.
+      await admin.from('profiles').update({ full_name: cfg.name }).eq('id', existing.user_id);
     }
     const session = await verifiedPhoneSession(admin, null, cfg.phone, 'demo_view');
     return json({ success: true, token_hash: session.token_hash, type });
