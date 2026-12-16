@@ -1,6 +1,5 @@
 import { createContext, forwardRef, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { tableWheelPosition } from '@/lib/tableWheel';
 import { tableOverflowState } from '@/lib/tableOverflow';
@@ -105,10 +104,7 @@ export const HorizontalTableScroll = forwardRef<HTMLDivElement, HTMLAttributes<H
     if (alreadyOwned) return <>{children}</>;
     return <TableScrollOwner.Provider value={true}>
       <div ref={node => { owner.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }} data-table-scroll tabIndex={0} className={cn('app-table-scroll relative min-h-0 min-w-0 w-full max-w-full', className)} {...props}>
-        <div aria-hidden="true" data-table-edge-hint className="table-edge-hint">
-          <span data-table-edge="end" className="table-edge-hint-fade"><ChevronLeft className="table-edge-hint-arrow h-4 w-4" /></span>
-          <span data-table-edge="start" className="table-edge-hint-fade"><ChevronLeft className="table-edge-hint-arrow h-4 w-4" /></span>
-        </div>
+        {/* No edge arrows or fades: the table scrolls without visual hints (user request). */}
         {children}
       </div>
     </TableScrollOwner.Provider>;
@@ -118,38 +114,11 @@ HorizontalTableScroll.displayName = 'HorizontalTableScroll';
 
 type PageFade = { left: number; right: number; top: number; height: number; start: boolean; end: boolean; rtl: boolean };
 
-/** Viewport-anchored fades for tables whose page, not the table, owns scrolling. */
+/** Tables whose page owns scrolling: no edge fade anymore (user request), kept as a pass-through. */
 export function PageTableOverflowFade({ children }: { children: ReactNode }) {
-  const host = useRef<HTMLDivElement>(null);
-  const [fade, setFade] = useState<PageFade | null>(null);
-  useEffect(() => {
-    const table = host.current?.querySelector('table');
-    const owner = table?.closest('.realtyz-main-surface') as HTMLElement | null ?? document.scrollingElement as HTMLElement | null;
-    if (!table || !owner) return;
-    const update = () => {
-      const tableRect = (table.tHead ?? table).getBoundingClientRect();
-      const pageOwner = owner === document.scrollingElement;
-      const ownerRect = pageOwner ? { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight } : owner.getBoundingClientRect();
-      const top = Math.max(tableRect.top, ownerRect.top);
-      const bottom = Math.min(tableRect.bottom, ownerRect.bottom);
-      const rtl = getComputedStyle(table).direction === 'rtl';
-      const overflow = tableOverflowState({ scrollLeft: owner.scrollLeft, scrollWidth: owner.scrollWidth, clientWidth: owner.clientWidth, rtl });
-      if (bottom <= top || overflow.max <= 1 || !overflow.end) { setFade(null); return; }
-      setFade({ left: ownerRect.left, right: ownerRect.right, top, height: bottom - top, start: overflow.start, end: overflow.end, rtl });
-    };
-    update();
-    const resize = new ResizeObserver(update);
-    resize.observe(table); resize.observe(owner);
-    owner.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => { resize.disconnect(); owner.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
-  }, []);
-  return <div ref={host} className="contents">{children}{fade && createPortal(<>
-    {fade.end && <div aria-hidden="true" data-table-page-fade data-edge={fade.rtl ? 'left' : 'right'} className="table-page-fade" style={{ top: fade.top, height: fade.height, ...(fade.rtl ? { left: fade.left } : { left: fade.right, transform: 'translateX(-100%)' }) }} />}
-  </>, document.body)}</div>;
+  return <>{children}</>;
 }
 
-/** Native sticky positioning anchors bodies in the same paint as table scrolling. */
 export function FixedTablePanel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div data-table-fixed-panel className={cn('sticky start-0 w-[var(--table-viewport-width)] min-w-0 max-w-none', className)} {...props} />;
 }

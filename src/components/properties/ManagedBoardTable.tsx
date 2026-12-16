@@ -1,5 +1,5 @@
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent as ReactTouchEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { BadgeCheck } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FixedTablePanel, HorizontalTableScroll } from '@/components/ui/horizontal-table-scroll';
@@ -26,7 +26,7 @@ type Row = { card: PublicCard; result: UnifiedResult };
 const shekel = (n?: number | null) => (n ? `₪${Number(n).toLocaleString('he-IL')}` : '');
 
 /** /properties table: same columns, headers, rows and expansion as the homepage board, plus management tools. */
-export default function ManagedBoardTable({ results, toCard, selectionMode, selectedIds, onToggleSelected, onSetSelected, favoriteIds, onFavorite, onPublished, commissionPick, onToggleCommissionPick }: {
+export default function ManagedBoardTable({ results, toCard, selectionMode, selectedIds, onToggleSelected, onSetSelected: _onSetSelected, favoriteIds, onFavorite, onPublished, commissionPick, onToggleCommissionPick, onLongPress, headerStart }: {
   results: UnifiedResult[];
   toCard: (r: UnifiedResult) => PublicCard;
   selectionMode: boolean;
@@ -39,6 +39,10 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   favoriteIds: Set<string>;
   onFavorite: (id: string) => void;
   onPublished: (ids: string[], live?: boolean) => void;
+  /** A long press on a row starts (or extends) multi selection. */
+  onLongPress?: (id: string) => void;
+  /** Shown in the table's right corner (the view options). */
+  headerStart?: ReactNode;
 }) {
   const { user } = useAuth();
   const { activeWorkspaceId } = useWorkspace();
@@ -53,6 +57,32 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     value: ({ card, result }, id) => id === 'publish' ? (isLive(result.raw) ? 1 : 0) : id === 'price' ? card.price ?? null : id === 'rooms' ? card.rooms ?? null : id === 'sqm' ? card.sqm ?? null : id === 'floor' ? card.floor ?? null : id === 'address' ? publicAdTitle(card) : null,
   });
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // The row menu (three dots) sits past the table's right edge; a leftward swipe on one row brings it in for a few seconds.
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const revealTimer = useRef<number | null>(null);
+  const reveal = (key: string) => {
+    if (revealTimer.current) window.clearTimeout(revealTimer.current);
+    setRevealedKey(key);
+    revealTimer.current = window.setTimeout(() => setRevealedKey(null), 4000);
+  };
+  useEffect(() => () => { if (revealTimer.current) window.clearTimeout(revealTimer.current); }, []);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const press = useRef<{ timer: number | null; x: number; y: number; fired: boolean }>({ timer: null, x: 0, y: 0, fired: false });
+  const cancelPress = () => { if (press.current.timer) window.clearTimeout(press.current.timer); press.current.timer = null; };
+  const rowGestures = (key: string, localId?: string | null) => ({
+    onTouchStart: (e: ReactTouchEvent) => { const t = e.touches[0]; swipe.current = t ? { x: t.clientX, y: t.clientY } : null; },
+    onTouchEnd: (e: ReactTouchEvent) => { const t = e.changedTouches[0]; const s0 = swipe.current; swipe.current = null; if (t && s0 && s0.x - t.clientX > 40 && Math.abs(t.clientY - s0.y) < 30) reveal(key); },
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.button !== 0) return;
+      cancelPress();
+      press.current = { timer: null, x: e.clientX, y: e.clientY, fired: false };
+      if (localId && onLongPress) press.current.timer = window.setTimeout(() => { press.current.fired = true; press.current.timer = null; onLongPress(localId); try { navigator.vibrate?.(15); } catch { /* optional */ } }, 480);
+    },
+    onPointerMove: (e: ReactPointerEvent) => { if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) cancelPress(); },
+    onPointerUp: (e: ReactPointerEvent) => { cancelPress(); if (e.pointerType === 'mouse' && press.current.x - e.clientX > 40 && Math.abs(e.clientY - press.current.y) < 30) reveal(key); },
+    onPointerCancel: cancelPress,
+    onContextMenu: (e: ReactMouseEvent) => { if (onLongPress) e.preventDefault(); },
+  });
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [wrapWidth, setWrapWidth] = useState<number | null>(null);
   useEffect(() => {
@@ -84,12 +114,12 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   return (
     <BoardColumnDragArea controls={columns}>
       <HorizontalTableScroll ref={wrapRef} aria-label="טבלת נכסים" className="board-head-sticky properties-doc-scroll flex-1 rounded-lg border bg-card">
-        <table data-column-managed="true" className="w-max min-w-full text-sm">
+        <table data-column-managed="true" className="w-max min-w-full text-sm" style={{ marginRight: -40 }}>
           <thead className="bg-muted/40 text-[14px] text-muted-foreground">
             <tr>
-              {selectionMode && (() => { const ids = results.map(r => r.localId).filter(Boolean) as string[]; const all = ids.length > 0 && ids.every(id => selectedIds.has(id)); return <th className="w-8 p-2"><Checkbox checked={all} aria-label={all ? 'ביטול בחירת הכל' : 'בחירת הכל'} onCheckedChange={() => onSetSelected ? onSetSelected(all ? new Set() : new Set(ids)) : ids.forEach(id => { if (all || !selectedIds.has(id)) onToggleSelected(id); })} /></th>; })()}
+              <th aria-hidden="true" className="w-10 min-w-10 max-w-10 p-0" />
+              {visible.map((id, index) => <BoardColumnHeader key={id} id={id} controls={columns} leading={index === 0 ? headerStart : undefined} hideLabel={id === 'photo'} />)}
               <th className="w-10 p-0 pt-2 text-center"><div className="flex justify-center"><BoardColumnMenu controls={columns} /></div></th>
-              {visible.map(id => <BoardColumnHeader key={id} id={id} controls={columns} />)}
             </tr>
           </thead>
           <tbody>
@@ -101,12 +131,11 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
               const raw = (result.raw ?? {}) as Record<string, unknown>;
               const live = isLive(raw);
               return [
-                <tr key={result.key} data-row-id={result.key} data-open-row={open || undefined} tabIndex={0} aria-expanded={open} onClick={toggle} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className="cursor-pointer border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-                  {selectionMode && <td className="p-2" onClick={e => e.stopPropagation()}>{localId ? <Checkbox checked={selectedIds.has(localId)} onCheckedChange={() => onToggleSelected(localId)} aria-label="בחירת נכס" /> : null}</td>}
-                  <td className="p-2 align-middle" onClick={e => e.stopPropagation()}><div className="flex items-center justify-center gap-1">
+                <tr key={result.key} data-row-id={result.key} data-open-row={open || undefined} data-selected={(localId && selectedIds.has(localId)) || undefined} tabIndex={0} aria-expanded={open} {...rowGestures(result.key, localId)} onClick={() => { if (press.current.fired) { press.current.fired = false; return; } if (selectionMode && localId) { onToggleSelected(localId); return; } toggle(); }} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className={cn('cursor-pointer select-none border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&>td]:transition-transform [&>td]:duration-200', localId && selectedIds.has(localId) && 'bg-primary/10 hover:bg-primary/15', revealedKey === result.key && '[&>td]:-translate-x-10')}>
+                  <td className="w-10 min-w-10 max-w-10 p-0 align-middle" onClick={e => e.stopPropagation()}><div className="flex items-center justify-center gap-1">
                     {localId && <OwnerListingActions listingId={localId} />}
                   </div></td>
-                  {visible.map(id => <td key={id} data-column={id} className={cn('p-2', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
+                  {visible.map(id => <td key={id} data-column={id} className={cn('p-2', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
                     {id === 'publish' && commissionPick && localId && commissionPick.candidates.has(localId) ? <div className="flex justify-center" onClick={e => e.stopPropagation()}><Checkbox checked={commissionPick.picked.has(localId)} onCheckedChange={() => onToggleCommissionPick?.(localId)} aria-label="הכללה בהגדרת העמלות" /></div>
                     : id === 'publish' ? <div onClick={e => e.stopPropagation()}><QuickPublicPromotion ids={localId ? [localId] : []} compact statusLive={live} onPublished={onPublished} fallback={<PublishStatusGlobe live={live} />} /></div>
                     : id === 'photo' ? (
@@ -115,16 +144,19 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                         {(card.photos?.length ?? 0) > 1 && <span aria-label={`${card.photos!.length} תמונות`} className="absolute right-0.5 top-0.5 rounded bg-foreground/70 px-1 text-[9px] font-semibold leading-tight text-background">{card.photos!.length}</span>}
                         {localId && <span title="שלי" aria-label="שלי" className="absolute bottom-0 right-0 inline-flex h-4 w-4 items-center justify-center rounded-br rounded-tl bg-white/80 text-success"><BadgeCheck className="h-3 w-3" aria-hidden="true" /></span>}
                       </div>
-                    ) : id === 'address' ? <div className="w-32 min-w-0 max-w-[8rem] whitespace-normal break-words sm:w-72 sm:max-w-[18rem] lg:w-96 lg:max-w-[24rem]"><PublicCardSummary card={card} showCommissions={false} showBroker={false} dense /></div>
+                    ) : id === 'address' && open ? <span className={cn('text-[19px] font-bold', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-xs font-normal"> / לחודש</span> : null}</span>
+                    : id === 'price' && open ? null
+                    : id === 'address' ? <div className="w-32 min-w-0 max-w-[8rem] whitespace-normal break-words sm:w-72 sm:max-w-[18rem] lg:w-96 lg:max-w-[24rem]"><PublicCardSummary card={card} showCommissions={false} showBroker={false} dense /></div>
                     : id === 'price' ? <span className="text-[17px] font-bold">{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-xs font-normal"> / לחודש</span> : null}</span>
                     : id === 'commissions' ? (localId ? <PropertyCommissionIcons table listingId={localId} raw={{}} /> : null)
                     : id === 'rooms' ? card.rooms || ''
                     : id === 'sqm' ? card.sqm || ''
                     : card.floor != null ? `${card.floor}` : ''}
                   </td>)}
+                  <td aria-hidden="true" />
                 </tr>,
                 <tr key={`${result.key}-x`} className="bg-muted/10">
-                  <td colSpan={visible.length + 1 + (selectionMode ? 1 : 0)} className="p-0">
+                  <td colSpan={visible.length + 2} className="p-0">
                     <FixedTablePanel>
                     <AnimatedExpansion open={open}>
                       <div className="sticky right-0 min-w-0 space-y-3 p-3 lg:p-5" style={wrapWidth ? { width: wrapWidth } : undefined}>

@@ -204,8 +204,8 @@ export default function PropertyContactActions({
       <div data-property-contact-row onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} style={style} className={cn(shareOnly ? 'inline-flex shrink-0' : 'sticky bottom-0 right-0 z-10 flex w-full flex-wrap items-center gap-1.5 rounded-md bg-card pb-3 pt-2', className)}>
         {!shareOnly && <div data-inquiry-actions className="mt-1 flex w-full min-w-0 items-center gap-1.5">
           {showDigital && <Button variant="inquiryForm" className="property-inquiry-action" onClick={() => { trackClick('form'); setMode('digital'); setInquiryStarted(true); }}><ClipboardList /><span>השארת פרטים</span></Button>}
-          {showWhatsapp && <Button variant="inquiryWhatsapp" className="property-inquiry-action" onClick={() => { trackClick('whatsapp'); openRita(); }}><WhatsAppIcon /><span>שיחה בוואטסאפ</span></Button>}
-          {showPhone && <Button variant="inquiryPhone" className="property-inquiry-action" onClick={() => { trackClick('phone'); setMode('phone'); setInquiryStarted(true); }}><Phone /><span>שיחת טלפון</span></Button>}
+          {showWhatsapp && <Button variant="inquiryWhatsapp" className="property-inquiry-action" onClick={() => { trackClick('whatsapp'); openRita(); }}><WhatsAppIcon /><span>וואטסאפ</span></Button>}
+          {showPhone && <Button variant="inquiryPhone" className="property-inquiry-action" onClick={() => { trackClick('phone'); setMode('phone'); setInquiryStarted(true); }}><Phone /><span>טלפון</span></Button>}
           {!brokersOnly && closingOnly && brokerAllowed && <Button variant="outline" className="property-inquiry-action border-primary text-primary" onClick={() => window.open(officialWaLink(`שלום, אני מתווך/ת מורשה ומעוניין/ת בשיתוף פעולה על חלוקת עמלת הסגירה עבור ${title}. מזהה נכס: ${listingId}`), '_blank', 'noopener,noreferrer')}><Handshake /><span>שיתופי פעולה בין מתווכים</span></Button>}
         </div>}
         {showShare && !user && (

@@ -546,7 +546,9 @@ export function PageHero() {
     : location.pathname.startsWith('/clients/buyers') ? 'buyers'
       : location.pathname.startsWith('/clients/landlords') ? 'landlords'
         : location.pathname.startsWith('/clients/renters') ? 'renters' : null;
-  const categoryCount = categoryCountKey ? sidebarCounts?.[categoryCountKey]
+  // People, not properties: the hero, the type dropdown and the side menu count the same clients
+  // (the page's own properties tab shows the number of properties).
+  const categoryCount = categoryCountKey ? (categoryCountKey === 'sellers' ? sidebarCounts?.sellerClients : categoryCountKey === 'landlords' ? sidebarCounts?.landlordClients : sidebarCounts?.[categoryCountKey])
     : /^\/(command-center|tasks)/.test(location.pathname) ? (activityAudience(roles, isPartnerMode) === 'professional' ? tasksTotal : undefined)
       : location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? sidebarCounts?.chats
         : isPostsPage ? (campaignChannel ? sidebarCounts?.campaignChannels?.[campaignChannel] ?? 0 : sidebarCounts?.campaigns)

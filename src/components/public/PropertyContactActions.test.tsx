@@ -19,39 +19,39 @@ function setup(options: ContactOptions = { digital: true, phone: true, whatsapp:
 describe('property inquiry submission', () => {
   it('shows all three inquiry routes by default and honors per-property hiding', () => {
     setup({});
-    expect(screen.getByRole('button', { name: 'שיחת טלפון' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'שיחה בוואטסאפ' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'טלפון' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'וואטסאפ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'השארת פרטים' })).toBeTruthy();
     cleanup();
     setup({ phone: false });
-    expect(screen.getByRole('button', { name: 'שיחת טלפון' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'טלפון' })).toBeTruthy();
     cleanup();
     setup({ phone: false, manual_visibility: true });
-    expect(screen.queryByRole('button', { name: 'שיחת טלפון' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'שיחה בוואטסאפ' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'טלפון' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'וואטסאפ' })).toBeTruthy();
   });
   it('defaults expanded cards to all actions outside broker mode while preserving explicit hiding and share-only mode', () => {
     mocks.brokersOnly = false;
     setup({}, { defaultAllActions: true });
-    expect(screen.getByRole('button', { name: 'שיחת טלפון' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'שיחה בוואטסאפ' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'טלפון' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'וואטסאפ' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'השארת פרטים' })).toBeTruthy();
     cleanup();
     setup({ whatsapp: false, digital: false, manual_visibility: true }, { defaultAllActions: true });
-    expect(screen.queryByRole('button', { name: 'שיחה בוואטסאפ' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'וואטסאפ' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'השארת פרטים' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'שיחת טלפון' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'טלפון' })).toBeTruthy();
     cleanup();
     setup({}, { defaultAllActions: true, shareOnly: true });
-    expect(screen.queryByRole('button', { name: 'שיחת טלפון' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'שיחה בוואטסאפ' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'טלפון' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'וואטסאפ' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'השארת פרטים' })).toBeNull();
   });
   it('opens visitor-initiated WhatsApp immediately without submitting the lead form', () => {
     const open = vi.fn();
     vi.stubGlobal('open', open);
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'שיחה בוואטסאפ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'וואטסאפ' }));
     expect(open).toHaveBeenCalledOnce();
     expect(open.mock.calls[0]?.[0]).toContain('https://wa.me/');
     expect(mocks.invoke).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe('property inquiry submission', () => {
   });
   it('Rita callback requires full name and uses the verified callback gate', async () => {
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'שיחת טלפון' }));
+    fireEvent.click(screen.getByRole('button', { name: 'טלפון' }));
     expect(screen.getByRole('button', { name: 'חייגו אליי' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/מספר טלפון/), { target: { value: '0501234567' } });
     expect(screen.getByRole('button', { name: 'חייגו אליי' })).toBeDisabled();
