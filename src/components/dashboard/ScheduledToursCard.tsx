@@ -38,6 +38,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import VoterAvatar from '@/components/VoterAvatar';
@@ -203,18 +204,18 @@ export function ScheduledToursCard({
 
   /** Contacts of this workspace, matched to a tour by phone number. */
   const { data: contacts } = useQuery({
-    queryKey: ['tour-contact-index', ownerId],
+    queryKey: ['tour-contact-index-mode', ownerId],
     enabled: !!ownerId,
     queryFn: async () => {
       const { data } = await supabase
         .from('leads')
-        .select('id, phone_number, profile_picture_url')
+        .select('id, phone_number, profile_picture_url, rita_mode, ai_autopilot')
         .eq('workspace_owner_id', ownerId!)
         .limit(2000);
-      const byPhone = new Map<string, { id: string; avatar: string | null }>();
-      const byId = new Map<string, { id: string; avatar: string | null }>();
+      const byPhone = new Map<string, { id: string; avatar: string | null; mode: string | null; autopilot: boolean | null }>();
+      const byId = new Map<string, { id: string; avatar: string | null; mode: string | null; autopilot: boolean | null }>();
       for (const row of (data ?? []) as any[]) {
-        const contact = { id: String(row.id), avatar: row.profile_picture_url ?? null };
+        const contact = { id: String(row.id), avatar: row.profile_picture_url ?? null, mode: row.rita_mode ?? null, autopilot: row.ai_autopilot ?? null };
         const key = String(row.phone_number ?? '').replace(/\D/g, '').slice(-9);
         if (key) byPhone.set(key, contact);
         byId.set(contact.id, contact);
@@ -393,7 +394,13 @@ export function ScheduledToursCard({
     const notes = t.notes?.split('\n').filter(line => !line.trim().startsWith('הושלם')).join('\n').trim();
     return (
       <div id={`tour-${t.id}`} data-focused={focusId === t.id ? 'true' : undefined} className={`scroll-mt-24 rounded-lg border bg-muted/20 p-3 ${focusId === t.id ? 'ring-2 ring-primary' : ''}`}>
-        <div className="flex items-center justify-between gap-2">
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="absolute right-0 top-1/2 z-[1] -translate-y-1/2">
+            <button type="button" onClick={() => { if (leadId) navigate(`/lead-crm/${leadId}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } }); }} disabled={!leadId} aria-label={`תמונת ${t.client_name}`} className="block rounded-full">
+              <VoterAvatar fullName={t.client_name} profilePictureUrl={avatarOf(t)} className="h-10 w-10" />
+            </button>
+            {leadId && <LeadRitaModeBadge leadId={leadId} leadMode={contactOf(t)?.mode} leadAutopilot={contactOf(t)?.autopilot} />}
+          </span>
           <button
             type="button"
             className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-foreground hover:text-primary"
@@ -403,7 +410,7 @@ export function ScheduledToursCard({
             disabled={!leadId}
             aria-label={`פתיחת כרטיס ליד של ${t.client_name}`}
           >
-            <VoterAvatar fullName={t.client_name} profilePictureUrl={avatarOf(t)} className="h-10 w-10" />
+            <span className="h-10 w-10 shrink-0" />
             <span className="truncate hover:underline">{t.client_name}</span>
           </button>
           <div className="flex shrink-0 items-center gap-1">

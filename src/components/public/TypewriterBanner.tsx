@@ -9,6 +9,7 @@ import { resolveRotatingMessageAudience, rotatingMessageNavigation } from '@/lib
 import { advanceTypewriter, INITIAL_TYPEWRITER_STATE, typewriterDelay } from '@/lib/typewriter';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { X } from 'lucide-react';
+import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 
 /** Closing the banner hides it for this session; a new session, or 24 hours later, shows it again. */
 const DISMISS_KEY = 'toraff:typewriter-dismissed-at';
@@ -20,12 +21,21 @@ function dismissedNow(): boolean {
 
 /** Brokers-only demo for visitors: broker-focused tips only, no partners, commissions or public board. */
 const BROKER_DEMO_MESSAGES = [
+  { message_text: 'מחברים את הוואטסאפ האישי וריטה עונה ללקוחות בשמכם או בשמה, גם בקבוצות', action_path: '/auth' },
   { message_text: 'כל הנכסים שלכם במקום אחד, מסודרים ונגישים מכל מכשיר', action_path: '/auth' },
+  { message_text: 'ניטור קבוצות וואטסאפ: ריטה מזהה מי מחפש נכס ומנסחת לכם תשובה מוכנה', action_path: '/auth' },
   { message_text: 'ריטה עונה ללידים שלכם מסביב לשעון ומסננת עבורכם את הרציניים', action_path: '/auth' },
   { message_text: 'מפרסמים נכס לקבוצות הפייסבוק בלחיצה אחת', action_path: '/auth' },
   { message_text: 'חתימות דיגיטליות על הסכמי תיווך תוך דקות', action_path: '/auth' },
   { message_text: 'הזמינו מתווכים חברים וקבלו קרדיטים חינם', action_path: '/auth' },
   { message_text: 'נרשמים חינם ומתחילים לעבוד עוד היום', action_path: '/auth' },
+] as const;
+
+/** Signed in but the personal WhatsApp trial was never started: these lines run second and fourth. */
+const PERSONAL_WA_URL = '/campaigns?channel=whatsapp&wa=personal';
+const PERSONAL_WA_TRIAL_MESSAGES = [
+  { message_text: 'נסו את חיבור הוואטסאפ האישי: ריטה עונה ללקוחות בשמכם או בשמה, ישירות ובקבוצות', href: PERSONAL_WA_URL },
+  { message_text: 'ניטור קבוצות וואטסאפ: כל מי שמחפש או מציע נכס מגיע אליכם עם תשובה מוכנה', href: PERSONAL_WA_URL },
 ] as const;
 
 export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolean } = {}) {
@@ -38,7 +48,13 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
   const audience = resolveRotatingMessageAudience({ signedIn: !!user && !simulation, roles, partnerMode: isPartnerMode, brokersOnly });
   const brokerDemo = brokersOnly && !!simulation;
   const { data } = useRotatingMessages(audience, !brokerDemo && (!user || !rolesLoading));
-  const messageRows = useMemo(() => (brokerDemo ? BROKER_DEMO_MESSAGES : data ?? []) as ReadonlyArray<{ message_text: string; action_path?: string | null }>, [brokerDemo, data]);
+  const waSetup = usePersonalWhatsAppSetup();
+  const offerWaTrial = !!user && !simulation && waSetup.data?.stage === 'trial_offer';
+  const messageRows = useMemo(() => {
+    const rows = [...((brokerDemo ? BROKER_DEMO_MESSAGES : data ?? []) as ReadonlyArray<{ message_text: string; action_path?: string | null; href?: string }>)];
+    if (offerWaTrial && rows.length) { rows.splice(1, 0, PERSONAL_WA_TRIAL_MESSAGES[0]); rows.splice(3, 0, PERSONAL_WA_TRIAL_MESSAGES[1]); }
+    return rows as ReadonlyArray<{ message_text: string; action_path?: string | null; href?: string }>;
+  }, [brokerDemo, data, offerWaTrial]);
   const messages = useMemo(() => messageRows.map((message) => message.message_text), [messageRows]);
   const signature = messages.join('\u0000');
   const [state, setState] = useState(INITIAL_TYPEWRITER_STATE);
@@ -58,7 +74,8 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
 
   const messageIndex = messages.length > 0 ? state.messageIndex % messages.length : 0;
   const currentMessage = messages[messageIndex] ?? '';
-  const currentAction = rotatingMessageNavigation(messageRows[messageIndex]?.action_path as never);
+  const currentHref = messageRows[messageIndex]?.href;
+  const currentAction = currentHref ? { path: currentHref, state: undefined } : rotatingMessageNavigation(messageRows[messageIndex]?.action_path as never);
   const visibleText = reducedMotion ? currentMessage : currentMessage.slice(0, state.characterCount);
 
   // One line only: the sentence never wraps to a second line. When it is longer

@@ -39,6 +39,8 @@ export type CommandTask = {
   actionType: string | null;
   /** Contact profile picture, shown in every list view. */
   leadAvatar: string | null;
+  leadRitaMode?: string | null;
+  leadAutopilot?: boolean | null;
   /** A source-only property reference; it is not presented as active inventory. */
   relatedProperty: string | null;
   /** False only when the broker turned Google Calendar publishing off for this item. */
@@ -169,7 +171,7 @@ export function useCommandCenterTasks() {
         leadIds.size
           ? (supabase as any)
               .from('leads')
-              .select('id, full_name, phone_number, profile_picture_url')
+              .select('id, full_name, phone_number, profile_picture_url, rita_mode, ai_autopilot')
               .eq('workspace_owner_id', ownerId)
               .in('id', Array.from(leadIds))
           : Promise.resolve({ data: [] }),
@@ -226,7 +228,7 @@ export function useCommandCenterTasks() {
           listingDealType: listing?.deal_type === 'rent' ? 'rent' : listing?.deal_type ? 'sell' : null,
           listingThumb: listingThumbOf(listing),
           actionType: followup.action_type ?? m.action_type ?? null,
-          leadAvatar: lead?.profile_picture_url ?? null,
+          leadAvatar: lead?.profile_picture_url ?? null, leadRitaMode: lead?.rita_mode ?? null, leadAutopilot: lead?.ai_autopilot ?? null,
           relatedProperty: null,
           calendarSync: m.calendar_sync !== false,
         };
@@ -257,7 +259,7 @@ export function useCommandCenterTasks() {
           listingDealType: null,
           listingThumb: null,
           actionType: action,
-          leadAvatar: lead?.profile_picture_url ?? null,
+          leadAvatar: lead?.profile_picture_url ?? null, leadRitaMode: lead?.rita_mode ?? null, leadAutopilot: lead?.ai_autopilot ?? null,
           relatedProperty: importedTaskProperty(row),
         });
       }
@@ -283,7 +285,7 @@ export function useCommandCenterTasks() {
           listingDealType: null,
           listingThumb: null,
           actionType: 'imported_call',
-          leadAvatar: lead?.profile_picture_url ?? null,
+          leadAvatar: lead?.profile_picture_url ?? null, leadRitaMode: lead?.rita_mode ?? null, leadAutopilot: lead?.ai_autopilot ?? null,
           relatedProperty: crmText(data['נכס קשור']),
         });
       }
@@ -307,7 +309,7 @@ export function useCommandCenterTasks() {
           listingDealType: null,
           listingThumb: null,
           actionType: mt.metadata?.action_type === 'call' ? 'call' : 'meeting',
-          leadAvatar: lead?.profile_picture_url ?? null,
+          leadAvatar: lead?.profile_picture_url ?? null, leadRitaMode: lead?.rita_mode ?? null, leadAutopilot: lead?.ai_autopilot ?? null,
           relatedProperty: null,
         });
       }
@@ -336,7 +338,7 @@ export function useCommandCenterTasks() {
           listingDealType: listing?.deal_type === 'rent' ? 'rent' : listing?.deal_type ? 'sell' : null,
           listingThumb: listingThumbOf(listing),
           actionType: kind,
-          leadAvatar: lead?.profile_picture_url ?? null,
+          leadAvatar: lead?.profile_picture_url ?? null, leadRitaMode: lead?.rita_mode ?? null, leadAutopilot: lead?.ai_autopilot ?? null,
           relatedProperty: null,
         });
       }
