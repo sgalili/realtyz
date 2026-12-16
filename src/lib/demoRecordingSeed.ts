@@ -28,7 +28,12 @@ const RECORDING_DESCRIPTIONS = [
 /** Rows that copy the demo workspace's fictional properties and clients into a real recording workspace. */
 export function buildRecordingSeed(owner: string, origin: string) {
   const now = new Date().toISOString();
-  const abs = (url: string) => (/^https?:/.test(url) ? url : `${origin}${url.startsWith('/') ? '' : '/'}${url}`);
+  // Bundled headshots get build-specific (or dev server) URLs; stored rows point at the stable copies in public/demo-headshots.
+  const abs = (url: string) => {
+    const headshot = url.match(/demo-headshots\/(voter-\d{2})[^/]*\.jpg/);
+    if (headshot) return `${origin}/demo-headshots/${headshot[1]}.jpg`;
+    return /^https?:/.test(url) ? url : `${origin}${url.startsWith('/') ? '' : '/'}${url}`;
+  };
   const listings = demoPropertySnapshots.map((s, i) => {
     const title = `${s.features.property_type} ${s.rooms} חדרים ב${s.city}`;
     // A published listing must carry a closing fee and lead prices (same defaults as imported ads).
