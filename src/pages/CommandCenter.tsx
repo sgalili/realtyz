@@ -1,4 +1,4 @@
-import { ListChecks, ListFilter } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, ListChecks, ListFilter, NotebookPen, PhoneCall } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -84,6 +84,13 @@ const TAB_LABEL: Record<SectionTab, string> = {
   demos: 'הדגמות',
   notes: 'הערות',
   calls: 'סיכום שיחות',
+};
+
+const TAB_ICON: Record<SectionTab, JSX.Element> = {
+  tours: <CalendarCheck />, tasks: <ListChecks />, leads: <ListChecks />, demos: <CalendarCheck />, notes: <NotebookPen />, calls: <PhoneCall />,
+};
+const TAB_TONE: Record<SectionTab, string> = {
+  tours: 'text-sale', tasks: 'text-[hsl(270_70%_55%)]', leads: 'text-primary', demos: 'text-primary', notes: 'text-warning', calls: 'text-lead-phone',
 };
 
 /** Tabs that never show a card count next to their label. */
@@ -185,6 +192,8 @@ function ProfessionalCommandCenter() {
     const requested = searchParams.get('tab') as SectionTab | null;
     return requested && visibleTabs.includes(requested) ? requested : visibleTabs[0];
   });
+  /** No kind in the address: the tasks home with the four tiles. */
+  const hub = !searchParams.get('tab');
   const [taskFilter, setTaskFilter] = useState<TaskFilter>(() => {
     const requested = searchParams.get('filter');
     return ['open', 'today', 'upcoming', 'overdue', 'completed', 'missing_date'].includes(requested ?? '') ? requested as TaskFilter : 'open';
@@ -486,13 +495,26 @@ function ProfessionalCommandCenter() {
         </p>
       </header>
 
+      {hub ? (
+        /* The tasks home: one tile per kind, two per row, like the campaign channel picker. A tile opens that kind's history; its + creates one. */
+        <div dir="rtl" className="mx-auto grid w-full max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
+          {visibleTabs.map(key => <div key={key} className="relative">
+            <Button type="button" variant="outline" onClick={() => changeTab(key)} aria-label={`${TAB_LABEL[key]}, ${counts[key]}`}
+              className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent focus-visible:ring-primary [&_svg]:size-7">
+              <span className={TAB_TONE[key]}>{TAB_ICON[key]}</span>
+              <span className="flex flex-col items-center gap-1"><span className="text-base font-semibold">{TAB_LABEL[key]}</span><span className="text-xs font-normal tabular-nums text-muted-foreground">{counts[key].toLocaleString('he-IL')}</span></span>
+              <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
+            </Button>
+            <button type="button" onClick={() => addNew(key)} aria-label={ADD_LABEL[key]} title={ADD_LABEL[key]} className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full bg-success text-success-foreground shadow-sm hover:bg-success/90"><Plus className="h-4 w-4" strokeWidth={2.75} /></button>
+          </div>)}
+        </div>
+      ) : <>
       {/* Page content sits exactly 20px below the hero header — no outer frame. */}
       <div className="mt-[-5px]">
         {/* Tabs first, then the "add new" button below them. Desktop keeps an
             exact 50px gap under the tabs; mobile stays as it was. */}
         <div className="mb-4 flex flex-col items-center justify-center gap-[25px] md:gap-0">
           <div dir="rtl" className="-mx-[6px] flex w-[calc(100%+12px)] max-w-none items-center gap-2 self-stretch md:mx-auto md:w-full md:max-w-2xl md:self-auto">
-          <ScrollableTabsRow tab={tab} setTab={changeTab} visibleTabs={visibleTabs} counts={counts} />
           {tasksHeroHost && createPortal(
             <ScheduleViewToggle view={taskView} onViewChange={setTaskView} monthCursor={taskMonth} onMonthChange={setTaskMonth} />,
             tasksHeroHost,
@@ -560,6 +582,7 @@ function ProfessionalCommandCenter() {
       </div>
 
       {tab === 'notes' && <PropertyNotesCard view={taskView} month={taskMonth} onMonthChange={setTaskMonth} openDay={taskDay} onOpenDay={setTaskDay} />}
+      </>}
 
       {/* The edit button routes by entity type: call summaries open the call
           summary dialog, everything else opens the task form. */}
@@ -647,38 +670,3 @@ function EditTaskDialog({
   );
 }
 
-/** Single-row tabs that scroll horizontally, with a fade cue on the left (RTL scroll direction). */
-function ScrollableTabsRow({ tab, setTab, visibleTabs, counts }: {
-  tab: SectionTab; setTab: (t: SectionTab) => void; visibleTabs: SectionTab[]; counts: Record<string, number>;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false);
-  const update = () => {
-    const el = ref.current; if (!el) return;
-    // In RTL scrollLeft is 0 at start and negative toward the end.
-    setMore(el.scrollWidth - el.clientWidth - Math.abs(el.scrollLeft) > 4);
-  };
-  useEffect(() => {
-    update();
-    const el = ref.current; if (!el) return;
-    const ro = new ResizeObserver(update); ro.observe(el);
-    return () => ro.disconnect();
-  }, [visibleTabs.length]);
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('[data-state="active"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [tab]);
-  return (
-    <Tabs value={tab} onValueChange={(v) => setTab(v as SectionTab)} className="relative min-w-0 flex-1">
-      <div ref={ref} onScroll={update} className="overflow-x-auto rounded-xl border border-border/60 bg-muted/40 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <TabsList className="flex h-[44px] w-max min-w-full justify-start gap-1 bg-transparent p-1">
-          {visibleTabs.map((key) => (
-            <TabsTrigger key={key} value={key} style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 flex-1 shrink-0 whitespace-nowrap rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none">
-              {TABS_WITHOUT_COUNT.has(key) ? TAB_LABEL[key] : `${TAB_LABEL[key]} (${counts[key] ?? 0})`}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </div>
-      <div aria-hidden className={`pointer-events-none absolute inset-y-px left-px flex w-10 items-center justify-start rounded-l-xl bg-gradient-to-r from-muted via-muted/80 to-transparent transition-opacity duration-200 ${more ? 'opacity-100' : 'opacity-0'}`} />
-    </Tabs>
-  );
-}

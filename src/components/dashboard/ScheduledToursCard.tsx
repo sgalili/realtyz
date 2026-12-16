@@ -226,7 +226,8 @@ export function ScheduledToursCard({
   const phoneKey = (phone: string | null) => String(phone ?? '').replace(/\D/g, '').slice(-9);
   const contactOf = (t: Tour) => (t.lead_id ? contacts?.byId.get(t.lead_id) : undefined) ?? contacts?.byPhone.get(phoneKey(t.client_phone));
   const avatarOf = (t: Tour) => contactOf(t)?.avatar ?? null;
-  const leadIdOf = (t: Tour) => t.lead_id ?? contactOf(t)?.id ?? null;
+  // Only a client that still exists: a deleted client's id would open an empty card.
+  const leadIdOf = (t: Tour) => contactOf(t)?.id ?? null;
 
   /**
    * Cover photo of every property that has a scheduled tour, so each tour row
@@ -390,20 +391,31 @@ export function ScheduledToursCard({
     const notes = t.notes?.split('\n').filter(line => !line.trim().startsWith('הושלם')).join('\n').trim();
     return (
       <div id={`tour-${t.id}`} data-focused={focusId === t.id ? 'true' : undefined} className={`scroll-mt-24 rounded-lg border bg-muted/20 p-3 ${focusId === t.id ? 'ring-2 ring-primary' : ''}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            className="flex min-w-0 items-center gap-2 text-base font-semibold text-foreground hover:text-primary"
+            className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-foreground hover:text-primary"
             onClick={() => {
               if (leadId) navigate(`/lead-crm/${leadId}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } });
             }}
             disabled={!leadId}
             aria-label={`פתיחת כרטיס ליד של ${t.client_name}`}
           >
-            <VoterAvatar fullName={t.client_name} profilePictureUrl={avatarOf(t)} className="h-8 w-8" />
+            <VoterAvatar fullName={t.client_name} profilePictureUrl={avatarOf(t)} className="h-10 w-10" />
             <span className="truncate hover:underline">{t.client_name}</span>
           </button>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
+            {t.status !== 'completed' ? (
+              <Button size="icon" variant="ghost" className="h-10 w-10 text-[hsl(var(--success))] [&_svg]:!size-6" onClick={() => setStatus.mutate({ id: t.id, status: 'completed' })} aria-label="סימון הסיור כבוצע" title="בוצע">
+                <Check strokeWidth={2.75} />
+              </Button>
+            ) : null}
+            <Button size="icon" variant="ghost" className="h-10 w-10 text-destructive [&_svg]:!size-6" onClick={() => setCancelTarget(t)} aria-label="ביטול הסיור" title="ביטול">
+              <X strokeWidth={2.75} />
+            </Button>
+          </div>
+        </div>
+        <div className="mt-2 flex items-center gap-1">
             {leadId ? (
               <Button
                 size="icon"
@@ -425,30 +437,21 @@ export function ScheduledToursCard({
             <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditTarget(t)} aria-label="עריכת הסיור" title="עריכה">
               <Pencil className="h-4 w-4" />
             </Button>
-            {t.status !== 'completed' ? (
-              <Button size="icon" variant="ghost" className="h-8 w-8 text-[hsl(var(--success))]" onClick={() => setStatus.mutate({ id: t.id, status: 'completed' })} aria-label="סימון הסיור כבוצע" title="בוצע">
-                <Check className="h-4 w-4" />
-              </Button>
-            ) : null}
-            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => setCancelTarget(t)} aria-label="ביטול הסיור" title="ביטול">
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+          <select
+            aria-label="שלב הסיור"
+            value={t.lifecycle_stage ?? 'scheduled'}
+            onChange={(e) => setStage.mutate({ id: t.id, stage: e.target.value })}
+            className="ms-auto h-9 min-w-0 max-w-[9rem] rounded-md border border-input bg-background px-2 text-sm"
+          >
+            {Object.entries(STAGE_HE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
           {displayStatus(t) !== 'pending' && <button type="button" onClick={() => setConfirmTarget(t)} title="לחיצה לעדכון אישור הלקוח">
             <Badge variant="outline" className={`cursor-pointer text-sm transition-opacity hover:opacity-80 ${STATUS_CLASS[displayStatus(t)] ?? ''}`}>
               {STATUS_HE[displayStatus(t)] ?? t.status}
             </Badge>
           </button>}
-          <select
-            aria-label="שלב הסיור"
-            value={t.lifecycle_stage ?? 'scheduled'}
-            onChange={(e) => setStage.mutate({ id: t.id, stage: e.target.value })}
-            className="h-8 rounded-md border border-input bg-background px-2 text-sm"
-          >
-            {Object.entries(STAGE_HE).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
           {t.google_event_id ? <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[13px] font-medium text-sky-700"><CalendarClock className="h-3.5 w-3.5" />ביומן Google</span> : t.metadata && typeof t.metadata === 'object' && (t.metadata as Record<string, unknown>).calendar_sync === false ? <span className="text-[13px] text-muted-foreground">לא ביומן Google</span> : null}
         </div>
         <div className="mt-1.5 space-y-1 text-[15px] text-muted-foreground">
@@ -472,11 +475,7 @@ export function ScheduledToursCard({
               </p>
             </div>
           )}
-          <p className="flex items-center gap-1.5">
-            <Phone className="h-3.5 w-3.5" />
-            <a href={`tel:${t.client_phone}`} className="hover:underline">{formatPhoneDisplay(t.client_phone)}</a>
-            {t.whatsapp_sent_at ? <span className="text-emerald-600">· אישור נשלח</span> : null}
-          </p>
+          {t.whatsapp_sent_at ? <p className="text-emerald-600">אישור נשלח בוואטסאפ</p> : null}
           {t.client_email ? (
             <p className="flex items-center gap-1.5">
               <Mail className="h-3.5 w-3.5" />
