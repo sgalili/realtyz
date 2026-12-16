@@ -3,9 +3,10 @@ import { Loader2, Mic, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ChatSendButton } from './ChatComposer';
+import { cn } from '@/lib/utils';
 
 /** Recording only prepares a File; the existing channel confirmation still owns sending. */
-export function ChatAudioButton({ hasContent, pending, disabled, onRecorded, onSend }: { hasContent: boolean; pending: boolean; disabled?: boolean; onRecorded: (file: File) => void; onSend: () => void }) {
+export function ChatAudioButton({ hasContent, pending, disabled, onRecorded, onSend, className }: { hasContent: boolean; pending: boolean; disabled?: boolean; onRecorded: (file: File) => void; onSend: () => void; className?: string }) {
   const [recording, setRecording] = useState(false);
   const [starting, setStarting] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -52,9 +53,9 @@ export function ChatAudioButton({ hasContent, pending, disabled, onRecorded, onS
     } catch { stream.current?.getTracks().forEach(track => track.stop()); if (mounted.current) toast.error('יש לאפשר גישה למיקרופון כדי להקליט הודעה'); }
     finally { busy.current = false; if (mounted.current) setStarting(false); }
   }
-  if (hasContent && !recording && !starting) return <ChatSendButton type="button" variant="success" disabled={pending || disabled} pending={pending} onClick={onSend} />;
+  if (hasContent && !recording && !starting) return <ChatSendButton type="button" variant="success" disabled={pending || disabled} pending={pending} onClick={onSend} className={className} />;
   const label = recording ? 'סיום הקלטת הודעה קולית' : 'הקלטת הודעה קולית';
-  return <Button type="button" variant={recording ? 'destructive' : 'success'} size="icon" className="h-12 w-12 shrink-0 rounded-full [&_svg]:!size-[27px]" title={label} aria-label={label} aria-pressed={recording} disabled={starting || pending || disabled} onClick={() => void toggle()}>
+  return <Button type="button" variant={recording ? 'destructive' : 'success'} size="icon" className={cn('h-12 w-12 shrink-0 rounded-full [&_svg]:!size-[27px]', className, recording && 'bg-destructive hover:bg-destructive/90')} title={label} aria-label={label} aria-pressed={recording} disabled={starting || pending || disabled} onClick={() => void toggle()}>
     {starting ? <Loader2 className="h-5 w-5 animate-spin" /> : recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
   </Button>;
 }

@@ -13,6 +13,7 @@
  * Every event patches the matching `wa_providers` (WBA) row so the UI reflects
  * authorization immediately, and roadblocks are written to integration_error_logs.
  */
+import { markWhatsAppRead, nextDeliveryStatus, officialWa, storeInboundMedia } from "../_shared/ritaChatMedia.ts";
 import { isSimulationOpeningText } from "../_shared/simulationOpening.ts";
 import { verifyMetaSignature } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -138,6 +139,10 @@ Deno.serve(async (req) => {
                   })
                   .eq("id", row.id);
               }
+              // Rita chats show the same ticks as WhatsApp.
+              const { data: ritaRow } = await admin.from("rita_live_messages").select("id, delivery_status").eq("external_id", wamid).maybeSingle();
+              const nextStatus = ritaRow ? nextDeliveryStatus(ritaRow.delivery_status, status) : null;
+              if (ritaRow && nextStatus) await admin.from("rita_live_messages").update({ delivery_status: nextStatus }).eq("id", ritaRow.id);
               if (status === "failed") {
                 const err = Array.isArray(st?.errors) ? st.errors[0] : null;
                 await logIntegrationError({
@@ -216,6 +221,12 @@ Deno.serve(async (req) => {
               // Invited brokers' replies join their WhatsApp transcript in Rita's chats (unknown numbers are ignored server-side).
               {const shown=replyText||m?.image?.caption||m?.video?.caption||m?.document?.caption||(m?.type==='audio'?'🎤 הודעה קולית':m?.type?`[${String(m.type)}]`:'');
               if(shown){const {error:logError}=await admin.rpc('record_rita_whatsapp_message',{_phone:from,_role:'user',_content:String(shown),_external_id:String(m?.id??''),_kind:'inbound'});if(logError)console.error('[rita-transcript] inbound',logError.message);}}
+              // Rita has seen it (blue ticks for the sender), and an attachment in her chats is kept so it can be shown.
+              {const waCfg=await officialWa(admin);const inboundId=String(m?.id??'');
+              if(waCfg&&inboundId){await markWhatsAppRead(waCfg,inboundId);
+                const node=['image','video','audio','document','sticker'].map(t=>m?.[t]).find(n=>n?.id);
+                if(node){const {data:ritaInbound}=await admin.from('rita_live_messages').select('id').eq('external_id',inboundId).maybeSingle();
+                  if(ritaInbound){const media=await storeInboundMedia(admin,waCfg,String(node.id),inboundId,String(node.mime_type??''),String(node.filename??''));if(media)await admin.from('rita_live_messages').update({media}).eq('id',ritaInbound.id);}}}}
               // Admin rehearsal uses the existing verified handoff, never creates broker records.
               if(replyText&&!hasPropertyIdentity(replyText)){
                 const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(10);

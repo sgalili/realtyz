@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Loader2, UserRound, Hand, MessageCircle, Mail, Flag, RefreshCw } from 'lucide-react';
+import { Bot, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Plus, X } from 'lucide-react';
 import { resumeBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useNavigate, useSearchParams } from '@/lib/router-compat';
-import { ChatComposerField, ChatComposerForm, ChatSendButton } from '@/components/chat/ChatComposer';
+import { ChatComposerField, ChatComposerForm } from '@/components/chat/ChatComposer';
+import { ChatAudioButton } from '@/components/chat/ChatAudioButton';
+import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
+import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
+import { RitaChatAttachment, fileToBase64, isMediaPlaceholder, tickStatus, type RitaChatMedia } from '@/components/admin/RitaChatAttachment';
 import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
 import { setRitaChatHero } from '@/lib/ritaChatHero';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +23,7 @@ import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null; last_error?: string | null; updated_at?: string };
 type Profile = { id: string; full_name: string | null; avatar_url: string | null };
-type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null; error?: boolean; eventKind?: string };
+type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null; error?: boolean; eventKind?: string; delivery_status?: string | null; media?: RitaChatMedia | null };
 
 export function mergeRitaTranscript(current: Msg[], incoming: Msg[]) {
   return [...new Map([...current, ...incoming].map(message => [message.id, message])).values()]
@@ -53,7 +57,6 @@ const readableEventReason = (reason: string) => reason
   .replace(/\s+/g, ' ')
   .trim()
   .slice(0, 300);
-const channelLabel = (c?: string | null) => c === 'email' ? 'מייל' : c === 'call' ? 'שיחה' : 'וואטסאפ';
 
 type Card = Session & { sessionIds: string[] };
 
@@ -150,8 +153,15 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
       const cached = qc.getQueryData<Msg[]>(messageKey) ?? [];
       const latestMessageAt = cached.filter(message => message.role !== 'event').at(-1)?.created_at;
       const latestEventAt = cached.filter(message => message.role === 'event').at(-1)?.created_at;
-      let messagesQuery = supabase.from('rita_live_messages').select('id,role,content,created_at,channel').in('session_id', session.sessionIds).order('created_at', { ascending: !!latestMessageAt }).limit(1000);
-      if (latestMessageAt) messagesQuery = messagesQuery.gt('created_at', latestMessageAt);
+      // New messages, plus the latest ones again so their ticks move from sent to delivered and read.
+      const fetchMessages = async (columns: string) => {
+        let q = supabase.from('rita_live_messages').select(columns).in('session_id', session.sessionIds).order('created_at', { ascending: !!latestMessageAt }).limit(1000);
+        if (latestMessageAt) q = q.gt('created_at', latestMessageAt);
+        const recent = latestMessageAt ? supabase.from('rita_live_messages').select(columns).in('session_id', session.sessionIds).order('created_at', { ascending: false }).limit(40) : Promise.resolve({ data: [], error: null });
+        const [fresh, again] = await Promise.all([q, recent]);
+        return { data: [...((again.data ?? []) as unknown as Msg[]), ...((fresh.data ?? []) as unknown as Msg[])], error: fresh.error ?? again.error };
+      };
+      const messagesQuery = fetchMessages('id,role,content,created_at,channel,delivery_status,media').then(result => result.error ? fetchMessages('id,role,content,created_at,channel') : result);
       let eventsQuery = wa && session.user_id ? supabase.from('broker_outreach_events').select('id,kind,detail,created_at').eq('broker_id', session.user_id).order('created_at', { ascending: !!latestEventAt }).limit(200) : null;
       if (eventsQuery && latestEventAt) eventsQuery = eventsQuery.gt('created_at', latestEventAt);
       const [{ data, error }, ev] = await Promise.all([messagesQuery, eventsQuery ?? Promise.resolve({ data: [], error: null })]);
@@ -169,7 +179,14 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
     if (error || data?.error) throw new Error(typeof data?.message === 'string' ? data.message : 'הפעולה נכשלה');
   };
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['rita-live-messages', gate.uid, session.id] }); void qc.invalidateQueries({ queryKey: ['rita-live-sessions', gate.uid] }); void qc.invalidateQueries({ queryKey: ['rita-live-session-meta', gate.uid] }); };
-  const reply = useMutation({ mutationFn: () => call({ action: 'admin_reply', content: text.trim() }), onSuccess: () => { setText(''); refresh(); }, onError: (e: Error) => toast.error(e.message) });
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const reply = useMutation({
+    mutationFn: async () => call({ action: 'admin_reply', content: text.trim(), ...(attachment ? { file: { base64: await fileToBase64(attachment), name: attachment.name, mime: attachment.type || 'application/octet-stream' } } : {}) }),
+    onSuccess: () => { setText(''); setAttachment(null); refresh(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const canSend = !!text.trim() || !!attachment;
   const mode = useMutation({ mutationFn: (m: 'ai' | 'human') => call({ action: 'set_mode', mode: m }), onSuccess: (_, m) => { toast.success(m === 'human' ? 'השתלטת על השיחה. ריטה לא תענה עד שתחזיר לה.' : 'השיחה הוחזרה לריטה'); refresh(); }, onError: (e: Error) => toast.error(e.message) });
   const human = session.mode === 'human';
   const resume = useMutation({
@@ -238,8 +255,13 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
           <article className={cn('relative min-w-0 max-w-[78%] rounded-lg px-3 py-1.5 text-base leading-snug', mine ? 'border border-slate-300 bg-whatsapp-bubble-in' : 'bg-whatsapp-bubble-out')}>
             <span aria-hidden className={cn('absolute top-2.5 h-2.5 w-2.5 rotate-45', mine ? '-right-[5px] border-r border-t border-slate-300 bg-whatsapp-bubble-in' : '-left-[5px] bg-whatsapp-bubble-out')} />
             <div className="relative whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-              <Linkified text={m.content} />
-              <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">{wa && (m.channel === 'email' ? <Mail className="h-3 w-3" /> : <MessageCircle className="h-3 w-3 text-[#25D366]" />)}{wa ? `${channelLabel(m.channel)} · ` : ''}{m.role === 'admin' ? 'מענה ידני · ' : ''}{formatChatTime(m.created_at)}</div>
+              {m.media && <RitaChatAttachment messageId={m.id} media={m.media} />}
+              {!isMediaPlaceholder(m.content, m.media) && <Linkified text={m.content} />}
+              {/* Like WhatsApp: the channel mark on one edge, time and ticks on the other. */}
+              <div className="mt-0.5 flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+                <span className="flex items-center">{m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" /> : null}</span>
+                <span className="flex items-center gap-1">{m.role === 'admin' ? 'מענה ידני · ' : ''}{formatChatTime(m.created_at)}{!mine && wa && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}</span>
+              </div>
             </div>
           </article>
           {!mine && avatar}
@@ -247,11 +269,14 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
       })}
       <div ref={endRef} />
     </div>
-    <ChatComposerForm onSubmit={() => { if (text.trim() && !reply.isPending) reply.mutate(); }}>
+    <ChatComposerForm onSubmit={() => { if (canSend && !reply.isPending) reply.mutate(); }}>
+      <input ref={fileRef} type="file" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) setAttachment(f); e.target.value = ''; }} />
       <ChatComposerField>
-        <ChatMessageInput aria-label="תוכן ההודעה" placeholder={wa ? 'הקלד הודעה בוואטסאפ...' : 'הקלד הודעה (ריטה תושהה)...'} value={text} onChange={e => setText(e.target.value)} onText={t => setText(current => current ? `${current} ${t}` : t)} />
+        <ChatMessageInput aria-label="תוכן ההודעה" placeholder={attachment ? `מצורף: ${attachment.name}` : 'הקלד הודעה'} value={text} onChange={e => setText(e.target.value)} onText={t => setText(current => current ? `${current} ${t}` : t)} />
+        {attachment && <button type="button" aria-label="הסרת הקובץ המצורף" title="הסרת הקובץ המצורף" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setAttachment(null)}><X className="h-5 w-5" /></button>}
+        <button type="button" aria-label="צירוף קובץ" title="צירוף קובץ" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => fileRef.current?.click()}><Plus className="h-6 w-6" /></button>
       </ChatComposerField>
-      <ChatSendButton type="submit" pending={reply.isPending} disabled={!text.trim() || reply.isPending} />
+      <ChatAudioButton hasContent={canSend} pending={reply.isPending} onRecorded={setAttachment} onSend={() => { if (canSend && !reply.isPending) reply.mutate(); }} className="h-11 w-11 bg-[#00a884] text-white hover:bg-[#008f6f] [&_svg]:!size-5" />
     </ChatComposerForm>
   </div>;
 }

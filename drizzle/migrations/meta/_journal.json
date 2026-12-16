@@ -3382,6 +3382,13 @@
       "when": 1797372503674,
       "tag": "0482_selected_security_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0483_rita_chat_status_media",
+      "breakpoints": true
     }
   ]
 }
