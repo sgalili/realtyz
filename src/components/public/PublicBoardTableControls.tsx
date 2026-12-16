@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, useSortable, horizontalListSortingStrategy, sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, GripVertical, Settings, HelpCircle } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, Columns3, HelpCircle } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Link, useLocation } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
@@ -89,14 +89,15 @@ export function BoardColumnDragArea({ controls, children }: { controls: BoardCol
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   return <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={controls.reorder}><SortableContext items={controls.visible} strategy={horizontalListSortingStrategy}>{children}</SortableContext></DndContext>;
 }
-export function BoardColumnHeader({ id, controls }: { id: BoardColumnId; controls: BoardColumnControls }) {
+export function BoardColumnHeader({ id, controls, leading, hideLabel = false }: { id: BoardColumnId; controls: BoardColumnControls; /** Shown before the title (the managed table puts its view options here). */ leading?: ReactNode; hideLabel?: boolean }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   const label = controls.definitions.find(c => c.id === id)?.label;
   const sorted = controls.sort?.id === id;
   const location = useLocation();
   return <th ref={setNodeRef} data-column={id} aria-sort={sorted ? controls.sort?.descending ? 'descending' : 'ascending' : 'none'} style={{ transform: CSS.Transform.toString(transform), transition }} className={`group/column px-2 pb-0 pt-2 text-right font-semibold ${isDragging ? 'relative z-10 bg-muted opacity-80' : ''} ${id === 'price' ? 'max-sm:sticky max-sm:left-0 max-sm:z-[4] max-sm:bg-card' : ''}`}>
     <div className="flex items-center gap-0.5">
-      {id === 'commissions' ? <span className="text-xs font-semibold">{label}</span> : <Button variant="ghost" size="sm" onClick={() => controls.toggleSort(id)} className="h-auto min-h-7 gap-1 !whitespace-normal px-0 py-0.5 text-xs font-semibold hover:bg-transparent" aria-label={`מיון לפי ${label}`}>
+      {leading}
+      {hideLabel ? null : id === 'commissions' ? <span className="text-xs font-semibold">{label}</span> : <Button variant="ghost" size="sm" onClick={() => controls.toggleSort(id)} className="h-auto min-h-7 gap-1 !whitespace-normal px-0 py-0.5 text-xs font-semibold hover:bg-transparent" aria-label={`מיון לפי ${label}`}>
         <span className="whitespace-normal text-start leading-tight">{label}</span>{sorted && (controls.sort?.descending ? <ArrowDown className="h-3 w-3 shrink-0" /> : <ArrowUp className="h-3 w-3 shrink-0" />)}
       </Button>}
       {id === 'commissions' && <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground" aria-label="מה אומרים הצבעים?"><HelpCircle className="h-3.5 w-3.5" /></Button></PopoverTrigger><PopoverContent align="start" className="w-64 space-y-2 text-right text-sm font-normal leading-relaxed">
@@ -113,7 +114,7 @@ export function BoardColumnHeader({ id, controls }: { id: BoardColumnId; control
   </th>;
 }
 export function BoardColumnMenu({ controls }: { controls: BoardColumnControls }) {
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7" aria-label="התאמת עמודות" title="התאמת עמודות"><Settings className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" collisionPadding={8} className="max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto overscroll-contain">
+  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7" aria-label="התאמת עמודות" title="התאמת עמודות"><Columns3 className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" collisionPadding={8} className="max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto overscroll-contain">
     {controls.definitions.map(c => <DropdownMenuCheckboxItem key={c.id} checked={controls.visible.includes(c.id)} disabled={controls.visible.length === 1 && controls.visible.includes(c.id)} onSelect={e => e.preventDefault()} onCheckedChange={() => controls.toggleVisible(c.id)}>{c.label}</DropdownMenuCheckboxItem>)}
     <DropdownMenuSeparator /><DropdownMenuItem onSelect={controls.resetOrder}>איפוס סדר עמודות</DropdownMenuItem>
   </DropdownMenuContent></DropdownMenu>;

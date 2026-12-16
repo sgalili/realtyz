@@ -19,7 +19,7 @@ const bare = 'h-8 w-8 border-0 bg-transparent hover:bg-transparent';
 /** Icon-only, borderless actions for the selected My Properties rows. */
 export function SelectedListingsActions({ ids, liveIds, unconfiguredIds, workspaceId, onPublished, onDelete, onCommissionSaved }: {
   ids: string[]; liveIds: string[]; unconfiguredIds: string[]; workspaceId: string;
-  onPublished: (ids: string[], live?: boolean) => void; onDelete: () => void; onCommissionSaved: () => void;
+  onPublished: (ids: string[], live?: boolean) => void; onDelete?: () => void; onCommissionSaved: () => void;
 }) {
   const brokersOnly = useBrokersOnly();
   const qc = useQueryClient();
@@ -71,7 +71,7 @@ export function SelectedListingsActions({ ids, liveIds, unconfiguredIds, workspa
   };
 
   return <div className="flex items-center gap-0.5">
-    <Button size="icon" variant="ghost" className={`${bare} text-destructive hover:text-destructive`} title="מחיקה של הנבחרים" aria-label="מחיקה של הנבחרים" onClick={onDelete}><Trash2 className="h-4 w-4" /></Button>
+    {onDelete && <Button size="icon" variant="ghost" className={`${bare} text-destructive hover:text-destructive`} title="מחיקה של הנבחרים" aria-label="מחיקה של הנבחרים" onClick={onDelete}><Trash2 className="h-4 w-4" /></Button>}
     {brokersOnly ? null : missing.length > 0
       ? <BulkClosingCommission ids={missing} workspaceId={workspaceId} onSaved={onCommissionSaved} trigger={open => <Button size="icon" variant="ghost" className={`${bare} text-primary`} title="פרסם בלוח" aria-label="פרסם בלוח" onClick={open}><Globe className="h-4 w-4" /></Button>} />
       : <QuickPublicPromotion ids={ids} bare onPublished={onPublished} />}

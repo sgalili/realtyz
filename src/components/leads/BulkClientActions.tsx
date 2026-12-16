@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
 
 export type BulkClientAction = {
   key: string;
@@ -25,7 +26,7 @@ export type BulkClientAction = {
  * beside every action, and an X to leave selection. Every action first opens a confirmation with a summary of whom it
  * touches, approved by a green button.
  */
-export function BulkClientActions({ count, names, actions, onExit, children }: { count: number; names: string[]; actions: BulkClientAction[]; onExit: () => void; children?: ReactNode }) {
+export function BulkClientActions({ count, names, actions, onExit, children, total, onToggleAll, unit = { one: 'לקוח', many: 'לקוחות' } }: { count: number; names: string[]; actions: BulkClientAction[]; onExit: () => void; children?: ReactNode; /** With a total: "N נבחרו מתוך M" and one box that selects everyone. */ total?: number; onToggleAll?: () => void; unit?: { one: string; many: string } }) {
   const [pending, setPending] = useState<BulkClientAction | null>(null);
   const [running, setRunning] = useState(false);
   const shown = names.filter(Boolean).slice(0, 5);
@@ -37,7 +38,8 @@ export function BulkClientActions({ count, names, actions, onExit, children }: {
   };
   return <div role="toolbar" aria-label="פעולות על הנבחרים" className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-primary/5 px-3 py-2 animate-fade-in">
     <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="ביטול הבחירה" title="ביטול הבחירה" onClick={onExit}><X className="h-4 w-4" /></Button>
-    <span className="min-w-0 flex-1 truncate text-base font-semibold tabular-nums">{count.toLocaleString('he-IL')} נבחרו</span>
+    {onToggleAll && total != null && <Checkbox checked={count >= total && total > 0} onCheckedChange={onToggleAll} aria-label={count >= total ? 'ביטול בחירת הכל' : 'בחירת הכל'} className="h-5 w-5 shrink-0" />}
+    <span className="min-w-0 flex-1 truncate text-base font-semibold tabular-nums">{count.toLocaleString('he-IL')} נבחרו{total != null ? ` מתוך ${total.toLocaleString('he-IL')}` : ''}</span>
     {children}
     <DropdownMenu dir="rtl">
       <DropdownMenuTrigger asChild>
@@ -60,9 +62,9 @@ export function BulkClientActions({ count, names, actions, onExit, children }: {
           <DialogDescription className="text-base leading-7 text-foreground/80">{pending?.summary(affected)}</DialogDescription>
         </DialogHeader>
         <div className="rounded-lg bg-muted/50 p-3 text-sm leading-6">
-          <p className="font-semibold">ישפיע על {affected.toLocaleString('he-IL')} {affected === 1 ? 'לקוח' : 'לקוחות'}</p>
+          <p className="font-semibold">ישפיע על {affected.toLocaleString('he-IL')} {affected === 1 ? unit.one : unit.many}</p>
           {shown.length > 0 && <p className="text-muted-foreground">{shown.join(', ')}{count > shown.length ? ` ועוד ${(count - shown.length).toLocaleString('he-IL')}` : ''}</p>}
-          {pending?.limit && count > pending.limit && <p className="mt-1 text-muted-foreground">בכל פעם עד {pending.limit} לקוחות. ייבחרו {pending.limit} הראשונים.</p>}
+          {pending?.limit && count > pending.limit && <p className="mt-1 text-muted-foreground">בכל פעם עד {pending.limit} {unit.many}. ייבחרו {pending.limit} הראשונים.</p>}
         </div>
         <DialogFooter className="gap-2 sm:justify-start">
           <Button type="button" variant="success" className="gap-1.5" disabled={running} onClick={() => void confirm()}>{running && <Loader2 className="h-4 w-4 animate-spin" />}{pending?.confirmLabel}</Button>

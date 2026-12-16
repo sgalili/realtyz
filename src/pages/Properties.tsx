@@ -48,13 +48,13 @@ import {
   ArrowRight, Loader2, Search as SearchIcon, Filter,
    Database, ChevronLeft, ChevronRight, X, ChevronUp, Images as ImageIcon, ChevronDown,
    RefreshCw, Handshake, Pencil, Trash2,
-  Send, Check, Settings2 } from 'lucide-react';
+  Send, Check, Settings2, FileDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { readRecentYad2Listing } from '@/lib/yad2LocalCache';
 import { checkYad2BeforeImport, createInactiveYad2Draft } from '@/lib/yad2Preflight';
 import { useListingPublishers } from '@/hooks/useListingPublishers';
-import { SelectModeToggle } from '@/components/ui/multi-select-controls';
+import { BulkClientActions, type BulkClientAction } from '@/components/leads/BulkClientActions';
 import { Yad2ImportStatus } from '@/components/properties/Yad2ImportStatus';
 import { useYad2ImportJob, claimYad2CommissionPrompt } from '@/lib/yad2ImportJob';
 import { QuickPublicPromotion } from '@/components/properties/QuickPublicPromotion';
@@ -278,8 +278,9 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
   const [importOpen, setImportOpen] = useState(false);
   const [homelyBulkOpen, setHomelyBulkOpen] = useState(false);
   const [quickLinkSeed, setQuickLinkSeed] = useState<string | null>(null);
-  const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [selectedListingIds, setSelectedListingIds] = useState<Set<string>>(new Set());
+  /** Selection starts with a long press on a row and ends when nothing is selected. */
+  const multiSelectMode = selectedListingIds.size > 0;
   const [deleteTargetIds, setDeleteTargetIds] = useState<string[]>([]);
   const deleteListings = useDeleteListings();
 
@@ -828,7 +829,6 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
         return next;
       });
       setDeleteTargetIds([]);
-      if (selectedListingIds.size <= ids.length) setMultiSelectMode(false);
       toast.success(ids.length > 1 ? `${ids.length} נכסים נמחקו` : 'הנכס נמחק');
     } catch (error) {
       toast.error('מחיקת הנכס נכשלה', { description: error instanceof Error ? error.message : undefined });
@@ -880,6 +880,19 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
         return arr.sort(byCreatedDesc);
     }
   }, [typeFiltered, sortBy]);
+  const selectableIds = useMemo(() => sortedResults.flatMap(row => row.localId ? [row.localId] : []), [sortedResults]);
+  const selectedRows = useMemo(() => sortedResults.filter(row => row.localId && selectedListingIds.has(row.localId)), [sortedResults, selectedListingIds]);
+  const bulkListingActions = useMemo<BulkClientAction[]>(() => [
+    { key: 'csv', label: 'ייצוא לקובץ אקסל', icon: <FileDown />, confirmLabel: 'ייצוא', summary: n => `ייצוא ${n === 1 ? 'נכס אחד' : `${n} נכסים`} לקובץ`, run: () => {
+      const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+      const lines = [['כתובת', 'עיר', 'שכונה', 'עסקה', 'מחיר', 'חדרים', 'מ"ר', 'קומה'].map(cell).join(',')]
+        .concat(selectedRows.map(row => [row.address ?? row.title, row.city, row.neighborhood, row.listing_type === 'rent' ? 'השכרה' : 'מכירה', row.price, row.rooms, row.size_sqm, row.floor].map(cell).join(',')));
+      const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      const link = document.createElement('a'); link.href = url; link.download = 'נכסים.csv'; link.click(); URL.revokeObjectURL(url);
+    } },
+    { key: 'delete', label: 'מחיקת הנבחרים', icon: <Trash2 />, danger: true, ownConfirm: true, confirmLabel: 'מחיקה', summary: n => `מחיקת ${n} נכסים`, run: () => setDeleteTargetIds(Array.from(selectedListingIds)) },
+  ], [selectedRows, selectedListingIds]);
+
 
   // Lazy loading — render 10 rows at a time and grow as the sentinel scrolls
   // into view, so a deep Yad2 directory pull never freezes the page.
@@ -992,7 +1005,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
   const demo = usePublicWorkspace();
   const renderToolsRow = (testId: string) => (
     <div data-testid={testId} className="flex shrink-0 items-center justify-end gap-0" style={{ marginInlineEnd: "-5px" }}>
-      {results.length > 0 && <ViewModeSwitch isGrid={viewMode === 'grid'} onToggle={() => setViewMode(viewMode === 'grid' ? 'table' : 'grid')} />}
+      {results.length > 0 && viewMode === 'grid' && <ViewModeSwitch isGrid onToggle={() => setViewMode('table')} />}
     </div>
   );
 
@@ -1011,11 +1024,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
 
         {/* Row 1 — [magnify][search field, collapsed by default] ⇢ [sort][select][count][view] */}
         <div data-testid="property-filter-row" className={`flex flex-nowrap items-center gap-1 ${brokersOnly && !searchOpen ? 'pb-[10px]' : demo ? 'pb-[5px]' : ''}`}>
-            <div className={`order-first shrink-0 ${searchOpen ? 'hidden' : ''}`}>
-              <SelectModeToggle total={sortedResults.filter(row => row.localId).length} active={multiSelectMode} onToggle={() => { setMultiSelectMode(current => !current); setSelectedListingIds(new Set()); }} />
-            </div>
             {/* Brokers-only: rotating broker tips fill the space between the two icon buttons. */}
-            {brokersOnly && !searchOpen && <div className="order-2 flex min-w-0 flex-1"><TypewriterBanner brokersOnly /></div>}
+            {brokersOnly && !searchOpen && !lockedDeal && <div className="order-2 flex min-w-0 flex-1"><TypewriterBanner brokersOnly /></div>}
             {/* Commissions shortcut: every saved property still missing commissions. */}
             {!brokersOnly && !searchOpen && activeWorkspaceId && unconfiguredIds.length > 0 && <div className="order-2 flex min-w-0 flex-1 px-1">
               <BulkClosingCommission ids={commissionIds} workspaceId={activeWorkspaceId} overwriteOption publishAfterSave onPickInTable={() => { setCommissionPicked(new Set(unconfiguredIds)); setViewMode('table'); }} onSaved={() => { setCommissionPicked(null); void unconfiguredQuery.refetch(); }} trigger={open => <Button type="button" variant="outline" disabled={!commissionIds.length} className="h-11 w-full min-w-0 whitespace-nowrap border border-border bg-gradient-to-b from-background to-muted px-3 text-[17px] font-bold text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.12),inset_0_1px_0_hsl(var(--background))] hover:to-secondary active:translate-y-px" onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); open(); }}>{`הגדר עמלות ל-${commissionIds.length} נכסים ופרסם עכשיו`}</Button>} />
@@ -1205,9 +1215,19 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
           {!searchOpen && renderToolsRow("property-tools-row")}
         </div>
         </div>
-        {multiSelectMode && selectedListingIds.size > 0 && activeWorkspaceId ? (
-          <div data-testid="selected-listings-actions-row" className="flex shrink-0 items-center justify-start pt-1">
-            <SelectedListingsActions ids={Array.from(selectedListingIds)} liveIds={liveListingIds} unconfiguredIds={unconfiguredIds} workspaceId={activeWorkspaceId} onPublished={markPublished} onDelete={() => setDeleteTargetIds(Array.from(selectedListingIds))} onCommissionSaved={() => void unconfiguredQuery.refetch()} />
+        {multiSelectMode && activeWorkspaceId ? (
+          <div data-testid="selected-listings-actions-row" className="-mx-1 shrink-0 pt-1">
+            <BulkClientActions
+              count={selectedListingIds.size}
+              names={selectedRows.map(row => row.title)}
+              total={selectableIds.length}
+              onToggleAll={() => setSelectedListingIds(current => current.size >= selectableIds.length ? new Set() : new Set(selectableIds))}
+              onExit={() => setSelectedListingIds(new Set())}
+              unit={{ one: 'נכס', many: 'נכסים' }}
+              actions={bulkListingActions}
+            >
+              <SelectedListingsActions ids={Array.from(selectedListingIds)} liveIds={liveListingIds} unconfiguredIds={unconfiguredIds} workspaceId={activeWorkspaceId} onPublished={markPublished} onCommissionSaved={() => void unconfiguredQuery.refetch()} />
+            </BulkClientActions>
           </div>
         ) : null}
         <Yad2ImportStatus banner />
@@ -1219,7 +1239,6 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
           <div className="min-h-0 overflow-hidden">
             <div className={`mb-2 mt-1 flex items-center justify-between gap-2 text-[13px] transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${searchOpen ? "translate-y-0" : "-translate-y-2"}`}>
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-        {searchOpen && <div className="shrink-0"><SelectModeToggle total={sortedResults.filter(row => row.localId).length} active={multiSelectMode} onToggle={() => { setMultiSelectMode(current => !current); setSelectedListingIds(new Set()); }} /></div>}
         <div role="group" aria-label="מקורות חיפוש" className="flex shrink-0 items-center gap-2.5">
           {availableSources.map(source => <Button key={source} variant="ghost" size="sm" aria-label={sourceLabel(source)} title={sourceLabel(source)} aria-pressed={activeSources.includes(source)} onClick={() => toggleSource(source)} className={`h-8 shrink-0 gap-1 px-0 text-[13px] hover:bg-transparent hover:text-inherit ${activeSources.includes(source) ? 'font-bold text-foreground' : 'font-normal text-muted-foreground/40'}`}>
             <span className="whitespace-nowrap">{sourceLabel(source)}</span>
@@ -1265,6 +1284,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
                 selectedIds={selectedListingIds}
                 onToggleSelected={toggleSelectedListing}
                 onSetSelected={setSelectedListingIds}
+                onLongPress={id => setSelectedListingIds(current => new Set(current).add(id))}
+                headerStart={<ViewModeSwitch isGrid={false} onToggle={() => setViewMode('grid')} />}
                 favoriteIds={favoriteIds}
                 onFavorite={(id) => void toggleFavorite(id)}
                 onPublished={markPublished}
