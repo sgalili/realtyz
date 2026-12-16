@@ -111,3 +111,12 @@ describe('ritaPostCallMessage', () => {
     expect(ritaPostCallMessage(null, '')).toContain('זכור, אני תמיד כאן בשבילך בתפריט הצד');
   });
 });
+describe('first reply to the opening',()=>{
+  it('greets by name, explains briefly and ends with the link question',()=>{
+    const text=brokerPostInviteText('יואב כהן',null,8,true,true);
+    expect(text.startsWith('היי יואב, כאן ריטה מTORAFF')).toBe(true);
+    expect(text).toContain('8 נכסים');
+    expect(text.endsWith('האם תרצה שאשלח לך קישור להתחברות?')).toBe(true);
+    expect(text).not.toMatch(/[–—־]/);
+  });
+});

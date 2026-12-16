@@ -225,7 +225,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       const {data:replyClaim,error:replyError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:inbound.phone,_name:p.full_name??'',_text:inbound.text,_message_id:inbound.messageId,_introduction:true});
       if(replyError||replyClaim!=='claimed')throw new Error('לא ניתן לתבוע את הודעת ההזמנה');
     }
-    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,true);
+    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,true,true);
     try{
       const initialId=await orderedRitaSend(admin,{flow:`broker-permission:${brokerId}:${j.outreach_message_id}`,step:'text',phone:inbound.phone,owner:j.created_by,payload:{phone_number:inbound.phone,message:reply,visitor_reply_message_id:inbound.messageId,broker_id:brokerId,broker_outreach_id:j.outreach_message_id}},payload=>officialOutreachSend(admin,j.created_by,payload));
       await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:initialId,inbound_message_id:inbound.messageId,body:reply,permission_version:2});
@@ -514,7 +514,7 @@ export async function handleInviteSimulationReply(admin: Admin, input: {phone:st
     if(ackSave)throw ackSave;return {handled:true};
   }
   const context=await loadBrokerRitaContext(admin,profile.id);
-  const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount);
+  const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,true,true);
   const mode=await readRitaPlatformMode({rpc:()=>admin.rpc('get_public_platform_settings')});
   const {textId:id}=await sendRitaOpening(admin,{flow:`simulation-opening:${profile.id}:${run.armed_at}`,phone:input.phone,owner:profile.id,mode,text:reply,routing:{visitor_reply_message_id:input.messageId}},payload=>officialOutreachSend(admin,profile.id,payload));
   const {error:saveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',input.messageId).eq('phone',input.phone);
