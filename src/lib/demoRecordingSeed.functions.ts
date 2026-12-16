@@ -99,6 +99,23 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     if (!taskCount) { const r = await supabaseAdmin.from('scheduled_items').insert(activity.tasks as never); if (r.error) notes.push(`משימות: ${r.error.message}`); }
     const { count: logCount } = await supabaseAdmin.from('interaction_activity_log').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('metadata', { recording_seed: true });
     if (!logCount) { const r = await supabaseAdmin.from('interaction_activity_log').insert(activity.activity as never); if (r.error) notes.push(`שיחות והערות: ${r.error.message}`); }
+    // Dashboard key figures: hot leads (a reply in the last day), closed deals this month and upcoming meetings.
+    // The times are refreshed on every click, so the figures never fall back to zero.
+    const seededLeads = (dbLeads ?? []) as Array<{ id: string; full_name: string | null; preferences: Record<string, unknown> | null }>;
+    for (const [i, lead] of seededLeads.entries()) {
+      const hours = i % 2 === 0 ? 1 + i : 30 + i * 5;
+      await supabaseAdmin.from('leads').update({ last_interaction_at: new Date(Date.now() - hours * 3600000).toISOString(), ...(i % 4 === 3 ? { lead_stage: 'closed' } : {}) } as never).eq('id', lead.id);
+    }
+    const { count: meetingCount } = await supabaseAdmin.from('meetings').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).eq('status', 'scheduled').gte('starts_at', new Date().toISOString()).contains('metadata', { recording_seed: true });
+    if (!meetingCount && seededLeads.length) {
+      const day = 86400000;
+      const rows = seededLeads.slice(0, 3).map((lead, i) => {
+        const start = new Date(Date.now() + (i + 1) * day); start.setHours(10 + i * 3, 0, 0, 0);
+        // No phone and reminders marked as done: a recording meeting never sends a WhatsApp reminder.
+        return { user_id: owner, workspace_owner_id: owner, lead_id: lead.id, lead_name: lead.full_name, lead_phone: null, title: `פגישת היכרות עם ${lead.full_name ?? 'לקוח'}`, description: 'פגישה במשרד לסגירת פרטים ולתיאום המשך.', location: 'המשרד, רעננה', starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 3600000).toISOString(), status: 'scheduled', timezone: 'Asia/Jerusalem', call_reminder_status: 'sent', reminder_1h_sent_at: new Date().toISOString(), metadata: { recording_seed: true } };
+      });
+      const r = await supabaseAdmin.from('meetings').insert(rows as never); if (r.error) notes.push(`פגישות: ${r.error.message}`);
+    }
     // Dashboard cards: chats, listings spotted in chats, matches and market alerts.
     const board = buildRecordingDashboard(owner, leadRows, listingRows);
     const { count: chatCount } = await supabaseAdmin.from('messages').select('id', { count: 'exact', head: true }).contains('metadata', { recording_seed: true }).in('lead_id', board.messages.map(m => m.lead_id));

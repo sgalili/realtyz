@@ -174,7 +174,7 @@ function saveCache(s: SavedState, scope: string) {
 }
 
 /** lockedDeal: the same page inside the sellers (sale) or landlords (rent) page, showing only the office's own properties of that deal. */
-export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { lockedDeal?: 'sale' | 'rent'; ownOnly?: boolean } = {}) {
+export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBanner = false }: { lockedDeal?: 'sale' | 'rent'; ownOnly?: boolean; hideBanner?: boolean } = {}) {
   const brokersOnly = useBrokersOnly();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -1025,7 +1025,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal }: { loc
         {/* Row 1 — [magnify][search field, collapsed by default] ⇢ [sort][select][count][view] */}
         <div data-testid="property-filter-row" className={`flex flex-nowrap items-center gap-1 ${brokersOnly && !searchOpen ? 'pb-[10px]' : demo ? 'pb-[5px]' : ''}`}>
             {/* Brokers-only: rotating broker tips fill the space between the two icon buttons. */}
-            {brokersOnly && !searchOpen && !lockedDeal && <div className="order-2 flex min-w-0 flex-1"><TypewriterBanner brokersOnly /></div>}
+            {brokersOnly && !searchOpen && !lockedDeal && !hideBanner && <div className="order-2 flex min-w-0 flex-1"><TypewriterBanner brokersOnly /></div>}
             {/* Commissions shortcut: every saved property still missing commissions. */}
             {!brokersOnly && !searchOpen && activeWorkspaceId && unconfiguredIds.length > 0 && <div className="order-2 flex min-w-0 flex-1 px-1">
               <BulkClosingCommission ids={commissionIds} workspaceId={activeWorkspaceId} overwriteOption publishAfterSave onPickInTable={() => { setCommissionPicked(new Set(unconfiguredIds)); setViewMode('table'); }} onSaved={() => { setCommissionPicked(null); void unconfiguredQuery.refetch(); }} trigger={open => <Button type="button" variant="outline" disabled={!commissionIds.length} className="h-11 w-full min-w-0 whitespace-nowrap border border-border bg-gradient-to-b from-background to-muted px-3 text-[17px] font-bold text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.12),inset_0_1px_0_hsl(var(--background))] hover:to-secondary active:translate-y-px" onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); open(); }}>{`הגדר עמלות ל-${commissionIds.length} נכסים ופרסם עכשיו`}</Button>} />
