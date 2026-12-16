@@ -70,6 +70,37 @@ export function GoogleBrandGlyph({
  * When no Google OAuth credentials are configured anywhere, renders an
  * inline setup notice instead of failing mid-flow.
  */
+/** Starts Google's sign in for one service; false when the Google app keys are not set. */
+export async function startGoogleOAuth(platform: GooglePlatform): Promise<boolean> {
+  let clientId = '';
+  try {
+    const { data: cfg, error } = await supabase.functions.invoke('google-oauth-config', { body: {} });
+    if (error) throw error;
+    if ((cfg as any)?.configured && (cfg as any)?.client_id) clientId = String((cfg as any).client_id).trim();
+  } catch {
+    // fall through to the setup notice
+  }
+  if (!clientId) {
+    toast.error('לא הוגדרו אישורי Google', { description: 'שמרו Client ID ו־Client Secret ולאחר מכן נסו שוב.' });
+    return false;
+  }
+  clearPendingOAuth();
+  // Return-origin is encoded in the last state segment so the canonical callback can bounce back to preview / custom domains.
+  const returnToken = btoa(encodeURIComponent(currentOrigin())).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: oauthRedirectUri(),
+    response_type: 'code',
+    scope: OAUTH_SCOPES[platform].join(' '),
+    access_type: 'offline',
+    prompt: 'consent select_account',
+    include_granted_scopes: 'true',
+    state: `${platform}:${returnToken}`,
+  });
+  window.location.assign(`${OAUTH_AUTHORIZE_URLS[platform]}?${params.toString()}`);
+  return true;
+}
+
 export function GoogleServiceConnectCard({
   platform,
   title,
@@ -287,37 +318,7 @@ export function GoogleServiceConnectCard({
 
   const connect = async () => {
     setConfigError(false);
-    let clientId = '';
-    try {
-      const { data: cfg, error } = await supabase.functions.invoke('google-oauth-config', { body: {} });
-      if (error) throw error;
-      if ((cfg as any)?.configured && (cfg as any)?.client_id) {
-        clientId = String((cfg as any).client_id).trim();
-      }
-    } catch {
-      // fall through to the setup notice
-    }
-    if (!clientId) {
-      setConfigError(true);
-      toast.error('לא הוגדרו אישורי Google', { description: 'שמרו Client ID ו־Client Secret ולאחר מכן נסו שוב.' });
-      return;
-    }
-    clearPendingOAuth();
-    // Return-origin is encoded in the last state segment so the canonical
-    // callback can bounce back to preview / custom domains.
-    const returnToken = btoa(encodeURIComponent(currentOrigin())).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    const redirectUri = oauthRedirectUri(); // https://realtyz.co.il/oauth/callback
-    const params = new URLSearchParams({
-      client_id: clientId,
-      redirect_uri: redirectUri,
-      response_type: 'code',
-      scope: OAUTH_SCOPES[platform].join(' '),
-      access_type: 'offline',
-      prompt: 'consent select_account',
-      include_granted_scopes: 'true',
-      state: `${platform}:${returnToken}`,
-    });
-    window.location.assign(`${OAUTH_AUTHORIZE_URLS[platform]}?${params.toString()}`);
+    if (!(await startGoogleOAuth(platform))) setConfigError(true);
   };
 
 

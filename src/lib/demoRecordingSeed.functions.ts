@@ -99,6 +99,34 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     if (!taskCount) { const r = await supabaseAdmin.from('scheduled_items').insert(activity.tasks as never); if (r.error) notes.push(`משימות: ${r.error.message}`); }
     const { count: logCount } = await supabaseAdmin.from('interaction_activity_log').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('metadata', { recording_seed: true });
     if (!logCount) { const r = await supabaseAdmin.from('interaction_activity_log').insert(activity.activity as never); if (r.error) notes.push(`שיחות והערות: ${r.error.message}`); }
+    // Digital signatures: a few documents in every status, so the signatures page and its counter are never empty.
+    const { count: docCount } = await supabaseAdmin.from('closing_documents').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', owner).contains('fields', { recording_seed: true });
+    if (!docCount && leadRows.length) {
+      const L = leadRows as Array<{ id: string; full_name: string | null }>;
+      const P = listingRows as Array<{ id: string; property_title: string | null; deal_type: string | null }>;
+      const day = 86400000; const now = Date.now();
+      const plan: Array<[number, string, string, string]> = [
+        [0, 'tour_agreement', 'הסכם סיור בנכס', 'signed_approved'],
+        [1, 'offer_letter', 'הצעת רכישה', 'signed'],
+        [2, 'lease_agreement', 'חוזה שכירות', 'viewed'],
+        [3, 'tour_agreement', 'הסכם סיור בנכס', 'sent'],
+      ];
+      const docs = plan.filter(([i]) => L[i]).map(([i, template, title, state], n) => {
+        const sent = new Date(now - (n + 1) * day).toISOString();
+        const signed = state.startsWith('signed') ? new Date(now - n * day - 3600000).toISOString() : null;
+        const listing = P[n % Math.max(P.length, 1)];
+        return {
+          user_id: owner, workspace_owner_id: owner, lead_id: L[i].id, listing_id: listing?.id ?? null,
+          template_key: template, title: `${title}${listing?.property_title ? ` · ${listing.property_title}` : ''}`,
+          sign_token: crypto.randomUUID().replace(/-/g, ''), signer_name: L[i].full_name,
+          status: state.startsWith('signed') ? 'signed' : state, sent_at: sent,
+          viewed_at: state === 'sent' ? null : new Date(now - n * day - 7200000).toISOString(), signed_at: signed,
+          approved_at: state === 'signed_approved' ? new Date(now - n * day).toISOString() : null,
+          fields: { recording_seed: true },
+        };
+      });
+      const r = await supabaseAdmin.from('closing_documents').insert(docs as never); if (r.error) notes.push(`חתימות: ${r.error.message}`);
+    }
     // Dashboard key figures: hot leads (a reply in the last day), closed deals this month and upcoming meetings.
     // The times are refreshed on every click, so the figures never fall back to zero.
     const seededLeads = (dbLeads ?? []) as Array<{ id: string; full_name: string | null; preferences: Record<string, unknown> | null }>;

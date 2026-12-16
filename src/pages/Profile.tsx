@@ -36,6 +36,8 @@ import { WhatsAppConnectionModeCard } from '@/components/settings/WhatsAppConnec
 import { ListingPortalsCard } from '@/components/profile/ListingPortalsCard';
 import { VoiceGatewayCard } from '@/components/profile/VoiceGatewayCard';
 import { EmailAliasCard } from '@/components/profile/EmailAliasCard';
+import { EmailSenderDialog } from '@/components/profile/EmailSenderDialog';
+import { BrandIcon } from '@/components/BrandIcon';
 import { ProfileAvatarUploader } from '@/components/profile/ProfileAvatarUploader';
 import { ImageCropDialog } from '@/components/profile/ImageCropDialog';
 import { ManagersTab } from '@/components/profile/ManagersTab';
@@ -170,8 +172,11 @@ function ProfileFieldRow({
 
 /** Renders a stack of rows (array field) with KI styling. */
 function ProfileArrayRows({
-  rows, setRows, icon, label, placeholder, inputDir = 'ltr', formatter, onSave, saving,
+  rows, setRows, icon, label, placeholder, inputDir = 'ltr', formatter, onSave, saving, onAddRow, iconClass,
 }: {
+  /** Replaces adding an empty row, e.g. the email row opens the Gmail or TORAFF address choice. */
+  onAddRow?: () => void;
+  iconClass?: string;
   rows: Row[];
   setRows: (next: Row[]) => void;
   icon: typeof Mail;
@@ -196,7 +201,8 @@ function ProfileArrayRows({
           onToggleEdit={() => setEditingId((id) => (id === row.id ? null : row.id))}
           saving={saving}
           onSave={async () => { const ok = await onSave(rows); if (ok) setEditingId(null); return ok; }}
-          onAdd={idx === rows.length - 1 ? () => { const added = newRow(); setRows([...rows, added]); setEditingId(added.id); } : undefined}
+          onAdd={idx === rows.length - 1 ? (onAddRow ?? (() => { const added = newRow(); setRows([...rows, added]); setEditingId(added.id); })) : undefined}
+          iconClass={iconClass}
           onDelete={rows.length > 1 ? () => { const next = rows.filter((r) => r.id !== row.id); void onSave(next).then(ok => { if (ok) { setRows(next); setEditingId(null); } }); } : undefined}
           placeholder={placeholder}
           inputDir={inputDir}
@@ -205,6 +211,9 @@ function ProfileArrayRows({
     </div>
   );
 }
+
+/** The real WhatsApp logo, in the row's icon color. */
+const WhatsAppGlyph = (({ className }: { className?: string }) => <BrandIcon name="whatsapp" className={className} />) as unknown as typeof Mail;
 
 /** Synthetic phone/WhatsApp/SMS-login emails are internal only and must never be shown. */
 function realEmail(value: unknown): string {
@@ -234,6 +243,7 @@ function PersonalTab() {
   const profileOwnerId = activeWorkspaceId;
   const isOwnProfile = profileOwnerId === user?.id;
   const [emails, setEmails] = useState<Row[]>([newRow('')]);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [whatsapps, setWhatsapps] = useState<Row[]>([newRow('')]);
   const [phones, setPhones] = useState<Row[]>([newRow('')]);
   const [fullName, setFullName] = useState('');
@@ -462,8 +472,9 @@ function PersonalTab() {
         <PublicBioField key={profileOwnerId} ownerId={profileOwnerId} />
 
 
-        <ProfileArrayRows rows={emails} setRows={setEmails} icon={Mail} label='דוא"ל' onSave={rows => saveField('emails', rows)} saving={savingField !== null} />
-        <ProfileArrayRows rows={whatsapps} setRows={setWhatsapps} icon={MessageCircle} label="וואטסאפ" formatter={formatIsraeliPhone} onSave={rows => saveField('whatsapps', rows)} saving={savingField !== null} />
+        <ProfileArrayRows rows={emails} setRows={setEmails} icon={Mail} label='דוא"ל' onSave={rows => saveField('emails', rows)} saving={savingField !== null} onAddRow={() => setEmailDialogOpen(true)} />
+        <EmailSenderDialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen} onAdded={(address) => { const next = [...emails.filter(r => r.value.trim()), newRow(address)]; setEmails(next); void saveField('emails', next); }} />
+        <ProfileArrayRows rows={whatsapps} setRows={setWhatsapps} icon={WhatsAppGlyph} label="וואטסאפ" formatter={formatIsraeliPhone} onSave={rows => saveField('whatsapps', rows)} saving={savingField !== null} />
         <ProfileArrayRows rows={phones} setRows={setPhones} icon={Phone} label="טלפון" formatter={formatIsraeliPhone} onSave={rows => saveField('phones', rows)} saving={savingField !== null} />
 
         {verifiedLicenseLocked ? <div dir="rtl" className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2.5 text-right shadow-xs">
