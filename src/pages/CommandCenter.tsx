@@ -7,6 +7,7 @@ import { ScheduledToursCard, useScheduledToursCount } from '@/components/dashboa
 import { NewTourDialog } from '@/components/dashboard/NewTourDialog';
 import { NewDemoDialog } from '@/components/dashboard/NewDemoDialog';
 import VoterAvatar from '@/components/VoterAvatar';
+import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { BrandIcon } from '@/components/BrandIcon';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
@@ -365,6 +366,7 @@ function ProfessionalCommandCenter() {
             className="flex min-w-0 cursor-pointer items-start gap-2 text-right"
           >
             {task.leadId || task.leadName || task.leadAvatar ? (
+              <span className="relative shrink-0">
               <button
                 type="button"
                 onClick={(event) => {
@@ -376,6 +378,8 @@ function ProfessionalCommandCenter() {
               >
                 <VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-10 w-10 shrink-0" />
               </button>
+              {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} />}
+              </span>
             ) : null}
             <span className="min-w-0 flex-1">
               {(() => {
