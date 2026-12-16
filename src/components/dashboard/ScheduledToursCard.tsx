@@ -10,6 +10,7 @@ import { listingThumbOf } from '@/hooks/usePropertyNotes';
  * (see src/lib/officialWa.ts) — never a personal or Green API number.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -248,7 +249,7 @@ export function ScheduledToursCard({
     queryKey: ['tour-listing-photos-places', ownerId, listingIds.join(','), unlinkedNames.join('|')],
     enabled: !!ownerId && (listingIds.length > 0 || unlinkedNames.length > 0),
     queryFn: async () => {
-      const cols = 'id, image_url, media_photos, neighborhood, city, property_title, address';
+      const cols = 'id, image_url, media_photos, neighborhood, city, property_title, address, house_number, apartment_number, latitude, longitude';
       const [byId, byName, byAddress] = await Promise.all([
         listingIds.length ? supabase.from('listings').select(cols).in('id', listingIds) : Promise.resolve({ data: [] }),
         unlinkedNames.length ? supabase.from('listings').select(cols).eq('workspace_owner_id', ownerId!).in('property_title', unlinkedNames).limit(200) : Promise.resolve({ data: [] }),
@@ -257,10 +258,19 @@ export function ScheduledToursCard({
       const map = new Map<string, string>();
       const places = new Map<string, string>();
       const byText = new Map<string, string>();
+      const navTargets = new Map<string, { query: string; coords: boolean }>();
       for (const row of [...((byId.data ?? []) as any[]), ...((byName.data ?? []) as any[]), ...((byAddress.data ?? []) as any[])]) {
         // The property's own photos come first; image_url is often an office logo.
         const url = listingThumbOf(row);
-        const place = [row.neighborhood, row.city].filter((v: unknown) => typeof v === 'string' && v.trim()).join(', ');
+        // Full address: street and house number, apartment, neighborhood and city.
+        const txt = (v: unknown) => (typeof v === 'string' || typeof v === 'number') && String(v).trim() ? String(v).trim() : '';
+        const addr = txt(row.address);
+        const houseNo = txt(row.house_number);
+        const streetWithNumber = houseNo && !addr.split(/[\s,]+/).includes(houseNo) ? [addr, houseNo].filter(Boolean).join(' ') : addr;
+        const apartment = txt(row.apartment_number) ? `דירה ${txt(row.apartment_number)}` : '';
+        const place = [streetWithNumber, apartment, txt(row.neighborhood), txt(row.city)].filter(Boolean).join(', ');
+        const mapQuery = row.latitude != null && row.longitude != null ? `${row.latitude},${row.longitude}` : [streetWithNumber, txt(row.city)].filter(Boolean).join(', ');
+        if (mapQuery) navTargets.set(String(row.id), { query: mapQuery, coords: row.latitude != null && row.longitude != null });
         const id = String(row.id);
         if (url) map.set(id, url);
         if (place) places.set(id, place);
@@ -269,7 +279,7 @@ export function ScheduledToursCard({
           if (key && !byText.has(key)) byText.set(key, id);
         }
       }
-      return Object.assign(map, { places, byText });
+      return Object.assign(map, { places, byText, navTargets });
     },
   });
   /** The property behind a tour: its link, or a property with the same title or address. */
@@ -474,12 +484,30 @@ export function ScheduledToursCard({
           );
         })()}
         <div className="mt-1.5 space-y-1 text-[15px] text-muted-foreground">
-          {listingOf(t) && listingPhotos?.places.get(listingOf(t)!) ? (
-            <p className="flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{listingPhotos.places.get(listingOf(t)!)}</span>
-            </p>
-          ) : null}
+          {(() => {
+            const id = listingOf(t);
+            const place = (id && listingPhotos?.places.get(id)) || t.property_address || '';
+            if (!place) return null;
+            const nav = id ? listingPhotos?.navTargets.get(id) : undefined;
+            const query = nav?.query ?? place;
+            const waze = nav?.coords ? `https://waze.com/ul?ll=${query}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(query)}&navigate=yes`;
+            const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}`;
+            return (
+              <DropdownMenu dir="rtl">
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="flex max-w-full items-center gap-1.5 text-start hover:text-foreground hover:underline" aria-label={`ניווט אל ${place}`}>
+                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{place}</span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-48">
+                  {id && <DropdownMenuItem onSelect={() => navigate(`/properties/${id}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } })}>פתיחת הנכס</DropdownMenuItem>}
+                  <DropdownMenuItem onSelect={() => window.open(waze, '_blank', 'noopener')}>ניווט ב־Waze</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => window.open(gmaps, '_blank', 'noopener')}>ניווט ב־Google Maps</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            );
+          })()}
           <p className="flex items-center gap-1.5">
             <CalendarClock className="h-3.5 w-3.5" />
             {formatWhen(t.scheduled_at)}
