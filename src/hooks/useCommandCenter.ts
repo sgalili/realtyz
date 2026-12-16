@@ -158,7 +158,7 @@ export function useCommandCenterTasks() {
         if (leadId) leadIds.add(leadId);
       }
       const meetings: any[] = meetingsRows.filter((m: any) => String(m.status ?? '').toLowerCase() !== 'cancelled');
-      for (const m of meetings) if (m.lead_id) leadIds.add(m.lead_id);
+      for (const m of meetings) { if (m.lead_id) leadIds.add(m.lead_id); if (m.metadata?.listing_id) listingIds.add(m.metadata.listing_id); }
 
       for (const n of notes) {
         const nid = (n.metadata ?? {})?.lead_id;
@@ -303,11 +303,11 @@ export function useCommandCenterTasks() {
           leadId: lead ? mt.lead_id : null,
           leadName: lead?.full_name ?? mt.lead_name ?? null,
           leadPhone: lead?.phone_number ?? mt.lead_phone ?? null,
-          listingId: null,
-          listingLabel: null,
-          listingMeta: null,
+          listingId: mt.metadata?.listing_id ?? null,
+          listingLabel: labelOfListing(listingMap.get(mt.metadata?.listing_id)),
+          listingMeta: metaOfListing(listingMap.get(mt.metadata?.listing_id)),
           listingDealType: null,
-          listingThumb: null,
+          listingThumb: listingThumbOf(listingMap.get(mt.metadata?.listing_id)),
           actionType: mt.metadata?.action_type === 'call' ? 'call' : 'meeting',
           leadAvatar: lead?.profile_picture_url ?? null, leadRitaMode: lead?.rita_mode ?? null, leadAutopilot: lead?.ai_autopilot ?? null,
           relatedProperty: null,
@@ -343,6 +343,43 @@ export function useCommandCenterTasks() {
         });
       }
 
+
+      // Every card shows its property's photo: a task without one borrows it from
+      // the property named in it, or from the property linked to its client.
+      const missing = tasks.filter((t) => !t.listingThumb);
+      if (missing.length) {
+        const missingLeads = Array.from(new Set(missing.map((t) => t.leadId).filter(Boolean) as string[]));
+        const names = Array.from(new Set(missing.map((t) => (t.relatedProperty ?? '').trim()).filter(Boolean)));
+        const [linksRes, byNameRes] = await Promise.all([
+          missingLeads.length
+            ? (supabase as any).from('lead_listings').select('lead_id, listing_id, created_at').in('lead_id', missingLeads).order('created_at', { ascending: false }).limit(1000)
+            : Promise.resolve({ data: [] }),
+          names.length
+            ? (supabase as any).from('listings').select(COMMAND_CENTER_LISTING_COLUMNS).eq('workspace_owner_id', ownerId).in('property_title', names).limit(200)
+            : Promise.resolve({ data: [] }),
+        ]);
+        const leadListing = new Map<string, string>();
+        for (const row of (linksRes?.data ?? []) as any[]) if (!leadListing.has(row.lead_id)) leadListing.set(row.lead_id, row.listing_id);
+        const byName = new Map<string, any>();
+        for (const l of (byNameRes?.data ?? []) as any[]) { listingMap.set(l.id, l); if (l.property_title && !byName.has(l.property_title.trim())) byName.set(l.property_title.trim(), l); }
+        const extraIds = Array.from(new Set(Array.from(leadListing.values()).filter((id) => !listingMap.has(id))));
+        if (extraIds.length) {
+          const { data: extra } = await (supabase as any).from('listings').select(COMMAND_CENTER_LISTING_COLUMNS).in('id', extraIds);
+          for (const l of (extra ?? []) as any[]) listingMap.set(l.id, l);
+        }
+        for (const t of missing) {
+          const listing = (t.listingId && listingMap.get(t.listingId))
+            || byName.get((t.relatedProperty ?? '').trim())
+            || (t.leadId ? listingMap.get(leadListing.get(t.leadId) ?? '') : null);
+          if (!listing) continue;
+          t.listingThumb = listingThumbOf(listing);
+          if (!t.listingId) {
+            t.listingId = listing.id;
+            t.listingLabel = labelOfListing(listing);
+            t.listingMeta = metaOfListing(listing);
+          }
+        }
+      }
 
       tasks.sort((a, b) => {
         const aClosed = isClosedTaskStatus(a.status);

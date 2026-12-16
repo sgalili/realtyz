@@ -4,11 +4,11 @@
  */
 import { ScheduleMonthGrid, type ScheduleView } from '@/components/dashboard/ScheduleViews';
 import { useEffect, useState } from 'react';
-import { Link } from '@/lib/router-compat';
+import { useNavigate } from '@/lib/router-compat';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Building2, ChevronLeft, Pencil, StickyNote, Trash2 } from 'lucide-react';
+import { Pencil, StickyNote, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,7 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
   openDay?: string | null; onOpenDay?: (day: string) => void;
 } = {}) {
   const access = usePropertyPageAccess();
+  const navigate = useNavigate();
   const { data: notes = [], isLoading } = usePropertyNotes();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<PropertyNote | null>(null);
@@ -65,67 +66,44 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
     }
   };
 
-  const renderNote = (n: PropertyNote) => (
-            <li key={n.id} className="w-full rounded-lg border border-border bg-card p-3">
-              <div className="flex items-start gap-3">
-                {n.listingThumb ? (
-                  <img
-                    src={n.listingThumb}
-                    alt={n.listingLabel ?? 'נכס'}
-                    loading="lazy"
-                    className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-border"
-                  />
-                ) : (
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                    <Building2 className="h-4 w-4 text-muted-foreground" />
-                  </span>
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  {access.properties ? <Link
-                    to={`/properties/${n.listingId}`}
-                    className="inline-flex items-center gap-1 text-base font-semibold hover:underline"
-                  >
-                    {n.listingLabel ?? 'נכס'}
-                    <ChevronLeft className="h-4 w-4" />
-                  </Link> : <span className="text-base font-semibold">{n.listingLabel ?? 'נכס'}</span>}
-                  <p className="w-full whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90">
-                    <span className="font-bold">{propertyNoteKindLabel(n.kind)}: </span>
-                    {n.content}
-                  </p>
-                  {n.createdAt && (
-                    <p className="text-[13px] text-muted-foreground">
-                      {new Date(n.createdAt).toLocaleString('he-IL', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </p>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label="עריכה"
-                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                    onClick={() => setEditing(n)}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label="מחיקה"
-                    className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => remove(n)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </li>
-  );
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openProperty = (n: PropertyNote) => {
+    if (access.properties) navigate(`/properties/${n.listingId}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
+  };
+
+  /* The same compact card as the calls page: photo and title (a tap opens or closes the text), three lines when closed, then the date with edit and delete. */
+  const renderNote = (n: PropertyNote) => {
+    const isOpen = openId === n.id;
+    return (
+      <li key={n.id} className="w-full rounded-lg border-2 border-border bg-card p-3">
+        <div className="flex items-start gap-2.5">
+          {n.listingThumb ? (
+            <button type="button" onClick={() => openProperty(n)} disabled={!access.properties} aria-label={`פתיחת הנכס ${n.listingLabel ?? ''}`} className="shrink-0 disabled:cursor-default">
+              <img src={n.listingThumb} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 rounded-md border object-cover" />
+            </button>
+          ) : null}
+          <div className="min-w-0 flex-1">
+            <button type="button" onClick={() => setOpenId(isOpen ? null : n.id)} aria-expanded={isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{n.listingLabel ?? 'נכס'}</button>
+            <span className="mt-0.5 block text-[15px] font-medium text-foreground/80">{propertyNoteKindLabel(n.kind)}</span>
+          </div>
+        </div>
+        <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{n.content}</p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span dir="rtl" className="text-[15px] text-muted-foreground">
+            {n.createdAt ? new Date(n.createdAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ללא תאריך'}
+          </span>
+          <div className="flex items-center gap-1">
+            <Button size="icon" variant="ghost" aria-label="עריכה" title="עריכה" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => setEditing(n)}>
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button size="icon" variant="ghost" aria-label="מחיקה" title="מחיקה" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => remove(n)}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div dir="rtl">
