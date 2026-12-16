@@ -116,6 +116,8 @@ const BodySchema = z
     image_url: z.string().url().refine(value => /^https:\/\/toraff\.co\.il\/og-(brokers|market)\.png(?:\?v=\d+)?$/.test(value), 'Invalid opening image').optional(),
     cta_url: z.string().url().max(600).refine(value => value.startsWith('https://'), 'CTA URL must use HTTPS').optional(),
     cta_label: z.string().trim().min(1).max(20).optional(),
+    // One quick reply button under a free text message (official number only).
+    reply_button: z.object({ id: z.string().trim().min(1).max(200), title: z.string().trim().min(1).max(20) }).optional(),
   })
   .refine((v) => !!v.lead_id || !!v.phone_number, {
     message: "lead_id or phone_number is required",
@@ -453,6 +455,7 @@ async function sendViaWba(
   template?: { id: string; language?: string; components?: unknown[] },
   cta?: { url: string; label: string },
   imageUrl?: string,
+  replyButton?: { id: string; title: string },
 ): Promise<StdResponse> {
   const phoneNumberId = String(cfg.phone_number_id ?? "");
   const accessToken = String(cfg.access_token ?? "");
@@ -488,7 +491,7 @@ async function sendViaWba(
           components: template.components ?? [],
         },
       }
-    : whatsappCtaPayload(phone, message ?? "", cta);
+    : whatsappCtaPayload(phone, message ?? "", cta, replyButton);
 
   let textRes: Response;
   let textJson: any = {};
@@ -1158,7 +1161,7 @@ Deno.serve(async (req) => {
       const sent = await sendGreenApiText(
         { instance_id: greenCreds.instance_id, token: greenCreds.token },
         phone,
-        whatsappCtaFallbackText(outboundMessage, parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined),
+        whatsappCtaFallbackText(outboundMessage, parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined, parsed.data.reply_button),
       );
       result = {
         success: sent.success,
@@ -1176,6 +1179,7 @@ Deno.serve(async (req) => {
         template,
         parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined,
         parsed.data.image_url,
+        parsed.data.reply_button,
       );
     }
 

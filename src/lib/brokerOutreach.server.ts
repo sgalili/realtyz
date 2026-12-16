@@ -5,7 +5,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerAlternativeCallOffer } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerAlternativeCallOffer, BROKER_LINK_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -225,9 +225,9 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       const {data:replyClaim,error:replyError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:inbound.phone,_name:p.full_name??'',_text:inbound.text,_message_id:inbound.messageId,_introduction:true});
       if(replyError||replyClaim!=='claimed')throw new Error('לא ניתן לתבוע את הודעת ההזמנה');
     }
-    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,true,true);
+    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,true,true,true);
     try{
-      const initialId=await orderedRitaSend(admin,{flow:`broker-permission:${brokerId}:${j.outreach_message_id}`,step:'text',phone:inbound.phone,owner:j.created_by,payload:{phone_number:inbound.phone,message:reply,visitor_reply_message_id:inbound.messageId,broker_id:brokerId,broker_outreach_id:j.outreach_message_id}},payload=>officialOutreachSend(admin,j.created_by,payload));
+      const initialId=await orderedRitaSend(admin,{flow:`broker-permission:${brokerId}:${j.outreach_message_id}`,step:'text',phone:inbound.phone,owner:j.created_by,payload:{phone_number:inbound.phone,message:reply,reply_button:{id:`broker-link:${brokerId}`,title:BROKER_LINK_BUTTON_TITLE},visitor_reply_message_id:inbound.messageId,broker_id:brokerId,broker_outreach_id:j.outreach_message_id}},payload=>officialOutreachSend(admin,j.created_by,payload));
       await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:initialId,inbound_message_id:inbound.messageId,body:reply,permission_version:2});
       const {error:replySaveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',inbound.messageId).eq('phone',inbound.phone);
       if(replySaveError)throw replySaveError;

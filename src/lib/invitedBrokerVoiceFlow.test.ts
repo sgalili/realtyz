@@ -47,10 +47,11 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     expect(steps).toEqual(['text']);
     const actualText=String(written[0]?.['message']);
     const shortLink='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
-    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,true,true));
+    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,true,true,true));
+    expect((written[0] as Record<string,any>)?.['reply_button']?.['title']).toBe('שלחו לי קישור כניסה');
     expect(actualText).not.toContain(shortLink);
     expect(actualText).not.toContain('https://');
-    expect(actualText).toContain(gender==='female'?'האם תרצי שאשלח לך קישור להתחברות?':'האם תרצה שאשלח לך קישור להתחברות?');
+    expect(actualText).not.toContain('קישור להתחברות?');
     expect(actualText).not.toContain('מיד מצרפת');
     await sendBrokerVoice(admin as never,'broker');
     expect(steps).toEqual(['text','generate','audio','text']);
