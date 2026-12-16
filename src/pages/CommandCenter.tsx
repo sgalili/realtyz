@@ -368,9 +368,9 @@ function ProfessionalCommandCenter() {
             {task.leadName && <span className="mt-1.5 flex items-center gap-2">
               <span className="relative shrink-0">
                 <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} aria-label={`פתיחת כרטיס של ${task.leadName}`}><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-8 w-8" /></button>
-                {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} />}
               </span>
               <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} className="min-w-0 truncate text-[15px] font-medium text-foreground/80 hover:underline">{task.leadName}</button>
+              {task.leadId && <span className="ms-auto"><LeadRitaModeBadge leadId={task.leadId} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} /></span>}
             </span>}
             {propertyLabel && !callSummary && (canOpenProperty
               ? <button type="button" onClick={openProperty} className="mt-0.5 block max-w-full truncate text-right text-[15px] font-medium text-primary hover:underline">{propertyLabel}</button>
