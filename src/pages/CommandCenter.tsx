@@ -1,4 +1,4 @@
-import { CalendarCheck, ListChecks, ListFilter, NotebookPen, PhoneCall } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, ListChecks, ListFilter, NotebookPen, Speech } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -84,11 +84,11 @@ const TAB_LABEL: Record<SectionTab, string> = {
   leads: 'לידים',
   demos: 'הדגמות',
   notes: 'הערות',
-  calls: 'סיכום שיחות',
+  calls: 'שיחות',
 };
 
 const TAB_ICON: Record<SectionTab, JSX.Element> = {
-  tours: <CalendarCheck />, tasks: <ListChecks />, leads: <ListChecks />, demos: <CalendarCheck />, notes: <NotebookPen />, calls: <PhoneCall />,
+  tours: <CalendarCheck />, tasks: <ListChecks />, leads: <ListChecks />, demos: <CalendarCheck />, notes: <NotebookPen />, calls: <Speech />,
 };
 const TAB_TONE: Record<SectionTab, string> = {
   tours: 'text-sale', tasks: 'text-[hsl(270_70%_55%)]', leads: 'text-primary', demos: 'text-primary', notes: 'text-warning', calls: 'text-lead-phone',
@@ -346,6 +346,29 @@ function ProfessionalCommandCenter() {
     const cardKey = `${task.source}-${task.id}`;
     const isOpen = openIds.has(cardKey);
     const callSummary = isCallSummary(task);
+    if (callSummary) {
+      /* Call summaries: the property's photo and title (a tap opens or closes the full text), three lines when closed, then the date with edit and delete on the same row. */
+      const heading = (task.title ?? '').trim() || `סיכום שיחה${task.leadName ? ` עם ${task.leadName}` : ''}`;
+      return (
+        <li key={cardKey} className={`w-full rounded-lg border-2 bg-card p-3 ${PRIORITY_BORDER[task.priority]}`}>
+          <div className="flex items-start gap-2.5">
+            {task.listingThumb ? <img src={task.listingThumb} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 shrink-0 rounded-md border object-cover" /> : null}
+            <div className="min-w-0 flex-1">
+              <button type="button" onClick={() => toggleCard(cardKey)} aria-expanded={isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{heading}</button>
+              {task.leadName && <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} className="mt-0.5 flex items-center gap-1.5 text-[15px] font-medium text-foreground/80 hover:underline"><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-6 w-6" />{task.leadName}</button>}
+            </div>
+          </div>
+          {task.description && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span dir="rtl" className="text-[15px] text-muted-foreground">{due.text}</span>
+            <div className="flex items-center gap-1">
+              {task.source !== 'imported_activity' && <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>}
+              {task.source !== 'imported_task' && task.source !== 'imported_activity' && <IconAction label="מחיקה" destructive onClick={() => removeTask(task)}><Trash2 className="h-4 w-4" /></IconAction>}
+            </div>
+          </div>
+        </li>
+      );
+    }
     return (
       <li
         key={cardKey}
@@ -507,8 +530,9 @@ function ProfessionalCommandCenter() {
               className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent focus-visible:ring-primary [&_svg]:size-7">
               <span className={TAB_TONE[key]}>{TAB_ICON[key]}</span>
               <span className="flex items-baseline justify-center gap-1.5 text-base"><span className="text-xl font-extrabold tabular-nums">{counts[key].toLocaleString('he-IL')}</span><span className="font-semibold">{TAB_LABEL[key]}</span></span>
+              <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
             </Button>
-            <button type="button" onClick={() => addNew(key)} aria-label={ADD_LABEL[key]} title={ADD_LABEL[key]} className="absolute bottom-2 left-2 flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted"><Plus className="h-6 w-6" strokeWidth={2.5} /></button>
+            <button type="button" onClick={() => addNew(key)} aria-label={ADD_LABEL[key]} title={ADD_LABEL[key]} className={`absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full hover:bg-muted ${TAB_TONE[key]}`}><Plus className="h-5 w-5" strokeWidth={2.5} /></button>
           </div>)}
         </div>
       ) : <>
@@ -585,6 +609,13 @@ function ProfessionalCommandCenter() {
       </div>
 
       {tab === 'notes' && <PropertyNotesCard view={taskView} month={taskMonth} onMonthChange={setTaskMonth} openDay={taskDay} onOpenDay={setTaskDay} />}
+      {/* Under the cards of this kind: the same green add button that an empty page shows at the top. */}
+      {counts[tab] > 0 && <div className="mt-5 flex justify-center">
+        <Button size="sm" className="h-10 gap-1 bg-success text-lg font-bold text-success-foreground hover:bg-success/90" onClick={() => addNew(tab)}>
+          <Plus className="h-4 w-4" />
+          {ADD_LABEL[tab]}
+        </Button>
+      </div>}
       </>}
 
       {/* The edit button routes by entity type: call summaries open the call
