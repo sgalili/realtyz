@@ -15,13 +15,13 @@ export function QuickCardChargeCard() {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const value = Number(amount);
-  const valid = value >= 1 && value <= 100000 && /^05\d{8}$/.test(phone);
+  const valid = value >= 1 && value <= 100000 && /^05\d{8}$/.test(phone.replace(/\D/g, ''));
   async function charge() {
     if (!window.confirm(`לחייב ₪${value.toLocaleString('he-IL')} כולל מע״מ?`)) return;
     const tab = window.open('', '_blank');
     setBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke('grow-payments', { body: { action: 'quick_charge', amount_ils: Math.round(value * 100) / 100, full_name: name, phone, title } });
+      const { data, error } = await supabase.functions.invoke('grow-payments', { body: { action: 'quick_charge', amount_ils: Math.round(value * 100) / 100, full_name: name, phone: phone.replace(/\D/g, ''), title } });
       if (error || !data?.payment_url) {
         // Show the server's own reason (error and stage), so a failed charge says where it stopped.
         let reason = String(data?.error ?? '');

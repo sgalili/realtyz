@@ -462,3 +462,8 @@
 - הטקסט הרץ בעמודי מוכרים/משכירים (LeadCRM) מתחת להירו ומעל הלשוניות; מוסתר ב־Properties כש־lockedDeal.
 - PageHero: מונה מוכרים/משכירים לפי sellerClients/landlordClients (אנשים), כמו התפריט והרשימה.
 - PageTableOverflowFade עכשיו ללא דהייה וללא חצים.
+## 2026-12-16 טלפונים ו-OTP
+- Input המשותף (src/components/ui/input.tsx) מפרמט כל שדה type="tel" או inputMode="tel" דרך formatPhoneAsTyped: מקבל +972, 972, 00972, רווחים והדבקה מוואטסאפ ומציג 05X-XXXXXXX. מספר זר עם + נשאר כמו שהוא. אפשר להחריג שדה עם data-phone-raw. מגבלת maxLength מתחת ל-11 מוגדלת ל-11.
+- Auth: מספר ההתחברות המוצלחת האחרונה נשמר ב-localStorage (toraff:last-login-phone) וממולא מראש.
+- whatsapp-auth: חריגת WHATSAPP_OTP_PHONES חלה עכשיו גם על חיבור וואטסאפ אישי (purpose personal_wa). להסיר אחרי בדיקת יואב.
+- PersonalWhatsAppSubscriptionCard: הכפתורים הירוקים מקבלים data-mode="solid", כדי שעיצוב הכסף של whatsapp-campaign-glass לא ידרוס אותם.

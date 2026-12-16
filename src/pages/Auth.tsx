@@ -37,7 +37,8 @@ const Auth = () => {
   const [lastName, setLastName] = useState('');
   const [gender, setGender] = useState('');
   const genderTouched = useRef(false);
-  const [phone, setPhone] = useState('');
+  // The phone of the last successful sign in stays filled in by default.
+  const [phone, setPhone] = useState(() => { try { return formatAuthMobile(localStorage.getItem(LAST_LOGIN_PHONE_KEY) ?? ''); } catch { return ''; } });
   const [otp, setOtp] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -125,6 +126,7 @@ const Auth = () => {
       if (result.error && data?.token_hash) result = await supabase.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' });
       if (result.error) { setNeedsNewCode(true); throw result.error; }
       localStorage.removeItem(PENDING_OTP_KEY);
+      try { localStorage.setItem(LAST_LOGIN_PHONE_KEY, phone); } catch { /* storage unavailable */ }
       // Strict guard: an account that already holds a real role never sees registration.
       let established = !!data?.existing_account;
       if (!established) {
@@ -180,4 +182,6 @@ const Auth = () => {
     </div>}
   </div>;
 };
+const LAST_LOGIN_PHONE_KEY = 'toraff:last-login-phone';
+
 export default Auth;

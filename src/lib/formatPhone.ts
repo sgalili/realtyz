@@ -76,9 +76,15 @@ export function normalizePhoneForStorage(phone: string | null | undefined): stri
  * and a dash is injected automatically at the correct position.
  */
 export function formatPhoneAsTyped(input: string | null | undefined): string {
-  let digits = String(input ?? '').replace(/\D/g, '');
+  const raw = String(input ?? '');
+  let digits = raw.replace(/\D/g, '');
   if (!digits) return '';
-  if (digits.startsWith('972')) digits = '0' + digits.slice(3);
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  // A foreign number written with + stays as typed.
+  if (raw.trim().startsWith('+') && !'972'.startsWith(digits.slice(0, 3))) return raw;
+  // Still typing the 972 prefix: keep it until the next digit decides.
+  if ('972'.startsWith(digits)) return digits;
+  if (digits.startsWith('972')) digits = '0' + digits.slice(3).replace(/^0/, '');
   else if (!digits.startsWith('0')) digits = '0' + digits;
 
   // 05X / 07X mobile & virtual: dash after 3 digits, 10 digits total.
