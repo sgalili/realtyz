@@ -502,7 +502,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                     aria-label="פתיחת תפריט נגישות"
                     className="group flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-900 hover:bg-slate-50 transition-all"
                   >
-                    <Accessibility className="h-4 w-4 shrink-0 text-primary" />
+                    <Accessibility className="h-4 w-4 shrink-0 text-[#1e90ff] drop-shadow-[0_0_6px_rgba(30,144,255,0.75)]" />
                     {!collapsed && <span className="text-sm font-medium">נגישות</span>}
                   </SidebarMenuButton>
                 } />
