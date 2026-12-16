@@ -26,7 +26,9 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     if (profiles.length > 1) throw new Error('נמצא יותר מחשבון אחד עם המספר הזה.');
     const owner = profiles[0].id;
     if (owner === context.userId) throw new Error('יש לבחור חשבון צילום נפרד, לא את החשבון שלך.');
-    const seed = buildRecordingSeed(owner, data.origin.replace(/\/$/, ''));
+    // Stored image links always use the live site, even when the button is pressed in a preview.
+    const site = 'https://toraff.co.il';
+    const seed = buildRecordingSeed(owner, site);
     // Photos: each recording property takes the photos of one imported Yad2 listing of the same deal type, without its first two.
     const { data: pool } = await supabaseAdmin.from('listings').select('deal_type, media_photos').eq('source', 'yad2').neq('workspace_owner_id', owner).not('media_photos', 'is', null).order('created_at', { ascending: false }).limit(300);
     const photoSets = (deal: string) => (pool ?? []).filter(r => r.deal_type === deal && Array.isArray(r.media_photos) && (r.media_photos as unknown[]).filter(u => typeof u === 'string').length >= 6)
@@ -38,10 +40,10 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
     }
     await supabaseAdmin.from('profiles').update(seed.profile as never).eq('id', owner);
     // Office logo: the square app mark, never the wide wordmark.
-    const squareLogo = `${data.origin.replace(/\/$/, '')}/icon-512.png`;
+    const squareLogo = `${site}/icon-512.png`;
     const { data: brand } = await supabaseAdmin.from('white_label_settings').select('id').eq('user_id', owner).maybeSingle();
-    if (brand) await supabaseAdmin.from('white_label_settings').update({ logo_url: squareLogo, landscape_logo_url: null } as never).eq('user_id', owner);
-    else await supabaseAdmin.from('white_label_settings').insert({ user_id: owner, logo_url: squareLogo } as never);
+    if (brand) await supabaseAdmin.from('white_label_settings').update({ logo_url: squareLogo, landscape_logo_url: null, agency_name: `${seed.profile.full_name} נדל״ן` } as never).eq('user_id', owner);
+    else await supabaseAdmin.from('white_label_settings').insert({ user_id: owner, logo_url: squareLogo, agency_name: `${seed.profile.full_name} נדל״ן` } as never);
     // Each step runs only if it is missing, so a repeated click finishes a partly filled account without duplicates.
     const { data: existing } = await supabaseAdmin.from('listings').select('id, slug, description').eq('workspace_owner_id', owner).like('slug', 'demo-rec-%');
     if (existing?.length) {
