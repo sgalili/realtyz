@@ -8,6 +8,7 @@ import {
   X, Accessibility, Armchair, Award, BadgeCheck, Banknote, Bath, Building, Building2, Bus, CalendarDays, Car, CarFront,
   CheckCircle2, Compass, DoorOpen, Dog, Fence, Flame, GraduationCap, Home, Layers, Loader2, MapPin, Maximize2,
   Navigation, Package, Receipt, Ruler, School, ShieldCheck, Snowflake, Sparkles, Store, Trees, Utensils, Wallet, Wrench,
+  ChevronUp,
 } from 'lucide-react';
 import { normalizeListing } from '@/pages/PublicListingPage';
 import BrokerAttribution from '@/components/properties/BrokerAttribution';
@@ -73,7 +74,7 @@ function perkGroup(text: string): 'edu' | 'transport' | 'other' {
   return 'other';
 }
 
-export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFavorite, onClose, onContactContext, actions, gallery, hideRewards = false, rewardFacts }: { idOrSlug: string; hideRewards?: boolean; isFav?: boolean; onFavorite?: () => void; onClose?: () => void; onContactContext?: (context: { options: LeadContactOptions | null; premsg: string }) => void; actions?: ReactNode; gallery?: ReactNode; rewardFacts?: RewardFacts }) {
+export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFavorite, onClose, onContactContext, actions, gallery, hideRewards = false, rewardFacts, headline, onCollapse }: { idOrSlug: string; /** Replaces the title when the row above already shows it (the price, for example). */ headline?: ReactNode; /** A clear collapse button at the top of the open card. */ onCollapse?: () => void; hideRewards?: boolean; isFav?: boolean; onFavorite?: () => void; onClose?: () => void; onContactContext?: (context: { options: LeadContactOptions | null; premsg: string }) => void; actions?: ReactNode; gallery?: ReactNode; rewardFacts?: RewardFacts }) {
   const { user } = useAuth();
   const { activeWorkspaceId, loading: workspaceLoading } = useWorkspace();
   const navigate = useNavigate();
@@ -204,8 +205,9 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
     <div dir="rtl" className="min-w-0 max-w-full space-y-5 text-base [container-type:inline-size]">
       <header className="min-w-0 space-y-3 pb-1">
         <div data-expanded-title-row className="flex min-w-0 items-start gap-2">
-          <h2 className="min-w-0 flex-1 break-words text-base font-bold">{listing.title}</h2>
-          <div className="flex shrink-0 items-center" onClick={event => event.stopPropagation()}>
+          {headline !== undefined ? <div className="min-w-0 flex-1">{headline}</div> : <h2 className="min-w-0 flex-1 break-words text-base font-bold">{listing.title}</h2>}
+          <div className="flex shrink-0 items-center gap-1" onClick={event => event.stopPropagation()}>
+            {onCollapse && <Button type="button" variant="outline" size="icon" onClick={onCollapse} aria-label="קיבוץ הכרטיסייה" title="קיבוץ" className="h-9 w-9 rounded-full"><ChevronUp className="h-5 w-5" /></Button>}
             {onClose && <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="סגירת פרטי הנכס" title="סגירה"><X className="h-5 w-5" /></Button>}
             {actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />)}
           </div>
