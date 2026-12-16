@@ -613,7 +613,8 @@ Deno.serve(async (req) => {
         message_id_present: !!sendPayload?.message_id,
       });
 
-      return json({ success: true });
+      // The screen names the channel the code went out on.
+      return json({ success: true, channel: "whatsapp" });
     }
 
     if (action === "provision_template") {
