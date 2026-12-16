@@ -1,3 +1,4 @@
+import { listingThumbOf } from '@/hooks/usePropertyNotes';
 /**
  * ScheduledToursCard
  * ------------------
@@ -238,35 +239,42 @@ export function ScheduledToursCard({
     () => Array.from(new Set(tours.map((t) => t.listing_id).filter(Boolean) as string[])),
     [tours],
   );
+  /** Tours saved without a property link are matched to the property by its title or address. */
+  const unlinkedNames = useMemo(
+    () => Array.from(new Set(tours.filter((t) => !t.listing_id).flatMap((t) => [t.property_title, t.property_address]).map((v) => (v ?? '').trim()).filter(Boolean))),
+    [tours],
+  );
   const { data: listingPhotos } = useQuery({
-    queryKey: ['tour-listing-photos-places', ownerId, listingIds.join(',')],
-    enabled: listingIds.length > 0,
+    queryKey: ['tour-listing-photos-places', ownerId, listingIds.join(','), unlinkedNames.join('|')],
+    enabled: !!ownerId && (listingIds.length > 0 || unlinkedNames.length > 0),
     queryFn: async () => {
-      const { data } = await supabase
-        .from('listings')
-        .select('id, image_url, media_photos, neighborhood, city')
-        .in('id', listingIds);
+      const cols = 'id, image_url, media_photos, neighborhood, city, property_title, address';
+      const [byId, byName, byAddress] = await Promise.all([
+        listingIds.length ? supabase.from('listings').select(cols).in('id', listingIds) : Promise.resolve({ data: [] }),
+        unlinkedNames.length ? supabase.from('listings').select(cols).eq('workspace_owner_id', ownerId!).in('property_title', unlinkedNames).limit(200) : Promise.resolve({ data: [] }),
+        unlinkedNames.length ? supabase.from('listings').select(cols).eq('workspace_owner_id', ownerId!).in('address', unlinkedNames).limit(200) : Promise.resolve({ data: [] }),
+      ]);
       const map = new Map<string, string>();
       const places = new Map<string, string>();
-      for (const row of (data ?? []) as any[]) {
-        const arr = Array.isArray(row.media_photos) ? row.media_photos : [];
-        const fromArray = arr
-          .map((item: any) =>
-            typeof item === 'string'
-              ? item
-              : item && typeof item === 'object'
-                ? (typeof item.url === 'string' ? item.url : typeof item.src === 'string' ? item.src : null)
-                : null,
-          )
-          .find((u: string | null) => !!u && /^(https?:\/\/|\/)/.test(u));
-        const url = (typeof row.image_url === 'string' && row.image_url.trim()) || fromArray || null;
-        if (url) map.set(String(row.id), url);
+      const byText = new Map<string, string>();
+      for (const row of [...((byId.data ?? []) as any[]), ...((byName.data ?? []) as any[]), ...((byAddress.data ?? []) as any[])]) {
+        // The property's own photos come first; image_url is often an office logo.
+        const url = listingThumbOf(row);
         const place = [row.neighborhood, row.city].filter((v: unknown) => typeof v === 'string' && v.trim()).join(', ');
-        if (place) places.set(String(row.id), place);
+        const id = String(row.id);
+        if (url) map.set(id, url);
+        if (place) places.set(id, place);
+        for (const text of [row.property_title, row.address]) {
+          const key = typeof text === 'string' ? text.trim() : '';
+          if (key && !byText.has(key)) byText.set(key, id);
+        }
       }
-      return Object.assign(map, { places });
+      return Object.assign(map, { places, byText });
     },
   });
+  /** The property behind a tour: its link, or a property with the same title or address. */
+  const listingOf = (t: Tour): string | null =>
+    t.listing_id ?? listingPhotos?.byText.get((t.property_title ?? '').trim()) ?? listingPhotos?.byText.get((t.property_address ?? '').trim()) ?? null;
 
 
 
@@ -425,6 +433,11 @@ export function ScheduledToursCard({
           </div>
         </div>
         <div className="mt-2 flex items-center gap-1">
+            <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive hover:text-destructive/80 [&_svg]:!size-5" asChild>
+              <a href={`tel:${t.client_phone}`} aria-label="שיחת טלפון" title="שיחת טלפון">
+                <Phone />
+              </a>
+            </Button>
               <Button
                 size="icon"
                 variant="ghost"
@@ -435,11 +448,6 @@ export function ScheduledToursCard({
               >
                 <BrandIcon name="whatsapp" className="h-5 w-5" />
               </Button>
-            <Button size="icon" variant="ghost" className="h-9 w-9 text-sky-600 hover:text-sky-700 [&_svg]:!size-5" asChild>
-              <a href={`tel:${t.client_phone}`} aria-label="שיחת טלפון" title="שיחת טלפון">
-                <Phone />
-              </a>
-            </Button>
             <DigiformAction t={t} />
             <Button size="icon" variant="ghost" className="h-9 w-9 text-violet-600 hover:text-violet-700 [&_svg]:!size-5" onClick={() => setEditTarget(t)} aria-label="עריכת הסיור" title="עריכה">
               <Pencil />
@@ -454,21 +462,22 @@ export function ScheduledToursCard({
           </select>
         </div>
         {(t.property_title || t.property_address) && (() => {
-          const photo = t.listing_id ? listingPhotos?.get(t.listing_id) : undefined;
+          const linkedListing = listingOf(t);
+          const photo = linkedListing ? listingPhotos?.get(linkedListing) : undefined;
           const title = t.property_title || t.property_address || '';
-          const openProperty = () => { if (t.listing_id) navigate(`/properties/${t.listing_id}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } }); };
+          const openProperty = () => { if (linkedListing) navigate(`/properties/${linkedListing}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } }); };
           return (
-            <button type="button" disabled={!t.listing_id} onClick={openProperty} className="mt-2 flex w-full items-center gap-2 rounded-md text-start disabled:cursor-default" aria-label={`פתיחת הנכס ${title}`}>
+            <button type="button" disabled={!linkedListing} onClick={openProperty} className="mt-2 flex w-full items-center gap-2 rounded-md text-start disabled:cursor-default" aria-label={`פתיחת הנכס ${title}`}>
               {photo ? <img src={photo} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 shrink-0 rounded-md border object-cover" /> : null}
               <span className="line-clamp-2 min-w-0 text-[15px] font-semibold leading-snug text-foreground hover:underline" title={title}>{title}</span>
             </button>
           );
         })()}
         <div className="mt-1.5 space-y-1 text-[15px] text-muted-foreground">
-          {t.listing_id && listingPhotos?.places.get(t.listing_id) ? (
+          {listingOf(t) && listingPhotos?.places.get(listingOf(t)!) ? (
             <p className="flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{listingPhotos.places.get(t.listing_id)}</span>
+              <span className="truncate">{listingPhotos.places.get(listingOf(t)!)}</span>
             </p>
           ) : null}
           <p className="flex items-center gap-1.5">
