@@ -2154,10 +2154,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
       {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="mt-2.5 flex min-w-0"><TypewriterBanner brokersOnly /></div>}
-      {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="mx-auto mb-2 mt-2 flex w-full max-w-xs rounded-full bg-muted p-1">
+      {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="mx-auto mb-2 mt-0.5 flex w-full max-w-xs rounded-full bg-muted p-1">
         {(['properties', 'clients'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} נכסים`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
       </div>}
-      {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : undefined} ownOnly /></Suspense>}
+      {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : undefined} ownOnly hideBanner /></Suspense>}
       {/* Data Table */}
       {!embeddedLeadId && !managedLeadOpen && !(ownerKind && ownerView === 'properties') && <Card className="rounded-none border-0 bg-transparent shadow-none">
         {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
