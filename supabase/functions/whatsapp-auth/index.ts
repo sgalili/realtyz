@@ -394,7 +394,7 @@ Deno.serve(async (req) => {
       console.warn("whatsapp-auth rejected invalid phone", { action });
       return json({ error: "מספר WhatsApp לא תקין" }, 400);
     }
-    if (action === "send_sms" && body.purpose !== "personal_wa" && WHATSAPP_OTP_PHONES.has(phone)) action = "send";
+    if (action === "send_sms" && WHATSAPP_OTP_PHONES.has(phone)) action = "send";
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");

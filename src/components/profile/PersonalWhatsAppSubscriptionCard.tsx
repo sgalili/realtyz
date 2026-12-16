@@ -1,4 +1,5 @@
 import { OTP_LENGTH, OTP_SLOTS } from '@/lib/otpPolicy';
+import { formatPhoneAsTyped } from '@/lib/formatPhone';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
@@ -295,8 +296,8 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
     if (err && !reason) { const ctx = (err as { context?: Response }).context; const body = ctx ? await ctx.clone().json().catch(() => null) as { error?: string } | null : null; reason = body?.error ?? ''; }
     if (err || data?.success !== true) throw new Error(reason || 'שליחת הקוד נכשלה, הקוד לא נשלח');
     if (data?.test) throw new Error('זהו מספר בדיקה, ולכן לא נשלח אליו קוד אמיתי');
-    const channel = 'sms' as const;
-    setOtpChannel('SMS');
+    const channel = data?.channel === 'whatsapp' ? 'whatsapp' as const : 'sms' as const;
+    setOtpChannel(channel === 'whatsapp' ? 'וואטסאפ' : 'SMS');
     setOtpSent(true); setOtp(''); triedOtp.current = ''; setSentAt(Date.now());
     if (workspace) await withTimeout(recordOtp({ data: { workspace, phone, channel, accountId } }), 15000).catch(() => null);
   }
@@ -493,7 +494,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
     <div className={`space-y-4 text-base ${step > 1 && !done ? 'min-h-[100dvh]' : ''}`}>
       {showIdentity && <PersonalWhatsAppIdentityCard phone={/^05\d{8}$/.test(phone) ? phone : null} />}
       {!verified && !formOpen && !result ? (
-        <Button className={greenBtn} onClick={() => setFormOpen(true)}><WhatsAppIcon className="h-5 w-5" />התחבר לוואטסאפ</Button>
+        <Button data-mode="solid" className={greenBtn} onClick={() => setFormOpen(true)}><WhatsAppIcon className="h-5 w-5" />התחבר לוואטסאפ</Button>
       ) : <>
         <ol ref={stepsRef} className="sticky top-0 z-30 -mx-1 grid grid-cols-4 gap-1 bg-background px-1 py-2 text-center text-sm" aria-label="שלבי החיבור">
           {steps.map((label, i) => { const complete = step > i + 1 || (done && i === 3); return <li key={label} aria-current={step === i + 1 ? 'step' : undefined} className="flex flex-col items-center gap-1">
@@ -506,7 +507,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
         {error && !busy && <div role="alert" className={`space-y-3 rounded-xl border p-3 text-center ${error.temporary ? 'border-border bg-muted/50' : 'border-destructive/30 bg-destructive/5'}`}>
           <p className={`text-base ${error.temporary ? 'text-foreground' : 'text-destructive'}`}>{error.text}</p>
           {/* Temporary provider delays recheck in place; only genuine linking failures offer a full reset. */}
-          <Button type="button" className={greenBtn} onClick={!error.temporary && failCount >= 2 && (verified || otpSent) ? () => void resetFlow() : error.retry}><RefreshCw className="h-5 w-5" />{error.temporary ? 'בדיקה חוזרת' : 'נסו שוב'}</Button>
+          <Button type="button" data-mode="solid" className={greenBtn} onClick={!error.temporary && failCount >= 2 && (verified || otpSent) ? () => void resetFlow() : error.retry}><RefreshCw className="h-5 w-5" />{error.temporary ? 'בדיקה חוזרת' : 'נסו שוב'}</Button>
         </div>}
         {result?.kind === 'duplicate' ? (
           <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center">
@@ -515,25 +516,25 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
             <Button type="button" variant="outline" className="mx-auto flex" onClick={changeNumber}>חיבור מספר אחר</Button>
           </div>
         ) : done ? (
-          <><p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>{!paid && <TrialValueCard />}<SafeUsageRules workspace={workspace} phone={phone} /><Button type="button" className={greenBtn} onClick={() => onConnected?.()}>המשך לשליחת קמפיין</Button></>
+          <><p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>{!paid && <TrialValueCard />}<SafeUsageRules workspace={workspace} phone={phone} /><Button type="button" data-mode="solid" className={greenBtn} onClick={() => onConnected?.()}>המשך לשליחת קמפיין</Button></>
         ) : verified && (!result || result.kind === 'unavailable') && !(error && provisioningReady) ? (
           <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
             {provisioningReady ? <>
               {autoStarted && !error && failCount === 0 ? <p role="status" className="flex items-center justify-center gap-2 text-center font-semibold text-foreground"><Loader2 className="h-5 w-5 animate-spin" />ממתינים לקוד הקישור… {secs(waitStart ?? phaseStart)} שניות</p> : <p role="status" className="text-center font-semibold text-foreground">המספר אומת. לחצו לקבלת קוד קישור</p>}
-              {!error && !(autoStarted && failCount === 0 && (busy || secs(waitStart ?? phaseStart) < 45)) && <Button type="button" className={greenBtn} disabled={busy || !validPhone} onClick={() => void start()}><KeyRound className="h-5 w-5" />קבלת קוד קישור</Button>}
+              {!error && !(autoStarted && failCount === 0 && (busy || secs(waitStart ?? phaseStart) < 45)) && <Button type="button" data-mode="solid" className={greenBtn} disabled={busy || !validPhone} onClick={() => void start()}><KeyRound className="h-5 w-5" />קבלת קוד קישור</Button>}
             </> : <>
               <p role="status" className="font-semibold text-foreground">הבקשה התקבלה</p>
               <p className="text-muted-foreground">החיבור ייפתח בקרוב. לא נשלחה הודעה.</p>
-              <Button type="button" className={greenBtn} onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><WhatsAppIcon className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
+              <Button type="button" data-mode="solid" className={greenBtn} onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><WhatsAppIcon className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
             </>}
           </div>
         ) : result?.kind === 'expired' ? (
-          <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p>{!error && <Button className={greenBtn} disabled={busy} onClick={() => void newCode()}><RefreshCw className="h-5 w-5" />נסה שוב / הפק קוד חדש</Button>}</div>
+          <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p>{!error && <Button data-mode="solid" className={greenBtn} disabled={busy} onClick={() => void newCode()}><RefreshCw className="h-5 w-5" />נסה שוב / הפק קוד חדש</Button>}</div>
         ) : !result || result.kind === 'verify' ? (
           !otpSent ? <div className="space-y-3">
             <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
-            <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={phone} onChange={e => { const d = digits(e.target.value); setPhone(d.startsWith('9725') ? `0${d.slice(3)}` : d); }} />
-            {!error && <Button className={`${greenBtn} ${validPhone ? '!bg-emerald-600 !text-white !opacity-100 hover:!bg-emerald-700' : '!bg-muted !text-muted-foreground'}`} style={validPhone ? { backgroundColor: '#059669', color: '#ffffff', opacity: 1 } : undefined} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
+            <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={formatPhoneAsTyped(phone)} onChange={e => { const d = digits(e.target.value); setPhone(d.startsWith('9725') ? `0${d.slice(3)}` : d); }} />
+            {!error && <Button data-mode="solid" className={`${greenBtn} ${validPhone ? '!bg-emerald-600 !text-white !opacity-100 hover:!bg-emerald-700' : '!bg-muted !text-muted-foreground'}`} style={validPhone ? { backgroundColor: '#059669', color: '#ffffff', opacity: 1 } : undefined} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
           </div> : <div className="space-y-4">
             <p className="text-center text-base">שלחנו לך קוד ב{otpChannel} למספר <button type="button" dir="ltr" title="עריכת המספר" className="font-semibold text-primary underline" onClick={changeNumber}>{phone}</button>. אנא הזן אותו כאן: </p>
             <OtpBoxes value={otp} onChange={setOtp} disabled={busy} />
