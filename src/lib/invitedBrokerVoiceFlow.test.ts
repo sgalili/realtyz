@@ -47,7 +47,7 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     expect(steps).toEqual(['text']);
     const actualText=String(written[0]?.['message']);
     const shortLink='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
-    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,true));
+    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,true,true));
     expect(actualText).not.toContain(shortLink);
     expect(actualText).not.toContain('https://');
     expect(actualText).toContain(gender==='female'?'האם תרצי שאשלח לך קישור להתחברות?':'האם תרצה שאשלח לך קישור להתחברות?');

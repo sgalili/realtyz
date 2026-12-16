@@ -22,8 +22,13 @@ export function brokerLoginLinkQuestion(gender: unknown): string {
   return normalizeRitaGender(gender) === 'female' ? 'האם תרצי שאשלח לך קישור להתחברות?' : 'האם תרצה שאשלח לך קישור להתחברות?';
 }
 
-export function brokerPostInviteText(_firstName: string, gender: string | null, _draftCount: number, _sameLoginPhone = true) {
-  return brokerLoginLinkQuestion(gender);
+/** With introduce, the first reply greets by name and explains in short; otherwise only the link question. */
+export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, _sameLoginPhone = true, introduce = false) {
+  if (!introduce) return brokerLoginLinkQuestion(gender);
+  const first = String(firstName ?? '').trim().split(/\s+/)[0] ?? '';
+  const hello = /^[\u0590-\u05FF]{2,}$/.test(first) ? `היי ${first}` : 'היי';
+  const ready = draftCount > 0 ? `החשבון שלך בTORAFF כבר מוכן, וכבר מחכים בו ${draftCount} נכסים שלך.` : 'החשבון שלך בTORAFF כבר מוכן.';
+  return stripHebrewNiqqud(`${hello}, כאן ריטה מTORAFF 👋\n\n${ready}\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}\n\n${brokerLoginLinkQuestion(gender)}`);
 }
 
 /** Immediate text acknowledgement so a WhatsApp message never waits silently for audio or a call. */

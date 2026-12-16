@@ -216,7 +216,17 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   // A delayed webhook retry cannot reuse the same affirmative for a second, later consent purpose.
   const {data:previousPositive,error:previousPositiveError}=await admin.from('broker_outreach_events').select('id').eq('broker_id',j.broker_id).eq('event_key',`whatsapp:${input.messageId}`).eq('kind','positive_reply').maybeSingle();
   if(previousPositiveError)throw previousPositiveError;
-  if(!previousPositive&&acceptsInvitedBrokerCall(input.text,voiceAccepted||!!offer?.provider_message_id)){
+  // The call question lives inside the recording; a bare yes only dials when it quotes that recording
+  // or answers a written call offer. Otherwise Rita first asks in text, so a yes is never misread.
+  const callAsked=!!offer?.provider_message_id||(voiceAccepted&&!!input.replyTo&&input.replyTo===j.voice_message_id);
+  if(!previousPositive&&voiceAccepted&&!callAsked&&acceptsInvitedBrokerCall(input.text,true)){
+    const {sendBrokerCallOffer}=await import('./brokerOutreach.server');
+    const {data:prof,error:profError}=await admin.from('profiles').select('gender').eq('id',j.broker_id).maybeSingle();
+    if(profError)throw profError;
+    await sendBrokerCallOffer(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,outreachId:j.outreach_message_id,gender:prof?.gender});
+    return {handled:true};
+  }
+  if(!previousPositive&&acceptsInvitedBrokerCall(input.text,callAsked)){
     const {data:accepted,error:consentError}=await admin.rpc('accept_invited_broker_demo',{_broker:j.broker_id,_phone:input.phone,_message:input.messageId,_text:input.text,_reply_to:input.replyTo??offer?.provider_message_id??j.voice_message_id??''});
     if(consentError)throw consentError;
     if(accepted){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');await dispatchBrokerDemo(admin,j.broker_id);}

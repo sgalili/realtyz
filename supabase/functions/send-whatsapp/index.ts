@@ -1,4 +1,5 @@
 import { personalWaAccess } from '../_shared/personalWaTrialRuntime.ts';
+import { missingTemplateValues } from "../_shared/templateComponentsCheck.ts";
 /**
  * send-whatsapp
  * ─────────────
@@ -1124,6 +1125,21 @@ Deno.serve(async (req) => {
             }, 400);
           }
           components = built.components;
+        }
+      } else {
+        // Prebuilt components never reach Meta with a placeholder left empty or as an unreplaced tag.
+        const { data: tplRows } = await admin.from("wa_message_templates").select("body_text, language").eq("name", parsed.data.template_id).order("synced_at", { ascending: false }).limit(5);
+        const rows = (tplRows ?? []) as Array<{ body_text?: string; language?: string }>;
+        const row = rows.find((r) => !language || r.language === language) ?? rows[0];
+        const missing = row ? missingTemplateValues(String(row.body_text ?? ""), components) : [];
+        if (missing.length) {
+          return json({
+            success: false,
+            provider: "WBA",
+            message_id: null,
+            error: `חסרים פרטים בתבנית "${parsed.data.template_id}": ${missing.join(", ")}. יש להשלים אותם לפני השליחה`,
+            details: { missing_variables: missing, template: parsed.data.template_id },
+          }, 400);
         }
       }
 
