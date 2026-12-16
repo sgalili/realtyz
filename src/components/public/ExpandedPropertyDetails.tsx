@@ -205,11 +205,13 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
     <div dir="rtl" className="min-w-0 max-w-full space-y-5 text-base [container-type:inline-size]">
       <header className="min-w-0 space-y-3 pb-1">
         <div data-expanded-title-row className="flex min-w-0 items-start gap-2">
+          {/* With a collapse control: the menu on the start side, the price, and a plain X at the end. */}
+          {onCollapse && <div className="-ms-1 flex shrink-0 items-center" onClick={event => event.stopPropagation()}>{actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />)}</div>}
           {headline !== undefined ? <div className="min-w-0 flex-1">{headline}</div> : <h2 className="min-w-0 flex-1 break-words text-base font-bold">{listing.title}</h2>}
           <div className="flex shrink-0 items-center gap-1" onClick={event => event.stopPropagation()}>
-            {onCollapse && <Button type="button" variant="outline" size="icon" onClick={onCollapse} aria-label="קיבוץ הכרטיסייה" title="קיבוץ" className="h-9 w-9 rounded-full"><ChevronUp className="h-5 w-5" /></Button>}
+            {onCollapse && <Button type="button" variant="ghost" size="icon" onClick={onCollapse} aria-label="סגירת הכרטיסייה" title="סגירה" className="h-9 w-9 [&_svg]:!size-6"><X /></Button>}
             {onClose && <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="סגירת פרטי הנכס" title="סגירה"><X className="h-5 w-5" /></Button>}
-            {actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />)}
+            {!onCollapse && (actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />))}
           </div>
         </div>
         <BrokerAttribution listingId={listing.id} compact brokerName={listing.brokerName} officeName={listing.officeName} licenceNumber={listing.brokerLicenceNumber} logoUrl={listing.agencyLogoUrl} publisherKind={listing.publisherKind} dealType={listing.dealType} exclusive={a.isAssetExclusive === true} guestStack={!user} trailing={listing.id && (!hideRewards || !user) ? <PropertyCommissionIcons listingId={listing.id} raw={raw} facts={rewardFacts} /> : undefined} />

@@ -62,10 +62,15 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   // The row menu (three dots) sits past the table's right edge; a leftward swipe on one row brings it in for a few seconds.
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const revealTimer = useRef<number | null>(null);
+  // The strip closes by itself after 10 seconds, except while its menu is open; a tap on the row closes it at once.
   const reveal = (key: string) => {
     if (revealTimer.current) window.clearTimeout(revealTimer.current);
     setRevealedKey(key);
-    revealTimer.current = window.setTimeout(() => setRevealedKey(null), 5000);
+    revealTimer.current = window.setTimeout(() => setRevealedKey(null), 10000);
+  };
+  const stripMenu = (open: boolean) => {
+    if (revealTimer.current) window.clearTimeout(revealTimer.current);
+    revealTimer.current = open ? null : window.setTimeout(() => setRevealedKey(null), 10000);
   };
   useEffect(() => () => { if (revealTimer.current) window.clearTimeout(revealTimer.current); }, []);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -102,12 +107,14 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    if (!expandedId) { el.style.maxHeight = ''; return; }
-    const thead = el.querySelector('thead');
-    el.style.setProperty('--board-head-h', `${thead?.getBoundingClientRect().height ?? 0}px`);
+    // Closing a property also returns the table to its first column.
+    if (!expandedId) { el.style.maxHeight = ''; el.scrollTo({ left: 0, behavior: 'smooth' }); return; }
+    // The column titles hide while a property is open, so its row pins to the very top.
+    el.style.setProperty('--board-head-h', '0px');
     // Bring the table to the top of whichever owner scrolls the page, then size it to the space left
     // above any fixed bottom bar, so the pinned actions sit at the bottom of the screen.
-    el.scrollIntoView({ block: 'start', behavior: 'auto' });
+    el.scrollTo({ left: 0 });
+    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
     const fixedBottom = Array.from(document.querySelectorAll<HTMLElement>('footer, [data-fixed-bottom]')).filter(f => getComputedStyle(f).position === 'fixed').reduce((h, f) => Math.max(h, window.innerHeight - f.getBoundingClientRect().top), 0);
     const top = Math.max(0, el.getBoundingClientRect().top);
     el.style.maxHeight = `${Math.max(320, Math.round(window.innerHeight - top - fixedBottom))}px`;
@@ -117,7 +124,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     <BoardColumnDragArea controls={columns}>
       <HorizontalTableScroll ref={wrapRef} aria-label="טבלת נכסים" className="board-head-sticky properties-doc-scroll flex-1 rounded-lg border bg-card">
         <table data-column-managed="true" className="w-max min-w-full text-sm" style={{ marginRight: -STRIP }}>
-          <thead className="bg-muted/40 text-[14px] text-muted-foreground">
+          <thead className={cn('bg-muted/40 text-[14px] text-muted-foreground', expandedId && 'hidden')}>
             <tr>
               <th aria-hidden="true" className="p-0" style={{ width: STRIP, minWidth: STRIP, maxWidth: STRIP }} />
               {visible.map((id, index) => <BoardColumnHeader key={id} id={id} controls={columns} leading={index === 0 ? headerStart : undefined} hideLabel={id === 'photo'} />)}
@@ -135,9 +142,9 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
               return [
                 <tr key={result.key} data-row-id={result.key} data-open-row={open || undefined} data-selected={(localId && selectedIds.has(localId)) || undefined} tabIndex={0} aria-expanded={open} {...rowGestures(result.key, localId)} onClick={() => { if (press.current.fired) { press.current.fired = false; return; } if (selectionMode && localId) { onToggleSelected(localId); return; } toggle(); }} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className={cn('cursor-pointer select-none border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&>td]:transition-transform [&>td]:duration-500 [&>td]:ease-[cubic-bezier(0.34,1.45,0.64,1)]', localId && selectedIds.has(localId) && 'bg-primary/10 hover:bg-primary/15', revealedKey === result.key && '[&>td]:-translate-x-[208px]')}>
                   <td className="relative p-0 align-middle" style={{ width: STRIP, minWidth: STRIP, maxWidth: STRIP}} onClick={e => e.stopPropagation()}>
-                    {localId && <OwnerListingActions listingId={localId} swipe />}
+                    {localId && <OwnerListingActions listingId={localId} swipe onMenuOpenChange={stripMenu} />}
                   </td>
-                  {visible.map(id => <td key={id} data-column={id} className={cn('p-2', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
+                  {visible.filter(id => !(open && id === 'price' && visible.includes('address'))).map(id => <td key={id} data-column={id} colSpan={open && id === 'address' && visible.includes('price') ? 2 : undefined} className={cn('p-2', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap', id === 'price' && revealedKey !== result.key && 'max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
                     {id === 'publish' && commissionPick && localId && commissionPick.candidates.has(localId) ? <div className="flex justify-center" onClick={e => e.stopPropagation()}><Checkbox checked={commissionPick.picked.has(localId)} onCheckedChange={() => onToggleCommissionPick?.(localId)} aria-label="הכללה בהגדרת העמלות" /></div>
                     : id === 'publish' ? <div onClick={e => e.stopPropagation()}><QuickPublicPromotion ids={localId ? [localId] : []} compact statusLive={live} onPublished={onPublished} fallback={<PublishStatusGlobe live={live} />} /></div>
                     : id === 'photo' ? (
@@ -146,7 +153,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                         {(card.photos?.length ?? 0) > 1 && <span aria-label={`${card.photos!.length} תמונות`} className="absolute right-0.5 top-0.5 rounded bg-foreground/70 px-1 text-[9px] font-semibold leading-tight text-background">{card.photos!.length}</span>}
                         {localId && <span title="שלי" aria-label="שלי" className="absolute bottom-0 right-0 inline-flex h-4 w-4 items-center justify-center rounded-br rounded-tl bg-white/80 text-success"><BadgeCheck className="h-3 w-3" aria-hidden="true" /></span>}
                       </div>
-                    ) : id === 'address' && open ? <h2 className="w-[58vw] max-w-[24rem] whitespace-normal break-words text-[17px] font-bold leading-snug text-foreground sm:w-72 lg:w-96">{title}</h2>
+                    ) : id === 'address' && open ? <h2 className="whitespace-normal break-words text-[17px] font-bold leading-snug text-foreground" style={{ width: wrapWidth ? Math.max(160, wrapWidth - 96) : undefined }}>{title}</h2>
                     : id === 'price' && open ? null
                     : id === 'address' ? <div className="w-32 min-w-0 max-w-[8rem] whitespace-normal break-words sm:w-72 sm:max-w-[18rem] lg:w-96 lg:max-w-[24rem]"><PublicCardSummary card={card} showCommissions={false} showBroker={false} dense /></div>
                     : id === 'price' ? <span className="text-[17px] font-bold">{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-xs font-normal"> / לחודש</span> : null}</span>
@@ -160,7 +167,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                 <tr key={`${result.key}-x`} className="bg-muted/10">
                   <td colSpan={visible.length + 2} className="p-0">
                     <FixedTablePanel>
-                    <AnimatedExpansion open={open}>
+                    <AnimatedExpansion open={open} autoReveal={false} duration={0.55}>
                       <div className="sticky right-0 min-w-0 space-y-3 p-3 lg:p-5" style={wrapWidth ? { width: wrapWidth } : undefined}>
                         {open && (localId
                           ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={<span className={cn('text-[22px] font-bold', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-sm font-normal"> / לחודש</span> : null}</span>} onCollapse={() => setExpandedId(null)} actions={<OwnerListingActions listingId={localId} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />

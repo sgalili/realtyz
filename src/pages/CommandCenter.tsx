@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarCheck, ListChecks, ListFilter, NotebookPen, Speech } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, ListChecks, ListFilter, NotebookPen, MessagesSquare } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -65,6 +65,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { PropertyNotesCard } from '@/components/tasks/PropertyNotesCard';
+import { TasksHubList } from '@/components/tasks/TasksHubList';
 import {
   IncomingLeadsPanel,
   useIncomingLeadsCount,
@@ -88,10 +89,10 @@ const TAB_LABEL: Record<SectionTab, string> = {
 };
 
 const TAB_ICON: Record<SectionTab, JSX.Element> = {
-  tours: <CalendarCheck />, tasks: <ListChecks />, leads: <ListChecks />, demos: <CalendarCheck />, notes: <NotebookPen />, calls: <Speech />,
+  tours: <CalendarCheck />, tasks: <ListChecks />, leads: <ListChecks />, demos: <CalendarCheck />, notes: <NotebookPen />, calls: <MessagesSquare />,
 };
 const TAB_TONE: Record<SectionTab, string> = {
-  tours: 'text-sale', tasks: 'text-[hsl(270_70%_55%)]', leads: 'text-primary', demos: 'text-primary', notes: 'text-warning', calls: 'text-lead-phone',
+  tours: 'text-sale', tasks: 'text-[hsl(270_70%_55%)]', leads: 'text-primary', demos: 'text-primary', notes: 'text-[#0b3982]', calls: 'text-lead-phone',
 };
 
 /** Tabs that never show a card count next to their label. */
@@ -245,6 +246,15 @@ function ProfessionalCommandCenter() {
       return prev.has(key) ? new Set<string>() : new Set([key]);
     });
 
+  // A row on the tasks home opens its card here: expand it and scroll to it.
+  const focusKey = searchParams.get('focus');
+  useEffect(() => {
+    if (!focusKey || hub || tab === 'tours' || isLoading) return;
+    setOpenIds(new Set([focusKey]));
+    const timer = window.setTimeout(() => document.getElementById(`task-${focusKey}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+    return () => window.clearTimeout(timer);
+  }, [focusKey, hub, tab, isLoading]);
+
   const counts = useMemo(
     () => taskTabCounts(tasks, { tours: toursCount, leads: leadsCount, demos: demosCount }),
     [tasks, leadsCount, demosCount, toursCount],
@@ -350,7 +360,7 @@ function ProfessionalCommandCenter() {
       /* Call summaries: the property's photo and title (a tap opens or closes the full text), three lines when closed, then the date with edit and delete on the same row. */
       const heading = (task.title ?? '').trim() || `סיכום שיחה${task.leadName ? ` עם ${task.leadName}` : ''}`;
       return (
-        <li key={cardKey} className={`w-full rounded-lg border-2 bg-card p-3 ${PRIORITY_BORDER[task.priority]}`}>
+        <li key={cardKey} id={`task-${cardKey}`} className={`w-full scroll-mt-24 rounded-lg border-2 bg-card p-3 ${PRIORITY_BORDER[task.priority]}`}>
           <div className="flex items-start gap-2.5">
             {task.listingThumb ? <img src={task.listingThumb} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 shrink-0 rounded-md border object-cover" /> : null}
             <div className="min-w-0 flex-1">
@@ -372,7 +382,8 @@ function ProfessionalCommandCenter() {
     return (
       <li
         key={cardKey}
-        className={`w-full rounded-lg border-2 bg-card p-3 transition-colors hover:bg-accent/40 ${PRIORITY_BORDER[task.priority]}`}
+        id={`task-${cardKey}`}
+        className={`w-full scroll-mt-24 rounded-lg border-2 bg-card p-3 transition-colors hover:bg-accent/40 ${PRIORITY_BORDER[task.priority]}`}
       >
         <div className="min-w-0">
           <div
@@ -522,8 +533,8 @@ function ProfessionalCommandCenter() {
         </p>
       </header>
 
-      {hub ? (
-        /* The tasks home: one tile per kind, two per row, like the campaign channel picker. A tile opens that kind's history; its + creates one. */
+      {hub ? (<>
+        {/* The tasks home: one tile per kind, two per row, like the campaign channel picker. A tile opens that kind's history; its + creates one. */}
         <div dir="rtl" className="mx-auto grid w-full max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
           {visibleTabs.map(key => <div key={key} className="relative">
             <Button type="button" variant="outline" onClick={() => changeTab(key)} aria-label={`${TAB_LABEL[key]}, ${counts[key]}`}
@@ -535,6 +546,8 @@ function ProfessionalCommandCenter() {
             <button type="button" onClick={() => addNew(key)} aria-label={ADD_LABEL[key]} title={ADD_LABEL[key]} className={`absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full hover:bg-muted ${TAB_TONE[key]}`}><Plus className="h-5 w-5" strokeWidth={2.5} /></button>
           </div>)}
         </div>
+        <TasksHubList tasks={tasks} tabs={visibleTabs} loading={isLoading} />
+        </>
       ) : <>
       {/* Page content sits exactly 20px below the hero header — no outer frame. */}
       <div className="mt-[-5px]">
