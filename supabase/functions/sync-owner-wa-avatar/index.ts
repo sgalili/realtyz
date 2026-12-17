@@ -6,7 +6,7 @@ import { getLinkedPhone } from "../_shared/greenApi.ts";
 import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 
-reportDeployed("sync-owner-wa-avatar", "2026-12-18a");
+reportDeployed("sync-owner-wa-avatar", "2026-12-18b");
 
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 

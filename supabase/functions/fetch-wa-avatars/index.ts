@@ -19,6 +19,9 @@ import {
   normalizeWhatsAppDigits,
   type WaAvatarDiagnostic,
 } from '../_shared/waAvatarDiagnostics.ts';
+import { reportDeployed } from "../_shared/deployMark.ts";
+
+reportDeployed("fetch-wa-avatars", "2026-12-18a");
 
 const json = (payload: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(payload), {

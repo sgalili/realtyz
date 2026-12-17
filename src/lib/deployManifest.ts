@@ -29,6 +29,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218100000_remove_old_free_credits', what: 'איפוס ל-20 קרדיטים מתנה: הסרת ה-20 הישנים חינם לחודש' },
   { name: '20261218110000_activity_ignore_adjustments', what: 'תיקון מצב המשתמשים: עדכון ארנק של המערכת לא נחשב פעילות' },
   { name: '20261218120000_rita_invite_channel', what: 'הזמנה מתוזמנת זוכרת וואטסאפ אישי או רשמי ותבנית' },
+  { name: '20261218130000_green_instance_health', what: 'התראה לסופר אדמין כשמופע Green מתנתק או שהמנוי שלו מסתיים' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -38,13 +39,15 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-18' })),
-  { name: 'meeting-reminder-cron', rev: '2026-12-18c' },
+  { name: 'meeting-reminder-cron', rev: '2026-12-18d' },
   { name: 'rita-window-nudge', rev: '2026-12-18b' },
   { name: 'ai-agent', rev: '2026-12-18d' },
   { name: 'rita-kickoff', rev: '2026-12-18' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
   { name: 'rita-engage', rev: '2026-12-18e' },
-  { name: 'sync-owner-wa-avatar', rev: '2026-12-18a' },
+  { name: 'sync-owner-wa-avatar', rev: '2026-12-18b' },
+  { name: 'green-instances-watch', rev: '2026-12-18a' },
+  { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
   { name: 'rita-live', rev: '2026-12-18a' },
 );
 
