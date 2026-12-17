@@ -144,6 +144,19 @@ export default function Wallet() {
         </div>
       )}
 
+      {wallet && <section aria-label="יתרת הקרדיטים" className="grid grid-cols-3 gap-2 text-center">
+        {([
+          ['בונוס יומי', wallet.dailyBonus, 'מתאפס כל יום', 'text-primary'],
+          ['מתנת הצטרפות', wallet.welcomeBonus, 'נשאר עד שמנצלים', 'text-[#f97316]'],
+          ['קרדיטים בתשלום', wallet.paid, 'נצברים ולא פגים', 'text-success'],
+        ] as const).map(([label, ils, hint, tone]) => <div key={label} className="rounded-xl border bg-card px-2 py-3">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className={`text-2xl font-bold tabular-nums ${tone}`}>{fmtCredits(ilsToCredits(ils))}</p>
+          <p className="text-[11px] text-muted-foreground">{hint}</p>
+        </div>)}
+        <p className="col-span-3 text-xs text-muted-foreground">כל פעולה משתמשת קודם בבונוס היומי, אחר כך במתנת ההצטרפות, ורק בסוף בקרדיטים בתשלום.</p>
+      </section>}
+
       {!topupOpen && !pricesOpen && <div className="flex justify-center"><Button onClick={() => setTopupOpen(true)} className="btn-green-3d h-12 min-w-[200px] gap-2 rounded-full px-8 text-base font-bold"><Plus className="h-5 w-5" strokeWidth={2.5} />טעינת ארנק</Button></div>}
 
       {pricesOpen && <section aria-label="מחירון שימוש בקרדיטים" className="space-y-3 rounded-lg border bg-card p-4">

@@ -107,6 +107,10 @@ export function useCreditWallet() {
       if (txnRes.error) throw txnRes.error;
       return {
         balance: Number(walletRes.data?.balance_ils ?? 0),
+        // Bonus pools inside the balance: the daily bonus resets every day, the welcome gift stays until used.
+        dailyBonus: Number(walletRes.data?.daily_bonus_ils ?? 0),
+        welcomeBonus: Number(walletRes.data?.welcome_bonus_ils ?? 0),
+        paid: Number(walletRes.data?.paid_ils ?? walletRes.data?.balance_ils ?? 0),
         lockedAt: (walletRes.data?.locked_at ?? null) as string | null,
         lockReason: (walletRes.data?.lock_reason ?? null) as string | null,
         frozen: Boolean(walletRes.data?.frozen),
