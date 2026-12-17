@@ -165,8 +165,10 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
     const measure = () => {
       const tabs = tabsRef.current; if (!tabs) return;
       const parent = scrollParent(tabs);
-      const top = (parent ? parent.getBoundingClientRect().top : 0) + 6 + tabs.offsetHeight + 6;
-      setFit({ top, max: Math.max(280, window.innerHeight - top - 8) });
+      // The tabs pin flush under the blue hero (the page's 20px top padding is cancelled), the list right under them.
+      const top = tabs.offsetHeight + 4;
+      const screenTop = (parent ? parent.getBoundingClientRect().top : 0) + top;
+      setFit({ top, max: Math.max(280, window.innerHeight - screenTop - 8) });
     };
     measure();
     window.addEventListener('resize', measure);
@@ -328,7 +330,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className="sticky top-[6px] z-30 grid grid-cols-5 gap-1.5 bg-background py-1.5 before:absolute before:inset-x-0 before:-top-[6px] before:h-[6px] before:bg-background before:content-['']">
+    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className="sticky -top-[20px] z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-1">
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
