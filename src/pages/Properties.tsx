@@ -1,3 +1,4 @@
+import { PropertyToolbar } from '@/components/properties/PropertyToolbar';
 import { useServerFn } from '@tanstack/react-start';
 import { interpretPropertySearch } from '@/lib/propertySearchInterpretation.functions';
 import { buildYad2AiQuery } from '@/lib/yad2AiQuery';
@@ -1345,7 +1346,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                         {expandedCardKey === r.key && <div className="space-y-3 rounded-lg border bg-card p-3 lg:p-5">
                           {editingCardId === localId
                             ? <EditPropertyDialog inline open property={{ ...((r.raw ?? {}) as Record<string, unknown>), id: localId } as never} onOpenChange={value => { if (!value) setEditingCardId(null); }} onSaved={() => { setEditingCardId(null); afterInlineEdit(); }} />
-                            : <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} />}
+                            : <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} toolbar={control => <PropertyToolbar listingId={localId} {...control} />} titlePrice={card.price ? <span className={`whitespace-nowrap text-lg font-bold ${card.deal_type === 'rent' ? 'text-sale' : 'text-success'}`}>₪{Number(card.price).toLocaleString('he-IL')}</span> : undefined} />}
                           {editingCardId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="border-t border-border pt-2" />}
                         </div>}
                       </AnimatedExpansion>
