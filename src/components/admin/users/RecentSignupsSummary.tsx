@@ -11,7 +11,7 @@ import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { ActivityFeed, useUserActivity } from './UserActivityDialog';
 import { RitaReplayButton } from './RitaReplayDialog';
 
-type Account = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null };
+type Account = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null; gender?: string | null };
 type LastActivity = { user_id: string; last_at: string; last_kind: string; activity_count: number; last_sign_in_at?: string | null };
 
 const when = (iso: string) => new Date(iso).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -112,7 +112,7 @@ export function Face({ account, size = 'h-9 w-9' }: { account: Account; size?: s
     : <span aria-hidden className={`${size} flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground`}>{(account.full_name || '?').trim().charAt(0)}</span>;
 }
 
-export function SignupDetails({ account, name, office, role, counts, onOpenCrm }: { account: Account; name: string; office: string | null; role: string; counts?: { listings_count: number; buyers_count: number }; onOpenCrm: () => void }) {
+export function SignupDetails({ account, name, office, role, counts, onOpenCrm }: { account: Account; name: string; office: string | null; role: string; counts?: { listings_count: number; buyers_count: number; imported_count?: number }; onOpenCrm: () => void }) {
   const feed = useUserActivity(account.id);
   const facts: [string, string][] = [
     ['טלפון', account.phone ? formatPhoneDisplay(account.phone) : 'אין'],
@@ -121,7 +121,8 @@ export function SignupDetails({ account, name, office, role, counts, onOpenCrm }
     ['משרד', office || 'אין'],
     ['עיר', account.city || 'אין'],
     ['נכסים / קונים', counts ? `${counts.listings_count} / ${counts.buyers_count}` : 'אין'],
-    ['נרשם', when(account.created_at)],
+    ...(counts?.imported_count ? [['נכסים שייבאנו מראש', `${counts.imported_count} מייבוא המתווכים`] as [string, string]] : []),
+    [account.gender === 'female' ? 'נרשמה' : 'נרשם', when(account.created_at)],
     ['כניסה אחרונה', account.last_sign_in_at ? when(account.last_sign_in_at) : 'בהרשמה'],
   ];
   return <div className="space-y-3 border-t border-border/60 px-3 pb-3 pt-2">
@@ -130,6 +131,6 @@ export function SignupDetails({ account, name, office, role, counts, onOpenCrm }
       {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words font-medium" dir={label === 'טלפון' || label === 'אימייל' ? 'ltr' : undefined} style={{ textAlign: 'right' }}>{value}</dd></div>)}
     </dl>
     <RitaReplayButton id={account.id} name={name} />
-    <ActivityFeed rows={feed.data} loading={feed.isLoading} failed={feed.isError} userName={name} userAvatar={account.avatar_url} className="max-h-96" />
+    <ActivityFeed rows={feed.data} loading={feed.isLoading} failed={feed.isError} userName={name} userAvatar={account.avatar_url} userGender={account.gender} className="max-h-96" />
   </div>;
 }

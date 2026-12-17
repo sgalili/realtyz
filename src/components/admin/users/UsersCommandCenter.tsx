@@ -67,7 +67,20 @@ const suggestion = (s: StatusKey, f: boolean) => ({
   active: '',
 })[s];
 
-export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds }: {
+/** Opens its content with a slow slide downward. */
+function SlideDown({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => { const r = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(r); }, []);
+  return <div className={`grid transition-[grid-template-rows] duration-700 ease-out ${shown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}><div className="min-h-0 overflow-hidden">{children}</div></div>;
+}
+
+/** The nearest ancestor that scrolls vertically, or null for the window. */
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+  for (let p = el?.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p; }
+  return null;
+}
+
+export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds }: {
   accounts: CommandAccount[];
   /** Accounts created by the broker/developer import; until they sign in they are managed only in the import area. */
   isImported: (id: string) => boolean;
@@ -79,6 +92,8 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
   roleLabel: (id: string) => string;
   officeOf: (id: string) => string | null;
   listingsOf: (id: string) => number;
+  /** Listings we imported into the account before the user ever signed in (broker/developer import). */
+  importedListingsOf: (id: string) => number;
   buyersOf: (id: string) => number;
   balanceOf: (id: string) => number | undefined;
   onOpenCrm: (a: CommandAccount) => void;
@@ -141,6 +156,35 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
   const [view, setViewState] = useState<'cards' | 'list'>(() => { try { return localStorage.getItem('admin-users-view') === 'list' ? 'list' : 'cards'; } catch { return 'cards'; } });
   const setView = (v: 'cards' | 'list') => { setViewState(v); try { localStorage.setItem('admin-users-view', v); } catch { /* noop */ } };
   const [openId, setOpenId] = useState<string | null>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
+  // The list fills the screen right below the pinned tabs.
+  const [fit, setFit] = useState({ max: 520, top: 160 });
+  useEffect(() => {
+    const measure = () => {
+      const tabs = tabsRef.current; if (!tabs) return;
+      const parent = scrollParent(tabs);
+      const top = (parent ? parent.getBoundingClientRect().top : 0) + 6 + tabs.offsetHeight + 6;
+      setFit({ top, max: Math.max(280, window.innerHeight - top - 8) });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [view]);
+  // Opening a row brings it to the top of the list (under the column titles) and the list under the tabs.
+  useEffect(() => {
+    if (view !== 'list' || !openId) return;
+    const t = window.setTimeout(() => {
+      listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const row = rowRefs.current.get(openId);
+      const box = row?.closest('[data-table-scroll]') as HTMLElement | null;
+      if (!row || !box) return;
+      const head = box.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+      box.scrollTo({ top: row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head, behavior: 'smooth' });
+    }, 30);
+    return () => clearTimeout(t);
+  }, [openId, view]);
   const [limit, setLimit] = useState(30);
   const [note, setNote] = useState<{ account: CommandAccount; text: string } | null>(null);
   const [nudge, setNudge] = useState<{ account: CommandAccount; status: StatusKey; credits: number } | null>(null);
@@ -206,7 +250,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
             {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
               {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
             </ul>}
-            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: listings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => onOpenCrm(a)} />
+            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: ownListings(a.id), imported_count: importedListings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => onOpenCrm(a)} />
           </div>;
   };
   const listView = () => <Table>
@@ -223,7 +267,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
       const credits = balanceOf(a.id) ?? 0;
       const open = openId === a.id;
       return <Fragment key={a.id}>
-        <TableRow {...pressProps(a.id)} className={`select-none [-webkit-touch-callout:none] ${a.is_suspended ? 'opacity-60' : ''}`}>
+        <TableRow ref={el => { if (el) rowRefs.current.set(a.id, el); else rowRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none [-webkit-touch-callout:none] ${a.is_suspended ? 'opacity-60' : ''} ${open ? '[&>td]:sticky [&>td]:top-[var(--table-head-h,0px)] [&>td]:z-[15] [&>td]:bg-card [&>td]:shadow-[0_1px_0_hsl(var(--border))]' : ''}`}>
           {selecting && <TableCell>{canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}</TableCell>}
           <TableCell className="min-w-40"><button type="button" aria-expanded={open} className="flex items-center gap-2 text-right font-semibold text-primary hover:underline" onClick={() => tapCard(a, open)}>
             <span className={`shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-card ${st.ring}`}><Face account={a} size="h-8 w-8" /></span>
@@ -234,23 +278,34 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
           <TableCell className="min-w-28 text-xs">{originOf(a)}</TableCell>
           <TableCell className="min-w-24 text-xs">{officeOf(a.id) || '—'}</TableCell>
           <TableCell className="text-xs tabular-nums">{Math.round(credits)}</TableCell>
-          <TableCell className="text-xs tabular-nums">{listings(a.id)}</TableCell>
+          <TableCell className="text-xs">{listingsCount(a.id)}</TableCell>
           <TableCell className="text-xs tabular-nums">{pulse.messagesOf(a.id)}</TableCell>
           <TableCell dir="ltr" className="whitespace-nowrap text-xs">{a.phone ? formatPhoneDisplay(a.phone) : '—'}</TableCell>
           <TableCell className="whitespace-nowrap text-xs">{new Date(a.created_at).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit' })}</TableCell>
           <TableCell>{actionBar(a, s, credits, true)}</TableCell>
         </TableRow>
         {/* The open details stay within the visible width, not the table's: nothing is cut off at the side. */}
-        {open && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="p-0 whitespace-normal"><FixedTablePanel>{details(a)}</FixedTablePanel></TableCell></TableRow>}
+        {open && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="p-0 whitespace-normal"><FixedTablePanel><SlideDown>{details(a)}</SlideDown></FixedTablePanel></TableCell></TableRow>}
       </Fragment>;
     })}{!visible.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">אין משתמשים בקבוצה הזו</TableCell></TableRow>}</TableBody>
   </Table>;
   const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
 
   const listings = (id: string) => Math.max(listingsOf(id), pulse.liveListingsOf(id));
+  const importedListings = (id: string) => Math.min(importedListingsOf(id), listings(id));
+  /** Listings the user added: self Yad2 import, manual, Rita… */
+  const ownListings = (id: string) => listings(id) - importedListings(id);
+  /** Own listings in the normal color, ours (imported in advance) in sky blue after a plus. */
+  const listingsCount = (id: string) => {
+    const imp = importedListings(id);
+    return <span className="inline-flex items-center gap-0.5 tabular-nums" title={imp ? `${ownListings(id)} נכסים שהמשתמש העלה, ${imp} שייבאנו מראש בייבוא המתווכים` : 'נכסים שהמשתמש העלה'}>
+      {ownListings(id)}{imp > 0 && <span className="text-sky-600">+{imp}</span>}
+    </span>;
+  };
   const statusOf = (a: CommandAccount): StatusKey => {
     const last = pulse.lastActionOf(a.id);
-    const acted = !!last || listings(a.id) > 0 || pulse.messagesOf(a.id) > 0;
+    // Listings we imported are not the user's activity.
+    const acted = !!last || ownListings(a.id) > 0 || pulse.messagesOf(a.id) > 0;
     const now = Date.now();
     if (!acted) return now - Date.parse(a.created_at) < 2 * DAY ? 'new' : 'stuck';
     const ref = last?.at ?? pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? a.created_at;
@@ -273,23 +328,27 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div role="tablist" aria-label="סינון משתמשים לפי מצב" className="sticky top-[6px] z-30 grid grid-cols-5 gap-1.5 bg-background py-1.5 before:absolute before:inset-x-0 before:-top-[6px] before:h-[6px] before:bg-background before:content-['']">
+    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className="sticky top-[6px] z-30 grid grid-cols-5 gap-1.5 bg-background py-1.5 before:absolute before:inset-x-0 before:-top-[6px] before:h-[6px] before:bg-background before:content-['']">
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
     </div>
-    <div className="flex items-center gap-2">
-      {waiting.length > 0 ? <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-right text-sm text-muted-foreground hover:bg-muted/50">
+    {/* In the list view this row gives its place to the table; the view switch moves onto the table's corner. */}
+    {(view === 'cards' || archived.length > 0) && <div className="flex items-center gap-2">
+      {view === 'list' ? <span className="flex-1" /> : waiting.length > 0 ? <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-right text-sm text-muted-foreground hover:bg-muted/50">
         <PackageOpen className="h-4 w-4 shrink-0" aria-hidden />
         <span className="truncate"><b className="tabular-nums text-foreground">{waiting.filter(x => notInvited(x.id)).length.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
       </button> : <span className="flex-1" />}
       {archived.length > 0 && <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>}
-      <Button variant="outline" size="icon" className="shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
-    </div>
+      {view === 'cards' && <Button variant="outline" size="icon" className="shrink-0" aria-label="תצוגת רשימה" title="תצוגת רשימה" onClick={() => setView('list')}><List className="h-4 w-4" /></Button>}
+    </div>}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
-    {view === 'list' ? listView() : <ul className="space-y-2">
+    {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)]" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
+      <Button variant="outline" size="icon" className="absolute left-1 top-1 z-30 h-8 w-8 bg-background/95 shadow-sm" aria-label="תצוגת כרטיסיות" title="תצוגת כרטיסיות" onClick={() => setView('cards')}><LayoutGrid className="h-4 w-4" /></Button>
+      {listView()}
+    </div> : <ul className="space-y-2">
       {visible.slice(0, limit).map(({ a, s }) => {
         const st = STATUS[s];
         const open = openId === a.id;
@@ -315,7 +374,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
                   <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(a.id)}</span>
                   <span className="ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground">
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
-                    <span className="flex items-center gap-0.5" title="נכסים" aria-label={`${listings(a.id)} נכסים`}>{listings(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
+                    <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" title="הודעות עם ריטה" aria-label={`${pulse.messagesOf(a.id)} הודעות עם ריטה`}>{pulse.messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
                   </span>
                 </span>
@@ -338,7 +397,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
           </div>}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
-          {open && details(a)}
+          {open && <SlideDown>{details(a)}</SlideDown>}
         </li>;
       })}
     </ul>}
