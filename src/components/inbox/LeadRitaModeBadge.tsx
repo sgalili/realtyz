@@ -58,7 +58,7 @@ export function LeadRitaModeBadge({ leadId: givenLeadId, leadName, leadMode, lea
     </button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent dir="rtl" className="max-w-md" onClick={(event) => event.stopPropagation()}>
-        <DialogHeader><DialogTitle>אופן הפעילות מול הלקוח</DialogTitle><DialogDescription>התראה בלבד, חצי אוטומט עם אישור שלך, או אוטומטי. בחצי אוטומט ובאוטומטי בוחרים אם התשובות בשמך או בשם ריטה.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>אופן הפעילות מול הלקוח</DialogTitle><DialogDescription className="sr-only">בחירת אופן הפעילות</DialogDescription></DialogHeader>
         <RitaModeSelector label="אופן הפעילות מול הלקוח" value={shown} disabled={busy} identityScopes={scopes} resolveScope={async () => `lead:${await getId()}`} onChange={next => change(next)} />
       </DialogContent>
     </Dialog>

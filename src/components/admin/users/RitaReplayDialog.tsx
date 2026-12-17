@@ -36,7 +36,8 @@ const when = (iso: string) => new Date(iso).toLocaleString('he-IL', { day: '2-di
 export function RitaReplayButton({ id, name }: { id: string; name: string }) {
   const [open, setOpen] = useState(false);
   return <>
-    <Button variant="outline" size="sm" className="gap-1.5 self-start" onClick={() => setOpen(true)}><FlaskConical className="h-4 w-4" />בדיקה חוזרת של השיחות עם ריטה</Button>
+    {/* Manual only: it runs every message through Rita again, which costs AI calls, so an icon and not a background job. */}
+    <Button variant="outline" size="icon" className="h-8 w-8 self-start" aria-label="בדיקה חוזרת של השיחות עם ריטה" title="בדיקה חוזרת של השיחות עם ריטה" onClick={() => setOpen(true)}><FlaskConical className="h-4 w-4" /></Button>
     <RitaReplayDialog target={open ? { id, name } : null} onClose={() => setOpen(false)} />
   </>;
 }

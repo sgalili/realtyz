@@ -52,6 +52,9 @@ const intlPhone = (raw: string | null | undefined) => {
   return d.startsWith('972') ? d : d.startsWith('0') ? `972${d.slice(1)}` : d;
 };
 /** "לפני 5 דקות", "לפני 3 שעות", "לפני יומיים" */
+/** A reminder from my personal WhatsApp only opens the chat: 'nudge_open' until I confirm it went out ('nudge') or not ('nudge_void'). */
+type NoteKind = 'note' | 'nudge' | 'nudge_open' | 'nudge_void';
+
 export function ago(iso: string) {
   const ms = Date.now() - Date.parse(iso);
   const min = Math.max(1, Math.round(ms / 60000));
@@ -341,7 +344,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     }
     return map;
   } });
-  const saveNote = useMutation({ mutationFn: async ({ account, text, kind }: { account: CommandAccount; text: string; kind: 'note' | 'nudge' }) => {
+  const saveNote = useMutation({ mutationFn: async ({ account, text, kind }: { account: CommandAccount; text: string; kind: NoteKind }) => {
     const local = intlPhone(account.phone);
     let leadId: string | null = null;
     if (local) {
@@ -350,7 +353,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       leadId = data?.id ?? null;
     }
     const { error } = await (supabase as any).from('interaction_activity_log').insert({
-      user_id: user!.id, thread_key: leadId ? `lead:${leadId}` : `admin-user:${account.id}`, platform: kind === 'nudge' ? 'whatsapp' : 'internal', action_type: 'note',
+      user_id: user!.id, thread_key: leadId ? `lead:${leadId}` : `admin-user:${account.id}`, platform: kind !== 'note' ? 'whatsapp' : 'internal', action_type: 'note',
       actor_type: 'human', actor_id: user!.id, actor_label: 'סופר אדמין', content: text,
       metadata: { source: 'super_admin_user_note', kind, target_user_id: account.id, lead_id: leadId },
     });
@@ -386,7 +389,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const details = (a: CommandAccount) => {
     const name = a.full_name?.trim() || 'ללא שם';
     const signedIn = signedInOf(a);
-    const myNotes = notes.data?.[a.id] ?? [];
+    const myNotes = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'note' || n.kind === 'nudge');
     return <div className="border-t border-border/60">
             <div className="flex flex-wrap items-center gap-2 px-3 pt-3">{renderControls(a)}</div>
             {/* Instead of invitations: the one next step for this user, and a nudge from Rita to take it. */}
@@ -585,7 +588,10 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const credits = balanceOf(a.id) ?? 0;
         const phone = intlPhone(a.phone);
         const myNotes = notes.data?.[a.id] ?? [];
-        const lastNudge = myNotes.find(n => n.kind === 'nudge');
+        // The latest reminder event: a personal WhatsApp send only opens the chat, so it waits for my "נשלחה" before it counts.
+        const lastEvent = myNotes.find(n => n.kind === 'nudge' || n.kind === 'nudge_open' || n.kind === 'nudge_void');
+        const lastNudge = lastEvent?.kind === 'nudge' ? lastEvent : undefined;
+        const openNudge = lastEvent?.kind === 'nudge_open' ? lastEvent : undefined;
         const isNew = Date.parse(a.created_at) > since.current;
         return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none rounded-2xl border border-s-4 bg-card shadow-sm ${open ? '' : 'overflow-hidden'} [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
           {/* An open card keeps its whole top (face, name, counters, tip and actions) pinned under the tabs; only the details below scroll. */}
@@ -629,7 +635,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <Button size="sm" className="h-7 shrink-0 bg-amber-500 px-2.5 text-xs text-white hover:bg-amber-500/90" onClick={() => setLicenseOpenId(a.id)}>לטיפול</Button>
           </div>}
           {licenseOpenId === a.id && renderLicensePanel && <div className="mx-2.5 mt-2">{renderLicensePanel(a, () => setLicenseOpenId(null))}</div>}
-          {suggestion(s, female) && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
+          {openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs">
+            <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
+            <span className="min-w-0 flex-1 font-semibold">התזכורת נפתחה בוואטסאפ שלי {ago(openNudge.created_at)}. נשלחה?</span>
+            <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge_void' })}>לא</Button>
+            <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge' })}>נשלחה</Button>
+          </div>}
+          {!openNudge && suggestion(s, female) && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             <Lightbulb className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
             <span className="line-clamp-2 min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : `"${s === 'dormant' ? comebackLine(a, credits) : stepLine(nextStepOf(a), a)}"`}</span>
@@ -655,6 +667,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       </DialogContent>
     </Dialog>
 
-    <UserNudgeDialog target={nudge} adminFirst={adminFirst} onClose={() => setNudge(null)} onSent={(account, text, via) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: 'nudge' })} />
+    <UserNudgeDialog target={nudge} adminFirst={adminFirst} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
   </section>;
 }

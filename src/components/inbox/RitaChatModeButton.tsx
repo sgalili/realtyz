@@ -26,7 +26,7 @@ export function RitaChatModeButton({ leadId, mode }: { leadId: string; mode: Rit
     <Button variant="ghost" onClick={() => setOpen(true)}><Bot className="h-5 w-5" />אופן הפעילות של ריטה בשיחה</Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent dir="rtl" className="max-w-md">
-        <DialogHeader><DialogTitle>אופן הפעילות בשיחה הזו</DialogTitle><DialogDescription>התראה בלבד, חצי אוטומט עם אישור שלך, או אוטומטי. בחצי אוטומט ובאוטומטי בוחרים אם התשובות בשמך או בשם ריטה.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>אופן הפעילות בשיחה הזו</DialogTitle><DialogDescription className="sr-only">בחירת אופן הפעילות</DialogDescription></DialogHeader>
         <RitaModeSelector label="אופן הפעילות בשיחה" value={mode} disabled={busy} identityScopes={[`lead:${leadId}`]} onChange={mode => void change(mode)} />
       </DialogContent>
     </Dialog>
