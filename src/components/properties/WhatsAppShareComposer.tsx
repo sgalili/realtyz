@@ -167,7 +167,7 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
         </button>
         <button type="button" role="radio" aria-checked={channel === 'official'} className={tile(channel === 'official')} onClick={() => setChannel('official')}>
           <IdentityAvatar who="rita" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-          <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של ריטה</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{lead.data && serviceWindow.isLoading ? 'בודקת את חלון השיחה…' : windowOpen ? 'שיחה פתוחה, הודעה חופשית' : 'תבנית מאושרת'}</span></span>
+          <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של TORAFF</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{lead.data && serviceWindow.isLoading ? 'בודקת את חלון השיחה…' : windowOpen ? 'שיחה פתוחה, הודעה חופשית' : 'תבנית מאושרת'}</span></span>
         </button>
       </div>
       {/* Not connected yet: one tap to the free trial, or to the monthly plan once the trial was used. */}
@@ -207,7 +207,7 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
         <AlertDialogHeader>
           <AlertDialogTitle className="text-right">שליחת {prepared.length === 1 ? 'נכס אחד' : `${prepared.length} נכסים`} אל {contactName}</AlertDialogTitle>
           <AlertDialogDescription className="text-right">
-            {channel === 'official' ? `מהוואטסאפ הרשמי של ריטה, ${officialFree ? 'כהודעה חופשית' : 'בתבנית מאושרת'}` : personalAccount ? 'מהוואטסאפ שלך' : 'הוואטסאפ שלך ייפתח עם ההודעה מוכנה'}, {effectiveIdentity === 'rita' ? 'בשם ריטה' : 'בשמך'}. המשך הפעילות: {activityChoiceLabel(followup)}.
+            {channel === 'official' ? `מהוואטסאפ הרשמי של TORAFF, ${officialFree ? 'כהודעה חופשית' : 'בתבנית מאושרת'}` : personalAccount ? 'מהוואטסאפ שלך' : 'הוואטסאפ שלך ייפתח עם ההודעה מוכנה'}, {effectiveIdentity === 'rita' ? 'בשם ריטה' : 'בשמך'}. המשך הפעילות: {activityChoiceLabel(followup)}.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex-row-reverse gap-2 sm:justify-start">

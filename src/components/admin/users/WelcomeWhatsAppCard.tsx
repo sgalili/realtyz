@@ -39,7 +39,7 @@ export function WelcomeWhatsAppCard() {
   if (status.isError) return null;
   const via = s?.via ?? 'personal';
   const shownVia = viaDraft ?? via;
-  const viaText = via === 'personal' ? (s?.personal_ready === false ? 'הוואטסאפ האישי לא מחובר' : 'מהוואטסאפ שלי') : s?.official ? 'מהרשמי של ריטה' : 'אין תבנית מאושרת';
+  const viaText = via === 'personal' ? (s?.personal_ready === false ? 'הוואטסאפ האישי לא מחובר' : 'מהוואטסאפ שלי') : s?.official ? 'מהרשמי של TORAFF' : 'אין תבנית מאושרת';
   const tile = (on: boolean) => cn('flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-2 text-right text-xs font-semibold', on ? 'border-2 border-success bg-success/10' : 'border-border bg-card text-muted-foreground hover:bg-muted/50');
   // A single quiet line under the tabs: green when on, red when off. Tapping it opens the settings.
   return <div>
@@ -69,7 +69,7 @@ export function WelcomeWhatsAppCard() {
           {/* From which WhatsApp: my personal one by default; the official number only with a template Meta already approved. */}
           <div role="radiogroup" aria-label="מאיזה וואטסאפ נשלחת ההודעה" className="grid grid-cols-2 gap-2">
             <button type="button" role="radio" aria-checked={shownVia === 'personal'} className={tile(shownVia === 'personal')} onClick={() => setViaDraft(via === 'personal' ? null : 'personal')}><IdentityAvatar who="self" className="h-7 w-7 shrink-0 rounded-full object-cover" />הוואטסאפ שלי</button>
-            <button type="button" role="radio" aria-checked={shownVia === 'official'} className={tile(shownVia === 'official')} onClick={() => setViaDraft(via === 'official' ? null : 'official')}><IdentityAvatar who="rita" className="h-7 w-7 shrink-0 rounded-full object-cover" />הרשמי של ריטה</button>
+            <button type="button" role="radio" aria-checked={shownVia === 'official'} className={tile(shownVia === 'official')} onClick={() => setViaDraft(via === 'official' ? null : 'official')}><IdentityAvatar who="rita" className="h-7 w-7 shrink-0 rounded-full object-cover" />הרשמי של TORAFF</button>
           </div>
           {shownVia === 'personal' && s.personal_ready === false && <div className="flex justify-center"><PersonalWhatsAppGate source="הודעת ברוכים הבאים מהוואטסאפ האישי" /></div>}
           {viaDraft && <div className="flex justify-center gap-2">

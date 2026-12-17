@@ -52,7 +52,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-18b' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
-  { name: 'rita-engage', rev: '2026-12-18f' },
+  { name: 'rita-engage', rev: '2026-12-18g' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18b' },
   { name: 'green-instances-watch', rev: '2026-12-18a' },
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
