@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { ActivityFeed, useUserActivity } from './UserActivityDialog';
+import { RitaReplayButton } from './RitaReplayDialog';
 
 type Account = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null };
 type LastActivity = { user_id: string; last_at: string; last_kind: string; activity_count: number; last_sign_in_at?: string | null };
@@ -128,6 +129,7 @@ export function SignupDetails({ account, name, office, role, counts, onOpenCrm }
     <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
       {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words font-medium" dir={label === 'טלפון' || label === 'אימייל' ? 'ltr' : undefined} style={{ textAlign: 'right' }}>{value}</dd></div>)}
     </dl>
+    <RitaReplayButton id={account.id} name={name} />
     <ActivityFeed rows={feed.data} loading={feed.isLoading} failed={feed.isError} userName={name} userAvatar={account.avatar_url} className="max-h-96" />
   </div>;
 }
