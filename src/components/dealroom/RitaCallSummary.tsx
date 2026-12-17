@@ -11,7 +11,7 @@ export function RitaLatestCallBadge({ summary }: { summary: RitaCallSummaryData 
   const Icon = summary.direction === 'inbound' ? PhoneIncoming : PhoneOutgoing;
   return <span className="inline-flex items-center gap-1 text-xs text-primary" title={`${new Date(summary.started_at).toLocaleString('he-IL')} · ${RITA_CALL_ROLE_LABELS[summary.call_role]}`}>
     <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-    שיחת ריטה · {new Date(summary.started_at).toLocaleDateString('he-IL')}
+    {summary.direction === 'inbound' ? 'שיחה קולית נכנסת לריטה' : 'ריטה התקשרה'} · {new Date(summary.started_at).toLocaleDateString('he-IL')}
   </span>;
 }
 

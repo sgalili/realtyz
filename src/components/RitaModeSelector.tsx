@@ -17,7 +17,7 @@ const FROM_CUBE: Record<ActivityMode, RitaMode> = { alert: 'off', semi: 'semi', 
  * Rita's mode wherever it is set (chats, client cards, campaigns, scans): the same three cubes as campaigns,
  * and for semi and auto the "בשמי / בשם ריטה" choice, saved per scope in the workspace settings.
  */
-export function RitaModeSelector({ value, onChange, disabled, className, label = 'מצב ריטה', showCurrent = false, identityScopes = [] }: { value: RitaMode; onChange: (mode: RitaMode) => void | Promise<unknown>; disabled?: boolean; className?: string; size?: 'sm' | 'md' | 'lg'; label?: string; showCurrent?: boolean; hints?: Partial<Record<RitaMode, string>>; identityScopes?: string[] }) {
+export function RitaModeSelector({ value, onChange, disabled, className, label = 'מצב ריטה', showCurrent = false, identityScopes = [], resolveScope }: { value: RitaMode; onChange: (mode: RitaMode) => void | Promise<unknown>; disabled?: boolean; className?: string; size?: 'sm' | 'md' | 'lg'; label?: string; showCurrent?: boolean; hints?: Partial<Record<RitaMode, string>>; identityScopes?: string[]; /** Where the identity is saved when it is not known yet (a client card created on the first change). */ resolveScope?: () => Promise<string> }) {
   const { settings, update } = usePlatformSettings();
   const scope = identityScopes[0] ?? 'workspace';
   // "בשמי" goes out from the personal WhatsApp; until it is connected Rita answers in her name from the official number.
@@ -32,7 +32,7 @@ export function RitaModeSelector({ value, onChange, disabled, className, label =
     if (!draft) return;
     setSaving(true);
     try {
-      if (draft.identity !== identity) await update(ritaIdentityPatch(settings.extra, scope, draft.identity));
+      if (draft.identity !== identity) await update(ritaIdentityPatch(settings.extra, identityScopes[0] ?? (resolveScope ? await resolveScope() : scope), draft.identity));
       if (FROM_CUBE[draft.mode] !== value) await Promise.resolve(onChange(FROM_CUBE[draft.mode]));
       setDraft(null);
     } catch { toast.error('השמירה נכשלה'); }

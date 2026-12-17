@@ -10,8 +10,6 @@ import { usePlatformSettings } from '@/hooks/usePlatformSettings';
 import { RITA_MODE_LABEL, workspaceModePatch, workspaceRitaMode } from '@/lib/ritaMode';
 import { ritaIdentityFor } from '@/lib/ritaIdentity';
 import { supabase } from '@/integrations/supabase/client';
-import { useSessionHidden } from '@/hooks/useSessionHidden';
-import { X as CloseIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -33,7 +31,6 @@ async function call(body: Record<string, unknown>) {
 export function WindowNudgeCard() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useSessionHidden('admin-users:window-nudge-line');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [senderOpen, setSenderOpen] = useState(false);
@@ -49,7 +46,6 @@ export function WindowNudgeCard() {
     finally { setBusy(false); }
   };
   if (status.isError) return null;
-  if (hidden) return null;
   const personal = s?.via === 'personal';
   const sender = { word: s?.as_who === 'me' ? 'שלי' : 'ריטה' };
   // The nudge is on or off, sent in my name from my personal WhatsApp or in Rita's name from the official number.
@@ -73,7 +69,6 @@ export function WindowNudgeCard() {
         {modeText}{(s.rita_chats_7d ?? 0) > 0 ? ` · ${s.rita_chats_7d} שיחות` : ''}
       </button>}
     </div>
-    <button type="button" className="shrink-0 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורה עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => { setHidden(true); setOpen(false); }}><CloseIcon className="h-3.5 w-3.5" /></button>
     </div>
     {senderOpen && s && <div className="mb-2 space-y-2 rounded-2xl border bg-card p-3 text-right" dir="rtl">
       {/* The same cubes as every Rita mode menu; a change waits for the green approve button below. */}

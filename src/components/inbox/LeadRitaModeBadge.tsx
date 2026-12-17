@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Bot } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -15,7 +15,18 @@ import { leadModePatch, resolveRitaMode, workspaceRitaMode, type RitaMode } from
  * Who handles this client, next to the card's actions: a grey robot for notify only, otherwise the broker's
  * photo ("בשמי") or Rita's photo ("בשם ריטה") with an orange (semi) or green (auto) robot. A tap opens the mode window.
  */
-export function LeadRitaModeBadge({ leadId, leadName, leadMode, leadAutopilot, className }: { leadId: string; leadName?: string | null; leadMode?: string | null; leadAutopilot?: boolean | null; className?: string }) {
+export function LeadRitaModeBadge({ leadId: givenLeadId, leadName, leadMode, leadAutopilot, className, ensureLead }: { leadId?: string | null; leadName?: string | null; leadMode?: string | null; leadAutopilot?: boolean | null; className?: string; /** No client card yet: shows the workspace mode, and the first change creates the card through this. */ ensureLead?: () => Promise<string> }) {
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const leadId = givenLeadId ?? createdId;
+  const scopes = leadId ? [`lead:${leadId}`] : [];
+  // One pending creation shared by the identity save and the mode save of the same approval.
+  const creating = useRef<Promise<string> | null>(null);
+  const getId = async () => {
+    if (leadId) return leadId;
+    if (!ensureLead) throw new Error('no_lead');
+    creating.current ??= ensureLead().then(id => { setCreatedId(id); return id; });
+    return creating.current;
+  };
   const { settings } = usePlatformSettings();
   const mode = resolveRitaMode(leadMode, leadAutopilot, workspaceRitaMode(settings));
   const [open, setOpen] = useState(false);
@@ -28,7 +39,8 @@ export function LeadRitaModeBadge({ leadId, leadName, leadMode, leadAutopilot, c
   async function change(next: RitaMode) {
     setBusy(true);
     try {
-      const { error } = await supabase.from('leads').update(leadModePatch(next) as never).eq('id', leadId);
+      const id = await getId();
+      const { error } = await supabase.from('leads').update(leadModePatch(next) as never).eq('id', id);
       if (error) throw error;
       if (shown === 'off' && next !== 'off') { setOpen(false); setKickoff(next); }
       setCurrent(next);
@@ -42,14 +54,14 @@ export function LeadRitaModeBadge({ leadId, leadName, leadMode, leadAutopilot, c
       className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-muted ${className ?? ''}`}>
       {shown === 'off'
         ? <Bot className="h-6 w-6 text-muted-foreground" strokeWidth={1.8} aria-hidden />
-        : <RitaAutomationIcon mode={shown} scopes={[`lead:${leadId}`]} showPlus />}
+        : <RitaAutomationIcon mode={shown} scopes={scopes} showPlus />}
     </button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent dir="rtl" className="max-w-md" onClick={(event) => event.stopPropagation()}>
         <DialogHeader><DialogTitle>אופן הפעילות מול הלקוח</DialogTitle><DialogDescription>התראה בלבד, חצי אוטומט עם אישור שלך, או אוטומטי. בחצי אוטומט ובאוטומטי בוחרים אם התשובות בשמך או בשם ריטה.</DialogDescription></DialogHeader>
-        <RitaModeSelector label="אופן הפעילות מול הלקוח" value={shown} disabled={busy} identityScopes={[`lead:${leadId}`]} onChange={next => void change(next)} />
+        <RitaModeSelector label="אופן הפעילות מול הלקוח" value={shown} disabled={busy} identityScopes={scopes} resolveScope={async () => `lead:${await getId()}`} onChange={next => change(next)} />
       </DialogContent>
     </Dialog>
-    {kickoff && <RitaKickoffDialog leadId={leadId} leadName={leadName} mode={kickoff} identity={ritaIdentityFor(settings.extra as Record<string, unknown> | undefined, [`lead:${leadId}`])} open={!!kickoff} onOpenChange={o => { if (!o) setKickoff(null); }} />}
+    {kickoff && leadId && <RitaKickoffDialog leadId={leadId} leadName={leadName} mode={kickoff} identity={ritaIdentityFor(settings.extra as Record<string, unknown> | undefined, scopes)} open={!!kickoff} onOpenChange={o => { if (!o) setKickoff(null); }} />}
   </>;
 }

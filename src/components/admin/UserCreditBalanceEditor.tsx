@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Check, Loader2, Pencil, X } from 'lucide-react';
+import { Check, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const validCreditBalance = (value: string) => /^\d+(?:\.\d{1,2})?$/.test(value) && Number.isFinite(Number(value));
@@ -30,5 +30,5 @@ export function UserCreditBalanceEditor({ userId, name, balance }: { userId: str
     <Input aria-label={`יתרת קרדיטים עבור ${name}`} className="w-28" dir="ltr" inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} disabled={save.isPending} autoFocus aria-invalid={!validCreditBalance(value)} />
     <Button type="submit" variant="ghost" size="icon" title="שמירת יתרה" aria-label={`שמירת יתרה עבור ${name}`} disabled={save.isPending || !validCreditBalance(value)}>{save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}</Button>
     <Button type="button" variant="ghost" size="icon" title="ביטול" aria-label="ביטול עריכת יתרה" disabled={save.isPending} onClick={() => setEditing(false)}><X className="h-4 w-4" /></Button>
-  </form> : <div className="flex min-w-32 items-center gap-1"><span dir="ltr" className="tabular-nums">{Number(balance.balance_credits).toLocaleString('he-IL', { maximumFractionDigits: 2 })}</span><Button variant="ghost" size="icon" title="עריכת יתרת קרדיטים" aria-label={`עריכת יתרת קרדיטים עבור ${name}`} onClick={() => { setValue(String(Number(balance.balance_credits.toFixed(2)))); setEditing(true); }}><Pencil className="h-4 w-4" /></Button></div>;
+  </form> : <button type="button" className="rounded-md px-1.5 py-1 text-sm tabular-nums hover:bg-muted hover:underline" title="לחיצה לעריכת היתרה" aria-label={`${Number(balance.balance_credits).toLocaleString('he-IL', { maximumFractionDigits: 2 })} קרדיטים, עריכת יתרה עבור ${name}`} onClick={() => { setValue(String(Number(balance.balance_credits.toFixed(2)))); setEditing(true); }}>{Number(balance.balance_credits).toLocaleString('he-IL', { maximumFractionDigits: 2 })} קרדיטים</button>;
 }
