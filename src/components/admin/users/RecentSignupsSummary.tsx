@@ -105,13 +105,13 @@ export function RecentSignupsSummary({ accounts, roleLabel, officeOf, countsOf, 
   </section>;
 }
 
-function Face({ account, size = 'h-9 w-9' }: { account: Account; size?: string }) {
+export function Face({ account, size = 'h-9 w-9' }: { account: Account; size?: string }) {
   return account.avatar_url
     ? <img src={account.avatar_url} alt="" loading="lazy" className={`${size} shrink-0 rounded-full object-cover`} />
     : <span aria-hidden className={`${size} flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground`}>{(account.full_name || '?').trim().charAt(0)}</span>;
 }
 
-function SignupDetails({ account, name, office, role, counts, onOpenCrm }: { account: Account; name: string; office: string | null; role: string; counts?: { listings_count: number; buyers_count: number }; onOpenCrm: () => void }) {
+export function SignupDetails({ account, name, office, role, counts, onOpenCrm }: { account: Account; name: string; office: string | null; role: string; counts?: { listings_count: number; buyers_count: number }; onOpenCrm: () => void }) {
   const feed = useUserActivity(account.id);
   const facts: [string, string][] = [
     ['טלפון', account.phone ? formatPhoneDisplay(account.phone) : 'אין'],
