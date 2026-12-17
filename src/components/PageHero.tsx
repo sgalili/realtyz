@@ -244,16 +244,20 @@ function LeadsHeroAddButton() {
 
 function CampaignsHeroAddButton() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const label = 'יצירת קמפיין חדש';
+  // Opened from another screen (a property card, for example): back returns there.
+  const origin = readReturn(location.state);
   // Inside a specific channel view the hero offers a back action to the channel picker.
   if (searchParams.get('channel')) {
     return (
       <Button
         size="icon"
         variant="ghost"
-        onClick={() => setSearchParams(newCampaignSearch(), { replace: true })}
-        aria-label="חזרה לבחירת ערוץ"
-        title="חזרה לבחירת ערוץ"
+        onClick={() => origin?.returnTo ? navigate(origin.returnTo, { state: { restoreScroll: origin.returnScroll ?? 0 } }) : setSearchParams(newCampaignSearch(), { replace: true })}
+        aria-label={origin?.returnTo ? 'חזרה' : 'חזרה לבחירת ערוץ'}
+        title={origin?.returnTo ? 'חזרה' : 'חזרה לבחירת ערוץ'}
         className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
       >
         <ArrowLeft className="!h-5 !w-5" strokeWidth={2.5} />
@@ -538,9 +542,9 @@ export function PageHero() {
   void isPropertyDetail;
   // Inside a channel the title names it ("קמפיינים בוואטסאפ אישי") and counts only its campaigns.
   const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns") ? campaignChannelFromSearch(searchParams) : null;
-  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : title;
-  const clientPageKind = clientPageKindFromPath(location.pathname);
   const { data: sidebarCounts } = useSidebarCounts();
+  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') && (sidebarCounts?.listings ?? 0) > 0 ? 'לקוחות ונכסים' : title;
+  const clientPageKind = clientPageKindFromPath(location.pathname);
   const tasksTotal = useTasksTotal();
   const taskTabLive = useTaskTabCountsLive();
   const isTasksPage = /^\/(command-center|tasks)/.test(location.pathname);
@@ -748,7 +752,7 @@ export function PageHero() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" className="border-0 shadow-lg">
                   <DropdownMenuItem onSelect={() => navigate('/clients/all')} className={cn('text-base', location.pathname === '/clients/all' && 'font-bold')}>
-                    <span>כל הלקוחות</span>
+                    <span>{(sidebarCounts?.listings ?? 0) > 0 ? 'לקוחות ונכסים' : 'כל הלקוחות'}</span>
                     <span className="ms-auto tabular-nums">({sidebarCounts?.clients ?? 0})</span>
                   </DropdownMenuItem>
                   {CLIENT_TYPE_NAVIGATION.map(({ kind, label, path }) => (

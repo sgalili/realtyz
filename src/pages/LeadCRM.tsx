@@ -1,4 +1,5 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
+import { ClientsAddButton } from '@/components/leads/ClientsAddButton';
 import { TypewriterBanner } from '@/components/public/TypewriterBanner';
 import { ClientWhatsAppScanPanel } from '@/components/leads/ClientWhatsAppScanPanel';
 import { CardToolButton, CardToolPanel, FitToScreenBottom, ChatsIcon, HousePlusIcon, PersonPlusIcon, SignaturePlusIcon, WhatsAppScanIcon } from '@/components/leads/cardTools/CardTools';
@@ -2025,8 +2026,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const peopleCount = lockedKind === 'seller' ? ownerCounts?.sellerClients : lockedKind === 'landlord' ? ownerCounts?.landlordClients : ownerCounts?.clients;
   const peopleLabel = lockedKind === 'seller' ? 'מוכרים' : lockedKind === 'landlord' ? 'משכירים' : 'לקוחות';
   const [ownerSearch, setOwnerSearch] = useSearchParams();
-  const ownerView: 'properties' | 'clients' = ownerSearch.get('view') === 'clients' ? 'clients' : 'properties';
-  const setOwnerView = (v: 'properties' | 'clients') => setOwnerSearch(current => { const next = new URLSearchParams(current); if (v === 'clients') next.set('view', 'clients'); else next.delete('view'); return next; }, { replace: true });
+  const ownerView: 'properties' | 'clients' = ownerSearch.get('view') === 'clients' ? 'clients' : ownerSearch.get('view') === 'properties' ? 'properties' : allClients && !lockedKind ? 'clients' : 'properties';
+  const setOwnerView = (v: 'properties' | 'clients') => setOwnerSearch(current => { const next = new URLSearchParams(current); next.set('view', v); return next; }, { replace: true });
   const clientCardPending = Boolean(selectedVoterId);
   const selectedClientKind = selectedVoter ? String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category ?? '') : '';
   // Every type the client holds: the main one first, then the extra ones (a client can be a seller and a buyer together).
@@ -2155,7 +2156,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
       {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="mt-2.5 flex min-w-0"><TypewriterBanner brokersOnly /></div>}
       {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="mx-auto mb-2 mt-0.5 flex w-full max-w-xs rounded-full bg-muted p-1">
-        {(['properties', 'clients'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} נכסים`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
+        {(['clients', 'properties'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} נכסים`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
       </div>}
       {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : undefined} ownOnly hideBanner /></Suspense>}
       {/* Data Table */}
@@ -2467,6 +2468,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           )}
         </CardContent>
       </Card>}
+      {!embeddedLeadId && !managedLeadOpen && !selectedVoterId && !(ownerKind && ownerView === 'properties') && <ClientsAddButton label={lockedKind === 'seller' ? 'הוסף מוכרים' : lockedKind === 'landlord' ? 'הוסף משכירים' : lockedKind === 'buyer' ? 'הוסף קונים' : lockedKind === 'renter' ? 'הוסף שוכרים' : 'הוסף לקוחות'} />}
 
       {/* Communication Status Info Dialog */}
       <Dialog open={statusInfoOpen} onOpenChange={setStatusInfoOpen}>
