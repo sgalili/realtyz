@@ -113,7 +113,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
   const originOf = (a: CommandAccount) => {
     const base = sourceOf(a.id);
     const first = pulse.firstRitaChannelOf(a.id);
-    if (base === 'הרשמה עצמית' && first?.channel === 'whatsapp' && Date.parse(first.at) <= Date.parse(a.created_at) + 600000) return 'הגיע דרך ריטה בוואטסאפ';
+    if ((base === 'הרשמה עצמית' || base.startsWith('כניסה ישירה')) && first?.channel === 'whatsapp' && Date.parse(first.at) <= Date.parse(a.created_at) + 600000) return 'הגיע דרך ריטה בוואטסאפ';
     return base;
   };
   const [tab, setTab] = useState<TabKey>('recent');

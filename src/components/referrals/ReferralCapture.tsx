@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { captureRefFromLocation, getStoredRefCode } from '@/lib/referralAttribution';
+import { readSignupSource } from '@/lib/signupSource';
 
 const db = supabase as any;
 
@@ -37,6 +38,15 @@ export function ReferralCapture() {
         attributed.current = null;
       }
     })();
+  }, [user?.id]);
+
+  // Where the new account came from: saved once, and only on a fresh account (the server checks both).
+  useEffect(() => {
+    if (!user?.id) return;
+    const done = `toraff_signup_source_sent:${user.id}`;
+    try { if (localStorage.getItem(done)) return; } catch { return; }
+    const source = readSignupSource() ?? { at: new Date().toISOString() };
+    void db.rpc('record_signup_source', { _source: source }).then(({ error }: { error: unknown }) => { if (!error) try { localStorage.setItem(done, '1'); } catch { /* noop */ } });
   }, [user?.id]);
 
   return null;
