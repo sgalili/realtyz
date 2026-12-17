@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useMonthlyFreeCredits } from '@/hooks/useMonthlyFreeCredits';
+import { useBonusCredits } from '@/hooks/useBonusCredits';
 import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -36,39 +36,39 @@ export function PlatformModeToggle() {
       <Switch aria-label="הפעלת לוח ציבורי ושותפים" checked={full} disabled={isLoading || save.isPending}
         onCheckedChange={(v) => save.mutate(v ? 'full_marketplace' : 'brokers_only')} />
     </CardContent></Card>
-    <MonthlyFreeCreditsSetting />
+    <DailyBonusCreditsSetting />
     <PersonalWaTrialDaysSetting />
   </div>);
 }
 
-/** Super Admin-only: the monthly free credits top-up; the server grant reads the same saved value. */
-function MonthlyFreeCreditsSetting() {
+/** Super Admin-only: the daily bonus that resets every day; the welcome gift is edited in the billing screen. */
+function DailyBonusCreditsSetting() {
   const qc = useQueryClient();
-  const query = useMonthlyFreeCredits();
+  const query = useBonusCredits();
   const [value, setValue] = useState('');
-  useEffect(() => { if (query.data !== undefined) setValue(String(query.data)); }, [query.data]);
+  useEffect(() => { if (query.data !== undefined) setValue(String(query.data.daily)); }, [query.data]);
   const n = Number(value);
   const valid = value.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100000;
   const save = useMutation({
     mutationFn: async () => {
       const { data: u } = await supabase.auth.getUser();
-      const { data, error } = await supabase.from('platform_system_settings')
-        .update({ monthly_free_credits: n, updated_at: new Date().toISOString(), updated_by: u.user?.id ?? null })
-        .eq('id', true).select('monthly_free_credits').maybeSingle();
+      const { data, error } = await (supabase as any).from('platform_system_settings')
+        .update({ daily_bonus_credits: n, updated_at: new Date().toISOString(), updated_by: u.user?.id ?? null })
+        .eq('id', true).select('daily_bonus_credits').maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error('אין הרשאה לשנות את הקרדיטים החודשיים');
-      return Number(data.monthly_free_credits);
+      if (!data) throw new Error('אין הרשאה לשנות את הבונוס היומי');
+      return Number(data.daily_bonus_credits);
     },
-    onSuccess: (v) => { qc.setQueryData(['monthly-free-credits'], v); toast.success(`נשמר: ${v} קרדיטים חינם בחודש`); },
+    onSuccess: (v) => { void qc.invalidateQueries({ queryKey: ['bonus-credits'] }); toast.success(`נשמר: ${v} קרדיטי בונוס בכל יום`); },
     onError: (e: Error) => toast.error(e.message),
   });
   return <Card><CardContent className="flex flex-wrap items-end justify-between gap-3 p-4">
     <div className="min-w-0 space-y-1">
-      <label htmlFor="monthly-free-credits" className="font-bold">קרדיטים חינם בכל חודש</label>
-      <p className="text-sm text-muted-foreground">היתרה של כל משתמש מושלמת לסכום הזה בתחילת כל חודש. קרדיטים שנרכשו נשמרים.</p>
+      <label htmlFor="daily-bonus-credits" className="font-bold">קרדיטי בונוס בכל יום</label>
+      <p className="text-sm text-muted-foreground">מתאפסים כל יום בחצות ולא נצברים. נוצלים לפני מתנת ההצטרפות ולפני קרדיטים בתשלום.</p>
     </div>
     <div className="flex items-center gap-2">
-      <Input id="monthly-free-credits" type="number" dir="ltr" min={0} max={100000} className="w-24" value={value} onChange={e => setValue(e.target.value)} />
+      <Input id="daily-bonus-credits" type="number" dir="ltr" min={0} max={100000} className="w-24" value={value} onChange={e => setValue(e.target.value)} />
       <Button onClick={() => save.mutate()} disabled={!valid || save.isPending || query.isLoading}>שמירה</Button>
     </div>
   </CardContent></Card>;

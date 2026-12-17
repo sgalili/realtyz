@@ -52,6 +52,7 @@ export function CreditBalancePill() {
         dir="rtl"
         className="h-auto gap-1.5 rounded-full border-warning/30 bg-warning/20 px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-warning/30"
         aria-label="יתרת קרדיטים"
+        title={wallet ? `בונוס יומי ${fmtCompactCredits(ilsToCredits(wallet.dailyBonus))} · מתנת הצטרפות ${fmtCompactCredits(ilsToCredits(wallet.welcomeBonus))} · בתשלום ${fmtCompactCredits(ilsToCredits(wallet.paid))}` : undefined}
       >
         <Wallet className="h-3.5 w-3.5" />
         <span className="font-bold tabular-nums text-[15px]">{isLoading ? '…' : fmtCompactCredits(ilsToCredits(balance))}</span>

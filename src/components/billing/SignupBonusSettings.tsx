@@ -20,13 +20,13 @@ export function SignupBonusSettings() {
     setSaving(true);
     const { error } = await supabase.rpc('set_signup_bonus_settings', { _credits: Number(value) });
     setSaving(false);
-    if (error) { toast.error('לא ניתן לשמור את בונוס ההרשמה'); return; }
-    toast.success('בונוס ההרשמה נשמר'); void qc.invalidateQueries({ queryKey: ['signup-bonus-settings'] });
+    if (error) { toast.error('לא ניתן לשמור את מתנת ההצטרפות'); return; }
+    toast.success('מתנת ההצטרפות נשמרה'); void qc.invalidateQueries({ queryKey: ['signup-bonus-settings'] }); void qc.invalidateQueries({ queryKey: ['bonus-credits'] });
   };
   return <section className="space-y-3 border-b py-4" dir="rtl">
-    <h2 className="flex items-center gap-2 font-semibold"><Gift className="h-5 w-5 text-success" />בונוס הרשמה</h2>
+    <h2 className="flex items-center gap-2 font-semibold"><Gift className="h-5 w-5 text-success" />מתנת הצטרפות</h2>
     <div className="flex items-end justify-between gap-3">
-      <div className="space-y-1"><Label htmlFor="signup-bonus-credits">קרדיטים חינם למשתמש חדש</Label>
+      <div className="space-y-1"><Label htmlFor="signup-bonus-credits">קרדיטים מתנה למשתמש חדש, נשארים עד שמנצלים</Label>
         <Input id="signup-bonus-credits" type="number" dir="ltr" min={0} max={1000000} step="0.01" value={value} onChange={event => setValue(event.target.value)} className="w-36" /></div>
       <Button onClick={() => void save()} disabled={query.isError || query.isLoading || saving || !value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 1000000}>שמירה</Button>
     </div>
