@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
+import { UserNudgeDialog } from './UserNudgeDialog';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 
 export type CommandAccount = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null; gender?: string | null; is_suspended?: boolean | null };
@@ -56,17 +57,6 @@ export function ago(iso: string) {
 }
 const actionText = (last: LastAction, female: boolean) => `${(female ? FEMALE_ACTION : ACTION_LABEL)[last.kind] ?? (female ? 'פעילה' : 'פעיל')} · ${ago(last.at)}`;
 
-/** A ready WhatsApp message per stage, by the user's gender, first name only. */
-function nudgeText(status: StatusKey, account: CommandAccount, from: string, credits: number) {
-  const f = account.gender === 'female';
-  const g = (m: string, w: string) => (f ? w : m);
-  const hi = `היי ${firstName(account.full_name) || ''}`.trim();
-  const me = from ? `כאן ${from} מצוות TORAFF` : 'כאן צוות TORAFF';
-  if (status === 'stuck') return `${hi}, ${me} 👋\nראיתי שנרשמת ועוד לא התחלת. רוצה שריטה תעלה בשבילך את הנכסים הראשונים? זה לוקח דקה, רק לכתוב לה "תעלי את הנכסים שלי".`;
-  if (status === 'dormant') return `${hi}, ${me} 👋\nמזמן לא ראינו אותך במערכת.${credits > 0 ? ` יש לך ${Math.round(credits)} קרדיטים בארנק שמחכים לך.` : ''} ריטה מוכנה להמשיך מאיפה שעצרת, רק לכתוב לה.`;
-  if (status === 'new') return `${hi}, ${g('ברוך הבא', 'ברוכה הבאה')} ל TORAFF! ${me}, ואני כאן לכל שאלה.\nהכי מהיר להתחיל: לכתוב לריטה "תעלי את הנכסים שלי".`;
-  return `${hi}, ${me} 💪\nרואים ש${g('אתה עובד', 'את עובדת')} יפה במערכת. יש משהו שנוכל לשפר בשבילך?`;
-}
 const suggestion = (s: StatusKey, f: boolean) => ({
   stuck: `${f ? 'נרשמה ולא התחילה' : 'נרשם ולא התחיל'}. כדאי לשלוח הודעה קצרה עם צעד ראשון.`,
   dormant: `${f ? 'לא פעילה' : 'לא פעיל'} כבר זמן מה. כדאי להזכיר ולהחזיר לפעילות.`,
@@ -120,7 +110,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
   const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(30);
   const [note, setNote] = useState<{ account: CommandAccount; text: string } | null>(null);
-  const [nudge, setNudge] = useState<{ account: CommandAccount; text: string } | null>(null);
+  const [nudge, setNudge] = useState<{ account: CommandAccount; status: StatusKey; credits: number } | null>(null);
   const adminFirst = firstName(accounts.find(a => a.id === user?.id)?.full_name);
 
   // The Super Admin's own notes and reminders about each account, newest first.
@@ -232,10 +222,10 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
           {suggestion(s, female) && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             <Lightbulb className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             <span className="min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : suggestion(s, female)}</span>
-            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, text: nudgeText(s, a, adminFirst, credits) })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
+            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: s, credits })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
           </div>}
           <div className="flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2" role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
-            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="שיחת וואטסאפ" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, text: nudgeText(s, a, adminFirst, credits) })}><WhatsAppIcon className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="הודעת וואטסאפ (ברירת מחדל: הרשמי של ריטה)" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, status: s, credits })}><WhatsAppIcon className="h-4 w-4" /></button>
             <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
             <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
@@ -274,22 +264,6 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
       </DialogContent>
     </Dialog>
 
-    <Dialog open={!!nudge} onOpenChange={o => { if (!o) setNudge(null); }}>
-      <DialogContent dir="rtl" className="max-w-md text-right">
-        <DialogHeader className="text-right"><DialogTitle>הודעת וואטסאפ אל {firstName(nudge?.account.full_name) || 'המשתמש'}</DialogTitle></DialogHeader>
-        <p className="text-xs text-muted-foreground">ההודעה תיפתח בוואטסאפ שלך, ותישלח רק כשתלחץ שליחה שם. אפשר לערוך אותה כאן.</p>
-        <Textarea rows={6} value={nudge?.text ?? ''} onChange={e => nudge && setNudge({ ...nudge, text: e.target.value })} aria-label="תוכן ההודעה" />
-        <DialogFooter className="flex-row justify-between gap-2 sm:justify-between">
-          <Button variant="outline" onClick={() => setNudge(null)}>ביטול</Button>
-          <Button className="bg-success text-success-foreground hover:bg-success/90" disabled={!nudge?.text.trim()} onClick={() => {
-            if (!nudge) return;
-            const phone = intlPhone(nudge.account.phone);
-            window.open(`https://wa.me/${phone}?text=${encodeURIComponent(nudge.text.trim())}`, '_blank', 'noopener');
-            saveNote.mutate({ account: nudge.account, text: nudge.text.trim(), kind: 'nudge' });
-            setNudge(null);
-          }}><WhatsAppIcon className="h-4 w-4" />פתיחה בוואטסאפ (הודעה אחת)</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <UserNudgeDialog target={nudge} adminFirst={adminFirst} onClose={() => setNudge(null)} onSent={(account, text, via) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: 'nudge' })} />
   </section>;
 }

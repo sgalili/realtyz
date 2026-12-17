@@ -16,6 +16,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: DEPLOY_TRACKER_MIGRATION, what: 'דף ההרצות הזה' },
   { name: '20261217200000_welcome_credits_backfill', what: '20 קרדיטי פתיחה למשתמשים קיימים' },
   { name: '20261217220000_signup_source', what: 'שמירת המקור של כל נרשם' },
+  { name: '20261217230000_super_admin_set_user_type', what: 'שינוי סוג משתמש בסופר אדמין' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

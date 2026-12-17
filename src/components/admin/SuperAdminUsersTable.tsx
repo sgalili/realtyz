@@ -124,10 +124,14 @@ export function SuperAdminUsersTable() {
     if (response.error) throw response.error;
   }, onSuccess: refresh, onError: () => toast.error('עדכון המשתמש נכשל') });
   const changeType = useMutation({ mutationFn: async (c: { id: string; type: AppRole; current: AppRole[] }) => {
+    // One server step that replaces the type; the direct table writes stay as a fallback until it is deployed.
+    const viaRpc = await (supabase.rpc as any)('super_admin_set_user_type', { _user_id: c.id, _type: c.type });
+    if (!viaRpc.error) return;
+    if (viaRpc.error.code !== 'PGRST202' && !/Could not find the function/i.test(viaRpc.error.message ?? '')) throw viaRpc.error;
     const remove = c.current.filter(r => USER_TYPES.includes(r) && r !== c.type);
     if (remove.length) { const r = await supabase.from('user_roles').delete().eq('user_id', c.id).in('role', remove); if (r.error) throw r.error; }
     if (!c.current.includes(c.type)) { const r = await supabase.from('user_roles').insert({ user_id: c.id, role: c.type }); if (r.error) throw r.error; }
-  }, onSuccess: async () => { setTypeChange(null); await refresh(); toast.success('סוג המשתמש עודכן'); }, onError: () => toast.error('עדכון סוג המשתמש נכשל') });
+  }, onSuccess: async () => { setTypeChange(null); await refresh(); toast.success('סוג המשתמש עודכן'); }, onError: (e: any) => toast.error(`עדכון סוג המשתמש נכשל${e?.message ? `: ${e.message}` : ''}`) });
   const saveDraft = useMutation({ mutationFn: async (d: EditDraft) => {
     const { error } = await supabase.from('profiles').update({
       ...(!d.identityLocked ? { full_name: d.full_name.trim() || null, city: d.city.trim() || null } : {}), email: d.email.trim() || null, phone: d.phone.trim() || null,
