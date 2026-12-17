@@ -302,7 +302,8 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
             <span className="min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : suggestion(s, female)}</span>
             {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: s, credits })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
           </div>}
-          {actionBar(a, s, credits, false)}
+          {/* Quick actions show only on an open card. */}
+          {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
           {open && details(a)}
         </li>;
       })}
