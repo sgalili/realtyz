@@ -239,6 +239,41 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const extra = tabs.getBoundingClientRect().top - parent.getBoundingClientRect().top - pinned;
     if (extra > 1) setLift(l => Math.min(24, l + extra));
   }, [view]);
+  // Swiping the content up hides the search row and leaves only the five tabs pinned; swiping down shows it again.
+  const [barHidden, setBarHidden] = useState(false);
+  useEffect(() => {
+    const last = new WeakMap<EventTarget, number>();
+    let acc = 0; let quietUntil = 0;
+    const toggle = (hide: boolean) => {
+      acc = 0;
+      if (hide && tabsRef.current?.contains(document.activeElement)) return;
+      setBarHidden(h => { if (h !== hide) quietUntil = Date.now() + 400; return hide; });
+    };
+    const onScroll = (e: Event) => {
+      const el = e.target === document ? document.scrollingElement : e.target as Element | null;
+      if (!el || !(el instanceof Element) || !el.contains(tabsRef.current) && !tabsRef.current?.parentElement?.contains(el)) return;
+      const top = el.scrollTop; const prev = last.get(el) ?? top; last.set(el, top);
+      if (Date.now() < quietUntil) return;
+      if (top <= 0) { toggle(false); return; }
+      const d = top - prev; acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+      if (acc > 12) toggle(true); else if (acc < -12) toggle(false);
+    };
+    // At the very top of a list nothing scrolls, so a downward swipe or wheel there still brings the row back.
+    let touchY: number | null = null;
+    const onTouchStart = (e: TouchEvent) => { touchY = e.touches[0]?.clientY ?? null; };
+    const onTouchMove = (e: TouchEvent) => { const y = e.touches[0]?.clientY; if (touchY == null || y == null) return; if (y - touchY > 24) { touchY = y; toggle(false); } };
+    const onWheel = (e: WheelEvent) => { if (e.deltaY < -8) toggle(false); };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: true });
+    document.addEventListener('wheel', onWheel, { passive: true });
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('wheel', onWheel);
+    };
+  }, []);
   // The list fills the screen right below the pinned tabs.
   const [fit, setFit] = useState({ max: 520, top: 160 });
   useEffect(() => {
@@ -253,9 +288,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       const head = listRef.current?.querySelector('thead'); if (head) setHeadH(head.getBoundingClientRect().height);
     };
     measure();
+    // The search row folds over 300ms: measure again once it settles.
+    const later = window.setTimeout(measure, 320);
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [view, full]);
+    return () => { clearTimeout(later); window.removeEventListener('resize', measure); };
+  }, [view, full, barHidden]);
   // Going full screen brings the table's column titles right under the blue hero; going back shows the tabs again.
   useEffect(() => {
     if (view !== 'list') return;
@@ -614,10 +651,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
     <div ref={tabsRef} className="sticky -top-[8px] z-30 bg-background pb-1.5 pt-[9px]" style={lift ? { marginTop: -lift } : undefined}>
     {/* Always above the tabs: the eye on the right, the view switch on the left, and the search opens slowly between them. */}
+    <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${barHidden ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`} inert={barHidden || undefined}>
+    <div className="min-h-0 overflow-hidden">
     <div className="mb-1.5 flex items-center gap-1.5">
       {eye ?? <span className="w-8 shrink-0" aria-hidden />}
       <SearchReveal open={searchOpen} id="admin-users-search" className="min-w-0 flex-1">{searchSlot}</SearchReveal>
       <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
+    </div>
+    </div>
     </div>
     <div role="tablist" aria-label="סינון משתמשים לפי מצב" className="grid grid-cols-5 gap-1.5">
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
