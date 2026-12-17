@@ -159,7 +159,7 @@ ${shareUrl}
 מוזמנ/ת להגיב כאן ואחזור אליך.`;
 }
 
-function buildMultiMessage(
+export function buildMultiPropertyShareMessage(
   items: Array<{ r: UnifiedResult; url: string }>,
   recipientName?: string | null,
 ): string {
@@ -203,7 +203,7 @@ export async function shareProperties(
   const text =
     minted.length === 1
       ? buildPropertyShareMessage(minted[0].r, minted[0].url, recipientName)
-      : buildMultiMessage(minted, recipientName);
+      : buildMultiPropertyShareMessage(minted, recipientName);
 
   if (mode === 'whatsapp') {
     // With an explicit recipient we dispatch through our official Meta WBA

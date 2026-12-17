@@ -25,6 +25,21 @@ import { chatPreviewTime } from '@/lib/chatPreviewTime';
 import { supabase } from '@/integrations/supabase/client';
 import { waMediaSchema, type WaCampaignMedia } from '@/lib/whatsappCampaignOptions';
 import { toast } from 'sonner';
+import { usePlatformSettings } from '@/hooks/usePlatformSettings';
+import { resolveRitaMode, workspaceRitaMode, RITA_MODE_LABEL } from '@/lib/ritaMode';
+import { ritaIdentityFor } from '@/lib/ritaIdentity';
+import { LeadRitaModeBadge } from './LeadRitaModeBadge';
+
+/** A send failure in words the broker understands, instead of a generic line. */
+function personalSendError(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error ?? '');
+  const hebrew = text.match(/[\u0590-\u05FF][^"\]\[{}]*/);
+  if (/disconnected|not connected|מחובר/i.test(text)) return 'הוואטסאפ האישי אינו מחובר כרגע. יש לחבר אותו מחדש בהגדרות ולנסות שוב.';
+  if (/limit|cap|מכסה|יומי/i.test(text)) return 'הגעת למכסת השליחות היומית מהוואטסאפ האישי. אפשר לנסות שוב מחר.';
+  if (/invalid_file|storage|upload/i.test(text)) return 'הקובץ לא עלה. יש לנסות קובץ אחר.';
+  if (hebrew) return hebrew[0].trim();
+  return 'ההודעה לא נשלחה. יש לבדוק שהוואטסאפ האישי מחובר ולנסות שוב.';
+}
 
 export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: boolean; paneOnly?: boolean }) {
   const {user}=useAuth();const [params,setParams]=useSearchParams();const client=useQueryClient();
@@ -49,6 +64,13 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
   const readProfile=useServerFn(getPersonalWaProfile);const readContact=useServerFn(getPersonalWaContactDetails);const readGroup=useServerFn(getPersonalWaGroupDetails);const navigate=useNavigate();
   const ownPhoto=useQuery({queryKey:['personal-wa-own-photo',user?.id,account?.id],enabled:active&&!!user&&!!account,staleTime:3600000,retry:false,queryFn:async()=>(await readProfile({data:{workspace:user!.id,accountId:account!.id}})).avatarUrl??null});
   const contactPhoto=useQuery({queryKey:['personal-wa-chat-photo',user?.id,account?.id,chat],enabled:active&&!!user&&!!account&&!!chat,staleTime:3600000,retry:false,queryFn:async()=>{const ids=[chat!];const rows=/@g\.us$/.test(chat!)?await readGroup({data:{workspace:user!.id,ids,accountId:account!.id}}):/@c\.us$/.test(chat!)?await readContact({data:{workspace:user!.id,ids,accountId:account!.id}}):[];return rows[0]?.photo??null;}});
+  const chatPhone=chat&&/^972\d{8,9}@c\.us$/.test(chat)?chat.split('@')[0]!:null;
+  const sendable=!!chat&&(/^972\d{8,9}@c\.us$/.test(chat)||/^[\d-]+@g\.us$/.test(chat));
+  const chatLead=useQuery({queryKey:['personal-wa-chat-lead',user?.id,chatPhone],enabled:active&&!!user&&!!chatPhone,staleTime:60000,queryFn:async()=>{const local=`0${chatPhone!.slice(3)}`;const {data}=await supabase.from('leads').select('id, rita_mode, ai_autopilot').eq('workspace_owner_id',user!.id).in('phone_number',[chatPhone!,local,`+${chatPhone}`]).limit(1).maybeSingle();return data as {id:string;rita_mode:string|null;ai_autopilot:boolean|null}|null;}});
+  const {settings:ritaSettings}=usePlatformSettings();
+  // How this conversation continues: the client card's choice, else the workspace setting. Every send from here carries it.
+  const chatRitaMode=resolveRitaMode(chatLead.data?.rita_mode,chatLead.data?.ai_autopilot,workspaceRitaMode(ritaSettings));
+  const chatFollowup={mode:chatRitaMode,identity:ritaIdentityFor(ritaSettings.extra,chatLead.data?[`lead:${chatLead.data.id}`]:[])} as const;
   /** The contact's photo opens their CRM card. */
   async function openLeadCard(){
     if(!user||!chat||!/@c\.us$/.test(chat)){toast.info('לקבוצה אין כרטיס לקוח');return;}
@@ -75,8 +97,8 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
         const { error } = await supabase.storage.from('personal-wa-media').upload(path, file, { contentType: file.type, upsert: false });
         if (error) throw error;
       }
-      await launch({data:{workspace:user.id,accountId:account.id,batch:crypto.randomUUID(),kind:/@g\.us$/.test(chat)?'group':'contact',targets:[{id:chat,name:selected?.name??chat}],message:body.trim(),acknowledged:true,immediate:true,...(media ? {media} : {})}});setBody('');setFile(null);await client.invalidateQueries({queryKey:['personal-wa-chats',user.id]});await client.invalidateQueries({queryKey:['personal-wa-chat',user.id]});}
-    catch{setSendError('ההודעה לא הושלמה. יש לבדוק את תוצאת השליחה בחשבון לפני ניסיון נוסף.');}
+      const outcome=await launch({data:{workspace:user.id,...(account.secondary?{accountId:account.id}:{}),batch:crypto.randomUUID(),kind:/@g\.us$/.test(chat)?'group':'contact',targets:[{id:chat,name:selected?.name??chat}],message:body.trim(),acknowledged:true,immediate:true,...(/@c\.us$/.test(chat)?{followup:chatFollowup}:{}),...(media ? {media} : {})}});if(!outcome.accepted&&!outcome.pending)throw new Error('השליחה לא התקבלה בחשבון הוואטסאפ. יש לבדוק שהחשבון מחובר ולנסות שוב.');setBody('');setFile(null);await client.invalidateQueries({queryKey:['personal-wa-chats',user.id]});await client.invalidateQueries({queryKey:['personal-wa-chat',user.id]});}
+    catch(error){setSendError(personalSendError(error));}
     finally{setBusy(false);}
   }
   return <section aria-label="שיחת לקוח" className={`grid min-h-0 flex-1 grid-cols-1 overflow-hidden ${paneOnly ? '' : 'lg:grid-cols-[20rem_minmax(0,1fr)]'}`} dir="rtl">
@@ -94,23 +116,24 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
       </div>
     </div>}
     <div className={`${chat?'flex':'hidden lg:flex'} min-h-0 min-w-0 flex-col overflow-hidden border-s border-border`}>
-      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2><ChatHeaderActions><PersonalWaChatActions body={selected?.body ?? ''} onOrigin={() => setOrigin(true)} /></ChatHeaderActions></header>
+      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2>{chatLead.data?<LeadRitaModeBadge leadId={chatLead.data.id} leadMode={chatLead.data.rita_mode} leadAutopilot={chatLead.data.ai_autopilot}/>:chatPhone?<span className="shrink-0 text-xs text-muted-foreground" title="אין כרטיס לקוח, לפי הגדרת המשרד">{RITA_MODE_LABEL[chatRitaMode]}</span>:null}<ChatHeaderActions><PersonalWaChatActions body={selected?.body ?? ''} onOrigin={() => setOrigin(true)} /></ChatHeaderActions></header>
         <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
           {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>הודעות קודמות</Button>}
           <PersonalWaChatBubbles messages={messages} me={{name:'אני',photo:ownPhoto.data??null}} contact={{name:selected?.name??chat,photo:contactPhoto.data??null}} onContact={()=>void openLeadCard()} onOrigin={()=>setOrigin(true)}/>
           {instance&&/^972\d{8,9}@c\.us$/.test(chat)&&<CampaignReplyDrafts instance={instance} chat={chat}/>}
           {sendError&&<p role="alert" className="text-sm text-destructive">{sendError}</p>}
+          {!sendable&&<p role="status" className="text-sm text-muted-foreground">לשיחה הזו אין מספר טלפון ישראלי (למשל ערוץ או חשבון עסקי), ולכן אפשר להשיב לה רק מהטלפון עצמו.</p>}
         </div>
         {file && <div className="flex items-center justify-between gap-2 px-3 text-sm"><span className="truncate">{file.name}</span><Button variant="ghost" size="sm" disabled={busy} onClick={() => setFile(null)}>הסר קובץ</Button></div>}
         <ChatComposerForm onSubmit={()=>{if((body.trim()||file)&&!busy)setConfirm(true);}}>
           <input ref={attachmentInput} type="file" className="hidden" onChange={event => { const next = event.target.files?.[0]; if (next) { const result = waMediaSchema.safeParse({ path: `${user?.id}/${crypto.randomUUID()}.${next.name.split('.').pop()?.toLowerCase()}`, name: next.name.slice(0,200), mime: next.type, size: next.size }); if (result.success) setFile(next); else toast.error('סוג הקובץ או גודלו אינם נתמכים'); } event.target.value = ''; }} />
-          <ChatComposerField><ChatMessageInput key={`${instance}:${chat}`} value={body} onChange={e=>setBody(e.target.value)} onText={text => setBody(current => current ? `${current} ${text}` : text)} placeholder="הקלד הודעה..." aria-label="תוכן ההודעה" disabled={!account||account.status!=='connected'||busy}/><Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" aria-label="צירוף קובץ" title="צירוף קובץ" disabled={busy} onClick={() => attachmentInput.current?.click()}><Paperclip className="h-5 w-5" /></Button></ChatComposerField><ChatAudioButton key={`${instance}:${chat}`} hasContent={!!body.trim()||!!file} disabled={!account||account.status!=='connected'} pending={busy} onRecorded={setFile} onSend={() => setConfirm(true)} />
+          <ChatComposerField><ChatMessageInput key={`${instance}:${chat}`} value={body} onChange={e=>setBody(e.target.value)} onText={text => setBody(current => current ? `${current} ${text}` : text)} placeholder="הקלד הודעה..." aria-label="תוכן ההודעה" disabled={!account||account.status!=='connected'||busy||!sendable}/><Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" aria-label="צירוף קובץ" title="צירוף קובץ" disabled={busy} onClick={() => attachmentInput.current?.click()}><Paperclip className="h-5 w-5" /></Button></ChatComposerField><ChatAudioButton key={`${instance}:${chat}`} hasContent={!!body.trim()||!!file} disabled={!account||account.status!=='connected'} pending={busy} onRecorded={setFile} onSend={() => setConfirm(true)} />
         </ChatComposerForm>
       </>:<div className="m-auto text-muted-foreground"><MessageCircle className="h-8 w-8"/></div>}
     </div>
     <Dialog open={origin} onOpenChange={setOrigin}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחה יזומה מהחשבון האישי</DialogTitle><DialogDescription>ההודעה נשלחה בקמפיין מהוואטסאפ האישי שלך. ההיסטוריה והתשובות נשארות בשיחה הזו וניתן להשיב מהחשבון המקורי.</DialogDescription></DialogHeader></DialogContent></Dialog>
-    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחת הודעה אישית</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {selected?.name ?? chat}?</DialogDescription></DialogHeader><p className="whitespace-pre-wrap break-words">{body}</p>{file && <p className="break-words">{file.name}</p>}<DialogFooter><Button variant="outline" onClick={() => setConfirm(false)}>ביטול</Button><Button variant="destructive" onClick={()=>void send()} disabled={busy}>אישור ושליחה</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחת הודעה אישית</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {selected?.name ?? chat}? {chatPhone?`המשך השיחה: ${RITA_MODE_LABEL[chatRitaMode]}${chatRitaMode==='off'?'':chatFollowup.identity==='rita'?' בשם ריטה':' בשמי'}.`:''}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap break-words">{body}</p>{file && <p className="break-words">{file.name}</p>}<DialogFooter><Button variant="outline" onClick={() => setConfirm(false)}>ביטול</Button><Button variant="success" onClick={()=>void send()} disabled={busy}>אישור ושליחה</Button></DialogFooter></DialogContent></Dialog>
   </section>;
 }
 

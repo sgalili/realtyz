@@ -17,8 +17,8 @@ import {
 import { Share2, MessageCircle, Copy, Loader2, Smartphone, Mail, ExternalLink, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import type { UnifiedResult } from '@/lib/propertySearch';
-import { shareProperties, mintShareUrlForResult, prepareCampaignListingIds, buildPropertyShareMessage, type ShareMode } from '@/lib/propertyShare';
-import { waMeLink } from '@/lib/officialWa';
+import { shareProperties, mintShareUrlForResult, prepareCampaignListingIds, type ShareMode } from '@/lib/propertyShare';
+import { WhatsAppShareComposer } from './WhatsAppShareComposer';
 import { useMetaWaTemplates } from '@/hooks/useMetaWaTemplates';
 import { propertyShareTemplate, type PreparedPropertyShare } from '@/lib/propertyShareTemplate';
 import { withShareUtm } from '@/lib/shareTracking';
@@ -129,7 +129,7 @@ export function PropertyShareMenu({
     // pre-approved template — never the personal app or a wa.me link.
     if (mode === 'whatsapp' && !readyMessage) {
       toast.error('הודעת השיתוף אינה מוכנה לשליחה');
-      return;
+      return false;
     }
     setBusy(true);
     try {
@@ -141,20 +141,13 @@ export function PropertyShareMenu({
       if (mode === 'copy') toast.success(count > 1 ? 'הפרטים הועתקו' : 'הקישור הועתק');
       else toast.success('השיתוף נשלח ותועד');
       closeDialog();
+      return true;
     } catch (e: any) {
       toast.error(e?.message ?? 'יצירת קישור השיתוף נכשלה');
+      return false;
     } finally {
       setBusy(false);
     }
-  };
-
-  /** Opens the broker's own WhatsApp (app or web) on this contact, with the property message filled in. */
-  const sendFromMyWhatsApp = () => {
-    const text = prepared.length === 1
-      ? buildPropertyShareMessage(prepared[0].r, prepared[0].url, recipientName.trim() || null)
-      : prepared.map(p => p.url).join('\n');
-    window.open(waMeLink(recipientValue.trim() || null, text), '_blank', 'noopener,noreferrer');
-    closeDialog();
   };
 
   const openPage = async () => {
@@ -241,7 +234,7 @@ export function PropertyShareMenu({
       </DropdownMenuContent>
     </DropdownMenu>
     <Dialog open={recipientMode !== null} onOpenChange={(open) => { if (!open) closeDialog(); }}>
-      <DialogContent dir="rtl" className="sm:max-w-md">
+      <DialogContent dir="rtl" className="max-h-[94dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader><DialogTitle className="text-right text-xl">{recipientMode === 'whatsapp' ? 'שיתוף נכס בוואטסאפ' : 'פרטי מקבל/ת השיתוף'}</DialogTitle></DialogHeader>
         <div className="space-y-3 py-2">
           <div className="space-y-1.5"><Label htmlFor="share-recipient-name" className="text-base">שם</Label><Input id="share-recipient-name" className="text-base" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></div>
@@ -249,20 +242,18 @@ export function PropertyShareMenu({
             <Label htmlFor="share-recipient-value" className="text-base">{recipientMode === 'email' ? 'אימייל' : 'טלפון'}</Label>
             <Input id="share-recipient-value" type={recipientMode === 'email' ? 'email' : 'tel'} inputMode={recipientMode === 'email' ? 'email' : 'tel'} className="text-base" value={recipientValue} onChange={(event) => setRecipientValue(event.target.value)} />
           </div>
-          {recipientMode === 'whatsapp' && (
-            <div className="border-t border-border pt-3">
-              {preparing || templatesLoading ? <div role="status" className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />מכין הודעה...</div>
-                : readyMessage ? <div aria-label="הודעת השיתוף" className="max-h-[40dvh] overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-4 text-[17px] leading-relaxed [overflow-wrap:anywhere]">{readyMessage.preview}</div>
-                : <p role="alert" className="text-base text-destructive">{prepareError || (templateError ? 'לא ניתן לטעון את הודעת השיתוף. יש לנסות שוב.' : 'תבנית שיתוף נכס מאושרת אינה זמינה כרגע.')}</p>}
-            </div>
-          )}
+          {recipientMode === 'whatsapp' && <WhatsAppShareComposer prepared={prepared} preparing={preparing || templatesLoading} recipientName={recipientName} recipientPhone={recipientValue}
+            officialPreview={readyMessage?.preview ?? null}
+            officialUnavailable={readyMessage ? null : prepareError || (templateError ? 'לא ניתן לטעון את תבנית הוואטסאפ הרשמי. אפשר לשלוח מהוואטסאפ שלך.' : 'תבנית שיתוף נכס מאושרת אינה זמינה כרגע. אפשר לשלוח מהוואטסאפ שלך.')}
+            onSendOfficial={() => run('whatsapp')} onDone={closeDialog} />}
         </div>
         {busy && <SendingStatusTicker />}
+        {recipientMode !== 'whatsapp' && <>
         <div className="flex flex-row items-center justify-between gap-2 pt-1">
           <Button variant="outline" onClick={closeDialog}>ביטול</Button>
-          {recipientMode === 'whatsapp' && <Button variant="outline" className="gap-1.5 border-success/40 text-success" disabled={busy || preparing || !prepared.length} onClick={sendFromMyWhatsApp}><MessageCircle className="h-4 w-4" />מהוואטסאפ שלי</Button>}
-          <Button disabled={busy || !recipientValue.trim() || (recipientMode === 'whatsapp' && (preparing || !readyMessage))} onClick={() => recipientMode && void run(recipientMode)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'שליחה'}</Button>
+          <Button disabled={busy || !recipientValue.trim()} onClick={() => recipientMode && void run(recipientMode)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'שליחה'}</Button>
         </div>
+        </>}
       </DialogContent>
     </Dialog>
     </>
