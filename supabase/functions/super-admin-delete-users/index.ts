@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
       if (data.users.length < 1000) break;
     }
 
-    const results: { user_id?: string; phone: string; status: string; rows?: number }[] = [];
+    const results: { user_id?: string; phone: string; status: string; rows?: number; detail?: string }[] = [];
     for (const m of matches) {
       const { data: r, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", m.id);
       if (roleError) throw roleError;
@@ -72,11 +72,24 @@ Deno.serve(async (req) => {
       }
       if (storageFailed) { results.push({ user_id: m.id, phone: m.phone, status: "storage_failed" }); continue; }
       const { data: rows, error: pErr } = await admin.rpc("admin_purge_user_data", { _uid: m.id });
-      if (pErr) { console.error('admin purge failed', pErr.message); results.push({ user_id: m.id, phone: m.phone, status: 'purge_failed' }); continue; }
+      if (pErr) { console.error('admin purge failed', pErr.message); results.push({ user_id: m.id, phone: m.phone, status: 'purge_failed', detail: pErr.message.slice(0, 200) }); continue; }
       const { error: dErr } = await admin.auth.admin.deleteUser(m.id);
-      results.push({ user_id: m.id, phone: m.phone, status: dErr ? "delete_failed" : "deleted", rows: rows as number });
+      results.push({ user_id: m.id, phone: m.phone, status: dErr ? "delete_failed" : "deleted", rows: rows as number, detail: dErr?.message?.slice(0, 200) });
     }
-    for (const id of new Set(parsed.data.user_ids)) if (!matches.some(m => m.id === id)) results.push({ user_id: id, phone: "", status: "not_found" });
+    // A profile left without a sign in account (an old import or an earlier partial delete) is purged directly.
+    for (const id of new Set(parsed.data.user_ids)) {
+      if (matches.some(m => m.id === id)) continue;
+      const { data: prof } = await admin.from("profiles").select("id").eq("id", id).maybeSingle();
+      if (!prof) { results.push({ user_id: id, phone: "", status: "not_found" }); continue; }
+      const { data: r } = await admin.from("user_roles").select("role").eq("user_id", id);
+      const protection = userDeletionProtection(caller.id, id, (r ?? []).map(x => x.role));
+      if (protection) { results.push({ user_id: id, phone: "", status: protection }); continue; }
+      if (parsed.data.dry_run) { results.push({ user_id: id, phone: "", status: "found" }); continue; }
+      const { data: rows, error: pErr } = await admin.rpc("admin_purge_user_data", { _uid: id });
+      if (pErr) { results.push({ user_id: id, phone: "", status: "purge_failed", detail: pErr.message.slice(0, 200) }); continue; }
+      await admin.from("profiles").delete().eq("id", id);
+      results.push({ user_id: id, phone: "", status: "deleted", rows: rows as number });
+    }
     for (const p of wanted) if (!matches.some((m) => m.phone === p)) results.push({ phone: p, status: "not_found" });
 
     await admin.from("audit_logs").insert({ user_id: caller.id, action: "super_admin_delete_users", details: { results } } as never).then(() => {}, () => {});

@@ -166,7 +166,7 @@ export function SuperAdminUsersTable() {
     if (remove.length) { const r = await supabase.from('user_roles').delete().eq('user_id', d.id).in('role', remove); if (r.error) throw r.error; }
   }, onSuccess: async () => { setDraft(null); await refresh(); toast.success('פרטי המשתמש נשמרו'); }, onError: () => toast.error('שמירת המשתמש נכשלה') });
   const deletion = useMutation({ mutationFn: async (ids: string[]) => {
-    const results: { user_id: string; status: string }[] = [];
+    const results: { user_id: string; status: string; detail?: string }[] = [];
     for (let offset = 0; offset < ids.length; offset += 50) {
       const { data, error } = await supabase.functions.invoke('super-admin-delete-users', { body: { user_ids: ids.slice(offset, offset + 50) } });
       if (error || !Array.isArray(data?.results)) throw error ?? new Error('delete_failed');
@@ -179,7 +179,13 @@ export function SuperAdminUsersTable() {
     setPendingIds([]);
     await refresh();
     if (removed.length) toast.success(`${removed.length} חשבונות נמחקו לצמיתות`);
-    if (results.some(r => r.status !== 'deleted')) toast.error('חלק מהחשבונות לא נמחקו. רעננו ונסו שוב.');
+    // Say exactly which accounts stayed and why.
+    const WHY: Record<string, string> = { skipped_self: 'החשבון שלך', skipped_super_admin: 'סופר אדמין', not_found: 'כבר לא קיים', storage_failed: 'קבצים לא נמחקו', purge_failed: 'נתונים מקושרים', delete_failed: 'חשבון הכניסה לא נמחק' };
+    const left = results.filter(r => r.status !== 'deleted');
+    if (left.length) {
+      const nameOf = (id: string) => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim() || 'ללא שם';
+      toast.error(`${left.length} חשבונות לא נמחקו`, { description: left.slice(0, 5).map(r => `${nameOf(r.user_id)}: ${WHY[r.status] ?? r.status}${r.detail ? ` (${r.detail})` : ''}`).join('\n'), duration: 15000 });
+    }
   }, onError: async () => { await refresh(); toast.error('המחיקה לא הושלמה. רעננו ובדקו את הרשימה.'); } });
   const archiving = useMutation({ mutationFn: async ({ ids, archive }: { ids: string[]; archive: boolean }) => {
     const { data, error } = await (supabase.rpc as any)('super_admin_set_archived', { _user_ids: ids, _archived: archive });
