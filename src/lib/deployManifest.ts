@@ -17,6 +17,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261217200000_welcome_credits_backfill', what: '20 קרדיטי פתיחה למשתמשים קיימים' },
   { name: '20261217220000_signup_source', what: 'שמירת המקור של כל נרשם' },
   { name: '20261217230000_super_admin_set_user_type', what: 'שינוי סוג משתמש בסופר אדמין' },
+  { name: '20261218000000_welcome_whatsapp', what: 'הודעת ברוכים הבאים מריטה בוואטסאפ' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -24,7 +25,9 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'ai-agent', 'crm-json-import', 'public-listing-view', 'visitor-rita', 'rita-conversation', 'whatsapp-webhook', 'meta-wa-webhook',
   'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
-].map(name => ({ name, rev: '2026-12-17' }));
+].map(name => ({ name, rev: '2026-12-17' })).concat(
+  ['welcome-whatsapp', 'meeting-reminder-cron'].map(name => ({ name, rev: '2026-12-18' })),
+);
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
   const parts: string[] = [];

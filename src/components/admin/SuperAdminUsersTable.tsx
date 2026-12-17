@@ -18,6 +18,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
 import { UsersCommandCenter } from './users/UsersCommandCenter';
+import { WelcomeWhatsAppCard } from './users/WelcomeWhatsAppCard';
 import { signupSourceLabel } from '@/lib/signupSource';
 import { toast } from 'sonner';
 import { BrokerInvitationDialog } from './BrokerInvitationDialog';
@@ -198,6 +199,7 @@ export function SuperAdminUsersTable() {
       </div>
       {filtersActive && <div className="mt-1 flex justify-end"><Button variant="ghost" size="sm" onClick={clearFilters}>נקה סינון</Button></div>}
     </div>}
+    <WelcomeWhatsAppCard />
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
