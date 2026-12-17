@@ -80,7 +80,9 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs }: {
+  /** A quiet line right under the tabs that scrolls away with the page. */
+  belowTabs?: ReactNode;
   /** A search is typed: show every match, whatever tab is chosen. */
   searching?: boolean;
   /** 'yes': signed in at least once, 'no': never signed in. */
@@ -395,6 +397,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
     </div>
+    {belowTabs}
     {/* In the list view this row gives its place to the table; the view switch moves onto the table's corner. */}
     {(view === 'cards' || archived.length > 0) && <div className="flex items-center gap-2">
       {view === 'list' ? <span className="flex-1" /> : waiting.length > 0 ? <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-right text-sm text-muted-foreground hover:bg-muted/50">

@@ -245,12 +245,12 @@ export function SuperAdminUsersTable() {
       {filtersActive && <div className="mt-1 flex justify-end"><Button variant="ghost" size="sm" onClick={clearFilters}>נקה סינון</Button></div>}
       <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />
     </div>}
-    <WelcomeWhatsAppCard />
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
       searching={!!search.trim()}
+      belowTabs={<WelcomeWhatsAppCard />}
       loginFilter={filters.login}
       isImported={importedOf}
       notInvited={id => !onboarding.data?.[id]?.invited_at}
