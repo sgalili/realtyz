@@ -4748,6 +4748,44 @@ export type Database = {
         }
         Relationships: []
       }
+      deploy_function_marks: {
+        Row: {
+          marked_at: string
+          marked_by: string | null
+          name: string
+          rev: string
+        }
+        ComputedFields: never
+        Insert: {
+          marked_at?: string
+          marked_by?: string | null
+          name: string
+          rev: string
+        }
+        Update: {
+          marked_at?: string
+          marked_by?: string | null
+          name?: string
+          rev?: string
+        }
+        Relationships: []
+      }
+      deploy_migrations_applied: {
+        Row: {
+          applied_at: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied_at?: string
+          name: string
+        }
+        Update: {
+          applied_at?: string
+          name?: string
+        }
+        Relationships: []
+      }
       developer_import_identities: {
         Row: {
           developer_id: string | null
@@ -17208,6 +17246,14 @@ export type Database = {
           balance_ils: number
           user_id: string
         }[]
+      }
+      super_admin_deploy_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      super_admin_mark_functions_deployed: {
+        Args: { _names: string[]; _rev: string }
+        Returns: number
       }
       super_admin_set_credit_balance: {
         Args: {
