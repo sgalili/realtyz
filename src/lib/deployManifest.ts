@@ -26,6 +26,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218070000_rita_chat_threads', what: 'כמה שיחות נפרדות עם ריטה' },
   { name: '20261218080000_rita_voice_billing', what: 'חיוב שיחות קול עם ריטה ופירוט מי ביצע כל תנועה בארנק' },
   { name: '20261218090000_rita_scheduled_invites', what: 'תזמון יום ושעה להזמנות של ריטה' },
+  { name: '20261218100000_remove_old_free_credits', what: 'איפוס ל-20 קרדיטים מתנה: הסרת ה-20 הישנים חינם לחודש' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -40,7 +41,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'ai-agent', rev: '2026-12-18d' },
   { name: 'rita-kickoff', rev: '2026-12-18' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
-  { name: 'rita-engage', rev: '2026-12-18c' },
+  { name: 'rita-engage', rev: '2026-12-18d' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
