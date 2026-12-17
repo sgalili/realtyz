@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ChevronDown } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
@@ -35,32 +35,39 @@ export function WelcomeWhatsAppCard() {
     finally { setBusy(false); }
   };
   if (status.isError) return null;
-  return <div className="rounded-2xl border bg-card">
-    <div className="flex items-center gap-2 px-3 py-2">
-      <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-start" onClick={() => setOpen(v => !v)} aria-expanded={open}>
-        <WhatsAppIcon className="h-5 w-5 shrink-0 text-green-600" />
-        <span className="truncate text-sm font-semibold">הודעת ברוכים הבאים של ריטה</span>
-        {s && <span className="truncate text-xs text-muted-foreground">{s.enabled ? `פעילה · נשלחו ${s.sent}` : 'כבויה'}</span>}
-        <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
-      </button>
-      <Switch checked={!!s?.enabled} disabled={!s || busy} aria-label="הפעלת הודעת ברוכים הבאים" onCheckedChange={v => v ? setConfirm(true) : void run({ action: 'settings', enabled: false }, 'ההודעה האוטומטית כובתה')} />
-    </div>
-    {open && s && <div className="space-y-3 border-t px-3 py-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={cn('rounded-full px-2 py-0.5 text-xs', s.template === 'APPROVED' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>{TEMPLATE_LABEL[s.template] ?? s.template}</span>
-        {s.template === 'NOT_REGISTERED' && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run({ action: 'register' }, 'התבנית נשלחה לאישור Meta')}>שליחה לאישור Meta</Button>}
-        <span className="text-xs text-muted-foreground">נשלחו {s.sent} · ממתינים {s.waiting}</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">נשלחת אחרי ההרשמה בעוד</span>
-        <Select value={String(s.delay_minutes)} onValueChange={v => void run({ action: 'settings', delay_minutes: Number(v) }, 'התזמון עודכן')}>
-          <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
-          <SelectContent>{DELAYS.map(d => <SelectItem key={d} value={String(d)}>{d < 60 ? `${d} דקות` : d === 60 ? 'שעה' : `${d / 60} שעות`}</SelectItem>)}</SelectContent>
-        </Select>
-      </div>
-      <p className="whitespace-pre-line rounded-xl bg-muted/50 p-3 text-xs leading-relaxed">{s.body.replace('{{1}}', 'ישראל')}</p>
-      <p className="text-xs text-muted-foreground">נשלחת פעם אחת מהמספר הרשמי של TORAFF לכל נרשם חדש עם נייד, חוץ ממי שקיבל הזמנה מסודרת או נוצר בסופר אדמין.</p>
-    </div>}
+  // A single quiet line under the tabs: green when on, red when off. Tapping it opens the settings.
+  return <div>
+    <button type="button" className="flex w-full items-center gap-1.5 px-1 py-1 text-start text-xs" onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-green-600" />
+      <span className="text-muted-foreground">הודעת ברוכים הבאים:</span>
+      {s ? <span className={cn('font-semibold', s.enabled ? 'text-green-600' : 'text-destructive')}>{s.enabled ? 'פועלת' : 'כבויה'}</span> : <span className="text-muted-foreground">…</span>}
+      {s?.enabled && <span className="truncate text-muted-foreground">{s.template === 'APPROVED' ? `נשלחו ${s.sent}` : TEMPLATE_LABEL[s.template] ?? ''}</span>}
+    </button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto text-right">
+        <DialogHeader className="text-right"><DialogTitle>הודעת ברוכים הבאים של ריטה</DialogTitle></DialogHeader>
+        {s && <div className="space-y-3 text-sm">
+          <div className="flex items-center gap-2">
+            <span className={cn('flex-1 font-semibold', s.enabled ? 'text-green-600' : 'text-destructive')}>{s.enabled ? 'פועלת' : 'כבויה'}</span>
+            <Switch checked={s.enabled} disabled={busy} aria-label="הפעלת הודעת ברוכים הבאים" onCheckedChange={v => v ? setConfirm(true) : void run({ action: 'settings', enabled: false }, 'ההודעה האוטומטית כובתה')} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn('rounded-full px-2 py-0.5 text-xs', s.template === 'APPROVED' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>{TEMPLATE_LABEL[s.template] ?? s.template}</span>
+            {s.template === 'NOT_REGISTERED' && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run({ action: 'register' }, 'התבנית נשלחה לאישור Meta')}>שליחה לאישור Meta</Button>}
+            <span className="text-xs text-muted-foreground">נשלחו {s.sent} · ממתינים {s.waiting}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">נשלחת אחרי ההרשמה בעוד</span>
+            <Select value={String(s.delay_minutes)} onValueChange={v => void run({ action: 'settings', delay_minutes: Number(v) }, 'התזמון עודכן')}>
+              <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
+              <SelectContent>{DELAYS.map(d => <SelectItem key={d} value={String(d)}>{d < 60 ? `${d} דקות` : d === 60 ? 'שעה' : `${d / 60} שעות`}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <p className="whitespace-pre-line rounded-xl bg-muted/50 p-3 text-xs leading-relaxed">{s.body.replace('{{1}}', 'ישראל')}</p>
+          <p className="text-xs text-muted-foreground">נשלחת פעם אחת מהמספר הרשמי של TORAFF לכל נרשם חדש עם נייד, חוץ ממי שקיבל הזמנה מסודרת או נוצר בסופר אדמין.</p>
+        </div>}
+      </DialogContent>
+    </Dialog>
     <AlertDialog open={confirm} onOpenChange={setConfirm}>
       <AlertDialogContent dir="rtl">
         <AlertDialogHeader>
