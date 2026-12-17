@@ -12,6 +12,7 @@ import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails
 import PropertyGallerySlider from '@/components/public/PropertyGallerySlider';
 import PropertyContactActions from '@/components/public/PropertyContactActions';
 import { OwnerListingActions, PROPERTY_EDIT_INLINE_EVENT } from '@/components/properties/PropertyRowActions';
+import { PropertyToolbar } from '@/components/properties/PropertyToolbar';
 import { EditPropertyDialog } from '@/components/properties/EditPropertyDialog';
 import { QuickPublicPromotion, PublishStatusGlobe } from '@/components/properties/QuickPublicPromotion';
 import PublicCardSummary from '@/components/public/PublicCardSummary';
@@ -201,7 +202,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                         {open && localId && editingId === localId
                           ? <EditPropertyDialog inline open property={{ ...raw, id: localId } as never} onOpenChange={value => { if (!value) setEditingId(null); }} onSaved={() => { setEditingId(null); onEdited?.(); }} />
                           : open && (localId
-                          ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={<span className={cn('text-[22px] font-bold', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-sm font-normal"> / לחודש</span> : null}</span>} onCollapse={() => setExpandedId(null)} collapseInTitle actions={<OwnerListingActions listingId={localId} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
+                          ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={<span className={cn('text-[22px] font-bold', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-sm font-normal"> / לחודש</span> : null}</span>} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
                           : <><PropertyGallerySlider photos={card.photos} alt={title} />{card.description && <p className="whitespace-pre-line text-sm text-foreground">{card.description}</p>}</>)}
                       </div>
                     </AnimatedExpansion>
