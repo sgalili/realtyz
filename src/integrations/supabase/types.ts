@@ -11149,6 +11149,7 @@ export type Database = {
       profiles: {
         Row: {
           active_workspace_owner_id: string | null
+          archived_at: string | null
           auto_reply_negative: boolean
           auto_reply_positive: boolean
           avatar_url: string | null
@@ -11179,6 +11180,7 @@ export type Database = {
           referral_code: string | null
           service_areas: string[]
           signup_details: NonNullable<Json>
+          signup_source: Json | null
           trial_end_date: string | null
           trial_start_date: string
           trust_score: number | null
@@ -11190,6 +11192,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active_workspace_owner_id?: string | null
+          archived_at?: string | null
           auto_reply_negative?: boolean
           auto_reply_positive?: boolean
           avatar_url?: string | null
@@ -11220,6 +11223,7 @@ export type Database = {
           referral_code?: string | null
           service_areas?: string[]
           signup_details?: NonNullable<Json>
+          signup_source?: Json | null
           trial_end_date?: string | null
           trial_start_date?: string
           trust_score?: number | null
@@ -11230,6 +11234,7 @@ export type Database = {
         }
         Update: {
           active_workspace_owner_id?: string | null
+          archived_at?: string | null
           auto_reply_negative?: boolean
           auto_reply_positive?: boolean
           avatar_url?: string | null
@@ -11260,6 +11265,7 @@ export type Database = {
           referral_code?: string | null
           service_areas?: string[]
           signup_details?: NonNullable<Json>
+          signup_source?: Json | null
           trial_end_date?: string | null
           trial_start_date?: string
           trust_score?: number | null
@@ -13946,6 +13952,59 @@ export type Database = {
           source?: string
           synced_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      welcome_whatsapp_sends: {
+        Row: {
+          created_at: string
+          error: string | null
+          message_id: string | null
+          status: string
+          user_id: string
+          via: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error?: string | null
+          message_id?: string | null
+          status: string
+          user_id: string
+          via?: string | null
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          message_id?: string | null
+          status?: string
+          user_id?: string
+          via?: string | null
+        }
+        Relationships: []
+      }
+      welcome_whatsapp_settings: {
+        Row: {
+          delay_minutes: number
+          enabled: boolean
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          delay_minutes?: number
+          enabled?: boolean
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          delay_minutes?: number
+          enabled?: boolean
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -16786,6 +16845,7 @@ export type Database = {
         Args: { _delivery_id: string; _payload: Json }
         Returns: number
       }
+      record_signup_source: { Args: { _source: Json }; Returns: undefined }
       recover_broker_whatsapp_jobs: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -17251,8 +17311,41 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      super_admin_global_search: {
+        Args: { _q: string }
+        Returns: {
+          email: string
+          extra: string
+          id: string
+          name: string
+          owner_id: string
+          owner_name: string
+          phone: string
+          source: string
+        }[]
+      }
+      super_admin_imported_listing_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          imported_count: number
+          user_id: string
+        }[]
+      }
       super_admin_mark_functions_deployed: {
         Args: { _names: string[]; _rev: string }
+        Returns: number
+      }
+      super_admin_rita_transcript: {
+        Args: { _limit?: number; _user_id: string }
+        Returns: {
+          at: string
+          channel: string
+          content: string
+          role: string
+        }[]
+      }
+      super_admin_set_archived: {
+        Args: { _archived: boolean; _user_ids: string[] }
         Returns: number
       }
       super_admin_set_credit_balance: {
@@ -17262,6 +17355,13 @@ export type Database = {
           _user_id: string
         }
         Returns: number
+      }
+      super_admin_set_user_type: {
+        Args: {
+          _type: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: undefined
       }
       super_admin_user_activity: {
         Args: { _limit?: number; _user_id: string }
