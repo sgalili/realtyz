@@ -208,7 +208,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
             <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: listings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => onOpenCrm(a)} />
           </div>;
   };
-  const listView = () => <Table scrollMode="page">
+  const listView = () => <Table>
     <TableHeader><TableRow>
       {selecting && <TableHead data-sortable={false}>בחירה</TableHead>}
       <TableHead>משתמש</TableHead><TableHead>מצב</TableHead><TableHead>פעולה אחרונה</TableHead><TableHead>מקור</TableHead><TableHead>משרד</TableHead>
