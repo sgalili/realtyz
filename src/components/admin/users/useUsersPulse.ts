@@ -1,3 +1,4 @@
+import { readAllPages } from '@/lib/readAllPages';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -9,9 +10,9 @@ export const ACTION_LABEL: Record<string, string> = { rita: 'כתב לריטה',
 /** Activity pulse of every account: the summary function when deployed, plus live counts and the latest real action read straight from the tables. */
 export function useUsersPulse(ids: string[], enabled = true) {
   const lastActivity = useQuery({ queryKey: ['super-admin-users-last-activity'], enabled, staleTime: 60000, queryFn: async () => {
-    const { data, error } = await (supabase.rpc as any)('super_admin_users_last_activity');
-    if (error) throw error;
-    return Object.fromEntries(((data ?? []) as LastActivity[]).map(r => [r.user_id, r]));
+    // Every account, not only the first 1,000 rows the server returns per read.
+    const data = await readAllPages<LastActivity>((from, to) => (supabase.rpc as any)('super_admin_users_last_activity').order('user_id').range(from, to), 1000);
+    return Object.fromEntries(data.map(r => [r.user_id, r]));
   } });
   const live = useQuery({ queryKey: ['super-admin-users-live-pulse', ids.length], enabled: enabled && ids.length > 0, staleTime: 60000, queryFn: async () => {
     const scope = ids.slice(0, 400);

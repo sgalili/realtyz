@@ -1,3 +1,4 @@
+import { readAllPages } from '@/lib/readAllPages';
 import { SuperAdminRecordingSeedCard } from './SuperAdminRecordingSeedCard';
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +40,8 @@ const ROLE_LABELS: Record<string, string> = {
   lead_agent: 'מתווך', junior_agent: 'מתווך', assistant: 'עוזר', affiliate: 'שותף', developer: 'יזם',
   property_owner: 'בעל נכס', property_seeker: 'מחפש נכס', user: 'משתמש',
 };
+/** Female forms of the user types, by the profile's gender. */
+const ROLE_LABELS_F: Record<string, string> = { managing_broker: 'מתווכת מנהלת', agent: 'מתווכת', lead_agent: 'מתווכת', junior_agent: 'מתווכת', affiliate: 'שותפה', developer: 'יזמית', property_owner: 'בעלת נכס', property_seeker: 'מחפשת נכס', user: 'משתמשת', admin: 'מנהלת', moderator: 'מנחה' };
 const ROLE_ORDER = Object.keys(ROLE_LABELS) as AppRole[];
 const primaryRole = (roles: string[]) => ROLE_ORDER.find(r => roles.includes(r));
 /** The user types the site really uses; choosing one replaces the others of this list (other roles stay as they are). */
@@ -77,9 +80,13 @@ export function SuperAdminUsersTable() {
   const [suspendTarget, setSuspendTarget] = useState<{ id: string; name: string; suspend: boolean } | null>(null);
   const [typeChange, setTypeChange] = useState<{ id: string; name: string; type: AppRole; current: AppRole[] } | null>(null);
   const clientCounts = useQuery({ queryKey: ['admin-user-client-counts'], enabled: isSuperAdmin, staleTime: 60000, queryFn: async () => {
-    const { data, error } = await (supabase.rpc as any)('super_admin_user_client_counts');
-    if (error) throw error;
-    return Object.fromEntries(((data ?? []) as { user_id: string; listings_count: number; buyers_count: number }[]).map(r => [r.user_id, r]));
+    // Paged: one row per account, and the server returns at most 1,000 rows per read.
+    const data = await readAllPages<{ user_id: string; listings_count: number; buyers_count: number }>((from, to) => (supabase.rpc as any)('super_admin_user_client_counts').order('user_id').range(from, to), 1000);
+    return Object.fromEntries(data.map(r => [r.user_id, r]));
+  } });
+  const importedListings = useQuery({ queryKey: ['admin-imported-listing-counts'], enabled: isSuperAdmin, staleTime: 60000, queryFn: async () => {
+    const data = await readAllPages<{ user_id: string; imported_count: number }>((from, to) => (supabase.rpc as any)('super_admin_imported_listing_counts').order('user_id').range(from, to), 1000).catch(() => []);
+    return Object.fromEntries(data.map(r => [r.user_id, Number(r.imported_count)]));
   } });
   const onboarding = useQuery({ queryKey: ['broker-onboarding', 'admin-list', user?.id], enabled: isSuperAdmin, staleTime: 60000, refetchInterval: 120000, queryFn: async () => {
     const { data, error } = await supabase.rpc('admin_broker_onboarding_statuses').abortSignal(AbortSignal.timeout(15000));
@@ -88,9 +95,8 @@ export function SuperAdminUsersTable() {
   } });
   const emailStates = useBrokerEmailStates(isSuperAdmin);
   const balances = useQuery({ queryKey: ['admin-credit-balances'], enabled: isSuperAdmin, staleTime: 30000, refetchInterval: 60000, queryFn: async () => {
-    const { data, error } = await supabase.rpc('super_admin_credit_balances');
-    if (error) throw error;
-    return Object.fromEntries((data ?? []).map(row => [row.user_id, { balance_ils: Number(row.balance_ils), balance_credits: Number(row.balance_credits) }]));
+    const data = await readAllPages<any>((from, to) => (supabase.rpc as any)('super_admin_credit_balances').order('user_id').range(from, to), 1000);
+    return Object.fromEntries(data.map((row: any) => [row.user_id, { balance_ils: Number(row.balance_ils), balance_credits: Number(row.balance_credits) }]));
   }});
   const agencyPhone = useQuery({ queryKey: ['admin-agency-phone', draft?.id], enabled: isSuperAdmin && !!draft?.id, queryFn: async () => {
     const { data, error } = await supabase.rpc('get_agency_phone_admin', { _owner_id: draft!.id });
@@ -222,9 +228,10 @@ export function SuperAdminUsersTable() {
       notInvited={id => !onboarding.data?.[id]?.invited_at}
       sourceOf={sourceOf}
       onOpenImports={() => navigate('/super-admin?section=import')}
-      roleLabel={id => { const t = typeOf(rolesOf(id)); return t ? ROLE_LABELS[t] : ''; }}
+      roleLabel={id => { const t = typeOf(rolesOf(id)); if (!t) return ''; const female = ((profiles.data ?? []).find(x => x.id === id) as any)?.gender === 'female'; return (female && ROLE_LABELS_F[t]) || ROLE_LABELS[t]; }}
       officeOf={id => agencies.data?.[id]?.agency_name ?? null}
       listingsOf={id => clientCounts.data?.[id]?.listings_count ?? 0}
+      importedListingsOf={id => importedListings.data?.[id] ?? 0}
       buyersOf={id => clientCounts.data?.[id]?.buyers_count ?? 0}
       balanceOf={id => balances.data?.[id]?.balance_credits}
       onOpenCrm={a => void openUserCrm(navigate, a.id, a.phone)}

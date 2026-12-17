@@ -14,9 +14,12 @@ const CREDIT_TYPES: Record<string, string> = {
   affiliate_lead_charge: 'חיוב ליד', topup: 'טעינה', purchase: 'רכישה', usage: 'שימוש', charge: 'חיוב', refund: 'החזר',
 };
 /** Long decimals ("5.0000000000000000") become at most two digits, without trailing zeros; wallet types read in Hebrew. */
+const LEAD_CATEGORY_HE: Record<string, string> = { broker: 'מתווך', buyer: 'קונה', seller: 'מוכר', renter: 'שוכר', tenant: 'שוכר', landlord: 'משכיר', owner: 'בעל נכס', investor: 'משקיע', other: 'אחר' };
+
 export function tidyDetail(kind: string, text: string) {
   const plain = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
-  const numbers = plain.replace(/-?\d+\.\d+/g, n => Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }));
+  const words = kind === 'lead' ? plain.replace(/\b(broker|buyer|seller|renter|tenant|landlord|owner|investor|other)\b/g, w => LEAD_CATEGORY_HE[w] ?? w) : plain;
+  const numbers = words.replace(/-?\d+\.\d+/g, n => Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }));
   return kind === 'credit' ? numbers.replace(/\b[a-z_]+\b/g, t => CREDIT_TYPES[t] ?? t) : numbers;
 }
 
@@ -80,7 +83,8 @@ export function UserActivityDialog({ target, onClose }: { target: { id: string; 
   <RitaReplayDialog target={replay && target ? { id: target.id, name: target.name } : null} onClose={() => setReplay(false)} /></>;
 }
 
-export function ActivityFeed({ rows, loading, failed, userName, userAvatar, className }: { rows?: ActivityRow[]; loading: boolean; failed: boolean; userName: string; userAvatar?: string | null; className?: string }) {
+export function ActivityFeed({ rows, loading, failed, userName, userAvatar, userGender, className }: { rows?: ActivityRow[]; loading: boolean; failed: boolean; userName: string; userAvatar?: string | null; userGender?: string | null; className?: string }) {
+  const f = userGender === 'female';
   const [filter, setFilter] = useState('all');
   if (loading) return <p role="status" className="py-6 text-center text-sm text-muted-foreground">טוען פעילות…</p>;
   if (failed) return <p role="alert" className="py-6 text-center text-sm text-destructive">טעינת הפעילות נכשלה</p>;
@@ -104,7 +108,7 @@ export function ActivityFeed({ rows, loading, failed, userName, userAvatar, clas
             ? face ? <img src={face} alt={row.kind === 'rita_reply' ? 'ריטה' : userName} className="mt-0.5 h-7 w-7 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">{initial}</span>
             : <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />}
           <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm font-semibold"><span>{row.kind === 'rita_user' && userName ? `${userName}: ${row.title === 'שאל את ריטה' ? 'שאל את ריטה' : 'כתב לריטה'}` : titleHe(row.title)}</span><span className="text-[11px] font-normal text-muted-foreground" dir="ltr">{when(row.at)}</span></p>
+            <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm font-semibold"><span>{row.kind === 'rita_user' && userName ? `${userName}: ${row.title === 'שאל את ריטה' ? (f ? 'שאלה את ריטה' : 'שאל את ריטה') : (f ? 'כתבה לריטה' : 'כתב לריטה')}` : titleHe(row.title)}</span><span className="text-[11px] font-normal text-muted-foreground" dir="ltr">{when(row.at)}</span></p>
             {row.detail && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{tidyDetail(row.kind, row.detail)}</p>}
           </div>
         </li>;

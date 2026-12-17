@@ -14,3 +14,7 @@ describe('tidyDetail links', () => {
     expect(tidyDetail('rita_reply', 'הוספתי את איש הקשר.\n[כרטיס הלקוח](/leads/6514e769-76fd-4a98-8938-db356fcbaa29/)')).toBe('הוספתי את איש הקשר.\nכרטיס הלקוח');
   });
 });
+
+describe('tidyDetail lead categories', () => {
+  it('shows lead categories in Hebrew', () => expect(tidyDetail('lead', 'ליליאן קידר · broker')).toBe('ליליאן קידר · מתווך'));
+});
