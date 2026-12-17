@@ -16,10 +16,10 @@ export const setDemoEditor = (store: object, editor: DemoEditor | null) => { if 
 const denied = (notify = false) => { if (notify) notifyDemoReadOnly(); return { data: null, error: { message: DEMO_READ_ONLY, code: 'simulation_only' }, status: 403 }; };
 const result = (data: unknown, count?: number) => ({ data, error: null, count: count ?? null, status: 200 });
 export function simulationQuery(store: PublicWorkspaceData, table: string) {
-  if (table === 'messages' || table === 'campaign_logs') {
+  if (table === 'campaign_logs') {
     const step = Math.floor((Date.now() - Date.parse(store.user.created_at) - 30 * 86400000) / 15000);
-    if (table === 'campaign_logs') store.tables[table] = (store.tables[table] ?? []).map((post,i) => ({ ...post, view_count: 620 + i*160 + Math.max(0,step)*7, like_count: 34+i*5+Math.max(0,step), total_clicks: 120+i*30+Math.max(0,step)*2 }));
-    if (table === 'messages' && step > 0) store.tables.messages = (store.tables.messages ?? []).map((m,i) => ({ ...m, content: i % 2 ? ['בדקתי התאמה. הדירה כוללת מרפסת וחניה. מתי נוח לתאם ביקור?', 'נשמע מתאים. אעביר למתווך את התקציב והזמן שביקשתם.', 'רשמתי את הבקשה. המתווך יחזור עם פרטי הביקור.'][step % 3] : ['נשמח להגיע אחר הצהריים. יש חניה בבניין?', 'התקציב שלנו 2.8 מיליון. אפשר לתאם ביקור השבוע?', 'תודה ריטה, עדיף לנו ביום חמישי.'][step % 3], created_at: new Date(Date.now() - (i % 2 ? 0 : 60000)).toISOString() }));
+    store.tables[table] = (store.tables[table] ?? []).map((post,i) => ({ ...post, view_count: 620 + i*160 + Math.max(0,step)*7, like_count: 34+i*5+Math.max(0,step), total_clicks: 120+i*30+Math.max(0,step)*2 }));
+    // Chat messages stay as created: rewriting them every 15 seconds showed every chat as "a second ago".
   }
   let rows = [...(store.tables[table] ?? [])]; let single = false; let head = false;
   let mutation: { kind: string; value?: DemoRow | DemoRow[] } | null = null;

@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { ClosingRoomDialog } from '@/components/dealroom/ClosingRoomDialog';
+import { ClosingRoomDialog, DOC_TILES, DOC_TYPE_LABEL, type TemplateKey } from '@/components/dealroom/ClosingRoomDialog';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { notifyDemoReadOnly } from '@/lib/demoReadOnly';
 import { isPendingSignatureStatus, signatureStatusHebrew } from '@/lib/signatureStatus';
@@ -65,6 +65,8 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
   const [review, setReview] = useState<Doc | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [composerOpen, setComposerOpen] = useState(false);
+  // Step 1 picks the document type (ready templates or an own PDF); the client details come after.
+  const [docType, setDocType] = useState<TemplateKey | null>(null);
   const [deleteDoc, setDeleteDoc] = useState<Doc | null>(null);
   const [deleting, setDeleting] = useState(false);
   const removeDocuments = useServerFn(deleteSentClosingDocuments);
@@ -249,9 +251,16 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       <Card className="rounded-2xl border-border shadow-sm"><CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-lg font-bold"><FileSignature className="h-5 w-5 text-orange-500" />מסמך חדש לחתימה</p>
-          <button type="button" onClick={() => setComposerOpen(false)} aria-label="סגירה" className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => { setComposerOpen(false); setDocType(null); }} aria-label="סגירה" className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
-        {lead ? (
+        <div role="radiogroup" aria-label="סוג המסמך" className="grid grid-cols-5 gap-1.5">
+          {DOC_TILES.map(({ value, label, icon: Icon }) => {
+            const chosen = docType === value;
+            return <button key={value} type="button" role="radio" aria-checked={chosen} title={DOC_TYPE_LABEL[value]} onClick={() => setDocType(value)} className={`flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-0.5 py-1.5 text-[11px] font-semibold leading-tight transition-colors sm:text-xs ${chosen ? 'border-[#f97316] bg-[#f97316] text-white' : 'border-input bg-background text-foreground hover:bg-muted'}`}><Icon className={`h-5 w-5 ${chosen ? 'text-white' : 'text-[#f97316]'}`} />{label}</button>;
+          })}
+          <button type="button" role="radio" aria-checked={docType === 'custom_pdf'} title="הוספת מסמך PDF" onClick={() => setDocType('custom_pdf')} className={`flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-0.5 py-1.5 text-[11px] font-semibold leading-tight transition-colors sm:text-xs ${docType === 'custom_pdf' ? 'border-[#f97316] bg-[#f97316] text-white' : 'border-dashed border-input bg-background text-foreground hover:bg-muted'}`}><Plus className={`h-5 w-5 ${docType === 'custom_pdf' ? 'text-white' : 'text-[#f97316]'}`} />PDF משלי</button>
+        </div>
+        {docType && (lead ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
             <span className="flex items-center gap-2"><VoterAvatar fullName={lead.full_name} profilePictureUrl={lead.profile_picture_url} className="h-8 w-8" /><span><span className="font-semibold">{lead.full_name || 'ללא שם'}</span> <span className="text-sm text-muted-foreground" dir="ltr">{lead.phone_number}</span></span></span>
             <Button variant="ghost" size="sm" onClick={() => setLead(null)}>החלפת לקוח</Button>
@@ -264,12 +273,13 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
           </div>
         ) : (
           <SignatureClientPicker clients={leads.data ?? []} loading={leads.isLoading} error={leads.isError} onRetry={() => void leads.refetch()} search={leadSearch} onSearch={setLeadSearch} onSelect={client => { setLead(client); setLeadSearch(''); }} onAdd={() => { setAddingLead(true); if (leadSearch.trim() && !/\d/.test(leadSearch)) setNewName(leadSearch.trim()); else if (/\d/.test(leadSearch)) setNewPhone(leadSearch.trim()); }} />
-        )}
-        {canPrepareSignature(lead) && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <Button variant="outline" onClick={() => setTemplateOpen(true)} className="gap-2 border-signature/40 bg-card font-semibold text-foreground"><FileSignature className="h-4 w-4" />הפקת הסכם מוכן</Button>
-          <Button variant="outline" disabled={!lead || uploading} onClick={() => { if (demo) notifyDemoReadOnly(); else fileRef.current?.click(); }} className="gap-2"><Upload className="h-4 w-4" />{uploading ? 'מעלה…' : 'העלאת PDF'}</Button>
-          <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAndSend(f); }} />
+        ))}
+        {docType && canPrepareSignature(lead) && <div className="flex justify-center">
+          {docType === 'custom_pdf'
+            ? <Button disabled={!lead || uploading} onClick={() => { if (demo) notifyDemoReadOnly(); else fileRef.current?.click(); }} className="h-10 min-w-[180px] gap-2 bg-success text-success-foreground hover:bg-success/90"><Upload className="h-4 w-4" />{uploading ? 'מעלה…' : 'בחירת קובץ PDF'}</Button>
+            : <Button onClick={() => setTemplateOpen(true)} className="h-10 min-w-[180px] gap-2 bg-success text-success-foreground hover:bg-success/90"><FileSignature className="h-4 w-4" />המשך: {DOC_TYPE_LABEL[docType]}</Button>}
         </div>}
+        <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAndSend(f); }} />
       </CardContent></Card>
       )}
 
@@ -306,7 +316,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       </div>
 
       <AlertDialog open={!!deleteDoc} onOpenChange={open => { if (!open && !deleting) setDeleteDoc(null); }}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>מחיקת המסמך לצמיתות</AlertDialogTitle><AlertDialogDescription>„{deleteDoc?.title}” יימחק לצמיתות יחד עם קובץ המקור והקובץ החתום, אם קיימים. גם אם המסמך נחתם או אושר, לא ניתן יהיה לשחזר אותו.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter className="flex-row justify-between"><AlertDialogCancel className="mt-0" disabled={deleting}>ביטול</AlertDialogCancel><AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={deleting} onClick={event => { event.preventDefault(); void confirmDelete(); }}>{deleting ? 'מוחק…' : 'מחיקה לצמיתות'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-      <ClosingRoomDialog lead={lead} open={templateOpen} onOpenChange={o => { setTemplateOpen(o); if (!o) { setTourPrefill(null); void refresh(); } }} defaultTemplate="tour_agreement" defaultListingId={tourPrefill?.listingId ?? null} defaultTourId={tourPrefill?.tourId ?? null} defaultTourDate={tourPrefill?.tourDate} defaultTerms={tourPrefill?.terms} />
+      <ClosingRoomDialog lead={lead} open={templateOpen} onOpenChange={o => { setTemplateOpen(o); if (!o) { setTourPrefill(null); void refresh(); } }} defaultTemplate={docType && docType !== 'custom_pdf' ? docType : 'tour_agreement'} defaultListingId={tourPrefill?.listingId ?? null} defaultTourId={tourPrefill?.tourId ?? null} defaultTourDate={tourPrefill?.tourDate} defaultTerms={tourPrefill?.terms} />
       {review && <ReviewDialog doc={review} onClose={() => setReview(null)} onOpen={openFile} onApproved={() => { setReview(null); void refresh(); }} />}
     </section>
   );

@@ -76,7 +76,10 @@ export function useNavigate(): NavigateFn {
       router.history.go(to);
       return;
     }
-    const { pathname, search, hash } = parseTo(toHref(to));
+    const parsed = parseTo(toHref(to));
+    const { search, hash } = parsed;
+    // Return addresses saved from window.location inside the demo carry the /demo/<role> base, which the router adds again.
+    const pathname = typeof window !== 'undefined' && /^\/demo\/[a-z_-]+(\/|$)/.test(window.location.pathname) ? parsed.pathname.replace(/^\/demo\/[a-z_-]+(?=\/|$)/, '') || '/' : parsed.pathname;
     tsNav({
       to: pathname,
       search: search as never,

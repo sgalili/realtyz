@@ -344,6 +344,8 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
           <Button asChild className="min-h-12 gap-2 text-base"><NavLink to="/auth?mode=signup" onClick={handleNavClick}><UserPlus className="h-5 w-5" aria-hidden="true" />הרשמה חינם</NavLink></Button>
           <Button asChild variant="outline" className="min-h-12 gap-2 border-primary text-base text-primary hover:bg-primary/10"><NavLink to="/auth?mode=login" onClick={handleNavClick}><LogIn className="h-5 w-5" aria-hidden="true" />התחברות</NavLink></Button>
         </div>}
+        {/* Demo: signup and login sit above the account card. */}
+        {!collapsed && demo && !recording && <div className="mb-3 grid grid-cols-2 gap-2 px-3"><Button asChild className="btn-green-3d font-bold"><a href="/auth?mode=signup">הרשמה חינם</a></Button><Button asChild variant="outline" className="btn-metallic font-bold"><a href="/auth?mode=login">התחברות</a></Button></div>}
         {/* TOP: ACTIVE WORKSPACE identity + switcher (never the personal profile) */}
         {!collapsed && user && (
           <SidebarGroup className="p-0">
@@ -407,7 +409,6 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
             </SidebarGroupContent>
           </SidebarGroup>
         )}
-        {!collapsed && demo && !recording && <div className="mb-3 grid grid-cols-2 gap-2 px-3"><Button asChild className="btn-green-3d font-bold"><a href="/auth?mode=signup">הרשמה חינם</a></Button><Button asChild variant="outline" className="btn-metallic font-bold"><a href="/auth?mode=login">התחברות</a></Button></div>}
 
         {!collapsed && user && <SidebarWalletIndicator />}
         <SidebarGroup className="pt-3">

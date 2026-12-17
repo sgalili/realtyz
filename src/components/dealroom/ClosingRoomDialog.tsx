@@ -22,9 +22,9 @@ import {
   type PropertyOption,
 } from '@/components/leads/LinkedPropertiesField';
 
-type TemplateKey = 'offer_letter' | 'lease_agreement' | 'tour_agreement' | 'commission_sharing' | 'custom_pdf';
+export type TemplateKey = 'offer_letter' | 'lease_agreement' | 'tour_agreement' | 'commission_sharing' | 'custom_pdf';
 
-const DOC_TYPE_LABEL: Record<TemplateKey, string> = {
+export const DOC_TYPE_LABEL: Record<TemplateKey, string> = {
   tour_agreement: 'הסכם סיור בנכס',
   offer_letter: 'הצעת רכישה',
   lease_agreement: 'חוזה שכירות',
@@ -41,7 +41,7 @@ const DOC_NEW_TITLE: Record<TemplateKey, string> = {
   custom_pdf: 'מסמך PDF חדש',
 };
 
-const DOC_TILES: ReadonlyArray<{ value: Exclude<TemplateKey, 'custom_pdf'>; label: string; icon: LucideIcon }> = [
+export const DOC_TILES: ReadonlyArray<{ value: Exclude<TemplateKey, 'custom_pdf'>; label: string; icon: LucideIcon }> = [
   { value: 'tour_agreement', label: 'סיור בנכס', icon: Footprints },
   { value: 'offer_letter', label: 'הצעת רכישה', icon: HandCoins },
   { value: 'lease_agreement', label: 'חוזה שכירות', icon: KeyRound },
