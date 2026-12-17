@@ -51,6 +51,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const __caller = await requireCaller(req, ["service", "cron"]);
   if (__caller instanceof Response) return __caller;
+  // Rita's WhatsApp welcome to new users rides on this five minute schedule.
+  await fetch(`${SUPABASE_URL}/functions/v1/welcome-whatsapp`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'run' }), signal: AbortSignal.timeout(25000) }).catch(e => console.error('welcome-whatsapp run', e));
   try {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
     const now = new Date();
