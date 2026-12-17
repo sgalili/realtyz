@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2 } from 'lucide-react';
+import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { RitaCallMeButton } from '@/components/sidebar/RitaCallMeButton';
@@ -16,6 +16,19 @@ import { useNavigate } from '@/lib/router-compat';
 
 type MiniMsg = { role: string; content: string };
 
+/** Smallest open conversation: always room for at least Rita's latest answer above the text field. */
+const MIN_VISIBLE = 96;
+/** Dragging below this closes the panel down to the divider line. */
+const CLOSE_BELOW = 44;
+/** A tap on the handle walks these sizes in order, then starts again. */
+const STEPS = ['closed', 'peek', 'half', 'full', 'half'] as const;
+type Step = (typeof STEPS)[number];
+const DOCK_KEY = 'rita-sidebar-dock';
+function readDock(): { closed: boolean; height: number | null } {
+  try { const saved = JSON.parse(localStorage.getItem(DOCK_KEY) ?? 'null'); if (saved && typeof saved.closed === 'boolean') return { closed: saved.closed, height: typeof saved.height === 'number' ? Math.max(MIN_VISIBLE, saved.height) : null }; } catch { /* default */ }
+  return { closed: false, height: null };
+}
+
 export function SidebarRitaChat() {
   const identity = useRitaWorkspaceIdentity();
   return <ScopedSidebarRitaChat key={identity.scope} identity={identity} />;
@@ -28,7 +41,11 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   const [messages, setMessages] = useState<MiniMsg[]>([]);
   const [loading, setLoading] = useState(false);
   const [text, setText] = useState('');
-  const [chatHeight, setChatHeight] = useState<number | null>(null);
+  const [chatHeight, setChatHeight] = useState<number | null>(() => readDock().height);
+  const [closed, setClosed] = useState(() => readDock().closed);
+  const stepRef = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { try { localStorage.setItem(DOCK_KEY, JSON.stringify({ closed, height: chatHeight })); } catch { /* private mode */ } }, [closed, chatHeight]);
   const [keyboardInset, setKeyboardInset] = useState(0);
   const [inputFocused, setInputFocused] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -121,53 +138,101 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-  const availableHeight = (conversation: HTMLDivElement, handle: HTMLElement) => {
-    const currentHeight = conversation.getBoundingClientRect().height;
-    const sidebarTop = handle.closest('[data-sidebar="sidebar"]')?.getBoundingClientRect().top ?? 0;
-    return currentHeight + Math.max(0, conversation.getBoundingClientRect().top - sidebarTop - 24);
+  /** The tallest the conversation may grow: up to just under the top of the side menu. */
+  const maxConversationHeight = () => {
+    const root = rootRef.current;
+    const sidebar = root?.closest('[data-sidebar="sidebar"]')?.getBoundingClientRect();
+    const conversation = conversationRef.current?.getBoundingClientRect();
+    if (!root || !sidebar) return 480;
+    const rootRect = root.getBoundingClientRect();
+    const chrome = rootRect.height - (closed ? 0 : conversation?.height ?? 0) + (closed ? 120 : 0);
+    return Math.max(MIN_VISIBLE, Math.round(rootRect.bottom - sidebar.top - 24 - chrome));
   };
+  const sidebarHalf = () => {
+    const sidebar = rootRef.current?.closest('[data-sidebar="sidebar"]')?.getBoundingClientRect();
+    return Math.max(MIN_VISIBLE, Math.min(maxConversationHeight(), Math.round((sidebar?.height ?? 640) / 2) - 120));
+  };
+  const applyStep = (step: Step) => {
+    if (step === 'closed') { setClosed(true); return; }
+    setClosed(false);
+    setChatHeight(step === 'peek' ? MIN_VISIBLE : step === 'half' ? sidebarHalf() : maxConversationHeight());
+  };
+  /** Chat icon on the closed line: back to the first default size. */
+  const openDefault = () => { setClosed(false); setChatHeight(null); stepRef.current = 1; };
+  const nextStep = () => { stepRef.current = (stepRef.current + 1) % STEPS.length; applyStep(STEPS[stepRef.current]); };
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const conversation = conversationRef.current;
-    if (!conversation) return;
     event.preventDefault();
     const startY = event.clientY;
-    const startHeight = conversation.getBoundingClientRect().height;
-    const maxHeight = availableHeight(conversation, event.currentTarget);
-    const move = (pointer: PointerEvent) => setChatHeight(Math.round(Math.min(maxHeight, Math.max(0, startHeight + startY - pointer.clientY))));
+    const startHeight = closed ? 0 : conversationRef.current?.getBoundingClientRect().height ?? MIN_VISIBLE;
+    const maxHeight = maxConversationHeight();
+    let moved = false;
+    const move = (pointer: PointerEvent) => {
+      const raw = startHeight + startY - pointer.clientY;
+      if (Math.abs(startY - pointer.clientY) > 4) moved = true;
+      if (!moved) return;
+      if (raw < CLOSE_BELOW) { setClosed(true); return; }
+      setClosed(false);
+      // Never a size that shows only the text field: at least one answer stays visible.
+      setChatHeight(Math.round(Math.min(maxHeight, Math.max(MIN_VISIBLE, raw))));
+    };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
+      if (!moved) nextStep();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
   };
   const resizeWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); nextStep(); return; }
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    const conversation = conversationRef.current;
-    if (!conversation) return;
     event.preventDefault();
-    const currentHeight = conversation.getBoundingClientRect().height;
-    const maxHeight = availableHeight(conversation, event.currentTarget);
-    const delta = event.key === 'ArrowUp' ? 40 : -40;
-    setChatHeight(Math.round(Math.min(maxHeight, Math.max(0, currentHeight + delta))));
+    const currentHeight = closed ? 0 : conversationRef.current?.getBoundingClientRect().height ?? MIN_VISIBLE;
+    const next = currentHeight + (event.key === 'ArrowUp' ? 40 : -40);
+    if (next < CLOSE_BELOW) { setClosed(true); return; }
+    setClosed(false);
+    setChatHeight(Math.round(Math.min(maxConversationHeight(), Math.max(MIN_VISIBLE, next))));
   };
 
   const actionButton = 'pointer-events-auto h-8 w-8 rounded-none bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground';
 
   return (
-    <div dir="rtl" className="relative px-2 pb-2 pt-2" style={{ paddingBottom: 8 + (inputFocused ? keyboardInset : 0) }}>
+    <div ref={rootRef} dir="rtl" className="relative px-2 pb-2 pt-2" style={{ paddingBottom: closed ? 0 : 8 + (inputFocused ? keyboardInset : 0), paddingTop: closed ? 0 : undefined }}>
+      {closed ? (
+        /* Closed: only the divider line, with Rita's photo at one edge and the red phone and chat at the other, all centered on the line. */
+        <div className="relative flex h-12 items-center justify-between px-1">
+          <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+          <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="relative z-10 rounded-full bg-background p-0.5"><RitaAvatar className="h-9 w-9" /></button>
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="גרירה להגדלת שיחת ריטה"
+            tabIndex={0}
+            className="relative z-10 flex h-8 w-16 cursor-row-resize touch-none items-center justify-center"
+            onPointerDown={startDrag}
+            onKeyDown={resizeWithKeyboard}
+          >
+            <span className="h-1.5 w-10 rounded-full bg-muted-foreground/40" />
+          </div>
+          <div className="relative z-10 flex items-center gap-1.5 bg-background px-1">
+            <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="פתיחת שיחה עם ריטה" title="פתיחת שיחה" onClick={openDefault}><MessageCircle className="h-5 w-5" /></Button>
+            <span className="flex h-9 w-9 items-center justify-center"><RitaCallMeButton className="text-destructive" /></span>
+          </div>
+        </div>
+      ) : <>
       <div
         role="separator"
         aria-orientation="horizontal"
         aria-label="גרירה להגדלת שיחת ריטה"
+        title="לחיצה: הגודל הבא, גרירה: שינוי גובה"
         tabIndex={0}
-        className="absolute inset-x-0 -top-2 z-10 flex h-4 cursor-row-resize touch-none items-center justify-center"
+        className="absolute inset-x-0 -top-2 z-10 flex h-5 cursor-row-resize touch-none items-center justify-center"
         onPointerDown={startDrag}
         onKeyDown={resizeWithKeyboard}
       >
-        <span className="h-1 w-10 rounded-full bg-border" />
+        <span className="h-1.5 w-10 rounded-full bg-muted-foreground/40" />
       </div>
       {/* Pinned header bar: the expand action sits at the near edge and the call
           and clear actions share the far edge. The bar is part of the panel flow,
@@ -189,7 +254,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
               <Trash2 className="h-4 w-4" />
             </Button>
           )}
-          <span className="flex h-8 w-8 items-center justify-center"><RitaCallMeButton /></span>
+          <span className="flex h-8 w-8 items-center justify-center"><RitaCallMeButton className="text-destructive" /></span>
         </div>
       </div>
 
@@ -245,6 +310,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           <Button type="button" size="icon" onClick={startRecording} className="mb-1 h-9 w-9 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
         )}
       </form>
+      </>}
     </div>
   );
 }
