@@ -6713,6 +6713,37 @@ export type Database = {
         }
         Relationships: []
       }
+      green_instance_health: {
+        Row: {
+          alerted_at: string | null
+          checked_at: string
+          detail: string | null
+          expires_at: string | null
+          instance_id: string
+          label: string | null
+          problem: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alerted_at?: string | null
+          checked_at?: string
+          detail?: string | null
+          expires_at?: string | null
+          instance_id: string
+          label?: string | null
+          problem?: string | null
+        }
+        Update: {
+          alerted_at?: string | null
+          checked_at?: string
+          detail?: string | null
+          expires_at?: string | null
+          instance_id?: string
+          label?: string | null
+          problem?: string | null
+        }
+        Relationships: []
+      }
       grow_lead_authorizations: {
         Row: {
           amount_ils: number
@@ -12251,26 +12282,35 @@ export type Database = {
       }
       rita_window_nudge_settings: {
         Row: {
+          after_hours: number
+          as_who: string
           enabled: boolean
           hours_before: number
           id: boolean
           updated_at: string
           updated_by: string | null
+          via: string
         }
         ComputedFields: never
         Insert: {
+          after_hours?: number
+          as_who?: string
           enabled?: boolean
           hours_before?: number
           id?: boolean
           updated_at?: string
           updated_by?: string | null
+          via?: string
         }
         Update: {
+          after_hours?: number
+          as_who?: string
           enabled?: boolean
           hours_before?: number
           id?: boolean
           updated_at?: string
           updated_by?: string | null
+          via?: string
         }
         Relationships: []
       }
@@ -14145,6 +14185,7 @@ export type Database = {
           id: boolean
           updated_at: string
           updated_by: string | null
+          via: string
         }
         ComputedFields: never
         Insert: {
@@ -14153,6 +14194,7 @@ export type Database = {
           id?: boolean
           updated_at?: string
           updated_by?: string | null
+          via?: string
         }
         Update: {
           delay_minutes?: number
@@ -14160,6 +14202,7 @@ export type Database = {
           id?: boolean
           updated_at?: string
           updated_by?: string | null
+          via?: string
         }
         Relationships: []
       }
@@ -17157,6 +17200,7 @@ export type Database = {
         Returns: Json
       }
       rita_normalize_phone: { Args: { _raw: string }; Returns: string }
+      rita_personal_connected: { Args: { _owner: string }; Returns: boolean }
       rita_request_human_handoff: {
         Args: {
           _action: string
@@ -17546,6 +17590,16 @@ export type Database = {
           last_at: string
           last_kind: string
           last_sign_in_at: string
+          user_id: string
+        }[]
+      }
+      super_admin_users_tools: {
+        Args: { _ids: string[] }
+        Returns: {
+          campaigns: number
+          docs: number
+          monitors: number
+          personal_wa: boolean
           user_id: string
         }[]
       }
