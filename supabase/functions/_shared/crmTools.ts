@@ -148,11 +148,15 @@ export const CRM_TOOL_DEFS: ToolDef[] = [
   fn("create_note", "שמירת הערה.", {
     content: str("תוכן ההערה"),
     lead_id: str("איש קשר משויך"),
+    phone: str("טלפון הלקוח כשאין lead_id"),
+    full_name: str("שם הלקוח כשאין lead_id וטלפון"),
     listing_id: str("נכס משויך"),
   }, ["content"]),
   fn("log_call", "תיעוד שיחה שהתקיימה.", {
     content: str("סיכום השיחה"),
     lead_id: str("איש קשר משויך"),
+    phone: str("טלפון הלקוח כשאין lead_id"),
+    full_name: str("שם הלקוח כשאין lead_id וטלפון"),
     channel: str("phone או whatsapp"),
   }, ["content"]),
   fn("create_reminder", "קביעת תזכורת בזמן מוחלט.", {
@@ -161,6 +165,8 @@ export const CRM_TOOL_DEFS: ToolDef[] = [
     due_at: str("זמן ISO 8601 מוחלט, בין 09:00 ל-21:00 שעון ישראל"),
     priority: str("high, medium או low"),
     lead_id: str("איש קשר משויך"),
+    phone: str("טלפון הלקוח כשאין lead_id"),
+    full_name: str("שם הלקוח כשאין lead_id וטלפון"),
     listing_id: str("נכס משויך"),
   }, ["title", "due_at"]),
   fn("create_task", "פתיחת משימה.", {
@@ -170,6 +176,8 @@ export const CRM_TOOL_DEFS: ToolDef[] = [
     priority: str("high, medium או low"),
     action_type: str("follow_up, call, property_search או status_check"),
     lead_id: str("איש קשר משויך"),
+    phone: str("טלפון הלקוח כשאין lead_id"),
+    full_name: str("שם הלקוח כשאין lead_id וטלפון"),
     listing_id: str("נכס משויך"),
   }, ["title"]),
   fn("schedule_tour", "תיאום סיור בנכס או בכמה נכסים ללקוח. חובה להשתמש בכלי זה בכל בקשה לתאם סיור.", {

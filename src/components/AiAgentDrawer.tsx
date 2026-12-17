@@ -1064,7 +1064,7 @@ ${shareUrl}
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/*,application/pdf,application/json,.json"
+            accept="image/*,application/pdf,application/json,.json,.txt,.csv,.tsv,.md,.vcf,.xlsx,.xls,.ods,text/plain,text/csv"
             className="hidden"
             onChange={(e) => onFilePick(e.target.files)}
           />

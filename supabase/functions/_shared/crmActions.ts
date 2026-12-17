@@ -15,6 +15,10 @@ import { cityFromText } from "./israelCities.ts";
 import { mapClientCardFields } from './clientCardFields.ts';
 export type CrmAction = Record<string, any>;
 
+/** Enough for a full intake turn (a meeting, a WhatsApp chat or a table), still bounded. */
+export const MAX_ACTIONS_PER_TURN = 40;
+const LEAD_LINKED_KINDS = new Set(["create_note", "log_call", "create_reminder", "create_task"]);
+
 export const CRM_ACTIONS_CONTRACT = `
 [CRM WRITE ACTIONS - MANDATORY PROTOCOL]
 You have FULL write access to the CRM (contacts + properties) and to JSON imports.
@@ -43,6 +47,7 @@ Supported actions (use exact "kind" values):
 - {"kind":"import_json","payload":{ "contacts":[...], "properties":[...] },"dry_run":false}
   (use this for any JSON the owner pasted into the chat; a JSON FILE the owner attached is imported automatically before you answer, and its report is given to you)
 - {"kind":"create_note","content":"...","lead_id":"<uuid|null>","listing_id":"<uuid|null>"}
+  (create_note, log_call, create_reminder and create_task may name the client with "phone" or "full_name" instead of lead_id; the server links the card)
 - {"kind":"log_call","content":"סיכום השיחה...","lead_id":"<uuid|null>","channel":"phone|whatsapp"}
 - {"kind":"create_reminder","title":"...","content":"...","due_at":"<ISO 8601>","priority":"high|medium|low","lead_id":"<uuid|null>","listing_id":"<uuid|null>"}
 - {"kind":"create_task","title":"...","content":"...","due_at":"<ISO 8601>","priority":"high|medium|low","action_type":"follow_up|call|property_search|status_check","lead_id":"<uuid|null>","listing_id":"<uuid|null>"}
@@ -781,10 +786,18 @@ export async function executeCrmActions(
     return { id: data.id as string, lead_id: lead.id as string, client_name: (lead.full_name ?? "") as string, listing_id: listingIds[0] ?? null, addresses: addressLabel, when };
   };
 
-  for (const a of Array.isArray(actions) ? actions.slice(0, 12) : []) {
+  const batch = Array.isArray(actions) ? actions.slice(0, MAX_ACTIONS_PER_TURN) : [];
+  // A data dump about many people must not copy the whole text into every card.
+  const singleClientTurn = batch.filter((x) => ['create_contact','update_contact'].includes(String(x?.kind ?? ''))).length <= 1;
+  for (const a of batch) {
     const kind = String(a?.kind ?? "").trim();
-    if (originalClientText && ['create_contact','update_contact'].includes(kind)) a.raw_details = originalClientText;
+    if (originalClientText && singleClientTurn && ['create_contact','update_contact'].includes(kind)) a.raw_details = originalClientText;
     try {
+      // Intake: notes, conversation logs and tasks may name the client by phone or name only.
+      if (LEAD_LINKED_KINDS.has(kind) && !a.lead_id && (a.phone || a.phone_number || a.full_name)) {
+        const hit = await findLead(a);
+        if (hit?.id) a.lead_id = hit.id;
+      }
       switch (kind) {
         case "create_contact": {
           const existing = await findLead(a);
