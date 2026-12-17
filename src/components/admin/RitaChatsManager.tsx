@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
+import { ChatDateDivider, ChatFloatingDay } from '@/components/inbox/ChatDateDivider';
 import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 
@@ -141,6 +141,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
   const gate = useSuperAdminGate();
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
+  const listBoxRef = useRef<HTMLDivElement>(null);
   const guest = !session.user_id;
   const name = guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום';
   const messageKey = ['rita-live-messages', gate.uid, session.id, [...session.sessionIds].sort()] as const;
@@ -241,7 +242,8 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
           : <Button variant="outline" size="sm" disabled={mode.isPending} onClick={() => mode.mutate('human')}><Hand className="h-4 w-4" />השתלטות על השיחה</Button>)}
       </div>
     </div>
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/30 p-3">
+    <div ref={listBoxRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/30 p-3">
+      <ChatFloatingDay scrollRef={listBoxRef} />
       {msgs.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (msgs.data ?? []).map((m, index, all) => {
         const mine = m.role === 'user';
         const divider = shouldShowChatDateDivider(m.created_at, index > 0 ? all[index - 1]?.created_at : null) ? <ChatDateDivider date={m.created_at} /> : null;

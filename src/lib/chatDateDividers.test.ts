@@ -9,7 +9,13 @@ describe('chat date dividers', () => {
   });
 
   it('renders a natural Hebrew day label and an in-bubble time', () => {
-    expect(formatChatDayLabel('2026-12-02T10:00:00.000Z')).toBe("יום ד׳, ה־2 בדצמבר 26");
+    expect(formatChatDayLabel('2026-12-02T10:00:00.000Z', new Date('2026-12-17T10:00:00.000Z'))).toBe("יום ד׳, 2 בדצמבר 26");
+    const now = new Date('2026-12-17T10:00:00.000Z');
+    expect(formatChatDayLabel('2026-12-17T22:30:00.000Z', now)).toBe('מחר');
+    expect(formatChatDayLabel('2026-12-17T05:00:00.000Z', now)).toBe('היום');
+    expect(formatChatDayLabel('2026-12-16T10:00:00.000Z', now)).toBe('אתמול');
+    expect(formatChatDayLabel('2026-12-15T10:00:00.000Z', now)).toBe('שלשום');
+    expect(formatChatDayLabel('2026-12-19T10:00:00.000Z', now)).toBe('מחרתיים');
     expect(formatChatTime('2026-12-02T10:05:00.000Z')).toBe('12:05');
   });
 });
