@@ -203,6 +203,7 @@ export function SuperAdminUsersTable() {
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
       isImported={importedOf}
+      notInvited={id => !onboarding.data?.[id]?.invited_at}
       sourceOf={sourceOf}
       onOpenImports={() => navigate('/super-admin?section=import')}
       roleLabel={id => { const t = typeOf(rolesOf(id)); return t ? ROLE_LABELS[t] : ''; }}

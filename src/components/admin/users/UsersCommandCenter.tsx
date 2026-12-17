@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
+import { LayoutGrid, List, Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { Textarea } from '@/components/ui/textarea';
 import { SelectBox } from '@/components/ui/multi-select-controls';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -64,10 +66,12 @@ const suggestion = (s: StatusKey, f: boolean) => ({
   active: '',
 })[s];
 
-export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect }: {
+export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect }: {
   accounts: CommandAccount[];
   /** Accounts created by the broker/developer import; until they sign in they are managed only in the import area. */
   isImported: (id: string) => boolean;
+  /** An imported account that has not been sent its first invitation yet. */
+  notInvited: (id: string) => boolean;
   /** Where the account came from, as far as we know. */
   sourceOf: (id: string) => string;
   onOpenImports: () => void;
@@ -107,6 +111,8 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
     return base;
   };
   const [tab, setTab] = useState<TabKey>('recent');
+  const [view, setViewState] = useState<'cards' | 'list'>(() => { try { return localStorage.getItem('admin-users-view') === 'list' ? 'list' : 'cards'; } catch { return 'cards'; } });
+  const setView = (v: 'cards' | 'list') => { setViewState(v); try { localStorage.setItem('admin-users-view', v); } catch { /* noop */ } };
   const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(30);
   const [note, setNote] = useState<{ account: CommandAccount; text: string } | null>(null);
@@ -140,6 +146,77 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
     if (error) throw error;
   }, onSuccess: (_d, v) => { void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); if (v.kind === 'note') { setNote(null); toast.success('ההערה נשמרה'); } }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
 
+  const actionBar = (a: CommandAccount, s: StatusKey, credits: number, compact: boolean) => {
+    const name = a.full_name?.trim() || 'ללא שם';
+    const phone = intlPhone(a.phone);
+    const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-40`;
+    return (
+    <div className={compact ? "flex items-center gap-1" : "flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2"} role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
+            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="הודעת וואטסאפ (ברירת מחדל: הרשמי של ריטה)" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, status: s, credits })}><WhatsAppIcon className="h-4 w-4" /></button>
+            <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
+            <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-violet-500/15 text-violet-600`} title="מעקב פעילות" aria-label={`מעקב פעילות של ${name}`} onClick={() => onActivity(a)}><Activity className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="כרטיס CRM" aria-label={`כרטיס CRM של ${name}`} onClick={() => onOpenCrm(a)}><IdCard className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><button type="button" className={`${iconBtn} ms-auto text-muted-foreground hover:bg-muted`} title="עוד" aria-label={`עוד פעולות עבור ${name}`}><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-44 text-right">
+                <DropdownMenuItem className="gap-2" onSelect={() => onToggleSuspend(a)}>{a.is_suspended ? <CircleCheck className="h-4 w-4" /> : <Ban className="h-4 w-4" />}{a.is_suspended ? 'הפעלת החשבון' : 'השהיית החשבון'}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive" disabled={!canDelete(a.id)} onSelect={() => onDelete(a)}><Trash2 className="h-4 w-4" />מחיקת משתמש</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+    );
+  };
+  const details = (a: CommandAccount) => {
+    const name = a.full_name?.trim() || 'ללא שם';
+    const signedIn = signedInOf(a);
+    const myNotes = notes.data?.[a.id] ?? [];
+    return <div className="border-t border-border/60">
+            <div className="flex flex-wrap items-center gap-2 px-3 pt-3">{renderControls(a)}</div>
+            {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
+              {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
+            </ul>}
+            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: listings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => onOpenCrm(a)} />
+          </div>;
+  };
+  const listView = () => <Table scrollMode="page">
+    <TableHeader><TableRow>
+      {selecting && <TableHead data-sortable={false}>בחירה</TableHead>}
+      <TableHead>משתמש</TableHead><TableHead>מצב</TableHead><TableHead>פעולה אחרונה</TableHead><TableHead>מקור</TableHead><TableHead>משרד</TableHead>
+      <TableHead>ארנק</TableHead><TableHead>נכסים</TableHead><TableHead>הודעות</TableHead><TableHead>טלפון</TableHead><TableHead>נרשם</TableHead><TableHead data-sortable={false}>פעולות</TableHead>
+    </TableRow></TableHeader>
+    <TableBody>{visible.slice(0, limit).map(({ a, s }) => {
+      const st = STATUS[s];
+      const female = a.gender === 'female';
+      const name = a.full_name?.trim() || 'ללא שם';
+      const last = pulse.lastActionOf(a.id);
+      const credits = balanceOf(a.id) ?? 0;
+      const open = openId === a.id;
+      return <Fragment key={a.id}>
+        <TableRow className={a.is_suspended ? 'opacity-60' : ''}>
+          {selecting && <TableCell>{canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}</TableCell>}
+          <TableCell className="min-w-40"><button type="button" aria-expanded={open} className="flex items-center gap-2 text-right font-semibold text-primary hover:underline" onClick={() => setOpenId(open ? null : a.id)}>
+            <span className={`shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-card ${st.ring}`}><Face account={a} size="h-8 w-8" /></span>
+            <span className="min-w-0"><span className="block break-words">{name}</span><span className="block text-[11px] font-normal text-muted-foreground">{roleLabel(a.id)}</span></span>
+          </button></TableCell>
+          <TableCell><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{a.is_suspended ? 'מושהה' : st.label}</span></TableCell>
+          <TableCell className="min-w-32 text-xs">{last ? actionText(last, female) : '—'}</TableCell>
+          <TableCell className="min-w-28 text-xs">{originOf(a)}</TableCell>
+          <TableCell className="min-w-24 text-xs">{officeOf(a.id) || '—'}</TableCell>
+          <TableCell className="text-xs tabular-nums">{Math.round(credits)}</TableCell>
+          <TableCell className="text-xs tabular-nums">{listings(a.id)}</TableCell>
+          <TableCell className="text-xs tabular-nums">{pulse.messagesOf(a.id)}</TableCell>
+          <TableCell dir="ltr" className="whitespace-nowrap text-xs">{a.phone ? formatPhoneDisplay(a.phone) : '—'}</TableCell>
+          <TableCell className="whitespace-nowrap text-xs">{new Date(a.created_at).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit' })}</TableCell>
+          <TableCell>{actionBar(a, s, credits, true)}</TableCell>
+        </TableRow>
+        {open && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="p-0">{details(a)}</TableCell></TableRow>}
+      </Fragment>;
+    })}{!visible.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">אין משתמשים בקבוצה הזו</TableCell></TableRow>}</TableBody>
+  </Table>;
   const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
 
   const listings = (id: string) => Math.max(listingsOf(id), pulse.liveListingsOf(id));
@@ -170,13 +247,15 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
     </div>
-    {waiting.length > 0 && <button type="button" onClick={onOpenImports} className="flex w-full items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-right text-xs text-muted-foreground hover:bg-muted/50">
-      <PackageOpen className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="flex-1">{waiting.length} חשבונות מיובאים שעוד לא נכנסו לא נספרים כאן. הם מנוהלים בייבוא מתווכים ויזמים.</span>
-      <span className="shrink-0 font-semibold text-primary">מעבר</span>
-    </button>}
+    <div className="flex items-center gap-2">
+      {waiting.length > 0 ? <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-right text-sm text-muted-foreground hover:bg-muted/50">
+        <PackageOpen className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="truncate"><b className="tabular-nums text-foreground">{waiting.filter(x => notInvited(x.id)).length.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
+      </button> : <span className="flex-1" />}
+      <Button variant="outline" size="icon" className="shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
+    </div>
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
-    <ul className="space-y-2">
+    {view === 'list' ? listView() : <ul className="space-y-2">
       {visible.slice(0, limit).map(({ a, s }) => {
         const st = STATUS[s];
         const open = openId === a.id;
@@ -190,7 +269,6 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
         const myNotes = notes.data?.[a.id] ?? [];
         const lastNudge = myNotes.find(n => n.kind === 'nudge');
         const isNew = Date.parse(a.created_at) > since.current;
-        const iconBtn = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-40';
         return <li key={a.id} className={`overflow-hidden rounded-2xl border border-s-4 bg-card shadow-sm ${st.edge} ${a.is_suspended ? 'opacity-60' : ''}`}>
           <div className="flex items-start gap-2 px-2.5 pt-2.5">
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
@@ -224,33 +302,11 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf
             <span className="min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : suggestion(s, female)}</span>
             {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: s, credits })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
           </div>}
-          <div className="flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2" role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
-            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="הודעת וואטסאפ (ברירת מחדל: הרשמי של ריטה)" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, status: s, credits })}><WhatsAppIcon className="h-4 w-4" /></button>
-            <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
-            <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-violet-500/15 text-violet-600`} title="מעקב פעילות" aria-label={`מעקב פעילות של ${name}`} onClick={() => onActivity(a)}><Activity className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="כרטיס CRM" aria-label={`כרטיס CRM של ${name}`} onClick={() => onOpenCrm(a)}><IdCard className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><button type="button" className={`${iconBtn} ms-auto text-muted-foreground hover:bg-muted`} title="עוד" aria-label={`עוד פעולות עבור ${name}`}><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-44 text-right">
-                <DropdownMenuItem className="gap-2" onSelect={() => onToggleSuspend(a)}>{a.is_suspended ? <CircleCheck className="h-4 w-4" /> : <Ban className="h-4 w-4" />}{a.is_suspended ? 'הפעלת החשבון' : 'השהיית החשבון'}</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive" disabled={!canDelete(a.id)} onSelect={() => onDelete(a)}><Trash2 className="h-4 w-4" />מחיקת משתמש</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          {open && <div className="border-t border-border/60">
-            <div className="flex flex-wrap items-center gap-2 px-3 pt-3">{renderControls(a)}</div>
-            {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
-              {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
-            </ul>}
-            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: listings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => onOpenCrm(a)} />
-          </div>}
+          {actionBar(a, s, credits, false)}
+          {open && details(a)}
         </li>;
       })}
-    </ul>
+    </ul>}
     {visible.length > limit && <Button variant="outline" className="w-full" onClick={() => setLimit(limit + 30)}>הצגת עוד {Math.min(30, visible.length - limit)} מתוך {visible.length - limit}</Button>}
 
     <Dialog open={!!note} onOpenChange={o => { if (!o && !saveNote.isPending) setNote(null); }}>
