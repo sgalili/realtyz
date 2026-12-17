@@ -1,3 +1,4 @@
+import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
 import { readRitaPlatformMode, useBrokerMessaging, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
@@ -1979,8 +1980,12 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     ].join("\n");
 
 
+    // One memory across the app chat, WhatsApp and calls with the broker.
+    const crossChannelBlock = isInternalDashboard && currentOwnerId
+      ? await loadRitaCrossChannelBlock(supabase as any, currentOwnerId, voiceTurn ? 'voice' : owner_phone ? 'whatsapp' : 'app').catch(() => '')
+      : '';
     const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
-      ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
+      ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
           .replace("{{CAMPAIGN_CONTEXT}}", campaignContext)
