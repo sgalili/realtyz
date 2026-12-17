@@ -23,3 +23,10 @@ export function WhatsAppAccountIdentity({ workspace, phone, accountId, official 
     <span className="min-w-0">{!hideName && <span className="block truncate text-sm font-semibold">{name}</span>}<span dir="ltr" className="block text-xs font-normal text-muted-foreground">{(shownPhone || profile.data?.phone) ? formatPhoneDisplay(shownPhone || profile.data?.phone || '') : 'מספר לא נשמר'}</span></span>
   </span>;
 }
+
+/** The official TORAFF WhatsApp's profile photo (Rita's face until Meta returns it). */
+export function OfficialWaAvatar({ className = 'h-6 w-6' }: { className?: string }) {
+  const readOfficialAvatar = useServerFn(getOfficialWaCampaignAvatar);
+  const officialAvatar = useQuery({ queryKey: ['official-wa-campaign-avatar'], staleTime: 300000, retry: false, queryFn: () => readOfficialAvatar() });
+  return <img src={officialAvatar.data?.avatarUrl || ritaAvatar} alt="" referrerPolicy="no-referrer" className={`${className} shrink-0 rounded-full object-cover`} />;
+}
