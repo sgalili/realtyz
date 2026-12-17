@@ -104,6 +104,11 @@ export function SuperAdminUsersTable() {
     if (error) throw error;
     return data ?? [];
   }});
+  const referrals = useQuery({ queryKey: ['admin-referrals-sources'], enabled: isSuperAdmin, staleTime: 300000, queryFn: async () => {
+    const { data, error } = await supabase.from('referrals').select('referred_user_id,referrer_id');
+    if (error) return [];
+    return data ?? [];
+  } });
   const refresh = () => Promise.all([
     qc.invalidateQueries({ queryKey: ['admin-profiles'] }),
     qc.invalidateQueries({ queryKey: ['admin-agency-identities'] }),
@@ -152,6 +157,20 @@ export function SuperAdminUsersTable() {
   if (!isSuperAdmin) return null;
   const rolesOf = (id: string) => (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role as AppRole);
   const rows = (profiles.data ?? []).filter(p => matchesAdminUser({ ...p, office_name: agencies.data?.[p.id]?.agency_name ?? null }, rolesOf(p.id), search, filters));
+  const referrers = Object.fromEntries((referrals.data ?? []).map(r => [r.referred_user_id, r.referrer_id]));
+  // Accounts the import (or a Super Admin) created; a resent invitation alone does not make a self signup "imported".
+  const importedOf = (id: string) => !!((profiles.data ?? []).find(x => x.id === id) as any)?.created_by_super_admin;
+  const sourceOf = (id: string) => {
+    const r = rolesOf(id);
+    if (importedOf(id)) {
+      if (r.includes('developer')) return 'ייבוא יזמים, נכנס בהזמנה';
+      if (onboarding.data?.[id]) return 'ייבוא מתווכים מיד 2, נכנס בהזמנה';
+      return 'נוצר בסופר אדמין';
+    }
+    if (referrers[id]) { const who = (profiles.data ?? []).find(x => x.id === referrers[id])?.full_name?.trim(); return who ? `הפניה של ${who.split(/\s+/)[0]}` : 'הפניה מחבר'; }
+    if (r.includes('affiliate')) return 'תוכנית שותפים';
+    return 'הרשמה עצמית';
+  };
   const filtersActive = !!search.trim() || Object.values(filters).some(value => value !== 'all');
   const clearFilters = () => { setSearch(''); setFilters(emptyAdminUserFilters); };
   const protectedId = (id: string) => !roles.data || id === user?.id || roles.data.some(r => r.user_id === id && r.role === 'super_admin');
@@ -178,6 +197,9 @@ export function SuperAdminUsersTable() {
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
+      isImported={importedOf}
+      sourceOf={sourceOf}
+      onOpenImports={() => navigate('/super-admin?section=import')}
       roleLabel={id => { const t = typeOf(rolesOf(id)); return t ? ROLE_LABELS[t] : ''; }}
       officeOf={id => agencies.data?.[id]?.agency_name ?? null}
       listingsOf={id => clientCounts.data?.[id]?.listings_count ?? 0}

@@ -20,8 +20,11 @@ export function useUsersPulse(ids: string[], enabled = true) {
     const last: Record<string, LastAction> = {};
     const add = (map: Record<string, number>, id: string | null | undefined) => { if (id) map[id] = (map[id] ?? 0) + 1; };
     const seen = (id: string | null | undefined, kind: string, at: string | null | undefined) => { if (id && at && (!last[id] || at > last[id].at)) last[id] = { kind, at }; };
-    const { data: sessions } = await supabase.from('rita_live_sessions').select('id,user_id').in('user_id', scope);
+    const { data: sessions } = await supabase.from('rita_live_sessions').select('id,user_id,channel,created_at').in('user_id', scope);
     const owner = new Map(((sessions ?? []) as { id: string; user_id: string | null }[]).map(r => [r.id, r.user_id]));
+    // The channel of each account's first conversation with Rita, to tell where the user came from.
+    const firstChannel: Record<string, { channel: string; at: string }> = {};
+    for (const r of (sessions ?? []) as { user_id: string | null; channel: string; created_at: string }[]) if (r.user_id && (!firstChannel[r.user_id] || r.created_at < firstChannel[r.user_id].at)) firstChannel[r.user_id] = { channel: r.channel, at: r.created_at };
     if (owner.size) {
       const { data: rows } = await supabase.from('rita_live_messages').select('session_id,role,channel,created_at').in('session_id', [...owner.keys()]).limit(20000);
       for (const r of (rows ?? []) as { session_id: string; role: string; channel: string | null; created_at: string }[]) {
@@ -37,7 +40,7 @@ export function useUsersPulse(ids: string[], enabled = true) {
     for (const r of (own ?? []) as { workspace_owner_id: string | null; user_id: string | null; created_at: string | null }[]) { const id = r.workspace_owner_id ?? r.user_id; add(listings, id); seen(id, 'listing', r.created_at); }
     const { data: leads } = await supabase.from('leads').select('workspace_owner_id,created_at').in('workspace_owner_id', scope).order('created_at', { ascending: false }).limit(5000);
     for (const r of (leads ?? []) as { workspace_owner_id: string | null; created_at: string | null }[]) seen(r.workspace_owner_id, 'lead', r.created_at);
-    return { messages, listings, last };
+    return { messages, listings, last, firstChannel };
   } });
   /** The newest real action (never a plain login) from either source. */
   const lastActionOf = (id: string): LastAction | null => {
@@ -52,5 +55,6 @@ export function useUsersPulse(ids: string[], enabled = true) {
     messagesOf: (id: string) => live.data?.messages[id] ?? 0,
     liveListingsOf: (id: string) => live.data?.listings[id] ?? 0,
     signedInOf: (id: string) => lastActivity.data?.[id]?.last_sign_in_at ?? null,
+    firstRitaChannelOf: (id: string) => live.data?.firstChannel[id] ?? null,
   };
 }
