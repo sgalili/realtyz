@@ -34,6 +34,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'ai-agent', rev: '2026-12-18c' },
   { name: 'rita-kickoff', rev: '2026-12-18' },
   { name: 'super-admin-delete-users', rev: '2026-12-18' },
+  { name: 'rita-engage', rev: '2026-12-18' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {

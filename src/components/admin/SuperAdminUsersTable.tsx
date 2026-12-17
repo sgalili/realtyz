@@ -1,6 +1,6 @@
 import { readAllPages } from '@/lib/readAllPages';
 import { SuperAdminRecordingSeedCard } from './SuperAdminRecordingSeedCard';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useUserRole, type AppRole } from '@/hooks/useUserRole';
@@ -14,11 +14,12 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Trash2, BadgeCheck, SlidersHorizontal, History, Archive, ArchiveRestore } from 'lucide-react';
+import { Trash2, BadgeCheck, SlidersHorizontal, History, Sparkles, Archive, ArchiveRestore } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
 import { UsersCommandCenter } from './users/UsersCommandCenter';
+import { RitaInviteDialog } from './users/RitaInviteDialog';
 import { GlobalSearchResults } from './users/GlobalSearchResults';
 import { WelcomeWhatsAppCard } from './users/WelcomeWhatsAppCard';
 import { signupSourceLabel } from '@/lib/signupSource';
@@ -62,6 +63,8 @@ export function SuperAdminUsersTable() {
   // The last 5 searches, offered in a drop down when the empty search box is focused.
   const [recentSearches, setRecentSearches] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('admin-users-recent-searches') || '[]'); } catch { return []; } });
   const [searchFocused, setSearchFocused] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const factsRef = useRef<((id: string) => { status: string; facts: string }) | null>(null);
   useEffect(() => {
     const q = search.trim(); if (q.length < 2) return;
     const t = window.setTimeout(() => setRecentSearches(list => {
@@ -236,6 +239,7 @@ export function SuperAdminUsersTable() {
       <span className="text-sm font-semibold">נבחרו {selected.length}</span>
       <Button variant="outline" size="sm" onClick={() => setSelected(eligible)}>בחירת הכל ({eligible.length})</Button>
       <Button variant="outline" size="icon" aria-label={allArchived ? `החזרת ${selected.length} מהארכיון` : `העברת ${selected.length} לארכיון`} title={allArchived ? 'החזרה מהארכיון' : 'העברה לארכיון'} disabled={!selected.length || archiving.isPending} onClick={() => setArchiveIds({ ids: [...selected], archive: !allArchived })}>{allArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
+      <Button size="sm" className="gap-1 bg-success text-success-foreground hover:bg-success/90" disabled={!selected.length} title="ריטה פונה לכל אחד בהודעה אישית" onClick={() => setInviteOpen(true)}><Sparkles className="h-4 w-4" />הזמנה של ריטה</Button>
       <Button variant="destructive" size="icon" aria-label={`מחיקת ${selected.length} משתמשים`} title="מחיקת המשתמשים שנבחרו" disabled={!selected.length || deletion.isPending} onClick={() => setPendingIds([...selected])}><Trash2 className="h-4 w-4" /></Button>
       <Button variant="ghost" size="sm" onClick={() => { setSelecting(false); setSelected([]); }}>ביטול בחירה</Button>
     </div>}
@@ -258,6 +262,7 @@ export function SuperAdminUsersTable() {
       searching={!!search.trim()}
       belowTabs={<WelcomeWhatsAppCard />}
       loginFilter={filters.login}
+      factsRef={factsRef}
       isImported={importedOf}
       notInvited={id => !onboarding.data?.[id]?.invited_at}
       sourceOf={sourceOf}
@@ -302,6 +307,7 @@ export function SuperAdminUsersTable() {
         </>;
       }}
     />}
+    {inviteOpen && <RitaInviteDialog ids={selected} open={inviteOpen} onOpenChange={setInviteOpen} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setSelected([]); setSelecting(false); }} />}
     <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
       <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto text-right">
         <DialogHeader><DialogTitle>סינון משתמשים</DialogTitle></DialogHeader>

@@ -80,7 +80,9 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs, factsRef }: {
+  /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
+  factsRef?: { current: ((id: string) => { status: string; facts: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
   belowTabs?: ReactNode;
   /** A search is typed: show every match, whatever tab is chosen. */
@@ -381,6 +383,19 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const ref = last?.at ?? pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? a.created_at;
     return now - Date.parse(ref) < 7 * DAY ? 'active' : 'dormant';
   };
+  if (factsRef) factsRef.current = (id: string) => {
+    const a = rawAccounts.find(x => x.id === id); if (!a) return { status: 'new', facts: '' };
+    const last = pulse.lastActionOf(id);
+    const days = Math.floor((Date.now() - Date.parse(a.created_at)) / 86400000);
+    const credits = balanceOf(id);
+    return { status: statusOf(a), facts: [
+      `נרשם לפני ${days} ימים`, roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null,
+      `נכסים שהעלה בעצמו: ${ownListings(id)}`, importedListings(id) ? `נכסים שייבאנו עבורו: ${importedListings(id)}` : null,
+      `קונים: ${buyersOf(id)}`, `הודעות לריטה: ${pulse.messagesOf(id)}`,
+      last ? `פעולה אחרונה: ${actionText(last, a.gender === 'female')}` : 'עוד לא ביצע פעולה',
+      typeof credits === 'number' && credits > 0 ? `עומדים לרשותו ${Math.round(credits)} קרדיטים לפעילות שעוד לא ניצל` : null, signedInOf(a) ? null : 'עוד לא נכנס למערכת',
+    ].filter(Boolean).join(', ') };
+  };
   const newestFirst = (xs: CommandAccount[]) => [...xs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const sorted = useMemo(() => newestFirst(live), [live]);
   const withStatus = newestFirst(accounts).map(a => ({ a, s: statusOf(a) }));
@@ -398,7 +413,18 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // Endless scroll: the next 30 load when the end of the list comes into view.
   const moreRef = useRef<HTMLElement | null>(null);
   const total = visible.length;
+  // In the list the table scrolls in its own box: more rows load as its end comes near.
   useEffect(() => {
+    if (view !== 'list' || total <= limit) return;
+    const box = listRef.current?.querySelector('[data-table-scroll]') as HTMLElement | null;
+    if (!box) return;
+    const check = () => { if (box.scrollTop + box.clientHeight > box.scrollHeight - 800) setLimit(l => Math.min(total, l + 60)); };
+    check();
+    box.addEventListener('scroll', check, { passive: true });
+    return () => box.removeEventListener('scroll', check);
+  }, [limit, total, view]);
+  useEffect(() => {
+    if (view === 'list') return;
     const el = moreRef.current; if (!el || total <= limit) return;
     const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) setLimit(l => l + 30); }, { rootMargin: '400px' });
     io.observe(el);

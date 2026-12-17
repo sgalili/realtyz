@@ -61,6 +61,8 @@ export const HorizontalTableScroll = forwardRef<HTMLDivElement, HTMLAttributes<H
       const start = (event: TouchEvent) => {
         // A new header gesture must not inherit a body's previous momentum lock.
         clearTimeout(releaseTimer);
+        touching = true;
+        element.style.overflowX = ''; element.style.overflowY = '';
         if (event.touches.length !== 1) { gesture = null; return; }
         const t = event.touches[0];
         gesture = { x: t.clientX, y: t.clientY, left: element.scrollLeft, top: element.scrollTop, axis: null, panel: event.target instanceof HTMLElement && !!event.target.closest('[data-table-fixed-panel]') };
@@ -71,8 +73,14 @@ export const HorizontalTableScroll = forwardRef<HTMLDivElement, HTMLAttributes<H
         const dx = Math.abs(t.clientX - gesture.x), dy = Math.abs(t.clientY - gesture.y);
         if (dx + dy < 6) return;
         gesture.axis = dx > dy ? 'x' : 'y';
+        // While moving up or down the table cannot move sideways (and the other way round), not even diagonally.
+        if (!gesture.panel) { if (gesture.axis === 'y') element.style.overflowX = 'hidden'; else element.style.overflowY = 'hidden'; }
       };
+      const unlock = () => { element.style.overflowX = ''; element.style.overflowY = ''; gesture = null; };
+      let touching = false;
       const scroll = () => {
+        // The lock holds through the momentum and is released once the table comes to rest.
+        if (gesture?.axis && !touching) { clearTimeout(releaseTimer); releaseTimer = setTimeout(unlock, 180); }
         if (gesture?.axis) {
           if ((gesture.panel || gesture.axis === 'y') && element.scrollLeft !== gesture.left) element.scrollLeft = gesture.left;
           if (!gesture.panel && gesture.axis === 'x' && element.scrollTop !== gesture.top) element.scrollTop = gesture.top;
@@ -80,9 +88,10 @@ export const HorizontalTableScroll = forwardRef<HTMLDivElement, HTMLAttributes<H
         updatePanels();
       };
       const end = () => {
-        // Keep the lock through momentum, then release.
+        // Keep the lock through momentum, then release when scrolling stops.
+        touching = false;
         clearTimeout(releaseTimer);
-        releaseTimer = setTimeout(() => { gesture = null; }, 600);
+        releaseTimer = setTimeout(unlock, 250);
       };
       element.addEventListener('wheel', wheel, { passive: false });
       element.addEventListener('touchstart', start, { passive: true });
