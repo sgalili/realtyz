@@ -1,3 +1,5 @@
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("send-whatsapp", "2026-12-18a");
 import { personalWaAccess } from '../_shared/personalWaTrialRuntime.ts';
 import { missingTemplateValues } from "../_shared/templateComponentsCheck.ts";
 /**
@@ -35,7 +37,7 @@ import { appendDisclosure } from "../_shared/compliance.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 import { profileGenderByAddress, personalizeMessage } from '../_shared/personalLanguage.ts';
 import { canUseWaTemplate } from '../_shared/waTemplateAccess.ts';
-import { whatsappCtaFallbackText, whatsappCtaPayload } from '../_shared/whatsappCta.ts';
+import { whatsappCtaFallbackText, whatsappCtaPayload, whatsappChoicesPayload, whatsappChoicesFallbackText } from '../_shared/whatsappCta.ts';
 import { ritaImagePayload } from '../_shared/ritaOpeningFlow.ts';
 import { isSignatureTemplateName } from '../_shared/signatureTemplates.ts';
 
@@ -120,6 +122,9 @@ const BodySchema = z
     // Login code requested by the person themselves (whatsapp-auth, service caller only).
     login_code: z.boolean().optional(),
     reply_button: z.object({ id: z.string().trim().min(1).max(200), title: z.string().trim().min(1).max(20) }).optional(),
+    // Rita's one-tap answers: up to 3 become buttons, 4 to 10 a list (official number only; text list elsewhere).
+    choices: z.array(z.string().trim().min(1).max(96)).max(10).optional(),
+    choices_multi: z.boolean().optional(),
   })
   .refine((v) => !!v.lead_id || !!v.phone_number, {
     message: "lead_id or phone_number is required",
@@ -458,6 +463,7 @@ async function sendViaWba(
   cta?: { url: string; label: string },
   imageUrl?: string,
   replyButton?: { id: string; title: string },
+  choices?: { items: string[]; multi: boolean },
 ): Promise<StdResponse> {
   const phoneNumberId = String(cfg.phone_number_id ?? "");
   const accessToken = String(cfg.access_token ?? "");
@@ -493,6 +499,7 @@ async function sendViaWba(
           components: template.components ?? [],
         },
       }
+    : choices?.items.length && !cta && !replyButton ? whatsappChoicesPayload(phone, message ?? "", choices.items, choices.multi)
     : whatsappCtaPayload(phone, message ?? "", cta, replyButton);
 
   let textRes: Response;
@@ -1164,7 +1171,7 @@ Deno.serve(async (req) => {
       const sent = await sendGreenApiText(
         { instance_id: greenCreds.instance_id, token: greenCreds.token },
         phone,
-        whatsappCtaFallbackText(outboundMessage, parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined, parsed.data.reply_button),
+        whatsappChoicesFallbackText(whatsappCtaFallbackText(outboundMessage, parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined, parsed.data.reply_button), parsed.data.choices ?? []),
       );
       result = {
         success: sent.success,
@@ -1183,6 +1190,7 @@ Deno.serve(async (req) => {
         parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined,
         parsed.data.image_url,
         parsed.data.reply_button,
+        parsed.data.choices?.length ? { items: parsed.data.choices, multi: !!parsed.data.choices_multi } : undefined,
       );
     }
 

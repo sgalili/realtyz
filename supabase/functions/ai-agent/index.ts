@@ -1,6 +1,6 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("ai-agent", "2026-12-18f");
+reportDeployed("ai-agent", "2026-12-18g");
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
@@ -2009,7 +2009,18 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     const crossChannelBlock = isInternalDashboard && currentOwnerId
       ? await loadRitaCrossChannelBlock(supabase as any, currentOwnerId, voiceTurn ? 'voice' : owner_phone ? 'whatsapp' : 'app', appThreadId).catch(() => '')
       : '';
-    const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
+    // WhatsApp replies: never canned, always moving the person to use a tool now, with one-tap answers.
+    const ritaChatStyle = !isInternalDashboard && !voiceTurn ? `
+סגנון תשובה בוואטסאפ (חובה):
+• לעולם לא תשובה כללית או שבלונית, ולעולם לא אותה תשובה פעמיים. כל תשובה מתייחסת בדיוק למה שנכתב עכשיו ולמה שכבר נאמר בשיחה.
+• אם הפונה הוא משתמש רשום ב TORAFF, דברי אליו כמכירה את המערכת לעומק: הוואטסאפ האישי, ריטה שעונה ללקוחות, קליטת לידים, איתור קונים לנכס, קמפיינים בפייסבוק ובוואטסאפ, ניטור קבוצות, חתימה דיגיטלית על מסמכים, ייבוא נכסים. בחרי את מה שהכי רלוונטי לו והסבירי ביתרון אחד חד ומספרי כשאפשר.
+• כל תשובה מסתיימת בצעד אחד ברור שאפשר לעשות עכשיו (למשל להעלות נכס, לחבר וואטסאפ, להפעיל קמפיין), כדי שיתחיל להשתמש ויחזור.
+• קצר: עד 4 שורות, חם וטבעי, בלי רשימות ארוכות בתוך הטקסט.
+• כשיש לשאול שאלה עם אפשרויות, אל תכתבי אותן בטקסט. הוסיפי בסוף ההודעה שורה אחת בדיוק בפורמט:
+[[בחירה: אפשרות 1 | אפשרות 2 | אפשרות 3]]
+עד 3 אפשרויות של עד 20 תווים יוצגו ככפתורים; 4 עד 10 יוצגו כתפריט. לבחירה של כמה דברים יחד כתבי [[בחירה מרובה: ...]]. בלי אפשרויות, בלי השורה הזאת.
+` : '';
+    const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + (ritaChatStyle ? ritaChatStyle + '\n\n' : '') + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
       ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
