@@ -44,7 +44,7 @@ import {
   Megaphone,
   Phone,
   Plus,
-  Trash2,
+  X,
   ChevronLeft,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -133,11 +133,13 @@ function IconAction({
   onClick,
   children,
   destructive,
+  big,
 }: {
   label: string;
   onClick: () => void;
   children: React.ReactNode;
   destructive?: boolean;
+  big?: boolean;
 }) {
   return (
     <Tooltip>
@@ -148,7 +150,7 @@ function IconAction({
           variant="ghost"
           aria-label={label}
           onClick={onClick}
-          className={`h-8 w-8 ${destructive ? 'text-destructive hover:bg-destructive/10 hover:text-destructive' : 'text-muted-foreground hover:text-foreground'}`}
+          className={`${big ? 'h-10 w-10' : 'h-8 w-8'} ${destructive ? 'text-destructive hover:bg-destructive/10 hover:text-destructive' : 'text-muted-foreground hover:text-foreground'}`}
         >
           {children}
         </Button>
@@ -157,6 +159,15 @@ function IconAction({
     </Tooltip>
   );
 }
+
+type CloseReason = 'none' | 'done' | 'status' | 'irrelevant' | 'update';
+const CLOSE_REASONS: [CloseReason, string][] = [
+  ['none', 'בלי סיבה, למחוק עכשיו'],
+  ['done', 'המשימה כבר בוצעה'],
+  ['status', 'מצב הלקוח השתנה'],
+  ['irrelevant', 'כבר לא רלוונטית'],
+  ['update', 'קודם לעדכן משהו בכרטיס הלקוח'],
+];
 
 const TASK_FILTERS = [
   ['open', 'פתוחות'],
@@ -230,6 +241,10 @@ function ProfessionalCommandCenter() {
   }, [searchParams, visibleTabs, tab, taskFilter]);
 
   const [editing, setEditing] = useState<CommandTask | null>(null);
+  // Closing a task asks why first; with no reason it is simply removed.
+  const [closing, setClosing] = useState<CommandTask | null>(null);
+  const [closeReason, setCloseReason] = useState<CloseReason>('none');
+  useEffect(() => { if (closing) setCloseReason('none'); }, [closing]);
   const [newTourOpen, setNewTourOpen] = useState(false);
   const [newDemoOpen, setNewDemoOpen] = useState(false);
   // The same list / calendar display switch the tours tab uses.
@@ -345,6 +360,11 @@ function ProfessionalCommandCenter() {
   /** One task card — shared by the list view and the calendar day view. */
   // The client card's hero back arrow returns to this exact tab and scroll.
   const openLeadCard = (leadId: string) => navigate(`/lead-crm/${leadId}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
+  const contactActions = (task: CommandTask) => <>
+    {task.leadPhone && <Button asChild type="button" size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive/80"><a href={`tel:${task.leadPhone}`} aria-label="שיחת טלפון" title="שיחת טלפון"><Phone className="h-4 w-4" /></a></Button>}
+    {task.leadId && <IconAction label="WhatsApp" onClick={() => navigate(`/inbox?lead=${task.leadId}&channel=whatsapp`)}><BrandIcon name="whatsapp" className="h-4 w-4 text-[hsl(var(--social-whatsapp))]" /></IconAction>}
+    {task.source !== 'imported_activity' && <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>}
+  </>;
   const renderTaskCard = (task: CommandTask) => {
     const closed = isClosedTaskStatus(task.status);
     const due = task.source === 'note' || task.source === 'imported_activity' || closed
@@ -370,27 +390,27 @@ function ProfessionalCommandCenter() {
                 <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} aria-label={`פתיחת כרטיס של ${task.leadName}`}><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-8 w-8" /></button>
               </span>
               <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} className="min-w-0 truncate text-[15px] font-medium text-foreground/80 hover:underline">{task.leadName}</button>
-
+              {/* Contact and edit sit at the end of the client's row; the bottom row keeps only done and close. */}
+              <span className="ms-auto flex shrink-0 items-center gap-0.5">{contactActions(task)}</span>
             </span>}
+            {!task.leadName && <div className="mt-1 flex justify-end gap-0.5">{contactActions(task)}</div>}
             {propertyLabel && !callSummary && (canOpenProperty
               ? <button type="button" onClick={openProperty} className="mt-0.5 block max-w-full truncate text-right text-[15px] font-medium text-primary hover:underline">{propertyLabel}</button>
               : <span className="mt-0.5 block truncate text-[15px] text-muted-foreground">{propertyLabel}</span>)}
           </div>
           {TASK_STATUS_LABEL[task.status] && <Badge variant="outline" className="shrink-0 self-start text-[13px]">{TASK_STATUS_LABEL[task.status]}</Badge>}
           {/* Who handles the client, in the top left corner beside the status; negative margins keep the card height. */}
-          {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} className="-my-1.5 -me-1.5 self-start" />}
+          {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadName={task.leadName} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} className="-my-1.5 -me-1.5 self-start" />}
         </div>
         {task.description && task.description.trim() !== heading && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
         <div className="mt-1 flex items-center justify-between gap-2">
           <span dir="rtl" className={`text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{due.overdue ? `באיחור · ${due.text}` : due.text}</span>
-          <div className="flex items-center gap-1">
-            {task.leadPhone && <Button asChild type="button" size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive/80"><a href={`tel:${task.leadPhone}`} aria-label="שיחת טלפון" title="שיחת טלפון"><Phone className="h-4 w-4" /></a></Button>}
-            {task.leadId && <IconAction label="WhatsApp" onClick={() => navigate(`/inbox?lead=${task.leadId}&channel=whatsapp`)}><BrandIcon name="whatsapp" className="h-4 w-4 text-[hsl(var(--social-whatsapp))]" /></IconAction>}
+          <div className="flex items-center gap-1.5">
+            {/* In RTL the last button sits furthest left: done is first from the left, close right beside it. */}
+            {task.source !== 'imported_task' && task.source !== 'imported_activity' && <IconAction big label="סגירת המשימה" destructive onClick={() => setClosing(task)}><X className="h-6 w-6" strokeWidth={2.5} /></IconAction>}
             {(task.source === 'task' || task.source === 'imported_task' || task.source === 'meeting') && !closed && (
-              <IconAction label="בוצע" onClick={() => completeTask(task)}><Check className="h-4 w-4 text-success" /></IconAction>
+              <IconAction big label="בוצע" onClick={() => completeTask(task)}><Check className="h-6 w-6 text-success" strokeWidth={2.5} /></IconAction>
             )}
-            {task.source !== 'imported_activity' && <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>}
-            {task.source !== 'imported_task' && task.source !== 'imported_activity' && <IconAction label="מחיקה" destructive onClick={() => removeTask(task)}><Trash2 className="h-4 w-4" /></IconAction>}
           </div>
         </div>
       </li>
@@ -399,6 +419,25 @@ function ProfessionalCommandCenter() {
 
   return (
     <div dir="rtl" className="p-4 md:p-6">
+      <Dialog open={!!closing} onOpenChange={o => { if (!o) setClosing(null); }}>
+        <DialogContent dir="rtl" className="max-w-sm text-right">
+          <DialogHeader className="text-right"><DialogTitle>למה נסגרת המשימה?</DialogTitle></DialogHeader>
+          <div role="radiogroup" aria-label="סיבת הסגירה" className="grid gap-1.5">
+            {CLOSE_REASONS.filter(([key]) => key !== 'update' || !!closing?.leadId).map(([key, label]) => <label key={key} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${closeReason === key ? 'border-primary bg-primary/5 font-semibold' : ''}`}>
+              <input type="radio" name="close-reason" className="accent-primary" checked={closeReason === key} onChange={() => setCloseReason(key)} />{label}
+            </label>)}
+          </div>
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button className="bg-success text-success-foreground hover:bg-success/90" onClick={() => {
+              const task = closing; if (!task) return; setClosing(null);
+              if (closeReason === 'update') { if (task.leadId) openLeadCard(task.leadId); return; }
+              if (closeReason === 'done' && (task.source === 'task' || task.source === 'meeting')) { void completeTask(task); return; }
+              void removeTask(task);
+            }}>{closeReason === 'update' ? 'לכרטיס הלקוח' : closeReason === 'done' ? 'סימון כבוצעה (1)' : 'מחיקת המשימה (1)'}</Button>
+            <Button variant="ghost" onClick={() => setClosing(null)}>ביטול</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <NewTourDialog open={newTourOpen} onOpenChange={setNewTourOpen} />
       <NewDemoDialog open={newDemoOpen} onOpenChange={setNewDemoOpen} />
       <TaskFormDialog
