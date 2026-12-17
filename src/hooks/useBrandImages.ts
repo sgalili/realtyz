@@ -23,6 +23,22 @@ async function mirror(url: string, yad2: boolean): Promise<string | null> {
   } catch { return null; }
 }
 
+/** A file in our own storage may have been deleted since the import; skip it instead of trying to copy it. */
+async function stillThere(url: string): Promise<boolean> {
+  if (fromYad2(url)) return true;
+  try { return (await fetch(url, { method: 'HEAD' })).ok; } catch { return false; }
+}
+
+/** Saves the first candidate that can still be copied, trying only a few so a page load stays light. */
+async function mirrorFirst(candidates: Array<string | null>): Promise<string | null> {
+  for (const url of [...new Set(candidates.filter((u): u is string => !!u))].slice(0, 3)) {
+    if (!(await stillThere(url))) continue;
+    const saved = await mirror(url, fromYad2(url));
+    if (saved) return saved;
+  }
+  return null;
+}
+
 /**
  * The broker's own photo and office logo. Missing ones are filled automatically first:
  * the WhatsApp profile photo, then the office logo and broker photo found on their Yad2 imports.
@@ -63,17 +79,15 @@ export function useBrandImages() {
         const { data: rows } = await supabase.from('listings').select('source_metadata').eq('workspace_owner_id', uid).ilike('source', 'yad2%').order('created_at', { ascending: false }).limit(30);
         const metas = (rows ?? []).map(r => (r.source_metadata ?? {}) as Record<string, any>).flatMap(m => [m, (m.publisher ?? {}) as Record<string, any>]);
         if (!logo) {
-          const pick = metas.map(m => httpUrl(m.office_logo_url) || httpUrl(m.agency_logo_url)).find(Boolean);
           const office = metas.map(m => text(m.office_name) || text(m.agency_name)).find(Boolean);
-          const saved = pick ? await mirror(pick, fromYad2(pick)) : null;
+          const saved = await mirrorFirst(metas.flatMap(m => [httpUrl(m.office_logo_url), httpUrl(m.agency_logo_url)]));
           if (saved) {
             const { error } = await supabase.from('white_label_settings').upsert({ user_id: uid, logo_url: saved, ...(!text(brand?.agency_name) && office ? { agency_name: office } : {}) } as never, { onConflict: 'user_id' });
             if (!error) logo = saved;
           }
         }
         if (!avatar) {
-          const pick = metas.map(m => httpUrl(m.broker_avatar_url) || httpUrl(m.contact_avatar_url)).find(Boolean);
-          const saved = pick ? await mirror(pick, fromYad2(pick)) : null;
+          const saved = await mirrorFirst(metas.flatMap(m => [httpUrl(m.broker_avatar_url), httpUrl(m.contact_avatar_url)]));
           if (saved && !(await supabase.from('profiles').update({ avatar_url: saved }).eq('id', uid)).error) avatar = saved;
         }
       }
