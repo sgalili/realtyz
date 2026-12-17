@@ -6,6 +6,7 @@ import { enableGlobalSilentMode } from '@/lib/silentMode';
 import { installDemoToastFilter } from '@/lib/demoToastFilter';
 import { installRealtimeAuthSync } from '@/lib/realtimeAuth';
 import { captureRefFromLocation } from '@/lib/referralAttribution';
+import { captureSignupSource } from '@/lib/signupSource';
 import { installDomRemovalGuard } from '@/lib/domRemovalGuard';
 import { purgeGhostQueueCache } from '@/lib/extensionGroupBridge';
 import { installExternalLinkGuard } from '@/lib/externalLinkGuard';
@@ -45,6 +46,7 @@ export function runClientBoot() {
   installRealtimeAuthSync();
   // Lock in referral attribution before any router navigation rewrites the URL.
   captureRefFromLocation();
+  captureSignupSource();
 
   window.addEventListener('error', (e) => maybeReloadForStaleChunk(e.error ?? e.message));
   window.addEventListener('unhandledrejection', (e) => {

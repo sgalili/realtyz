@@ -18,6 +18,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
 import { UsersCommandCenter } from './users/UsersCommandCenter';
+import { signupSourceLabel } from '@/lib/signupSource';
 import { toast } from 'sonner';
 import { BrokerInvitationDialog } from './BrokerInvitationDialog';
 import { BrokerEmailConsentButton, useBrokerEmailStates } from './BrokerEmailInvitations';
@@ -169,7 +170,7 @@ export function SuperAdminUsersTable() {
     }
     if (referrers[id]) { const who = (profiles.data ?? []).find(x => x.id === referrers[id])?.full_name?.trim(); return who ? `הפניה של ${who.split(/\s+/)[0]}` : 'הפניה מחבר'; }
     if (r.includes('affiliate')) return 'תוכנית שותפים';
-    return 'הרשמה עצמית';
+    return signupSourceLabel(((profiles.data ?? []).find(x => x.id === id) as any)?.signup_source) ?? 'הרשמה עצמית';
   };
   const filtersActive = !!search.trim() || Object.values(filters).some(value => value !== 'all');
   const clearFilters = () => { setSearch(''); setFilters(emptyAdminUserFilters); };
