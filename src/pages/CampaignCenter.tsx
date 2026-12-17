@@ -7619,7 +7619,8 @@ const CampaignCenter = () => {
   const [wizardChannel, setWizardChannel] = useState<DistributionChannel | null>(null);
   // Which WhatsApp source tab is open; the hero price tag follows it (personal =
   // monthly subscription, official = per-message price from the price list).
-  const [whatsappSource, setWhatsappSource] = useState<'personal' | 'official'>('personal');
+  // A deep link may name the WhatsApp source (?wa=official), e.g. from the property toolbar.
+  const [whatsappSource, setWhatsappSource] = useState<'personal' | 'official'>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('wa') === 'official' ? 'official' : 'personal');
   const [whatsappCampaignStep, setWhatsappCampaignStep] = useState(0);
   const [whatsappBackRequest, setWhatsappBackRequest] = useState(0);
   const [whatsappFreshEntry, setWhatsappFreshEntry] = useState(0);

@@ -64,6 +64,7 @@ export type PublicListing = {
   officeName: string;
   brokerLicenceNumber: string | null;
   agencyLogoUrl: string | null;
+  brokerAvatarUrl: string | null;
   publisherKind?: string | null;
   details: Array<{ label: string; value: string }>;
   /** Yad2-style translated attribute cards (icon + Hebrew label + value). */
@@ -228,6 +229,7 @@ export function normalizeListing(row: any, attribution?: any): PublicListing {
     officeName: advertiserText(attribution?.office_name),
     brokerLicenceNumber: typeof attribution?.broker_license_number === 'string' ? attribution.broker_license_number : null,
     agencyLogoUrl: typeof attribution?.agency_logo_url === 'string' ? attribution.agency_logo_url : null,
+    brokerAvatarUrl: typeof attribution?.broker_avatar_url === 'string' ? attribution.broker_avatar_url : null,
     publisherKind: typeof attribution?.publisher_kind === 'string' ? attribution.publisher_kind : null,
     details: detailRows(row),
     attributes: attributeCards(row ?? {}),
@@ -415,7 +417,7 @@ function PublicListingContent() {
             brokerName={data.brokerName}
             officeName={data.officeName}
             licenceNumber={data.brokerLicenceNumber}
-            logoUrl={data.agencyLogoUrl}
+            logoUrl={data.agencyLogoUrl} brokerAvatarUrl={data.brokerAvatarUrl}
             publisherKind={data.publisherKind}
             dealType={data.dealType}
             trailing={data.id ? <PropertyCommissionIcons listingId={data.id} /> : undefined}

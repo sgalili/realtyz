@@ -1,3 +1,5 @@
+import { getPersonalWaProfile } from '@/lib/personalWhatsAppSetup.functions';
+import { sendViaOfficialWaba } from '@/lib/officialWa';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -74,18 +76,42 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
       return data as { id: string; full_name: string | null; profile_picture_url: string | null } | null;
     },
   });
-  const contactName = recipientName.trim() || lead.data?.full_name || recipientPhone || 'הלקוח';
+  // The client as WhatsApp shows them: the card's name and photo, else the photo from WhatsApp itself.
+  const contactName = lead.data?.full_name?.trim() || recipientName.trim() || recipientPhone || 'הלקוח';
+  const readProfile = useServerFn(getPersonalWaProfile);
+  const localPhone = (() => { const d = phoneKey.startsWith('972') ? `0${phoneKey.slice(3)}` : phoneKey; return /^05\d{8}$/.test(d) ? d : null; })();
+  const waAvatar = useQuery({
+    queryKey: ['share-recipient-wa-avatar', workspace, localPhone],
+    enabled: !!workspace && !!localPhone && lead.isFetched && !lead.data?.profile_picture_url,
+    staleTime: 600000,
+    retry: false,
+    queryFn: async () => (await readProfile({ data: { workspace: workspace!, phone: localPhone! } }).catch(() => null))?.avatarUrl ?? null,
+  });
+  const contactAvatar = lead.data?.profile_picture_url || waAvatar.data || null;
+  // Official WhatsApp: within 24 hours of the client's last message a free message may go out; otherwise only an approved template.
+  const serviceWindow = useQuery({
+    queryKey: ['official-wa-window', lead.data?.id],
+    enabled: !!lead.data?.id,
+    staleTime: 60000,
+    queryFn: async () => {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data } = await supabase.from('messages').select('created_at').eq('lead_id', lead.data!.id).eq('direction', 'inbound').eq('platform', 'whatsapp').eq('metadata->>source', 'meta_wa_webhook').gte('created_at', since).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      return (data as { created_at: string } | null)?.created_at ?? null;
+    },
+  });
+  const windowOpen = !!serviceWindow.data;
   const brokerFirst = String((user?.user_metadata as { full_name?: string } | undefined)?.full_name ?? '').trim().split(/\s+/)[0] || 'המתווך';
 
   const personalText = useMemo(() => {
     if (!prepared.length) return '';
     const name = recipientName.trim() || null;
     const base = prepared.length === 1 ? buildPropertyShareMessage(prepared[0].r, prepared[0].url, name) : buildMultiPropertyShareMessage(prepared, name);
-    if (identity !== 'rita') return base;
+    if ((channel === 'official' ? 'rita' : identity) !== 'rita') return base;
     const [first, ...rest] = base.split('\n');
     return [first, `כאן ריטה, העוזרת הדיגיטלית של ${brokerFirst}.`, ...rest].join('\n').replace('שאני חושב ש', 'ש');
-  }, [prepared, recipientName, identity, brokerFirst]);
-  const text = channel === 'official' ? officialPreview ?? '' : personalText;
+  }, [prepared, recipientName, identity, brokerFirst, channel]);
+  const officialFree = channel === 'official' && windowOpen;
+  const text = channel === 'official' ? (officialFree ? personalText : officialPreview ?? '') : personalText;
   const attachments: ChatPreviewAttachment[] = prepared.map(p => ({
     image: p.r.photos?.[0] ?? null,
     title: resultLabel(p.r),
@@ -93,7 +119,7 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
     domain: (() => { try { return new URL(p.url).host; } catch { return 'toraff.co.il'; } })(),
   }));
   const phoneOk = !!personalWaContactId(recipientPhone);
-  const blocked = preparing || !text || !phoneOk || (channel === 'official' && !!officialUnavailable);
+  const blocked = preparing || !text || !phoneOk || (channel === 'official' && !officialFree && !!officialUnavailable);
 
   /** The conversation continues as chosen: saved on the client card (mode and name) when the client exists. */
   async function applyFollowup() {
@@ -105,7 +131,11 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
   async function send() {
     setSending(true);
     try {
-      if (channel === 'official') {
+      if (officialFree) {
+        const sent = await sendViaOfficialWaba({ phone_number: personalWaContactId(recipientPhone)!.replace(/@c\.us$/, ''), lead_id: lead.data?.id ?? null, message: personalText });
+        if (!sent.ok) throw new Error(sent.error || 'השליחה מהוואטסאפ הרשמי נכשלה');
+        toast.success(`הנכס נשלח אל ${contactName} מהוואטסאפ הרשמי`);
+      } else if (channel === 'official') {
         if (!(await onSendOfficial())) return;
       } else if (personalAccount && workspace) {
         const id = personalWaContactId(recipientPhone)!;
@@ -128,15 +158,15 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
 
   return <div className="space-y-4 border-t border-border pt-3" dir="rtl">
     <section className="space-y-1.5">
-      <h3 className="text-sm font-bold">דרך איזה וואטסאפ</h3>
-      <div role="radiogroup" aria-label="דרך איזה וואטסאפ" className="grid grid-cols-2 gap-2">
+      <h3 className="text-sm font-bold">דרך איזה וואטסאפ לשלוח</h3>
+      <div role="radiogroup" aria-label="דרך איזה וואטסאפ לשלוח" className="grid grid-cols-2 gap-2">
         <button type="button" role="radio" aria-checked={channel === 'personal'} className={tile(channel === 'personal')} onClick={() => setChannel('personal')}>
           <IdentityAvatar who="self" className="h-8 w-8 shrink-0 rounded-full object-cover" />
           <span className="min-w-0"><span className="block">הוואטסאפ שלי</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{accounts.isLoading ? 'בודקת חיבור…' : personalAccount ? 'מחובר, נשלח ישירות' : 'ייפתח בוואטסאפ שלך'}</span></span>
         </button>
         <button type="button" role="radio" aria-checked={channel === 'official'} className={tile(channel === 'official')} onClick={() => setChannel('official')}>
           <IdentityAvatar who="rita" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-          <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של ריטה</span><span className="block truncate text-[11px] font-normal text-muted-foreground">תבנית מאושרת</span></span>
+          <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של ריטה</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{lead.data && serviceWindow.isLoading ? 'בודקת את חלון השיחה…' : windowOpen ? 'שיחה פתוחה, הודעה חופשית' : 'תבנית מאושרת'}</span></span>
         </button>
       </div>
     </section>
@@ -148,16 +178,16 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
           <IdentityAvatar who={who} className="h-8 w-8 shrink-0 rounded-full object-cover" />{who === 'self' ? 'בשמי' : 'בשם ריטה'}
         </button>)}
       </div>
-      {channel === 'official' && <p className="text-xs text-muted-foreground">מהוואטסאפ הרשמי ההודעה יוצאת תמיד בשם ריטה.</p>}
+      {channel === 'official' && <p className="text-xs text-muted-foreground">מהוואטסאפ הרשמי ההודעה יוצאת תמיד בשם ריטה. {windowOpen ? 'הלקוח כתב ב־24 השעות האחרונות, לכן תישלח הודעה חופשית בדיוק כפי שמוצגת.' : 'אין הודעה מהלקוח ב־24 השעות האחרונות, לכן תישלח תבנית מאושרת בדיוק כפי שמוצגת.'}</p>}
     </section>
 
     <section className="space-y-1.5">
-      <h3 className="text-sm font-bold">איך זה ייראה אצל {contactName}</h3>
+      <h3 className="text-sm font-bold">תצוגה מקדימה</h3>
       {preparing
         ? <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />מכינה את ההודעה…</div>
-        : channel === 'official' && officialUnavailable
+        : channel === 'official' && !officialFree && officialUnavailable
           ? <p role="alert" className="text-sm text-destructive">{officialUnavailable}</p>
-          : <WhatsAppChatPreview contactName={contactName} contactAvatar={lead.data?.profile_picture_url} text={text} attachments={attachments} />}
+          : <WhatsAppChatPreview contactName={contactName} contactAvatar={contactAvatar} text={text} attachments={attachments} />}
     </section>
 
     <section aria-label="המשך ואופן הפעילות" className="space-y-1.5">
@@ -174,7 +204,7 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
         <AlertDialogHeader>
           <AlertDialogTitle className="text-right">שליחת {prepared.length === 1 ? 'נכס אחד' : `${prepared.length} נכסים`} אל {contactName}</AlertDialogTitle>
           <AlertDialogDescription className="text-right">
-            {channel === 'official' ? 'מהוואטסאפ הרשמי של ריטה' : personalAccount ? 'מהוואטסאפ שלך' : 'הוואטסאפ שלך ייפתח עם ההודעה מוכנה'}, {effectiveIdentity === 'rita' ? 'בשם ריטה' : 'בשמך'}. המשך הפעילות: {activityChoiceLabel(followup)}.
+            {channel === 'official' ? `מהוואטסאפ הרשמי של ריטה, ${officialFree ? 'כהודעה חופשית' : 'בתבנית מאושרת'}` : personalAccount ? 'מהוואטסאפ שלך' : 'הוואטסאפ שלך ייפתח עם ההודעה מוכנה'}, {effectiveIdentity === 'rita' ? 'בשם ריטה' : 'בשמך'}. המשך הפעילות: {activityChoiceLabel(followup)}.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex-row-reverse gap-2 sm:justify-start">

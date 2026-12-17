@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { Upload, X, Video, ArrowRight, ArrowLeft, Check } from 'lucide-react';
+import { Upload, X, Video, ArrowRight, ArrowLeft, Check, ChevronUp, Pencil } from 'lucide-react';
 import {
   PROPERTY_TYPE_LABELS_HE,
   type PropertyType,
@@ -521,9 +521,12 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
 
   if (inline) return open ? (
     <section dir="rtl" aria-label="עריכת נכס" className="space-y-4" onClick={(e) => e.stopPropagation()}>
-      <div className="flex items-center gap-2">
-        <h3 className="min-w-0 flex-1 text-lg font-bold">עריכת נכס</h3>
-        <Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label="יציאה מעריכה" title="יציאה מעריכה" onClick={() => onOpenChange(false)} disabled={submitting}><X className="h-5 w-5" /></Button>
+      {/* Frozen while the form scrolls, so the edit can always be closed without scrolling back up. */}
+      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 border-b border-border bg-card px-1 py-1.5">
+        {/* Same header as the property's other panels: icon, title, and the up arrow that closes it. */}
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-primary"><Pencil className="h-[23px] w-[23px]" strokeWidth={1.8} /></span>
+        <h3 className="min-w-0 flex-1 truncate text-base font-bold">עריכת הנכס</h3>
+        <button type="button" aria-label="יציאה מעריכה" title="יציאה מעריכה" onClick={() => onOpenChange(false)} disabled={submitting} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronUp className="h-6 w-6" /></button>
       </div>
       {form}
       <div className="sticky bottom-0 z-10 flex justify-between gap-2 border-t bg-card py-2">

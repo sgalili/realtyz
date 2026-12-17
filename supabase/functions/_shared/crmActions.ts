@@ -586,6 +586,8 @@ export async function executeCrmActions(
     if (a.deal_type === "sale" || a.deal_type === "rent") patch.deal_type = a.deal_type;
     if (["live", "pending", "discarded"].includes(String(a.status))) patch.status = String(a.status);
     if (a.features && typeof a.features === "object") patch.features = a.features;
+    const photos = Array.isArray(a.photo_urls) ? (a.photo_urls as unknown[]).map(String).filter(u => /^https:\/\//.test(u)).slice(0, 30) : [];
+    if (photos.length) patch.media_photos = photos;
     // Entry date ("כניסה: 01/09") maps to the real column when it parses.
     const entry = a.available_from ?? a.entry_date;
     if (entry) {
@@ -884,6 +886,12 @@ export async function executeCrmActions(
           if (owner.owner_id) fields.owner_id = owner.owner_id;
 
           if (existing) {
+            if (Array.isArray(fields.media_photos)) {
+              // New photos join the ones already on the property, without duplicates.
+              const { data: cur } = await supabase.from("listings").select("media_photos").eq("id", existing.id).maybeSingle();
+              const before = Array.isArray(cur?.media_photos) ? (cur!.media_photos as unknown[]).map(String) : [];
+              fields.media_photos = [...new Set([...before, ...(fields.media_photos as string[])])];
+            }
             if (overflow.length) {
               const { data: cur } = await supabase
                 .from("listings").select("office_notes, source_metadata").eq("id", existing.id).maybeSingle();
@@ -921,6 +929,7 @@ export async function executeCrmActions(
               source: "manual",
               slug,
               ...fields,
+              ...(Array.isArray(fields.media_photos) && fields.media_photos.length ? { image_url: (fields.media_photos as string[])[0] } : {}),
               office_notes: notes || null,
               source_metadata: {
                 created_by: "ai_agent",
