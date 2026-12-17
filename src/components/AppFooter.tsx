@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { Link, useLocation } from '@/lib/router-compat';
 import { useUserRole } from '@/hooks/useUserRole';
@@ -10,8 +11,15 @@ export function AppFooter() {
   const brokersOnly = useBrokersOnly();
   const { isSuperAdmin } = useUserRole();
   const { pathname } = useLocation();
-  // The Super Admin sees the legal footer only on the site's home page, never inside the management pages.
-  if (isSuperAdmin && pathname !== '/') return null;
+  // The Super Admin sees the legal footer only on the site's home page, never inside the management pages,
+  // and there the space kept for it goes too, so the screen runs down to the bottom edge.
+  const hidden = isSuperAdmin && pathname !== '/';
+  useEffect(() => {
+    if (!hidden) return;
+    document.documentElement.style.setProperty('--app-footer-space', '0px');
+    return () => { document.documentElement.style.removeProperty('--app-footer-space'); };
+  }, [hidden]);
+  if (hidden) return null;
   return (
     <footer className="auth-page-footer" dir="rtl" aria-label="תחתית האתר">
       <div className="auth-footer-legal">
