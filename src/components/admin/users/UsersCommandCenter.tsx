@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Ban, ChevronDown, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
+import { Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -74,8 +74,13 @@ const suggestion = (s: StatusKey, f: boolean) => ({
   active: '',
 })[s];
 
-export function UsersCommandCenter({ accounts, roleLabel, officeOf, listingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect }: {
+export function UsersCommandCenter({ accounts: allAccounts, isImported, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect }: {
   accounts: CommandAccount[];
+  /** Accounts created by the broker/developer import; until they sign in they are managed only in the import area. */
+  isImported: (id: string) => boolean;
+  /** Where the account came from, as far as we know. */
+  sourceOf: (id: string) => string;
+  onOpenImports: () => void;
   roleLabel: (id: string) => string;
   officeOf: (id: string) => string | null;
   listingsOf: (id: string) => number;
@@ -99,8 +104,18 @@ export function UsersCommandCenter({ accounts, roleLabel, officeOf, listingsOf, 
   const { setActiveWorkspace } = useWorkspace();
   const since = useRef(readSignupsSeenAt(user?.id));
   useEffect(() => { if (user?.id) markSignupsSeen(user.id); }, [user?.id]);
-  const ids = useMemo(() => accounts.map(a => a.id), [accounts]);
-  const pulse = useUsersPulse(ids);
+  const allIds = useMemo(() => allAccounts.map(a => a.id), [allAccounts]);
+  const pulse = useUsersPulse(allIds);
+  const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? null;
+  // Imported accounts that never signed in are not our users yet: they stay in the import area.
+  const waiting = allAccounts.filter(a => isImported(a.id) && !signedInOf(a));
+  const accounts = useMemo(() => allAccounts.filter(a => !(isImported(a.id) && !(pulse.signedInOf(a.id) ?? a.last_sign_in_at))), [allAccounts, isImported, pulse]);
+  const originOf = (a: CommandAccount) => {
+    const base = sourceOf(a.id);
+    const first = pulse.firstRitaChannelOf(a.id);
+    if (base === 'הרשמה עצמית' && first?.channel === 'whatsapp' && Date.parse(first.at) <= Date.parse(a.created_at) + 600000) return 'הגיע דרך ריטה בוואטסאפ';
+    return base;
+  };
   const [tab, setTab] = useState<TabKey>('recent');
   const [openId, setOpenId] = useState<string | null>(null);
   const [limit, setLimit] = useState(30);
@@ -165,6 +180,11 @@ export function UsersCommandCenter({ accounts, roleLabel, officeOf, listingsOf, 
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
     </div>
+    {waiting.length > 0 && <button type="button" onClick={onOpenImports} className="flex w-full items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-right text-xs text-muted-foreground hover:bg-muted/50">
+      <PackageOpen className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="flex-1">{waiting.length} חשבונות מיובאים שעוד לא נכנסו לא נספרים כאן. הם מנוהלים בייבוא מתווכים ויזמים.</span>
+      <span className="shrink-0 font-semibold text-primary">מעבר</span>
+    </button>}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
     <ul className="space-y-2">
       {visible.slice(0, limit).map(({ a, s }) => {
@@ -173,7 +193,7 @@ export function UsersCommandCenter({ accounts, roleLabel, officeOf, listingsOf, 
         const female = a.gender === 'female';
         const name = a.full_name?.trim() || 'ללא שם';
         const last = pulse.lastActionOf(a.id);
-        const signedIn = pulse.signedInOf(a.id) ?? a.last_sign_in_at;
+        const signedIn = signedInOf(a);
         const stage = last ? actionText(last, female) : signedIn ? `${female ? 'נכנסה' : 'נכנס'} ${ago(signedIn)}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה` : `${female ? 'נרשמה' : 'נרשם'}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה`;
         const credits = balanceOf(a.id) ?? 0;
         const phone = intlPhone(a.phone);
@@ -202,7 +222,10 @@ export function UsersCommandCenter({ accounts, roleLabel, officeOf, listingsOf, 
                   <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">{stage}</span>
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
                 </span>
-                {officeOf(a.id) && <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{officeOf(a.id)}</span>}
+                <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-sky-500/10 px-1.5 py-0.5 font-medium text-sky-700" title="מאיפה הגיע"><Compass className="h-3 w-3" aria-hidden />{originOf(a)}</span>
+                  {officeOf(a.id) && <span className="min-w-0 truncate">{officeOf(a.id)}</span>}
+                </span>
               </span>
             </button>
           </div>
