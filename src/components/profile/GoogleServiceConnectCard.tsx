@@ -18,7 +18,7 @@ import {
 import { CheckCircle2, ChevronDown, Loader2, AlertTriangle, ExternalLink, Unlink } from 'lucide-react';
 import { BrandIcon } from '@/components/BrandIcon';
 import { OAUTH_AUTHORIZE_URLS, OAUTH_SCOPES } from '@/lib/socialAutomationService';
-import { clearPendingOAuth, currentOrigin, oauthRedirectUri, takePendingOAuth } from '@/lib/oauthRedirect';
+import { clearPendingOAuth, currentOrigin, googleOAuthRedirectUri, takePendingOAuth } from '@/lib/oauthRedirect';
 import { onOAuthResult } from '@/lib/oauthPopupBridge';
 import { friendlyGoogleError } from '@/lib/googleApiErrors';
 import { forgetConnected, isRememberedConnected, rememberConnected, rememberedLabel } from '@/lib/connectionStatusCache';
@@ -89,7 +89,7 @@ export async function startGoogleOAuth(platform: GooglePlatform): Promise<boolea
   const returnToken = btoa(encodeURIComponent(currentOrigin())).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: oauthRedirectUri(),
+    redirect_uri: googleOAuthRedirectUri(),
     response_type: 'code',
     scope: OAUTH_SCOPES[platform].join(' '),
     access_type: 'offline',
@@ -278,7 +278,7 @@ export function GoogleServiceConnectCard({
       toast.error('החיבור בוטל', { description: pending.errorDescription || pending.error || 'לא הוחזר קוד אימות' });
       return;
     }
-    void exchange(pending.code, pending.redirectUri || oauthRedirectUri());
+    void exchange(pending.code, pending.redirectUri || googleOAuthRedirectUri());
   }, [platform, exchange]);
 
   // Popup path: the callback either finished the exchange itself and reports
@@ -306,7 +306,7 @@ export function GoogleServiceConnectCard({
         toast.error('החיבור בוטל', { description: m.errorDescription || m.error });
         return;
       }
-      void exchange(m.code, m.redirectUri || oauthRedirectUri());
+      void exchange(m.code, m.redirectUri || googleOAuthRedirectUri());
     };
     window.addEventListener('message', handler);
     return () => {

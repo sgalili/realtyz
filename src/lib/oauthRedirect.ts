@@ -56,6 +56,12 @@ export function currentOrigin(): string {
  * Always returns the canonical production callback URI. There are no browser,
  * environment, storage, or whitelist checks before Facebook receives it.
  */
+/** Google returns to the TORAFF domain, the one registered in the Google Cloud client (www redirects to it). */
+const GOOGLE_OAUTH_ORIGIN = 'https://toraff.co.il';
+export function googleOAuthRedirectUri(): string {
+  return `${GOOGLE_OAUTH_ORIGIN}${OAUTH_CALLBACK_PATH}`;
+}
+
 export function oauthRedirectUri(): string {
   return `${CANONICAL_OAUTH_ORIGIN}${OAUTH_CALLBACK_PATH}`;
 }
