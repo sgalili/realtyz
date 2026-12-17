@@ -6,7 +6,7 @@ import { getLinkedPhone } from "../_shared/greenApi.ts";
 import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 
-reportDeployed("sync-owner-wa-avatar", "2026-12-18b");
+reportDeployed("sync-owner-wa-avatar", "2026-12-18c");
 
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
@@ -93,11 +93,8 @@ Deno.serve(async (req) => {
       await admin.auth.admin.updateUserById(targetId, { user_metadata: { ...(targetMeta ?? {}), avatar_url: url } });
       return json({ updated: true, avatar_url: url });
     };
-    // A broken photo is never left in place: with no other source the generic avatar shows.
-    const giveUp = async (reason: string) => {
-      if (current) await admin.from("profiles").update({ avatar_url: null }).eq("id", targetId);
-      return json({ updated: !!current, reason, avatar_url: null });
-    };
+    // Nothing found: the stored photo is never erased (a passing load failure must not wipe a real photo); the page shows the generic avatar meanwhile.
+    const giveUp = async (reason: string) => json({ updated: false, reason, avatar_url: null });
     // A photo from the sign in provider (Google, Facebook) comes before WhatsApp.
     for (const key of ["picture", "avatar_url"]) {
       const candidate = typeof targetMeta?.[key] === "string" ? String(targetMeta[key]) : "";

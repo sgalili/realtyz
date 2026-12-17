@@ -1,3 +1,4 @@
+import { SearchReveal } from '@/components/ui/search-reveal';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
@@ -97,11 +98,14 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
   belowTabs?: ReactNode;
+  /** The users search field: it opens between the eye and the view switch, in the row above the tabs. */
+  searchSlot?: ReactNode;
+  searchOpen?: boolean;
   /** The quiet lines under the tabs that hide together with the single X (welcome, window nudge, and later ones). */
   quietLines?: ReactNode;
   /** Broker license check for a user: verified in the national registry, waiting for my approval, tried and failed, or never tried; null when not a broker. */
@@ -188,7 +192,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const [tab, setTab] = useSessionState<TabKey>('admin-users:tab', 'recent', (v): v is TabKey => TABS.some(t => t.key === v));
   const [view, setViewState] = useState<'cards' | 'list'>(() => { try { return localStorage.getItem('admin-users-view') === 'list' ? 'list' : 'cards'; } catch { return 'cards'; } });
   const setView = (v: 'cards' | 'list') => { setViewState(v); try { localStorage.setItem('admin-users-view', v); } catch { /* noop */ } };
-  const [openId, setOpenId] = useState<string | null>(null);
+  // Kept for the session, so back from a user's CRM card returns to the same open card.
+  const [openId, setOpenId] = useSessionState<string | null>('admin-users:open', null, (v): v is string | null => v === null || typeof v === 'string');
   const tabsRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
@@ -427,7 +432,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           {selecting && <TableCell>{canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}</TableCell>}
           <TableCell className="min-w-40"><button type="button" aria-expanded={open} className="flex items-center gap-2 text-right font-semibold text-primary hover:underline" onClick={() => tapCard(a, open)}>
             <span className={`shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-card ${st.ring}`}><Face account={a} size="h-8 w-8" /></span>
-            <span className="min-w-0"><span className="block break-words">{name}</span><span className="block text-[11px] font-normal text-muted-foreground">{roleLabel(a.id)}</span></span>
+            <span className="min-w-0"><span className={`block break-words ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={roleLabel(a.id) || undefined}>{name}</span></span>
           </button></TableCell>
           <TableCell><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{a.is_suspended ? 'מושהה' : st.label}</span></TableCell>
           <TableCell className="min-w-32 text-xs">{last ? actionText(last, female) : '—'}</TableCell>
@@ -524,6 +529,27 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const eye = linesHidden ? <button type="button" onClick={() => setLinesHidden(false)} aria-label="הצגת השורות שהוסתרו" title="הצגת השורות שהוסתרו" className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><Eye className="h-4 w-4" /></button> : null;
   const waitingCount = waiting.filter(x => notInvited(x.id)).length;
   // Each user's client card in the Super Admin's own CRM (by phone), so every card shows Rita's mode for that conversation.
+  // Shown users without a photo: their WhatsApp profile photo is looked up once per visit (platform line, read only) and kept.
+  const noPhoto = view === 'list' ? '' : visible.slice(0, limit).filter(({ a }) => !a.avatar_url && a.phone).map(({ a }) => a.id).join(',');
+  useEffect(() => {
+    if (!noPhoto) return;
+    let alive = true;
+    const tried = (() => { try { return new Set<string>(JSON.parse(sessionStorage.getItem('admin-users:photo-tried') || '[]')); } catch { return new Set<string>(); } })();
+    const todo = noPhoto.split(',').filter(id => !tried.has(id)).slice(0, 12);
+    if (!todo.length) return;
+    todo.forEach(id => tried.add(id));
+    try { sessionStorage.setItem('admin-users:photo-tried', JSON.stringify([...tried])); } catch { /* private mode */ }
+    void (async () => {
+      let found = 0;
+      for (const id of todo) {
+        if (!alive) break;
+        const { data } = await supabase.functions.invoke('sync-owner-wa-avatar', { body: { owner_id: id } }).catch(() => ({ data: null }));
+        if ((data as { updated?: boolean } | null)?.updated) found += 1;
+      }
+      if (found) void qc.invalidateQueries({ queryKey: ['admin-profiles'] });
+    })();
+    return () => { alive = false; };
+  }, [noPhoto, qc]);
   const shownPhones = view === 'list' ? [] : visible.slice(0, limit).map(({ a }) => String(a.phone ?? '').replace(/\D/g, '')).filter(d => d.length >= 9);
   const phoneVariants = [...new Set(shownPhones.flatMap(d => { const local = d.startsWith('972') ? `0${d.slice(3)}` : d; const intl = local.startsWith('0') ? `972${local.slice(1)}` : d; return [local, intl, `+${intl}`]; }))];
   const userLeads = useQuery({
@@ -548,12 +574,20 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className={`sticky -top-[8px] z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-[9px]`} style={lift ? { marginTop: -lift } : undefined}>
+    <div ref={tabsRef} className="sticky -top-[8px] z-30 bg-background pb-1.5 pt-[9px]" style={lift ? { marginTop: -lift } : undefined}>
+    {/* Always above the tabs: the eye on the right, the view switch on the left, and the search opens slowly between them. */}
+    <div className="mb-1.5 flex items-center gap-1.5">
+      {eye ?? <span className="w-8 shrink-0" aria-hidden />}
+      <SearchReveal open={searchOpen} id="admin-users-search" className="min-w-0 flex-1">{searchSlot}</SearchReveal>
+      <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
+    </div>
+    <div role="tablist" aria-label="סינון משתמשים לפי מצב" className="grid grid-cols-5 gap-1.5">
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
+    </div>
     </div>
     {!linesHidden && (waiting.length > 0 || quietLines) && <div className="relative pe-6">
       <button type="button" className="absolute left-0 top-0.5 z-10 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורות עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setLinesHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>
@@ -564,18 +598,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       {quietLines}
     </div>}
     {belowTabs}
-    {/* In the list view this row gives its place to the table; the view switch moves onto the table's corner. */}
-    {(view === 'cards' || archived.length > 0) && <div className="flex items-center gap-2">
-      {/* The eye sits on the right edge, under "all", across from the view switch and centred with it. */}
-      {view === 'cards' ? eye : null}
-      <span className="flex-1" />
-      {archived.length > 0 && <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>}
-      {view === 'cards' && <Button variant="outline" size="icon" className="shrink-0" aria-label="תצוגת רשימה" title="תצוגת רשימה" onClick={() => setView('list')}><List className="h-4 w-4" /></Button>}
+    {archived.length > 0 && <div className="flex items-center justify-end">
+      <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
     </div>}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
-      {eye && <div className="absolute right-1 top-1 z-30">{eye}</div>}
-      <Button variant="outline" size="icon" className="absolute left-1 top-1 z-30 h-8 w-8 bg-background/95 shadow-sm" aria-label="תצוגת כרטיסיות" title="תצוגת כרטיסיות" onClick={() => setView('cards')}><LayoutGrid className="h-4 w-4" /></Button>
       {listView()}
       {canDrag && <button type="button" {...handleProps} aria-label={full ? 'הצגת הלשוניות והחיפוש' : 'הגדלת הטבלה למסך מלא'} title={full ? 'גרירה למטה להצגת הלשוניות' : 'גרירה למעלה להגדלת הטבלה'} aria-pressed={full}
         className="absolute left-1/2 top-0 z-30 flex h-5 w-14 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab items-center justify-center active:cursor-grabbing">
@@ -608,14 +635,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-10 w-10 [&>span]:scale-[1.2]" /></span>
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
-              <span className={`shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
+              <span role="link" tabIndex={0} title={`כרטיס ה CRM של ${name}`} aria-label={`כרטיס ה CRM של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); onOpenCrm(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); onOpenCrm(a); } }} className={`shrink-0 cursor-pointer rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
                   {licenseOf?.(a.id) && <LicenseShield state={licenseOf(a.id)!} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
-                  <span className="truncate text-sm font-bold">{name}</span>
-                  {/* A broker is plain from the license shield; only other roles (partner, developer) are named. */}
-                  {!/^מתווכ/.test(roleLabel(a.id)) && <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(a.id)}</span>}
+                  {/* No role label: the name gets the room. Only a Super Admin stands out, by a red name. */}
+                  <span role="link" onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); onOpenCrm(a); }} className={`min-w-0 cursor-pointer truncate text-sm font-bold hover:underline ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={`כרטיס ה CRM של ${name}`}>{name}</span>
                   <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-14`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>

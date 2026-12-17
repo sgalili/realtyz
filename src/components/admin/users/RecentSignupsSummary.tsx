@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Home, LogIn, MessageCircle, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHealedAvatar } from '@/hooks/useHealedAvatar';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
@@ -107,8 +108,10 @@ export function RecentSignupsSummary({ accounts, roleLabel, officeOf, countsOf, 
 }
 
 export function Face({ account, size = 'h-9 w-9' }: { account: Account; size?: string }) {
-  return account.avatar_url
-    ? <img src={account.avatar_url} alt="" loading="lazy" className={`${size} shrink-0 rounded-full object-cover`} />
+  // A photo that fails to load shows the letter and asks the server to find it again (sign in provider, then WhatsApp).
+  const photo = useHealedAvatar(account.id, account.avatar_url);
+  return photo.src
+    ? <img src={photo.src} onError={photo.onError} alt="" loading="lazy" className={`${size} shrink-0 rounded-full object-cover`} />
     : <span aria-hidden className={`${size} flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground`}>{(account.full_name || '?').trim().charAt(0)}</span>;
 }
 
