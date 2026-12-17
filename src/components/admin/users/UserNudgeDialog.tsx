@@ -80,7 +80,8 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
   target: { account: NudgeAccount; status: NudgeStatus; credits: number; step?: NextStep } | null;
   adminFirst: string;
   onClose: () => void;
-  onSent: (account: NudgeAccount, text: string, via: string) => void;
+  /** opened: the chat was only opened in my WhatsApp, so the send waits for my confirmation on the card. */
+  onSent: (account: NudgeAccount, text: string, via: string, opened?: boolean) => void;
 }) {
   const [channel, setChannel] = useState<Channel>('personal');
   const [identity, setIdentity] = useState<Who>('self');
@@ -129,7 +130,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
     try {
       if (channel === 'personal') {
         window.open(waMeLink(phone, text.trim()), '_blank', 'noopener,noreferrer');
-        onSent(account, text.trim(), who === 'rita' ? 'הוואטסאפ שלי, בשם ריטה' : 'הוואטסאפ שלי');
+        onSent(account, text.trim(), who === 'rita' ? 'הוואטסאפ שלי, בשם ריטה' : 'הוואטסאפ שלי', true);
       } else {
         if (free) {
           const sent = await sendViaOfficialWaba({ phone_number: phone, message: preview.trim(), template: null });

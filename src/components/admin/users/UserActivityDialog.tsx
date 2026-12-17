@@ -76,7 +76,8 @@ export function UserActivityDialog({ target, onClose }: { target: { id: string; 
   return <><Dialog open={!!target} onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent dir="rtl" className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-xl flex-col overflow-hidden text-right">
       <DialogHeader className="text-right"><DialogTitle className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" />מעקב פעילות: {target?.name}</DialogTitle></DialogHeader>
-      <Button variant="outline" size="sm" className="gap-1.5 self-start" onClick={() => setReplay(true)}><FlaskConical className="h-4 w-4" />בדיקה חוזרת של השיחות עם ריטה</Button>
+      {/* Manual only: it runs every message through Rita again, which costs AI calls, so an icon and not a background job. */}
+    <Button variant="outline" size="icon" className="h-8 w-8 self-start" aria-label="בדיקה חוזרת של השיחות עם ריטה" title="בדיקה חוזרת של השיחות עם ריטה" onClick={() => setReplay(true)}><FlaskConical className="h-4 w-4" /></Button>
       <ActivityFeed rows={feed.data} loading={feed.isLoading} failed={feed.isError} userName={target?.name ?? ''} userAvatar={target?.avatarUrl} />
     </DialogContent>
   </Dialog>

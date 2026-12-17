@@ -74,7 +74,7 @@ export function ActivityModeCubes({
             disabled={disabled}
             data-mode={mode}
             className={cn(
-              "flex h-auto min-w-0 flex-col items-center justify-center gap-1 whitespace-normal rounded-xl px-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+              "flex h-auto min-w-0 flex-col items-center justify-start gap-1 whitespace-normal rounded-xl px-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
               compact ? "min-h-[4.5rem] py-2" : "min-h-24 py-4",
               selected ? "border-2 shadow-sm" : "border-[1.5px] shadow-[0_1px_3px_rgba(15,23,42,0.12)] hover:-translate-y-px hover:shadow-md active:translate-y-0",
             )}
@@ -91,11 +91,23 @@ export function ActivityModeCubes({
             }}
             onClick={() => onChange({ mode, identity })}
           >
-            <Icon
-              className={compact ? "h-5 w-5" : "h-6 w-6"}
-              style={selected ? undefined : { color: COLOR[mode] }}
-              aria-hidden
-            />
+            {/* Fixed-height slot so the three icons sit on one line at the top, whatever the text below. */}
+            <span className={cn("flex shrink-0 items-center justify-center", compact ? "h-7" : "h-8")} aria-hidden>
+              {mode === "auto" ? (
+                // Auto answers in the chosen name: that photo, in a thin frame (green when chosen, gray otherwise) 2px away from it.
+                <span
+                  className="flex rounded-full bg-white p-[2px]"
+                  style={{ border: `1.5px solid ${selected ? COLOR.auto : "#94a3b8"}` }}
+                >
+                  <IdentityAvatar who={identity} className={cn("shrink-0 rounded-full object-cover", compact ? "h-5 w-5" : "h-6 w-6")} />
+                </span>
+              ) : (
+                <Icon
+                  className={compact ? "h-5 w-5" : "h-6 w-6"}
+                  style={selected ? undefined : { color: COLOR[mode] }}
+                />
+              )}
+            </span>
             <span
               className={cn("font-semibold", compact ? "text-base" : "text-lg")}
             >
