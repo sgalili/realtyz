@@ -171,7 +171,7 @@ export default function NotificationCenter() {
     queryFn: async () => {
       if (!user?.id) return [];
       const { data, error } = await supabase.from('notifications').select('id, title, body, created_at, event_type, deep_link')
-        .eq('user_id', user.id).in('event_type', ['visitor_whatsapp', 'template_approved', 'human_handoff', 'app_feedback']).order('created_at', { ascending: false }).limit(30);
+        .eq('user_id', user.id).in('event_type', ['visitor_whatsapp', 'template_approved', 'human_handoff', 'app_feedback', 'green_instance_alert', 'brightdata_balance']).order('created_at', { ascending: false }).limit(30);
       if (error) throw error;
       return data ?? [];
     },
@@ -352,15 +352,24 @@ export default function NotificationCenter() {
   const badgeCount =
     unviewedAdminPending.length + unviewedAlerts.length + unviewedInbound.length + unviewedTours.length + unviewedLeads.length + unviewedRitaSmsReplies.length + activeBudgetAlerts.length + visibleVisitors.filter(n => !viewedIds.has(`visitor-${n.id}`)).length + (showBrand && !viewedIds.has(BRAND_KEY) ? 1 : 0);
 
-  /** Every key currently rendered in the drawer. */
-  const allKeys = [
-    ...visibleVisitors.map(n => `visitor-${n.id}`),
+  // A Super Admin inside someone else's workspace gets two separate tabs: what that workspace's user sees, and their own.
+  const split = isSuperAdmin && !!workspaceOwnerId && workspaceOwnerId !== user?.id;
+  const [panelTab, setPanelTab] = useState<'workspace' | 'admin'>('workspace');
+  const showWorkspace = !split || panelTab === 'workspace';
+  const showAdmin = !split || panelTab === 'admin';
+  const adminKeys = visibleVisitors.map(n => `visitor-${n.id}`);
+  const adminUnread = unviewedAdminPending.length + activeBudgetAlerts.length + visibleVisitors.filter(n => !viewedIds.has(`visitor-${n.id}`)).length;
+  const workspaceUnread = badgeCount - adminUnread;
+  /** Every workspace key in the drawer. */
+  const workspaceKeys = [
     ...visibleAlerts.map((a: any) => a.id),
     ...visibleInbound.flatMap((g) => [g.row.id, ...g.extraIds]),
     ...visibleTours.map((t: any) => t.id),
     ...visibleLeads.map((l: any) => `lead-${l.id}`),
     ...visibleRitaSmsReplies.map((n: any) => `rita-${n.id}`),
   ];
+  /** Every key currently rendered in the drawer (only the open tab's when split). */
+  const allKeys = split ? (panelTab === 'admin' ? adminKeys : workspaceKeys) : [...adminKeys, ...workspaceKeys];
 
   const markViewed = (id: string) => markRead([id]);
 
@@ -391,7 +400,7 @@ export default function NotificationCenter() {
 
   const deleteAll = () => {
     remove(allKeys);
-    budgetAlerts.forEach((b) => dismissBudget(b.service));
+    if (showAdmin) budgetAlerts.forEach((b) => dismissBudget(b.service));
   };
 
   const getMatchedKeyword = (content: string) =>
@@ -424,7 +433,7 @@ export default function NotificationCenter() {
           <h4 className="text-sm font-semibold text-primary">מרכז התראות</h4>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="הגדרות התראות" title="הגדרות התראות" onClick={() => { setOpen(false); setSettingsOpen(true); }}><Settings className="h-4 w-4" /></Button>
-            {badgeCount > 0 && (
+            {(split ? (panelTab === 'admin' ? adminUnread : workspaceUnread) : badgeCount) > 0 && (
               <Button variant="ghost" size="sm" className="text-xs h-6 px-2" onClick={markAllRead}>
                 סמן הכל כנקרא
               </Button>
@@ -442,8 +451,15 @@ export default function NotificationCenter() {
           </div>
         </div>
 
+        {split && <div role="tablist" aria-label="סוג ההתראות" className="m-2 flex rounded-full bg-muted p-1">
+          {([['workspace', 'של המרחב', workspaceUnread], ['admin', 'סופר אדמין', adminUnread]] as const).map(([key, label, n]) => (
+            <button key={key} type="button" role="tab" aria-selected={panelTab === key} onClick={() => setPanelTab(key)} className={`h-8 flex-1 rounded-full text-sm font-bold transition ${panelTab === key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>
+              {label}{n > 0 ? ` (${n})` : ''}
+            </button>
+          ))}
+        </div>}
         <ScrollArea className="h-[min(70vh,28rem)] max-h-[calc(100vh-8rem)]">
-          {adminPending.length > 0 && (
+          {showAdmin && adminPending.length > 0 && (
             <button
               type="button"
               className="w-full px-4 py-3 border-b border-border/30 flex gap-3 items-start text-right bg-primary/5 hover:bg-primary/10"
@@ -456,7 +472,7 @@ export default function NotificationCenter() {
               </div>
             </button>
           )}
-          {activeBudgetAlerts.map(b => (
+          {showAdmin && activeBudgetAlerts.map(b => (
             <div
               key={b.service}
               className={`px-4 py-3 border-b border-border/30 flex gap-3 items-start ${
@@ -500,20 +516,20 @@ export default function NotificationCenter() {
             </div>
           ))}
 
-          {showBrand && brandStatus && <NotifRow key={BRAND_KEY} unread={!viewedIds.has(BRAND_KEY)} onDelete={() => deleteOne([BRAND_KEY])}>
+          {showWorkspace && showBrand && brandStatus && <NotifRow key={BRAND_KEY} unread={!viewedIds.has(BRAND_KEY)} onDelete={() => deleteOne([BRAND_KEY])}>
             <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(BRAND_KEY); setOpen(false); navigate('/profile'); }}>
               <span className="text-sm font-semibold">{brandNudgeText(brandStatus).title}</span><span className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{brandNudgeText(brandStatus).body}</span>
             </Button>
           </NotifRow>}
-          {visibleVisitors.map(n => {
+          {showAdmin && visibleVisitors.map(n => {
             const key = `visitor-${n.id}`;
             return <NotifRow key={key} unread={!viewedIds.has(key)} onDelete={() => deleteOne([key])}>
-              <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(key); if (n.event_type === 'app_feedback' && (n.deep_link?.startsWith('/contact?feedback=') || n.deep_link?.startsWith('/feedback?feedback='))) { setOpen(false); navigate(n.deep_link.replace('/contact?', '/feedback?')); } else if (n.event_type === 'template_approved') { setOpen(false); navigate('/campaigns?tab=broadcast&channel=whatsapp'); } }}>
+              <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(key); if (n.event_type === 'app_feedback' && (n.deep_link?.startsWith('/contact?feedback=') || n.deep_link?.startsWith('/feedback?feedback='))) { setOpen(false); navigate(n.deep_link.replace('/contact?', '/feedback?')); } else if (n.event_type === 'template_approved') { setOpen(false); navigate('/campaigns?tab=broadcast&channel=whatsapp'); } else if ((n.event_type === 'green_instance_alert' || n.event_type === 'brightdata_balance') && n.deep_link) { setOpen(false); navigate(n.deep_link); } }}>
                 <span className="text-sm font-semibold">{n.title}</span><span className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{n.body}</span>
               </Button>
             </NotifRow>;
           })}
-          {visibleLeads.map((l: any) => {
+          {showWorkspace && visibleLeads.map((l: any) => {
             const key = `lead-${l.id}`;
             const isUnread = !viewedIds.has(key);
             return (
@@ -539,7 +555,7 @@ export default function NotificationCenter() {
             );
           })}
 
-          {visibleTours.map((t: any) => {
+          {showWorkspace && visibleTours.map((t: any) => {
             const isUnread = !viewedIds.has(t.id);
             return (
               <NotifRow key={t.id} unread={isUnread} onDelete={() => deleteOne([t.id])}>
@@ -563,7 +579,7 @@ export default function NotificationCenter() {
             );
           })}
 
-          {visibleInbound.map(({ row: m, count, extraIds }) => {
+          {showWorkspace && visibleInbound.map(({ row: m, count, extraIds }) => {
             const isUnread = !viewedIds.has(m.id);
             return (
               <NotifRow
@@ -595,7 +611,7 @@ export default function NotificationCenter() {
             );
           })}
 
-          {visibleRitaSmsReplies.map((n: any) => {
+          {showWorkspace && visibleRitaSmsReplies.map((n: any) => {
             const key = `rita-${n.id}`;
             return (
               <NotifRow key={key} unread={!viewedIds.has(key)} onDelete={() => deleteOne([key])}>
@@ -616,7 +632,7 @@ export default function NotificationCenter() {
             );
           })}
 
-          {visibleAlerts.map((a: any) => {
+          {showWorkspace && visibleAlerts.map((a: any) => {
             const isUnread = !viewedIds.has(a.id);
             const keyword = a.content ? getMatchedKeyword(a.content) : '';
             return (
@@ -647,7 +663,7 @@ export default function NotificationCenter() {
             );
           })}
 
-          {allKeys.length === 0 && activeBudgetAlerts.length === 0 && (
+          {allKeys.length === 0 && (!showAdmin || (activeBudgetAlerts.length === 0 && adminPending.length === 0)) && (
             <p className="py-8 text-center text-sm text-muted-foreground">אין התראות</p>
           )}
         </ScrollArea>

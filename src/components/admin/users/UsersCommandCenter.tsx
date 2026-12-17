@@ -2,7 +2,8 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type Po
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, LayoutGrid, List, Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
+import { useSessionHidden } from '@/hooks/useSessionHidden';
+import { Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -478,6 +479,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return () => io.disconnect();
   }, [limit, total, view]);
   const fresh = sorted.filter(a => Date.parse(a.created_at) > since.current).length;
+  // The quiet lines under the tabs (waiting, welcome, window nudge) close with X; one eye brings them all back.
+  const [waitHidden, setWaitHidden] = useSessionHidden('admin-users:waiting-line');
+  const [welcomeHidden, setWelcomeHidden] = useSessionHidden('admin-users:welcome-line');
+  const [nudgeHidden, setNudgeHidden] = useSessionHidden('admin-users:window-nudge-line');
+  const anyHidden = waitHidden || welcomeHidden || nudgeHidden;
+  const showLines = () => { setWaitHidden(false); setWelcomeHidden(false); setNudgeHidden(false); };
+  const eye = anyHidden ? <button type="button" onClick={showLines} aria-label="הצגת השורות שהוסתרו" title="הצגת השורות שהוסתרו" className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><Eye className="h-4 w-4" /></button> : null;
+  const waitingCount = waiting.filter(x => notInvited(x.id)).length;
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
@@ -488,18 +497,25 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
     </div>
+    {waiting.length > 0 && !waitHidden && <div className="flex items-center">
+      <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex min-w-0 flex-1 items-center gap-1.5 px-1 py-1 text-start text-xs">
+        <PackageOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="truncate text-muted-foreground"><b className="tabular-nums text-foreground">{waitingCount.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
+      </button>
+      <button type="button" className="shrink-0 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורה עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setWaitHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>
+    </div>}
     {belowTabs}
     {/* In the list view this row gives its place to the table; the view switch moves onto the table's corner. */}
     {(view === 'cards' || archived.length > 0) && <div className="flex items-center gap-2">
-      {view === 'list' ? <span className="flex-1" /> : waiting.length > 0 ? <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-right text-sm text-muted-foreground hover:bg-muted/50">
-        <PackageOpen className="h-4 w-4 shrink-0" aria-hidden />
-        <span className="truncate"><b className="tabular-nums text-foreground">{waiting.filter(x => notInvited(x.id)).length.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
-      </button> : <span className="flex-1" />}
+      {/* The eye sits on the right edge, under "all", across from the view switch and centred with it. */}
+      {view === 'cards' ? eye : null}
+      <span className="flex-1" />
       {archived.length > 0 && <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>}
       {view === 'cards' && <Button variant="outline" size="icon" className="shrink-0" aria-label="תצוגת רשימה" title="תצוגת רשימה" onClick={() => setView('list')}><List className="h-4 w-4" /></Button>}
     </div>}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
+      {eye && <div className="absolute right-1 top-1 z-30">{eye}</div>}
       <Button variant="outline" size="icon" className="absolute left-1 top-1 z-30 h-8 w-8 bg-background/95 shadow-sm" aria-label="תצוגת כרטיסיות" title="תצוגת כרטיסיות" onClick={() => setView('cards')}><LayoutGrid className="h-4 w-4" /></Button>
       {listView()}
       {canDrag && <button type="button" {...handleProps} aria-label={full ? 'הצגת הלשוניות והחיפוש' : 'הגדלת הטבלה למסך מלא'} title={full ? 'גרירה למטה להצגת הלשוניות' : 'גרירה למעלה להגדלת הטבלה'} aria-pressed={full}
