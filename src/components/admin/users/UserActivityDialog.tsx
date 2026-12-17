@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, Building2, CreditCard, Megaphone, UserPlus, Users, Zap } from 'lucide-react';
+import { FlaskConical, Activity, Building2, CreditCard, Megaphone, UserPlus, Users, Zap } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import ritaAvatar from '@/assets/rita-avatar.jpg';
+import { RitaReplayDialog } from './RitaReplayDialog';
 
 export type ActivityRow = { at: string; kind: string; title: string; detail: string | null };
 
@@ -68,12 +69,15 @@ export function UserActivityButton({ userId, name, avatarUrl, onOpen }: { userId
 
 export function UserActivityDialog({ target, onClose }: { target: { id: string; name: string; avatarUrl?: string | null } | null; onClose: () => void }) {
   const feed = useUserActivity(target?.id);
-  return <Dialog open={!!target} onOpenChange={(open) => { if (!open) onClose(); }}>
+  const [replay, setReplay] = useState(false);
+  return <><Dialog open={!!target} onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent dir="rtl" className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-xl flex-col overflow-hidden text-right">
       <DialogHeader className="text-right"><DialogTitle className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" />מעקב פעילות: {target?.name}</DialogTitle></DialogHeader>
+      <Button variant="outline" size="sm" className="gap-1.5 self-start" onClick={() => setReplay(true)}><FlaskConical className="h-4 w-4" />בדיקה חוזרת של השיחות עם ריטה</Button>
       <ActivityFeed rows={feed.data} loading={feed.isLoading} failed={feed.isError} userName={target?.name ?? ''} userAvatar={target?.avatarUrl} />
     </DialogContent>
-  </Dialog>;
+  </Dialog>
+  <RitaReplayDialog target={replay && target ? { id: target.id, name: target.name } : null} onClose={() => setReplay(false)} /></>;
 }
 
 export function ActivityFeed({ rows, loading, failed, userName, userAvatar, className }: { rows?: ActivityRow[]; loading: boolean; failed: boolean; userName: string; userAvatar?: string | null; className?: string }) {

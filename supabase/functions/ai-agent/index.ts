@@ -3,7 +3,11 @@ import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentTe
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
 import { readRitaPlatformMode, useBrokerMessaging, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
-import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
+import { requireCaller, enforceRequestScope, isSuperAdmin } from "../_shared/authz.ts";
+import { dryRunClient, plannedResults, type DryRunLog } from "../_shared/dryRunClient.ts";
+
+/** Writes Rita would have made in a Super Admin replay (dry run), per request. */
+const dryRunLogs = new WeakMap<Request, DryRunLog>();
 import { safeTool, logToolFailure, GRACEFUL_TOOL_FALLBACK_HE, GRACEFUL_ACTION_FALLBACK_HE } from "../_shared/safeToolError.ts";
 import { fetchWorkspaceCrmCounts, renderCrmCountsAnswer } from "../_shared/crmCounts.ts";
 import { cleanSqm } from "../_shared/measures.ts";
@@ -388,6 +392,15 @@ IMPORTANT: Return ONLY the JSON object, no markdown, no code fences.
 `;
 
 serve(async (req) => {
+  const res = await handleRita(req);
+  const log = dryRunLogs.get(req);
+  if (!log || !(res.headers.get("Content-Type") ?? "").includes("json")) return res;
+  // Replay: the reply carries the list of writes that were skipped.
+  const data = await res.json().catch(() => null);
+  return new Response(JSON.stringify({ ...(data ?? {}), dry_run: true, dry_run_writes: log }), { status: res.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+});
+
+async function handleRita(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -401,6 +414,14 @@ serve(async (req) => {
     const voiceTurn = body?.channel === "voice";
     const { lead_id, lead_name, mode, context, variants: variantsReq, attachments: attachmentsReq, enable_research: enableResearchReq, workspace_owner_id, owner_phone } = body ?? {};
     let { messages } = body ?? {};
+    // Super Admin replay: answers from the user's real workspace, every write is recorded and skipped.
+    const dryRunOwner = typeof body?.dry_run_owner_id === "string" ? body.dry_run_owner_id : null;
+    const isDryRun = !!dryRunOwner;
+    if (isDryRun && (__caller.kind !== "user" || !(await isSuperAdmin(__caller.userId)))) {
+      return new Response(JSON.stringify({ error: "Super Admin required" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const dryLog: DryRunLog = [];
+    if (isDryRun) dryRunLogs.set(req, dryLog);
     // Callers may only contribute user/assistant turns; system instructions are server-owned.
     if (Array.isArray(messages)) {
       messages = messages.slice(-60).filter((m: any) => m && typeof m === "object").map((m: any) => ({
@@ -469,7 +490,7 @@ serve(async (req) => {
     // the request in text so nothing persisted. Runs as the authenticated
     // user so RLS + assigned_to scoping are correct.
     try {
-      if (!lead_id && !brokerClientCards) {
+      if (!lead_id && !brokerClientCards && !isDryRun) {
         const supabaseUrlEarly = Deno.env.get("SUPABASE_URL")!;
         const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
         const authHeaderEarly = req.headers.get("Authorization") ?? "";
@@ -830,12 +851,12 @@ serve(async (req) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    const supabase = isDryRun ? dryRunClient(createClient(supabaseUrl, supabaseKey), dryLog) : createClient(supabaseUrl, supabaseKey);
     const requestAuthHeader = req.headers.get("Authorization") ?? "";
     const requestBearer = requestAuthHeader.replace(/^Bearer\s+/i, "").trim();
     const isServiceRequest = requestBearer === supabaseKey;
-    let currentOwnerId: string | null = workspace_owner_id ? String(workspace_owner_id) : null;
-    if (!lead_id && !isServiceRequest && requestAuthHeader.startsWith("Bearer ")) {
+    let currentOwnerId: string | null = isDryRun ? dryRunOwner : workspace_owner_id ? String(workspace_owner_id) : null;
+    if (!isDryRun && !lead_id && !isServiceRequest && requestAuthHeader.startsWith("Bearer ")) {
       try {
         const authClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
           global: { headers: { Authorization: requestAuthHeader } },
@@ -1783,7 +1804,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
             // its own URL. Use the public search URL with textual filters.
             const path = deal === "rent" ? "forrent" : "forsale";
             const yadUrl = `https://www.yad2.co.il/realestate/${path}?propertyGroup=apartments&city=${encodeURIComponent(yadCity)}${rooms ? `&rooms=${encodeURIComponent(rooms)}-${encodeURIComponent(rooms)}` : ""}`;
-            fetch(`${supabaseUrl}/functions/v1/scrape-yad2`, {
+            if (!isDryRun) fetch(`${supabaseUrl}/functions/v1/scrape-yad2`, {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: authHeader },
               body: JSON.stringify({ url: yadUrl, limit: 60 }),
@@ -2056,7 +2077,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       if (hit) {
         escalation = hit;
         const authHeader = req.headers.get("Authorization") ?? "";
-        if (authHeader.startsWith("Bearer ")) {
+        if (authHeader.startsWith("Bearer ") && !isDryRun) {
           // Fire & forget, we don't await so it doesn't block the reply.
           fetch(`${supabaseUrl}/functions/v1/escalation-alert`, {
             method: "POST",
@@ -2549,7 +2570,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     if (nativeActions.length > 0) {
       let results: Awaited<ReturnType<typeof executeCrmActions>> = [];
       try {
-        results = await executeCrmActions(supabase, currentOwnerId, nativeActions as any, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
+        results = isDryRun ? plannedResults(nativeActions as any) : await executeCrmActions(supabase, currentOwnerId, nativeActions as any, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
       } catch (e) {
         console.error("[ai-agent] native tool execution crashed", (e as Error).message);
         results = nativeActions.map((a) => ({ kind: String(a.kind), ok: false, error: "execution_failed" }));
@@ -2640,7 +2661,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       // raw JSON / code to the chat or WhatsApp.
       const extracted = extractActionEnvelopes(rawContent);
       if (isInternalDashboard && extracted.actions.length > 0) {
-        const results = await executeCrmActions(supabase, currentOwnerId, extracted.actions as any, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
+        const results = isDryRun ? plannedResults(extracted.actions as any) : await executeCrmActions(supabase, currentOwnerId, extracted.actions as any, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
         const failed = results.filter((r) => !r.ok);
         let content = stripRawJson(stripBrokerLicense(extracted.content || "")).trim();
         const report = summarizeCrmResults(results);
@@ -2680,7 +2701,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     // Executed deterministically server-side so notes / reminders / calls /
     // contacts appear instantly on "משימות היום" and in the CRM.
     if (isInternalDashboard && Array.isArray(parsed?.actions) && parsed.actions.length > 0) {
-      const results = await executeCrmActions(supabase, currentOwnerId, parsed.actions, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
+      const results = isDryRun ? plannedResults(parsed.actions) : await executeCrmActions(supabase, currentOwnerId, parsed.actions, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
       const failed = results.filter((r) => !r.ok);
       let content = stripRawJson(stripBrokerLicense(String(parsed.content || ""))).trim();
       const report = summarizeCrmResults(results);
@@ -2808,4 +2829,4 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}

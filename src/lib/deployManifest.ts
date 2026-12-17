@@ -19,6 +19,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261217230000_super_admin_set_user_type', what: 'שינוי סוג משתמש בסופר אדמין' },
   { name: '20261218000000_welcome_whatsapp', what: 'הודעת ברוכים הבאים מריטה בוואטסאפ' },
   { name: '20261218010000_profiles_archive', what: 'ארכיון משתמשים בסופר אדמין' },
+  { name: '20261218020000_super_admin_rita_transcript', what: 'בדיקה חוזרת של שיחות ריטה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -28,7 +29,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp', 'meeting-reminder-cron'].map(name => ({ name, rev: '2026-12-18' })),
-  { name: 'ai-agent', rev: '2026-12-18b' },
+  { name: 'ai-agent', rev: '2026-12-18c' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
