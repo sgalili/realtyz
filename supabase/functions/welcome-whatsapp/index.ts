@@ -1,16 +1,25 @@
 // welcome-whatsapp
-// Sends Rita's welcome message once to every new self registered user, from TORAFF's official WhatsApp.
-// Free text inside the user's open 24 hour conversation, otherwise the approved Meta template.
+// Sends Rita's welcome message once to every new self registered user: by default from the Super Admin's personal WhatsApp,
+// or from TORAFF's official WhatsApp (free text inside the user's open 24 hours, otherwise an approved Meta template).
 // Runs from meeting-reminder-cron (every 5 minutes, service call); the Super Admin manages it (status, register, settings).
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, welcomeText } from '../_shared/welcomeWhatsApp.ts';
+
+reportDeployed('welcome-whatsapp', '2026-12-18b');
+
+/** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
+const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
+const CHECKIN_LINE = 'שמחה שהצטרפת! אני עונה ללקוחות שלך בוואטסאפ, מנטרת קבוצות, מפרסמת לפייסבוק ומתאימה נכסים ללידים. הכי מהיר להתחיל: לכתוב לי כאן "תעלי את הנכסים שלי".';
 
 const schema = z.object({
   action: z.enum(['run', 'status', 'register', 'settings']),
   enabled: z.boolean().optional(),
   delay_minutes: z.number().int().min(0).max(1440).optional(),
+  via: z.enum(['personal', 'official']).optional(),
 }).strict();
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 const OFFICIAL = '972537983832';
@@ -28,9 +37,10 @@ Deno.serve(async req => {
   if (input.action === 'run' && caller.kind === 'user' && !superAdmin) return json({ error: 'Super Admin required' }, 403);
   const admin = adminClient();
 
-  const { data: settings } = await admin.from('welcome_whatsapp_settings').select('enabled,delay_minutes').eq('id', true).maybeSingle();
+  const { data: settings } = await admin.from('welcome_whatsapp_settings').select('enabled,delay_minutes,via,updated_by').eq('id', true).maybeSingle();
+  const via: 'personal' | 'official' = (settings as { via?: string } | null)?.via === 'official' ? 'official' : 'personal';
   if (input.action === 'settings') {
-    const { error } = await admin.from('welcome_whatsapp_settings').upsert({ id: true, enabled: input.enabled ?? settings?.enabled ?? false, delay_minutes: input.delay_minutes ?? settings?.delay_minutes ?? 20, updated_by: caller.kind === 'user' ? caller.userId : null, updated_at: new Date().toISOString() });
+    const { error } = await admin.from('welcome_whatsapp_settings').upsert({ id: true, enabled: input.enabled ?? settings?.enabled ?? false, delay_minutes: input.delay_minutes ?? settings?.delay_minutes ?? 20, via: input.via ?? via, updated_by: caller.kind === 'user' ? caller.userId : settings?.updated_by ?? null, updated_at: new Date().toISOString() });
     if (error) return json({ error: error.message }, 500);
     return json({ ok: true });
   }
@@ -40,11 +50,11 @@ Deno.serve(async req => {
   const cfg = (rows ?? []).map(r => r.config as Record<string, unknown>).filter(c => String(c.display_phone_number ?? c.phone_number ?? '').replace(/\D/g, '') === OFFICIAL)
     .map(c => ({ ...c, waba_id: c.waba_id || Deno.env.get('META_WABA_ID'), phone_number_id: c.phone_number_id || Deno.env.get('META_WA_PHONE_NUMBER_ID') }))
     .find(c => c.waba_id && c.phone_number_id && (c.access_token || Deno.env.get('META_WA_ACCESS_TOKEN')));
-  if (!cfg) return json({ error: 'פרטי חשבון WhatsApp הרשמי אינם זמינים' }, 503);
-  const token = String(cfg.access_token || Deno.env.get('META_WA_ACCESS_TOKEN') || '');
-  const version = String(cfg.api_version || 'v25.0');
-  if (!/^v\d+\.0$/.test(version) || !/^\d+$/.test(String(cfg.waba_id)) || !/^\d+$/.test(String(cfg.phone_number_id))) return json({ error: 'הגדרת WhatsApp הרשמי אינה תקינה' }, 503);
+  const token = String(cfg?.access_token || Deno.env.get('META_WA_ACCESS_TOKEN') || '');
+  const version = String(cfg?.api_version || 'v25.0');
+  const waReady = !!cfg && /^v\d+\.0$/.test(version) && /^\d+$/.test(String(cfg.waba_id)) && /^\d+$/.test(String(cfg.phone_number_id));
   const call = async (path: string, payload?: unknown) => {
+    if (!waReady) throw new Error('פרטי חשבון WhatsApp הרשמי אינם זמינים');
     const res = await fetch(`https://graph.facebook.com/${version}/${path}`, { method: payload ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(payload ? { body: JSON.stringify(payload) } : {}), signal: AbortSignal.timeout(20000) });
     const raw = await res.text();
     const data = raw ? JSON.parse(raw) : {};
@@ -53,7 +63,8 @@ Deno.serve(async req => {
   };
   const templateStatus = async (): Promise<string> => {
     try {
-      const live = await call(`${cfg.waba_id}/message_templates?name=${WELCOME_TEMPLATE_NAME}&fields=name,status,language&limit=20`);
+      if (!waReady) return 'UNKNOWN';
+      const live = await call(`${cfg!.waba_id}/message_templates?name=${WELCOME_TEMPLATE_NAME}&fields=name,status,language&limit=20`);
       return live.data?.find((t: { name: string; language: string }) => t.name === WELCOME_TEMPLATE_NAME && t.language === WELCOME_TEMPLATE_LANGUAGE)?.status ?? 'NOT_REGISTERED';
     } catch { return 'UNKNOWN'; }
   };
@@ -62,10 +73,27 @@ Deno.serve(async req => {
     const current = await templateStatus();
     if (current !== 'NOT_REGISTERED') return json({ status: current });
     try {
-      const t = await call(`${cfg.waba_id}/message_templates`, { name: WELCOME_TEMPLATE_NAME, language: WELCOME_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'BODY', text: WELCOME_BODY, example: { body_text: [['ישראל']] } }] });
+      const t = await call(`${cfg!.waba_id}/message_templates`, { name: WELCOME_TEMPLATE_NAME, language: WELCOME_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'BODY', text: WELCOME_BODY, example: { body_text: [['ישראל']] } }] });
       return json({ status: t.status ?? 'PENDING' });
     } catch (e) { return json({ error: e instanceof Error ? e.message : 'הרישום נכשל' }, 502); }
   }
+
+  // On the official number: the welcome template once Meta approves it, until then Rita's approved check in template.
+  const checkinApproved = async (): Promise<boolean> => {
+    if (!waReady) return false;
+    try {
+      const live = await call(`${cfg!.waba_id}/message_templates?name=${CHECKIN_TEMPLATE}&fields=name,status,language&limit=20`);
+      return live.data?.some((t: { name: string; language: string; status: string }) => t.name === CHECKIN_TEMPLATE && t.language === 'he' && t.status === 'APPROVED') ?? false;
+    } catch { return false; }
+  };
+  // The personal line: the Super Admin who set it up, or any Super Admin with a connected personal WhatsApp.
+  const personalCreds = async (by: string | null): Promise<GreenCreds | null> => {
+    const own = by ? await resolveGreenCreds(admin, by) : null;
+    if (own) return own;
+    const { data: admins } = await admin.from('user_roles').select('user_id').eq('role', 'super_admin').limit(10);
+    for (const a of admins ?? []) { const c = await resolveGreenCreds(admin, String(a.user_id)); if (c) return c; }
+    return null;
+  };
 
   const delay = settings?.delay_minutes ?? 20;
   const now = Date.now();
@@ -84,16 +112,39 @@ Deno.serve(async req => {
   if (input.action === 'status') {
     const { count } = await admin.from('welcome_whatsapp_sends').select('user_id', { count: 'exact', head: true }).eq('status', 'sent');
     const { data: recent } = await admin.from('welcome_whatsapp_sends').select('user_id,status,via,error,created_at').order('created_at', { ascending: false }).limit(20);
-    return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, template: await templateStatus(), body: WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
+    const [template, checkin, green] = await Promise.all([templateStatus(), checkinApproved(), personalCreds(caller.kind === 'user' ? caller.userId : null)]);
+    // What goes out on the official number now: only an approved template, never one still waiting for Meta.
+    const official = template === 'APPROVED' ? { kind: 'welcome', body: WELCOME_BODY } : checkin ? { kind: 'checkin', body: `היי {{1}}, כאן ריטה מצוות TORAFF.\n\n${CHECKIN_LINE}\n\nאפשר לענות לי כאן בכל שאלה, אני זמינה בשבילך.` } : null;
+    return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, via, personal_ready: !!green, official, template, body: WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
   }
 
   // run
   if (!settings?.enabled) return json({ skipped: 'disabled' });
   if (!candidates.length) return json({ sent: 0 });
-  const template = await templateStatus();
+  const green = via === 'personal' ? await personalCreds(settings?.updated_by ?? null) : null;
+  if (via === 'personal' && !green) return json({ skipped: 'no_personal_whatsapp' });
+  const template = via === 'official' ? await templateStatus() : 'UNKNOWN';
+  const checkin = via === 'official' && template !== 'APPROVED' ? await checkinApproved() : false;
   let sent = 0;
   for (const p of candidates.slice(0, 20)) {
     const phone = intlPhone(p.phone)!;
+    const name = firstNameOf(p.full_name);
+    if (green) {
+      // From the Super Admin's personal WhatsApp: Rita's full welcome as a regular message.
+      const { error: claimed } = await admin.from('welcome_whatsapp_sends').insert({ user_id: p.id, status: 'sending', via: 'personal' });
+      if (claimed) continue;
+      try {
+        const res = await fetch(`${safeGreenBase(green.api_url)}/waInstance${green.instance_id}/sendMessage/${green.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ chatId: `${phone}@c.us`, message: welcomeText(name) }), signal: AbortSignal.timeout(20000) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.idMessage) throw new Error(`[${res.status}] שליחה מהוואטסאפ האישי נכשלה`);
+        await admin.from('welcome_whatsapp_sends').update({ status: 'sent', message_id: String(data.idMessage) }).eq('user_id', p.id);
+        sent++;
+      } catch (e) {
+        await admin.from('welcome_whatsapp_sends').update({ status: 'failed', error: (e instanceof Error ? e.message : String(e)).slice(0, 500) }).eq('user_id', p.id);
+      }
+      continue;
+    }
+    if (!waReady) break;
     // An open conversation (the user wrote to Rita on WhatsApp in the last 24 hours) allows the welcome as free text.
     const { data: sessions } = await admin.from('rita_live_sessions').select('id').eq('user_id', p.id).eq('channel', 'whatsapp');
     let open = false;
@@ -101,14 +152,15 @@ Deno.serve(async req => {
       const { data: msg } = await admin.from('rita_live_messages').select('id').in('session_id', sessions.map(s => s.id)).eq('role', 'user').gte('created_at', new Date(now - 86400000).toISOString()).limit(1);
       open = !!msg?.length;
     }
-    if (!open && template !== 'APPROVED') continue; // waits for Meta approval; tried again on the next run
+    if (!open && template !== 'APPROVED' && !checkin) continue; // no approved template yet; tried again on the next run
     const { error: claim } = await admin.from('welcome_whatsapp_sends').insert({ user_id: p.id, status: 'sending', via: open ? 'free_text' : 'template' });
     if (claim) continue; // another run already took it
-    const name = firstNameOf(p.full_name);
     try {
-      const res = await call(`${cfg.phone_number_id}/messages`, open
+      const res = await call(`${cfg!.phone_number_id}/messages`, open
         ? { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: welcomeText(name) } }
-        : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: WELCOME_TEMPLATE_NAME, language: { code: WELCOME_TEMPLATE_LANGUAGE }, components: [{ type: 'body', parameters: [{ type: 'text', text: name }] }] } });
+        : template === 'APPROVED'
+          ? { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: WELCOME_TEMPLATE_NAME, language: { code: WELCOME_TEMPLATE_LANGUAGE }, components: [{ type: 'body', parameters: [{ type: 'text', text: name }] }] } }
+          : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: CHECKIN_TEMPLATE, language: { code: 'he' }, components: [{ type: 'body', parameters: [{ type: 'text', text: name }, { type: 'text', text: CHECKIN_LINE }] }] } });
       await admin.from('welcome_whatsapp_sends').update({ status: 'sent', message_id: res.messages?.[0]?.id ?? null }).eq('user_id', p.id);
       sent++;
     } catch (e) {
