@@ -2790,3 +2790,8 @@ button.wa-bare-icon,
 
 /* The open property's summary row stays pinned under the column titles; tapping it closes the property. */
 tr[data-open-row] > td { position: sticky; top: var(--board-head-h, 0px); z-index: 4; background: hsl(var(--card)); box-shadow: 0 1px 0 hsl(var(--border)); }
+
+/* A page with a message typing field uses the whole screen: the legal footer hides and the page keeps no bottom padding,
+   so the typing field sits on the bottom edge. */
+:root:has(main [data-chat-composer]) .auth-page-footer { display: none; }
+main:has([data-chat-composer]) { padding-bottom: 0 !important; }
