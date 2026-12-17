@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarClock, Check, Loader2, MessageCircle, Send, X } from 'lucide-react';
+import { CalendarClock, Check, Hourglass, Loader2, Send, X } from 'lucide-react';
+import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
+import { OfficialWaAvatar } from '@/components/campaigns/WhatsAppAccountIdentity';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { RitaAvatar } from '@/components/RitaAvatar';
 
 type Row = { user_id: string; name: string; status: string; text: string; phone: boolean; open: boolean; error?: string };
@@ -85,11 +86,13 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What happens on WhatsApp for each person, in plain words.
-  const waOf = (r: Row): { ok: boolean; note: string } => {
-    if (!r.phone) return { ok: false, note: 'לא יישלח בוואטסאפ: אין מספר נייד' };
-    if (via === 'personal') return personalReady ? { ok: true, note: 'מהוואטסאפ האישי שלך' } : { ok: false, note: 'לא יישלח: הוואטסאפ האישי לא מחובר' };
-    if (r.open) return { ok: true, note: 'מהוואטסאפ הרשמי, הודעה חופשית (כתב ב 24 השעות האחרונות)' };
-    return tpl ? { ok: true, note: `מהוואטסאפ הרשמי בתבנית "${tpl.label}"` } : { ok: false, note: 'לא יישלח: אין תבנית מאושרת' };
+  // ok: will be sent; pending: waits for something (a template's approval); otherwise not sent.
+  const waOf = (r: Row): { ok: boolean; pending?: boolean; note: string } => {
+    if (!r.phone) return { ok: false, note: 'לא יישלח: אין מספר נייד' };
+    if (via === 'personal') return personalReady ? { ok: true, note: 'יישלח מהוואטסאפ האישי שלך' } : { ok: false, note: 'לא יישלח: הוואטסאפ האישי לא מחובר' };
+    // Within a day of their last message to the official number, Meta allows any free text, no template needed.
+    if (r.open) return { ok: true, note: 'יישלח כהודעה רגילה, כי יש שיחה פתוחה מהיממה האחרונה' };
+    return tpl ? { ok: true, note: `יישלח בתבנית "${tpl.label}"` } : { ok: false, pending: true, note: 'ממתין לתבנית מאושרת של Meta' };
   };
   const waCount = rows.filter(r => waOf(r).ok).length;
   const channelArgs = { via, ...(via === 'official' && tpl ? { template: tpl.name } : {}) };
@@ -133,7 +136,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
     {/* How it goes out on WhatsApp: the personal line by default, or Rita's official number with an approved template. */}
     <div className="mb-2 space-y-1.5">
       <div className="flex gap-1 rounded-full bg-muted p-1 text-sm" role="radiogroup" aria-label="מאיזה וואטסאפ לשלוח">
-        {([['personal', 'הוואטסאפ האישי שלי'], ['official', 'הוואטסאפ הרשמי של TORAFF']] as const).map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={via === key} disabled={sending} onClick={() => { setVia(key); setConfirm(false); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 ${via === key ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground'}`}><WhatsAppIcon className="h-4 w-4" />{label}</button>)}
+        {([['personal', 'הוואטסאפ האישי שלי'], ['official', 'הוואטסאפ הרשמי של TORAFF']] as const).map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={via === key} disabled={sending} onClick={() => { setVia(key); setConfirm(false); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 ${via === key ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground'}`}>{key === 'personal' ? <IdentityAvatar who="self" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : <OfficialWaAvatar className="h-6 w-6" />}{label}</button>)}
       </div>
       {via === 'official' && (templates.length
         ? <label className="flex items-center gap-2 text-sm"><span className="shrink-0 text-muted-foreground">תבנית</span>
@@ -173,8 +176,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
           </div>
         </div>
         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
-          <span className="flex items-center gap-1 text-green-700"><MessageCircle className="h-3 w-3" aria-hidden />צ'אט ריטה במערכת<Check className="h-3 w-3" aria-label="יישלח" /></span>
-          {(() => { const w = waOf(r); return <span className={`flex items-center gap-1 ${w.ok ? 'text-green-700' : 'text-muted-foreground'}`}><WhatsAppIcon className="h-3 w-3" />{w.note}{w.ok && <Check className="h-3 w-3" aria-label="יישלח" />}</span>; })()}
+          {(() => { const w = waOf(r); return <span className={`flex items-center gap-1 ${w.ok ? 'text-green-700' : w.pending ? 'text-amber-700' : 'text-destructive'}`}>{w.ok ? <Check className="h-3.5 w-3.5" aria-label="נכלל" /> : w.pending ? <Hourglass className="h-3.5 w-3.5" aria-label="ממתין" /> : <X className="h-3.5 w-3.5" aria-label="לא נכלל" />}{w.note}</span>; })()}
         </div>
       </li>; })}
       {loading && !failed && <li role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />ריטה כותבת הודעה אישית לכל אחד ({rows.length} מתוך {ids.length})…</li>}

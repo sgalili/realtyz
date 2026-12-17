@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { readAllPages } from '@/lib/readAllPages';
 import { SuperAdminRecordingSeedCard } from './SuperAdminRecordingSeedCard';
 import { useEffect, useRef, useState } from 'react';
@@ -256,7 +257,8 @@ export function SuperAdminUsersTable() {
   const toggle = (id: string) => setSelected(current => current.includes(id) ? current.filter(v => v !== id) : [...current, id]);
   const openEdit = (p: any) => { const r = rolesOf(p.id); setDraft({ id: p.id, full_name: p.full_name ?? '', email: p.email ?? '', phone: p.phone ?? '', city: p.city ?? '', gender: p.gender ?? '', broker_license_number: p.broker_license_number ?? '', identityLocked: !!p.locked_broker_name || registryEvidence.isLoading || registryEvidence.isError || (registryEvidence.data ?? []).some(v => v.user_id === p.id && v.license_number === p.broker_license_number), manualApproved: (approvals.data ?? []).some(a => a.user_id === p.id && a.license_number === p.broker_license_number), roles: r, originalRoles: r }); };
   return <section dir="rtl" className="admin-users-page space-y-3">
-    {selecting && !(inviteOpen && selected.length > 0) && <div className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-t-2xl border border-b-0 bg-card p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] shadow-[0_-4px_16px_rgba(15,23,42,0.12)]" role="toolbar" aria-label="בחירה מרובה">
+    {/* In a portal on the page body: a parent's transform or scroll box can never lift it off the screen's bottom edge. */}
+    {selecting && !(inviteOpen && selected.length > 0) && typeof document !== 'undefined' && createPortal(<div dir="rtl" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-t-2xl border border-b-0 bg-card p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] shadow-[0_-4px_16px_rgba(15,23,42,0.12)]" role="toolbar" aria-label="בחירה מרובה">
       <span className="text-sm font-semibold">נבחרו {selected.length}</span>
       <Button variant="outline" size="sm" onClick={() => setSelected(eligible)}>בחירת הכל ({eligible.length})</Button>
       <Button variant="outline" size="icon" aria-label={allArchived ? `החזרת ${selected.length} מהארכיון` : `העברת ${selected.length} לארכיון`} title={allArchived ? 'החזרה מהארכיון' : 'העברה לארכיון'} disabled={!selected.length || archiving.isPending} onClick={() => setArchiveIds({ ids: [...selected], archive: !allArchived })}>{allArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
@@ -264,7 +266,7 @@ export function SuperAdminUsersTable() {
       <Button size="sm" variant="outline" className="gap-1 border-success/50 text-success" disabled={!selected.length} title="לכל אחד ההודעה של הצעד הבא שלו" onClick={() => { setReminderMode(true); setInviteOpen(true); }}><BellRing className="h-4 w-4" />תזכורת</Button>
       <Button variant="destructive" size="icon" aria-label={`מחיקת ${selected.length} משתמשים`} title="מחיקת המשתמשים שנבחרו" disabled={!selected.length || deletion.isPending} onClick={() => setPendingIds([...selected])}><Trash2 className="h-4 w-4" /></Button>
       <Button variant="ghost" size="sm" onClick={() => { setSelecting(false); setSelected([]); }}>ביטול בחירה</Button>
-    </div>}
+    </div>, document.body)}
     {createOpen && <div id="admin-create-user-pane" className="space-y-3"><SuperAdminCreateUserCard /><SuperAdminRecordingSeedCard /></div>}
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
