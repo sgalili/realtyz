@@ -15,6 +15,23 @@ export const startRitaCall = createServerFn({ method: 'POST' }).middleware([requ
     return startRitaOutboundCall({ admin: supabaseAdmin, userClient: context.supabase, userId: context.userId, rawInput: data });
   });
 
+/** Live in-app voice conversation with Rita: a private WebRTC token after balance checks. */
+export const startRitaAppVoice = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => input)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { startRitaAppVoiceSession } = await import('./ritaAppVoice.server');
+    return startRitaAppVoiceSession({ admin: supabaseAdmin, userClient: context.supabase, userId: context.userId, rawInput: data });
+  });
+
+export const bindRitaAppVoice = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => input)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { bindRitaAppVoiceSession } = await import('./ritaAppVoice.server');
+    return bindRitaAppVoiceSession({ admin: supabaseAdmin, userId: context.userId, rawInput: data });
+  });
+
 export const inspectRitaVoiceInfrastructure = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async () => {
   const key = process.env['ELEVENLABS_API_KEY'];
   if (!key) return { connected: false, phone_number: '', message: 'ElevenLabs אינו מחובר' };
