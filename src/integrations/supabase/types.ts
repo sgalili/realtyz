@@ -4205,33 +4205,42 @@ export type Database = {
         Row: {
           balance_ils: number
           created_at: string
+          daily_bonus_day: string | null
+          daily_bonus_ils: number
           frozen: boolean
           id: string
           lock_reason: string | null
           locked_at: string | null
           updated_at: string
           user_id: string
+          welcome_bonus_ils: number
         }
         ComputedFields: never
         Insert: {
           balance_ils?: number
           created_at?: string
+          daily_bonus_day?: string | null
+          daily_bonus_ils?: number
           frozen?: boolean
           id?: string
           lock_reason?: string | null
           locked_at?: string | null
           updated_at?: string
           user_id: string
+          welcome_bonus_ils?: number
         }
         Update: {
           balance_ils?: number
           created_at?: string
+          daily_bonus_day?: string | null
+          daily_bonus_ils?: number
           frozen?: boolean
           id?: string
           lock_reason?: string | null
           locked_at?: string | null
           updated_at?: string
           user_id?: string
+          welcome_bonus_ils?: number
         }
         Relationships: []
       }
@@ -11013,6 +11022,7 @@ export type Database = {
       platform_system_settings: {
         Row: {
           broker_nonresponse_template_name: string | null
+          daily_bonus_credits: number
           id: boolean
           monthly_free_credits: number
           personal_wa_trial_days: number
@@ -11023,6 +11033,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           broker_nonresponse_template_name?: string | null
+          daily_bonus_credits?: number
           id?: boolean
           monthly_free_credits?: number
           personal_wa_trial_days?: number
@@ -11032,6 +11043,7 @@ export type Database = {
         }
         Update: {
           broker_nonresponse_template_name?: string | null
+          daily_bonus_credits?: number
           id?: boolean
           monthly_free_credits?: number
           personal_wa_trial_days?: number
@@ -16115,9 +16127,11 @@ export type Database = {
       get_public_platform_settings: {
         Args: Record<PropertyKey, never>
         Returns: {
+          daily_bonus_credits: number
           monthly_free_credits: number
           personal_wa_trial_days: number
           platform_mode: string
+          welcome_bonus_credits: number
         }[]
       }
       get_publishing_history: {
@@ -16738,6 +16752,11 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      refresh_daily_bonus_all: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      refresh_daily_bonus_for: { Args: { _owner: string }; Returns: number }
       register_as_affiliate: {
         Args: { _display_name?: string; _phone?: string }
         Returns: Json
@@ -17212,6 +17231,16 @@ export type Database = {
         Returns: {
           buyers_count: number
           listings_count: number
+          user_id: string
+        }[]
+      }
+      super_admin_users_last_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          activity_count: number
+          last_at: string
+          last_kind: string
+          last_sign_in_at: string
           user_id: string
         }[]
       }
