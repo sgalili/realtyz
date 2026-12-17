@@ -3,7 +3,7 @@ import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSessionHidden } from '@/hooks/useSessionHidden';
-import { Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -24,6 +24,7 @@ import { Face, SignupDetails } from './RecentSignupsSummary';
 import { UserNudgeDialog } from './UserNudgeDialog';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 
+export type LicenseState = 'verified' | 'pending' | 'failed' | 'none';
 export type CommandAccount = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null; gender?: string | null; is_suspended?: boolean | null; archived_at?: string | null };
 type StatusKey = 'new' | 'active' | 'dormant' | 'stuck';
 type TabKey = 'recent' | StatusKey | 'all';
@@ -72,6 +73,21 @@ const suggestion = (s: StatusKey, f: boolean) => ({
 })[s];
 
 /** Opens its content with a slow slide downward. */
+const LICENSE_LOOK: Record<LicenseState, { Icon: typeof Shield; cls: string; label: string }> = {
+  verified: { Icon: ShieldCheck, cls: 'text-success', label: 'רישיון תיווך אומת מול המאגר הלאומי' },
+  pending: { Icon: ShieldAlert, cls: 'text-amber-500 animate-pulse', label: 'בקשת אימות רישיון ממתינה לאישור' },
+  failed: { Icon: Shield, cls: 'text-muted-foreground', label: 'ניסינו לאמת את הרישיון ולא הצלחנו' },
+  none: { Icon: ShieldX, cls: 'text-destructive', label: 'הרישיון עוד לא נבדק' },
+};
+/** The broker license shield before the name: green verified, amber waiting for me, grey failed, red X never checked. A tap opens the review. */
+function LicenseShield({ state, onOpen }: { state: LicenseState; onOpen: () => void }) {
+  const { Icon, cls, label } = LICENSE_LOOK[state];
+  return <span role="button" tabIndex={0} aria-label={label} title={label} className="-m-0.5 shrink-0 rounded p-0.5 hover:bg-muted"
+    onClick={e => { e.stopPropagation(); onOpen(); }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpen(); } }}>
+    <Icon className={`h-4 w-4 ${cls}`} aria-hidden />
+  </span>;
+}
+
 function SlideDown({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState(false);
   useEffect(() => { const r = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(r); }, []);
@@ -84,13 +100,17 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs, quietLines, factsRef }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
   belowTabs?: ReactNode;
   /** The quiet lines under the tabs that hide together with the single X (welcome, window nudge, and later ones). */
   quietLines?: ReactNode;
+  /** Broker license check for a user: verified in the national registry, waiting for my approval, tried and failed, or never tried; null when not a broker. */
+  licenseOf?: (id: string) => LicenseState | null;
+  /** The inline approve or reject panel that opens from the license shield. */
+  renderLicensePanel?: (a: CommandAccount, close: () => void) => ReactNode;
   /** A search is typed: show every match, whatever tab is chosen. */
   searching?: boolean;
   /** 'yes': signed in at least once, 'no': never signed in. */
@@ -306,6 +326,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   }, [openId, view]);
   const [limit, setLimit] = useState(30);
   const [note, setNote] = useState<{ account: CommandAccount; text: string } | null>(null);
+  const [licenseOpenId, setLicenseOpenId] = useState<string | null>(null);
   const [nudge, setNudge] = useState<{ account: CommandAccount; status: StatusKey; credits: number } | null>(null);
   const adminFirst = firstName(accounts.find(a => a.id === user?.id)?.full_name);
 
@@ -511,7 +532,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className={`sticky -top-[8px] z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-1`} style={lift ? { marginTop: -lift } : undefined}>
+    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className={`sticky -top-[8px] z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-[9px]`} style={lift ? { marginTop: -lift } : undefined}>
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
@@ -572,6 +593,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
+                  {licenseOf?.(a.id) && <LicenseShield state={licenseOf(a.id)!} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
                   <span className="truncate text-sm font-bold">{name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(a.id)}</span>
                   <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-7`}>
@@ -593,6 +615,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               </span>
             </button>
           </div>
+          {/* A license request waiting for my approval is the first thing to handle, also on a closed card. */}
+          {licenseOf?.(a.id) === 'pending' && licenseOpenId !== a.id && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs">
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
+            <span className="min-w-0 flex-1 font-semibold">{female ? 'ממתינה' : 'ממתין'} לאישור רישיון תיווך</span>
+            <Button size="sm" className="h-7 shrink-0 bg-amber-500 px-2.5 text-xs text-white hover:bg-amber-500/90" onClick={() => setLicenseOpenId(a.id)}>לטיפול</Button>
+          </div>}
+          {licenseOpenId === a.id && renderLicensePanel && <div className="mx-2.5 mt-2">{renderLicensePanel(a, () => setLicenseOpenId(null))}</div>}
           {suggestion(s, female) && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             <Lightbulb className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             <span className="min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : suggestion(s, female)}</span>

@@ -1,5 +1,6 @@
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
-import { Link } from '@/lib/router-compat';
+import { Link, useLocation } from '@/lib/router-compat';
+import { useUserRole } from '@/hooks/useUserRole';
 import { Accessibility } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu';
@@ -7,6 +8,10 @@ import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu'
 /** Canonical legal footer shared by public, account and administration pages. */
 export function AppFooter() {
   const brokersOnly = useBrokersOnly();
+  const { isSuperAdmin } = useUserRole();
+  const { pathname } = useLocation();
+  // The Super Admin sees the legal footer only on the site's home page, never inside the management pages.
+  if (isSuperAdmin && pathname !== '/') return null;
   return (
     <footer className="auth-page-footer" dir="rtl" aria-label="תחתית האתר">
       <div className="auth-footer-legal">

@@ -18,7 +18,8 @@ import { Trash2, BadgeCheck, SlidersHorizontal, History, Sparkles, Archive, Arch
 import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
-import { UsersCommandCenter } from './users/UsersCommandCenter';
+import { UsersCommandCenter, type LicenseState } from './users/UsersCommandCenter';
+import { LicenseReviewPanel, type LicenseRequest } from './users/LicenseReviewPanel';
 import { RitaInvitePanel } from './users/RitaInvitePanel';
 import { GlobalSearchResults } from './users/GlobalSearchResults';
 import { WelcomeWhatsAppCard } from './users/WelcomeWhatsAppCard';
@@ -134,6 +135,25 @@ export function SuperAdminUsersTable() {
     if (error) throw error;
     return data ?? [];
   }});
+  // Each user's latest broker upgrade request, for the license shield on the user cards.
+  const licenseRequests = useQuery({ queryKey: ['admin-license-requests'], enabled: isSuperAdmin, staleTime: 60_000, queryFn: async () => {
+    const { data, error } = await (supabase as any).from('broker_upgrade_requests').select('id,user_id,license_number,registry_holder_name,certificate_path,status,created_at').order('created_at', { ascending: false });
+    if (error) throw error;
+    const latest = new Map<string, LicenseRequest>();
+    for (const r of (data ?? []) as LicenseRequest[]) if (!latest.has(r.user_id)) latest.set(r.user_id, r);
+    return latest;
+  }});
+  const licenseStateOf = (id: string): LicenseState | null => {
+    const p = (profiles.data ?? []).find(x => x.id === id) as any;
+    const req = licenseRequests.data?.get(id) ?? null;
+    const isBroker = rolesOf(id).some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role));
+    const license = p?.broker_license_number as string | null | undefined;
+    if (!isBroker && !license && !req) return null;
+    if (p?.locked_broker_name || (registryEvidence.data ?? []).some(v => v.user_id === id && (!license || v.license_number === license)) || (approvals.data ?? []).some(a => a.user_id === id && (!license || a.license_number === license))) return 'verified';
+    if (req?.status === 'pending') return 'pending';
+    if (req && req.status !== 'approved') return 'failed';
+    return 'none';
+  };
   const referrals = useQuery({ queryKey: ['admin-referrals-sources'], enabled: isSuperAdmin, staleTime: 300000, queryFn: async () => {
     const { data, error } = await supabase.from('referrals').select('referred_user_id,referrer_id');
     if (error) return [];
@@ -289,6 +309,8 @@ export function SuperAdminUsersTable() {
       onToggleSelect={toggle}
       onLongPressSelect={id => { if (protectedId(id)) return; setSelecting(true); setSelected(cur => cur.includes(id) ? cur : [...cur, id]); }}
       onVisibleIds={setVisibleIds}
+      licenseOf={licenseStateOf}
+      renderLicensePanel={(a, close) => { const p = (profiles.data ?? []).find(x => x.id === a.id) as any; return <LicenseReviewPanel userId={a.id} name={(a.full_name || 'המשתמש').trim().split(/\s+/)[0]} state={licenseStateOf(a.id) ?? 'none'} license={p?.broker_license_number ?? null} request={licenseRequests.data?.get(a.id) ?? null} onClose={close} />; }}
       renderControls={a => {
         const p = (profiles.data ?? []).find(x => x.id === a.id)!;
         const userRoles = rolesOf(a.id);
