@@ -27,7 +27,8 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
-  ['welcome-whatsapp', 'meeting-reminder-cron', 'ai-agent'].map(name => ({ name, rev: '2026-12-18' })),
+  ['welcome-whatsapp', 'meeting-reminder-cron'].map(name => ({ name, rev: '2026-12-18' })),
+  { name: 'ai-agent', rev: '2026-12-18b' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
