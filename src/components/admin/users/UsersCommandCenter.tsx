@@ -203,6 +203,15 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     },
     onPointerCancel: () => { drag.current = null; },
   };
+  // The gap between the blue hero and the tabs is always the pinned one: the page's top padding above the tabs is cancelled.
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    const tabs = tabsRef.current; const parent = scrollParent(tabs); if (!tabs || !parent || parent.scrollTop > 0) return;
+    // A sticky box pins inside the scroll container's padding.
+    const pinned = (parseFloat(getComputedStyle(parent).paddingTop) || 0) + (parseFloat(getComputedStyle(tabs).top) || 0);
+    const extra = tabs.getBoundingClientRect().top - parent.getBoundingClientRect().top - pinned;
+    if (extra > 1) setLift(l => Math.min(24, l + extra));
+  }, [view]);
   // The list fills the screen right below the pinned tabs.
   const [fit, setFit] = useState({ max: 520, top: 160 });
   useEffect(() => {
@@ -230,6 +239,17 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     }, 30);
     return () => clearTimeout(t);
   }, [full, view]);
+  // The drag handle shows only when there is something to drag: content above the table, or the page already moved.
+  const [canDrag, setCanDrag] = useState(false);
+  useEffect(() => {
+    if (view !== 'list') return;
+    const list = listRef.current; const parent = scrollParent(list); if (!list || !parent) return;
+    const check = () => setCanDrag(full || parent.scrollTop > 2 || list.getBoundingClientRect().top - parent.getBoundingClientRect().top - fit.top > 4);
+    check();
+    const ro = new ResizeObserver(check); ro.observe(parent); if (parent.firstElementChild) ro.observe(parent.firstElementChild);
+    parent.addEventListener('scroll', check, { passive: true });
+    return () => { ro.disconnect(); parent.removeEventListener('scroll', check); };
+  }, [view, fit.top, full]);
   // One scroll for the whole page: a swipe inside the table first moves the page until the table reaches its
   // place under the tabs, and only then scrolls the rows; at the table's ends the page keeps scrolling.
   useEffect(() => {
@@ -461,7 +481,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className={`sticky -top-[20px] z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-1`}>
+    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className={`sticky -top-[20px] z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-1`} style={lift ? { marginTop: -lift } : undefined}>
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
@@ -482,10 +502,10 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       <Button variant="outline" size="icon" className="absolute left-1 top-1 z-30 h-8 w-8 bg-background/95 shadow-sm" aria-label="תצוגת כרטיסיות" title="תצוגת כרטיסיות" onClick={() => setView('cards')}><LayoutGrid className="h-4 w-4" /></Button>
       {listView()}
-      <button type="button" {...handleProps} aria-label={full ? 'הצגת הלשוניות והחיפוש' : 'הגדלת הטבלה למסך מלא'} title={full ? 'גרירה למטה להצגת הלשוניות' : 'גרירה למעלה להגדלת הטבלה'} aria-pressed={full}
+      {canDrag && <button type="button" {...handleProps} aria-label={full ? 'הצגת הלשוניות והחיפוש' : 'הגדלת הטבלה למסך מלא'} title={full ? 'גרירה למטה להצגת הלשוניות' : 'גרירה למעלה להגדלת הטבלה'} aria-pressed={full}
         className="absolute left-1/2 top-0 z-30 flex h-5 w-14 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab items-center justify-center active:cursor-grabbing">
         <DragGrip />
-      </button>
+      </button>}
       {full && <div aria-hidden style={{ height: '100dvh' }} className="pointer-events-none absolute inset-x-0 top-full" />}
     </div> : <ul className="space-y-2">
       {visible.slice(0, limit).map(({ a, s }) => {

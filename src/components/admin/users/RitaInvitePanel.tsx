@@ -50,7 +50,17 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
   useEffect(loadScheduled, []);
   const cancelScheduled = async (id: string) => { try { await call({ action: 'cancel', ids: [id] }); setScheduled(x => x.filter(y => y.id !== id)); toast.success('ההזמנה המתוזמנת בוטלה'); } catch (e) { toast.error(e instanceof Error ? e.message : 'הביטול נכשל'); } };
   const boxRef = useRef<HTMLElement>(null);
-  useEffect(() => { boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, []);
+  // Fill the screen from just under the pinned tabs down to the bottom edge; the list scrolls inside.
+  const [fill, setFill] = useState<{ top: number; max: number }>({ top: 96, max: 9999 });
+  useEffect(() => {
+    const tabs = document.querySelector('[aria-label="סינון משתמשים לפי מצב"]');
+    setFill(f => ({ ...f, top: tabs ? Math.round(tabs.getBoundingClientRect().height) + 4 : f.top }));
+    const measure = () => { const box = boxRef.current; if (box) setFill(f => ({ ...f, max: Math.max(320, window.innerHeight - Math.max(0, box.getBoundingClientRect().top) - 8) })); };
+    requestAnimationFrame(() => boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    const settle = window.setTimeout(measure, 600);
+    window.addEventListener('resize', measure);
+    return () => { window.clearTimeout(settle); window.removeEventListener('resize', measure); };
+  }, []);
   useEffect(() => {
     let stop = false;
     (async () => {
@@ -100,11 +110,12 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
   const register = async () => { try { const d = await call({ action: 'register' }); setTemplate(d.status); toast.success('התבנית נשלחה לאישור Meta'); } catch (e) { toast.error(e instanceof Error ? e.message : 'הרישום נכשל'); } };
   const full = (r: Row) => (body || 'היי {{1}}, כאן ריטה מצוות TORAFF.\n\n{{2}}\n\nאפשר לענות לי כאן בכל שאלה, אני זמינה בשבילך.').replace('{{1}}', r.name).split('{{2}}');
 
-  return <section ref={boxRef} dir="rtl" className="scroll-mt-24 my-2 rounded-2xl border border-success/40 bg-success/5 p-3 text-right">
-    <div className="mb-2 flex items-center gap-2">
+  return <section ref={boxRef} dir="rtl" className="my-2 flex flex-col rounded-2xl border border-success/40 bg-success/5 p-3 text-right" style={{ scrollMarginTop: fill.top, maxHeight: fill.max }}>
+    <div className="mb-2 flex shrink-0 items-center gap-2">
       <h3 className="flex-1 text-sm font-bold">הזמנה אישית של ריטה ({ids.length})</h3>
       <button type="button" className="text-muted-foreground hover:text-foreground" aria-label="סגירה" disabled={sending} onClick={onClose}><X className="h-4 w-4" /></button>
     </div>
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
     <p className="mb-2 text-xs text-muted-foreground">אלה ההודעות המדויקות שיישלחו. אפשר לערוך את החלק האישי או להסיר משתמש. שום דבר לא נשלח לפני האישור הסופי למטה.</p>
     {template && template !== 'APPROVED' && <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
       <span className="flex-1">{template === 'NOT_REGISTERED' ? 'תבנית הוואטסאפ עוד לא נשלחה לאישור Meta.' : 'תבנית הוואטסאפ ממתינה לאישור Meta.'} בינתיים וואטסאפ יגיע רק למי שכתב לריטה במהלך 24 השעות האחרונות. כל השאר יקבלו את ההודעה בצ'אט של ריטה במערכת.</span>
@@ -148,7 +159,8 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
       </li>; })}
       {loading && !failed && <li role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />ריטה כותבת הודעה אישית לכל אחד ({rows.length} מתוך {ids.length})…</li>}
     </ul>
-    {!loading && rows.length > 0 && <div className="mt-3 space-y-2">
+    </div>
+    {!loading && rows.length > 0 && <div className="mt-2 shrink-0 space-y-2">
       {/* When: right now, or an exact day and hour. */}
       <div className="flex gap-1 rounded-full bg-muted p-1 text-sm" role="radiogroup" aria-label="מועד השליחה">
         {([['now', 'עכשיו', Send], ['later', 'בתזמון', CalendarClock]] as const).map(([key, label, Icon]) => <button key={key} type="button" role="radio" aria-checked={mode === key} disabled={sending} onClick={() => { setMode(key); setConfirm(false); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 ${mode === key ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground'}`}><Icon className="h-4 w-4" />{label}</button>)}
