@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, MessageCircle } from 'lucide-react';
+import { DragGrip } from '@/components/ui/drag-grip';
+import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, MessageCircle, Eraser } from 'lucide-react';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { RitaCallMeButton } from '@/components/sidebar/RitaCallMeButton';
@@ -201,22 +202,22 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   return (
     <div ref={rootRef} dir="rtl" className="relative px-2 pb-2 pt-2" style={{ paddingBottom: closed ? 0 : 8 + (inputFocused ? keyboardInset : 0), paddingTop: closed ? 0 : undefined }}>
       {closed ? (
-        /* Closed: only the divider line, with Rita's photo at one edge and the red phone and chat at the other, all centered on the line. */
+        /* Closed: the handle sits on the footer's divider line; Rita's photo at one edge, chat, call and dictation at the other. */
         <div className="relative flex h-12 items-center justify-between px-1">
-          <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
-          <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="relative z-10 rounded-full bg-background p-0.5"><RitaAvatar className="h-9 w-9" /></button>
           <div
             role="separator"
             aria-orientation="horizontal"
             aria-label="גרירה להגדלת שיחת ריטה"
             tabIndex={0}
-            className="relative z-10 flex h-8 w-16 cursor-row-resize touch-none items-center justify-center"
+            className="absolute inset-x-0 -top-2.5 z-10 mx-auto flex h-5 w-16 cursor-row-resize touch-none items-center justify-center"
             onPointerDown={startDrag}
             onKeyDown={resizeWithKeyboard}
           >
-            <span className="h-1.5 w-10 rounded-full bg-muted-foreground/40" />
+            <DragGrip />
           </div>
+          <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="relative z-10 rounded-full bg-background p-0.5"><RitaAvatar className="h-9 w-9" /></button>
           <div className="relative z-10 flex items-center gap-1.5 bg-background px-1">
+            <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="הקלטה ושליחה לריטה בדיבור" title="דיבור" onClick={() => { setClosed(false); startRecording(); }}><Mic className="h-5 w-5" /></Button>
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="פתיחת שיחה עם ריטה" title="פתיחת שיחה" onClick={openDefault}><MessageCircle className="h-5 w-5" /></Button>
             <span className="flex h-9 w-9 items-center justify-center"><RitaCallMeButton className="text-destructive" /></span>
           </div>
@@ -228,11 +229,11 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
         aria-label="גרירה להגדלת שיחת ריטה"
         title="לחיצה: הגודל הבא, גרירה: שינוי גובה"
         tabIndex={0}
-        className="absolute inset-x-0 -top-2 z-10 flex h-5 cursor-row-resize touch-none items-center justify-center"
+        className="absolute inset-x-0 -top-2.5 z-10 mx-auto flex h-5 w-16 cursor-row-resize touch-none items-center justify-center"
         onPointerDown={startDrag}
         onKeyDown={resizeWithKeyboard}
       >
-        <span className="h-1.5 w-10 rounded-full bg-muted-foreground/40" />
+        <DragGrip />
       </div>
       {/* Pinned header bar: the expand action sits at the near edge and the call
           and clear actions share the far edge. The bar is part of the panel flow,
@@ -246,12 +247,12 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
             <Button
               variant="ghost"
               size="icon"
-              aria-label="איפוס צ׳אט"
-              title="איפוס צ׳אט"
+              aria-label="איפוס ההיסטוריה של השיחה"
+              title="איפוס השיחה"
               className={actionButton}
-              onClick={() => { if (window.confirm('למחוק את כל השיחה עם ריטה? ההיסטוריה תימחק לצמיתות.')) clearChat(); }}
+              onClick={() => { if (window.confirm('לאפס את ההיסטוריה של השיחה הפתוחה עם ריטה?')) clearChat(); }}
             >
-              <Trash2 className="h-4 w-4" />
+              <Eraser className="h-4 w-4" />
             </Button>
           )}
           <span className="flex h-8 w-8 items-center justify-center"><RitaCallMeButton className="text-destructive" /></span>

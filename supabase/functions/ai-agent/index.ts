@@ -1,4 +1,6 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("ai-agent", "2026-12-18d");
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
@@ -413,6 +415,7 @@ async function handleRita(req: Request): Promise<Response> {
     const body = await req.json();
     const voiceTurn = body?.channel === "voice";
     const { lead_id, lead_name, mode, context, variants: variantsReq, attachments: attachmentsReq, enable_research: enableResearchReq, workspace_owner_id, owner_phone } = body ?? {};
+    const appThreadId = typeof body?.thread_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.thread_id) ? body.thread_id as string : undefined;
     let { messages } = body ?? {};
     // Super Admin replay: answers from the user's real workspace, every write is recorded and skipped.
     const dryRunOwner = typeof body?.dry_run_owner_id === "string" ? body.dry_run_owner_id : null;
@@ -2004,7 +2007,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 
     // One memory across the app chat, WhatsApp and calls with the broker.
     const crossChannelBlock = isInternalDashboard && currentOwnerId
-      ? await loadRitaCrossChannelBlock(supabase as any, currentOwnerId, voiceTurn ? 'voice' : owner_phone ? 'whatsapp' : 'app').catch(() => '')
+      ? await loadRitaCrossChannelBlock(supabase as any, currentOwnerId, voiceTurn ? 'voice' : owner_phone ? 'whatsapp' : 'app', appThreadId).catch(() => '')
       : '';
     const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
       ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")

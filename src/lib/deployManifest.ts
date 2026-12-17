@@ -23,6 +23,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218030000_super_admin_imported_listings', what: 'הבחנה בין נכסים שייבאנו לנכסים של המשתמש' },
   { name: '20261218040000_super_admin_global_search', what: 'חיפוש כללי בכל המערכת בניהול משתמשים' },
   { name: '20261218060000_rita_window_nudge', what: 'פנייה של ריטה לפני סגירת חלון 24 השעות' },
+  { name: '20261218070000_rita_chat_threads', what: 'כמה שיחות נפרדות עם ריטה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -34,7 +35,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-18' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-18b' },
   { name: 'rita-window-nudge', rev: '2026-12-18b' },
-  { name: 'ai-agent', rev: '2026-12-18c' },
+  { name: 'ai-agent', rev: '2026-12-18d' },
   { name: 'rita-kickoff', rev: '2026-12-18' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
   { name: 'rita-engage', rev: '2026-12-18b' },

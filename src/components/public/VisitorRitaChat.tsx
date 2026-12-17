@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { DragGrip } from '@/components/ui/drag-grip';
 import { useChat } from '@ai-sdk/react';
 import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
 import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
@@ -174,7 +175,7 @@ function VisitorRitaConversation({ brokersOnly, scope, dialogOnly, onClose }: { 
   </div>;
   return <>
     {!dialogOnly && <div className="relative border-t border-border px-3 pb-2 pt-3">
-      {!expanded && <div role="separator" aria-orientation="horizontal" aria-label="גרירה להגדלת שיחת ריטה" className="absolute inset-x-0 -top-2 z-10 flex h-4 cursor-row-resize touch-none items-center justify-center" onPointerDown={startDrag}><span className="h-1 w-10 rounded-full bg-border" /></div>}
+      {!expanded && <div role="separator" aria-orientation="horizontal" aria-label="גרירה להגדלת שיחת ריטה" className="absolute inset-x-0 -top-2.5 z-10 flex h-5 cursor-row-resize touch-none items-center justify-center" onPointerDown={startDrag}><DragGrip /></div>}
       {/* Actions sit on the divider line itself: expand on the far right edge, reset on the far left edge. */}
       {!expanded && <div className="pointer-events-none absolute inset-x-0 -top-4 z-20 flex h-8 items-center justify-between">
         <Button variant="ghost" size="icon" className="pointer-events-auto h-8 w-8 rounded-none bg-background" aria-label="הגדלת שיחה עם ריטה" onClick={() => setExpanded(true)}><Maximize2 className="h-4 w-4" /></Button>

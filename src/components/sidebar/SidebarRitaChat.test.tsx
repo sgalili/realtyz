@@ -57,11 +57,11 @@ it('shows clear only after history arrives and opens the full chat from the divi
   setup();
   const opened = vi.fn();
   window.addEventListener('open-ai-drawer', opened);
-  expect(screen.queryByRole('button', { name: 'איפוס צ׳אט' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'איפוס ההיסטוריה של השיחה' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'הגדלת שיחה עם ריטה' }));
   expect(opened.mock.calls[0][0].detail).toEqual({ expanded: true });
   publish('admin:shafi', 'יש היסטוריה');
-  expect(screen.getByRole('button', { name: 'איפוס צ׳אט' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'איפוס ההיסטוריה של השיחה' })).toBeInTheDocument();
   window.removeEventListener('open-ai-drawer', opened);
 });
 it('asks before clearing and emits the scoped clear only after confirmation', () => {
@@ -70,10 +70,10 @@ it('asks before clearing and emits the scoped clear only after confirmation', ()
   const cleared = vi.fn();
   window.addEventListener('rita:clear', cleared);
   const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false);
-  fireEvent.click(screen.getByRole('button', { name: 'איפוס צ׳אט' }));
+  fireEvent.click(screen.getByRole('button', { name: 'איפוס ההיסטוריה של השיחה' }));
   expect(cleared).not.toHaveBeenCalled();
   confirmation.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'איפוס צ׳אט' }));
+  fireEvent.click(screen.getByRole('button', { name: 'איפוס ההיסטוריה של השיחה' }));
   expect(cleared.mock.calls[0][0].detail).toEqual({ scope: 'admin:shafi' });
   confirmation.mockRestore();
   window.removeEventListener('rita:clear', cleared);
@@ -93,9 +93,9 @@ it('pins the call action in the header bar and keeps it clear of the transcript'
   const conversation = screen.getByTestId('rita-mini-conversation');
   const phone = screen.getByRole('button', { name: 'ריטה תתקשר אליי' });
   expect(conversation).not.toContainElement(phone);
-  expect(screen.queryByRole('button', { name: 'איפוס צ׳אט' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'איפוס ההיסטוריה של השיחה' })).toBeNull();
   publish('admin:shafi', 'יש היסטוריה');
-  const trash = screen.getByRole('button', { name: 'איפוס צ׳אט' });
+  const trash = screen.getByRole('button', { name: 'איפוס ההיסטוריה של השיחה' });
   expect(conversation).not.toContainElement(trash);
   expect(trash.parentElement).not.toBeNull();
   expect(trash.parentElement?.contains(phone)).toBe(true);

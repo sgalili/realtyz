@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { DragGrip } from '@/components/ui/drag-grip';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 
@@ -86,7 +87,7 @@ export function BottomActionSheet({ open, onOpenChange, title, children, classNa
           close();
         }}
       >
-        <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-muted-foreground/40" />
+        <DragGrip />
       </button>
       <SheetHeader className={hideTitle ? "sr-only" : "shrink-0 px-6 pb-4 pt-1 text-right"}>
         <SheetTitle className="text-xl">{title}</SheetTitle>
