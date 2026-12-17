@@ -279,7 +279,6 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
   const navigate = useNavigate();
 
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
-  const [researchMode, setResearchMode] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputWrapRef = useRef<HTMLFormElement>(null);
 
@@ -604,7 +603,7 @@ ${shareUrl}
           attachments: sentAttachments
             .filter((a) => !jsonFiles.includes(a))
             .map((a) => ({ name: a.name, mime: a.mime, data_url: a.data_url })),
-          enable_research: researchMode ? true : undefined,
+          // Web research is always available: the agent searches by itself whenever the question needs it.
         },
       }));
 
@@ -1099,7 +1098,6 @@ ${shareUrl}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-52">
                   <DropdownMenuItem className="gap-2 text-base" onSelect={() => fileInputRef.current?.click()}><Paperclip className="h-4 w-4" />צירוף קובץ או תמונה</DropdownMenuItem>
-                  <DropdownMenuItem className="gap-2 text-base" onSelect={() => setResearchMode(value => !value)}><Globe className={cn('h-4 w-4', researchMode && 'text-primary')} />{researchMode ? 'כיבוי חיפוש באינטרנט' : 'חיפוש באינטרנט'}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <textarea

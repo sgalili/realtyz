@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Copy } from 'lucide-react';
+import { CheckCircle2, Copy, Loader2, Rocket } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -12,9 +12,17 @@ type Status = { migrations: string[]; functions: Record<string, string> } | 'no-
  * Super Admin: one thing only, kept live without refreshing: either "all up to date", or one button that copies
  * the text to paste in Lovable. Everything else (what runs, in which order, what marks itself) stays behind the scenes.
  */
+const STEP_KEY = 'toraff:deploy-step';
+type Step = { prompt: string; step: 'copied' | 'running'; at: number };
+const readStep = (): Step | null => { try { return JSON.parse(localStorage.getItem(STEP_KEY) ?? 'null'); } catch { return null; } };
+
 export function DeployChecklist() {
   const qc = useQueryClient();
-  const status = useQuery({ queryKey: ['super-admin-deploy-status'], staleTime: 0, refetchOnWindowFocus: true, refetchInterval: 8000, queryFn: async (): Promise<Status> => {
+  // Copy, then "I ran it in Lovable", then the page waits by itself until the run shows up as done.
+  const [saved, setSaved] = useState<Step | null>(() => (typeof window === 'undefined' ? null : readStep()));
+  const keep = (next: Step | null) => { setSaved(next); try { if (next) localStorage.setItem(STEP_KEY, JSON.stringify(next)); else localStorage.removeItem(STEP_KEY); } catch { /* private mode */ } };
+  const running = saved?.step === 'running';
+  const status = useQuery({ queryKey: ['super-admin-deploy-status'], staleTime: 0, refetchOnWindowFocus: true, refetchInterval: running ? 4000 : 8000, queryFn: async (): Promise<Status> => {
     const { data, error } = await (supabase.rpc as any)('super_admin_deploy_status');
     if (error) { if (error.code === 'PGRST202' || /does not exist|Could not find/i.test(error.message)) return 'no-tracker'; throw error; }
     return data as Exclude<Status, 'no-tracker'>;
@@ -29,18 +37,27 @@ export function DeployChecklist() {
   const lastPing = useRef(0);
   const pingKey = pendingFunctions.join(',');
   useEffect(() => {
-    if (!pingKey || Date.now() - lastPing.current < 30_000) return;
+    if (!pingKey || Date.now() - lastPing.current < (running ? 12_000 : 30_000)) return;
     lastPing.current = Date.now();
     const base = import.meta.env.VITE_SUPABASE_URL as string;
     void Promise.allSettled(pingKey.split(',').map(n => fetch(`${base}/functions/v1/${n}`, { method: 'OPTIONS' })))
       .then(() => new Promise(r => setTimeout(r, 2500))).then(() => qc.invalidateQueries({ queryKey: ['super-admin-deploy-status'] }));
-  }, [pingKey, status.dataUpdatedAt, qc]);
+  }, [pingKey, status.dataUpdatedAt, qc, running]);
+
+  const allDone = !!status.data && !pendingMigrations.length && !pendingFunctions.length;
+  const prompt = lovablePrompt(pendingMigrations, pendingFunctions);
+  // Done: forget the step. A different prompt (part ran, or something new arrived) starts again from copy.
+  useEffect(() => {
+    if (!saved) return;
+    if (allDone) { keep(null); toast.success('ההרצה ב Lovable הסתיימה. הכל מעודכן.'); }
+    else if (status.data && saved.prompt !== prompt && saved.step === 'copied') keep(null);
+  }, [allDone, prompt, status.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (status.isLoading) return <p role="status">בודקת…</p>;
   if (status.isError) return <p role="alert" className="text-destructive">לא ניתן לבדוק כרגע. הדף ינסה שוב לבד.</p>;
-  const allDone = !pendingMigrations.length && !pendingFunctions.length;
-  const prompt = lovablePrompt(pendingMigrations, pendingFunctions);
-  const copy = async () => { try { await navigator.clipboard.writeText(prompt); toast.success('הועתק. מדביקים ב Lovable ושולחים.'); } catch { toast.error('ההעתקה נכשלה'); } };
+  const copy = async () => { try { await navigator.clipboard.writeText(prompt); keep({ prompt, step: 'copied', at: Date.now() }); toast.success('הועתק. מדביקים ב Lovable ושולחים.'); } catch { toast.error('ההעתקה נכשלה'); } };
+  const ran = () => { keep({ prompt, step: 'running', at: Date.now() }); void qc.invalidateQueries({ queryKey: ['super-admin-deploy-status'] }); };
+  const step = saved?.step;
 
   return <section dir="rtl" aria-live="polite">
     {allDone
@@ -50,8 +67,13 @@ export function DeployChecklist() {
         </div>
       : <div className="space-y-2 rounded-2xl border border-success/40 bg-success/5 p-4">
           <h2 className="text-base font-bold">יש עדכון להריץ ב Lovable</h2>
-          <Button className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => void copy()}><Copy className="h-5 w-5" />העתקה</Button>
-          <p className="text-xs text-muted-foreground">מדביקים ב Lovable ושולחים. הדף מתעדכן לבד.</p>
+          {step === 'running'
+            ? <div role="status" className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-success/40 bg-background text-base font-semibold text-success"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />ממתינה לסיום ההרצה ב Lovable</div>
+            : step === 'copied'
+              ? <Button className="h-12 w-full bg-primary text-base text-primary-foreground hover:bg-primary/90" onClick={ran}><Rocket className="h-5 w-5" />הרצתי ב Lovable</Button>
+              : <Button className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => void copy()}><Copy className="h-5 w-5" />העתקה</Button>}
+          <p className="text-xs text-muted-foreground">{step === 'running' ? 'הדף בודק לבד ויתעדכן ברגע שההרצה תסתיים.' : step === 'copied' ? 'אחרי ששלחת ב Lovable, לוחצים כאן.' : 'מדביקים ב Lovable ושולחים.'}</p>
+          {step && <button type="button" onClick={() => void copy()} className="text-xs text-primary hover:underline">העתקה שוב</button>}
         </div>}
   </section>;
 }

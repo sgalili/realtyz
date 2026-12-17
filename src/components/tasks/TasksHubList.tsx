@@ -21,6 +21,7 @@ type HubRow = {
   description: string | null;
   client: string | null;
   property: string | null;
+  done: boolean;
 };
 
 const ROW_ICON: Partial<Record<SectionTab, JSX.Element>> = {
@@ -59,7 +60,7 @@ function shortDate(iso: string | null) {
   return d.toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-/** Tours for the home list: from today onward. */
+/** Tours for the home list: every tour, past and done included. */
 function useHubTours(enabled: boolean) {
   const ownerId = useActiveWorkspaceOwnerId();
   return useQuery({
@@ -72,8 +73,7 @@ function useHubTours(enabled: boolean) {
         .select('id, client_name, scheduled_at, property_title, property_address, notes, status')
         .eq('owner_id', ownerId!)
         .neq('status', 'cancelled')
-        .gte('scheduled_at', new Date(Date.now() - 86_400_000).toISOString())
-        .order('scheduled_at', { ascending: true })
+        .order('scheduled_at', { ascending: false })
         .limit(200);
       if (error) throw error;
       return data ?? [];
@@ -81,7 +81,7 @@ function useHubTours(enabled: boolean) {
   });
 }
 
-/** Every kind of task in one compact list, from today onward by date; a row opens its full card on its own page. */
+/** Every kind of task in one compact list, done and past included; a row opens its full card on its own page. */
 export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; tabs: SectionTab[]; loading: boolean }) {
   const navigate = useNavigate();
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -92,7 +92,7 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
     const list: HubRow[] = [];
     for (const task of tasks) {
       const section = sectionOf(task);
-      if (!tabs.includes(section) || isClosedTaskStatus(task.status)) continue;
+      if (!tabs.includes(section)) continue;
       const key = `${task.source}-${task.id}`;
       list.push({
         key,
@@ -103,10 +103,10 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
         description: task.description,
         client: task.leadName,
         property: task.listingLabel ?? task.relatedProperty,
+        done: isClosedTaskStatus(task.status),
       });
     }
     for (const tour of tours.data ?? []) {
-      if (tour.status === 'completed') continue;
       list.push({
         key: `tour-${tour.id}`,
         section: 'tours',
@@ -116,14 +116,16 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
         description: tour.notes,
         client: tour.client_name,
         property: tour.property_title || tour.property_address,
+        done: tour.status === 'completed',
       });
     }
-    // Today first, then tomorrow and onward; past and undated items stay on their own pages.
+    // Everything, done and past included: today and onward first by date, then the past from the newest, then the undated.
     const todayKey = dayKey(new Date());
     const time = (row: HubRow) => (row.at ? new Date(row.at).getTime() : NaN);
-    return list
-      .filter((row) => !Number.isNaN(time(row)) && dayKey(new Date(row.at!)) >= todayKey)
-      .sort((a, b) => time(a) - time(b));
+    const dated = list.filter((row) => !Number.isNaN(time(row)));
+    const ahead = dated.filter((row) => dayKey(new Date(row.at!)) >= todayKey).sort((a, b) => time(a) - time(b));
+    const past = dated.filter((row) => dayKey(new Date(row.at!)) < todayKey).sort((a, b) => time(b) - time(a));
+    return [...ahead, ...past, ...list.filter((row) => Number.isNaN(time(row)))];
   }, [tasks, tabs, tours.data]);
 
   const open = (row: HubRow) => navigate(`/tasks?tab=${row.section}&focus=${encodeURIComponent(row.focus)}`);
@@ -132,7 +134,7 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
   if (!rows.length) return null;
 
   return (
-    <section dir="rtl" aria-label="המטלות מהיום והלאה" className="mx-auto mt-5 w-full max-w-3xl">
+    <section dir="rtl" aria-label="כל המטלות" className="mx-auto mt-5 w-full max-w-3xl">
       <ul className="overflow-hidden rounded-lg border bg-card">
         {rows.slice(0, limit).map((row, index, shown) => {
           const isOpen = openKey === row.key;
@@ -145,7 +147,8 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
               <div className="mx-0 border-b bg-card">
                 <button type="button" onClick={() => setOpenKey(isOpen ? null : row.key)} aria-expanded={isOpen} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-right">
                   <span className="shrink-0" aria-label={ROW_KIND[row.section]} title={ROW_KIND[row.section]}>{ROW_ICON[row.section]}</span>
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground">{row.title}</span>
+                  <span className={`min-w-0 flex-1 truncate text-[15px] font-semibold ${row.done ? 'text-muted-foreground' : 'text-foreground'}`}>{row.title}</span>
+                  {row.done && <span className="shrink-0 text-xs text-success">בוצעה</span>}
                   {time && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{time}</span>}
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
