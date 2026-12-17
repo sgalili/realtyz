@@ -19,9 +19,10 @@ import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
 import { UsersCommandCenter } from './users/UsersCommandCenter';
-import { RitaInviteDialog } from './users/RitaInviteDialog';
+import { RitaInvitePanel } from './users/RitaInvitePanel';
 import { GlobalSearchResults } from './users/GlobalSearchResults';
 import { WelcomeWhatsAppCard } from './users/WelcomeWhatsAppCard';
+import { WindowNudgeCard } from './users/WindowNudgeCard';
 import { signupSourceLabel } from '@/lib/signupSource';
 import { toast } from 'sonner';
 import { BrokerInvitationDialog } from './BrokerInvitationDialog';
@@ -260,7 +261,7 @@ export function SuperAdminUsersTable() {
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
       searching={!!search.trim()}
-      belowTabs={<WelcomeWhatsAppCard />}
+      belowTabs={<><WelcomeWhatsAppCard /><WindowNudgeCard />{inviteOpen && selected.length > 0 && <RitaInvitePanel key={selected.join(',')} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
       loginFilter={filters.login}
       factsRef={factsRef}
       isImported={importedOf}
@@ -307,7 +308,6 @@ export function SuperAdminUsersTable() {
         </>;
       }}
     />}
-    {inviteOpen && <RitaInviteDialog ids={selected} open={inviteOpen} onOpenChange={setInviteOpen} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setSelected([]); setSelecting(false); }} />}
     <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
       <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto text-right">
         <DialogHeader><DialogTitle>סינון משתמשים</DialogTitle></DialogHeader>

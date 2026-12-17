@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Clock, Copy, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -26,6 +26,18 @@ export function DeployChecklist() {
     for (const [rev, list] of byRev) { const { error } = await (supabase.rpc as any)('super_admin_mark_functions_deployed', { _names: list, _rev: rev }); if (error) throw error; }
   }, onSuccess: () => { setPicked([]); setConfirm(false); void qc.invalidateQueries({ queryKey: ['super-admin-deploy-status'] }); toast.success('נשמר'); }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
 
+  // Pending functions are woken with a harmless OPTIONS request; a freshly deployed one reports its own rev on boot.
+  const pinged = useRef('');
+  const pendingNow = status.data && status.data !== 'no-tracker' ? FUNCTIONS.filter(f => (status.data as Exclude<Status, 'no-tracker'>).functions[f.name] !== f.rev).map(f => f.name) : [];
+  const pingKey = pendingNow.join(',');
+  useEffect(() => {
+    if (!pingKey || pinged.current === pingKey) return;
+    pinged.current = pingKey;
+    const base = import.meta.env.VITE_SUPABASE_URL as string;
+    void Promise.allSettled(pingKey.split(',').map(n => fetch(`${base}/functions/v1/${n}`, { method: 'OPTIONS' })))
+      .then(() => new Promise(r => setTimeout(r, 2500))).then(() => qc.invalidateQueries({ queryKey: ['super-admin-deploy-status'] }));
+  }, [pingKey, qc]);
+
   if (status.isLoading) return <p role="status">בודקת מה כבר רץ…</p>;
   if (status.isError) return <p role="alert" className="text-destructive">לא ניתן לבדוק את המצב כרגע</p>;
   const noTracker = status.data === 'no-tracker';
@@ -49,7 +61,7 @@ export function DeployChecklist() {
       {!allDone && <>
         <pre dir="ltr" className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-background p-2 text-left text-xs">{prompt}</pre>
         <Button className="mt-2 w-full bg-success text-success-foreground hover:bg-success/90" onClick={() => void copy()}><Copy className="h-4 w-4" />העתקת פרומפט עבור Lovable</Button>
-        <p className="mt-2 text-xs text-muted-foreground">אחרי ההרצה: המיגרציות מסומנות לבד. את הפונקציות מסמנים למטה.</p>
+        <p className="mt-2 text-xs text-muted-foreground">אחרי ההרצה הכל מסומן לבד. חוזרים לדף הזה והוא בודק בעצמו.</p>
       </>}
     </div>
 
@@ -76,6 +88,7 @@ export function DeployChecklist() {
           <span dir="ltr" className={`min-w-0 flex-1 truncate text-left ${done ? 'text-muted-foreground' : ''}`}>{f.name}</span>
         </li>;
       })}</ul>
+      {pendingFunctions.length > 0 && <p className="text-xs text-muted-foreground">פונקציות מסמנות את עצמן אחרי ההרצה. רק אם אחת נשארת ממתינה גם אחרי ההרצה, אפשר לסמן אותה ידנית.</p>}
       {picked.length > 0 && <Button className="w-full bg-success text-success-foreground hover:bg-success/90" onClick={() => setConfirm(true)}>סימון {picked.length} פונקציות כהופעלו</Button>}
     </div>}
 
