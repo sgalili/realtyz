@@ -34,7 +34,7 @@ export function PersonalWhatsAppGate({ source, compact = false }: { source: stri
     <>
       <Button type="button" variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon' : 'sm'} className={compact ? 'h-8 w-8 text-muted-foreground' : 'min-h-9 gap-1.5'} onClick={() => setOpen(true)} aria-label={`וואטסאפ אישי · ${source}`} title={connected ? 'וואטסאפ אישי מחובר' : setup.data?.stage === 'trial_offer' ? `התחל ${trialDays} ימי ניסיון חינם` : 'שליחה מהוואטסאפ האישי'}>
         {connected ? <CheckCircle2 className="h-4 w-4 text-success" /> : <MessageCircle className="h-4 w-4" />}
-        {!compact && (connected ? 'וואטסאפ אישי מחובר' : setup.data?.stage === 'trial_offer' ? 'התחל 3 ימי ניסיון חינם בוואטסאפ האישי' : 'שליחה מהוואטסאפ האישי')}
+        {!compact && (connected ? 'וואטסאפ אישי מחובר' : setup.data?.stage === 'trial_offer' ? `התחל ${trialDays} ימי ניסיון חינם בוואטסאפ האישי` : 'שליחה מהוואטסאפ האישי')}
       </Button>
       <PersonalWhatsAppConnectionDialog source={source} open={open} onOpenChange={setOpen} />
     </>

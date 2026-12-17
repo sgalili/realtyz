@@ -182,7 +182,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     onPointerDown: (e: RPointerEvent) => {
       const list = listRef.current; const parent = scrollParent(list);
       const scroll = parent?.scrollTop ?? 0;
-      const max = list && parent ? scroll + list.getBoundingClientRect().top - parent.getBoundingClientRect().top : scroll;
+      // The table rises only up to right under the pinned tabs.
+      const max = list && parent ? scroll + list.getBoundingClientRect().top - parent.getBoundingClientRect().top - ((tabsRef.current?.offsetHeight ?? 0) + 4) : scroll;
       drag.current = { y: e.clientY, scroll, max, parent, moved: false };
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     },
@@ -192,7 +193,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       if (!d.moved) { if (Math.abs(dy) < 6) return; d.moved = true; if (!full) { manualFull.current = true; setFull(true); } }
       d.parent.scrollTop = Math.max(0, Math.min(d.max, d.scroll - dy));
       const list = listRef.current;
-      if (list) setFit(f => ({ ...f, top: 0, max: Math.max(280, window.innerHeight - list.getBoundingClientRect().top - 8) }));
+      if (list) setFit(f => ({ ...f, max: Math.max(280, window.innerHeight - list.getBoundingClientRect().top - 8) }));
     },
     onPointerUp: () => {
       const d = drag.current; drag.current = null; if (!d) return;
@@ -209,7 +210,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       const tabs = tabsRef.current; if (!tabs) return;
       const parent = scrollParent(tabs);
       // The tabs pin flush under the blue hero (the page's 20px top padding is cancelled), the list right under them.
-      const top = full ? 0 : tabs.offsetHeight + 4;
+      // The five tabs always stay pinned, in both views and when the table is enlarged.
+      const top = tabs.offsetHeight + 4;
       const screenTop = (parent ? parent.getBoundingClientRect().top : 0) + top;
       setFit({ top, max: Math.max(280, window.innerHeight - screenTop - 8) });
       const head = listRef.current?.querySelector('thead'); if (head) setHeadH(head.getBoundingClientRect().height);
@@ -415,7 +417,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       `נכסים שהעלה בעצמו: ${ownListings(id)}`, importedListings(id) ? `נכסים שייבאנו עבורו: ${importedListings(id)}` : null,
       `קונים: ${buyersOf(id)}`, `הודעות לריטה: ${pulse.messagesOf(id)}`,
       last ? `פעולה אחרונה: ${actionText(last, a.gender === 'female')}` : 'עוד לא ביצע פעולה',
-      typeof credits === 'number' && credits > 0 ? `עומדים לרשותו ${Math.round(credits)} קרדיטים לפעילות שעוד לא ניצל` : null, signedInOf(a) ? null : 'עוד לא נכנס למערכת',
+      typeof credits === 'number' && credits > 0 ? 'עומדים לרשותו קרדיטים מתנה לתחילת העבודה שעוד לא ניצל' : null, signedInOf(a) ? null : 'עוד לא נכנס למערכת',
     ].filter(Boolean).join(', ') };
   };
   const newestFirst = (xs: CommandAccount[]) => [...xs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
@@ -459,7 +461,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className={`${full && view === 'list' ? '' : 'sticky -top-[20px]'} z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-1`}>
+    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className={`sticky -top-[20px] z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-1`}>
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>

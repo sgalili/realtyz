@@ -5,6 +5,7 @@ import { CalendarClock, Check, Loader2, MessageCircle, Send, X } from 'lucide-re
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
+import { RitaAvatar } from '@/components/RitaAvatar';
 
 type Row = { user_id: string; name: string; status: string; text: string; whatsapp: string; error?: string };
 const STATUS_HE: Record<string, string> = { new: 'חדש', active: 'פעיל', dormant: 'רדום', stuck: 'תקוע' };
@@ -124,10 +125,21 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{STATUS_HE[r.status] ?? r.status}</span>
           <button type="button" className="ms-auto text-muted-foreground hover:text-destructive" aria-label={`הסרת ${r.name}`} disabled={sending} onClick={() => setRows(x => x.filter(y => y.user_id !== r.user_id))}><X className="h-4 w-4" /></button>
         </div>
-        <div className="rounded-lg bg-muted/40 p-2 text-sm leading-relaxed">
-          <p className="whitespace-pre-line text-muted-foreground">{head.trim()}</p>
-          <textarea dir="rtl" aria-label={`ההודעה ל${r.name}`} className="my-1 w-full resize-none rounded-md border bg-background p-1.5 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-primary" rows={3} value={r.text} disabled={sending} onChange={e => setRows(x => x.map(y => y.user_id === r.user_id ? { ...y, text: e.target.value } : y))} />
-          <p className="whitespace-pre-line text-muted-foreground">{(tail ?? '').trim()}</p>
+        {/* Looks exactly like the message on the user's WhatsApp: Rita's chat header, wallpaper and a white bubble; the personal part is edited in place. */}
+        <div dir="rtl" className="overflow-hidden rounded-xl border border-black/5">
+          <div className="flex items-center gap-2 bg-[#008069] px-2.5 py-1.5 text-white">
+            <RitaAvatar className="h-7 w-7" />
+            <span className="min-w-0 leading-tight"><span className="block text-[13px] font-semibold">ריטה · TORAFF</span><span className="block text-[10px] opacity-80">חשבון עסקי רשמי</span></span>
+          </div>
+          <div className="bg-[#efeae2] p-2.5" style={{ backgroundImage: 'radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
+            <div className="relative me-6 rounded-lg rounded-tr-none bg-white px-2.5 pb-4 pt-1.5 text-[14px] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">
+              <span aria-hidden className="absolute -right-2 top-0 h-0 w-0 border-l-[8px] border-t-[8px] border-l-transparent border-t-white" />
+              <p className="whitespace-pre-line">{head.trim()}</p>
+              <textarea dir="rtl" aria-label={`ההודעה ל${r.name}`} className="my-1 w-full resize-none rounded-md border border-dashed border-[#008069]/40 bg-[#f7fdf9] p-1.5 text-[14px] leading-relaxed text-[#111b21] outline-none [field-sizing:content] focus:border-solid focus:border-[#008069]" rows={4} value={r.text} disabled={sending} onChange={e => setRows(x => x.map(y => y.user_id === r.user_id ? { ...y, text: e.target.value } : y))} />
+              <p className="whitespace-pre-line">{(tail ?? '').trim()}</p>
+              <span className="absolute bottom-1 left-2 text-[10px] text-[#667781]">{new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+          </div>
         </div>
         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
           <span className="flex items-center gap-1 text-green-700"><MessageCircle className="h-3 w-3" aria-hidden />צ'אט ריטה במערכת<Check className="h-3 w-3" aria-label="יישלח" /></span>

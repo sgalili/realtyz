@@ -7,9 +7,11 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('rita-engage', '2026-12-18c');
+reportDeployed('rita-engage', '2026-12-18d');
 
 const OFFICIAL = '972537983832';
+const WELCOME_CREDITS = 20;
+const DAILY_CREDITS = 5;
 export const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
 const CHECKIN_BODY = 'היי {{1}}, כאן ריטה מצוות TORAFF.\n\n{{2}}\n\nאפשר לענות לי כאן בכל שאלה, אני זמינה בשבילך.';
 const STATUS_HE: Record<string, string> = { new: 'נרשם לאחרונה ועוד לא ביצע פעולה', active: 'פעיל במערכת', dormant: 'היה פעיל ונעלם', stuck: 'נרשם מזמן ועוד לא התחיל' };
@@ -33,24 +35,23 @@ async function personalLine(p: { full_name: string | null; gender: string | null
     dormant: 'מזמן לא דיברנו. בינתיים הוספנו כלים חדשים שמביאים לקוחות לבד, אשמח להראות לך.',
     stuck: 'שמתי לב שעוד לא התחלנו לעבוד יחד. אפשר להתחיל בדקה: שלח לי נכס אחד ואני כבר אדאג לשאר.',
   };
-  const credits = Number(facts.match(/(\d+) קרדיטים/)?.[1] ?? 0);
-  const waDays = Number(facts.match(/(\d+) ימי ניסיון/)?.[1] ?? 0);
-  const waLine = waDays > 0 ? ` נשארו לך גם ${waDays} ימי ניסיון לחיבור הוואטסאפ האישי: ניטור קבוצות, הפצה ומענה אוטומטי בשמך או בשמי.` : '';
-  const giftLine = (credits > 0 ? ` עומדים לרשותך ${credits} קרדיטים שאפשר לנצל כבר עכשיו, כדי שאנהל לך את הנכסים והלקוחות באוטומציה מלאה.` : '') + waLine;
+  // The payment model, said the same way to everyone: free system, no subscription, pay only for actual activity.
+  const giftLine = ` המערכת ללא מנוי חודשי וללא התחייבות, משלמים רק על פעולות שמבצעים בפועל, ומחכים לך ${WELCOME_CREDITS} קרדיטים מתנה לתחילת העבודה ועוד ${DAILY_CREDITS} קרדיטים בונוס בכל יום.`;
   if (!key) return (fallback[status] ?? fallback.new) + giftLine;
   const prompt = `את ריטה, העוזרת האישית של מתווכי הנדל"ן במערכת TORAFF, המערכת היחידה בישראל שנבנתה רק למתווכים.
-כתבי משפט אחד או שניים בעברית (עד 330 תווים) למשתמש ${firstNameOf(p.full_name) || ''}, בפנייה ב${female ? 'לשון נקבה' : 'לשון זכר'}.
+כתבי שניים או שלושה משפטים קצרים בעברית (עד 480 תווים) למשתמש ${firstNameOf(p.full_name) || ''}, בפנייה ב${female ? 'לשון נקבה' : 'לשון זכר'}.
 מצבו: ${STATUS_HE[status] ?? status}. מה ידוע עליו: ${facts || 'אין פרטים נוספים'}.
 המטרה: להניע אותו לפעולה אחת קונקרטית שמתאימה בדיוק למצבו (למשל להעלות נכס ראשון, לפרסם נכס ברשתות ובוואטסאפ, לייבא לקוחות, להפעיל אותי שאענה ללקוחות שלו, לחפש קונים לנכס). להישמע אנושית, חמה, קצרה וברורה, בלי לחץ.
-אם עומדים לרשותו קרדיטים שעוד לא ניצל, חובה להזכיר את המספר המדויק ולהסביר שהם מאפשרים לו כבר עכשיו לתת לי לנהל לו את הנכסים והלקוחות באוטומציה מלאה (פרסום, מענה ללקוחות, איתור קונים).
-אם הוואטסאפ האישי שלו לא מחובר, עודדי אותו לחבר אותו והזכירי בדיוק כמה ימי ניסיון נשארו לו. ספרי בקצרה מה זה פותח: ניטור מילות מפתח בקבוצות וואטסאפ ומענה אוטומטי או חצי אוטומטי, כתיבת הודעות להפצה בקבוצות, ומענה ללקוחות בשמו או בשמי.
+חובה להבהיר את מודל התשלום בקצרה: המערכת ללא מנוי חודשי וללא התחייבות, משלמים רק על פעולות שמבצעים בפועל, ומחכים לו ${WELCOME_CREDITS} קרדיטים מתנה לתחילת העבודה ועוד ${DAILY_CREDITS} קרדיטים בונוס בכל יום. אל תציייני מספר קרדיטים אחר.
+אפשר להזכיר שהוואטסאפ הרשמי כבר מחובר ועומד לרשותו לקמפיינים המוניים ולאוטומציות שחוסכות המון עבודה, ושאני מוכנה לנהל לו את המשרד בשמו או בשמי, באוטומציה מלאה או חצי אוטומטית שבה הוא מאשר כל הודעה לפני שהיא יוצאת, כך שיש לו שליטה מלאה.
+אם הוואטסאפ האישי שלו לא מחובר, אפשר לעודד אותו לחבר ולספר בקצרה מה זה פותח: ניטור מילות מפתח בקבוצות ומענה אוטומטי, כתיבת הודעות להפצה בקבוצות ומענה ללקוחות בשמו או בשמי. אל תזכירי ימי ניסיון, מחיר או מנוי של הוואטסאפ האישי.
 בלי פתיח ובלי שם (הם כבר בהודעה), בלי מקפים, בלי אימוג'ים, בלי ירידות שורה, בלי להמציא מספרים. החזירי רק את המשפט.`;
   try {
     const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: 'google/gemini-2.5-flash', messages: [{ role: 'user', content: prompt }] }), signal: AbortSignal.timeout(20000),
     });
-    if (res.ok) { const t = oneLine(String((await res.json())?.choices?.[0]?.message?.content ?? '')); if (t) return t.slice(0, 450); }
+    if (res.ok) { const t = oneLine(String((await res.json())?.choices?.[0]?.message?.content ?? '')); if (t) return t.slice(0, 600); }
   } catch (e) { console.error('[rita-engage] ai failed', e); }
   return (fallback[status] ?? fallback.new) + giftLine;
 }
@@ -148,20 +149,17 @@ Deno.serve(async req => {
 
   if (action === 'preview') {
     // Personal WhatsApp trial: days left from the saved trial row, or the full configured length if it was never started.
-    const [{ data: sys }, { data: trials }, { data: waRows }] = await Promise.all([
+    const [, { data: trials }, { data: waRows }] = await Promise.all([
       admin.from('platform_system_settings').select('personal_wa_trial_days').eq('id', true).maybeSingle(),
       admin.from('personal_whatsapp_trials').select('user_id,activated_at,expires_at').in('user_id', ids),
       admin.from('workspace_whatsapp_settings').select('workspace_owner_id,qr_status').in('workspace_owner_id', ids),
     ]);
-    const trialDays = Number(sys?.personal_wa_trial_days ?? 7);
     const trialOf = new Map((trials ?? []).map(t => [t.user_id as string, t]));
     const connected = new Set((waRows ?? []).filter(w => w.qr_status === 'connected').map(w => w.workspace_owner_id as string));
     const waFact = (id: string) => {
       if (connected.has(id)) return '';
       const t = trialOf.get(id);
-      if (!t?.activated_at) return `הוואטסאפ האישי שלו עוד לא מחובר, ומחכים לו ${trialDays} ימי ניסיון חינם שמתחילים כשהוא מחבר`;
-      const left = Math.max(0, Math.ceil((Date.parse(String(t.expires_at)) - Date.now()) / 86400000));
-      return left > 0 ? `הוואטסאפ האישי שלו לא מחובר כרגע, ונשארו לו ${left} ימי ניסיון` : '';
+      return t?.activated_at ? 'הוואטסאפ האישי שלו לא מחובר כרגע' : 'הוואטסאפ האישי שלו עוד לא מחובר';
     };
     const out: unknown[] = [];
     for (let i = 0; i < items.length; i += 5) {
