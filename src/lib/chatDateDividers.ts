@@ -35,10 +35,22 @@ export function shouldShowChatDateDivider(current: unknown, previous: unknown): 
   return !!currentDay && currentDay !== chatDayKey(previous);
 }
 
-export function formatChatDayLabel(value: unknown): string {
+const RELATIVE: Record<string, string> = { '-2': 'שלשום', '-1': 'אתמול', '0': 'היום', '1': 'מחר', '2': 'מחרתיים' };
+
+/** Days between the Israel calendar day of `value` and today's (positive = future). */
+function dayOffset(key: string, now: Date): number {
+  const [y, m, d] = key.split('-').map(Number);
+  const today = parts(now)?.key.split('-').map(Number) ?? [y, m, d];
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(today[0], today[1] - 1, today[2])) / 86_400_000);
+}
+
+/** Within two days either way the day is a word (היום, אתמול, מחרתיים...); otherwise the full date. */
+export function formatChatDayLabel(value: unknown, now: Date = new Date()): string {
   const date = parts(value);
   if (!date) return '';
-  return `${date.weekday}, ה־${date.day} ב${date.month} ${date.year}`;
+  const word = RELATIVE[String(dayOffset(date.key, now))];
+  if (word) return word;
+  return `${date.weekday}, ${date.day} ב${date.month} ${date.year}`;
 }
 
 export function formatChatTime(value: unknown): string {
