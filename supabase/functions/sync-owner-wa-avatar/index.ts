@@ -3,6 +3,37 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { resolveGreenCreds, fetchGreenAvatar, toIntlDigits } from "../_shared/greenApiCreds.ts";
 import { getLinkedPhone } from "../_shared/greenApi.ts";
+import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+
+reportDeployed("sync-owner-wa-avatar", "2026-12-18a");
+
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+/** Loads an image and, when it really is one, keeps a lasting copy (WhatsApp photo links expire). */
+async function keepImage(admin: any, ownerId: string, url: string): Promise<string | null> {
+  try {
+    const res = await safeFetch(url, { httpsOnly: true, timeoutMs: 6000, signal: AbortSignal.timeout(6000) });
+    const type = res.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+    if (!res.ok || !EXT[type]) { await res.body?.cancel(); return null; }
+    const bytes = await readCapped(res, 3_000_000);
+    if (!bytes.length) return null;
+    const path = `profile-avatars/${ownerId}-${Date.now()}.${EXT[type]}`;
+    const { error } = await admin.storage.from("media-library").upload(path, bytes, { contentType: type, upsert: false });
+    if (error) return null;
+    return admin.storage.from("media-library").getPublicUrl(path).data.publicUrl as string;
+  } catch { return null; }
+}
+
+/** True when the stored photo still loads. */
+async function stillLoads(url: string): Promise<boolean> {
+  try {
+    const res = await safeFetch(url, { httpsOnly: true, timeoutMs: 5000, signal: AbortSignal.timeout(5000) });
+    const ok = res.ok && (res.headers.get("content-type") ?? "").startsWith("image/");
+    await res.body?.cancel();
+    return ok;
+  } catch { return false; }
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -48,13 +79,30 @@ Deno.serve(async (req) => {
       targetPhone = tu?.user?.phone ?? null;
     }
 
-    // Don't overwrite an avatar the user already has.
+    // Don't overwrite an avatar the user already has, unless asked to repair one that no longer loads.
+    const refresh = body.refresh === true;
     const { data: profile } = await admin
       .from("profiles")
       .select("avatar_url, phone")
       .eq("id", targetId)
       .maybeSingle();
-    if (profile?.avatar_url) return json({ updated: false, reason: "avatar_exists", avatar_url: profile.avatar_url });
+    const current = profile?.avatar_url ?? null;
+    if (current && (!refresh || await stillLoads(current))) return json({ updated: false, reason: "avatar_exists", avatar_url: current });
+    const save = async (url: string) => {
+      await admin.from("profiles").update({ avatar_url: url }).eq("id", targetId);
+      await admin.auth.admin.updateUserById(targetId, { user_metadata: { ...(targetMeta ?? {}), avatar_url: url } });
+      return json({ updated: true, avatar_url: url });
+    };
+    // A broken photo is never left in place: with no other source the generic avatar shows.
+    const giveUp = async (reason: string) => {
+      if (current) await admin.from("profiles").update({ avatar_url: null }).eq("id", targetId);
+      return json({ updated: !!current, reason, avatar_url: null });
+    };
+    // A photo from the sign in provider (Google, Facebook) comes before WhatsApp.
+    for (const key of ["picture", "avatar_url"]) {
+      const candidate = typeof targetMeta?.[key] === "string" ? String(targetMeta[key]) : "";
+      if (candidate && candidate !== current) { const kept = await keepImage(admin, targetId, candidate); if (kept) return await save(kept); }
+    }
 
     // Own Green API line first; otherwise the platform Green API instance is
     // used read-only to look up the new user's own WhatsApp profile photo.
@@ -68,7 +116,7 @@ Deno.serve(async (req) => {
         if (creds) break;
       }
     }
-    if (!creds) return json({ updated: false, reason: "no_whatsapp_connection" });
+    if (!creds) return await giveUp("no_whatsapp_connection");
 
     const phone =
       toIntlDigits(profile?.phone) ??
@@ -77,17 +125,13 @@ Deno.serve(async (req) => {
       toIntlDigits(targetPhone) ??
       (ownCreds ? await getLinkedPhone(ownCreds).catch(() => null) : null);
     const digits = toIntlDigits(phone);
-    if (!digits) return json({ updated: false, reason: "no_phone" });
+    if (!digits) return await giveUp("no_phone");
 
     const avatar = await fetchGreenAvatar(creds, `${digits}@c.us`);
-    if (!avatar) return json({ updated: false, reason: "no_wa_avatar" });
-
-    await admin.from("profiles").update({ avatar_url: avatar }).eq("id", targetId);
-    await admin.auth.admin.updateUserById(targetId, {
-      user_metadata: { ...(targetMeta ?? {}), avatar_url: avatar },
-    });
-
-    return json({ updated: true, avatar_url: avatar });
+    if (!avatar) return await giveUp("no_wa_avatar");
+    const kept = await keepImage(admin, targetId, avatar);
+    if (!kept) return await giveUp("no_wa_avatar");
+    return await save(kept);
   } catch (e) {
     return json({ updated: false, error: e instanceof Error ? e.message : "unknown" }, 200);
   }

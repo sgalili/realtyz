@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { ChatDateDivider, ChatFloatingDay } from '@/components/inbox/ChatDateDivider';
 import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
+import { useHealedAvatar } from '@/hooks/useHealedAvatar';
 
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null; last_error?: string | null; updated_at?: string };
@@ -131,7 +132,8 @@ function useSessions() {
 }
 
 function Identity({ profile, guest, size = 'h-11 w-11' }: { profile?: Profile; guest: boolean; size?: string }) {
-  if (!guest && profile?.avatar_url) return <img src={profile.avatar_url} alt="" className={cn(size, 'shrink-0 rounded-full object-cover')} />;
+  const photo = useHealedAvatar(guest ? null : profile?.id, guest ? null : profile?.avatar_url);
+  if (photo.src) return <img src={photo.src} alt="" onError={photo.onError} className={cn(size, 'shrink-0 rounded-full object-cover')} />;
   return <span className={cn(size, 'flex shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground')}><UserRound className="h-5 w-5" /></span>;
 }
 
