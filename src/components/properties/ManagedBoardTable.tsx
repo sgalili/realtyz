@@ -180,7 +180,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                       <div className="relative w-12">
                         {card.photos?.[0] ? <img src={card.photos[0]} alt="" className="h-12 w-12 rounded object-cover" loading="lazy" /> : <div className="h-12 w-12 rounded bg-muted" />}
                         {(card.photos?.length ?? 0) > 1 && <span aria-label={`${card.photos!.length} תמונות`} className="absolute right-0.5 top-0.5 rounded bg-foreground/70 px-1 text-[9px] font-semibold leading-tight text-background">{card.photos!.length}</span>}
-                        {localId && <span title="שלי" aria-label="שלי" className="absolute bottom-0 right-0 inline-flex h-4 w-4 items-center justify-center rounded-br rounded-tl bg-white/80 text-success"><BadgeCheck className="h-3 w-3" aria-hidden="true" /></span>}
+                        {localId && !brokersOnly && <span title="שלי" aria-label="שלי" className="absolute bottom-0 right-0 inline-flex h-4 w-4 items-center justify-center rounded-br rounded-tl bg-white/80 text-success"><BadgeCheck className="h-3 w-3" aria-hidden="true" /></span>}
                       </div>
                     ) : id === 'address' && open ? <div className="flex items-start gap-2" style={{ width: wrapWidth ? Math.max(160, wrapWidth - 96) : undefined }}><h2 className="min-w-0 flex-1 whitespace-normal break-words text-[17px] font-bold leading-snug text-foreground">{title}</h2><Button type="button" variant="ghost" size="icon" onClick={event => { event.stopPropagation(); setExpandedId(null); }} aria-label="סגירת הכרטיסייה" title="סגירה" className="-my-1 h-9 w-9 shrink-0 [&_svg]:!size-6"><X /></Button></div>
                     : id === 'price' && open ? null
