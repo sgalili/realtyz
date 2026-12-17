@@ -10,7 +10,7 @@
  *   3. builds a clean Hebrew summary report of what was executed server-side.
  */
 
-const HEB_FALLBACK = "הפעולות בוצעו בהצלחה.";
+const HEB_FALLBACK = "סיימתי, הכל מעודכן.";
 
 /** Walk the string and return every balanced top-level {...} / [...] blob. */
 function jsonBlobs(text: string): { raw: string; value: unknown }[] {
@@ -136,38 +136,38 @@ export function looksLikeRawPayload(text: string): boolean {
 
 export type ExecResult = { kind: string; ok: boolean; error?: string; id?: string; report?: unknown };
 
-const KIND_LABELS: Record<string, [string, string]> = {
-  create_contact: ["נוסף איש קשר", "נוספו אנשי קשר"],
-  update_contact: ["עודכן איש קשר", "עודכנו אנשי קשר"],
-  delete_contact: ["נמחק איש קשר", "נמחקו אנשי קשר"],
-  merge_contacts: ["אוחדו כרטיסים", "אוחדו כרטיסים"],
-  create_property: ["נוסף נכס", "נוספו נכסים"],
-  update_property: ["עודכן נכס", "עודכנו נכסים"],
-  delete_property: ["נמחק נכס", "נמחקו נכסים"],
-  create_note: ["נשמרה הערה", "נשמרו הערות"],
-  log_call: ["תועדה שיחה", "תועדו שיחות"],
-  create_reminder: ["נקבעה תזכורת", "נקבעו תזכורות"],
-  create_task: ["נפתחה משימה", "נפתחו משימות"],
-  schedule_tour: ["תואם סיור", "תואמו סיורים"],
-  complete_task: ["הושלמה משימה", "הושלמו משימות"],
-  delete_task: ["נמחקה משימה", "נמחקו משימות"],
-  update_task: ["עודכנה משימה", "עודכנו משימות"],
-  update_tour: ["עודכן סיור", "עודכנו סיורים"],
-  import_json: ["בוצע ייבוא", "בוצעו ייבואים"],
+/** What Rita says she did, in her own voice: [one, many (n = count)]. */
+const KIND_PHRASES: Record<string, [string, (n: number) => string]> = {
+  create_contact: ["הוספתי את איש הקשר", (n) => `הוספתי ${n} אנשי קשר`],
+  update_contact: ["עדכנתי את כרטיס הלקוח", (n) => `עדכנתי ${n} כרטיסי לקוחות`],
+  delete_contact: ["מחקתי את איש הקשר", (n) => `מחקתי ${n} אנשי קשר`],
+  merge_contacts: ["איחדתי את הכרטיסים", () => "איחדתי את הכרטיסים"],
+  create_property: ["הוספתי את הנכס", (n) => `הוספתי ${n} נכסים`],
+  update_property: ["עדכנתי את הנכס", (n) => `עדכנתי ${n} נכסים`],
+  delete_property: ["מחקתי את הנכס", (n) => `מחקתי ${n} נכסים`],
+  create_note: ["שמרתי את ההערה", (n) => `שמרתי ${n} הערות`],
+  log_call: ["תיעדתי את השיחה", (n) => `תיעדתי ${n} שיחות`],
+  create_reminder: ["קבעתי תזכורת", (n) => `קבעתי ${n} תזכורות`],
+  create_task: ["פתחתי מטלה", (n) => `פתחתי ${n} מטלות`],
+  complete_task: ["סימנתי את המטלה כבוצעה", (n) => `סימנתי ${n} מטלות כבוצעו`],
+  delete_task: ["מחקתי את המטלה", (n) => `מחקתי ${n} מטלות`],
+  update_task: ["עדכנתי את המטלה", (n) => `עדכנתי ${n} מטלות`],
+  update_tour: ["עדכנתי את הסיור", (n) => `עדכנתי ${n} סיורים`],
+  import_json: ["סיימתי את הייבוא", () => "סיימתי את הייבוא"],
 };
 
-/** Clean Hebrew report of what actually happened in the database. */
+/** A short human sentence of what actually happened in the database, e.g. "הוספתי את איש הקשר ופתחתי מטלה." Tours report through tourFollowUpPrompt. */
 export function summarizeCrmResults(results: ExecResult[]): string {
-  const ok = results.filter((r) => r.ok);
   const counts = new Map<string, number>();
-  for (const r of ok) counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
+  for (const r of results) if (r.ok) counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
   const parts: string[] = [];
   for (const [kind, n] of counts) {
-    const label = KIND_LABELS[kind];
-    parts.push(label ? `${n === 1 ? label[0] : label[1]}: ${n}` : `${kind}: ${n}`);
+    const phrase = KIND_PHRASES[kind];
+    if (phrase) parts.push(n === 1 ? phrase[0] : phrase[1](n));
   }
   if (!parts.length) return "";
-  return `הפעולות בוצעו בהצלחה. ${parts.join(", ")}.`;
+  const joined = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} ו${parts[parts.length - 1]}`;
+  return `${joined}.`;
 }
 
 export { HEB_FALLBACK as ACTIONS_DONE_FALLBACK_HE };

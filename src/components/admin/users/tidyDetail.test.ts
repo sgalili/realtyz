@@ -8,3 +8,9 @@ describe('tidyDetail', () => {
     expect(tidyDetail('credit', 'x · 1.5000 ₪')).toBe('x · 1.5 ₪');
   });
 });
+
+describe('tidyDetail links', () => {
+  it('shows a markdown link as its label only', () => {
+    expect(tidyDetail('rita_reply', 'הוספתי את איש הקשר.\n[כרטיס הלקוח](/leads/6514e769-76fd-4a98-8938-db356fcbaa29/)')).toBe('הוספתי את איש הקשר.\nכרטיס הלקוח');
+  });
+});
