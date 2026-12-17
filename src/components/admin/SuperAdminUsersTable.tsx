@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Trash2, BadgeCheck, SlidersHorizontal, ListChecks } from 'lucide-react';
+import { Trash2, BadgeCheck, SlidersHorizontal, ListChecks, Archive, ArchiveRestore } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
@@ -69,6 +69,8 @@ export function SuperAdminUsersTable() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const [visibleIds, setVisibleIds] = useState<string[]>([]);
+  const [archiveIds, setArchiveIds] = useState<{ ids: string[]; archive: boolean } | null>(null);
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const navigate = useNavigate();
   const [activityTarget, setActivityTarget] = useState<{ id: string; name: string; avatarUrl?: string | null } | null>(null);
@@ -160,6 +162,15 @@ export function SuperAdminUsersTable() {
     if (removed.length) toast.success(`${removed.length} חשבונות נמחקו לצמיתות`);
     if (results.some(r => r.status !== 'deleted')) toast.error('חלק מהחשבונות לא נמחקו. רעננו ונסו שוב.');
   }, onError: async () => { await refresh(); toast.error('המחיקה לא הושלמה. רעננו ובדקו את הרשימה.'); } });
+  const archiving = useMutation({ mutationFn: async ({ ids, archive }: { ids: string[]; archive: boolean }) => {
+    const { data, error } = await (supabase.rpc as any)('super_admin_set_archived', { _user_ids: ids, _archived: archive });
+    if (error) throw error;
+    return { count: Number(data ?? 0), archive };
+  }, onSuccess: async ({ count, archive }) => {
+    setArchiveIds(null); setSelected([]); setSelecting(false);
+    await refresh();
+    toast.success(archive ? `${count} חשבונות הועברו לארכיון` : `${count} חשבונות הוחזרו מהארכיון`);
+  }, onError: (e: Error) => toast.error(`הפעולה נכשלה${e?.message ? `: ${e.message}` : ''}`) });
   if (!isSuperAdmin) return null;
   const rolesOf = (id: string) => (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role as AppRole);
   const rows = (profiles.data ?? []).filter(p => matchesAdminUser({ ...p, office_name: agencies.data?.[p.id]?.agency_name ?? null }, rolesOf(p.id), search, filters));
@@ -180,13 +191,16 @@ export function SuperAdminUsersTable() {
   const filtersActive = !!search.trim() || Object.values(filters).some(value => value !== 'all');
   const clearFilters = () => { setSearch(''); setFilters(emptyAdminUserFilters); };
   const protectedId = (id: string) => !roles.data || id === user?.id || roles.data.some(r => r.user_id === id && r.role === 'super_admin');
-  const eligible = rows.filter(p => !protectedId(p.id)).map(p => p.id);
+  const eligible = visibleIds.filter(id => !protectedId(id));
+  const archivedOf = (id: string) => !!((profiles.data ?? []).find(x => x.id === id) as any)?.archived_at;
+  const allArchived = selected.length > 0 && selected.every(archivedOf);
   const toggle = (id: string) => setSelected(current => current.includes(id) ? current.filter(v => v !== id) : [...current, id]);
   const openEdit = (p: any) => { const r = rolesOf(p.id); setDraft({ id: p.id, full_name: p.full_name ?? '', email: p.email ?? '', phone: p.phone ?? '', city: p.city ?? '', gender: p.gender ?? '', broker_license_number: p.broker_license_number ?? '', identityLocked: !!p.locked_broker_name || registryEvidence.isLoading || registryEvidence.isError || (registryEvidence.data ?? []).some(v => v.user_id === p.id && v.license_number === p.broker_license_number), manualApproved: (approvals.data ?? []).some(a => a.user_id === p.id && a.license_number === p.broker_license_number), roles: r, originalRoles: r }); };
   return <section dir="rtl" className="admin-users-page space-y-3">
-    {selecting && <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="בחירה מרובה">
+    {selecting && <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-40 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-2xl border bg-card p-2 shadow-xl md:bottom-4" role="toolbar" aria-label="בחירה מרובה">
       <span className="text-sm font-semibold">נבחרו {selected.length}</span>
       <Button variant="outline" size="sm" onClick={() => setSelected(eligible)}>בחירת הכל ({eligible.length})</Button>
+      <Button variant="outline" size="icon" aria-label={allArchived ? `החזרת ${selected.length} מהארכיון` : `העברת ${selected.length} לארכיון`} title={allArchived ? 'החזרה מהארכיון' : 'העברה לארכיון'} disabled={!selected.length || archiving.isPending} onClick={() => setArchiveIds({ ids: [...selected], archive: !allArchived })}>{allArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
       <Button variant="destructive" size="icon" aria-label={`מחיקת ${selected.length} משתמשים`} title="מחיקת המשתמשים שנבחרו" disabled={!selected.length || deletion.isPending} onClick={() => setPendingIds([...selected])}><Trash2 className="h-4 w-4" /></Button>
       <Button variant="ghost" size="sm" onClick={() => { setSelecting(false); setSelected([]); }}>ביטול בחירה</Button>
     </div>}
@@ -222,6 +236,8 @@ export function SuperAdminUsersTable() {
       selecting={selecting}
       selected={selected}
       onToggleSelect={toggle}
+      onLongPressSelect={id => { if (protectedId(id)) return; setSelecting(true); setSelected(cur => cur.includes(id) ? cur : [...cur, id]); }}
+      onVisibleIds={setVisibleIds}
       renderControls={a => {
         const p = (profiles.data ?? []).find(x => x.id === a.id)!;
         const userRoles = rolesOf(a.id);
@@ -295,6 +311,12 @@ export function SuperAdminUsersTable() {
     <AlertDialog open={!!typeChange} onOpenChange={open => { if (!open && !changeType.isPending) setTypeChange(null); }}>
       <AlertDialogContent dir="rtl"><AlertDialogHeader className="text-right"><AlertDialogTitle>לשנות את סוג המשתמש של משתמש אחד?</AlertDialogTitle><AlertDialogDescription>{typeChange ? `${typeChange.name} יוגדר כ${ROLE_LABELS[typeChange.type]}.` : ''}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel disabled={changeType.isPending}>ביטול</AlertDialogCancel><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={changeType.isPending} onClick={() => typeChange && changeType.mutate(typeChange)}>{changeType.isPending ? 'מעדכן…' : 'אישור'}</Button></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    <AlertDialog open={!!archiveIds} onOpenChange={open => { if (!open && !archiving.isPending) setArchiveIds(null); }}>
+      <AlertDialogContent dir="rtl"><AlertDialogHeader className="text-right"><AlertDialogTitle>{archiveIds?.archive ? `להעביר ${archiveIds?.ids.length ?? 0} משתמשים לארכיון?` : `להחזיר ${archiveIds?.ids.length ?? 0} משתמשים מהארכיון?`}</AlertDialogTitle><AlertDialogDescription>{archiveIds?.archive ? 'החשבונות לא נמחקים. הם יוצאו מהרשימות ויופיעו תחת "ארכיון", ואפשר להחזיר אותם בכל רגע.' : 'החשבונות יחזרו לרשימות המשתמשים.'}</AlertDialogDescription></AlertDialogHeader>
+        <ul className="max-h-40 overflow-y-auto text-sm">{(archiveIds?.ids ?? []).map(id => <li key={id}>{profiles.data?.find(p => p.id === id)?.full_name || profiles.data?.find(p => p.id === id)?.email}</li>)}</ul>
+        <AlertDialogFooter><AlertDialogCancel disabled={archiving.isPending}>ביטול</AlertDialogCancel><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={archiving.isPending} onClick={() => archiveIds && archiving.mutate(archiveIds)}>{archiving.isPending ? 'מעדכנת…' : archiveIds?.archive ? `העברה לארכיון (${archiveIds?.ids.length ?? 0})` : `החזרה (${archiveIds?.ids.length ?? 0})`}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     <AlertDialog open={!!pendingIds.length} onOpenChange={open => { if (!open && !deletion.isPending) setPendingIds([]); }}>
