@@ -1,7 +1,8 @@
 // One place for everything that happened around a property: shares, leads, interested visitors, tours and calls.
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
-import { CalendarCheck, Eye, Loader2, Phone, Share2, UserPlus } from 'lucide-react';
+import { CalendarCheck, Eye, Loader2, Phone, Share2, UserPlus, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import type { ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -21,7 +22,7 @@ async function rows<T>(query: PromiseLike<{ data: T[] | null; error: unknown }>)
   try { const { data, error } = await query; return error ? [] : data ?? []; } catch { return []; }
 }
 
-export function ListingActivityDialog({ listingId, title, open, onOpenChange }: { listingId: string; title: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function ListingActivityDialog({ listingId, title, open, onOpenChange, inline = false }: { listingId: string; title: string; open: boolean; onOpenChange: (open: boolean) => void; /** Shown inside the open card, below its header, instead of a window. */ inline?: boolean }) {
   const navigate = useNavigate();
   const { data, isLoading } = useQuery({
     queryKey: ['listing-activity', listingId],
@@ -49,9 +50,7 @@ export function ListingActivityDialog({ listingId, title, open, onOpenChange }: 
     },
   });
   const counts = (Object.keys(KIND) as Item['kind'][]).map(kind => ({ kind, count: (data ?? []).filter(i => i.kind === kind).length }));
-  return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto sm:max-w-lg" onClick={e => e.stopPropagation()}>
-      <DialogHeader><DialogTitle className="text-right text-lg leading-snug">פעילות הנכס<span className="block text-sm font-normal text-muted-foreground">{title}</span></DialogTitle></DialogHeader>
+  const body = <>
       <div className="grid grid-cols-5 gap-1 text-center">
         {counts.map(({ kind, count }) => <div key={kind} className="rounded-lg border bg-muted/30 px-1 py-2">
           <span className={`mx-auto flex h-5 w-5 items-center justify-center [&_svg]:h-5 [&_svg]:w-5 ${KIND[kind].tone}`}>{KIND[kind].icon}</span>
@@ -70,6 +69,15 @@ export function ListingActivityDialog({ listingId, title, open, onOpenChange }: 
             </button>
           </li>)}
         </ol>}
+  </>;
+  if (inline) return open ? <section dir="rtl" className="space-y-3 rounded-lg border bg-card p-3" onClick={e => e.stopPropagation()}>
+    <div className="flex items-start gap-2"><h3 className="min-w-0 flex-1 text-lg font-bold leading-snug">פעילות הנכס</h3><Button type="button" variant="ghost" size="icon" className="-my-1 h-8 w-8 shrink-0" aria-label="סגירת פעילות הנכס" onClick={() => onOpenChange(false)}><X className="h-5 w-5" /></Button></div>
+    {body}
+  </section> : null;
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent dir="rtl" className="max-h-[85vh] space-y-4 overflow-y-auto sm:max-w-lg" onClick={e => e.stopPropagation()}>
+      <DialogHeader><DialogTitle className="text-right text-lg leading-snug">פעילות הנכס<span className="block text-sm font-normal text-muted-foreground">{title}</span></DialogTitle></DialogHeader>
+      {body}
     </DialogContent>
   </Dialog>;
 }

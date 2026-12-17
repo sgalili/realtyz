@@ -763,6 +763,12 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   // to compete with the detail query for bandwidth and backend capacity; the
   // detail page now performs enrichment only after its local text has painted.
   const [expandedCardKey, setExpandedCardKey] = useState<string | null>(null);
+  // An opened card's details start at the top of the screen, with nothing of the card row above them.
+  useEffect(() => {
+    if (!expandedCardKey) return;
+    const timer = window.setTimeout(() => document.querySelector<HTMLElement>('[data-expanded-card]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+    return () => window.clearTimeout(timer);
+  }, [expandedCardKey]);
   const handleSelect = async (r: UnifiedResult) => {
     if (r.localId) {
       navigate(`/properties/${r.localId}`, { state: { propertySnapshot: r, returnTo: '/properties' } });
@@ -1314,7 +1320,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                     ) : null}
                   />
                   {r.localId && (() => { const card = managedCard(r); const localId = r.localId; const title = card.title || 'נכס'; return (
-                    <div id={`profile-property-${card.id}`} className="col-span-full min-w-0">
+                    <div id={`profile-property-${card.id}`} data-expanded-card={expandedCardKey === r.key || undefined} className="col-span-full min-w-0 scroll-mt-20">
                       <AnimatedExpansion open={expandedCardKey === r.key}>
                         {expandedCardKey === r.key && <div className="space-y-3 rounded-lg border bg-card p-3 lg:p-5">
                           <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} />

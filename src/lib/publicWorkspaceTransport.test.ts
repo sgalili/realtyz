@@ -39,10 +39,13 @@ describe('isolated registered-screen simulation', () => {
     const store = createPublicWorkspaceData('broker');
     expect(new Set(store.leads.map(l => l.avatar_url)).size).toBe(store.leads.length);
     // Every client tab holds 4 to 7 people.
-    for (const kind of ['buyer', 'seller', 'renter', 'landlord']) {
+    for (const kind of ['buyer', 'renter']) {
       const n = store.leads.filter(l => l.lead_category === kind).length;
       expect(n >= 4 && n <= 7).toBe(true);
     }
+    // Every property has exactly one owner: sellers match sale properties, landlords match rent properties.
+    expect(store.leads.filter(l => l.lead_category === 'seller').length).toBe(store.listings.filter(l => l.deal_type === 'sale').length);
+    expect(store.leads.filter(l => l.lead_category === 'landlord').length).toBe(store.listings.filter(l => l.deal_type === 'rent').length);
     expect(store.profile.gender).toBe('male');
     expect(createPublicWorkspaceData('marketing').profile.gender).toBe('female');
     expect(store.leads.some(l => l.avatar_url === store.profile.avatar_url)).toBe(false);

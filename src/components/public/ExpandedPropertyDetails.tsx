@@ -74,7 +74,7 @@ function perkGroup(text: string): 'edu' | 'transport' | 'other' {
   return 'other';
 }
 
-export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFavorite, onClose, onContactContext, actions, gallery, hideRewards = false, rewardFacts, headline, onCollapse }: { idOrSlug: string; /** Replaces the title when the row above already shows it (the price, for example). */ headline?: ReactNode; /** A clear collapse button at the top of the open card. */ onCollapse?: () => void; hideRewards?: boolean; isFav?: boolean; onFavorite?: () => void; onClose?: () => void; onContactContext?: (context: { options: LeadContactOptions | null; premsg: string }) => void; actions?: ReactNode; gallery?: ReactNode; rewardFacts?: RewardFacts }) {
+export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFavorite, onClose, onContactContext, actions, gallery, hideRewards = false, rewardFacts, headline, onCollapse, collapseInTitle = false }: { idOrSlug: string; /** The row title above already holds the X, so the headline takes its place at the end. */ collapseInTitle?: boolean; /** Replaces the title when the row above already shows it (the price, for example). */ headline?: ReactNode; /** A clear collapse button at the top of the open card. */ onCollapse?: () => void; hideRewards?: boolean; isFav?: boolean; onFavorite?: () => void; onClose?: () => void; onContactContext?: (context: { options: LeadContactOptions | null; premsg: string }) => void; actions?: ReactNode; gallery?: ReactNode; rewardFacts?: RewardFacts }) {
   const { user } = useAuth();
   const { activeWorkspaceId, loading: workspaceLoading } = useWorkspace();
   const navigate = useNavigate();
@@ -207,9 +207,9 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
         <div data-expanded-title-row className="flex min-w-0 items-start gap-2">
           {/* With a collapse control: the menu on the start side, the price, and a plain X at the end. */}
           {onCollapse && <div className="-ms-1 flex shrink-0 items-center" onClick={event => event.stopPropagation()}>{actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />)}</div>}
-          {headline !== undefined ? <div className="min-w-0 flex-1">{headline}</div> : <h2 className="min-w-0 flex-1 break-words text-base font-bold">{listing.title}</h2>}
+          {headline !== undefined ? <div className={collapseInTitle ? 'flex min-w-0 flex-1 justify-end' : 'min-w-0 flex-1'}>{headline}</div> : <h2 className="min-w-0 flex-1 break-words text-base font-bold">{listing.title}</h2>}
           <div className="flex shrink-0 items-center gap-1" onClick={event => event.stopPropagation()}>
-            {onCollapse && <Button type="button" variant="ghost" size="icon" onClick={onCollapse} aria-label="סגירת הכרטיסייה" title="סגירה" className="h-9 w-9 [&_svg]:!size-6"><X /></Button>}
+            {onCollapse && !collapseInTitle && <Button type="button" variant="ghost" size="icon" onClick={onCollapse} aria-label="סגירת הכרטיסייה" title="סגירה" className="h-9 w-9 [&_svg]:!size-6"><X /></Button>}
             {onClose && <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="סגירת פרטי הנכס" title="סגירה"><X className="h-5 w-5" /></Button>}
             {!onCollapse && (actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />))}
           </div>
@@ -225,6 +225,8 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
           </div>
         </div>
       </header>
+      {/* The card menu's activity and contact buttons panels open here, inside the card. */}
+      {listing.id && <div id={`listing-inline-panel-${listing.id}`} className="scroll-mt-4 space-y-3 empty:hidden" />}
 
       <div className="grid min-w-0 gap-5 [@container(min-width:900px)]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)]">
       <div className="min-w-0 space-y-5">
