@@ -17,7 +17,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261217200000_welcome_credits_backfill', what: '20 קרדיטי פתיחה למשתמשים קיימים' },
   { name: '20261217220000_signup_source', what: 'שמירת המקור של כל נרשם' },
   { name: '20261217230000_super_admin_set_user_type', what: 'שינוי סוג משתמש בסופר אדמין' },
-  { name: '20261218000000_welcome_whatsapp', what: 'הודעת ברוכים הבאים מריטה בוואטסאפ' },
+  { name: '20261218000000_welcome_whatsapp', what: 'הודעת ברוכים הבאים של ריטה בוואטסאפ' },
   { name: '20261218010000_profiles_archive', what: 'ארכיון משתמשים בסופר אדמין' },
   { name: '20261218020000_super_admin_rita_transcript', what: 'בדיקה חוזרת של שיחות ריטה' },
   { name: '20261218030000_super_admin_imported_listings', what: 'הבחנה בין נכסים שייבאנו לנכסים של המשתמש' },
