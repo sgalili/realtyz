@@ -78,7 +78,7 @@ export function SuperAdminUsersTable() {
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const navigate = useNavigate();
-  const [activityTarget, setActivityTarget] = useState<{ id: string; name: string } | null>(null);
+  const [activityTarget, setActivityTarget] = useState<{ id: string; name: string; avatarUrl?: string | null } | null>(null);
   const [typeChange, setTypeChange] = useState<{ id: string; name: string; type: AppRole; current: AppRole[] } | null>(null);
   const clientCounts = useQuery({ queryKey: ['admin-user-client-counts'], enabled: isSuperAdmin, staleTime: 60000, queryFn: async () => {
     const { data, error } = await (supabase.rpc as any)('super_admin_user_client_counts');
@@ -200,7 +200,7 @@ export function SuperAdminUsersTable() {
         </div>
       </div>
     </div>
-    {!profiles.isLoading && !!profiles.data?.length && <RecentSignupsSummary accounts={profiles.data as any} roleLabel={id => { const t = typeOf(rolesOf(id)); return t ? ROLE_LABELS[t] : ''; }} onOpenActivity={setActivityTarget} onOpenCrm={a => void openUserCrm(navigate, a.id, a.phone)} />}
+    {!profiles.isLoading && !!profiles.data?.length && <RecentSignupsSummary accounts={profiles.data as any} roleLabel={id => { const t = typeOf(rolesOf(id)); return t ? ROLE_LABELS[t] : ''; }} officeOf={id => agencies.data?.[id]?.agency_name ?? null} countsOf={id => clientCounts.data?.[id]} onOpenCrm={a => void openUserCrm(navigate, a.id, a.phone)} />}
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <Table scrollMode="page" style={{ marginRight: -STRIP }}>
@@ -216,7 +216,7 @@ export function SuperAdminUsersTable() {
         const isBroker = userRoles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role));
         const open = revealed === p.id;
         const actions = [
-          { key: 'activity', label: 'מעקב פעילות', icon: Activity, run: () => setActivityTarget({ id: p.id, name }) },
+          { key: 'activity', label: 'מעקב פעילות', icon: Activity, run: () => setActivityTarget({ id: p.id, name, avatarUrl: p.avatar_url }) },
           { key: 'crm', label: 'כרטיס CRM', icon: IdCard, run: () => void openUserCrm(navigate, p.id, p.phone) },
           { key: 'edit', label: 'עריכת משתמש', icon: Pencil, run: () => openEdit(p) },
           { key: 'suspend', label: p.is_suspended ? 'הפעלת החשבון' : 'השהיית החשבון', icon: p.is_suspended ? CircleCheck : Ban, run: () => edit.mutate({ id: p.id, suspend: !p.is_suspended }) },
