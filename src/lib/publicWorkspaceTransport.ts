@@ -15,6 +15,24 @@ export const setDemoEditor = (store: object, editor: DemoEditor | null) => { if 
 
 const denied = (notify = false) => { if (notify) notifyDemoReadOnly(); return { data: null, error: { message: DEMO_READ_ONLY, code: 'simulation_only' }, status: 403 }; };
 const result = (data: unknown, count?: number) => ({ data, error: null, count: count ?? null, status: 200 });
+/** Drops tall photos: imported sets also hold the broker's portrait and floor plans, which looked wrong as a property cover. */
+async function landscapeOnly(pool: { sale?: string[][]; rent?: string[][] } | null) {
+  if (!pool) return null;
+  const wide = (url: string) => new Promise<boolean>((resolve) => {
+    const img = new Image();
+    // A slow photo is kept rather than holding every frame empty: the check only removes what it saw.
+    const timer = window.setTimeout(() => resolve(true), 4000);
+    img.onload = () => { window.clearTimeout(timer); resolve(img.naturalWidth >= img.naturalHeight * 0.98); };
+    img.onerror = () => { window.clearTimeout(timer); resolve(false); };
+    img.src = url;
+  });
+  const clean = async (sets: string[][] = []) => (await Promise.all(sets.map(async set => {
+    const keep = await Promise.all(set.map(wide));
+    return set.filter((_, i) => keep[i]);
+  }))).filter(set => set.length >= 3);
+  return { sale: await clean(pool.sale), rent: await clean(pool.rent) };
+}
+
 export function simulationQuery(store: PublicWorkspaceData, table: string) {
   if (table === 'campaign_logs') {
     const step = Math.floor((Date.now() - Date.parse(store.user.created_at) - 30 * 86400000) / 15000);
@@ -120,9 +138,20 @@ export function installPublicWorkspaceTransport(role: DemoType, platformMode: Pl
   Storage.prototype.removeItem = function(key) { if (this === window.localStorage) local.delete(String(key)); else saved.removeItem.call(this, key); };
   Storage.prototype.clear = function() { if (this === window.localStorage) local.clear(); else saved.clear.call(this); };
   // Demo photos: random photo sets from the listings pool (photos only), swapped in once they arrive.
-  void saved.fetch.call(window, '/api/public/demo-photos').then(r => (r.ok ? r.json() : null)).then((pool) => {
+  // Shown at once, then tall photos (a broker portrait, a floor plan) are swapped out once measured.
+  const deals = demoPropertySnapshots.map(s => s.deal_type);
+  void saved.fetch.call(window, '/api/public/demo-photos').then(r => (r.ok ? r.json() : null)).then(async (pool) => {
     if (!pool) return;
-    applyDemoPhotoMap(store, demoPhotoMap(pool, demoPropertySnapshots.map(s => s.deal_type)));
+    const first = demoPhotoMap(pool, deals);
+    applyDemoPhotoMap(store, first);
+    window.dispatchEvent(new Event('demo:photos-ready'));
+    const clean = await landscapeOnly(pool);
+    if (!clean) return;
+    const next = demoPhotoMap(clean, deals);
+    const refine = new Map<string, string>();
+    first.forEach((url, key) => { const better = next.get(key); if (better && better !== url) refine.set(url, better); });
+    if (!refine.size) return;
+    applyDemoPhotoMap(store, refine);
     window.dispatchEvent(new Event('demo:photos-ready'));
   }).catch(() => {});
   client.from = (name: string) => simulationQuery(store, name);
