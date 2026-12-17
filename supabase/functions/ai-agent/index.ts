@@ -1,5 +1,5 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
-import { RITA_DATA_INTAKE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
+import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
 import { readRitaPlatformMode, useBrokerMessaging, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
@@ -1986,7 +1986,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       ? await loadRitaCrossChannelBlock(supabase as any, currentOwnerId, voiceTurn ? 'voice' : owner_phone ? 'whatsapp' : 'app').catch(() => '')
       : '';
     const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
-      ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
+      ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
           .replace("{{CAMPAIGN_CONTEXT}}", campaignContext)
@@ -2184,6 +2184,24 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
             attachmentParts.push({ type: "file", file: { filename: a.name || "doc.pdf", file_data: dataUrl } });
           }
         }
+        // Photos are stored so Rita can attach them to the property she creates or updates.
+        const photoUrls: string[] = [];
+        for (const a of attachments.slice(0, 12)) {
+          const mime = String(a.mime ?? "").toLowerCase();
+          const m = /^data:(image\/[a-z0-9.+-]+);base64,(.*)$/is.exec(String(a.data_url ?? ""));
+          if (!mime.startsWith("image/") || !m || !currentOwnerId) continue;
+          try {
+            const bin = atob(m[2]);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const ext = (m[1].split("/")[1] || "jpg").replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
+            const key = `${currentOwnerId}/rita/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+            const { error: upErr } = await supabase.storage.from("media-library").upload(key, bytes, { contentType: m[1], upsert: false });
+            if (upErr) throw upErr;
+            photoUrls.push(supabase.storage.from("media-library").getPublicUrl(key).data.publicUrl);
+          } catch (e) { console.warn("[ai-agent] photo upload failed:", (e as Error).message); }
+        }
+        if (photoUrls.length) textPart.text += `\n\n[תמונות שצורפו]\n${photoUrls.join("\n")}`;
         cloned[idx] = { role: "user", content: [textPart, ...attachmentParts] };
         outgoingMessages = cloned;
       }

@@ -8,7 +8,6 @@ import { useAppMode } from '@/hooks/useAppMode';
 import { useUserRole } from '@/hooks/useUserRole';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
@@ -190,10 +189,9 @@ export function PropertyShareMenu({
 
   const formBody = <>
         <div className="space-y-3 py-2">
-          <div className="space-y-1.5"><Label htmlFor="share-recipient-name" className="text-base">שם</Label><Input id="share-recipient-name" className="text-base" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></div>
-          <div className="space-y-1.5">
-            <Label htmlFor="share-recipient-value" className="text-base">{recipientMode === 'email' ? 'אימייל' : 'טלפון'}</Label>
-            <Input id="share-recipient-value" type={recipientMode === 'email' ? 'email' : 'tel'} inputMode={recipientMode === 'email' ? 'email' : 'tel'} className="text-base" value={recipientValue} onChange={(event) => setRecipientValue(event.target.value)} />
+          <div><Input id="share-recipient-name" aria-label="שם" placeholder="שם" className="text-base" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></div>
+          <div>
+            <Input id="share-recipient-value" aria-label={recipientMode === 'email' ? 'אימייל' : 'טלפון'} placeholder={recipientMode === 'email' ? 'אימייל' : 'טלפון'} type={recipientMode === 'email' ? 'email' : 'tel'} inputMode={recipientMode === 'email' ? 'email' : 'tel'} className="text-base" value={recipientValue} onChange={(event) => setRecipientValue(event.target.value)} />
           </div>
           {recipientMode === 'whatsapp' && <WhatsAppShareComposer prepared={prepared} preparing={preparing || templatesLoading} recipientName={recipientName} recipientPhone={recipientValue}
             officialPreview={readyMessage?.preview ?? null}
@@ -213,7 +211,7 @@ export function PropertyShareMenu({
     return <div dir="rtl" className="space-y-2 p-3">
       <div role="radiogroup" aria-label="ערוץ השיתוף" className="flex flex-wrap gap-2">
         {chips.map(([mode, text]) => <button key={mode} type="button" role="radio" aria-checked={recipientMode === mode} onClick={() => setRecipientMode(mode)} className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${recipientMode === mode ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>{text}</button>)}
-        <button type="button" onClick={() => void run('copy')} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-semibold text-muted-foreground hover:bg-muted"><Copy className="h-4 w-4" />העתקת קישור</button>
+        <button type="button" onClick={() => void run('copy')} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-semibold text-muted-foreground hover:bg-muted"><Copy className="h-4 w-4" />קישור</button>
       </div>
       {formBody}
     </div>;

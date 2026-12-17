@@ -83,6 +83,11 @@ const PROPERTY_FIELDS = {
   owner_phone: str("טלפון בעל הנכס; המערכת תיצור או תאתר לו כרטיס איש קשר ותקשר אותו לנכס אוטומטית"),
   owner_email: str("אימייל בעל הנכס"),
   status: str("live, pending או discarded"),
+  photo_urls: {
+    type: "array",
+    items: { type: "string" },
+    description: "קישורי תמונות הנכס. כשהמשתמש צירף תמונות, השתמשי בדיוק בקישורים שמופיעים בהודעה תחת [תמונות שצורפו]. בעדכון הן מתווספות לתמונות הקיימות.",
+  },
 };
 
 

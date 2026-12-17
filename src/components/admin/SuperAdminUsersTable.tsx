@@ -252,7 +252,7 @@ export function SuperAdminUsersTable() {
               </DropdownMenuContent>
             </DropdownMenu>
           </TableCell>
-          <TableCell className="whitespace-nowrap text-xs"><div>{new Date(p.created_at).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit' })}</div><div className="text-muted-foreground" dir="ltr">{new Date(p.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</div></TableCell>
+          <TableCell className="whitespace-nowrap text-right text-xs"><div>{new Date(p.created_at).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit' })}</div><div className="text-right text-muted-foreground" dir="ltr">{new Date(p.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</div></TableCell>
           <TableCell className="min-w-32 max-w-44 whitespace-normal break-words">
             <button type="button" className="flex items-start gap-2 text-right font-semibold text-primary hover:underline" onClick={() => void openUserCrm(navigate, p.id, p.phone)}>
               {p.avatar_url ? <img src={p.avatar_url} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" loading="lazy" /> : <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">{(p.full_name || p.email || '?').trim().charAt(0)}</span>}

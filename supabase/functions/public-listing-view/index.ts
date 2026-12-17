@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
       }
     }
     const [{ data: profile }, { data: brand }, { data: workspace }, { data: ownerRoles }] = await Promise.all([
-      admin.from("profiles").select("full_name, broker_byline, broker_license_number").eq("id", ownerId).maybeSingle(),
+      admin.from("profiles").select("full_name, broker_byline, broker_license_number, avatar_url").eq("id", ownerId).maybeSingle(),
       admin.from("white_label_settings").select("agency_name, logo_url, landscape_logo_url").eq("user_id", ownerId).maybeSingle(),
       admin.from("workspace_memberships").select("workspace_name, workspace_logo_url").eq("workspace_owner_id", ownerId).order("created_at", { ascending: true }).limit(1).maybeSingle(),
       admin.from("user_roles").select("role").eq("user_id", ownerId),
@@ -157,6 +157,7 @@ Deno.serve(async (req) => {
       office_name: advertiserText(brand?.agency_name, workspace?.workspace_name) || null,
       broker_license_number: licenseNumber(profile?.broker_license_number),
       agency_logo_url: brand?.landscape_logo_url || brand?.logo_url || workspace?.workspace_logo_url || null,
+      broker_avatar_url: profile?.avatar_url || null,
     };
     // Imported ads (Yad2 etc.) always show the ORIGINAL advertiser, never the
     // workspace or affiliate that imported/promotes them.
@@ -186,6 +187,7 @@ Deno.serve(async (req) => {
         broker_name: boardPublisherName(name, publisherDisplayKind(m.publisher_kind ?? (broker ? "broker" : "private"))),
         office_name: office ?? affiliation?.office_name ?? null,
         broker_license_number: licence,
+        broker_avatar_url: txt(m.broker_avatar_url) ?? txt(m.contact_avatar_url),
         agency_logo_url: affiliation?.agency_logo_url ?? txt(m.office_logo_url) ?? txt(m.agency_logo_url) ?? txt(m.avatar_url) ?? (broker ? null : privatePublisherAvatar(row.owner_id ?? row.id, name)),
       };
     };
