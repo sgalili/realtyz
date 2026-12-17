@@ -11,7 +11,8 @@ import { useWorkspace } from '@/hooks/useWorkspace';
 import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
 import PropertyGallerySlider from '@/components/public/PropertyGallerySlider';
 import PropertyContactActions from '@/components/public/PropertyContactActions';
-import { OwnerListingActions } from '@/components/properties/PropertyRowActions';
+import { OwnerListingActions, PROPERTY_EDIT_INLINE_EVENT } from '@/components/properties/PropertyRowActions';
+import { EditPropertyDialog } from '@/components/properties/EditPropertyDialog';
 import { QuickPublicPromotion, PublishStatusGlobe } from '@/components/properties/QuickPublicPromotion';
 import PublicCardSummary from '@/components/public/PublicCardSummary';
 import PropertyCommissionIcons from '@/components/public/PropertyCommissionIcons';
@@ -29,7 +30,9 @@ const STRIP = 208;
 const shekel = (n?: number | null) => (n ? `₪${Number(n).toLocaleString('he-IL')}` : '');
 
 /** /properties table: same columns, headers, rows and expansion as the homepage board, plus management tools. */
-export default function ManagedBoardTable({ results, toCard, selectionMode, selectedIds, onToggleSelected, onSetSelected: _onSetSelected, favoriteIds, onFavorite, onPublished, commissionPick, onToggleCommissionPick, onLongPress, headerStart }: {
+export default function ManagedBoardTable({ results, toCard, selectionMode, selectedIds, onToggleSelected, onSetSelected: _onSetSelected, favoriteIds, onFavorite, onPublished, commissionPick, onToggleCommissionPick, onLongPress, headerStart, onEdited }: {
+  /** After an in-card edit is saved, so the page reloads its rows. */
+  onEdited?: () => void;
   results: UnifiedResult[];
   toCard: (r: UnifiedResult) => PublicCard;
   selectionMode: boolean;
@@ -60,6 +63,22 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     value: ({ card, result }, id) => id === 'publish' ? (isLive(result.raw) ? 1 : 0) : id === 'price' ? card.price ?? null : id === 'rooms' ? card.rooms ?? null : id === 'sqm' ? card.sqm ?? null : id === 'floor' ? card.floor ?? null : id === 'address' ? publicAdTitle(card) : null,
   });
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Editing happens inside the open card: the edit buttons ask the board first.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  useEffect(() => {
+    const onEdit = (event: Event) => {
+      const listingId = (event as CustomEvent<{ listingId?: string }>).detail?.listingId;
+      const row = results.find(r => r.localId === listingId);
+      if (!row || !listingId) return;
+      event.preventDefault();
+      setRevealedKey(null);
+      setExpandedId(row.key);
+      setEditingId(listingId);
+    };
+    window.addEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
+    return () => window.removeEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
+  }, [results]);
+  useEffect(() => { if (!expandedId) setEditingId(null); }, [expandedId]);
   // The row menu (three dots) sits past the table's right edge; a leftward swipe on one row brings it in for a few seconds.
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const revealTimer = useRef<number | null>(null);
@@ -179,12 +198,14 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                     <FixedTablePanel>
                     <AnimatedExpansion open={open} autoReveal={false} duration={0.55}>
                       <div className="sticky right-0 min-w-0 space-y-3 p-3 lg:p-5" style={wrapWidth ? { width: wrapWidth } : undefined}>
-                        {open && (localId
+                        {open && localId && editingId === localId
+                          ? <EditPropertyDialog inline open property={{ ...raw, id: localId } as never} onOpenChange={value => { if (!value) setEditingId(null); }} onSaved={() => { setEditingId(null); onEdited?.(); }} />
+                          : open && (localId
                           ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={<span className={cn('text-[22px] font-bold', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-sm font-normal"> / לחודש</span> : null}</span>} onCollapse={() => setExpandedId(null)} collapseInTitle actions={<OwnerListingActions listingId={localId} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
                           : <><PropertyGallerySlider photos={card.photos} alt={title} />{card.description && <p className="whitespace-pre-line text-sm text-foreground">{card.description}</p>}</>)}
                       </div>
                     </AnimatedExpansion>
-                    {open && localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions showShare={false} formAsButton compact className="sticky bottom-0 z-20 mx-3 border-t border-border bg-card py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:mx-5" style={wrapWidth ? { width: `calc(${wrapWidth}px - 24px)` } : undefined} />}
+                    {open && localId && editingId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions showShare={false} formAsButton compact className="sticky bottom-0 z-20 mx-3 border-t border-border bg-card py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:mx-5" style={wrapWidth ? { width: `calc(${wrapWidth}px - 24px)` } : undefined} />}
                     </FixedTablePanel>
                   </td>
                 </tr>,

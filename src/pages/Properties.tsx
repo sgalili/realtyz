@@ -62,6 +62,7 @@ import { useInventorySuggestions } from '@/hooks/useInventorySuggestions';
 import { usePropertySearchHistory } from '@/hooks/usePropertySearchHistory';
 import { AddPropertyDialog } from '@/components/properties/AddPropertyDialog';
 import { ManualPropertyDialog } from '@/components/properties/ManualPropertyDialog';
+import { EditPropertyDialog } from '@/components/properties/EditPropertyDialog';
 import { ImportPropertiesDialog } from '@/components/properties/ImportPropertiesDialog';
 import { HomelyBulkSyncDialog } from '@/components/properties/HomelyBulkSyncDialog';
 import {
@@ -105,7 +106,7 @@ import { useAppMode } from '@/hooks/useAppMode';
 import { useAffiliateConfigs } from '@/hooks/useAffiliate';
 import { useDeleteListings } from '@/hooks/useDeleteListings';
 import { PropertyDeleteDialog } from '@/components/properties/PropertyDeleteDialog';
-import { PropertyRowActions } from '@/components/properties/PropertyRowActions';
+import { PropertyRowActions, PROPERTY_EDIT_INLINE_EVENT } from '@/components/properties/PropertyRowActions';
 import { BulkClosingCommission } from '@/components/properties/BulkClosingCommission';
 import { BrokerOnboardingCue } from '@/components/properties/BrokerOnboardingCue';
 
@@ -763,6 +764,22 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   // to compete with the detail query for bandwidth and backend capacity; the
   // detail page now performs enrichment only after its local text has painted.
   const [expandedCardKey, setExpandedCardKey] = useState<string | null>(null);
+  // Grid cards also edit inside the open card.
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  useEffect(() => {
+    const onEdit = (event: Event) => {
+      if (viewMode === 'table') return;
+      const listingId = (event as CustomEvent<{ listingId?: string }>).detail?.listingId;
+      const row = pagedResults.find(r => r.localId === listingId);
+      if (!row || !listingId) return;
+      event.preventDefault();
+      setExpandedCardKey(row.key);
+      setEditingCardId(listingId);
+    };
+    window.addEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
+    return () => window.removeEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
+  });
+  useEffect(() => { if (!expandedCardKey) setEditingCardId(null); }, [expandedCardKey]);
   // An opened card's details start at the top of the screen, with nothing of the card row above them.
   useEffect(() => {
     if (!expandedCardKey) return;
@@ -906,6 +923,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [results, sortBy, listingType, viewMode, advancedFilter, leadFilter]);
   const pagedResults = useMemo(() => sortedResults.slice(0, visibleCount), [sortedResults, visibleCount]);
+  // After saving inside a card: reload the rows and every cached detail of the property.
+  const afterInlineEdit = () => { void runSearch(); void queryClient.invalidateQueries(); };
   const hasMore = visibleCount < sortedResults.length;
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -1297,6 +1316,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                 onPublished={markPublished}
                 commissionPick={commissionPick}
                 onToggleCommissionPick={toggleCommissionPick}
+                onEdited={afterInlineEdit}
               />
             ) : (
               <div className="property-card-grid">
@@ -1323,8 +1343,10 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                     <div id={`profile-property-${card.id}`} data-expanded-card={expandedCardKey === r.key || undefined} className="col-span-full min-w-0 scroll-mt-20">
                       <AnimatedExpansion open={expandedCardKey === r.key}>
                         {expandedCardKey === r.key && <div className="space-y-3 rounded-lg border bg-card p-3 lg:p-5">
-                          <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} />
-                          <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="border-t border-border pt-2" />
+                          {editingCardId === localId
+                            ? <EditPropertyDialog inline open property={{ ...((r.raw ?? {}) as Record<string, unknown>), id: localId } as never} onOpenChange={value => { if (!value) setEditingCardId(null); }} onSaved={() => { setEditingCardId(null); afterInlineEdit(); }} />
+                            : <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} />}
+                          {editingCardId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="border-t border-border pt-2" />}
                         </div>}
                       </AnimatedExpansion>
                     </div>
