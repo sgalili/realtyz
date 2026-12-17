@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
+import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, LayoutGrid, List, Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
@@ -137,7 +138,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at), [allAccounts]);
   const waiting = live.filter(a => isImported(a.id) && !signedInOf(a));
   const accounts = useMemo(() => live.filter(a => !(isImported(a.id) && !(pulse.signedInOf(a.id) ?? a.last_sign_in_at))), [live, isImported, pulse]);
-  const [archiveView, setArchiveView] = useState(false);
+  const [archiveView, setArchiveView] = useSessionState<boolean>('admin-users:archive', false, (v): v is boolean => typeof v === 'boolean');
   const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
   const pressProps = (id: string) => ({
     onPointerDown: (e: RPointerEvent) => {
@@ -162,7 +163,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     if ((base === 'הרשמה עצמית' || base.startsWith('כניסה ישירה')) && first?.channel === 'whatsapp' && Date.parse(first.at) <= Date.parse(a.created_at) + 600000) return 'הגיע דרך ריטה בוואטסאפ';
     return base;
   };
-  const [tab, setTab] = useState<TabKey>('recent');
+  // The last tab stays chosen when leaving the page and coming back, or after a refresh.
+  const [tab, setTab] = useSessionState<TabKey>('admin-users:tab', 'recent', (v): v is TabKey => TABS.some(t => t.key === v));
   const [view, setViewState] = useState<'cards' | 'list'>(() => { try { return localStorage.getItem('admin-users-view') === 'list' ? 'list' : 'cards'; } catch { return 'cards'; } });
   const setView = (v: 'cards' | 'list') => { setViewState(v); try { localStorage.setItem('admin-users-view', v); } catch { /* noop */ } };
   const [openId, setOpenId] = useState<string | null>(null);
@@ -172,7 +174,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const cardRefs = useRef(new Map<string, HTMLLIElement>());
   // Dragging the handle under the column titles up gives the whole screen to the table: tabs and search scroll away.
   const [full, setFull] = useState(false);
-  const [headH, setHeadH] = useState(40);
+  const [, setHeadH] = useState(40);
   // Free drag: the table follows the finger, from its place under the tabs up to the bottom of the blue hero.
   const drag = useRef<{ y: number; scroll: number; max: number; parent: HTMLElement | null; moved: boolean } | null>(null);
   const manualFull = useRef(false);
@@ -226,6 +228,25 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     }, 30);
     return () => clearTimeout(t);
   }, [full, view]);
+  // One scroll for the whole page: a swipe inside the table first moves the page until the table reaches its
+  // place under the tabs, and only then scrolls the rows; at the table's ends the page keeps scrolling.
+  useEffect(() => {
+    if (view !== 'list') return;
+    const list = listRef.current; const box = list?.querySelector('[data-table-scroll]') as HTMLElement | null;
+    const parent = scrollParent(list); if (!list || !box || !parent) return;
+    let last = box.scrollTop;
+    const onScroll = () => {
+      const delta = box.scrollTop - last;
+      if (delta > 0) {
+        const room = list.getBoundingClientRect().top - parent.getBoundingClientRect().top - fit.top;
+        const move = Math.min(Math.max(0, room), delta);
+        if (move > 1) { parent.scrollTop += move; box.scrollTop -= move; }
+      }
+      last = box.scrollTop;
+    };
+    box.addEventListener('scroll', onScroll, { passive: true });
+    return () => box.removeEventListener('scroll', onScroll);
+  }, [view, fit.top, full]);
   // Opening a row brings it to the top of the list (under the column titles) and the list under the tabs.
   // In the cards view the open card scrolls up to right under the tabs.
   // Pulling the open row down unpins it, so the closed rows above can be seen again.
@@ -456,11 +477,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       {view === 'cards' && <Button variant="outline" size="icon" className="shrink-0" aria-label="תצוגת רשימה" title="תצוגת רשימה" onClick={() => setView('list')}><List className="h-4 w-4" /></Button>}
     </div>}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
-    {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)]" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
+    {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       <Button variant="outline" size="icon" className="absolute left-1 top-1 z-30 h-8 w-8 bg-background/95 shadow-sm" aria-label="תצוגת כרטיסיות" title="תצוגת כרטיסיות" onClick={() => setView('cards')}><LayoutGrid className="h-4 w-4" /></Button>
       {listView()}
       <button type="button" {...handleProps} aria-label={full ? 'הצגת הלשוניות והחיפוש' : 'הגדלת הטבלה למסך מלא'} title={full ? 'גרירה למטה להצגת הלשוניות' : 'גרירה למעלה להגדלת הטבלה'} aria-pressed={full}
-        className="absolute left-1/2 z-30 flex h-5 w-14 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab items-center justify-center active:cursor-grabbing" style={{ top: headH }}>
+        className="absolute left-1/2 top-0 z-30 flex h-5 w-14 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab items-center justify-center active:cursor-grabbing">
         <DragGrip />
       </button>
       {full && <div aria-hidden style={{ height: '100dvh' }} className="pointer-events-none absolute inset-x-0 top-full" />}

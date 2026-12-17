@@ -7,7 +7,7 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('rita-engage', '2026-12-18b');
+reportDeployed('rita-engage', '2026-12-18c');
 
 const OFFICIAL = '972537983832';
 export const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -15,7 +15,12 @@ const CHECKIN_BODY = 'היי {{1}}, כאן ריטה מצוות TORAFF.\n\n{{2}}\
 const STATUS_HE: Record<string, string> = { new: 'נרשם לאחרונה ועוד לא ביצע פעולה', active: 'פעיל במערכת', dormant: 'היה פעיל ונעלם', stuck: 'נרשם מזמן ועוד לא התחיל' };
 
 const Item = z.object({ user_id: z.string().uuid(), status: z.string().max(20).optional(), facts: z.string().max(600).optional(), text: z.string().max(700).optional() });
-const schema = z.object({ action: z.enum(['status', 'register', 'preview', 'send']), items: z.array(Item).max(30).optional() });
+const schema = z.object({
+  action: z.enum(['status', 'register', 'preview', 'send', 'schedule', 'scheduled', 'cancel', 'run_due']),
+  items: z.array(Item).max(30).optional(),
+  send_at: z.string().datetime({ offset: true }).optional(),
+  ids: z.array(z.string().uuid()).max(200).optional(),
+});
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 const oneLine = (s: string) => s.replace(/\s*\n+\s*/g, ' ').replace(/ {4,}/g, ' ').replace(/[\u2013\u2014]/g, ',').trim();
 
@@ -52,14 +57,47 @@ async function personalLine(p: { full_name: string | null; gender: string | null
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  const caller = await requireCaller(req, ['user']);
+  const caller = await requireCaller(req, ['service', 'cron', 'user']);
   if (caller instanceof Response) return caller;
-  if (caller.kind !== 'user' || !(await isSuperAdmin(caller.userId))) return json({ error: 'Super Admin required' }, 403);
   let parsed;
   try { parsed = schema.safeParse(await req.json()); } catch { return json({ error: 'Invalid JSON' }, 400); }
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
-  const { action, items = [] } = parsed.data;
+  const { action } = parsed.data;
+  let items = parsed.data.items ?? [];
+  // The scheduler (cron) may only deliver what a Super Admin already approved and scheduled.
+  if (caller.kind !== 'user' ? action !== 'run_due' : !(await isSuperAdmin(caller.userId))) return json({ error: 'Super Admin required' }, 403);
   const admin = adminClient();
+  const callerId = caller.kind === 'user' ? caller.userId : null;
+
+  // Scheduled invites: the approved exact lines wait for their day and hour.
+  if (action === 'schedule') {
+    const at = parsed.data.send_at ? Date.parse(parsed.data.send_at) : NaN;
+    if (!Number.isFinite(at) || at < Date.now() - 60000) return json({ error: 'יש לבחור מועד עתידי' }, 400);
+    const rows = items.filter(i => oneLine(i.text ?? '')).map(i => ({ user_id: i.user_id, text: oneLine(i.text ?? ''), send_at: new Date(at).toISOString(), created_by: callerId }));
+    const { error } = await admin.from('rita_scheduled_invites').insert(rows);
+    if (error) return json({ error: error.message }, 500);
+    return json({ scheduled: rows.length, send_at: new Date(at).toISOString() });
+  }
+  if (action === 'scheduled') {
+    const { data } = await admin.from('rita_scheduled_invites').select('id,user_id,text,send_at,status,created_at').in('status', ['pending', 'processing']).order('send_at').limit(200);
+    const ids = [...new Set((data ?? []).map(r => r.user_id as string))];
+    const { data: names } = ids.length ? await admin.from('profiles').select('id,full_name').in('id', ids) : { data: [] };
+    const nameOf = new Map((names ?? []).map(n => [n.id as string, n.full_name as string | null]));
+    return json({ items: (data ?? []).map(r => ({ ...r, name: nameOf.get(r.user_id as string) ?? '' })) });
+  }
+  if (action === 'cancel') {
+    const { data } = await admin.from('rita_scheduled_invites').update({ status: 'cancelled' }).in('id', parsed.data.ids ?? []).eq('status', 'pending').select('id');
+    return json({ cancelled: data?.length ?? 0 });
+  }
+  let due: { id: string; user_id: string; created_by: string | null }[] = [];
+  if (action === 'run_due') {
+    const { data: ready } = await admin.from('rita_scheduled_invites').select('id').eq('status', 'pending').lte('send_at', new Date().toISOString()).order('send_at').limit(30);
+    if (!ready?.length) return json({ sent: 0 });
+    const { data: claimed } = await admin.from('rita_scheduled_invites').update({ status: 'processing' }).in('id', ready.map(r => r.id)).eq('status', 'pending').select('id,user_id,text,created_by');
+    due = (claimed ?? []) as typeof due;
+    if (!due.length) return json({ sent: 0 });
+    items = (claimed ?? []).map(r => ({ user_id: r.user_id as string, text: r.text as string }));
+  }
 
   const { data: rows } = await admin.from('wa_providers').select('config').eq('provider_name', 'WBA').eq('is_official', true).eq('is_active', true).order('updated_at', { ascending: false });
   const cfg = (rows ?? []).map(r => r.config as Record<string, unknown>).filter(c => String(c.display_phone_number ?? c.phone_number ?? '').replace(/\D/g, '') === OFFICIAL)
@@ -140,13 +178,14 @@ Deno.serve(async req => {
 
   // send: exactly the lines the Super Admin approved
   const results: { user_id: string; app: boolean; whatsapp: string; error?: string }[] = [];
-  for (const it of items) {
+  for (const [index, it] of items.entries()) {
+    const by = callerId ?? due[index]?.created_by ?? null;
     const p = byId.get(it.user_id); const line = oneLine(it.text ?? '');
     if (!p || !line || p.is_suspended) { results.push({ user_id: it.user_id, app: false, whatsapp: 'skipped' }); continue; }
     const name = firstNameOf(p.full_name);
     const full = CHECKIN_BODY.replace('{{1}}', name || '').replace('{{2}}', line);
     // Inside TORAFF: the message waits in the user's Rita chat.
-    const { error: appErr } = await admin.from('ai_drawer_history').insert({ user_id: p.id, workspace_owner_id: p.id, role: 'assistant', content: full, payload: { source: 'rita_engage', by: caller.userId } });
+    const { error: appErr } = await admin.from('ai_drawer_history').insert({ user_id: p.id, workspace_owner_id: p.id, role: 'assistant', content: full, payload: { source: 'rita_engage', by, scheduled: !!due[index] } });
     let wa = waMode(p.id);
     if (wa === 'free' || wa === 'template') {
       try {
@@ -161,11 +200,18 @@ Deno.serve(async req => {
       } catch (e) { results.push({ user_id: p.id, app: !appErr, whatsapp: 'failed', error: (e instanceof Error ? e.message : String(e)).slice(0, 200) }); continue; }
     }
     await admin.from('interaction_activity_log').insert({
-      user_id: caller.userId, thread_key: `admin-user:${p.id}`, platform: wa.startsWith('sent') ? 'whatsapp' : 'internal', action_type: 'note',
-      actor_type: 'ai_agent', actor_id: caller.userId, actor_label: 'ריטה', content: `הזמנה של ריטה:\n${full}`,
+      user_id: by ?? p.id, thread_key: `admin-user:${p.id}`, platform: wa.startsWith('sent') ? 'whatsapp' : 'internal', action_type: 'note',
+      actor_type: 'ai_agent', actor_id: by, actor_label: 'ריטה', content: `הזמנה של ריטה:\n${full}`,
       metadata: { source: 'super_admin_user_note', kind: 'nudge', target_user_id: p.id, via: wa },
     });
     results.push({ user_id: p.id, app: !appErr, whatsapp: wa });
+  }
+  if (due.length) {
+    await Promise.all(due.map((row, index) => {
+      const r = results[index];
+      const ok = !!r && (r.app || r.whatsapp.startsWith('sent'));
+      return admin.from('rita_scheduled_invites').update({ status: ok ? 'sent' : 'failed', result: r ?? null, sent_at: new Date().toISOString() }).eq('id', row.id);
+    }));
   }
   return json({ results, template });
 });

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { useSessionHidden } from '@/hooks/useSessionHidden';
+import { X as CloseIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -22,6 +24,7 @@ async function call(body: Record<string, unknown>) {
 export function WelcomeWhatsAppCard() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useSessionHidden('admin-users:welcome-line');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const status = useQuery({ queryKey: ['welcome-whatsapp-status'], queryFn: () => call({ action: 'status' }) as Promise<Status>, staleTime: 60_000 });
@@ -34,13 +37,17 @@ export function WelcomeWhatsAppCard() {
   };
   if (status.isError) return null;
   // A single quiet line under the tabs: green when on, red when off. Tapping it opens the settings.
+  if (hidden) return null;
   return <div>
-    <button type="button" className="flex w-full items-center gap-1.5 px-1 py-1 text-start text-xs" onClick={() => { setOpen(o => !o); setConfirm(false); }} aria-expanded={open}>
+    <div className="flex items-center">
+    <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 px-1 py-1 text-start text-xs" onClick={() => { setOpen(o => !o); setConfirm(false); }} aria-expanded={open}>
       <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-green-600" />
       <span className="text-muted-foreground">הודעת ברוכים הבאים:</span>
       {s ? <span className={cn('font-semibold', s.enabled ? 'text-green-600' : 'text-destructive')}>{s.enabled ? 'פועלת' : 'כבויה'}</span> : <span className="text-muted-foreground">…</span>}
       {s?.enabled && <span className="truncate text-muted-foreground">{s.template === 'APPROVED' ? `נשלחו ${s.sent}` : TEMPLATE_LABEL[s.template] ?? ''}</span>}
     </button>
+    <button type="button" className="shrink-0 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורה עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => { setHidden(true); setOpen(false); }}><CloseIcon className="h-3.5 w-3.5" /></button>
+    </div>
     {open && <div className="mb-2 rounded-2xl border bg-card p-3 text-right" dir="rtl">
         <h3 className="mb-2 text-sm font-bold">הודעת ברוכים הבאים של ריטה</h3>
         {s && <div className="space-y-3 text-sm">

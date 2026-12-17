@@ -3536,6 +3536,13 @@
       "when": 1797534238672,
       "tag": "0503_rita_voice_billing_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 504,
+      "version": "7",
+      "when": 1797534298672,
+      "tag": "0504_rita_scheduled_invites_applied",
+      "breakpoints": true
     }
   ]
 }
