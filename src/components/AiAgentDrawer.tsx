@@ -16,7 +16,9 @@ import { RITA_PROMPTS, ritaWorkflow } from '@/lib/ritaPrompts';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Database, X, FileText, Paperclip, Globe, MessageCircle, Share2, Copy, Trash2, Send, ArrowUp, Maximize2, Minimize2, Mic, Plus, Pause, Play, Check, Loader2 } from 'lucide-react';
+import { Database, X, FileText, Paperclip, Globe, MessageCircle, Share2, Copy, Trash2, Send, ArrowUp, Maximize2, Minimize2, Mic, Plus, Pause, Play, Check, Loader2, MessagesSquare, SquarePen, Eraser } from 'lucide-react';
+import { useRitaThreads } from '@/hooks/useRitaThreads';
+import { RitaThreadsPanel } from '@/components/rita/RitaThreadsPanel';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useNavigate } from '@/lib/router-compat';
 import { extractRitaActionLinks } from '@/lib/ritaChatPresentation';
@@ -33,10 +35,6 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { useVisualViewportBox } from '@/hooks/useVisualViewportBox';
 import { Shimmer } from '@/components/ai-elements/shimmer';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { openOfficialWhatsApp, sendViaOfficialWaba } from '@/lib/officialWa';
 import { publicUrl } from '@/lib/publicUrl';
 import { ADMIN_REPLY_PREFIX, ritaLiveLog, ritaLivePoll } from '@/lib/ritaLive';
@@ -229,6 +227,9 @@ function useVoiceInput(onResult: (text: string) => void) {
   return { isListening, toggle };
 }
 
+const toMessages = (rows: { role: string; content: string; payload: unknown; created_at: string }[]) =>
+  rows.map(r => ({ role: r.role, content: r.content, created_at: r.created_at, ...((r.payload as object) ?? {}) })) as any[];
+
 export default function AiAgentDrawer() {
   const identity = useRitaWorkspaceIdentity();
   return <ScopedAiAgentDrawer key={identity.scope} identity={identity} />;
@@ -270,6 +271,9 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
   const { isPartnerMode } = useAppMode();
   const workflow = ritaWorkflow(roles, isPartnerMode);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const threads = useRitaThreads(user?.id, ownerId);
+  const [showThreads, setShowThreads] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -319,38 +323,47 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
     if (!user?.id || !ownerId || !ready || historyLoaded) return;
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase
-        .from('ai_drawer_history')
-        .select('role, content, payload, created_at')
-        .eq('user_id', user.id)
-        .eq('workspace_owner_id', ownerId)
-        .order('created_at', { ascending: true });
+      const data = await threads.load();
       if (cancelled || !mounted.current) return;
-      if (!error && data) {
-        setMessages(data.map((r: any) => ({
-          role: r.role,
-          content: r.content,
-          created_at: r.created_at,
-          ...(r.payload ?? {}),
-        })) as Message[]);
-      }
+      setMessages(toMessages(data));
       setHistoryLoaded(true);
     })();
     return () => { cancelled = true; };
-  }, [user?.id, ownerId, ready, historyLoaded]);
+  }, [user?.id, ownerId, ready, historyLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Conversation switching: the latest opens by default; another, a new one, or a deleted one switch in place.
+  const openThread = useCallback(async (id: string) => {
+    setShowThreads(false); setConfirmClear(false);
+    const rows = await threads.open(id);
+    if (!mounted.current) return;
+    setMessages(toMessages(rows)); setInput(''); setPendingAttachments([]);
+  }, [threads]);
+  const newThread = useCallback(() => {
+    threads.startNew(); setShowThreads(false); setConfirmClear(false);
+    setMessages([]); setInput(''); setPendingAttachments([]);
+  }, [threads]);
+  const deleteThread = useCallback(async (id: string) => {
+    const wasActive = threads.activeId === id;
+    const { ok, next } = await threads.remove(id);
+    if (!ok) { toast.error('מחיקת השיחה נכשלה'); return; }
+    if (wasActive) { if (next) await openThread(next); else newThread(); setShowThreads(true); }
+  }, [threads, openThread, newThread]);
 
 
   const persistMessage = useCallback(async (m: Message) => {
     if (!user?.id || !ownerId || !mounted.current) return;
     const { role, content, ...rest } = m;
+    const threadId = await threads.ensure();
     await supabase.from('ai_drawer_history').insert([{
       user_id: user.id,
       workspace_owner_id: ownerId,
       role,
       content,
       payload: rest as any,
-    }]);
-  }, [user?.id, ownerId]);
+      ...(threadId ? { thread_id: threadId } : {}),
+    } as any]);
+    if (threadId) threads.touch(threadId, role, String(content ?? ''));
+  }, [user?.id, ownerId, threads]);
   persistRef.current = persistMessage;
 
   const handleVoiceResult = useCallback((text: string) => {
@@ -382,17 +395,17 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
 
   const resetChat = useCallback(async () => {
     if (!user?.id || !ownerId) return;
-    const { error } = await supabase.from('ai_drawer_history').delete().eq('user_id', user.id).eq('workspace_owner_id', ownerId);
+    const ok = await threads.clear();
+    setConfirmClear(false);
     if (!mounted.current) return;
-    if (error) {
+    if (!ok) {
       toast.error('איפוס הצ׳אט נכשל');
       return;
     }
     setMessages([]);
     setInput('');
     setPendingAttachments([]);
-    toast.success('הצ׳אט אופס');
-  }, [user?.id, ownerId]);
+  }, [user?.id, ownerId, threads]);
 
   const focusComposer = useCallback(() => {
     window.requestAnimationFrame(() => document.getElementById('rita-chat-input')?.focus());
@@ -585,6 +598,7 @@ ${shareUrl}
         body: {
           messages: chatMessages,
           expected_workspace_owner_id: ownerId,
+          thread_id: threads.activeId ?? undefined,
           ui_mode: isPartnerMode ? 'partner' : 'core',
           attachments: sentAttachments
             .filter((a) => !jsonFiles.includes(a))
@@ -722,21 +736,9 @@ ${shareUrl}
           <SheetTitle className="line-clamp-2 min-w-0 flex-1 text-right text-[15px] font-semibold leading-tight text-foreground">ריטה</SheetTitle>
           <div className="flex shrink-0 items-center gap-0.5">
             <PersonalWhatsAppGate source="ריטה" compact />
-            {messages.length > 0 && <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" aria-label="איפוס צ׳אט" className="h-8 w-8 text-muted-foreground"><Trash2 className="h-4 w-4" /></Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent dir="rtl">
-                <AlertDialogHeader>
-                  <AlertDialogTitle>לאפס את כל הצ׳אט עם ריטה?</AlertDialogTitle>
-                  <AlertDialogDescription>כל היסטוריית השיחה שלך עם ריטה תימחק לצמיתות.</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter className="sm:justify-between">
-                  <AlertDialogCancel>ביטול</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void resetChat()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">איפוס צ׳אט</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>}
+            {threads.supported && <Button type="button" variant="ghost" size="icon" aria-label="השיחות שלי" aria-expanded={showThreads} title="שיחות" onClick={() => { setShowThreads(v => !v); setConfirmClear(false); }} className={cn('h-8 w-8 text-muted-foreground', showThreads && 'bg-muted text-foreground')}><MessagesSquare className="h-4 w-4" /></Button>}
+            {threads.supported && <Button type="button" variant="ghost" size="icon" aria-label="שיחה חדשה" title="שיחה חדשה" onClick={newThread} className="h-8 w-8 text-muted-foreground"><SquarePen className="h-4 w-4" /></Button>}
+            {messages.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="איפוס ההיסטוריה של השיחה" title="איפוס השיחה" aria-expanded={confirmClear} onClick={() => { setConfirmClear(v => !v); setShowThreads(false); }} className={cn('h-8 w-8 text-muted-foreground', confirmClear && 'bg-muted text-foreground')}><Eraser className="h-4 w-4" /></Button>}
             <Button
               type="button"
               variant="ghost"
@@ -751,6 +753,13 @@ ${shareUrl}
           </div>
         </div>
 
+        {showThreads && <RitaThreadsPanel threads={threads.list} activeId={threads.activeId} onOpen={id => void openThread(id)} onRename={(id, title) => void threads.rename(id, title)} onDelete={id => void deleteThread(id)} />}
+        {confirmClear && <div className="flex shrink-0 items-center gap-1 border-b bg-destructive/5 px-3 py-1.5" role="group" aria-label="איפוס השיחה">
+          <Eraser className="h-4 w-4 shrink-0 text-destructive" aria-hidden />
+          <span className="flex-1 text-sm">לאפס את ההיסטוריה של השיחה?</span>
+          <button type="button" aria-label="ביטול" className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setConfirmClear(false)}><X className="h-4 w-4" /></button>
+          <button type="button" aria-label="אישור איפוס" className="flex h-8 w-8 items-center justify-center rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => void resetChat()}><Check className="h-4 w-4" /></button>
+        </div>}
         {/* Messages */}
         <div ref={conversationWrapRef} className="flex min-h-0 flex-1 flex-col">
         <div ref={scrollRef} role="log" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
