@@ -154,8 +154,8 @@ export default function BillingTab() {
   const requestUpgrade = (pkg: PricingPackage) => {
     const text =
       billingCycle === 'yearly'
-        ? `היי, אני רוצה לשדרג את רילטיז לחבילת ${pkg.name} בתשלום שנתי (${fmtILS(yearlyPrice(pkg.monthlyPrice))} לשנה).`
-        : `היי, אני רוצה לשדרג את רילטיז לחבילת ${pkg.name} (${fmtILS(pkg.monthlyPrice)} לחודש).`;
+        ? `היי, אני רוצה לשדרג את TORAFF לחבילת ${pkg.name} בתשלום שנתי (${fmtILS(yearlyPrice(pkg.monthlyPrice))} לשנה).`
+        : `היי, אני רוצה לשדרג את TORAFF לחבילת ${pkg.name} (${fmtILS(pkg.monthlyPrice)} לחודש).`;
     window.open(`https://wa.me/${SALES_PHONE}?text=${encodeURIComponent(text)}`, '_blank', 'width=1200,height=800,noopener,noreferrer');
   };
 

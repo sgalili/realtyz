@@ -48,7 +48,8 @@ export function renderBrokerFirstOutreach(
   name?: string | null,
   gender?: 'male' | 'female' | null,
 ): string {
-  const clean = String(name ?? '').trim();
+  // Address by first name only.
+  const clean = String(name ?? '').trim().split(/\s+/)[0] ?? '';
   const body = gender === 'female' ? BROKER_FIRST_OUTREACH_BODY_FEMALE : BROKER_FIRST_OUTREACH_BODY;
   return body.replace(/\{\{name\}\}/g, clean || 'שלום');
 }

@@ -18,7 +18,7 @@ export function WalletLockGate() {
   if (balance >= 0) return null;
 
   const due = Math.abs(balance);
-  const text = `היי, אשמח להסדיר את יתרת החשבון שלי ברילטיז בסך ${due} ש"ח ולהמשיך לקבל פניות.`;
+  const text = `היי, אשמח להסדיר את יתרת החשבון שלי ב־TORAFF בסך ${due} ש"ח ולהמשיך לקבל פניות.`;
 
   return (
     <div dir="rtl" className="fixed inset-0 z-[200] flex items-center justify-center bg-background/95 p-5 backdrop-blur">
