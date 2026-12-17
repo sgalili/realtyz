@@ -14,6 +14,8 @@
 // + `override_user_id`.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("notify-agent", "2026-12-18a");
 
 import { channelsForEvent, notificationIsQuiet, allowsNotificationOverride } from "../_shared/notificationPreferences.ts";
 import { sendSms019 } from "../_shared/sms019.ts";
@@ -30,7 +32,7 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const APP_URL = Deno.env.get("APP_PUBLIC_URL") || "https://toraff.co.il";
 
-type EventType = "new_high_priority" | "meeting_booked" | "critical_question";
+type EventType = "new_high_priority" | "meeting_booked" | "critical_question" | "document_signed";
 
 type Payload = {
   event_type: EventType;
@@ -59,15 +61,18 @@ function isWithinQuietHours(start: string | null, end: string | null): boolean {
 }
 
 const TITLE_BY_EVENT: Record<EventType, string> = {
-  new_high_priority: "🔥 New Hot Lead",
-  meeting_booked:    "📅 Meeting Booked",
-  critical_question: "🚨 Critical Question",
+  new_high_priority: "🔥 ליד חם חדש",
+  meeting_booked:    "📅 נקבעה פגישה",
+  critical_question: "🚨 שאלה שדורשת התערבות",
+  document_signed:   "✍️ מסמך נחתם",
 };
 
-const PREF_COLUMN: Record<EventType, string> = {
+// A signed document has no switch of its own: it always notifies, through the channels chosen for meetings.
+const PREF_COLUMN: Record<EventType, string | null> = {
   new_high_priority: "notify_new_high_priority",
   meeting_booked:    "notify_meeting_booked",
   critical_question: "notify_critical_question",
+  document_signed:   null,
 };
 
 Deno.serve(async (req) => {
@@ -77,7 +82,7 @@ Deno.serve(async (req) => {
     const auth = req.headers.get("Authorization") || "";
     const body = (await req.json().catch(() => ({}))) as Payload;
 
-    const allowed: EventType[] = ["new_high_priority", "meeting_booked", "critical_question"];
+    const allowed: EventType[] = ["new_high_priority", "meeting_booked", "critical_question", "document_signed"];
     if (!body?.event_type || !allowed.includes(body.event_type)) {
       return json({ error: "event_type must be one of " + allowed.join(", ") }, 400);
     }
@@ -113,17 +118,19 @@ Deno.serve(async (req) => {
     }
     if (!pref) return json({ error: 'Notification preferences unavailable' }, 503);
 
-    const enabled = pref?.[PREF_COLUMN[body.event_type]] !== false;
+    const column = PREF_COLUMN[body.event_type];
+    const enabled = !column || pref?.[column] !== false;
     if (!enabled) {
       return json({ ok: true, skipped: "event disabled in preferences" });
     }
     const inQuiet = notificationIsQuiet(pref);
-    const channels = channelsForEvent(pref ?? {}, body.event_type);
+    const channels = channelsForEvent(pref ?? {}, body.event_type === "document_signed" ? "meeting_booked" : body.event_type);
 
     // Build deep link back to the Deal Room card
+    // Straight to the client's card in the CRM.
     const deepLink = body.lead_id
-      ? `${APP_URL}/deal-room?leadId=${body.lead_id}`
-      : `${APP_URL}/deal-room`;
+      ? `${APP_URL}/lead-crm/${body.lead_id}`
+      : `${APP_URL}/tasks`;
 
     let lead = body.lead_name || "לא שויך";
     let propertyLabel: string | null = null;

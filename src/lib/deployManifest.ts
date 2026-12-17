@@ -58,6 +58,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
   { name: 'rita-live', rev: '2026-12-18a' },
   { name: 'send-whatsapp', rev: '2026-12-18a' },
+  { name: 'notify-agent', rev: '2026-12-18a' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {

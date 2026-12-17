@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
-import { Bell, AlertTriangle, ExternalLink, Wallet, MessageCircle, CalendarClock, Trash2, UserPlus, Settings } from 'lucide-react';
+import { Bell, AlertTriangle, ExternalLink, Wallet, MessageCircle, CalendarClock, Trash2, UserPlus, Settings, X } from 'lucide-react';
 import { useNotificationStates } from '@/hooks/useNotificationStates';
 import NotificationPreferencesPanel from './NotificationPreferencesPanel';
 import { useNotificationPreferences, panelCategoryEnabled } from '@/hooks/useNotificationPreferences';
@@ -428,9 +428,8 @@ export default function NotificationCenter() {
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent className="realtyz-notification-drawer w-80 p-0 overflow-hidden" align="end" dir="rtl">
+      <PopoverContent className="realtyz-notification-drawer w-80 p-0 overflow-hidden data-[state=closed]:zoom-out-100 data-[state=closed]:slide-out-to-top-8 data-[state=closed]:duration-300 data-[state=closed]:ease-in" align="end" dir="rtl">
         <div className="flex items-center justify-between px-4 py-3 border-b border-primary/15">
-          <h4 className="text-sm font-semibold text-primary">מרכז התראות</h4>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="הגדרות התראות" title="הגדרות התראות" onClick={() => { setOpen(false); setSettingsOpen(true); }}><Settings className="h-4 w-4" /></Button>
             {(split ? (panelTab === 'admin' ? adminUnread : workspaceUnread) : badgeCount) > 0 && (
@@ -449,6 +448,7 @@ export default function NotificationCenter() {
               </Button>
             )}
           </div>
+          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full" aria-label="סגירת ההתראות" title="סגירה" onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>
         </div>
 
         {split && <div role="tablist" aria-label="סוג ההתראות" className="m-2 flex rounded-full bg-muted p-1">
