@@ -39,7 +39,7 @@ export function WelcomeWhatsAppCard() {
     <div className="flex items-center gap-2 px-3 py-2">
       <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-start" onClick={() => setOpen(v => !v)} aria-expanded={open}>
         <WhatsAppIcon className="h-5 w-5 shrink-0 text-green-600" />
-        <span className="truncate text-sm font-semibold">הודעת ברוכים הבאים מריטה</span>
+        <span className="truncate text-sm font-semibold">הודעת ברוכים הבאים של ריטה</span>
         {s && <span className="truncate text-xs text-muted-foreground">{s.enabled ? `פעילה · נשלחו ${s.sent}` : 'כבויה'}</span>}
         <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
