@@ -200,7 +200,7 @@ export function SuperAdminUsersTable() {
         </div>
       </div>
     </div>
-    {!profiles.isLoading && !!profiles.data?.length && <RecentSignupsSummary accounts={profiles.data as any} roleLabel={id => { const t = typeOf(rolesOf(id)); return t ? ROLE_LABELS[t] : ''; }} officeOf={id => agencies.data?.[id]?.agency_name ?? null} countsOf={id => clientCounts.data?.[id]} onOpenCrm={a => void openUserCrm(navigate, a.id, a.phone)} />}
+    {!profiles.isLoading && !!profiles.data?.length && <RecentSignupsSummary accounts={profiles.data as any} roleLabel={id => { const t = typeOf(rolesOf(id)); return t ? ROLE_LABELS[t] : ''; }} officeOf={id => agencies.data?.[id]?.agency_name ?? null} countsOf={id => clientCounts.data?.[id]} balanceOf={id => balances.data?.[id]?.balance_credits} onOpenCrm={a => void openUserCrm(navigate, a.id, a.phone)} />}
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <Table scrollMode="page" style={{ marginRight: -STRIP }}>

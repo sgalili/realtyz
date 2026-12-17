@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Home, MessageCircle } from 'lucide-react';
+import { ChevronDown, Home, LogIn, MessageCircle, Wallet } from 'lucide-react';
+import { toast } from 'sonner';
+import { useWorkspace } from '@/hooks/useWorkspace';
+import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
@@ -14,8 +17,10 @@ const when = (iso: string) => new Date(iso).toLocaleString('he-IL', { day: '2-di
 const KIND_LABEL: Record<string, string> = { rita: 'כתב לריטה', listing: 'הוסיף נכס', lead: 'הוסיף לקוח', campaign: 'יצא לקמפיין', credit: 'פעולה בארנק', whatsapp: 'כתב לריטה בוואטסאפ', login: 'נכנס למערכת' };
 
 /** Where a new user stands: not logged in yet, logged in without activity, or the latest thing they did. */
-function stageOf(account: Account, last?: LastActivity): { text: string; tone: string } {
+function stageOf(account: Account, last?: LastActivity, acted = false): { text: string; tone: string } {
   if (last && last.last_kind !== 'login') return { text: `${KIND_LABEL[last.last_kind] ?? 'פעיל'} · ${when(last.last_at)}`, tone: 'text-success' };
+  // Properties or messages prove activity even when the activity feed has nothing yet.
+  if (acted) return { text: 'פעיל במערכת', tone: 'text-success' };
   const signedIn = last?.last_sign_in_at ?? account.last_sign_in_at;
   // Signing up is itself a login, so a user with no action yet is "registered", never "not logged in".
   if (signedIn) return { text: `נכנס, עוד לא ביצע פעולה · ${when(signedIn)}`, tone: 'text-warning' };
@@ -23,7 +28,9 @@ function stageOf(account: Account, last?: LastActivity): { text: string; tone: s
 }
 
 /** Above the users table: every signup, newest first, in a scrolling list; a tap opens the full card below it. */
-export function RecentSignupsSummary({ accounts, roleLabel, officeOf, countsOf, onOpenCrm }: {
+export function RecentSignupsSummary({ accounts, roleLabel, officeOf, countsOf, balanceOf, onOpenCrm }: {
+  /** Current wallet balance in credits. */
+  balanceOf?: (id: string) => number | undefined;
   accounts: Account[];
   roleLabel: (id: string) => string;
   officeOf: (id: string) => string | null;
@@ -35,18 +42,35 @@ export function RecentSignupsSummary({ accounts, roleLabel, officeOf, countsOf, 
   const since = useRef(readSignupsSeenAt(user?.id));
   useEffect(() => { if (user?.id) markSignupsSeen(user.id); }, [user?.id]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const { setActiveWorkspace } = useWorkspace();
+  const navigate = useNavigate();
+  // Quick entry: the Super Admin switches into this account's workspace in one tap.
+  const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
   const lastActivity = useQuery({ queryKey: ['super-admin-users-last-activity'], staleTime: 60000, queryFn: async () => {
     const { data, error } = await (supabase.rpc as any)('super_admin_users_last_activity');
     if (error) throw error;
     return Object.fromEntries(((data ?? []) as LastActivity[]).map(r => [r.user_id, r]));
   } });
-  const ritaChats = useQuery({ queryKey: ['super-admin-rita-chat-counts', accounts.length], staleTime: 60000, queryFn: async () => {
-    const counts: Record<string, number> = {};
-    const { data, error } = await supabase.from('rita_live_sessions').select('user_id').in('user_id', accounts.map(a => a.id).slice(0, 300));
-    if (error) throw error;
-    for (const r of (data ?? []) as { user_id: string | null }[]) if (r.user_id) counts[r.user_id] = (counts[r.user_id] ?? 0) + 1;
-    return counts;
+  // Live counts read straight from the tables, so the cards stay right even before the summary functions update.
+  const live = useQuery({ queryKey: ['super-admin-signup-live-counts', accounts.length], staleTime: 60000, queryFn: async () => {
+    const ids = accounts.map(a => a.id).slice(0, 300);
+    const messages: Record<string, number> = {};
+    const listings: Record<string, number> = {};
+    const add = (map: Record<string, number>, id: string | null | undefined, n = 1) => { if (id) map[id] = (map[id] ?? 0) + n; };
+    const { data: sessions } = await supabase.from('rita_live_sessions').select('id,user_id').in('user_id', ids);
+    const owner = new Map(((sessions ?? []) as { id: string; user_id: string | null }[]).map(r => [r.id, r.user_id]));
+    if (owner.size) {
+      const { data: rows } = await supabase.from('rita_live_messages').select('session_id').in('session_id', [...owner.keys()]).limit(20000);
+      for (const r of (rows ?? []) as { session_id: string }[]) add(messages, owner.get(r.session_id));
+    }
+    const { data: drawer } = await supabase.from('ai_drawer_history').select('user_id').in('user_id', ids).limit(20000);
+    for (const r of (drawer ?? []) as { user_id: string }[]) add(messages, r.user_id);
+    const { data: own } = await supabase.from('listings').select('workspace_owner_id,user_id').or(`workspace_owner_id.in.(${ids.join(',')}),user_id.in.(${ids.join(',')})`).limit(20000);
+    for (const r of (own ?? []) as { workspace_owner_id: string | null; user_id: string | null }[]) add(listings, r.workspace_owner_id ?? r.user_id);
+    return { messages, listings };
   } });
+  const listingsOf = (id: string) => Math.max(countsOf(id)?.listings_count ?? 0, live.data?.listings[id] ?? 0);
+  const messagesOf = (id: string) => live.data?.messages[id] ?? 0;
   const sorted = [...accounts].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const fresh = sorted.filter(a => Date.parse(a.created_at) > since.current).length;
   if (!sorted.length) return null;
@@ -56,19 +80,25 @@ export function RecentSignupsSummary({ accounts, roleLabel, officeOf, countsOf, 
       {sorted.map(a => {
         const isNew = Date.parse(a.created_at) > since.current;
         const open = openId === a.id;
-        const stage = stageOf(a, lastActivity.data?.[a.id]);
+        const stage = stageOf(a, lastActivity.data?.[a.id], listingsOf(a.id) + messagesOf(a.id) > 0);
         const name = a.full_name?.trim() || 'ללא שם';
         return <li key={a.id} className={`rounded-xl border bg-card ${isNew ? 'border-primary/40' : 'border-border/60'}`}>
           <button type="button" aria-expanded={open} className={`flex w-full items-center gap-2 px-2 py-2 text-right ${open ? 'sticky top-0 z-10 rounded-t-xl border-b border-border/50 bg-card shadow-sm' : ''}`} onClick={event => { const li = event.currentTarget.parentElement; setOpenId(open ? null : a.id); if (!open && li) requestAnimationFrame(() => { const list = li.parentElement; if (list) list.scrollTo({ top: li.offsetTop, behavior: 'smooth' }); }); }}>
             <Face account={a} />
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-sm font-semibold">{isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}<span className="truncate">{name}</span><span className="shrink-0 text-xs font-normal text-muted-foreground">{roleLabel(a.id)}</span><span className="ms-auto flex shrink-0 items-center gap-2 text-xs font-normal tabular-nums text-muted-foreground"><span className="flex items-center gap-0.5" aria-label={`${countsOf(a.id)?.listings_count ?? 0} נכסים`} title="נכסים"><Home className="h-3.5 w-3.5" aria-hidden />{countsOf(a.id)?.listings_count ?? 0}</span><span className="flex items-center gap-0.5" aria-label={`${ritaChats.data?.[a.id] ?? 0} צ׳אטים עם ריטה`} title="צ׳אטים עם ריטה"><MessageCircle className="h-3.5 w-3.5" aria-hidden />{ritaChats.data?.[a.id] ?? 0}</span></span></span>
-              <span className={`block truncate text-xs ${stage.tone}`}>{stage.text}</span>
+              <span className="flex items-center gap-1.5 text-sm font-semibold">{isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}<span className="truncate">{name}</span><span className="shrink-0 text-xs font-normal text-muted-foreground">{roleLabel(a.id)}</span>
+                {/* Counters: the number on the right, its small icon on the left. */}
+                <span className="ms-auto flex shrink-0 items-center gap-2.5 text-xs font-normal tabular-nums text-muted-foreground">
+                  {balanceOf && <span className="flex items-center gap-0.5" aria-label={`${Math.round(balanceOf(a.id) ?? 0)} קרדיטים בארנק`} title="קרדיטים בארנק">{Math.round(balanceOf(a.id) ?? 0)}<Wallet className="h-3 w-3" aria-hidden /></span>}
+                  <span className="flex items-center gap-0.5" aria-label={`${listingsOf(a.id)} נכסים`} title="נכסים">{listingsOf(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
+                  <span className="flex items-center gap-0.5" aria-label={`${messagesOf(a.id)} הודעות עם ריטה`} title="הודעות עם ריטה">{messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
+                </span>
+                {open && <span role="button" tabIndex={0} aria-label={`כניסה למרחב העבודה של ${name}`} title="כניסה למרחב העבודה" className="-my-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10" onClick={event => { event.stopPropagation(); void enter(a.id); }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); void enter(a.id); } }}><LogIn className="h-4 w-4" aria-hidden /></span>}
+              </span>
+              <span className="mt-0.5 flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-xs ${stage.tone}`}>{stage.text}</span><span className="shrink-0 text-[11px] text-muted-foreground" dir="ltr">{when(a.created_at)}</span><ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden /></span>
             </span>
-            <span className="shrink-0 text-[11px] text-muted-foreground" dir="ltr">{when(a.created_at)}</span>
-            <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
           </button>
-          {open && <SignupDetails account={{ ...a, last_sign_in_at: lastActivity.data?.[a.id]?.last_sign_in_at ?? a.last_sign_in_at }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={countsOf(a.id)} onOpenCrm={() => onOpenCrm(a)} />}
+          {open && <SignupDetails account={{ ...a, last_sign_in_at: lastActivity.data?.[a.id]?.last_sign_in_at ?? a.last_sign_in_at }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: listingsOf(a.id), buyers_count: countsOf(a.id)?.buyers_count ?? 0 }} onOpenCrm={() => onOpenCrm(a)} />}
         </li>;
       })}
     </ul>
