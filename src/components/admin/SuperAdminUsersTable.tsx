@@ -264,7 +264,8 @@ export function SuperAdminUsersTable() {
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
       searching={!!search.trim()}
-      belowTabs={<><WelcomeWhatsAppCard /><WindowNudgeCard />{inviteOpen && selected.length > 0 && <RitaInvitePanel key={selected.join(',')} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
+      quietLines={<><WelcomeWhatsAppCard /><WindowNudgeCard /></>}
+      belowTabs={<>{inviteOpen && selected.length > 0 && <RitaInvitePanel key={selected.join(',')} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
       loginFilter={filters.login}
       factsRef={factsRef}
       isImported={importedOf}
@@ -300,7 +301,9 @@ export function SuperAdminUsersTable() {
             <SelectContent dir="rtl">{USER_TYPES.map(r => <SelectItem key={r} value={r} className="text-right">{ROLE_LABELS[r]}</SelectItem>)}</SelectContent>
           </Select>
           <UserCreditBalanceEditor key={a.id} userId={a.id} name={name} balance={balances.isError ? undefined : balances.data?.[a.id]} />
-          <label className="flex items-center gap-1.5 text-xs"><Switch aria-label={`גישה עבור ${name}`} checked={!a.is_suspended} disabled={edit.isPending} onCheckedChange={v => setSuspendTarget({ id: a.id, name, suspend: !v })} />{a.is_suspended ? 'מושהה' : 'פעיל'}</label>
+          {/* Access switch at the left end of the same row; the word shows only while the account is paused. */}
+          <label className="ms-auto flex items-center gap-1.5 text-xs">{a.is_suspended && <span className="font-semibold text-destructive">מושהה</span>}<Switch aria-label={`${a.is_suspended ? 'החשבון מושהה' : 'החשבון פעיל'}, גישה עבור ${name}`} checked={!a.is_suspended} disabled={edit.isPending} onCheckedChange={v => setSuspendTarget({ id: a.id, name, suspend: !v })} /></label>
+          <span className="basis-full" aria-hidden />
           <RitaLatestCallBadge summary={profileCalls.data?.[a.id] ?? null} />
           {onboarding.data?.[a.id] && <span className="text-xs text-primary">{BROKER_STAGE_LABELS[onboarding.data[a.id]?.stage ?? '']}</span>}
           <span className="flex items-center gap-0.5">

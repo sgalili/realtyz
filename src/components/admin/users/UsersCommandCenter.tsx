@@ -84,11 +84,13 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs, factsRef }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs, quietLines, factsRef }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
   belowTabs?: ReactNode;
+  /** The quiet lines under the tabs that hide together with the single X (welcome, window nudge, and later ones). */
+  quietLines?: ReactNode;
   /** A search is typed: show every match, whatever tab is chosen. */
   searching?: boolean;
   /** 'yes': signed in at least once, 'no': never signed in. */
@@ -480,13 +482,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return () => io.disconnect();
   }, [limit, total, view]);
   const fresh = sorted.filter(a => Date.parse(a.created_at) > since.current).length;
-  // The quiet lines under the tabs (waiting, welcome, window nudge) close with X; one eye brings them all back.
-  const [waitHidden, setWaitHidden] = useSessionHidden('admin-users:waiting-line');
-  const [welcomeHidden, setWelcomeHidden] = useSessionHidden('admin-users:welcome-line');
-  const [nudgeHidden, setNudgeHidden] = useSessionHidden('admin-users:window-nudge-line');
-  const anyHidden = waitHidden || welcomeHidden || nudgeHidden;
-  const showLines = () => { setWaitHidden(false); setWelcomeHidden(false); setNudgeHidden(false); };
-  const eye = anyHidden ? <button type="button" onClick={showLines} aria-label="הצגת השורות שהוסתרו" title="הצגת השורות שהוסתרו" className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><Eye className="h-4 w-4" /></button> : null;
+  // The quiet lines under the tabs (waiting, welcome, window nudge, and any added later) hide together with one X; the eye brings them back.
+  const [linesHidden, setLinesHidden] = useSessionHidden('admin-users:quiet-lines');
+  const eye = linesHidden ? <button type="button" onClick={() => setLinesHidden(false)} aria-label="הצגת השורות שהוסתרו" title="הצגת השורות שהוסתרו" className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><Eye className="h-4 w-4" /></button> : null;
   const waitingCount = waiting.filter(x => notInvited(x.id)).length;
   // Each user's client card in the Super Admin's own CRM (by phone), so every card shows Rita's mode for that conversation.
   const shownPhones = view === 'list' ? [] : visible.slice(0, limit).map(({ a }) => String(a.phone ?? '').replace(/\D/g, '')).filter(d => d.length >= 9);
@@ -501,6 +499,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       return byDigits;
     },
   });
+  // A user without a client card in my CRM gets one on the first Rita mode change from their card.
+  const ensureUserLead = async (a: CommandAccount, name: string) => {
+    if (!user?.id || !a.phone) throw new Error('no_phone');
+    const { data, error } = await supabase.from('leads').insert({ full_name: name, phone_number: a.phone, workspace_owner_id: user.id, assigned_to: user.id, status: 'new', lead_stage: 'new' } as never).select('id').single();
+    if (error) throw error;
+    await userLeads.refetch();
+    return (data as { id: string }).id;
+  };
   const leadOf = (phone: string | null | undefined) => { const d = String(phone ?? '').replace(/\D/g, ''); return userLeads.data?.get(d.startsWith('0') ? `972${d.slice(1)}` : d) ?? null; };
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
@@ -512,12 +518,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
     </div>
-    {waiting.length > 0 && !waitHidden && <div className="flex items-center">
-      <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex min-w-0 flex-1 items-center gap-1.5 px-1 py-1 text-start text-xs">
+    {!linesHidden && (waiting.length > 0 || quietLines) && <div className="relative pe-6">
+      <button type="button" className="absolute left-0 top-0.5 z-10 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורות עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setLinesHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>
+      {waiting.length > 0 && <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex w-full min-w-0 items-center gap-1.5 px-1 py-1 text-start text-xs">
         <PackageOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="truncate text-muted-foreground"><b className="tabular-nums text-foreground">{waitingCount.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
-      </button>
-      <button type="button" className="shrink-0 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורה עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setWaitHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>
+      </button>}
+      {quietLines}
     </div>}
     {belowTabs}
     {/* In the list view this row gives its place to the table; the view switch moves onto the table's corner. */}
@@ -552,10 +559,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const myNotes = notes.data?.[a.id] ?? [];
         const lastNudge = myNotes.find(n => n.kind === 'nudge');
         const isNew = Date.parse(a.created_at) > since.current;
-        return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none overflow-hidden rounded-2xl border border-s-4 bg-card shadow-sm [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
+        return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none rounded-2xl border border-s-4 bg-card shadow-sm ${open ? '' : 'overflow-hidden'} [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
+          {/* An open card keeps its whole top (face, name, counters, tip and actions) pinned under the tabs; only the details below scroll. */}
+          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card shadow-[0_1px_0_hsl(var(--border))]' : undefined} style={open ? { top: Math.max(0, fit.top - 12) } : undefined}>
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
-            {leadOf(a.phone) && <span className="absolute left-1.5 top-[5px] z-10"><LeadRitaModeBadge leadId={leadOf(a.phone)!.id} leadName={leadOf(a.phone)!.full_name ?? name} leadMode={leadOf(a.phone)!.rita_mode} leadAutopilot={leadOf(a.phone)!.ai_autopilot} className="h-7 w-7 [&>span]:scale-75" /></span>}
+            {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
+            <span className="absolute left-1.5 top-[5px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-7 w-7 [&>span]:scale-75" /></span>
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
               <span className={`shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
@@ -564,7 +574,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
                   <span className="truncate text-sm font-bold">{name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(a.id)}</span>
-                  <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground ${leadOf(a.phone) ? 'me-7' : ''}`}>
+                  <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-7`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" title="הודעות עם ריטה" aria-label={`${pulse.messagesOf(a.id)} הודעות עם ריטה`}>{pulse.messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
@@ -590,6 +600,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           </div>}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
+          </div>
           {open && <SlideDown>{details(a)}</SlideDown>}
         </li>;
       })}
