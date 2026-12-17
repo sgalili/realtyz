@@ -28,9 +28,14 @@ export function ChatFloatingDay({ scrollRef }: { scrollRef: RefObject<HTMLElemen
       const top = box.scrollTop; const delta = top - last; last = top;
       if (Math.abs(delta) < 2) return;
       const edge = box.getBoundingClientRect().top + 8;
-      let label = '';
-      box.querySelectorAll<HTMLElement>('[data-chat-day]').forEach(el => { if (el.getBoundingClientRect().top <= edge) label = el.dataset.chatDay ?? ''; });
-      setState({ label, shown: delta > 0 && !!label && top > 24 });
+      // The day whose divider already scrolled away above; while a divider is still visible it speaks for itself.
+      let label = ''; let dividerInView = false;
+      box.querySelectorAll<HTMLElement>('[data-chat-day]').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.bottom <= edge) label = el.dataset.chatDay ?? '';
+        else if (r.top < edge + 40) dividerInView = true;
+      });
+      setState(s => ({ label: label || s.label, shown: delta > 0 && !!label && !dividerInView }));
     };
     box.addEventListener('scroll', onScroll, { passive: true });
     return () => box.removeEventListener('scroll', onScroll);

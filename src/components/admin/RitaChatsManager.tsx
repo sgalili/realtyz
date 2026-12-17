@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Plus, X } from 'lucide-react';
+import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Plus, X } from 'lucide-react';
 import { resumeBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -221,7 +221,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
       const { data: lead } = await supabase.from('leads').select('id').in('phone_number', [local, intl, `+${intl}`]).limit(1).maybeSingle();
       if (lead?.id) { navigate(`/lead-crm/${lead.id}`, { state: { crmReturnTo: window.location.pathname + window.location.search } }); return; }
     }
-    navigate(`/broker/${session.user_id}`);
+    navigate(`/broker/${session.user_id}`, { state: { crmReturnTo: window.location.pathname + window.location.search } });
   };
   const avatarUrl = guest ? null : profile?.avatar_url ?? null;
   const closeRef = useRef(onClose); closeRef.current = onClose;
@@ -230,10 +230,14 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
     setRitaChatHero({ name, avatarUrl, onAvatar: guest ? undefined : () => { void crmRef.current(); }, onBack: () => closeRef.current() });
     return () => setRitaChatHero(null);
   }, [name, avatarUrl, guest]);
-  const subtitle = [wa ? 'שיחת הזמנה והצטרפות · וואטסאפ, מייל ושיחות' : human ? 'אתה עונה ידנית · ריטה מושהית' : 'שיחה עם ריטה', status].filter(Boolean).join(' · ');
-  return <div dir="rtl" className="flex h-[calc(100dvh-13rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card">
+  // What this conversation is, in plain words; the invitation stage opens the person's card with its full history.
+  const kind = wa ? 'ריטה מזמינה להצטרף ל TORAFF בוואטסאפ' : human ? 'אתה עונה ידנית, ריטה מושהית' : 'שיחה עם ריטה במערכת';
+  return <div dir="rtl" className="flex h-[calc(100dvh-11.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card">
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/50 px-3 py-2 text-sm text-muted-foreground">
-      <span className="min-w-0 break-words">{subtitle}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="break-words">{kind}</span>
+        {status && <button type="button" disabled={guest} onClick={() => { void openCrm(); }} title="היסטוריית ההזמנה בכרטיס האישי" className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary/15">מצב ההזמנה: {status}<ChevronLeft className="h-3.5 w-3.5" aria-hidden /></button>}
+      </span>
       <div className="flex items-center gap-2">
         {canResume && <Button type="button" variant="outline" size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
           {resume.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
@@ -261,10 +265,12 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
             <div className="relative whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
               {m.media && <RitaChatAttachment messageId={m.id} media={m.media} />}
               {!isMediaPlaceholder(m.content, m.media) && <Linkified text={m.content} />}
-              {/* Like WhatsApp: the channel mark on one edge, time and ticks on the other. */}
-              <div className="mt-0.5 flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
-                <span className="flex items-center">{m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" /> : null}</span>
-                <span className="flex items-center gap-1">{m.role === 'admin' ? 'מענה ידני · ' : ''}{formatChatTime(m.created_at)}{!mine && wa && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}</span>
+              {/* The channel mark hugs the time, with the same small gap as the ticks on its other side. */}
+              <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+                {m.role === 'admin' && <span>מענה ידני ·</span>}
+                {m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon className="h-3.5 w-3.5 text-[#25D366]" /> : null}
+                <span>{formatChatTime(m.created_at)}</span>
+                {!mine && wa && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}
               </div>
             </div>
           </article>
@@ -293,7 +299,7 @@ export function RitaChatsManager() {
   const setOpen = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('session', id); else next.delete('session'); setParams(next, { replace: true }); };
   const sessions = q.data?.sessions ?? [];
   const open = sessions.find(s => s.id === openId || s.sessionIds.includes(openId ?? ''));
-  if (open) return <section dir="rtl" className="min-w-0 max-w-full py-3 text-right">
+  if (open) return <section dir="rtl" className="min-w-0 max-w-full pb-2 text-right">
     <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id)) : null} onClose={() => setOpen(null)} />
   </section>;
   return <section dir="rtl" className="min-w-0 max-w-full space-y-4 overflow-x-hidden py-5 text-right">

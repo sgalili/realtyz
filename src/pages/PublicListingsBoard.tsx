@@ -339,7 +339,7 @@ export default function PublicListingsBoard({ embedded = false, marketingOnly = 
           </div>
         </div>
       )}
-      <header className={cn('relative z-20 shrink-0 bg-card', embedded && '-mt-5')}>
+      <header className={cn('relative z-20 shrink-0 bg-card', embedded && '-mt-2')}>
         <div className={cn('mx-auto w-full max-w-6xl pb-0', embedded ? 'px-0 pt-0' : 'px-[15px] pt-0')}>
           {embedded ? null : (
             <div className="relative z-50 grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-x-2 bg-card sm:gap-x-3">

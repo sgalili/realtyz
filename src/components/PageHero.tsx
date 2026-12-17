@@ -695,10 +695,10 @@ export function PageHero() {
             Admin the section switcher takes the title's place. */}
         {location.pathname.startsWith('/super-admin') && ritaChatHero ? (
           <div className="absolute left-1/2 top-1/2 flex max-w-[60vw] -translate-x-1/2 -translate-y-1/2 items-center gap-2">
+            {/* Photo and name together open the person's own CRM card; its back arrow returns to this chat. */}
             {ritaChatHero.onAvatar
-              ? <button type="button" onClick={ritaChatHero.onAvatar} aria-label={`כרטיס הלקוח של ${ritaChatHero.name}`} title="כרטיס הלקוח" className="shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-foreground/60"><VoterAvatar fullName={ritaChatHero.name} profilePictureUrl={ritaChatHero.avatarUrl} className="h-9 w-9" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /></button>
-              : <VoterAvatar fullName={ritaChatHero.name} profilePictureUrl={ritaChatHero.avatarUrl} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" />}
-            <h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{ritaChatHero.name}</h1>
+              ? <button type="button" onClick={ritaChatHero.onAvatar} aria-label={`כרטיס הלקוח של ${ritaChatHero.name}`} title="כרטיס הלקוח" className="flex min-w-0 items-center gap-2 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-foreground/60"><VoterAvatar fullName={ritaChatHero.name} profilePictureUrl={ritaChatHero.avatarUrl} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><span className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{ritaChatHero.name}</span></button>
+              : <><VoterAvatar fullName={ritaChatHero.name} profilePictureUrl={ritaChatHero.avatarUrl} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{ritaChatHero.name}</h1></>}
           </div>
         ) : location.pathname.startsWith('/super-admin') ? (
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
