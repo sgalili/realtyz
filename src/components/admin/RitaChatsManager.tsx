@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Plus, X } from 'lucide-react';
+import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Paperclip, X } from 'lucide-react';
 import { resumeBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -144,6 +144,15 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
   const listBoxRef = useRef<HTMLDivElement>(null);
+  // The chat reaches the bottom edge of the screen, so the typing field sits on it.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [frameH, setFrameH] = useState(0);
+  useEffect(() => {
+    const fit = () => { const el = frameRef.current; if (el) setFrameH(Math.max(420, Math.round(window.innerHeight - el.getBoundingClientRect().top - 2))); };
+    fit(); const t = window.setTimeout(fit, 300);
+    window.addEventListener('resize', fit);
+    return () => { window.clearTimeout(t); window.removeEventListener('resize', fit); };
+  }, []);
   const guest = !session.user_id;
   const name = guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום';
   const messageKey = ['rita-live-messages', gate.uid, session.id, [...session.sessionIds].sort()] as const;
@@ -232,7 +241,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
   }, [name, avatarUrl, guest]);
   // What this conversation is, in plain words; the invitation stage opens the person's card with its full history.
   const kind = wa ? 'ריטה מזמינה להצטרף ל TORAFF בוואטסאפ' : human ? 'אתה עונה ידנית, ריטה מושהית' : 'שיחה עם ריטה במערכת';
-  return <div dir="rtl" className="flex h-[calc(100dvh-11.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card">
+  return <div ref={frameRef} dir="rtl" style={frameH ? { height: frameH } : undefined} className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card">
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/50 px-3 py-2 text-sm text-muted-foreground">
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="break-words">{kind}</span>
@@ -284,7 +293,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
       <ChatComposerField>
         <ChatMessageInput aria-label="תוכן ההודעה" placeholder={attachment ? `מצורף: ${attachment.name}` : 'הקלד הודעה'} value={text} onChange={e => setText(e.target.value)} onText={t => setText(current => current ? `${current} ${t}` : t)} />
         {attachment && <button type="button" aria-label="הסרת הקובץ המצורף" title="הסרת הקובץ המצורף" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setAttachment(null)}><X className="h-5 w-5" /></button>}
-        <button type="button" aria-label="צירוף קובץ" title="צירוף קובץ" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => fileRef.current?.click()}><Plus className="h-6 w-6" /></button>
+        <button type="button" aria-label="צירוף קובץ" title="צירוף קובץ" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => fileRef.current?.click()}><Paperclip className="h-6 w-6" /></button>
       </ChatComposerField>
       <ChatAudioButton hasContent={canSend} pending={reply.isPending} onRecorded={setAttachment} onSend={() => { if (canSend && !reply.isPending) reply.mutate(); }} className="h-11 w-11 bg-[#00a884] text-white hover:bg-[#008f6f] [&_svg]:!size-5" />
     </ChatComposerForm>
