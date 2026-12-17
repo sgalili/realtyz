@@ -868,6 +868,34 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_chat_threads: {
+        Row: {
+          created_at: string
+          id: string
+          last_message_at: string
+          title: string | null
+          user_id: string
+          workspace_owner_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          title?: string | null
+          user_id: string
+          workspace_owner_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          title?: string | null
+          user_id?: string
+          workspace_owner_id?: string | null
+        }
+        Relationships: []
+      }
       ai_content_logs: {
         Row: {
           created_at: string | null
@@ -920,6 +948,7 @@ export type Database = {
           id: string
           payload: NonNullable<Json>
           role: string
+          thread_id: string | null
           user_id: string
           workspace_owner_id: string | null
         }
@@ -930,6 +959,7 @@ export type Database = {
           id?: string
           payload?: NonNullable<Json>
           role: string
+          thread_id?: string | null
           user_id: string
           workspace_owner_id?: string | null
         }
@@ -939,10 +969,19 @@ export type Database = {
           id?: string
           payload?: NonNullable<Json>
           role?: string
+          thread_id?: string | null
           user_id?: string
           workspace_owner_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ai_drawer_history_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "ai_chat_threads"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       api_configs: {
         Row: {
