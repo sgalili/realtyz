@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
-import { cloneElement, isValidElement, useEffect, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { fmtILS } from '@/lib/formatCurrency';
 import type { LucideIcon } from 'lucide-react';
@@ -74,11 +74,13 @@ function perkGroup(text: string): 'edu' | 'transport' | 'other' {
   return 'other';
 }
 
-export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFavorite, onClose, onContactContext, actions, gallery, hideRewards = false, rewardFacts, headline, onCollapse, collapseInTitle = false }: { idOrSlug: string; /** The row title above already holds the X, so the headline takes its place at the end. */ collapseInTitle?: boolean; /** Replaces the title when the row above already shows it (the price, for example). */ headline?: ReactNode; /** A clear collapse button at the top of the open card. */ onCollapse?: () => void; hideRewards?: boolean; isFav?: boolean; onFavorite?: () => void; onClose?: () => void; onContactContext?: (context: { options: LeadContactOptions | null; premsg: string }) => void; actions?: ReactNode; gallery?: ReactNode; rewardFacts?: RewardFacts }) {
+export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFavorite, onClose, onContactContext, actions, gallery, hideRewards = false, rewardFacts, headline, onCollapse, collapseInTitle = false, toolbar }: { idOrSlug: string; /** The owner's frozen tools row (like the client card): it opens panels below itself and the card dims meanwhile. */ toolbar?: (control: { onPanelChange: (open: boolean) => void; closeSignal: number }) => ReactNode; /** The row title above already holds the X, so the headline takes its place at the end. */ collapseInTitle?: boolean; /** Replaces the title when the row above already shows it (the price, for example). */ headline?: ReactNode; /** A clear collapse button at the top of the open card. */ onCollapse?: () => void; hideRewards?: boolean; isFav?: boolean; onFavorite?: () => void; onClose?: () => void; onContactContext?: (context: { options: LeadContactOptions | null; premsg: string }) => void; actions?: ReactNode; gallery?: ReactNode; rewardFacts?: RewardFacts }) {
   const { user } = useAuth();
   const { activeWorkspaceId, loading: workspaceLoading } = useWorkspace();
   const navigate = useNavigate();
   const favorites = useListingFavorites();
+  const [toolOpen, setToolOpen] = useState(false);
+  const [closeSignal, setCloseSignal] = useState(0);
   useEffect(() => { void (supabase as any).rpc('track_listing_view', { _id_or_slug: idOrSlug }); }, [idOrSlug]);
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['public-listing-expanded', idOrSlug, user?.id, activeWorkspaceId],
@@ -203,15 +205,17 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
 
   return (
     <div dir="rtl" className="min-w-0 max-w-full space-y-5 text-base [container-type:inline-size]">
+      {toolbar?.({ onPanelChange: setToolOpen, closeSignal })}
+      <div className={`min-w-0 space-y-5 transition-opacity duration-500 ${toolOpen ? 'cursor-pointer opacity-35' : 'opacity-100'}`} onClickCapture={event => { if (!toolOpen) return; event.preventDefault(); event.stopPropagation(); setCloseSignal(value => value + 1); }} aria-hidden={toolOpen ? true : undefined}>
       <header className="min-w-0 space-y-3 pb-1">
         <div data-expanded-title-row className="flex min-w-0 items-start gap-2">
           {/* With a collapse control: the menu on the start side, the price, and a plain X at the end. */}
-          {onCollapse && <div className="-ms-1 flex shrink-0 items-center" onClick={event => event.stopPropagation()}>{actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />)}</div>}
+          {onCollapse && !toolbar && <div className="-ms-1 flex shrink-0 items-center" onClick={event => event.stopPropagation()}>{actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />)}</div>}
           {headline !== undefined ? <div className={collapseInTitle ? 'flex min-w-0 flex-1 justify-end' : 'min-w-0 flex-1'}>{headline}</div> : <h2 className="min-w-0 flex-1 break-words text-base font-bold">{listing.title}</h2>}
           <div className="flex shrink-0 items-center gap-1" onClick={event => event.stopPropagation()}>
             {onCollapse && !collapseInTitle && <Button type="button" variant="ghost" size="icon" onClick={onCollapse} aria-label="סגירת הכרטיסייה" title="סגירה" className="h-9 w-9 [&_svg]:!size-6"><X /></Button>}
             {onClose && <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="סגירת פרטי הנכס" title="סגירה"><X className="h-5 w-5" /></Button>}
-            {!onCollapse && (actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />))}
+            {!onCollapse && !toolbar && (actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />))}
           </div>
         </div>
         <BrokerAttribution listingId={listing.id} compact brokerName={listing.brokerName} officeName={listing.officeName} licenceNumber={listing.brokerLicenceNumber} logoUrl={listing.agencyLogoUrl} publisherKind={listing.publisherKind} dealType={listing.dealType} exclusive={a.isAssetExclusive === true} guestStack={!user} trailing={listing.id && (!hideRewards || !user) ? <PropertyCommissionIcons listingId={listing.id} raw={raw} facts={rewardFacts} /> : undefined} />
@@ -313,6 +317,7 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
       )}
 
       </aside>
+      </div>
       </div>
     </div>
   );

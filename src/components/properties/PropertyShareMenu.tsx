@@ -72,6 +72,7 @@ export function PropertyShareMenu({
   onOpenChange,
   hideTrigger = false,
   hideOpenPage = false,
+  inline = false,
 }: {
   results: UnifiedResult[];
   iconOnly?: boolean;
@@ -89,12 +90,14 @@ export function PropertyShareMenu({
   hideTrigger?: boolean;
   /** Hides the "פתח דף" item (used where a standalone open-page button exists). */
   hideOpenPage?: boolean;
+  /** Inside a toolbar panel: channel chips and the form in place, no menu and no popup. */
+  inline?: boolean;
 }) {
   const navigate = useNavigate();
   const { isPartnerMode } = useAppMode();
   const { isAffiliateOnly } = useUserRole();
   const [busy, setBusy] = useState(false);
-  const [recipientMode, setRecipientMode] = useState<Exclude<ShareMode, 'copy'> | null>(null);
+  const [recipientMode, setRecipientMode] = useState<Exclude<ShareMode, 'copy'> | null>(inline ? 'whatsapp' : null);
   const [recipientName, setRecipientName] = useState('');
   const [recipientValue, setRecipientValue] = useState('');
   const [prepared, setPrepared] = useState<PreparedPropertyShare[]>([]);
@@ -118,6 +121,7 @@ export function PropertyShareMenu({
   const count = results.length;
 
   const closeDialog = () => {
+    if (inline) { onOpenChange?.(false); setRecipientName(''); setRecipientValue(''); return; }
     setRecipientMode(null);
     setRecipientName('');
     setRecipientValue('');
@@ -184,6 +188,37 @@ export function PropertyShareMenu({
     }
   };
 
+  const formBody = <>
+        <div className="space-y-3 py-2">
+          <div className="space-y-1.5"><Label htmlFor="share-recipient-name" className="text-base">שם</Label><Input id="share-recipient-name" className="text-base" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></div>
+          <div className="space-y-1.5">
+            <Label htmlFor="share-recipient-value" className="text-base">{recipientMode === 'email' ? 'אימייל' : 'טלפון'}</Label>
+            <Input id="share-recipient-value" type={recipientMode === 'email' ? 'email' : 'tel'} inputMode={recipientMode === 'email' ? 'email' : 'tel'} className="text-base" value={recipientValue} onChange={(event) => setRecipientValue(event.target.value)} />
+          </div>
+          {recipientMode === 'whatsapp' && <WhatsAppShareComposer prepared={prepared} preparing={preparing || templatesLoading} recipientName={recipientName} recipientPhone={recipientValue}
+            officialPreview={readyMessage?.preview ?? null}
+            officialUnavailable={readyMessage ? null : prepareError || (templateError ? 'לא ניתן לטעון את תבנית הוואטסאפ הרשמי. אפשר לשלוח מהוואטסאפ שלך.' : 'תבנית שיתוף נכס מאושרת אינה זמינה כרגע. אפשר לשלוח מהוואטסאפ שלך.')}
+            onSendOfficial={() => run('whatsapp')} onDone={closeDialog} />}
+        </div>
+        {busy && <SendingStatusTicker />}
+        {recipientMode !== 'whatsapp' && <>
+        <div className="flex flex-row items-center justify-between gap-2 pt-1">
+          <Button variant="outline" onClick={closeDialog}>ביטול</Button>
+          <Button disabled={busy || !recipientValue.trim()} onClick={() => recipientMode && void run(recipientMode)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'שליחה'}</Button>
+        </div>
+        </>}
+  </>;
+  if (inline) {
+    const chips: Array<[Exclude<ShareMode, 'copy'>, string]> = [['whatsapp', 'וואטסאפ'], ['sms', 'SMS'], ['email', 'אימייל']];
+    return <div dir="rtl" className="space-y-2 p-3">
+      <div role="radiogroup" aria-label="ערוץ השיתוף" className="flex flex-wrap gap-2">
+        {chips.map(([mode, text]) => <button key={mode} type="button" role="radio" aria-checked={recipientMode === mode} onClick={() => setRecipientMode(mode)} className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${recipientMode === mode ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>{text}</button>)}
+        <button type="button" onClick={() => void run('copy')} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-semibold text-muted-foreground hover:bg-muted"><Copy className="h-4 w-4" />העתקת קישור</button>
+      </div>
+      {formBody}
+    </div>;
+  }
+
   return (
     <>
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -236,24 +271,7 @@ export function PropertyShareMenu({
     <Dialog open={recipientMode !== null} onOpenChange={(open) => { if (!open) closeDialog(); }}>
       <DialogContent dir="rtl" className="max-h-[94dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader><DialogTitle className="text-right text-xl">{recipientMode === 'whatsapp' ? 'שיתוף נכס בוואטסאפ' : 'פרטי מקבל/ת השיתוף'}</DialogTitle></DialogHeader>
-        <div className="space-y-3 py-2">
-          <div className="space-y-1.5"><Label htmlFor="share-recipient-name" className="text-base">שם</Label><Input id="share-recipient-name" className="text-base" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></div>
-          <div className="space-y-1.5">
-            <Label htmlFor="share-recipient-value" className="text-base">{recipientMode === 'email' ? 'אימייל' : 'טלפון'}</Label>
-            <Input id="share-recipient-value" type={recipientMode === 'email' ? 'email' : 'tel'} inputMode={recipientMode === 'email' ? 'email' : 'tel'} className="text-base" value={recipientValue} onChange={(event) => setRecipientValue(event.target.value)} />
-          </div>
-          {recipientMode === 'whatsapp' && <WhatsAppShareComposer prepared={prepared} preparing={preparing || templatesLoading} recipientName={recipientName} recipientPhone={recipientValue}
-            officialPreview={readyMessage?.preview ?? null}
-            officialUnavailable={readyMessage ? null : prepareError || (templateError ? 'לא ניתן לטעון את תבנית הוואטסאפ הרשמי. אפשר לשלוח מהוואטסאפ שלך.' : 'תבנית שיתוף נכס מאושרת אינה זמינה כרגע. אפשר לשלוח מהוואטסאפ שלך.')}
-            onSendOfficial={() => run('whatsapp')} onDone={closeDialog} />}
-        </div>
-        {busy && <SendingStatusTicker />}
-        {recipientMode !== 'whatsapp' && <>
-        <div className="flex flex-row items-center justify-between gap-2 pt-1">
-          <Button variant="outline" onClick={closeDialog}>ביטול</Button>
-          <Button disabled={busy || !recipientValue.trim()} onClick={() => recipientMode && void run(recipientMode)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'שליחה'}</Button>
-        </div>
-        </>}
+        {formBody}
       </DialogContent>
     </Dialog>
     </>
