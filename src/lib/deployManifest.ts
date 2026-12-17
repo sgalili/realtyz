@@ -18,6 +18,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261217220000_signup_source', what: 'שמירת המקור של כל נרשם' },
   { name: '20261217230000_super_admin_set_user_type', what: 'שינוי סוג משתמש בסופר אדמין' },
   { name: '20261218000000_welcome_whatsapp', what: 'הודעת ברוכים הבאים מריטה בוואטסאפ' },
+  { name: '20261218010000_profiles_archive', what: 'ארכיון משתמשים בסופר אדמין' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

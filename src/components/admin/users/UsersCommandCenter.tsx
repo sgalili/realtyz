@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LayoutGrid, List, Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
+import { Archive, LayoutGrid, List, Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -19,7 +19,7 @@ import { Face, SignupDetails } from './RecentSignupsSummary';
 import { UserNudgeDialog } from './UserNudgeDialog';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 
-export type CommandAccount = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null; gender?: string | null; is_suspended?: boolean | null };
+export type CommandAccount = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null; gender?: string | null; is_suspended?: boolean | null; archived_at?: string | null };
 type StatusKey = 'new' | 'active' | 'dormant' | 'stuck';
 type TabKey = 'recent' | StatusKey | 'all';
 
@@ -66,7 +66,7 @@ const suggestion = (s: StatusKey, f: boolean) => ({
   active: '',
 })[s];
 
-export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect }: {
+export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds }: {
   accounts: CommandAccount[];
   /** Accounts created by the broker/developer import; until they sign in they are managed only in the import area. */
   isImported: (id: string) => boolean;
@@ -88,6 +88,10 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
   onToggleSuspend: (a: CommandAccount) => void;
   /** Quick inline editors for an open card: user type, wallet credits, invitations. */
   renderControls: (a: CommandAccount) => ReactNode;
+  /** A long press on a card starts multi selection with that card. */
+  onLongPressSelect: (id: string) => void;
+  /** The ids shown now (current tab or archive), for "select all". */
+  onVisibleIds: (ids: string[]) => void;
   selecting: boolean;
   selected: string[];
   onToggleSelect: (id: string) => void;
@@ -102,8 +106,30 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
   const pulse = useUsersPulse(allIds);
   const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? null;
   // Imported accounts that never signed in are not our users yet: they stay in the import area.
-  const waiting = allAccounts.filter(a => isImported(a.id) && !signedInOf(a));
-  const accounts = useMemo(() => allAccounts.filter(a => !(isImported(a.id) && !(pulse.signedInOf(a.id) ?? a.last_sign_in_at))), [allAccounts, isImported, pulse]);
+  // "כולם" shows every registered account; the status tabs leave out imported accounts that never signed in. Archived accounts show only in the archive.
+  const live = useMemo(() => allAccounts.filter(a => !a.archived_at), [allAccounts]);
+  const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at), [allAccounts]);
+  const waiting = live.filter(a => isImported(a.id) && !signedInOf(a));
+  const accounts = useMemo(() => live.filter(a => !(isImported(a.id) && !(pulse.signedInOf(a.id) ?? a.last_sign_in_at))), [live, isImported, pulse]);
+  const [archiveView, setArchiveView] = useState(false);
+  const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
+  const pressProps = (id: string) => ({
+    onPointerDown: (e: RPointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const timer = window.setTimeout(() => { if (press.current) press.current.fired = true; onLongPressSelect(id); navigator.vibrate?.(30); }, 550);
+      press.current = { timer, x: e.clientX, y: e.clientY, fired: false };
+    },
+    onPointerMove: (e: RPointerEvent) => { const p = press.current; if (p && !p.fired && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) { clearTimeout(p.timer); press.current = null; } },
+    onPointerUp: () => { if (press.current && !press.current.fired) { clearTimeout(press.current.timer); press.current = null; } },
+    onPointerCancel: () => { if (press.current) clearTimeout(press.current.timer); press.current = null; },
+    onContextMenu: (e: RMouseEvent) => e.preventDefault(),
+  });
+  /** A click right after a long press, or while selecting, does not open the card. */
+  const tapCard = (a: CommandAccount, open: boolean) => {
+    if (press.current?.fired) { press.current = null; return; }
+    if (selecting) { if (canDelete(a.id)) onToggleSelect(a.id); return; }
+    setOpenId(open ? null : a.id);
+  };
   const originOf = (a: CommandAccount) => {
     const base = sourceOf(a.id);
     const first = pulse.firstRitaChannelOf(a.id);
@@ -196,9 +222,9 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
       const credits = balanceOf(a.id) ?? 0;
       const open = openId === a.id;
       return <Fragment key={a.id}>
-        <TableRow className={a.is_suspended ? 'opacity-60' : ''}>
+        <TableRow {...pressProps(a.id)} className={`select-none [-webkit-touch-callout:none] ${a.is_suspended ? 'opacity-60' : ''}`}>
           {selecting && <TableCell>{canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}</TableCell>}
-          <TableCell className="min-w-40"><button type="button" aria-expanded={open} className="flex items-center gap-2 text-right font-semibold text-primary hover:underline" onClick={() => setOpenId(open ? null : a.id)}>
+          <TableCell className="min-w-40"><button type="button" aria-expanded={open} className="flex items-center gap-2 text-right font-semibold text-primary hover:underline" onClick={() => tapCard(a, open)}>
             <span className={`shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-card ${st.ring}`}><Face account={a} size="h-8 w-8" /></span>
             <span className="min-w-0"><span className="block break-words">{name}</span><span className="block text-[11px] font-normal text-muted-foreground">{roleLabel(a.id)}</span></span>
           </button></TableCell>
@@ -228,21 +254,26 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
     const ref = last?.at ?? pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? a.created_at;
     return now - Date.parse(ref) < 7 * DAY ? 'active' : 'dormant';
   };
-  const sorted = useMemo(() => [...accounts].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), [accounts]);
-  const withStatus = sorted.map(a => ({ a, s: statusOf(a) }));
+  const newestFirst = (xs: CommandAccount[]) => [...xs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const sorted = useMemo(() => newestFirst(live), [live]);
+  const withStatus = newestFirst(accounts).map(a => ({ a, s: statusOf(a) }));
   const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? true : key === 'recent' ? Date.now() - Date.parse(row.a.created_at) < 14 * DAY : key === 'new' ? row.s === 'new' : row.s === key;
-  const count = (key: TabKey) => withStatus.filter(r => inTab(key, r)).length;
-  const visible = withStatus.filter(r => inTab(tab, r));
+  const count = (key: TabKey) => key === 'all' ? live.length : withStatus.filter(r => inTab(key, r)).length;
+  const visible = archiveView ? newestFirst(archived).map(a => ({ a, s: statusOf(a) }))
+    : tab === 'all' ? sorted.map(a => ({ a, s: statusOf(a) })) : withStatus.filter(r => inTab(tab, r));
+  const visibleKey = visible.map(r => r.a.id).join(',');
+  useEffect(() => { onVisibleIds(visibleKey ? visibleKey.split(',') : []); }, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
   // Active users sort by their latest action; the rest keep the newest signup first.
   if (tab === 'active' || tab === 'dormant') visible.sort((x, y) => (pulse.lastActionOf(y.a.id)?.at ?? '').localeCompare(pulse.lastActionOf(x.a.id)?.at ?? ''));
-  useEffect(() => setLimit(30), [tab, accounts.length]);
+  useEffect(() => setLimit(30), [tab, archiveView, accounts.length]);
   const fresh = sorted.filter(a => Date.parse(a.created_at) > since.current).length;
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div role="tablist" aria-label="סינון משתמשים לפי מצב" className="grid grid-cols-5 gap-1.5">
-      {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); setOpenId(null); }}
-        className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
+    <div role="tablist" aria-label="סינון משתמשים לפי מצב" className="sticky top-[6px] z-30 grid grid-cols-5 gap-1.5 bg-background py-1.5 before:absolute before:inset-x-0 before:-top-[6px] before:h-[6px] before:bg-background before:content-['']">
+      {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
+        className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
@@ -252,6 +283,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
         <PackageOpen className="h-4 w-4 shrink-0" aria-hidden />
         <span className="truncate"><b className="tabular-nums text-foreground">{waiting.filter(x => notInvited(x.id)).length.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
       </button> : <span className="flex-1" />}
+      {archived.length > 0 && <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>}
       <Button variant="outline" size="icon" className="shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
     </div>
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
@@ -269,10 +301,10 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
         const myNotes = notes.data?.[a.id] ?? [];
         const lastNudge = myNotes.find(n => n.kind === 'nudge');
         const isNew = Date.parse(a.created_at) > since.current;
-        return <li key={a.id} className={`overflow-hidden rounded-2xl border border-s-4 bg-card shadow-sm ${st.edge} ${a.is_suspended ? 'opacity-60' : ''}`}>
+        return <li key={a.id} {...pressProps(a.id)} className={`select-none overflow-hidden rounded-2xl border border-s-4 bg-card shadow-sm [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
           <div className="flex items-start gap-2 px-2.5 pt-2.5">
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
-            <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => setOpenId(open ? null : a.id)}>
+            <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
               <span className={`shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
