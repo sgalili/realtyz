@@ -3585,6 +3585,13 @@
       "when": 1797537451543,
       "tag": "0510_green_instance_health_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1797537511543,
+      "tag": "0511_rita_window_nudge_channel_applied",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ import { SelectBox } from '@/components/ui/multi-select-controls';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
+import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
 import { UserNudgeDialog } from './UserNudgeDialog';
@@ -487,6 +488,20 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const showLines = () => { setWaitHidden(false); setWelcomeHidden(false); setNudgeHidden(false); };
   const eye = anyHidden ? <button type="button" onClick={showLines} aria-label="הצגת השורות שהוסתרו" title="הצגת השורות שהוסתרו" className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><Eye className="h-4 w-4" /></button> : null;
   const waitingCount = waiting.filter(x => notInvited(x.id)).length;
+  // Each user's client card in the Super Admin's own CRM (by phone), so every card shows Rita's mode for that conversation.
+  const shownPhones = view === 'list' ? [] : visible.slice(0, limit).map(({ a }) => String(a.phone ?? '').replace(/\D/g, '')).filter(d => d.length >= 9);
+  const phoneVariants = [...new Set(shownPhones.flatMap(d => { const local = d.startsWith('972') ? `0${d.slice(3)}` : d; const intl = local.startsWith('0') ? `972${local.slice(1)}` : d; return [local, intl, `+${intl}`]; }))];
+  const userLeads = useQuery({
+    queryKey: ['admin-user-leads', user?.id, phoneVariants.join(',')], enabled: !!user?.id && phoneVariants.length > 0, staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('leads').select('id, full_name, phone_number, rita_mode, ai_autopilot').eq('assigned_to', user!.id).in('phone_number', phoneVariants);
+      if (error) throw error;
+      const byDigits = new Map<string, { id: string; full_name: string | null; rita_mode: string | null; ai_autopilot: boolean | null }>();
+      for (const l of data ?? []) { const d = String(l.phone_number ?? '').replace(/\D/g, ''); byDigits.set(d.startsWith('0') ? `972${d.slice(1)}` : d, l as never); }
+      return byDigits;
+    },
+  });
+  const leadOf = (phone: string | null | undefined) => { const d = String(phone ?? '').replace(/\D/g, ''); return userLeads.data?.get(d.startsWith('0') ? `972${d.slice(1)}` : d) ?? null; };
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
@@ -538,7 +553,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const lastNudge = myNotes.find(n => n.kind === 'nudge');
         const isNew = Date.parse(a.created_at) > since.current;
         return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none overflow-hidden rounded-2xl border border-s-4 bg-card shadow-sm [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
-          <div className="flex items-start gap-2 px-2.5 pt-2.5">
+          <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
+            {/* Rita's mode for this user's conversation, in the card's bottom left corner: mine or Rita's face, official or personal. */}
+            {leadOf(a.phone) && <span className="absolute bottom-[-6px] left-1 z-10"><LeadRitaModeBadge leadId={leadOf(a.phone)!.id} leadName={leadOf(a.phone)!.full_name ?? name} leadMode={leadOf(a.phone)!.rita_mode} leadAutopilot={leadOf(a.phone)!.ai_autopilot} className="h-8 w-8" /></span>}
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
               <span className={`shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
@@ -558,7 +575,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">{stage}</span>
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
                 </span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className={`mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground ${leadOf(a.phone) ? 'pe-9' : ''}`}>
                   <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-sky-500/10 px-1.5 py-0.5 font-medium text-sky-700" title="מאיפה הגיע"><Compass className="h-3 w-3" aria-hidden />{originOf(a)}</span>
                   {officeOf(a.id) && <span className="min-w-0 truncate">{officeOf(a.id)}</span>}
                 </span>
