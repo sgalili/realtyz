@@ -360,7 +360,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-40`;
     return (
     <div className={compact ? "flex items-center gap-1" : "flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2"} role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
-            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="הודעת וואטסאפ (ברירת מחדל: הרשמי של ריטה)" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, status: s, credits })}><WhatsAppIcon className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="הודעת וואטסאפ" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, status: s, credits })}><WhatsAppIcon className="h-4 w-4" /></button>
             <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
             <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
@@ -614,7 +614,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
                   {licenseOf?.(a.id) && <LicenseShield state={licenseOf(a.id)!} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
                   <span className="truncate text-sm font-bold">{name}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(a.id)}</span>
+                  {/* A broker is plain from the license shield; only other roles (partner, developer) are named. */}
+                  {!/^מתווכ/.test(roleLabel(a.id)) && <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(a.id)}</span>}
                   <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-14`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>

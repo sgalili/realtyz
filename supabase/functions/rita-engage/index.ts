@@ -8,13 +8,20 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-engage', '2026-12-18f');
+reportDeployed('rita-engage', '2026-12-18g');
 
 const OFFICIAL = '972537983832';
 const WELCOME_CREDITS = 20;
 const DAILY_CREDITS = 5;
 export const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
 const CHECKIN_BODY = 'היי {{1}}, כאן ריטה מצוות TORAFF.\n\n{{2}}\n\nאפשר לענות לי כאן בכל שאלה, אני זמינה בשבילך.';
+// The same check in, in the name of a person from the team (the Super Admin), from the official TORAFF number.
+export const TEAM_TEMPLATE = 'toraff_team_checkin_v1';
+const TEAM_BODY = 'היי {{1}}, כאן {{2}} מצוות TORAFF.\n\n{{3}}\n\nאפשר לענות לי כאן בכל שאלה.';
+const TEMPLATE_DEF: Record<string, { body: string; example: string[] }> = {
+  [CHECKIN_TEMPLATE]: { body: CHECKIN_BODY, example: ['ישראל', 'ראיתי שנרשמת, ורציתי להראות לך איך מעלים נכס ראשון ומפרסמים אותו בכמה דקות.'] },
+  [TEAM_TEMPLATE]: { body: TEAM_BODY, example: ['ישראל', 'שי', 'ראיתי שנרשמת, ורציתי להראות לך איך מעלים נכס ראשון ומפרסמים אותו בכמה דקות.'] },
+};
 const STATUS_HE: Record<string, string> = { new: 'נרשם לאחרונה ועוד לא ביצע פעולה', active: 'פעיל במערכת', dormant: 'היה פעיל ונעלם', stuck: 'נרשם מזמן ועוד לא התחיל' };
 
 const Item = z.object({ user_id: z.string().uuid(), status: z.string().max(20).optional(), facts: z.string().max(600).optional(), text: z.string().max(700).optional() });
@@ -26,6 +33,9 @@ const schema = z.object({
   // personal: from the Super Admin's own connected WhatsApp (the default); official: Rita's number with an approved template.
   via: z.enum(['personal', 'official']).optional(),
   template: z.string().max(120).optional(),
+  // On the official number: in Rita's name (her template) or in the sender's own name (the team template).
+  as_who: z.enum(['rita', 'self']).optional(),
+  sender: z.string().max(40).optional(),
 });
 // Friendly Hebrew names for the official templates Rita uses; any other approved template is named by its opening words.
 const TEMPLATE_HE: Record<string, string> = { [CHECKIN_TEMPLATE]: 'בדיקה אישית מריטה' };
@@ -121,12 +131,23 @@ Deno.serve(async req => {
     if (!res.ok || data.error) throw new Error(data?.error?.message ?? `[${res.status}]`);
     return data;
   };
-  const templateStatus = async (): Promise<string> => {
-    if (!waReady) return 'UNKNOWN';
+  const templateInfo = async (name: string): Promise<{ status: string; id?: string }> => {
+    if (!waReady) return { status: 'UNKNOWN' };
     try {
-      const live = await call(`${cfg!.waba_id}/message_templates?name=${CHECKIN_TEMPLATE}&fields=name,status,language&limit=20`);
-      return live.data?.find((t: { name: string; language: string }) => t.name === CHECKIN_TEMPLATE && t.language === 'he')?.status ?? 'NOT_REGISTERED';
-    } catch { return 'UNKNOWN'; }
+      const live = await call(`${cfg!.waba_id}/message_templates?name=${name}&fields=id,name,status,language&limit=20`);
+      const t = live.data?.find((x: { name: string; language: string }) => x.name === name && x.language === 'he');
+      return t ? { status: String(t.status), id: String(t.id) } : { status: 'NOT_REGISTERED' };
+    } catch { return { status: 'UNKNOWN' }; }
+  };
+  const templateStatus = async (name = CHECKIN_TEMPLATE): Promise<string> => (await templateInfo(name)).status;
+  // Submit to Meta: a new template, or a rejected one edited and sent again for review.
+  const submit = async (name: string): Promise<string> => {
+    const info = await templateInfo(name);
+    const def = TEMPLATE_DEF[name];
+    const components = [{ type: 'BODY', text: def.body, example: { body_text: [def.example] } }];
+    if (info.status === 'NOT_REGISTERED') return String((await call(`${cfg!.waba_id}/message_templates`, { name, language: 'he', category: 'MARKETING', components })).status ?? 'PENDING');
+    if ((info.status === 'REJECTED' || info.status === 'PAUSED') && info.id) { await call(info.id, { components }); return 'PENDING'; }
+    return info.status;
   };
 
   // Approved Hebrew templates that can carry this invitation: plain text, at most the name and the personal line.
@@ -163,14 +184,14 @@ Deno.serve(async req => {
     return String(data.idMessage);
   };
 
-  if (action === 'status') return json({ template: await templateStatus(), body: CHECKIN_BODY });
+  if (action === 'status') { const [template, team] = await Promise.all([templateStatus(CHECKIN_TEMPLATE), templateStatus(TEAM_TEMPLATE)]); return json({ template, team, body: CHECKIN_BODY, team_body: TEAM_BODY }); }
+  // Both check in templates (Rita's and the team's): any that is missing or was rejected goes to Meta for review.
   if (action === 'register') {
     if (!waReady) return json({ error: 'פרטי חשבון WhatsApp הרשמי אינם זמינים' }, 503);
-    const current = await templateStatus();
-    if (current !== 'NOT_REGISTERED') return json({ status: current });
     try {
-      const t = await call(`${cfg!.waba_id}/message_templates`, { name: CHECKIN_TEMPLATE, language: 'he', category: 'MARKETING', components: [{ type: 'BODY', text: CHECKIN_BODY, example: { body_text: [['ישראל', 'ראיתי שנרשמת, ורציתי להראות לך איך מעלים נכס ראשון ומפרסמים אותו בכמה דקות.']] } }] });
-      return json({ status: t.status ?? 'PENDING' });
+      const status = await submit(CHECKIN_TEMPLATE);
+      const team = await submit(TEAM_TEMPLATE);
+      return json({ status, template: status, team });
     } catch (e) { return json({ error: e instanceof Error ? e.message : 'הרישום נכשל' }, 502); }
   }
 
@@ -188,6 +209,7 @@ Deno.serve(async req => {
   }
   const template = await templateStatus();
   const templates = await approvedTemplates();
+  const teamApproved = via === 'official' && parsed.data.as_who === 'self' ? (await templateStatus(TEAM_TEMPLATE)) === 'APPROVED' : false;
   const pickTemplate = (name?: string | null) => templates.find(t => t.name === name) ?? templates[0] ?? null;
   const personalByCaller = new Map<string, GreenCreds | null>();
   const credsFor = async (by: string | null) => { const k = by ?? ''; if (!personalByCaller.has(k)) personalByCaller.set(k, await personalCreds(by)); return personalByCaller.get(k) ?? null; };
@@ -233,18 +255,22 @@ Deno.serve(async req => {
     if (!p || !line || p.is_suspended) { results.push({ user_id: it.user_id, app: false, whatsapp: 'skipped' }); continue; }
     const name = firstNameOf(p.full_name);
     const channel = due[index]?.via ?? via;
-    const tpl = channel === 'official' ? pickTemplate(due[index]?.template ?? parsed.data.template) : null;
+    const sender = oneLine(parsed.data.sender ?? '').slice(0, 40);
+    const asTeam = channel === 'official' && parsed.data.as_who === 'self' && !!sender && !due[index];
+    const tpl = channel === 'official' ? (asTeam ? (teamApproved ? { name: TEAM_TEMPLATE, label: '', body: TEAM_BODY, vars: 3 } : null) : pickTemplate(due[index]?.template ?? parsed.data.template)) : null;
     const creds = channel === 'personal' ? await credsFor(by) : null;
-    const fill = (body: string) => body.replace('{{1}}', name || '').replace('{{2}}', line);
+    const fill = (body: string) => body === TEAM_BODY
+      ? body.replace('{{1}}', name || '').replace('{{2}}', sender).replace('{{3}}', line)
+      : body.replace('{{1}}', name || '').replace('{{2}}', line);
     // What the user reads: the chosen template on the official line (unless their 24 hours are open), otherwise the free message.
-    const full = fill(tpl && !open.has(p.id) ? tpl.body : CHECKIN_BODY);
+    const full = fill(tpl && !open.has(p.id) ? tpl.body : asTeam ? TEAM_BODY : CHECKIN_BODY);
     // Inside TORAFF: the message waits in the user's Rita chat.
     const { error: appErr } = await admin.from('ai_drawer_history').insert({ user_id: p.id, workspace_owner_id: p.id, role: 'assistant', content: full, payload: { source: 'rita_engage', by, scheduled: !!due[index] } });
     let wa = waMode(p.id, channel, !!creds, tpl);
     if (wa === 'free' || wa === 'template' || wa === 'personal') {
       try {
         const phone = intlPhone(p.phone)!;
-        const params = [name || 'שלום', line].slice(0, tpl?.vars ?? 0).map(text => ({ type: 'text', text }));
+        const params = (asTeam ? [name || 'שלום', sender, line] : [name || 'שלום', line]).slice(0, tpl?.vars ?? 0).map(text => ({ type: 'text', text }));
         const externalId = wa === 'personal' ? await sendPersonal(creds!, phone, full) : (await call(`${cfg!.phone_number_id}/messages`, wa === 'free'
           ? { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: full } }
           : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: tpl!.name, language: { code: 'he' }, ...(params.length ? { components: [{ type: 'body', parameters: params }] } : {}) } })).messages?.[0]?.id ?? null;

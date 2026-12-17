@@ -131,7 +131,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
     {/* How it goes out on WhatsApp: the personal line by default, or Rita's official number with an approved template. */}
     <div className="mb-2 space-y-1.5">
       <div className="flex gap-1 rounded-full bg-muted p-1 text-sm" role="radiogroup" aria-label="מאיזה וואטסאפ לשלוח">
-        {([['personal', 'הוואטסאפ האישי שלי'], ['official', 'הוואטסאפ הרשמי של ריטה']] as const).map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={via === key} disabled={sending} onClick={() => { setVia(key); setConfirm(false); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 ${via === key ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground'}`}><WhatsAppIcon className="h-4 w-4" />{label}</button>)}
+        {([['personal', 'הוואטסאפ האישי שלי'], ['official', 'הוואטסאפ הרשמי של TORAFF']] as const).map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={via === key} disabled={sending} onClick={() => { setVia(key); setConfirm(false); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 ${via === key ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground'}`}><WhatsAppIcon className="h-4 w-4" />{label}</button>)}
       </div>
       {via === 'official' && (templates.length
         ? <label className="flex items-center gap-2 text-sm"><span className="shrink-0 text-muted-foreground">תבנית</span>
