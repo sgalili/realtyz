@@ -1,6 +1,7 @@
 import { SearchReveal } from '@/components/ui/search-reveal';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -235,43 +236,57 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   useEffect(() => {
     const tabs = tabsRef.current; const parent = scrollParent(tabs); if (!tabs || !parent || parent.scrollTop > 0) return;
     // A sticky box pins inside the scroll container's padding.
-    const pinned = (parseFloat(getComputedStyle(parent).paddingTop) || 0) + (parseFloat(getComputedStyle(tabs).top) || 0);
+    const pinned = (parseFloat(getComputedStyle(parent).paddingTop) || 0) - 8;
     const extra = tabs.getBoundingClientRect().top - parent.getBoundingClientRect().top - pinned;
     if (extra > 1) setLift(l => Math.min(24, l + extra));
   }, [view]);
-  // Swiping the content up hides the search row and leaves only the five tabs pinned; swiping down shows it again.
+  // The search row scrolls away with the page while the five tabs pin. Once it is gone it folds, and comes back
+  // only on one more downward pull after the page is already at its top.
   const [barHidden, setBarHidden] = useState(false);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const [barH, setBarH] = useState(0);
+  const folded = useRef(false);
+  useLayoutEffect(() => {
+    const bar = barRef.current; if (!bar) return;
+    const read = () => setBarH(bar.offsetHeight);
+    read();
+    const ro = new ResizeObserver(read); ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
-    const last = new WeakMap<EventTarget, number>();
-    let acc = 0; let quietUntil = 0;
-    const toggle = (hide: boolean) => {
-      acc = 0;
-      if (hide && tabsRef.current?.contains(document.activeElement)) return;
-      setBarHidden(h => { if (h !== hide) quietUntil = Date.now() + 400; return hide; });
+    const scroller = () => scrollParent(tabsRef.current) ?? (document.scrollingElement as HTMLElement | null);
+    let topSince = 0; let touch: { y: number; atTop: boolean } | null = null;
+    const atTop = () => (scroller()?.scrollTop ?? 0) <= 0;
+    const show = () => { if (!folded.current) return; folded.current = false; setBarHidden(false); };
+    const onScroll = () => {
+      const el = scroller(); const tabs = tabsRef.current; const bar = barRef.current; if (!el || !tabs || !bar) return;
+      if (el.scrollTop <= 0) { if (!topSince) topSince = Date.now(); return; }
+      topSince = 0;
+      if (folded.current || tabs.contains(document.activeElement)) return;
+      // Fold only when the row has fully scrolled out above the pinned tabs, and keep the page still while it folds.
+      const isDoc = el === document.scrollingElement;
+      const rootTop = isDoc ? 0 : el.getBoundingClientRect().top;
+      const padTop = isDoc ? 0 : parseFloat(getComputedStyle(el).paddingTop) || 0;
+      const h = bar.offsetHeight;
+      // Pinned: the box sits at its sticky offset, so only the tabs show and the row is above them.
+      if (tabs.getBoundingClientRect().top > rootTop + padTop - 8 - h + 1) return;
+      folded.current = true;
+      flushSync(() => setBarHidden(true));
+      el.scrollTop = Math.max(0, el.scrollTop - h);
     };
-    const onScroll = (e: Event) => {
-      const el = e.target === document ? document.scrollingElement : e.target as Element | null;
-      if (!el || !(el instanceof Element) || !el.contains(tabsRef.current) && !tabsRef.current?.parentElement?.contains(el)) return;
-      const top = el.scrollTop; const prev = last.get(el) ?? top; last.set(el, top);
-      if (Date.now() < quietUntil) return;
-      if (top <= 0) { toggle(false); return; }
-      const d = top - prev; acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
-      if (acc > 12) toggle(true); else if (acc < -12) toggle(false);
-    };
-    // At the very top of a list nothing scrolls, so a downward swipe or wheel there still brings the row back.
-    let touchY: number | null = null;
-    const onTouchStart = (e: TouchEvent) => { touchY = e.touches[0]?.clientY ?? null; };
-    const onTouchMove = (e: TouchEvent) => { const y = e.touches[0]?.clientY; if (touchY == null || y == null) return; if (y - touchY > 24) { touchY = y; toggle(false); } };
-    const onWheel = (e: WheelEvent) => { if (e.deltaY < -8) toggle(false); };
+    const pulledAtTop = () => atTop() && topSince > 0 && Date.now() - topSince > 250;
+    const onWheel = (e: WheelEvent) => { if (e.deltaY < -4 && pulledAtTop()) show(); };
+    const onTouchStart = (e: TouchEvent) => { touch = { y: e.touches[0]?.clientY ?? 0, atTop: atTop() }; };
+    const onTouchMove = (e: TouchEvent) => { const y = e.touches[0]?.clientY; if (!touch || y == null) return; if (touch.atTop && y - touch.y > 24) { touch = null; show(); } };
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    document.addEventListener('wheel', onWheel, { passive: true });
     document.addEventListener('touchstart', onTouchStart, { passive: true });
     document.addEventListener('touchmove', onTouchMove, { passive: true });
-    document.addEventListener('wheel', onWheel, { passive: true });
     return () => {
       document.removeEventListener('scroll', onScroll, { capture: true });
+      document.removeEventListener('wheel', onWheel);
       document.removeEventListener('touchstart', onTouchStart);
       document.removeEventListener('touchmove', onTouchMove);
-      document.removeEventListener('wheel', onWheel);
     };
   }, []);
   // The list fills the screen right below the pinned tabs.
@@ -473,7 +488,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <span className="min-w-0"><span className={`block break-words ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={roleLabel(a.id) || undefined}>{name}</span></span>
           </button></TableCell>
           <TableCell><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{a.is_suspended ? 'מושהה' : st.label}</span></TableCell>
-          <TableCell className="min-w-32 text-xs">{last ? actionText(last, female) : '—'}</TableCell>
+          <TableCell className="min-w-32 text-xs">{last ? stageText(a.id, last, female) : '—'}</TableCell>
           <TableCell className="min-w-28 text-xs">{originOf(a)}</TableCell>
           <TableCell className="min-w-24 text-xs">{officeOf(a.id) || '—'}</TableCell>
           <TableCell className="text-xs tabular-nums">{Math.round(credits)}</TableCell>
@@ -495,6 +510,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const importedListings = (id: string) => Math.min(importedListingsOf(id), listings(id));
   /** Listings the user added: self Yad2 import, manual, Rita… */
   const ownListings = (id: string) => listings(id) - importedListings(id);
+  /** The latest action in one exact line: listings we imported from Yad2 are never shown as if the user added them. */
+  const stageText = (id: string, last: LastAction, female: boolean) => {
+    if (last.kind === 'listing' && ownListings(id) === 0 && importedListings(id) > 0) {
+      const n = importedListings(id);
+      return `${n === 1 ? 'נכס אחד יובא' : `${n} נכסים יובאו`} מיד 2 על ידינו · ${ago(last.at)}`;
+    }
+    return actionText(last, female);
+  };
   /** Own listings in the normal color, ours (imported in advance) in sky blue after a plus. */
   const listingsCount = (id: string) => {
     const imp = importedListings(id);
@@ -520,7 +543,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       `נרשם לפני ${days} ימים`, roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null,
       `נכסים שהעלה בעצמו: ${ownListings(id)}`, importedListings(id) ? `נכסים שייבאנו עבורו: ${importedListings(id)}` : null,
       `קונים: ${buyersOf(id)}`, `הודעות לריטה: ${pulse.messagesOf(id)}`,
-      last ? `פעולה אחרונה: ${actionText(last, a.gender === 'female')}` : 'עוד לא ביצע פעולה',
+      last ? `פעולה אחרונה: ${stageText(a.id, last, a.gender === 'female')}` : 'עוד לא ביצע פעולה',
       typeof credits === 'number' && credits > 0 ? 'עומדים לרשותו קרדיטים מתנה לתחילת העבודה שעוד לא ניצל' : null, signedInOf(a) ? null : 'עוד לא נכנס למערכת',
     ].filter(Boolean).join(', ') };
   };
@@ -649,11 +672,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} className="sticky -top-[8px] z-30 bg-background pb-1.5 pt-[9px]" style={lift ? { marginTop: -lift } : undefined}>
+    <div ref={tabsRef} className="sticky z-30 bg-background pb-1.5 pt-[9px]" style={{ top: -(8 + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
     {/* Always above the tabs: the eye on the right, the view switch on the left, and the search opens slowly between them. */}
-    <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${barHidden ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`} inert={barHidden || undefined}>
+    {/* Folds at once (it is already out of sight); opens slowly from the top on the extra pull. */}
+    <div className={`grid ${barHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out'}`} inert={barHidden || undefined}>
     <div className="min-h-0 overflow-hidden">
-    <div className="mb-1.5 flex items-center gap-1.5">
+    <div ref={barRef} className={`flex items-center gap-1.5 pb-1.5 transition-[opacity,transform] duration-300 ease-out ${barHidden ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'}`}>
       {eye ?? <span className="w-8 shrink-0" aria-hidden />}
       <SearchReveal open={searchOpen} id="admin-users-search" className="min-w-0 flex-1">{searchSlot}</SearchReveal>
       <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
@@ -696,7 +720,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const name = a.full_name?.trim() || 'ללא שם';
         const last = pulse.lastActionOf(a.id);
         const signedIn = signedInOf(a);
-        const stage = last ? actionText(last, female) : signedIn ? `${female ? 'נכנסה' : 'נכנס'} ${ago(signedIn)}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה` : `${female ? 'נרשמה' : 'נרשם'}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה`;
+        const stage = last ? stageText(a.id, last, female) : signedIn ? `${female ? 'נכנסה' : 'נכנס'} ${ago(signedIn)}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה` : `${female ? 'נרשמה' : 'נרשם'}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה`;
         const credits = balanceOf(a.id) ?? 0;
         const phone = intlPhone(a.phone);
         const myNotes = notes.data?.[a.id] ?? [];
@@ -730,12 +754,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 <span className="mt-1 flex items-center gap-1.5">
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{a.is_suspended ? 'מושהה' : st.label}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">{stage}</span>
-                </span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className="flex shrink-0 items-center rounded-full bg-sky-500/10 px-1.5 py-0.5 font-medium text-sky-700" title="מאיפה הגיע">{originOf(a)}</span>
-                  {officeOf(a.id) && <span className="min-w-0 truncate">{officeOf(a.id)}</span>}
-                  {/* Open or close the card: the bottom left corner. */}
-                  <ChevronDown className={`ms-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+                  {/* Open or close the card: the left end of the status line. */}
+                  <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
                 </span>
               </span>
             </button>
@@ -781,7 +801,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
           </div>
-          {open && <SlideDown>{details(a)}</SlideDown>}
+          {open && <SlideDown><p className="px-3 pt-2 text-xs text-muted-foreground">מאיפה {female ? 'הגיעה' : 'הגיע'}: <span className="font-medium text-foreground">{originOf(a)}</span></p>{details(a)}</SlideDown>}
         </li>;
       })}
     </ul>}
