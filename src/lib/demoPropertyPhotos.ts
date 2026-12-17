@@ -27,7 +27,8 @@ export function demoPhotoMap(pool: PhotoPool, deals: string[]): Map<string, stri
 /** Replaces demo photo paths inside every row, in place, so arrays shared between tables update together. */
 export function applyDemoPhotoMap(root: unknown, map: Map<string, string>) {
   if (!map.size) return;
-  const swap = (value: string) => { const m = value.match(/\/demo\/properties\/p\d+-\d+\.jpg/); return m ? map.get(m[0]) ?? value : value; };
+  // Keys are demo paths, or photos swapped in earlier that a later, cleaner pool replaces.
+  const swap = (value: string) => { if (map.has(value)) return map.get(value)!; const m = value.match(/\/demo\/properties\/p\d+-\d+\.jpg/); return m ? map.get(m[0]) ?? value : value; };
   const seen = new Set<unknown>();
   const walk = (node: unknown) => {
     if (!node || typeof node !== 'object' || seen.has(node)) return;
