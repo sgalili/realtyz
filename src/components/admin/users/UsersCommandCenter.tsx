@@ -99,7 +99,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 
 export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
-  factsRef?: { current: ((id: string) => { status: string; facts: string }) | null };
+  factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
   belowTabs?: ReactNode;
   /** The quiet lines under the tabs that hide together with the single X (welcome, window nudge, and later ones). */
@@ -473,7 +473,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const last = pulse.lastActionOf(id);
     const days = Math.floor((Date.now() - Date.parse(a.created_at)) / 86400000);
     const credits = balanceOf(id);
-    return { status: statusOf(a), facts: [
+    return { status: statusOf(a), line: stepLine(nextStepOf(a), a, false, statusOf(a), credits ?? 0), facts: [
       `נרשם לפני ${days} ימים`, roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null,
       `נכסים שהעלה בעצמו: ${ownListings(id)}`, importedListings(id) ? `נכסים שייבאנו עבורו: ${importedListings(id)}` : null,
       `קונים: ${buyersOf(id)}`, `הודעות לריטה: ${pulse.messagesOf(id)}`,

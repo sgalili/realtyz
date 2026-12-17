@@ -25,9 +25,11 @@ async function call(body: Record<string, unknown>) {
 }
 
 /** Super Admin, inline under the tabs: Rita writes each chosen user the exact message that will be sent, for review and edit. Nothing goes out before the final green approval. */
-export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
+export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminder = false }: {
   ids: string[];
-  factsOf: (id: string) => { status: string; facts: string };
+  /** reminder: each person gets the ready next step line instead of a newly written invitation. */
+  reminder?: boolean;
+  factsOf: (id: string) => { status: string; facts: string; line?: string };
   nameOf: (id: string) => string;
   onClose: () => void;
   onDone: () => void;
@@ -69,7 +71,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
     let stop = false;
     (async () => {
       for (let i = 0; i < ids.length && !stop; i += BATCH) {
-        const items = ids.slice(i, i + BATCH).map(id => ({ user_id: id, ...factsOf(id) }));
+        const items = ids.slice(i, i + BATCH).map(id => { const f = factsOf(id); return { user_id: id, status: f.status, facts: f.facts, ...(reminder && f.line ? { text: f.line } : {}) }; });
         try {
           const data = await call({ action: 'preview', items });
           setBody(data.body ?? ''); setPersonalReady(data.personal_ready !== false); setTemplates(data.templates ?? []);
@@ -123,7 +125,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
 
   return <section ref={boxRef} dir="rtl" className="my-2 flex flex-col rounded-2xl border border-success/40 bg-success/5 p-3 text-right" style={{ scrollMarginTop: fill.top, maxHeight: fill.max }}>
     <div className="mb-2 flex shrink-0 items-center gap-2">
-      <h3 className="flex-1 text-sm font-bold">הזמנה אישית של ריטה ({ids.length})</h3>
+      <h3 className="flex-1 text-sm font-bold">{reminder ? 'תזכורת לצעד הבא' : 'הזמנה אישית של ריטה'} ({ids.length})</h3>
       <button type="button" className="text-muted-foreground hover:text-foreground" aria-label="סגירה" disabled={sending} onClick={onClose}><X className="h-4 w-4" /></button>
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

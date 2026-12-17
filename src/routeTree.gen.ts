@@ -70,6 +70,7 @@ import { Route as PublicListingsRouteImport } from './routes/public-listings'
 import { Route as PublishingRouteImport } from './routes/publishing'
 import { Route as ReferralRouteImport } from './routes/referral'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RitaRouteImport } from './routes/rita'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SecurityRouteImport } from './routes/security'
@@ -464,6 +465,11 @@ const ReferralRoute = ReferralRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RitaRoute = RitaRouteImport.update({
+  id: '/rita',
+  path: '/rita',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -996,6 +1002,7 @@ export interface FileRoutesByFullPath {
   '/publishing': typeof PublishingRoute
   '/referral': typeof ReferralRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rita': typeof RitaRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/security': typeof SecurityRoute
@@ -1149,6 +1156,7 @@ export interface FileRoutesByTo {
   '/publishing': typeof PublishingRoute
   '/referral': typeof ReferralRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rita': typeof RitaRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/security': typeof SecurityRoute
@@ -1303,6 +1311,7 @@ export interface FileRoutesById {
   '/publishing': typeof PublishingRoute
   '/referral': typeof ReferralRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rita': typeof RitaRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/security': typeof SecurityRoute
@@ -1458,6 +1467,7 @@ export interface FileRouteTypes {
     | '/publishing'
     | '/referral'
     | '/reset-password'
+    | '/rita'
     | '/robots.txt'
     | '/rss.xml'
     | '/security'
@@ -1611,6 +1621,7 @@ export interface FileRouteTypes {
     | '/publishing'
     | '/referral'
     | '/reset-password'
+    | '/rita'
     | '/robots.txt'
     | '/rss.xml'
     | '/security'
@@ -1764,6 +1775,7 @@ export interface FileRouteTypes {
     | '/publishing'
     | '/referral'
     | '/reset-password'
+    | '/rita'
     | '/robots.txt'
     | '/rss.xml'
     | '/security'
@@ -1918,6 +1930,7 @@ export interface RootRouteChildren {
   PublishingRoute: typeof PublishingRoute
   ReferralRoute: typeof ReferralRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RitaRoute: typeof RitaRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   RssDotxmlRoute: typeof RssDotxmlRoute
   SecurityRoute: typeof SecurityRoute
@@ -2437,6 +2450,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rita': {
+      id: '/rita'
+      path: '/rita'
+      fullPath: '/rita'
+      preLoaderRoute: typeof RitaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -3134,6 +3154,7 @@ const rootRouteChildren: RootRouteChildren = {
   PublishingRoute: PublishingRoute,
   ReferralRoute: ReferralRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RitaRoute: RitaRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   RssDotxmlRoute: RssDotxmlRoute,
   SecurityRoute: SecurityRoute,

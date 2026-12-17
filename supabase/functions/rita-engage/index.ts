@@ -8,7 +8,7 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-engage', '2026-12-18g');
+reportDeployed('rita-engage', '2026-12-18h');
 
 const OFFICIAL = '972537983832';
 const WELCOME_CREDITS = 20;
@@ -240,7 +240,8 @@ Deno.serve(async req => {
       out.push(...await Promise.all(chunk.map(async it => {
         const p = byId.get(it.user_id);
         if (!p) return { user_id: it.user_id, error: 'not_found' };
-        const line = await personalLine(p, it.status ?? 'new', [it.facts ?? '', waFact(it.user_id)].filter(Boolean).join(', '));
+        // A ready line (the next step reminder) is used as is, without writing a new one.
+        const line = oneLine(it.text ?? '') || await personalLine(p, it.status ?? 'new', [it.facts ?? '', waFact(it.user_id)].filter(Boolean).join(', '));
         return { user_id: it.user_id, name: firstNameOf(p.full_name), text: line, phone: !!intlPhone(p.phone), open: open.has(it.user_id) };
       })));
     }
