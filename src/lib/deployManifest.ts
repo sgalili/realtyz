@@ -21,6 +21,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218010000_profiles_archive', what: 'ארכיון משתמשים בסופר אדמין' },
   { name: '20261218020000_super_admin_rita_transcript', what: 'בדיקה חוזרת של שיחות ריטה' },
   { name: '20261218030000_super_admin_imported_listings', what: 'הבחנה בין נכסים שייבאנו לנכסים של המשתמש' },
+  { name: '20261218040000_super_admin_global_search', what: 'חיפוש כללי בכל המערכת בניהול משתמשים' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

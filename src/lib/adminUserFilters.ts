@@ -1,5 +1,5 @@
-export type AdminUserFilters = { role: string; status: string; gender: string };
-export const emptyAdminUserFilters: AdminUserFilters = { role: 'all', status: 'all', gender: 'all' };
+export type AdminUserFilters = { role: string; status: string; gender: string; origin: string; joined: string; listings: string; phone: string; login: string };
+export const emptyAdminUserFilters: AdminUserFilters = { role: 'all', status: 'all', gender: 'all', origin: 'all', joined: 'all', listings: 'all', phone: 'all', login: 'all' };
 export const hasNewAdminItems = (count: number | undefined) => typeof count === 'number' && count > 0;
 export function matchesAdminUser(profile: { full_name?: string | null; email?: string | null; phone?: string | null; city?: string | null; gender?: string | null; is_suspended?: boolean | null; office_name?: string | null }, roles: string[], search: string, filters: AdminUserFilters) {
   // Hebrew spelling variants (וויטמן / ויטמן, דיויד / דייוויד) and phone formats (052-297, 972522...) all match.
