@@ -3,7 +3,7 @@ import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSessionHidden } from '@/hooks/useSessionHidden';
-import { Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
+import { Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -554,8 +554,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const isNew = Date.parse(a.created_at) > since.current;
         return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none overflow-hidden rounded-2xl border border-s-4 bg-card shadow-sm [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
-            {/* Rita's mode for this user's conversation, in the card's bottom left corner: mine or Rita's face, official or personal. */}
-            {leadOf(a.phone) && <span className="absolute bottom-[-6px] left-1 z-10"><LeadRitaModeBadge leadId={leadOf(a.phone)!.id} leadName={leadOf(a.phone)!.full_name ?? name} leadMode={leadOf(a.phone)!.rita_mode} leadAutopilot={leadOf(a.phone)!.ai_autopilot} className="h-8 w-8" /></span>}
+            {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
+            {leadOf(a.phone) && <span className="absolute left-1.5 top-[5px] z-10"><LeadRitaModeBadge leadId={leadOf(a.phone)!.id} leadName={leadOf(a.phone)!.full_name ?? name} leadMode={leadOf(a.phone)!.rita_mode} leadAutopilot={leadOf(a.phone)!.ai_autopilot} className="h-7 w-7 [&>span]:scale-75" /></span>}
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
               <span className={`shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
@@ -564,7 +564,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
                   <span className="truncate text-sm font-bold">{name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(a.id)}</span>
-                  <span className="ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground">
+                  <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground ${leadOf(a.phone) ? 'me-7' : ''}`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" title="הודעות עם ריטה" aria-label={`${pulse.messagesOf(a.id)} הודעות עם ריטה`}>{pulse.messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
@@ -573,11 +573,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 <span className="mt-1 flex items-center gap-1.5">
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{a.is_suspended ? 'מושהה' : st.label}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">{stage}</span>
-                  <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
                 </span>
-                <span className={`mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground ${leadOf(a.phone) ? 'pe-9' : ''}`}>
-                  <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-sky-500/10 px-1.5 py-0.5 font-medium text-sky-700" title="מאיפה הגיע"><Compass className="h-3 w-3" aria-hidden />{originOf(a)}</span>
+                <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="flex shrink-0 items-center rounded-full bg-sky-500/10 px-1.5 py-0.5 font-medium text-sky-700" title="מאיפה הגיע">{originOf(a)}</span>
                   {officeOf(a.id) && <span className="min-w-0 truncate">{officeOf(a.id)}</span>}
+                  {/* Open or close the card: the bottom left corner. */}
+                  <ChevronDown className={`ms-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
                 </span>
               </span>
             </button>
