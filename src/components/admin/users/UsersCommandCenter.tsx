@@ -170,13 +170,30 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // Dragging the handle under the column titles up gives the whole screen to the table: tabs and search scroll away.
   const [full, setFull] = useState(false);
   const [headH, setHeadH] = useState(40);
-  const drag = useRef<{ y: number } | null>(null);
+  // Free drag: the table follows the finger, from its place under the tabs up to the bottom of the blue hero.
+  const drag = useRef<{ y: number; scroll: number; max: number; parent: HTMLElement | null; moved: boolean } | null>(null);
+  const manualFull = useRef(false);
   const handleProps = {
-    onPointerDown: (e: RPointerEvent) => { drag.current = { y: e.clientY }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); },
-    onPointerUp: (e: RPointerEvent) => {
-      const start = drag.current; drag.current = null; if (!start) return;
-      const dy = e.clientY - start.y;
-      setFull(f => Math.abs(dy) < 8 ? !f : dy < 0);
+    onPointerDown: (e: RPointerEvent) => {
+      const list = listRef.current; const parent = scrollParent(list);
+      const scroll = parent?.scrollTop ?? 0;
+      const max = list && parent ? scroll + list.getBoundingClientRect().top - parent.getBoundingClientRect().top : scroll;
+      drag.current = { y: e.clientY, scroll, max, parent, moved: false };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: RPointerEvent) => {
+      const d = drag.current; if (!d || !d.parent) return;
+      const dy = e.clientY - d.y;
+      if (!d.moved) { if (Math.abs(dy) < 6) return; d.moved = true; if (!full) { manualFull.current = true; setFull(true); } }
+      d.parent.scrollTop = Math.max(0, Math.min(d.max, d.scroll - dy));
+      const list = listRef.current;
+      if (list) setFit(f => ({ ...f, top: 0, max: Math.max(280, window.innerHeight - list.getBoundingClientRect().top - 8) }));
+    },
+    onPointerUp: () => {
+      const d = drag.current; drag.current = null; if (!d) return;
+      if (!d.moved) { setFull(f => !f); return; }
+      // Dragged all the way back down: the tabs pin again as usual.
+      if ((d.parent?.scrollTop ?? 0) <= 2) { manualFull.current = true; setFull(false); }
     },
     onPointerCancel: () => { drag.current = null; },
   };
@@ -199,6 +216,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // Going full screen brings the table's column titles right under the blue hero; going back shows the tabs again.
   useEffect(() => {
     if (view !== 'list') return;
+    if (manualFull.current) { manualFull.current = false; return; }
     const t = window.setTimeout(() => {
       if (full) listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       else scrollParent(tabsRef.current)?.scrollTo({ top: 0, behavior: 'smooth' });
