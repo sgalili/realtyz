@@ -3389,6 +3389,13 @@
       "when": 1797400000000,
       "tag": "0483_rita_chat_status_media",
       "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1797514314705,
+      "tag": "0484_super_admin_user_activity",
+      "breakpoints": true
     }
   ]
 }

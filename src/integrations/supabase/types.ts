@@ -11849,9 +11849,11 @@ export type Database = {
           channel: string | null
           content: string
           created_at: string
+          delivery_status: string | null
           external_id: string | null
           id: string
           kind: string | null
+          media: Json | null
           role: string
           session_id: string
         }
@@ -11860,9 +11862,11 @@ export type Database = {
           channel?: string | null
           content: string
           created_at?: string
+          delivery_status?: string | null
           external_id?: string | null
           id?: string
           kind?: string | null
+          media?: Json | null
           role: string
           session_id: string
         }
@@ -11870,9 +11874,11 @@ export type Database = {
           channel?: string | null
           content?: string
           created_at?: string
+          delivery_status?: string | null
           external_id?: string | null
           id?: string
           kind?: string | null
+          media?: Json | null
           role?: string
           session_id?: string
         }
@@ -17191,6 +17197,23 @@ export type Database = {
           _user_id: string
         }
         Returns: number
+      }
+      super_admin_user_activity: {
+        Args: { _limit?: number; _user_id: string }
+        Returns: {
+          at: string
+          detail: string
+          kind: string
+          title: string
+        }[]
+      }
+      super_admin_user_client_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          buyers_count: number
+          listings_count: number
+          user_id: string
+        }[]
       }
       suspend_unverified_broker_roles: {
         Args: Record<PropertyKey, never>
