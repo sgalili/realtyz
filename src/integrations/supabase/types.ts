@@ -12153,6 +12153,65 @@ export type Database = {
         }
         Relationships: []
       }
+      rita_window_nudge_settings: {
+        Row: {
+          enabled: boolean
+          hours_before: number
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          hours_before?: number
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          hours_before?: number
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      rita_window_nudges: {
+        Row: {
+          anchor_message_id: string
+          created_at: string
+          message_id: string | null
+          reason: string | null
+          session_id: string
+          status: string
+          text: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anchor_message_id: string
+          created_at?: string
+          message_id?: string | null
+          reason?: string | null
+          session_id: string
+          status: string
+          text?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          anchor_message_id?: string
+          created_at?: string
+          message_id?: string | null
+          reason?: string | null
+          session_id?: string
+          status?: string
+          text?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       rotating_messages: {
         Row: {
           action_path: string | null

@@ -3508,6 +3508,13 @@
       "when": 1797529284570,
       "tag": "0500_rita_window_nudge_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 501,
+      "version": "7",
+      "when": 1797532833451,
+      "tag": "0501_apply_rita_window_nudge",
+      "breakpoints": true
     }
   ]
 }
