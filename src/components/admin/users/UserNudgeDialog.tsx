@@ -23,17 +23,25 @@ function opener(status: NudgeStatus | undefined, account: NudgeAccount, credits:
   return '';
 }
 
-/** One line from Rita that moves the user to the next step, opened by their status, with her personal help on any channel. */
-export function stepLine(step: NextStep, account: NudgeAccount, aboutRita = false, status?: NudgeStatus, credits = 0) {
+/** Rita's official TORAFF WhatsApp, a tap away inside the message. */
+const RITA_WA = 'wa.me/972537983832';
+
+/**
+ * One line that moves the user to the next step, opened by their status. Rita speaks of herself ("לי"); in my name it
+ * says exactly where to write to her: right here when the message comes from the official number, or her WhatsApp link.
+ */
+export function stepLine(step: NextStep, account: NudgeAccount, aboutRita = false, status?: NudgeStatus, credits = 0, ritaHere = false) {
   const g = (m: string, w: string) => (account.gender === 'female' ? w : m);
   const r = (mine: string, hers: string) => (aboutRita ? hers : mine);
-  const write = `${g('תכתוב', 'תכתבי')} ${r('לי', 'לריטה')}`;
+  const to = aboutRita ? (ritaHere ? 'כאן לריטה' : `לריטה בוואטסאפ ${RITA_WA}`) : 'לי';
+  const write = `${g('תכתוב', 'תכתבי')} ${to}`;
+  const send = `${g('תשלח', 'תשלחי')} ${to}`;
   const body = {
     login: `החשבון שלך מוכן ומחכה, עם קרדיטים מתנה להתחלה. ${g('תיכנס', 'תיכנסי')} ל toraff.co.il, ${r('ואני אעשה', 'וריטה תעשה')} איתך את הצעד הראשון בליווי אישי.`,
     rita: `${r('אני יכולה', 'ריטה יכולה')} לעשות בשבילך הרבה יותר ממה שנראה: לענות ללקוחות, להעלות נכסים, להכין הסכמים לחתימה דיגיטלית ולמצוא קונים. ${write} "מה את יודעת לעשות?" ${r('ואראה', 'והיא תראה')} לך תוך דקה.`,
-    listing: `הצעד הבא הוא נכס ראשון. ${g('תשלח', 'תשלחי')} ${r('לי', 'לריטה')} קישור למודעה או כמה תמונות, ${r('ואני אעלה ואפרסם', 'והיא תעלה ותפרסם')} אותו בשבילך תוך דקות.`,
+    listing: `הצעד הבא הוא נכס ראשון. ${send} קישור למודעה או כמה תמונות, ${r('ואני אעלה ואפרסם', 'והיא תעלה ותפרסם')} אותו בשבילך תוך דקות.`,
     whatsapp: `הצעד הבא הוא לחבר את הוואטסאפ שלך למערכת. ככה ${r('אני עונה', 'ריטה עונה')} ללקוחות בשמך, שולחת להם נכסים ומזכירה לחזור אליהם, ו${g('אתה רק מאשר', 'את רק מאשרת')} בקליק.`,
-    buyers: `יש לך כבר נכסים במערכת, עכשיו ${g('בוא', 'בואי')} נמצא להם קונים. ${g('תשלח', 'תשלחי')} ${r('לי', 'לריטה')} רשימת לקוחות, ${r('ואני אתאים', 'והיא תתאים')} נכסים לכל אחד אוטומטית.`,
+    buyers: `יש לך כבר נכסים במערכת, עכשיו ${g('בוא', 'בואי')} נמצא להם קונים. ${send} רשימת לקוחות, ${r('ואני אתאים', 'והיא תתאים')} נכסים לכל אחד אוטומטית.`,
     signing: `הגיע הזמן להסכמים: הסכם תיווך, בלעדיות או הזמנת שירותי תיווך יוצאים ללקוח לחתימה דיגיטלית בקליק אחד, והמסמך החתום חוזר אליך מסודר בתיק הלקוח. ${write} "תכיני הסכם תיווך ל..." ${r('ואכין', 'והיא תכין')} אותו תוך דקה.`,
     campaign: `${g('בוא', 'בואי')} נביא לידים חדשים: ${r('אני מכינה', 'ריטה מכינה')} קמפיין לנכסים שלך בוואטסאפ, בפייסבוק ובאינסטגרם, עם טקסט ותמונות, ו${g('אתה רק מאשר', 'את רק מאשרת')}. ${write} "תפרסמי את הנכסים שלי".`,
     monitor: `עוד כלי שחוסך שעות: ניטור קבוצות. ${r('אני סורקת', 'ריטה סורקת')} את קבוצות הוואטסאפ והפייסבוק שלך, מוצאת מי שמחפש נכס כמו שלך ומתריעה לך מיד. ${write} "תתחילי לנטר קבוצות".`,
@@ -117,10 +125,11 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
     if (!target) return;
     if (!target.step) { setText(nudgeText(target.status, target.account, who, adminFirst, target.credits)); return; }
     const hi = `היי ${firstName(target.account.full_name)}`.trim();
-    const me = who === 'rita' ? 'כאן ריטה מצוות TORAFF' : adminFirst ? `כאן ${adminFirst} מצוות TORAFF` : 'כאן צוות TORAFF';
-    setText(`${hi}, ${me} 👋\n${stepLine(target.step, target.account, who !== 'rita', target.status, target.credits)}`);
-  }, [target, who, adminFirst]);
-  useEffect(() => { if (target) setLine(target.step ? stepLine(target.step, target.account, false, target.status, target.credits) : nudgeLine(target.status, target.account, target.credits)); }, [target]);
+    // From my own WhatsApp in my name they know who writes: just "היי". Rita, or anyone on the official number, says who she is.
+    const me = who === 'rita' ? ', כאן ריטה מצוות TORAFF' : channel === 'official' ? (adminFirst ? `, כאן ${adminFirst} מצוות TORAFF` : ', כאן צוות TORAFF') : '';
+    setText(`${hi}${me} 👋\n${stepLine(target.step, target.account, who !== 'rita', target.status, target.credits, channel === 'official')}`);
+  }, [target, who, channel, adminFirst]);
+  useEffect(() => { if (target) setLine(target.step ? stepLine(target.step, target.account, who !== 'rita', target.status, target.credits, true) : nudgeLine(target.status, target.account, target.credits)); }, [target, who]);
 
   // The user's last message to Rita on WhatsApp opens the 24 hour window for a free message.
   const windowOpen = useQuery({ queryKey: ['admin-user-wa-window', account?.id], enabled: !!account, staleTime: 60000, queryFn: async () => {
@@ -187,7 +196,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
     } finally { setSending(false); }
   }
 
-  const tile = (active: boolean) => cn('flex min-h-14 items-center gap-2 rounded-xl border px-2.5 py-2 text-right text-sm font-semibold transition-colors disabled:opacity-50', active ? 'border-2 border-success bg-success/10 text-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted/50');
+  const tile = (active: boolean) => cn('flex min-h-14 items-start gap-2 rounded-xl border px-2.5 py-2 text-right text-sm font-semibold transition-colors disabled:opacity-50', active ? 'border-2 border-success bg-success/10 text-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted/50');
   const sendLabel = channel === 'official' ? 'שליחה מהרשמי של TORAFF' : 'שליחה מהוואטסאפ שלי';
   // What happens after this message: where the answer lands and who carries the conversation on.
   const after = channel === 'personal'
@@ -196,7 +205,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
 
   return <Dialog open={!!target} onOpenChange={o => { if (!o && !sending) onClose(); }}>
     <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto text-right">
-      <DialogHeader className="text-right"><DialogTitle>הודעת וואטסאפ אל {name}</DialogTitle></DialogHeader>
+      <DialogHeader className="text-right"><DialogTitle>הודעת וואטסאפ אל {account?.full_name?.trim() || name}</DialogTitle></DialogHeader>
       <section className="space-y-1.5">
         <h3 className="text-sm font-bold">דרך איזה וואטסאפ לשלוח</h3>
         <div role="radiogroup" aria-label="דרך איזה וואטסאפ לשלוח" className="grid grid-cols-2 gap-2">
@@ -229,7 +238,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
             {/* Exactly as it looks in WhatsApp: the chat header, the wallpaper and the sent bubble, edited in place. */}
             <div className="flex items-center gap-2 bg-[#008069] px-2.5 py-1.5 text-white">
               <IdentityAvatar who={who} className="h-8 w-8 shrink-0 rounded-full object-cover" />
-              <span className="min-w-0 leading-tight"><span className="block text-[13px] font-semibold">{account?.full_name?.trim() || name}</span><span className="block text-[10px] opacity-80">{channel === 'official' ? 'מהוואטסאפ הרשמי של TORAFF' : 'מהוואטסאפ שלך'}</span></span>
+              <span className="min-w-0 leading-tight"><span className="block text-[13px] font-semibold">{account?.full_name?.trim() || name}</span><span className="block text-[10px] opacity-80">{who === 'rita' ? 'בשם ריטה' : 'בשמי'} · {channel === 'official' ? 'מהוואטסאפ הרשמי של TORAFF' : 'מהוואטסאפ שלי'}</span></span>
             </div>
             <div className="bg-[#efeae2] p-2.5" style={{ backgroundImage: 'radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
               {checkin.isLoading && !free ? <p role="status" className="text-sm">טוענת…</p> : <div className="relative ms-6 rounded-lg rounded-tl-none bg-[#d9fdd3] px-2.5 pb-4 pt-1.5 text-[14px] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">
