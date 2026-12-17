@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { Upload, X, Video, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Upload, X, Video, ArrowRight, ArrowLeft, Check } from 'lucide-react';
 import {
   PROPERTY_TYPE_LABELS_HE,
   type PropertyType,
@@ -48,9 +48,13 @@ interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onSaved?: () => void;
+  /** Inside the open property card instead of a window. */
+  inline?: boolean;
 }
 
-export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Props) {
+export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inline = false }: Props) {
+  // The fresh row read when editing starts: its saved photos, metadata and features are merged, never dropped.
+  const rowRef = useRef<Record<string, any> | null>(null);
   const [listingType, setListingType] = useState<ListingType>('sale');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -119,7 +123,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
     const featObj = Array.isArray(p.features) ? (p.features[0] ?? {}) : (p.features ?? {});
     const extras = (featObj && typeof featObj === 'object' ? featObj.extras : null) ?? {};
     setAttributes(normalizePropertyAttributes({...featObj,...extras,...(p.attributes ?? {})}));
-    setListingType((p.listing_type ?? featObj?.listing_type) === 'rent' ? 'rent' : 'sale');
+    setListingType((p.deal_type ?? p.listing_type ?? featObj?.listing_type) === 'rent' ? 'rent' : 'sale');
     setTitle(p.title ?? p.property_title ?? '');
     setDescription(p.description ?? '');
     setPrice((p.price ?? p.asking_price) ? String(p.price ?? p.asking_price) : '');
@@ -182,9 +186,10 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
     (async () => {
       const { data } = await supabase
         .from('listings')
-        .select('property_title, description, asking_price, deal_type, city, address, neighborhood, rooms, sqm, floor, parking, elevator, features, source_metadata, latitude, longitude')
+        .select('property_title, description, asking_price, deal_type, city, address, neighborhood, rooms, sqm, floor, parking, elevator, features, source_metadata, latitude, longitude, media_photos')
         .eq('id', property.id)
         .maybeSingle();
+      rowRef.current = data ?? null;
       if (data) hydrateFromRow({ ...property, ...data });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -196,6 +201,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
 
   const handleSubmit = async () => {
     if (!property) return;
+    const saved: Record<string, any> = { ...(property as any), ...(rowRef.current ?? {}) };
     if (!city.trim() || !price) {
       toast.error('יש למלא לפחות עיר ומחיר');
       return;
@@ -234,24 +240,29 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
           floor: floor ? Number(floor) : null,
           parking,
           elevator,
+          // Sale or rent lands on the column every list reads.
+          deal_type: listingType,
           media_photos: photos,
           // The cover follows the gallery, so lists never keep showing a removed photo.
           image_url: (photos[0] as string | undefined) ?? null,
           source_metadata: {
-            ...((property as any)?.source_metadata ?? {}),
+            ...(saved.source_metadata ?? {}),
             photos,
             videos,
             // Images removed in this edit are blocklisted forever.
             removed_photo_keys: nextBlockedKeys(
-              (property as any)?.source_metadata,
-              (Array.isArray((property as any)?.media_photos)
-                ? ((property as any).media_photos as unknown[])
+              saved.source_metadata,
+              (Array.isArray(saved.media_photos)
+                ? (saved.media_photos as unknown[])
                 : []
               ).map((p) => (typeof p === 'string' ? p : String((p as any)?.url ?? (p as any)?.src ?? ''))),
               photos,
             ),
           },
           features: {
+            // Keep what was saved before: an object's own keys, or a list's amenity labels.
+            ...(saved.features && typeof saved.features === 'object' && !Array.isArray(saved.features) ? saved.features : {}),
+            ...(Array.isArray(saved.features) ? { amenity_labels: saved.features.filter((v: unknown): v is string => typeof v === 'string') } : {}),
             ...attributes,
             listing_type: listingType,
             property_type: propertyType,
@@ -271,14 +282,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir="rtl" className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>עריכת נכס</DialogTitle>
-          <DialogDescription>עדכן את פרטי הנכס. השינויים יישמרו מיידית.</DialogDescription>
-        </DialogHeader>
-
+  const form = (
         <div className="space-y-4">
           <div className="flex justify-center">
             <div className="inline-flex items-center rounded-xl border border-primary/20 bg-card/40 p-1" dir="rtl">
@@ -513,7 +517,30 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved }: Pr
             </div>
           </div>
         </div>
+  );
 
+  if (inline) return open ? (
+    <section dir="rtl" aria-label="עריכת נכס" className="space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-2">
+        <h3 className="min-w-0 flex-1 text-lg font-bold">עריכת נכס</h3>
+        <Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label="יציאה מעריכה" title="יציאה מעריכה" onClick={() => onOpenChange(false)} disabled={submitting}><X className="h-5 w-5" /></Button>
+      </div>
+      {form}
+      <div className="sticky bottom-0 z-10 flex justify-between gap-2 border-t bg-card py-2">
+        <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>ביטול</Button>
+        <Button onClick={handleSubmit} disabled={submitting} className="min-w-[140px] gap-1.5 bg-success text-success-foreground hover:bg-success/90"><Check className="h-4 w-4" />{submitting ? 'שומר...' : 'שמירת השינויים'}</Button>
+      </div>
+    </section>
+  ) : null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent dir="rtl" className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>עריכת נכס</DialogTitle>
+          <DialogDescription>עדכן את פרטי הנכס. השינויים יישמרו מיידית.</DialogDescription>
+        </DialogHeader>
+        {form}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>ביטול</Button>
           <Button onClick={handleSubmit} disabled={submitting}>

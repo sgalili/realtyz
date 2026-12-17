@@ -93,6 +93,9 @@ export function PropertyRowActions({
  * belongs to the signed-in user's active workspace. Ownership is decided by
  * the listing's workspace_owner_id read through RLS, never by public data.
  */
+/** Fired (cancelable) by the edit buttons; a board that holds the property calls preventDefault and edits it in place. */
+export const PROPERTY_EDIT_INLINE_EVENT = 'property:edit-inline';
+
 /** swipe: the row's revealed strip, three full-height toggles (favorite, share, edit) and the menu on white. */
 export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, onMenuOpenChange }: { listingId: string; onOpenNewPage?: () => void; swipe?: boolean; onMenuOpenChange?: (open: boolean) => void }) {
   const brokersOnly = useBrokersOnly();
@@ -137,7 +140,8 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
   const rawAff = raw;
   const affiliateActive = !!rawAff.affiliate_enabled && Number(rawAff.affiliate_reward_amount ?? 0) > 0;
   const fav = isFavorite(listingId);
-  const openEdit = () => { const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; navigate(`/properties/${listingId}`, { state }); };
+  // A board that shows this property opens the edit form inside its open card; elsewhere the property page opens in edit mode.
+  const openEdit = () => { if (!window.dispatchEvent(new CustomEvent(PROPERTY_EDIT_INLINE_EVENT, { detail: { listingId }, cancelable: true }))) return; const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; navigate(`/properties/${listingId}`, { state }); };
   const tile = 'flex h-full w-14 shrink-0 items-center justify-center bg-white transition-colors duration-200 [&_svg]:h-6 [&_svg]:w-6';
   return (
     <div className={swipe ? 'absolute inset-0 flex items-stretch bg-white' : 'relative flex items-center justify-start'} onClick={(e) => e.stopPropagation()}>
