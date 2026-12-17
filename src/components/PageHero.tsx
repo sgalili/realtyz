@@ -624,7 +624,6 @@ export function PageHero() {
         {/* Visual right (RTL flex start): Burger / nav toggle + AI response + optional history */}
         <div className="flex items-center gap-1">
           {/^\/(command-center|tasks)/.test(location.pathname) && <div id="tasks-hero-actions" className="flex items-center text-primary-foreground [&_button]:text-primary-foreground [&_button:hover]:bg-primary-foreground/15" />}
-          {isAdminUsers && <EventHeroSearchButton prefix="admin-users" toggleEvent="admin-users:search" label="חיפוש משתמשים" controls="admin-users-search" />}
           {isAdminImport && <EventHeroSearchButton prefix="admin-broker-import" toggleEvent="admin-broker-import:search" label="חיפוש בייבוא ובשליחות" />}
           {access.projects && location.pathname === '/developer-dashboard' && <HeroSearchToggle open={searchParams.get('search') === '1'} label="חיפוש פרויקטים" controls="developer-project-search" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); if (next.get('search') === '1') next.delete('search'); else next.set('search', '1'); return next; }, { replace: true })} />}
           {access.properties && location.pathname === '/properties' && <PropertiesHeroSearchButton />}
