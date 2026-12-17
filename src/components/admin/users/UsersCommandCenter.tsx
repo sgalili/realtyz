@@ -8,6 +8,7 @@ import { useWorkspace } from '@/hooks/useWorkspace';
 import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { FixedTablePanel } from '@/components/ui/horizontal-table-scroll';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { Textarea } from '@/components/ui/textarea';
 import { SelectBox } from '@/components/ui/multi-select-controls';
@@ -239,7 +240,8 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
           <TableCell className="whitespace-nowrap text-xs">{new Date(a.created_at).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit' })}</TableCell>
           <TableCell>{actionBar(a, s, credits, true)}</TableCell>
         </TableRow>
-        {open && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="p-0">{details(a)}</TableCell></TableRow>}
+        {/* The open details stay within the visible width, not the table's: nothing is cut off at the side. */}
+        {open && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="p-0 whitespace-normal"><FixedTablePanel>{details(a)}</FixedTablePanel></TableCell></TableRow>}
       </Fragment>;
     })}{!visible.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">אין משתמשים בקבוצה הזו</TableCell></TableRow>}</TableBody>
   </Table>;

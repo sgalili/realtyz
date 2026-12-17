@@ -2516,7 +2516,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       }
       let content = stripRawJson(stripBrokerLicense(rawContent)).trim();
       const report = summarizeCrmResults(results);
-      if (report) content = content ? `${content}\n\n${report}` : report;
+      if (report && !content) content = report;
       { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
       { const links = crmResultLinks(results); if (links) content = `${content}\n\n${links}`; }
       if (failed.length) {
@@ -2600,7 +2600,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         const failed = results.filter((r) => !r.ok);
         let content = stripRawJson(stripBrokerLicense(extracted.content || "")).trim();
         const report = summarizeCrmResults(results);
-        if (report) content = content ? `${content}\n\n${report}` : report;
+        if (report && !content) content = report;
       { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
       { const links = crmResultLinks(results); if (links) content = `${content}\n\n${links}`; }
         if (failed.length) {
@@ -2614,7 +2614,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         }
         return new Response(JSON.stringify({
           type: "text",
-          content: content || "הפעולות בוצעו בהצלחה.",
+          content: content || "סיימתי, הכל מעודכן.",
           actions_executed: results,
           sources: kbSources,
           escalation,
@@ -2640,7 +2640,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       const failed = results.filter((r) => !r.ok);
       let content = stripRawJson(stripBrokerLicense(String(parsed.content || ""))).trim();
       const report = summarizeCrmResults(results);
-      if (report) content = content ? `${content}\n\n${report}` : report;
+      if (report && !content) content = report;
       { const tourAsk = tourFollowUpPrompt(results); if (tourAsk) content = `${content}\n\n${tourAsk}`; }
       { const links = crmResultLinks(results); if (links) content = `${content}\n\n${links}`; }
       if (failed.length) {
@@ -2654,7 +2654,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       }
       return new Response(JSON.stringify({
         type: "text",
-        content: content || "הפעולות בוצעו בהצלחה.",
+        content: content || "סיימתי, הכל מעודכן.",
         actions_executed: results,
         sources: kbSources,
         escalation,

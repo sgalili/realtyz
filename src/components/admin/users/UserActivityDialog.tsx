@@ -14,9 +14,14 @@ const CREDIT_TYPES: Record<string, string> = {
 };
 /** Long decimals ("5.0000000000000000") become at most two digits, without trailing zeros; wallet types read in Hebrew. */
 export function tidyDetail(kind: string, text: string) {
-  const numbers = text.replace(/-?\d+\.\d+/g, n => Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }));
+  const plain = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+  const numbers = plain.replace(/-?\d+\.\d+/g, n => Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }));
   return kind === 'credit' ? numbers.replace(/\b[a-z_]+\b/g, t => CREDIT_TYPES[t] ?? t) : numbers;
 }
+
+/** Activity titles saved in English by older code, in Hebrew. */
+const TITLE_HE: Record<string, string> = { note: 'הערה', crm_import_task: 'מטלה', task: 'מטלה', reminder: 'תזכורת', call: 'שיחה', log_call: 'תיעוד שיחה', tour: 'סיור', meeting: 'פגישה', whatsapp: 'וואטסאפ', email: 'אימייל', sms: 'SMS' };
+export const titleHe = (title: string) => TITLE_HE[title] ?? title;
 
 const KIND_ICON: Record<string, typeof Activity> = {
   signup: UserPlus, listing: Building2, lead: Users, campaign: Megaphone, credit: CreditCard, action: Zap,
@@ -95,7 +100,7 @@ export function ActivityFeed({ rows, loading, failed, userName, userAvatar, clas
             ? face ? <img src={face} alt={row.kind === 'rita_reply' ? 'ריטה' : userName} className="mt-0.5 h-7 w-7 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">{initial}</span>
             : <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />}
           <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm font-semibold"><span>{row.kind === 'rita_user' && userName ? `${userName}: ${row.title === 'שאל את ריטה' ? 'שאל את ריטה' : 'כתב לריטה'}` : row.title}</span><span className="text-[11px] font-normal text-muted-foreground" dir="ltr">{when(row.at)}</span></p>
+            <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm font-semibold"><span>{row.kind === 'rita_user' && userName ? `${userName}: ${row.title === 'שאל את ריטה' ? 'שאל את ריטה' : 'כתב לריטה'}` : titleHe(row.title)}</span><span className="text-[11px] font-normal text-muted-foreground" dir="ltr">{when(row.at)}</span></p>
             {row.detail && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{tidyDetail(row.kind, row.detail)}</p>}
           </div>
         </li>;
