@@ -223,8 +223,14 @@ function renderPropertySearchAnswer(rows: any[]): string {
 /** Valuation / CMA / market-research intent (historical deals, not live stock). */
 const VALUATION_INTENT_RE = /(שווי|הערכת\s*שווי|כמה\s*שוו[הי]|במה\s*למכור|מחיר\s*(?:מומלץ|מבוקש|ריאלי|שוק)|טווח\s*מחירים|מחיר\s*למ["״']?ר|עסקאות\s*(?:דומות|שנסגרו|אחרונות|עבר|היסטורי)|נמכר[וה]?\s*ב|השוואת\s*(?:מחירים|נכסים)|מצב\s*השוק|CMA|comparable|market\s*(?:value|analysis)|valuation)/i;
 
-function isValuationTurn(messages: Array<{ role?: string; content?: unknown }>, context: unknown): boolean {
-  return VALUATION_INTENT_RE.test(`${latestText(messages, "user")}\n${String(context ?? "")}`);
+/** A request to record work in the system (a summary, notes, updates for cards) is never a valuation question. */
+const WORK_UPDATE_RE = /(תעדכנ|עדכנ[יו]\s|לעדכן|עדכון\s*(?:ב)?מערכת|במערכת|סיכום\s*(?:עבודה|פעילות|ימים|שבוע|יום|שיחה)|סכמ[יו]|תסכמ|תרשמ|רשמ[יו]|לרשום|תכניס|הכניס[יו]|להכניס|ייבוא|לייבא|תייבא|לכרטיס|בכרטיס|כרטיסי|מטל[הו]ת?|תזכורת)/;
+
+/** Only the broker's own latest message decides; the page context (prices on screen) never turns a turn into a valuation. */
+function isValuationTurn(messages: Array<{ role?: string; content?: unknown }>): boolean {
+  const user = latestText(messages, "user");
+  if (!user || user.length > 400 || WORK_UPDATE_RE.test(user)) return false;
+  return VALUATION_INTENT_RE.test(user);
 }
 
 function marketResearchArgsFromTurn(
@@ -2358,7 +2364,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     // Market research / CMA runs on HISTORICAL records (closed deals, removed
     // ads, every workspace listing) so a valuation question is never refused.
     const marketResearchCalls = nativeToolArguments(aiMessage.tool_calls, "market_research");
-    if (marketResearchCalls.length > 0 || isValuationTurn(messages as Array<{ role?: string; content?: unknown }>, context)) {
+    if (marketResearchCalls.length > 0 || (!(aiMessage.tool_calls?.length) && isValuationTurn(messages as Array<{ role?: string; content?: unknown }>))) {
       const researchArgs = marketResearchCalls[0] ?? marketResearchArgsFromTurn(
         messages as Array<{ role?: string; content?: unknown }>,
         (leadPreferences ?? {}) as Record<string, unknown>,
