@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { brandNudgeText, useBrandImages } from '@/hooks/useBrandImages';
 import { safeChannel, removeChannelSafe } from '@/lib/safeRealtime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
@@ -18,6 +19,8 @@ import { formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
 import VoterAvatar from '@/components/VoterAvatar';
 import { toast } from 'sonner';
+
+const BRAND_KEY = 'brand-images';
 
 
 const ALERT_KEYWORDS = ['עצבני', 'שקר', 'תפסיקו', 'כועס', 'מתנגד', 'עזבו', 'נמאס'];
@@ -161,6 +164,8 @@ export default function NotificationCenter() {
   });
 
   // ---- New property tour bookings (Realtime enabled on property_tours) ----
+  const brandImages = useBrandImages();
+  const brandStatus = brandImages.data && (brandImages.data.avatarMissing || brandImages.data.logoMissing) ? brandImages.data : null;
   const { data: visitorAlerts = [] } = useQuery({
     queryKey: ['visitor-whatsapp-alerts', user?.id], enabled: !!user?.id, refetchInterval: 5_000,
     queryFn: async () => {
@@ -342,9 +347,10 @@ export default function NotificationCenter() {
   const unviewedLeads = visibleLeads.filter((l: any) => !viewedIds.has(`lead-${l.id}`));
   const unviewedRitaSmsReplies = visibleRitaSmsReplies.filter((n: any) => !viewedIds.has(`rita-${n.id}`));
   const visibleVisitors = visitorAlerts.filter(n => !deletedKeys.has(`visitor-${n.id}`));
+  const showBrand = !!brandStatus && !deletedKeys.has(BRAND_KEY);
   const activeBudgetAlerts = budgetAlerts.filter(b => allows('budget') && !dismissedBudgets.has(`${b.service}-${new Date().getMonth()}`));
   const badgeCount =
-    unviewedAdminPending.length + unviewedAlerts.length + unviewedInbound.length + unviewedTours.length + unviewedLeads.length + unviewedRitaSmsReplies.length + activeBudgetAlerts.length + visibleVisitors.filter(n => !viewedIds.has(`visitor-${n.id}`)).length;
+    unviewedAdminPending.length + unviewedAlerts.length + unviewedInbound.length + unviewedTours.length + unviewedLeads.length + unviewedRitaSmsReplies.length + activeBudgetAlerts.length + visibleVisitors.filter(n => !viewedIds.has(`visitor-${n.id}`)).length + (showBrand && !viewedIds.has(BRAND_KEY) ? 1 : 0);
 
   /** Every key currently rendered in the drawer. */
   const allKeys = [
@@ -494,6 +500,11 @@ export default function NotificationCenter() {
             </div>
           ))}
 
+          {showBrand && brandStatus && <NotifRow key={BRAND_KEY} unread={!viewedIds.has(BRAND_KEY)} onDelete={() => deleteOne([BRAND_KEY])}>
+            <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(BRAND_KEY); setOpen(false); navigate('/profile'); }}>
+              <span className="text-sm font-semibold">{brandNudgeText(brandStatus).title}</span><span className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{brandNudgeText(brandStatus).body}</span>
+            </Button>
+          </NotifRow>}
           {visibleVisitors.map(n => {
             const key = `visitor-${n.id}`;
             return <NotifRow key={key} unread={!viewedIds.has(key)} onDelete={() => deleteOne([key])}>
