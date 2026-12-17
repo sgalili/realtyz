@@ -4,6 +4,9 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { adminClient, isSuperAdmin } from '../_shared/authz.ts';
 import { officialWa, RITA_MEDIA_BUCKET, ritaMediaKind } from '../_shared/ritaChatMedia.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+
+reportDeployed('rita-live', '2026-12-18a');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -123,7 +126,7 @@ Deno.serve(async req => {
         // Text goes through send-whatsapp, which also mirrors it into this transcript.
         const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`, { method: 'POST', headers: { Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ phone_number: phone, message: input.content, tenant_id: userId, force_official: true }) }).catch(() => null);
         const out = r ? await r.json().catch(() => ({})) : {};
-        if (!r?.ok || out.success !== true || !out.message_id) return fail(out.skipped ? 'השליחה נחסמה למספר הזה' : windowFail);
+        if (!r?.ok || out.success !== true || !out.message_id) return fail(out.skipped === 'admin_onboarding_silent' ? 'המתווך עוד לא ענה להזמנה ולא נכנס למערכת, ולכן וואטסאפ אליו פתוח רק אחרי שיענה' : out.skipped ? 'השליחה נחסמה למספר הזה' : windowFail);
         messageId = String(out.message_id);
         await admin.from('rita_live_messages').update({ role: 'admin', delivery_status: 'sent' }).eq('external_id', messageId);
       } else {
