@@ -30,6 +30,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218110000_activity_ignore_adjustments', what: 'תיקון מצב המשתמשים: עדכון ארנק של המערכת לא נחשב פעילות' },
   { name: '20261218120000_rita_invite_channel', what: 'הזמנה מתוזמנת זוכרת וואטסאפ אישי או רשמי ותבנית' },
   { name: '20261218130000_green_instance_health', what: 'התראה לסופר אדמין כשמופע Green מתנתק או שהמנוי שלו מסתיים' },
+  { name: '20261218140000_rita_window_nudge_channel', what: 'פנייה לפני סגירת חלון: וואטסאפ אישי או רשמי, בשמי או בשם ריטה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -40,7 +41,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-18' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-18d' },
-  { name: 'rita-window-nudge', rev: '2026-12-18b' },
+  { name: 'rita-window-nudge', rev: '2026-12-18c' },
   { name: 'ai-agent', rev: '2026-12-18d' },
   { name: 'rita-kickoff', rev: '2026-12-18' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
