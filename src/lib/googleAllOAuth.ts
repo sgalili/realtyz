@@ -1,3 +1,4 @@
+import { googleOAuthRedirectUri } from '@/lib/oauthRedirect';
 import { supabase } from '@/integrations/supabase/client';
 
 /** Session flag set right after a Google sign-in on a brand-new signup. */
@@ -32,7 +33,7 @@ export async function buildGoogleAllAuthUrl(): Promise<string | null> {
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: `${window.location.origin}/oauth/callback`,
+    redirect_uri: googleOAuthRedirectUri(),
     response_type: 'code',
     scope: GOOGLE_ALL_SCOPES,
     access_type: 'offline',

@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { oauthRedirectUri, returnOriginFromOAuthState, storePendingOAuth } from '@/lib/oauthRedirect';
+import { googleOAuthRedirectUri, returnOriginFromOAuthState, storePendingOAuth } from '@/lib/oauthRedirect';
 import { isOAuthPopup, notifyOAuthOpener } from '@/lib/oauthPopupBridge';
 import { Button } from '@/components/ui/button';
 import { FullPageLoading } from '@/components/ui/full-page-loading';
@@ -292,7 +292,7 @@ export default function OAuthCallback() {
           state,
           error: providerError || 'missing_code',
           errorDescription: reason,
-          redirectUri: oauthRedirectUri(),
+          redirectUri: googleOAuthRedirectUri(),
         });
         finish(backPath, { ok: false, reason, provider: googlePlatform ?? 'oauth' });
         return;
