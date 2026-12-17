@@ -778,7 +778,7 @@ export function PageHero() {
           {isAdminUsers && <Button size="icon" variant="ghost" aria-label="הוסף משתמש" title="הוסף משתמש" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-users:add'))}><UserPlus className="h-5 w-5" /></Button>}
           {isAdminImport && <Button size="icon" variant="ghost" aria-label="איתור וייבוא" title="איתור וייבוא" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-broker-import:new'))}><ScanSearch className="h-5 w-5" /></Button>}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label="הוסף צ׳אט" title="הוסף צ׳אט" onClick={() => window.dispatchEvent(new Event('inbox:add-user'))}><UserPlus className="!h-[26px] !w-[26px]" /></Button>}
-          {location.pathname.startsWith('/wallet') && <Button variant="ghost" onClick={() => window.dispatchEvent(new Event('wallet:toggle-topup'))} aria-label="טעינת ארנק" title="טעינת ארנק" className="h-9 gap-1 border-0 px-2 text-sm font-semibold text-primary-foreground shadow-none hover:bg-primary-foreground/15 hover:text-primary-foreground"><Plus className="!h-5 !w-5" strokeWidth={2.5} />טעינת ארנק</Button>}
+          {/* Wallet top up: a green button at the top of the page itself. */}
           {isPublicBoard && !user && (
             <Button
               size="sm"

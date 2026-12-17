@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowDownLeft, CreditCard, Wallet as WalletIcon, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, CreditCard, Plus, Wallet as WalletIcon, X } from 'lucide-react';
 import { ACTION_META, fmtCompactCredits, fmtCredits, ilsToCredits, parseActionNote } from '@/lib/credits';
 import { fmtILS } from '@/lib/formatCurrency';
 import { supabase } from '@/integrations/supabase/client';
@@ -10,8 +10,8 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { WalletTopUp } from '@/components/billing/WalletTopUp';
+import { UsagePriceList } from '@/components/billing/UsagePriceListButton';
 import { GrowSubscriptionPurchase } from '@/components/billing/GrowSubscriptionPurchase';
 import { campaignCreditBreakdown } from '@/lib/campaignCreditBreakdown';
 
@@ -49,11 +49,14 @@ export default function Wallet() {
   const { data: wallet } = useCreditWallet();
   const [detail, setDetail] = useState<LedgerRow | null>(null);
   const [topupOpen, setTopupOpen] = useState(false);
+  const [pricesOpen, setPricesOpen] = useState(false);
   // The hero "טעינת ארנק" button toggles the inline top-up section.
   useEffect(() => {
     const toggle = () => setTopupOpen(open => !open);
+    const togglePrices = () => { setPricesOpen(open => !open); setTopupOpen(false); };
     window.addEventListener('wallet:toggle-topup', toggle);
-    return () => window.removeEventListener('wallet:toggle-topup', toggle);
+    window.addEventListener('wallet:toggle-pricelist', togglePrices);
+    return () => { window.removeEventListener('wallet:toggle-topup', toggle); window.removeEventListener('wallet:toggle-pricelist', togglePrices); };
   }, []);
 
   const { data: ledger = [] } = useQuery({
@@ -97,29 +100,31 @@ export default function Wallet() {
     const value = campaignCreditBreakdown(r.campaign_breakdown);
     return value ? <div className="mt-2 space-y-1 whitespace-normal text-sm text-muted-foreground"><p>יצירת {value.created} פוסטים · {value.creationCredits} קרדיטים</p><p>פרסום ב־{value.published} קבוצות · כלול ללא חיוב נוסף</p><p className="font-semibold text-foreground">סך הכול: {value.totalCredits} קרדיטים</p></div> : null;
   };
+  // One clear row per movement (fits a phone): icon, purpose, target and date, amount on the left.
   const rows = (list: LedgerRow[], withTarget: boolean) => (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader><TableRow>
-          <TableHead>מועד</TableHead>{withTarget && <TableHead>יעד</TableHead>}<TableHead>מטרה</TableHead><TableHead>סטטוס</TableHead><TableHead>סכום</TableHead>
-        </TableRow></TableHeader>
-        <TableBody>
-          {list.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">אין תנועות עדיין</TableCell></TableRow>}
-          {list.map((r) => (
-            <TableRow key={r.id} className="cursor-pointer" onClick={() => setDetail(r)}>
-              <TableCell className="whitespace-nowrap">{when(r.created_at)}</TableCell>
-              {withTarget && <TableCell className="max-w-[220px] truncate">{target(r)}</TableCell>}
-              <TableCell className="max-w-[240px]"><span className="flex items-center gap-2">{iconFor(r)}<span className="truncate">{purpose(r)}</span></span>{breakdown(r)}</TableCell>
-              <TableCell className="whitespace-nowrap">{statusOf(r)}</TableCell>
-              <TableCell dir="ltr" className={`whitespace-nowrap text-right font-bold ${r.amount_ils < 0 ? 'text-destructive' : 'text-primary'}`}>
+    <ul className="divide-y divide-border rounded-lg border bg-card">
+      {list.length === 0 && <li className="p-6 text-center text-muted-foreground">אין תנועות עדיין</li>}
+      {list.map((r) => {
+        const status = statusOf(r);
+        const sub = [withTarget && target(r) !== '—' ? target(r) : null, when(r.created_at), status !== 'הושלם' ? status : null].filter(Boolean).join(' · ');
+        return (
+          <li key={r.id}>
+            <button type="button" onClick={() => setDetail(r)} className="flex w-full items-start gap-3 px-3 py-3 text-right hover:bg-muted/40">
+              {iconFor(r)}
+              <span className="min-w-0 flex-1">
+                <span className="block break-words font-semibold leading-snug">{purpose(r)}</span>
+                <span className="block text-sm text-muted-foreground">{sub}</span>
+                {breakdown(r)}
+              </span>
+              <span dir="ltr" className={`shrink-0 text-left font-bold tabular-nums ${r.amount_ils < 0 ? 'text-destructive' : 'text-primary'}`}>
                 {r.amount_ils > 0 ? '+' : ''}{money(r.amount_ils)}
                 <span className="block text-xs font-normal text-muted-foreground">{r.amount_ils > 0 ? '+' : ''}{fmtCredits(ilsToCredits(r.amount_ils))}</span>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 
   return (
@@ -139,6 +144,16 @@ export default function Wallet() {
         </div>
       )}
 
+      {!topupOpen && !pricesOpen && <div className="flex justify-center"><Button onClick={() => setTopupOpen(true)} className="btn-green-3d h-12 min-w-[200px] gap-2 rounded-full px-8 text-base font-bold"><Plus className="h-5 w-5" strokeWidth={2.5} />טעינת ארנק</Button></div>}
+
+      {pricesOpen && <section aria-label="מחירון שימוש בקרדיטים" className="space-y-3 rounded-lg border bg-card p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">מחירון שימוש בקרדיטים</h2>
+          <Button variant="ghost" size="icon" aria-label="סגירת המחירון" onClick={() => setPricesOpen(false)}><X className="h-4 w-4" /></Button>
+        </div>
+        <UsagePriceList />
+      </section>}
+
       {topupOpen && <section aria-label="טעינת ארנק" className="space-y-4 border-b border-border pb-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-bold"><WalletIcon className="h-5 w-5" />טעינת ארנק</h2>
@@ -147,14 +162,15 @@ export default function Wallet() {
         <WalletTopUp onCancel={() => setTopupOpen(false)} />
       </section>}
 
-      <Tabs defaultValue="payments">
+      {/* While topping up or reading the price list, the movements stay out of the way. */}
+      {!topupOpen && !pricesOpen && <Tabs defaultValue="payments">
         <TabsList className="w-full">
           <TabsTrigger value="payments" className="flex-1">תשלומים ותנועות</TabsTrigger>
           <TabsTrigger value="deposits" className="flex-1">היסטוריית הפקדות</TabsTrigger>
         </TabsList>
         <TabsContent value="payments" className="mt-3">{rows(payments, true)}</TabsContent>
         <TabsContent value="deposits" className="mt-3">{rows(deposits, false)}</TabsContent>
-      </Tabs>
+      </Tabs>}
       <GrowSubscriptionPurchase />
       {savedGrowCard.data && !savedGrowCard.data.revoked_at && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="flex items-center gap-2"><CreditCard className="h-4 w-4" />{savedGrowCard.data.brand} · {savedGrowCard.data.last4}</span><Button variant="outline" disabled={revokeGrow.isPending} onClick={() => revokeGrow.mutate()}>ביטול הרשאת חיוב</Button></div>}
 

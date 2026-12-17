@@ -91,8 +91,21 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
   // The demo is a full active account: no trial countdown anywhere.
   Object.assign(profile, { plan_status: 'active', trial_start_date: null, trial_end_date: null, wallet_balance_agorot: 31000, public_bio: profile.bio, partner_terms_version: 'affiliate-marketing-2026-09' });
   leads.forEach(lead => Object.assign(lead, { lead_category: lead.lead_kind, is_demo: false, ai_autopilot: true, profile_picture_url: lead.avatar_url, last_interaction_at: now }));
-  messages.forEach((message, i) => Object.assign(message, { direction: i % 2 ? 'outbound' : 'inbound', created_at: new Date(Date.now() - (messages.length - i) * 60000).toISOString() }));
+  // Believable chat list: conversations spread from moments ago to last week, each reply a few minutes after the question,
+  // and Rita's replies mostly read (blue ticks), some only delivered (grey), like a real WhatsApp list.
+  const CHAT_AGE_MINUTES = [0.2, 3, 7, 80, 135, 210, 320, 480, 1500, 1620, 1800, 2900, 3100, 4400, 4700, 7300, 8800, 10100];
+  messages.forEach((message, i) => {
+    const conversation = Math.floor(i / 2), outbound = i % 2 === 1;
+    const minutes = (CHAT_AGE_MINUTES[conversation] ?? 10100 + conversation * 600) + (outbound ? 0 : 2);
+    Object.assign(message, { direction: outbound ? 'outbound' : 'inbound', created_at: new Date(Date.now() - minutes * 60000).toISOString(), ...(outbound ? { metadata: { status: conversation % 3 === 1 ? 'delivered' : 'read' } } : {}) });
+  });
   tables.platform_settings = [{ user_id: owner, workspace_owner_id: owner, enable_ai_autopilot: true, ai_paused: false }];
+  // The usage price list (demo values), so the wallet's price list is never empty in the demo.
+  tables.action_pricing = ([
+    ['social_post', 'יצירה ופרסום פוסט Facebook בקבוצה', 'פוסט', 25], ['instagram_post', 'יצירת פוסט Instagram', 'פוסט', 25],
+    ['whatsapp_marketing', 'הודעת וואטסאפ שיווקית', 'חלון הודעות', 35], ['sms', 'הודעת SMS', 'הודעה', 10], ['email', 'הודעת אימייל', 'הודעה', 2],
+    ['ai_heavy', 'ניתוח נכס חכם ב-AI', 'ניתוח', 50], ['rita_chat', 'שיחה עם ריטה', 'שיחה', 25], ['ai_call_minute', 'שיחת טלפון עם ריטה', 'דקה', 150], ['ivr_minute', 'הודעה קולית מוקלטת', 'דקה', 40],
+  ] as const).map(([action_key, label_he, unit_he, price_agorot], sort_order) => ({ id: action_key, action_key, label_he, unit_he, price_agorot, sort_order }));
   tables.rotating_messages = ['ריטה מסננת פניות בזמן שאתם מתמקדים בלקוחות', 'הנכסים, השיחות והמשימות במקום אחד', 'נרשמים ומתחילים לנהל את המשרד עם ריטה'].map((message_text,i) => ({ id: demoId(1500+i), role_key: 'guest', message_text, action_path: '/auth', sort_order: i, is_active: true }));
   listings.forEach((listing,i) => Object.assign(listing, { media_photos: listing.photos, image_url: listing.photos[0] }));
   tables.campaign_logs.forEach((post,i) => Object.assign(post, { media_urls: listings[i]?.photos ?? demoPropertyPhotos(i), target_count: 12, published_count: 12, total_targets: 12, total_sent: 12 }));
