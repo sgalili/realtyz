@@ -32,6 +32,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp', 'meeting-reminder-cron'].map(name => ({ name, rev: '2026-12-18' })),
   { name: 'ai-agent', rev: '2026-12-18c' },
+  { name: 'rita-kickoff', rev: '2026-12-18' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
