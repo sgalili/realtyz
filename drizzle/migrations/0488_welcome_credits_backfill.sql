@@ -24,3 +24,9 @@ BEGIN
   END LOOP;
   RAISE NOTICE 'welcome credits granted to % accounts', _n;
 END $$;
+
+DO $$ BEGIN
+  IF to_regclass('public.deploy_migrations_applied') IS NOT NULL THEN
+    INSERT INTO public.deploy_migrations_applied(name) VALUES ('20261217200000_welcome_credits_backfill') ON CONFLICT DO NOTHING;
+  END IF;
+END $$;

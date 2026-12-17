@@ -1,0 +1,32 @@
+/**
+ * What has to run in Lovable after a GitHub merge. Kept by hand with every change:
+ * a new migration is appended to MIGRATIONS (and records itself in deploy_migrations_applied),
+ * a changed edge function gets the new revision in FUNCTIONS. The Super Admin "deploy" page shows only what is missing.
+ * Migrations from before the tracker are assumed to have run.
+ */
+export const DEPLOY_TRACKER_MIGRATION = '20261217195000_deploy_tracker';
+
+export const MIGRATIONS: { name: string; what: string }[] = [
+  { name: '20261217120000_super_admin_user_activity', what: 'מעקב פעילות משתמשים' },
+  { name: '20261217150000_super_admin_users_last_activity', what: 'פעולה אחרונה של כל משתמש' },
+  { name: '20261217160000_imported_listings_not_exclusive', what: 'נכסים מיובאים בלי בלעדיות' },
+  { name: '20261217170000_bonus_credits', what: 'קרדיטי בונוס: מתנת הצטרפות ובונוס יומי' },
+  { name: '20261217180000_users_last_activity_real', what: 'סטטוס נרשמים אמיתי' },
+  { name: '20261217190000_toraff_brand_first_name', what: 'TORAFF ושם פרטי בהודעות' },
+  { name: DEPLOY_TRACKER_MIGRATION, what: 'דף ההרצות הזה' },
+  { name: '20261217200000_welcome_credits_backfill', what: '20 קרדיטי פתיחה למשתמשים קיימים' },
+];
+
+/** rev changes whenever the function (or a shared file it uses) changes. */
+export const FUNCTIONS: { name: string; rev: string }[] = [
+  'ai-agent', 'crm-json-import', 'public-listing-view', 'visitor-rita', 'rita-conversation', 'whatsapp-webhook', 'meta-wa-webhook',
+  'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
+  'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
+].map(name => ({ name, rev: '2026-12-17' }));
+
+export function lovablePrompt(migrations: string[], functions: string[]) {
+  const parts: string[] = [];
+  if (migrations.length) parts.push(`Run these Supabase migrations in this exact order, one after another: ${migrations.map(m => `${m}.sql`).join(', ')}.`);
+  if (functions.length) parts.push(`${migrations.length ? 'Then redeploy' : 'Redeploy'} these edge functions: ${functions.join(', ')}.`);
+  return parts.join(' ');
+}
