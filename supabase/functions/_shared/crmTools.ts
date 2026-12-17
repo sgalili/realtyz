@@ -101,6 +101,11 @@ export const CRM_TOOL_DEFS: ToolDef[] = [
     since_days: num("כמה ימים אחורה לבדוק, 1 עבור מאתמול"),
     kind: str("no_reply: אנשי קשר שלא ענו לנו; unanswered: פניות שלא ענינו להן; both: שניהם"),
   }),
+  fn("search_group_posts", "קריאת ההודעות האחרונות מקבוצות הוואטסאפ שבניטור של המשתמש (מחפשי ומציעי נכסים), לפי שם קבוצה ו/או טקסט. לכל בקשה לסרוק, לבדוק או לסכם קבוצה.", {
+    group: str("שם הקבוצה או חלק ממנו"),
+    query: str("טקסט לחיפוש בהודעות, למשל עיר או מספר חדרים"),
+    days: num("כמה ימים אחורה, ברירת מחדל 3"),
+  }),
   fn("search_contacts", "חיפוש אנשי קשר לפי שם, טלפון או עיר בלבד. לא למעקב אחרי מי שלא ענה ולא להכנת טיוטות.", {
     query: str("שם, טלפון, עיר או טקסט לחיפוש"),
     city: str("סינון עיר אופציונלי"),
@@ -220,7 +225,7 @@ export const PUBLIC_PROPERTY_TOOL_DEFS = CRM_TOOL_DEFS.filter(
   (tool) => tool.function.name === "search_properties" || tool.function.name === "market_research" || tool.function.name === "web_lookup",
 );
 
-const READ_TOOL_NAMES = new Set(["scan_leads_whatsapp", "prepare_followup_drafts", "get_crm_counts", "search_contacts", "search_properties", "market_research", "web_lookup", "search_schedule"]);
+const READ_TOOL_NAMES = new Set(["search_group_posts", "scan_leads_whatsapp", "prepare_followup_drafts", "get_crm_counts", "search_contacts", "search_properties", "market_research", "web_lookup", "search_schedule"]);
 const WRITE_TOOL_NAMES = new Set(CRM_TOOL_DEFS.map((t) => t.function.name).filter((name) => !READ_TOOL_NAMES.has(name)));
 
 type RawToolCall = {
@@ -285,6 +290,7 @@ export const NATIVE_TOOLS_CONTRACT = `
 שאלה כללית או בזמן אמת שאינה על נתוני TORAFF (שעה, מזג אוויר, חדשות, ריבית, ידע כללי) מחייבת web_lookup. נתוני המשתמש נשארים בכלים הפנימיים בלבד.
 כל בקשת ספירה עדכנית, כולל "כמה אנשי קשר יש", מחייבת קריאה ל-get_crm_counts. אין לנחש מספרים מהיסטוריית השיחה.
 כל בקשה לרשימת אנשי קשר או נכסים מחייבת search_contacts או search_properties. אין ליצור SQL לקריאות אלה.
+בקשה לסרוק, לבדוק או לסכם קבוצת וואטסאפ ("תסרקי את הקבוצה X") מחייבת search_group_posts עם שם הקבוצה; לעולם לא לענות שאין אפשרות לסרוק קבוצות.
 בקשה לעבור על הלידים או על שיחות הוואטסאפ מהימים האחרונים, לסרוק, לסכם או להציע פעולות מחייבת scan_leads_whatsapp. בקשה מפורשת להכין טיוטות הודעה למי שלא ענה מחייבת prepare_followup_drafts. אף אחת מהן אינה search_contacts.
 אין לך כלי שכותב טיוטות להודעות בתוך קבוצות וואטסאפ. אם התבקשת לעבור על קבוצות, אמרי זאת במפורש והפני למסך "ניטור והתערבות בקבוצות". לעולם אל תבטיחי יכולת שאין לך כלי עבורה.
 כל שאלה על משימות, תזכורות או סיורים מחייבת search_schedule. שינוי מועד או ביטול מתבצעים בכלים update_task או update_tour עם המזהה שהתקבל, ללא שאלה חוזרת כשהפרטים ידועים.

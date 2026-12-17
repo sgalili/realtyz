@@ -2333,7 +2333,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     const contactSearches = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "search_contacts") : [];
     if (contactSearches.length > 0 && currentOwnerId && !clientWriteTurn) {
       const args = contactSearches[0];
-      const text = String(args.query ?? "").trim().slice(0, 120);
+      const text = String(args.query ?? "").replace(/[%,()*]/g, " ").trim().slice(0, 120);
       let query = supabase.from("leads")
         .select("id, full_name, phone_number, email, city, deal_type, lead_stage, status")
         .eq("workspace_owner_id", currentOwnerId)
@@ -2344,12 +2344,56 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       if (args.deal_type === "sale" || args.deal_type === "rent") query = query.eq("deal_type", args.deal_type);
       const { data, error } = await query;
       if (error) throw error;
-      const rows = data ?? [];
+      let rows: any[] = data ?? [];
+      // Nothing for the exact text: try each word with its spelling variants (וויטמן/ויטמן, עמנואל/אמנואל), and also the phone digits.
+      if (!rows.length && text) {
+        const { nameVariants, searchTokens, tokenScore } = await import("../_shared/fuzzyName.ts");
+        const tokens = searchTokens(text);
+        const digits = text.replace(/\D/g, "").replace(/^972/, "0");
+        const ors = [...new Set(tokens.flatMap(nameVariants))].map(v => `full_name.ilike.%${v}%`);
+        if (digits.length >= 6) ors.push(`phone_number.ilike.%${digits.slice(-9)}%`);
+        if (ors.length) {
+          let fuzzy = supabase.from("leads").select("id, full_name, phone_number, email, city, deal_type, lead_stage, status")
+            .eq("workspace_owner_id", currentOwnerId).not("is_demo", "is", true).or(ors.join(",")).limit(50);
+          if (args.city) fuzzy = fuzzy.eq("city", String(args.city));
+          const { data: more } = await fuzzy;
+          const scored = (more ?? []).map((row: any) => ({ row, score: tokenScore(row.full_name, tokens) + (digits.length >= 6 && String(row.phone_number ?? "").replace(/\D/g, "").endsWith(digits.slice(-9)) ? 9 : 0) }));
+          const best = Math.max(0, ...scored.map(x => x.score));
+          // A full name match beats a first name shared by many clients.
+          rows = best > 0 ? scored.filter(x => x.score === best).slice(0, 10).map(x => x.row) : [];
+        }
+      }
       const buttons = rows.slice(0, 3).map((row: any) => leadCardLink(row.id, row.full_name));
       if (rows.length === 1 && rows[0]) buttons.push(leadMessageLink(rows[0].id, rows[0].full_name));
       const content = rows.length
         ? `${rows.map((row: any, index: number) => `${index + 1}. ${row.full_name || "ללא שם"}, ${row.city || "עיר לא צוינה"}, ${row.phone_number || "ללא טלפון"}`).join("\n")}\n\n${buttons.join("\n")}`
-        : "לא נמצאו אנשי קשר שמתאימים לחיפוש במרחב העבודה הפעיל.";
+        : `לא מצאתי אצלך איש קשר בשם ${text || "הזה"}. אם תשלח לי מספר טלפון, אפתח כרטיס חדש.`;
+      return new Response(JSON.stringify({ type: "text", content, data: rows }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Posts from the user's monitored WhatsApp groups ("תסרקי את הקבוצה X"), newest first.
+    const groupSearches = isInternalDashboard ? nativeToolArguments(aiMessage.tool_calls, "search_group_posts") : [];
+    if (groupSearches.length > 0 && currentOwnerId && !clientWriteTurn) {
+      const args = groupSearches[0] ?? {};
+      const group = String(args.group ?? "").replace(/[%,()*]/g, " ").trim().slice(0, 80);
+      const text = String(args.query ?? "").replace(/[%,()*]/g, " ").trim().slice(0, 80);
+      const days = Math.min(Math.max(Number(args.days) || 3, 1), 30);
+      let q = supabase.from("wa_group_monitor_findings").select("group_name, content, message_at, sender_chat_id, matched_keywords")
+        .eq("workspace_owner_id", currentOwnerId).gte("message_at", new Date(Date.now() - days * 86400000).toISOString())
+        .order("message_at", { ascending: false }).limit(15);
+      if (group) q = q.ilike("group_name", `%${group}%`);
+      if (text) q = q.ilike("content", `%${text}%`);
+      const { data, error } = await q;
+      if (error) throw error;
+      const rows = data ?? [];
+      const phoneOf = (chat: string | null) => { const d = String(chat ?? "").replace(/@.*$/, "").replace(/\D/g, ""); return d.startsWith("972") ? `0${d.slice(3)}` : d; };
+      const content = rows.length
+        ? `${group ? `מה שעלה בקבוצה ${rows[0].group_name ?? group}` : "מה שעלה בקבוצות שבניטור"} ב${days === 1 ? "יום האחרון" : `${days} הימים האחרונים`}:\n\n${rows.map((r: any, i: number) => `${i + 1}. ${String(r.content ?? "").replace(/\s+/g, " ").slice(0, 220)}${phoneOf(r.sender_chat_id) ? ` (${phoneOf(r.sender_chat_id)})` : ""}`).join("\n")}\n\nלפתוח כרטיס למישהו מהם או להכין לו תשובה?`
+        : group
+          ? `לא מצאתי הודעות רלוונטיות מהקבוצה ${group} ב${days} הימים האחרונים. אם הקבוצה עוד לא בניטור, אפשר להוסיף אותה כאן: [ניטור קבוצות](/monitoring), ומאותו רגע אני עוקבת אחריה ומביאה לך כל מי שמחפש או מציע נכס.`
+          : "לא עלו הודעות רלוונטיות בקבוצות שבניטור לאחרונה.";
       return new Response(JSON.stringify({ type: "text", content, data: rows }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
