@@ -1,11 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ChevronDown, ChevronUp, Clock } from 'lucide-react';
+import { ChevronUp, Clock } from 'lucide-react';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
-import { ActivityModeCubes } from '@/components/campaigns/ActivityModeCubes';
-import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
-import type { ActivityChoice } from '@/lib/activityMode';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
 import { RITA_MODE_LABEL, workspaceModePatch, workspaceRitaMode } from '@/lib/ritaMode';
 import { ritaIdentityFor } from '@/lib/ritaIdentity';
@@ -33,9 +30,7 @@ export function WindowNudgeCard() {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [senderOpen, setSenderOpen] = useState(false);
   const [ritaOpen, setRitaOpen] = useState(false);
-  const [senderDraft, setSenderDraft] = useState<ActivityChoice | null>(null);
   const { settings, update } = usePlatformSettings();
   const status = useQuery({ queryKey: ['rita-window-nudge-status'], queryFn: () => call({ action: 'status' }) as Promise<Status>, staleTime: 60_000 });
   const s = status.data;
@@ -45,41 +40,31 @@ export function WindowNudgeCard() {
     catch (e) { toast.error(e instanceof Error ? e.message : 'הפעולה נכשלה'); }
     finally { setBusy(false); }
   };
+  // The nudge goes out like Rita's chosen identity: in my name from my personal WhatsApp, or in Rita's name from the official number.
+  const wantMe = ritaIdentityFor(settings.extra as Record<string, unknown> | undefined, []) === 'self' && s?.personal_ready !== false;
+  useEffect(() => {
+    if (!s || busy || (s.as_who === 'me') === wantMe) return;
+    void call({ action: 'settings', via: wantMe ? 'personal' : 'official', as_who: wantMe ? 'me' : 'rita' }).then(() => qc.invalidateQueries({ queryKey: ['rita-window-nudge-status'] }), () => undefined);
+  }, [s, wantMe, busy, qc]);
   if (status.isError) return null;
   const personal = s?.via === 'personal';
   const sender = { word: s?.as_who === 'me' ? 'שלי' : 'ריטה' };
-  // The nudge is on or off, sent in my name from my personal WhatsApp or in Rita's name from the official number.
-  const senderNow: ActivityChoice = { mode: s?.enabled ? 'auto' : 'alert', identity: s?.as_who === 'me' ? 'self' : 'rita' };
   const ritaMode = workspaceRitaMode(settings);
-  const modeText = ritaMode === 'off' ? RITA_MODE_LABEL.off : `${RITA_MODE_LABEL[ritaMode]} ${ritaIdentityFor(settings.extra as Record<string, unknown> | undefined, []) === 'self' ? 'בשמי' : 'בשם ריטה'}`;
-  const timing = personal ? `${afterLabel(s?.after_hours ?? 24)} אחרי` : `${s?.hours_before ?? 4} שעות לסגירה`;
+  const identity = ritaIdentityFor(settings.extra as Record<string, unknown> | undefined, []);
+  const modeText = ritaMode === 'off' ? RITA_MODE_LABEL.off : `${RITA_MODE_LABEL[ritaMode]} ${identity === 'self' ? 'בשמי' : 'בשם ריטה'}`;
+  const modeColor = ritaMode === 'autopilot' ? 'text-green-600' : ritaMode === 'semi' ? 'text-orange-500' : 'text-muted-foreground';
+  const timing = personal ? `${afterLabel(s?.after_hours ?? 24)} מההודעה האחרונה` : `${s?.hours_before ?? 4} שעות לסגירה`;
   return <div>
-    <div className="flex items-center">
-    <div className="flex min-w-0 flex-1 items-center gap-1.5 px-1 py-1 text-xs">
+    {/* One line: Rita's mode (its color says which) opens the mode cubes; the nudge timing sits at the other end and opens its settings. */}
+    <div className="flex items-center gap-1.5 px-1 py-1 text-xs">
       <Clock className="h-3.5 w-3.5 shrink-0 text-green-600" aria-hidden />
-      <span className="shrink-0 text-muted-foreground">פנייה של</span>
-      {/* The sender word opens the choice: official or personal WhatsApp, in Rita's name or mine. */}
-      <button type="button" className="flex shrink-0 items-center gap-0.5 font-semibold text-primary hover:underline" aria-expanded={senderOpen} onClick={() => { setSenderOpen(o => !o); setSenderDraft(null); setRitaOpen(false); }}>{sender.word}<ChevronDown className="h-3 w-3" aria-hidden /></button>
-      <span className="shrink-0 text-muted-foreground">:</span>
-      <button type="button" className="min-w-0 truncate text-start" aria-expanded={open} onClick={() => { setOpen(o => !o); setConfirm(false); setSenderOpen(false); setRitaOpen(false); }}>
-        {s ? <span className={cn('font-semibold', s.enabled ? 'text-green-600' : 'text-destructive')}>{s.enabled ? timing : 'כבויה'}</span> : <span className="text-muted-foreground">…</span>}
+      <button type="button" className={cn('min-w-0 truncate text-start font-semibold hover:underline', modeColor)} aria-expanded={ritaOpen} onClick={() => { setRitaOpen(o => !o); setOpen(false); }}>
+        {modeText}{(s?.rita_chats_7d ?? 0) > 0 ? <span className="font-normal text-muted-foreground"> · {s!.rita_chats_7d} שיחות</span> : null}
       </button>
-      {s && <button type="button" className="ms-auto shrink-0 truncate text-muted-foreground hover:text-foreground hover:underline" aria-expanded={ritaOpen} onClick={() => { setRitaOpen(o => !o); setSenderOpen(false); }}>
-        {/* The mode chosen right now, updated as soon as it changes; with Rita's weekly count when she already answered. */}
-        {modeText}{(s.rita_chats_7d ?? 0) > 0 ? ` · ${s.rita_chats_7d} שיחות` : ''}
-      </button>}
+      <button type="button" className="ms-auto shrink-0 text-muted-foreground hover:text-foreground hover:underline" aria-expanded={open} onClick={() => { setOpen(o => !o); setConfirm(false); setRitaOpen(false); }}>
+        {s ? (s.enabled ? timing : 'הפנייה כבויה') : '…'}
+      </button>
     </div>
-    </div>
-    {senderOpen && s && <div className="mb-2 space-y-2 rounded-2xl border bg-card p-3 text-right" dir="rtl">
-      {/* The same cubes as every Rita mode menu; a change waits for the green approve button below. */}
-      <ActivityModeCubes compact modes={['alert', 'auto']} label="פנייה לפני סגירת החלון" disabled={busy} value={senderDraft ?? senderNow}
-        selfOffer={s.personal_ready === false ? <PersonalWhatsAppGate source="פנייה בשמי מהוואטסאפ האישי" /> : undefined}
-        onChange={next => setSenderDraft(next.mode === senderNow.mode && next.identity === senderNow.identity ? null : next)} />
-      {senderDraft && <div className="flex justify-center gap-2 pt-1">
-        <Button type="button" className="bg-success px-6 text-success-foreground hover:bg-success/90" disabled={busy} onClick={() => { const d = senderDraft; setSenderDraft(null); setSenderOpen(false); void run({ action: 'settings', enabled: d.mode === 'auto', via: d.identity === 'self' ? 'personal' : 'official', as_who: d.identity === 'self' ? 'me' : 'rita' }, 'השינוי נשמר'); }}>אישור השינוי (1)</Button>
-        <Button type="button" variant="ghost" disabled={busy} onClick={() => setSenderDraft(null)}>ביטול</Button>
-      </div>}
-    </div>}
     {ritaOpen && <div className="mb-2 rounded-2xl border bg-card p-3 text-right" dir="rtl">
       {/* The regular Rita mode menu for every conversation, to move from notify only to semi or full automation. */}
       <RitaModeSelector className="w-full" label="מצב ריטה בכל השיחות" value={workspaceRitaMode(settings)} onChange={mode => update(workspaceModePatch(mode)).then(() => toast.success('מצב ריטה עודכן'))} />
