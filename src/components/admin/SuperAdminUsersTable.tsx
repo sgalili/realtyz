@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Trash2, BadgeCheck, SlidersHorizontal, History, Sparkles, Archive, ArchiveRestore, BellRing } from 'lucide-react';
+import { Trash2, BadgeCheck, History, X, Sparkles, Archive, ArchiveRestore, BellRing } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
@@ -85,6 +85,13 @@ export function SuperAdminUsersTable() {
     window.addEventListener('admin-users:add', add);
     return () => { window.removeEventListener('admin-users:search', search); window.removeEventListener('admin-users:add', add); };
   }, []);
+  // The hero magnifier shows an X while the search is open.
+  useEffect(() => {
+    const report = () => window.dispatchEvent(new CustomEvent('admin-users:search-state', { detail: { open: searchOpen } }));
+    report();
+    window.addEventListener('admin-users:request-search-state', report);
+    return () => { window.removeEventListener('admin-users:request-search-state', report); window.dispatchEvent(new CustomEvent('admin-users:search-state', { detail: { open: false } })); };
+  }, [searchOpen]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState<AdminUserFilters>(emptyAdminUserFilters);
   const [createOpen, setCreateOpen] = useState(false);
@@ -267,24 +274,21 @@ export function SuperAdminUsersTable() {
       <Button variant="ghost" size="sm" onClick={() => { setSelecting(false); setSelected([]); }}>ביטול בחירה</Button>
     </div>}
     {createOpen && <div id="admin-create-user-pane" className="space-y-3"><SuperAdminCreateUserCard /><SuperAdminRecordingSeedCard /></div>}
-    {searchOpen && <div id="admin-users-search">
-      <div className="relative flex items-center rounded-md border border-input bg-background">
-        <Input autoFocus className="min-w-0 flex-1 border-0 bg-transparent shadow-none" aria-label="חיפוש משתמשים" placeholder="חיפוש בכל המערכת: שם, טלפון, אימייל או משרד" value={search} onChange={e => setSearch(e.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} />
-        {searchFocused && !search.trim() && recentSearches.length > 0 && <ul role="listbox" aria-label="חיפושים אחרונים" className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-md border bg-popover py-1 shadow-lg">
-          {recentSearches.map(q => <li key={q}><button type="button" role="option" aria-selected={false} className="flex w-full items-center gap-2 px-3 py-2 text-right text-sm hover:bg-muted" onMouseDown={e => e.preventDefault()} onClick={() => setSearch(q)}><History className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />{q}</button></li>)}
-        </ul>}
-        <Button variant="ghost" size="icon" className="shrink-0" aria-label="סינון משתמשים" title="סינון משתמשים" onClick={() => setFilterOpen(true)}><SlidersHorizontal className="h-4 w-4" /></Button>
-      </div>
-      {filtersActive && <div className="mt-1 flex justify-end"><Button variant="ghost" size="sm" onClick={clearFilters}>נקה סינון</Button></div>}
-      <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />
-    </div>}
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
       searching={!!search.trim()}
+      searchOpen={searchOpen}
+      searchSlot={<div className="relative flex items-center rounded-md border border-input bg-background">
+        {filtersActive && <button type="button" className="flex h-9 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground" aria-label="ניקוי החיפוש" title="ניקוי החיפוש" onClick={() => { clearFilters(); document.querySelector<HTMLInputElement>('#admin-users-search input')?.focus(); }}><X className="h-4 w-4" /></button>}
+        <Input className={`min-w-0 flex-1 border-0 bg-transparent shadow-none ${filtersActive ? 'ps-0' : ''}`} aria-label="חיפוש משתמשים" placeholder="חיפוש: שם, טלפון, אימייל או משרד" value={search} onChange={e => setSearch(e.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} />
+        {searchFocused && !search.trim() && recentSearches.length > 0 && <ul role="listbox" aria-label="חיפושים אחרונים" className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-md border bg-popover py-1 shadow-lg">
+          {recentSearches.map(q => <li key={q}><button type="button" role="option" aria-selected={false} className="flex w-full items-center gap-2 px-3 py-2 text-right text-sm hover:bg-muted" onMouseDown={e => e.preventDefault()} onClick={() => setSearch(q)}><History className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />{q}</button></li>)}
+        </ul>}
+      </div>}
       quietLines={<><WelcomeWhatsAppCard /><WindowNudgeCard /></>}
-      belowTabs={<>{inviteOpen && selected.length > 0 && <RitaInvitePanel key={`${reminderMode}:${selected.join(',')}`} reminder={reminderMode} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
+      belowTabs={<>{searchOpen && <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />}{inviteOpen && selected.length > 0 && <RitaInvitePanel key={`${reminderMode}:${selected.join(',')}`} reminder={reminderMode} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
       loginFilter={filters.login}
       factsRef={factsRef}
       isImported={importedOf}

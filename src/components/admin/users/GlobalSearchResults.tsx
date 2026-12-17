@@ -33,13 +33,14 @@ export function GlobalSearchResults({ query, isInternal, onPickOwner }: {
       return (data ?? []) as Hit[];
     },
   });
-  if (q.length < 2) return null;
   const rows = hits.data ?? [];
+  // Only a real find shows: no loading, error or "not found" line.
+  if (q.length < 2 || !rows.length) return null;
   return <div className="mt-2 rounded-xl border bg-card p-2" aria-live="polite">
     <p className="flex items-center gap-1.5 px-1 text-xs font-semibold text-muted-foreground"><Globe className="h-3.5 w-3.5" aria-hidden />
-      {hits.isLoading ? 'מחפשת בכל המערכת…' : hits.isError ? 'החיפוש הכללי לא זמין כרגע' : rows.length ? `נמצא גם ב${rows.length === 1 ? 'מקום אחד' : `${rows.length} מקומות`} במערכת` : 'לא נמצא בשום מקום אחר במערכת'}
+      {`נמצא גם ב${rows.length === 1 ? 'מקום אחד' : `${rows.length} מקומות`} במערכת`}
     </p>
-    {rows.length > 0 && <ul className="mt-1 max-h-64 divide-y overflow-y-auto">
+    {<ul className="mt-1 max-h-64 divide-y overflow-y-auto">
       {rows.map(h => {
         const internal = !!h.owner_id && isInternal(h.owner_id);
         return <li key={`${h.source}:${h.id}`} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 py-1.5 text-sm">

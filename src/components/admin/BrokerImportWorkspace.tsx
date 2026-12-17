@@ -1,3 +1,4 @@
+import { SearchReveal } from '@/components/ui/search-reveal';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
@@ -40,6 +41,12 @@ export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
     window.addEventListener('admin-broker-import:search', toggle);
     return () => window.removeEventListener('admin-broker-import:search', toggle);
   }, []);
+  useEffect(() => {
+    const report = () => window.dispatchEvent(new CustomEvent('admin-broker-import:search-state', { detail: { open: searchOpen } }));
+    report();
+    window.addEventListener('admin-broker-import:request-search-state', report);
+    return () => { window.removeEventListener('admin-broker-import:request-search-state', report); window.dispatchEvent(new CustomEvent('admin-broker-import:search-state', { detail: { open: false } })); };
+  }, [searchOpen]);
   useEffect(() => saveSuperAdminViewState({ history: activeTab }), [activeTab]);
 
   const selectTab = (value: string) => {
@@ -53,8 +60,8 @@ export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
   };
 
   return <div dir="rtl" className="min-w-0">
-    {searchOpen && <div className="space-y-2 pb-2 pt-[6px]">
-      <div className="flex items-center gap-2"><Input autoFocus aria-label="חיפוש בייבוא ובשליחות" placeholder="שם, משרד, עיר, טלפון או רישיון" value={search.text} onChange={e => setSearch(s => ({ ...s, text: e.target.value }))} />
+    <SearchReveal open={searchOpen}><div className="space-y-2 pb-2 pt-[6px]">
+      <div className="flex items-center gap-2"><Input aria-label="חיפוש בייבוא ובשליחות" placeholder="שם, משרד, עיר, טלפון או רישיון" value={search.text} onChange={e => setSearch(s => ({ ...s, text: e.target.value }))} />
         <Button variant="ghost" size="icon" aria-label="חיפוש מתקדם" aria-expanded={advanced} onClick={() => setAdvanced(v => !v)}><SlidersHorizontal className="h-4 w-4" /></Button>
         <Button variant="ghost" size="icon" aria-label="סגירת החיפוש" onClick={() => { setSearchOpen(false);setSearch(emptyImportSearch); }}><X className="h-4 w-4" /></Button>
       </div>
@@ -63,7 +70,7 @@ export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
         <Select value={search.channel} onValueChange={channel => setSearch(s => ({ ...s, channel }))}><SelectTrigger aria-label="ערוץ שליחה"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">כל ערוצי השליחה</SelectItem><SelectItem value="whatsapp">וואטסאפ</SelectItem><SelectItem value="email">מייל</SelectItem></SelectContent></Select>
         <Select value={search.whatsapp} onValueChange={whatsapp => setSearch(s => ({ ...s, whatsapp }))}><SelectTrigger aria-label="מספר וואטסאפ"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">כל מספרי הוואטסאפ</SelectItem><SelectItem value="saved">מספר שמור</SelectItem><SelectItem value="missing">מספר חסר</SelectItem></SelectContent></Select>
       </div>}
-    </div>}
+    </div></SearchReveal>
     <Tabs value={activeTab} onValueChange={selectTab} dir="rtl" className="min-w-0">
       {/* The import page owns an exact 6px gap below the blue hero. The opaque
           pseudo-element masks that gap while the tabs remain stuck 6px down. */}

@@ -96,31 +96,28 @@ const SOURCE_LABELS_HE: Record<string, string> = {
   manual: "ידני",
 };
 
-/** Magnifier for My Properties: toggles the page's search row via window events. */
-function PropertiesHeroSearchButton() {
-  const [open, setOpen] = React.useState(false);
-  React.useEffect(() => {
-    const onState = (event: Event) => setOpen(!!(event as CustomEvent<{ open?: boolean }>).detail?.open);
-    window.addEventListener('properties:search-state', onState);
-    window.dispatchEvent(new Event('properties:request-search-state'));
-    return () => window.removeEventListener('properties:search-state', onState);
-  }, []);
+/** The hero magnifier on every page: while its search is open a small X sits on its top right corner, and a click closes it. */
+function HeroSearchToggle({ open, label, controls, onClick }: { open: boolean; label: string; controls?: string; onClick: () => void }) {
   return <div className="relative">
-    <Button size="icon" variant="ghost" aria-label={open ? 'סגירת חיפוש' : 'חיפוש נכסים'} title={open ? 'סגירת חיפוש' : 'חיפוש נכסים'} aria-expanded={open} aria-controls="inventory-search-row" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('properties:toggle-search'))}><Search className="!h-5 !w-5" /></Button>
-    {open && <X aria-hidden className="pointer-events-none absolute end-0 top-0 !h-3 !w-3 text-primary-foreground" strokeWidth={3} />}
+    <Button size="icon" variant="ghost" aria-label={open ? 'סגירת החיפוש' : label} title={open ? 'סגירת החיפוש' : label} aria-expanded={open} aria-controls={controls} className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={onClick}><Search className="!h-5 !w-5" /></Button>
+    <span aria-hidden className={`pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-foreground text-[hsl(var(--page-hero-bg))] shadow transition-all duration-500 ease-out ${open ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`}><X className="!h-2.5 !w-2.5" strokeWidth={3.5} /></span>
   </div>;
 }
 
-function LeadsHeroSearchButton() {
+/** A magnifier whose page reports its search state with '<prefix>:search-state' and answers '<prefix>:request-search-state'. */
+function EventHeroSearchButton({ prefix, toggleEvent, label, controls }: { prefix: string; toggleEvent: string; label: string; controls?: string }) {
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
     const onState = (event: Event) => setOpen((event as CustomEvent<{ open?: boolean }>).detail?.open === true);
-    window.addEventListener('leads:search-state', onState);
-    window.dispatchEvent(new Event('leads:request-search-state'));
-    return () => window.removeEventListener('leads:search-state', onState);
-  }, []);
-  return <Button size="icon" variant="ghost" aria-label={open ? 'סגירת חיפוש לידים' : 'חיפוש לידים'} title={open ? 'סגירת חיפוש' : 'חיפוש וסינון'} aria-expanded={open} aria-controls="lead-search-drawer" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('leads:toggle-search'))}><Search className="!h-5 !w-5" /></Button>;
+    window.addEventListener(`${prefix}:search-state`, onState);
+    window.dispatchEvent(new Event(`${prefix}:request-search-state`));
+    return () => window.removeEventListener(`${prefix}:search-state`, onState);
+  }, [prefix]);
+  return <HeroSearchToggle open={open} label={label} controls={controls} onClick={() => window.dispatchEvent(new Event(toggleEvent))} />;
 }
+
+const PropertiesHeroSearchButton = () => <EventHeroSearchButton prefix="properties" toggleEvent="properties:toggle-search" label="חיפוש נכסים" controls="inventory-search-row" />;
+const LeadsHeroSearchButton = () => <EventHeroSearchButton prefix="leads" toggleEvent="leads:toggle-search" label="חיפוש לידים" controls="lead-search-drawer" />;
 
 function usePropertyHeroSuffix(pathname: string): string {
   const { connected } = useHomelyConnection();
@@ -627,12 +624,9 @@ export function PageHero() {
         {/* Visual right (RTL flex start): Burger / nav toggle + AI response + optional history */}
         <div className="flex items-center gap-1">
           {/^\/(command-center|tasks)/.test(location.pathname) && <div id="tasks-hero-actions" className="flex items-center text-primary-foreground [&_button]:text-primary-foreground [&_button:hover]:bg-primary-foreground/15" />}
-          {isAdminUsers && <Button size="icon" variant="ghost" aria-label="חיפוש משתמשים" title="חיפוש משתמשים" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-users:search'))}><Search className="h-5 w-5" /></Button>}
-          {isAdminImport && <Button size="icon" variant="ghost" aria-label="חיפוש בייבוא ובשליחות" title="חיפוש" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-broker-import:search'))}><Search className="h-5 w-5" /></Button>}
-          {access.projects && location.pathname === '/developer-dashboard' && <div className="relative">
-            <Button size="icon" variant="ghost" aria-label="חיפוש פרויקטים" title="חיפוש פרויקטים" aria-expanded={searchParams.get('search') === '1'} aria-controls="developer-project-search" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('search', '1'); return next; }, { replace: true })}><Search className="!h-5 !w-5" /></Button>
-            {searchParams.get('search') === '1' && <Button size="icon" variant="ghost" aria-label="סגירת חיפוש פרויקטים" title="סגירת חיפוש" className="absolute -end-1 -top-1 h-5 w-5 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.delete('search'); return next; }, { replace: true })}><X className="!h-3 !w-3" /></Button>}
-          </div>}
+          {isAdminUsers && <EventHeroSearchButton prefix="admin-users" toggleEvent="admin-users:search" label="חיפוש משתמשים" controls="admin-users-search" />}
+          {isAdminImport && <EventHeroSearchButton prefix="admin-broker-import" toggleEvent="admin-broker-import:search" label="חיפוש בייבוא ובשליחות" />}
+          {access.projects && location.pathname === '/developer-dashboard' && <HeroSearchToggle open={searchParams.get('search') === '1'} label="חיפוש פרויקטים" controls="developer-project-search" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); if (next.get('search') === '1') next.delete('search'); else next.set('search', '1'); return next; }, { replace: true })} />}
           {access.properties && location.pathname === '/properties' && <PropertiesHeroSearchButton />}
           {/* Inside a channel's campaign creation: opposite the back arrow, the channel's campaign history and reports (sent, queued, scheduled). */}
           {campaignChannel && !(searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (
