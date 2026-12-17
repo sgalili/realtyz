@@ -5,9 +5,12 @@ export function SearchReveal({ open, id, className = '', children }: { open: boo
   const ref = useRef<HTMLDivElement | null>(null);
   // Once fully open, overflow is visible again so drop downs inside are not clipped.
   const [settled, setSettled] = useState(open);
+  // Focus only when it opens by a tap, not when the page loads with it already open (no keyboard popping up on phones).
+  const wasOpen = useRef(open);
   useEffect(() => {
-    if (!open) { setSettled(false); return; }
-    const focus = window.setTimeout(() => ref.current?.querySelector<HTMLInputElement>('input, textarea')?.focus(), 60);
+    if (!open) { wasOpen.current = false; setSettled(false); return; }
+    const opened = !wasOpen.current; wasOpen.current = true;
+    const focus = opened ? window.setTimeout(() => ref.current?.querySelector<HTMLInputElement>('input, textarea')?.focus(), 60) : undefined;
     const done = window.setTimeout(() => setSettled(true), 700);
     return () => { clearTimeout(focus); clearTimeout(done); };
   }, [open]);

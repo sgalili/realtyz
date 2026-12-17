@@ -60,7 +60,8 @@ export function SuperAdminUsersTable() {
   const qc = useQueryClient();
   const profileCalls = useRitaProfileCalls();
   const [search, setSearch] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
+  // The search box is always shown, between the eye and the view switch above the tabs.
+  const searchOpen = true;
   // The last 5 searches, offered in a drop down when the empty search box is focused.
   const [recentSearches, setRecentSearches] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('admin-users-recent-searches') || '[]'); } catch { return []; } });
   const [searchFocused, setSearchFocused] = useState(false);
@@ -79,19 +80,10 @@ export function SuperAdminUsersTable() {
   }, [search]);
   // Search and add-user controls live in the blue page header.
   useEffect(() => {
-    const search = () => setSearchOpen(value => !value);
     const add = () => setCreateOpen(value => !value);
-    window.addEventListener('admin-users:search', search);
     window.addEventListener('admin-users:add', add);
-    return () => { window.removeEventListener('admin-users:search', search); window.removeEventListener('admin-users:add', add); };
+    return () => window.removeEventListener('admin-users:add', add);
   }, []);
-  // The hero magnifier shows an X while the search is open.
-  useEffect(() => {
-    const report = () => window.dispatchEvent(new CustomEvent('admin-users:search-state', { detail: { open: searchOpen } }));
-    report();
-    window.addEventListener('admin-users:request-search-state', report);
-    return () => { window.removeEventListener('admin-users:request-search-state', report); window.dispatchEvent(new CustomEvent('admin-users:search-state', { detail: { open: false } })); };
-  }, [searchOpen]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState<AdminUserFilters>(emptyAdminUserFilters);
   const [createOpen, setCreateOpen] = useState(false);

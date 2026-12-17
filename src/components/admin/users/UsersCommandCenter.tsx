@@ -1,4 +1,5 @@
 import { SearchReveal } from '@/components/ui/search-reveal';
+import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
@@ -571,6 +572,43 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return (data as { id: string }).id;
   };
   const leadOf = (phone: string | null | undefined) => { const d = String(phone ?? '').replace(/\D/g, ''); return userLeads.data?.get(d.startsWith('0') ? `972${d.slice(1)}` : d) ?? null; };
+  // After a reminder: the user's replies in my CRM chat with them (personal WhatsApp and the official one both land there).
+  const replyLeadIds = [...new Set(visible.slice(0, limit).map(({ a }) => leadOf(a.phone)?.id).filter((x): x is string => !!x))];
+  const replies = useQuery({
+    queryKey: ['admin-user-replies', replyLeadIds.join(',')], enabled: replyLeadIds.length > 0, staleTime: 30_000, refetchInterval: 60_000,
+    queryFn: async () => {
+      const since = new Date(Date.now() - 30 * 86400000).toISOString();
+      const { data, error } = await supabase.from('messages').select('lead_id, content, created_at').in('lead_id', replyLeadIds).eq('direction', 'inbound').gte('created_at', since).order('created_at', { ascending: false }).limit(300);
+      if (error) throw error;
+      const byLead = new Map<string, { content: string; created_at: string; count: number }>();
+      for (const m of (data ?? []) as { lead_id: string; content: string | null; created_at: string }[]) {
+        const cur = byLead.get(m.lead_id);
+        if (cur) cur.count += 1; else byLead.set(m.lead_id, { content: String(m.content ?? ''), created_at: m.created_at, count: 1 });
+      }
+      return byLead;
+    },
+  });
+  /** The latest reply after the reminder, if any. */
+  const replyAfter = (a: CommandAccount, at: string) => { const id = leadOf(a.phone)?.id; const r = id ? replies.data?.get(id) : undefined; return r && Date.parse(r.created_at) > Date.parse(at) ? r : null; };
+  // A follow up task, offered after a reply or when a reminder went unanswered; created only after the green confirm.
+  const [followFor, setFollowFor] = useState<string | null>(null);
+  const followTask = useMutation({
+    mutationFn: async ({ a, name, replied }: { a: CommandAccount; name: string; replied: string | null }) => {
+      if (!user?.id) throw new Error('no_user');
+      const lead = leadOf(a.phone) ?? (a.phone ? { id: await ensureUserLead(a, name), full_name: name } : null);
+      const when = new Date(); when.setDate(when.getDate() + 1); when.setHours(10, 0, 0, 0);
+      const f = a.gender === 'female';
+      const title = replied ? `לחזור ל${name} על התשובה ${f ? 'שלה' : 'שלו'}` : `לבדוק עם ${name} אם ${f ? 'ראתה' : 'ראה'} את התזכורת`;
+      const { error } = await (supabase as any).from('scheduled_items').insert({
+        user_id: user.id, workspace_owner_id: user.id, title, content: replied ? `${title}: "${replied.slice(0, 300)}"` : title,
+        item_type: 'task', channel: 'internal', status: 'pending', scheduled_for: when.toISOString(),
+        metadata: { lead_id: lead?.id ?? null, lead_name: lead?.full_name ?? name, action_type: 'follow_up', priority: 'medium', source: 'admin_user_reminder' },
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { setFollowFor(null); toast.success('המטלה נוספה למחר ב 10:00'); },
+    onError: () => toast.error('לא ניתן ליצור את המטלה. נסו שוב.'),
+  });
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
@@ -674,6 +712,25 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge_void' })}>לא</Button>
             <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge' })}>נשלחה</Button>
           </div>}
+          {(() => {
+            if (openNudge || a.is_suspended || !lastNudge) return null;
+            const r = replyAfter(a, lastNudge.created_at);
+            const silent = !r && Date.now() - Date.parse(lastNudge.created_at) > 48 * 3600000;
+            if (!r && !silent) return null;
+            return <div className={`mx-2.5 mt-2 space-y-1.5 rounded-lg px-2 py-1.5 text-xs ${r ? 'bg-success/10' : 'bg-amber-500/10'}`}>
+              <div className="flex items-center gap-2">
+                <MessageCircle className={`h-3.5 w-3.5 shrink-0 ${r ? 'text-success' : 'text-amber-600'}`} aria-hidden />
+                <span className="line-clamp-2 min-w-0 flex-1">{r ? <><b>{a.gender === 'female' ? 'ענתה' : 'ענה'} {ago(r.created_at)}{r.count > 1 ? ` (${r.count} הודעות)` : ''}:</b> "{r.content.slice(0, 140)}"</> : <>{a.gender === 'female' ? 'עוד לא ענתה' : 'עוד לא ענה'} לתזכורת ששלחת {ago(lastNudge.created_at)}</>}</span>
+                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => onOpenCrm(a)}>לשיחה</Button>}
+                <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-xs" aria-label="מטלת המשך" title="מטלת המשך" onClick={() => setFollowFor(f => f === a.id ? null : a.id)}><TaskBellIcon className="h-3.5 w-3.5 text-[#7c3aed]" /></Button>
+              </div>
+              {followFor === a.id && <div className="flex items-center gap-2 border-t border-border/60 pt-1.5">
+                <span className="min-w-0 flex-1">{a.gender === 'female' ? (r ? `מטלה: לחזור ל${name} על התשובה שלה` : `מטלה: לבדוק עם ${name} אם ראתה את התזכורת`) : (r ? `מטלה: לחזור ל${name} על התשובה שלו` : `מטלה: לבדוק עם ${name} אם ראה את התזכורת`)}, מחר ב 10:00</span>
+                <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs" onClick={() => setFollowFor(null)}>ביטול</Button>
+                <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={followTask.isPending} onClick={() => followTask.mutate({ a, name, replied: r?.content ?? null })}>יצירת מטלה (1)</Button>
+              </div>}
+            </div>;
+          })()}
           {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             <Lightbulb className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
