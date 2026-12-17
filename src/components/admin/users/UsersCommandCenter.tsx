@@ -586,7 +586,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
             {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
-            <span className="absolute left-1.5 top-[5px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-7 w-7 [&>span]:scale-75" /></span>
+            <span className="absolute left-1 top-0.5 z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-11 w-11 [&>span]:scale-[1.45]" /></span>
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
               <span className={`shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
@@ -596,7 +596,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   {licenseOf?.(a.id) && <LicenseShield state={licenseOf(a.id)!} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
                   <span className="truncate text-sm font-bold">{name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(a.id)}</span>
-                  <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-7`}>
+                  <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-14`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" title="הודעות עם ריטה" aria-label={`${pulse.messagesOf(a.id)} הודעות עם ריטה`}>{pulse.messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
