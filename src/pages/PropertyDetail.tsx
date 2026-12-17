@@ -35,7 +35,7 @@ import { AreaMarketFactsCard } from '@/components/properties/AreaMarketFactsCard
 import { PropertyRichDetailsCard } from '@/components/properties/PropertyRichDetailsCard';
 import WorkspacePropertiesMap from '@/components/properties/WorkspacePropertiesMap';
 import PublicAdHeading from '@/components/public/PublicAdHeading';
-import PropertyAdvertiserHeader from '@/components/properties/PropertyAdvertiserHeader';
+import PropertyAdvertiserHeader, { readAdvertiserOverride, type AdvertiserOverride } from '@/components/properties/PropertyAdvertiserHeader';
 import { addressMapQuery, fullPropertyAddress } from '@/lib/fullAddress';
 import { publicAdTitle } from '@/lib/publicAdPresentation';
 import { PropertyYad2SectionsCard, type Yad2Sections } from '@/components/properties/PropertyYad2SectionsCard';
@@ -292,6 +292,7 @@ export default function PropertyDetail() {
   // one by one, before the DB query has refetched.
   const [streamPhotos, setStreamPhotos] = useState<string[]>([]);
   const [form, setForm] = useState<EditableFields | null>(null);
+  const [advertiserEdit, setAdvertiserEdit] = useState<AdvertiserOverride | null>(null);
   const [initialFormSnapshot, setInitialFormSnapshot] = useState<string>('');
 
   // Detect unsaved changes by comparing serialized form vs. snapshot taken
@@ -733,7 +734,7 @@ export default function PropertyDetail() {
       }
       clearDraft();
     }
-    setEditMode(false);
+    setEditMode(false); setAdvertiserEdit(null);
     navigate('/');
   };
 
@@ -770,6 +771,7 @@ export default function PropertyDetail() {
         deal_type: form.deal_type || null,
         listing_type: form.deal_type || null,
         source_url: form.source_url || null,
+        ...(advertiserEdit ? { advertiser_override: { office_name: advertiserEdit.office_name.trim(), broker_name: advertiserEdit.broker_name.trim(), license: advertiserEdit.license.trim(), logo_url: advertiserEdit.logo_url } } : {}),
       };
 
       const manualFeatures = form.features_text
@@ -819,7 +821,7 @@ export default function PropertyDetail() {
       if (error) throw error;
       toast.success('הנכס עודכן בהצלחה');
       clearDraft();
-      setEditMode(false);
+      setEditMode(false); setAdvertiserEdit(null);
       await qc.invalidateQueries({ queryKey: ['property-detail', id] });
     } catch (e: any) {
       toast.error(`שגיאה בשמירה: ${e.message ?? e}`);
@@ -1458,7 +1460,7 @@ export default function PropertyDetail() {
 
       {property.id && clientMatchOpen && <ClientMatchInlineResults listingId={property.id} />}
 
-      <PropertyAdvertiserHeader key={property.id} listingId={property.id} />
+      <PropertyAdvertiserHeader key={property.id} listingId={property.id} override={editMode ? advertiserEdit ?? readAdvertiserOverride(data?.meta) : readAdvertiserOverride(data?.meta)} editing={editMode} onChange={setAdvertiserEdit} />
 
       {/* Headline · neighborhood · price */}
       <header className="space-y-2">
