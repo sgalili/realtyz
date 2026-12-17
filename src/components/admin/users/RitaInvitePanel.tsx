@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Check, Loader2, MessageCircle, X } from 'lucide-react';
+import { CalendarClock, Check, Loader2, MessageCircle, Send, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
@@ -11,6 +11,11 @@ const STATUS_HE: Record<string, string> = { new: 'חדש', active: 'פעיל', d
 const WA_NOTE: Record<string, string> = { free: 'כתב לריטה ב 24 השעות האחרונות', template: 'בתבנית המאושרת', waiting_template: 'לא יישלח: התבנית עוד לא אושרה ב Meta', none: 'לא יישלח: אין נייד או שהוואטסאפ הרשמי לא זמין' };
 const BATCH = 25;
 const willWa = (w: string) => w === 'free' || w === 'template';
+type Scheduled = { id: string; name: string; send_at: string; text: string };
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Tomorrow at 10:00 local time, as values for the date and time fields. */
+function tomorrowAtTen() { const d = new Date(Date.now() + 86400000); return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: '10:00' }; }
+const whenHe = (iso: string) => new Date(iso).toLocaleString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 async function call(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('rita-engage', { body });
@@ -35,6 +40,14 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
   const [confirm, setConfirm] = useState(false);
   const [template, setTemplate] = useState('');
   const [body, setBody] = useState('');
+  const [mode, setMode] = useState<'now' | 'later'>('now');
+  const [slot, setSlot] = useState(tomorrowAtTen);
+  const [scheduled, setScheduled] = useState<Scheduled[]>([]);
+  const at = new Date(`${slot.date}T${slot.time}`);
+  const atValid = !Number.isNaN(at.getTime()) && at.getTime() > Date.now();
+  const loadScheduled = () => { void call({ action: 'scheduled' }).then(d => setScheduled(d.items ?? [])).catch(() => undefined); };
+  useEffect(loadScheduled, []);
+  const cancelScheduled = async (id: string) => { try { await call({ action: 'cancel', ids: [id] }); setScheduled(x => x.filter(y => y.id !== id)); toast.success('ההזמנה המתוזמנת בוטלה'); } catch (e) { toast.error(e instanceof Error ? e.message : 'הביטול נכשל'); } };
   const boxRef = useRef<HTMLElement>(null);
   useEffect(() => { boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, []);
   useEffect(() => {
@@ -55,6 +68,19 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const waCount = rows.filter(r => willWa(r.whatsapp)).length;
+  const schedule = async () => {
+    setSending(true);
+    try {
+      let total = 0;
+      for (let i = 0; i < rows.length; i += BATCH) {
+        const data = await call({ action: 'schedule', send_at: at.toISOString(), items: rows.slice(i, i + BATCH).map(r => ({ user_id: r.user_id, text: r.text })) });
+        total += Number(data.scheduled ?? 0);
+      }
+      toast.success(`${total} הזמנות תוזמנו ל${whenHe(at.toISOString())}`);
+      onDone();
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'התזמון נכשל'); }
+    finally { setSending(false); setConfirm(false); }
+  };
   const send = async () => {
     setSending(true);
     let app = 0, wa = 0, bad = 0;
@@ -83,6 +109,13 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
       <span className="flex-1">{template === 'NOT_REGISTERED' ? 'תבנית הוואטסאפ עוד לא נשלחה לאישור Meta.' : 'תבנית הוואטסאפ ממתינה לאישור Meta.'} בינתיים וואטסאפ יגיע רק למי שכתב לריטה במהלך 24 השעות האחרונות. כל השאר יקבלו את ההודעה בצ'אט של ריטה במערכת.</span>
       {template === 'NOT_REGISTERED' && <Button size="sm" variant="outline" className="h-7" onClick={() => void register()}>שליחה לאישור Meta</Button>}
     </div>}
+    {scheduled.length > 0 && <details className="mb-2 rounded-lg border bg-background p-2 text-xs">
+      <summary className="flex cursor-pointer items-center gap-1.5 font-semibold"><CalendarClock className="h-3.5 w-3.5 text-primary" />הזמנות מתוזמנות שעוד לא נשלחו ({scheduled.length})</summary>
+      <ul className="mt-1.5 divide-y">{scheduled.map(x => <li key={x.id} className="flex items-center gap-2 py-1.5">
+        <span className="min-w-0 flex-1"><span className="font-semibold">{x.name || 'משתמש'}</span> · {whenHe(x.send_at)}<span className="block truncate text-muted-foreground">{x.text}</span></span>
+        <button type="button" className="text-muted-foreground hover:text-destructive" aria-label={`ביטול ההזמנה ל${x.name}`} onClick={() => void cancelScheduled(x.id)}><X className="h-3.5 w-3.5" /></button>
+      </li>)}</ul>
+    </details>}
     {failed && <p role="alert" className="mb-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">{failed}</p>}
     <ul className="space-y-2">
       {rows.map(r => { const [head, tail] = full(r); return <li key={r.user_id} className="rounded-xl border bg-background p-2.5 text-sm">
@@ -103,14 +136,25 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone }: {
       </li>; })}
       {loading && !failed && <li role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />ריטה כותבת הודעה אישית לכל אחד ({rows.length} מתוך {ids.length})…</li>}
     </ul>
-    {!loading && rows.length > 0 && (confirm
-      ? <div className="mt-3 rounded-xl border border-success/50 bg-background p-2.5">
-          <p className="mb-2 text-sm font-semibold">{`לשלוח ${rows.length} הודעות? כולן בצ'אט של ריטה${waCount ? `, ${waCount} מהן גם בוואטסאפ` : ', בלי וואטסאפ'}.`}</p>
-          <div className="flex gap-2">
-            <Button className="flex-1 bg-success text-success-foreground hover:bg-success/90" disabled={sending} onClick={() => void send()}>{sending ? 'שולחת…' : `אישור ושליחה (${rows.length})`}</Button>
-            <Button variant="ghost" disabled={sending} onClick={() => setConfirm(false)}>ביטול</Button>
+    {!loading && rows.length > 0 && <div className="mt-3 space-y-2">
+      {/* When: right now, or an exact day and hour. */}
+      <div className="flex gap-1 rounded-full bg-muted p-1 text-sm" role="radiogroup" aria-label="מועד השליחה">
+        {([['now', 'עכשיו', Send], ['later', 'בתזמון', CalendarClock]] as const).map(([key, label, Icon]) => <button key={key} type="button" role="radio" aria-checked={mode === key} disabled={sending} onClick={() => { setMode(key); setConfirm(false); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 ${mode === key ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground'}`}><Icon className="h-4 w-4" />{label}</button>)}
+      </div>
+      {mode === 'later' && <div className="flex flex-wrap items-center gap-2 text-sm">
+        <input type="date" aria-label="תאריך השליחה" value={slot.date} onChange={e => { setSlot(x => ({ ...x, date: e.target.value })); setConfirm(false); }} className="h-9 flex-1 rounded-lg border bg-background px-2" />
+        <input type="time" aria-label="שעת השליחה" value={slot.time} step={300} onChange={e => { setSlot(x => ({ ...x, time: e.target.value })); setConfirm(false); }} className="h-9 w-28 rounded-lg border bg-background px-2" />
+        {!atValid && <span className="w-full text-xs text-destructive">יש לבחור מועד עתידי</span>}
+      </div>}
+      {confirm
+        ? <div className="rounded-xl border border-success/50 bg-background p-2.5">
+            <p className="mb-2 text-sm font-semibold">{mode === 'later' ? `לתזמן ${rows.length} הודעות ל${whenHe(at.toISOString())}? ` : `לשלוח ${rows.length} הודעות? `}{`כולן בצ'אט של ריטה${waCount ? `, ${waCount} מהן גם בוואטסאפ` : ', בלי וואטסאפ'}.`}</p>
+            <div className="flex gap-2">
+              <Button className="flex-1 bg-success text-success-foreground hover:bg-success/90" disabled={sending || (mode === 'later' && !atValid)} onClick={() => void (mode === 'later' ? schedule() : send())}>{sending ? (mode === 'later' ? 'מתזמנת…' : 'שולחת…') : `${mode === 'later' ? 'אישור ותזמון' : 'אישור ושליחה'} (${rows.length})`}</Button>
+              <Button variant="ghost" disabled={sending} onClick={() => setConfirm(false)}>ביטול</Button>
+            </div>
           </div>
-        </div>
-      : <Button className="mt-3 w-full bg-success text-success-foreground hover:bg-success/90" onClick={() => setConfirm(true)}>שליחה ({rows.length})</Button>)}
+        : <Button className="w-full bg-success text-success-foreground hover:bg-success/90" disabled={mode === 'later' && !atValid} onClick={() => setConfirm(true)}>{mode === 'later' ? `תזמון (${rows.length})` : `שליחה (${rows.length})`}</Button>}
+    </div>}
   </section>;
 }

@@ -23,6 +23,21 @@ import { RitaInvitePanel } from './users/RitaInvitePanel';
 import { GlobalSearchResults } from './users/GlobalSearchResults';
 import { WelcomeWhatsAppCard } from './users/WelcomeWhatsAppCard';
 import { WindowNudgeCard } from './users/WindowNudgeCard';
+import { useSessionHidden } from '@/hooks/useSessionHidden';
+import { useSessionState } from '@/hooks/useSessionState';
+import { Eye } from 'lucide-react';
+
+/** When the welcome or window lines were closed, a small icon sits on the tabs' lower edge (no added height) and shows them again. */
+function HiddenLinesShortcut() {
+  const [welcome, setWelcome] = useSessionHidden('admin-users:welcome-line');
+  const [nudge, setNudge] = useSessionHidden('admin-users:window-nudge-line');
+  if (!welcome && !nudge) return null;
+  // Cancels the list spacing so the row adds no height; the icon overlaps the tabs edge.
+  return <div className="relative -mb-3 h-0">
+    <button type="button" onClick={() => { setWelcome(false); setNudge(false); }} aria-label="הצגת שורות ההודעות האוטומטיות" title="הצגת ברוכים הבאים ופנייה לפני סגירת החלון"
+      className="absolute -top-[22px] left-1 z-30 flex h-5 w-7 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:text-foreground"><Eye className="h-3 w-3" /></button>
+  </div>;
+}
 import { signupSourceLabel } from '@/lib/signupSource';
 import { toast } from 'sonner';
 import { BrokerInvitationDialog } from './BrokerInvitationDialog';
@@ -86,8 +101,9 @@ export function SuperAdminUsersTable() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState<AdminUserFilters>(emptyAdminUserFilters);
   const [createOpen, setCreateOpen] = useState(false);
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  // Multi select and the chosen users survive leaving the page and a refresh.
+  const [selecting, setSelecting] = useSessionState<boolean>('admin-users:selecting', false, (v): v is boolean => typeof v === 'boolean');
+  const [selected, setSelected] = useSessionState<string[]>('admin-users:selected', [], (v): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string'));
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   const [archiveIds, setArchiveIds] = useState<{ ids: string[]; archive: boolean } | null>(null);
@@ -261,7 +277,7 @@ export function SuperAdminUsersTable() {
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
       searching={!!search.trim()}
-      belowTabs={<><WelcomeWhatsAppCard /><WindowNudgeCard />{inviteOpen && selected.length > 0 && <RitaInvitePanel key={selected.join(',')} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
+      belowTabs={<><HiddenLinesShortcut /><WelcomeWhatsAppCard /><WindowNudgeCard />{inviteOpen && selected.length > 0 && <RitaInvitePanel key={selected.join(',')} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
       loginFilter={filters.login}
       factsRef={factsRef}
       isImported={importedOf}
