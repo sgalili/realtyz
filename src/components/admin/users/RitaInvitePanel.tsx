@@ -14,6 +14,11 @@ const STATUS_HE: Record<string, string> = { new: 'חדש', active: 'פעיל', d
 const BATCH = 25;
 type Scheduled = { id: string; name: string; send_at: string; text: string };
 const pad = (n: number) => String(n).padStart(2, '0');
+/** WhatsApp style text: *word* shows bold. */
+function waRich(text: string) {
+  return text.split(/(\*[^*\n]+\*)/g).map((part, i) => /^\*[^*\n]+\*$/.test(part) ? <b key={i}>{part.slice(1, -1)}</b> : part);
+}
+
 /** Tomorrow at 10:00 local time, as values for the date and time fields. */
 function tomorrowAtTen() { const d = new Date(Date.now() + 86400000); return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: '10:00' }; }
 const whenHe = (iso: string) => new Date(iso).toLocaleString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -26,10 +31,10 @@ async function call(body: Record<string, unknown>) {
 }
 
 /** Super Admin, inline under the tabs: Rita writes each chosen user the exact message that will be sent, for review and edit. Nothing goes out before the final green approval. */
-export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminder = false }: {
+export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminderOf = () => false }: {
   ids: string[];
-  /** reminder: each person gets the ready next step line instead of a newly written invitation. */
-  reminder?: boolean;
+  /** One button for everyone: who was already invited gets the ready next step reminder; the rest get a newly written first invitation. */
+  reminderOf?: (id: string) => boolean;
   factsOf: (id: string) => { status: string; facts: string; line?: string };
   nameOf: (id: string) => string;
   onClose: () => void;
@@ -40,6 +45,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState('');
   const [sending, setSending] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [body, setBody] = useState('');
   // The personal WhatsApp is the default; the official line uses an approved template chosen here.
@@ -72,7 +78,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
     let stop = false;
     (async () => {
       for (let i = 0; i < ids.length && !stop; i += BATCH) {
-        const items = ids.slice(i, i + BATCH).map(id => { const f = factsOf(id); return { user_id: id, status: f.status, facts: f.facts, ...(reminder && f.line ? { text: f.line } : {}) }; });
+        const items = ids.slice(i, i + BATCH).map(id => { const f = factsOf(id); return { user_id: id, status: f.status, facts: f.facts, ...(reminderOf(id) && f.line ? { text: f.line } : {}) }; });
         try {
           const data = await call({ action: 'preview', items });
           setBody(data.body ?? ''); setPersonalReady(data.personal_ready !== false); setTemplates(data.templates ?? []);
@@ -128,7 +134,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
 
   return <section ref={boxRef} dir="rtl" className="my-2 flex flex-col rounded-2xl border border-success/40 bg-success/5 p-3 text-right" style={{ scrollMarginTop: fill.top, maxHeight: fill.max }}>
     <div className="mb-2 flex shrink-0 items-center gap-2">
-      <h3 className="flex-1 text-sm font-bold">{reminder ? 'תזכורת לצעד הבא' : 'הזמנה אישית של ריטה'} ({ids.length})</h3>
+      <h3 className="flex-1 text-sm font-bold">ההודעה הבאה לכל אחד ({ids.length})</h3>
       <button type="button" className="text-muted-foreground hover:text-foreground" aria-label="סגירה" disabled={sending} onClick={onClose}><X className="h-4 w-4" /></button>
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -157,6 +163,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
         <div className="mb-1.5 flex items-center gap-2">
           <span className="font-semibold">{r.name}</span>
           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{STATUS_HE[r.status] ?? r.status}</span>
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${reminderOf(r.user_id) ? 'bg-amber-500/15 text-amber-800' : 'bg-success/15 text-success'}`}>{reminderOf(r.user_id) ? 'תזכורת לצעד הבא' : 'הזמנה ראשונה'}</span>
           <button type="button" className="ms-auto text-muted-foreground hover:text-destructive" aria-label={`הסרת ${r.name}`} disabled={sending} onClick={() => setRows(x => x.filter(y => y.user_id !== r.user_id))}><X className="h-4 w-4" /></button>
         </div>
         {/* Looks exactly like the message on the user's WhatsApp: Rita's chat header, wallpaper and a white bubble; the personal part is edited in place. */}
@@ -169,7 +176,8 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
             <div className="relative me-6 rounded-lg rounded-tr-none bg-white px-2.5 pb-4 pt-1.5 text-[14px] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">
               <span aria-hidden className="absolute -right-2 top-0 h-0 w-0 border-l-[8px] border-t-[8px] border-l-transparent border-t-white" />
               <p className="whitespace-pre-line">{head.trim()}</p>
-              {tail !== undefined && <textarea dir="rtl" aria-label={`ההודעה ל${r.name}`} className="my-1 w-full resize-none rounded-md border border-dashed border-[#008069]/40 bg-[#f7fdf9] p-1.5 text-[14px] leading-relaxed text-[#111b21] outline-none [field-sizing:content] focus:border-solid focus:border-[#008069]" rows={4} value={r.text} disabled={sending} onChange={e => setRows(x => x.map(y => y.user_id === r.user_id ? { ...y, text: e.target.value } : y))} />}
+              {/* As WhatsApp shows it (*bold* in bold, paragraphs apart); a tap opens it for editing. */}
+              {tail !== undefined && (editing === r.user_id ? <textarea dir="rtl" aria-label={`ההודעה ל${r.name}`} className="my-1 w-full resize-none rounded-md border border-dashed border-[#008069]/40 bg-[#f7fdf9] p-1.5 text-[14px] leading-relaxed text-[#111b21] outline-none [field-sizing:content] focus:border-solid focus:border-[#008069]" rows={4} autoFocus value={r.text} onBlur={() => setEditing(null)} disabled={sending} onChange={e => setRows(x => x.map(y => y.user_id === r.user_id ? { ...y, text: e.target.value } : y))} /> : <button type="button" disabled={sending} title="לחיצה לעריכה" onClick={() => setEditing(r.user_id)} className="my-1 block w-full whitespace-pre-line rounded-md border border-dashed border-[#008069]/40 bg-[#f7fdf9] p-1.5 text-right text-[14px] leading-relaxed text-[#111b21]">{waRich(r.text)}</button>)}
               <p className="whitespace-pre-line">{(tail ?? '').trim()}</p>
               <span className="absolute bottom-1 left-2 text-[10px] text-[#667781]">{new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</span>
             </div>

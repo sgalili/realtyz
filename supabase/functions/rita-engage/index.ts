@@ -8,7 +8,7 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-engage', '2026-12-18h');
+reportDeployed('rita-engage', '2026-12-18i');
 
 const OFFICIAL = '972537983832';
 const WELCOME_CREDITS = 20;
@@ -42,6 +42,8 @@ const TEMPLATE_HE: Record<string, string> = { [CHECKIN_TEMPLATE]: 'בדיקה א
 type Tpl = { name: string; label: string; body: string; vars: number };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 const oneLine = (s: string) => s.replace(/\s*\n+\s*/g, ' ').replace(/ {4,}/g, ' ').replace(/[\u2013\u2014]/g, ',').trim();
+// A WhatsApp message keeps its paragraphs (one empty line between them), *bold* and emoji; Meta template values get oneLine.
+const tidy = (s: string) => s.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/(?<!\n)\n(?!\n)/g, '\n\n').replace(/ {2,}/g, ' ').replace(/[\u2013\u2014]/g, ',').trim();
 
 async function personalLine(p: { full_name: string | null; gender: string | null }, status: string, facts: string): Promise<string> {
   const female = p.gender === 'female';
@@ -53,22 +55,23 @@ async function personalLine(p: { full_name: string | null; gender: string | null
     stuck: 'שמתי לב שעוד לא התחלנו לעבוד יחד. אפשר להתחיל בדקה: שלח לי נכס אחד ואני כבר אדאג לשאר.',
   };
   // The payment model, said the same way to everyone: free system, no subscription, pay only for actual activity.
-  const giftLine = ` המערכת ללא מנוי חודשי וללא התחייבות, משלמים רק על פעולות שמבצעים בפועל, ומחכים לך ${WELCOME_CREDITS} קרדיטים מתנה לתחילת העבודה ועוד ${DAILY_CREDITS} קרדיטים בונוס בכל יום.`;
+  const giftLine = `\n\n🎁 המערכת *ללא מנוי חודשי וללא התחייבות*, משלמים רק על פעולות שמבצעים בפועל, ומחכים לך *${WELCOME_CREDITS} קרדיטים מתנה* ועוד ${DAILY_CREDITS} קרדיטים בונוס בכל יום.`;
   if (!key) return (fallback[status] ?? fallback.new) + giftLine;
   const prompt = `את ריטה, העוזרת האישית של מתווכי הנדל"ן במערכת TORAFF, המערכת היחידה בישראל שנבנתה רק למתווכים.
-כתבי שניים או שלושה משפטים קצרים בעברית (עד 480 תווים) למשתמש ${firstNameOf(p.full_name) || ''}, בפנייה ב${female ? 'לשון נקבה' : 'לשון זכר'}.
+כתבי הודעה קצרה בעברית (עד 520 תווים) למשתמש ${firstNameOf(p.full_name) || ''}, בפנייה ב${female ? 'לשון נקבה' : 'לשון זכר'}.
 מצבו: ${STATUS_HE[status] ?? status}. מה ידוע עליו: ${facts || 'אין פרטים נוספים'}.
 המטרה: להניע אותו לפעולה אחת קונקרטית שמתאימה בדיוק למצבו (למשל להעלות נכס ראשון, לפרסם נכס ברשתות ובוואטסאפ, לייבא לקוחות, להפעיל אותי שאענה ללקוחות שלו, לחפש קונים לנכס). להישמע אנושית, חמה, קצרה וברורה, בלי לחץ.
 חובה להבהיר את מודל התשלום בקצרה: המערכת ללא מנוי חודשי וללא התחייבות, משלמים רק על פעולות שמבצעים בפועל, ומחכים לו ${WELCOME_CREDITS} קרדיטים מתנה לתחילת העבודה ועוד ${DAILY_CREDITS} קרדיטים בונוס בכל יום. אל תציייני מספר קרדיטים אחר.
 אפשר להזכיר שהוואטסאפ הרשמי כבר מחובר ועומד לרשותו לקמפיינים המוניים ולאוטומציות שחוסכות המון עבודה, ושאני מוכנה לנהל לו את המשרד בשמו או בשמי, באוטומציה מלאה או חצי אוטומטית שבה הוא מאשר כל הודעה לפני שהיא יוצאת, כך שיש לו שליטה מלאה.
 אם הוואטסאפ האישי שלו לא מחובר, אפשר לעודד אותו לחבר ולספר בקצרה מה זה פותח: ניטור מילות מפתח בקבוצות ומענה אוטומטי, כתיבת הודעות להפצה בקבוצות ומענה ללקוחות בשמו או בשמי. אל תזכירי ימי ניסיון, מחיר או מנוי של הוואטסאפ האישי.
-בלי פתיח ובלי שם (הם כבר בהודעה), בלי מקפים, בלי אימוג'ים, בלי ירידות שורה, בלי להמציא מספרים. החזירי רק את המשפט.`;
+עיצוב להודעת וואטסאפ מקצועית ונעימה לקריאה: שתיים או שלוש פסקאות קצרות, עם שורה ריקה בין פסקה לפסקה. אפשר להדגיש 2 עד 3 מילות מפתח חשובות בכוכביות בסגנון וואטסאפ, למשל *20 קרדיטים מתנה*. אפשר אימוג'י אחד בתחילת פסקה רק כשהוא באמת מדגיש משהו חשוב (למשל 🎁 למתנה), לא יותר משניים בכל ההודעה.
+בלי פתיח ובלי שם (הם כבר בהודעה), בלי מקפים, בלי להמציא מספרים. החזירי רק את גוף ההודעה.`;
   try {
     const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: 'google/gemini-2.5-flash', messages: [{ role: 'user', content: prompt }] }), signal: AbortSignal.timeout(20000),
     });
-    if (res.ok) { const t = oneLine(String((await res.json())?.choices?.[0]?.message?.content ?? '')); if (t) return t.slice(0, 600); }
+    if (res.ok) { const t = tidy(String((await res.json())?.choices?.[0]?.message?.content ?? '')); if (t) return t.slice(0, 700); }
   } catch (e) { console.error('[rita-engage] ai failed', e); }
   return (fallback[status] ?? fallback.new) + giftLine;
 }
@@ -92,7 +95,7 @@ Deno.serve(async req => {
   if (action === 'schedule') {
     const at = parsed.data.send_at ? Date.parse(parsed.data.send_at) : NaN;
     if (!Number.isFinite(at) || at < Date.now() - 60000) return json({ error: 'יש לבחור מועד עתידי' }, 400);
-    const rows = items.filter(i => oneLine(i.text ?? '')).map(i => ({ user_id: i.user_id, text: oneLine(i.text ?? ''), send_at: new Date(at).toISOString(), created_by: callerId, via, template: parsed.data.template ?? null }));
+    const rows = items.filter(i => oneLine(i.text ?? '')).map(i => ({ user_id: i.user_id, text: tidy(i.text ?? ''), send_at: new Date(at).toISOString(), created_by: callerId, via, template: parsed.data.template ?? null }));
     const { error } = await admin.from('rita_scheduled_invites').insert(rows);
     if (error) return json({ error: error.message }, 500);
     return json({ scheduled: rows.length, send_at: new Date(at).toISOString() });
@@ -241,7 +244,7 @@ Deno.serve(async req => {
         const p = byId.get(it.user_id);
         if (!p) return { user_id: it.user_id, error: 'not_found' };
         // A ready line (the next step reminder) is used as is, without writing a new one.
-        const line = oneLine(it.text ?? '') || await personalLine(p, it.status ?? 'new', [it.facts ?? '', waFact(it.user_id)].filter(Boolean).join(', '));
+        const line = tidy(it.text ?? '') || await personalLine(p, it.status ?? 'new', [it.facts ?? '', waFact(it.user_id)].filter(Boolean).join(', '));
         return { user_id: it.user_id, name: firstNameOf(p.full_name), text: line, phone: !!intlPhone(p.phone), open: open.has(it.user_id) };
       })));
     }
@@ -252,7 +255,7 @@ Deno.serve(async req => {
   const results: { user_id: string; app: boolean; whatsapp: string; error?: string }[] = [];
   for (const [index, it] of items.entries()) {
     const by = callerId ?? due[index]?.created_by ?? null;
-    const p = byId.get(it.user_id); const line = oneLine(it.text ?? '');
+    const p = byId.get(it.user_id); const line = tidy(it.text ?? '');
     if (!p || !line || p.is_suspended) { results.push({ user_id: it.user_id, app: false, whatsapp: 'skipped' }); continue; }
     const name = firstNameOf(p.full_name);
     const channel = due[index]?.via ?? via;
@@ -271,7 +274,8 @@ Deno.serve(async req => {
     if (wa === 'free' || wa === 'template' || wa === 'personal') {
       try {
         const phone = intlPhone(p.phone)!;
-        const params = (asTeam ? [name || 'שלום', sender, line] : [name || 'שלום', line]).slice(0, tpl?.vars ?? 0).map(text => ({ type: 'text', text }));
+        // Meta refuses line breaks inside a template value: the template version is one paragraph.
+        const params = (asTeam ? [name || 'שלום', sender, oneLine(line)] : [name || 'שלום', oneLine(line)]).slice(0, tpl?.vars ?? 0).map(text => ({ type: 'text', text }));
         const externalId = wa === 'personal' ? await sendPersonal(creds!, phone, full) : (await call(`${cfg!.phone_number_id}/messages`, wa === 'free'
           ? { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: full } }
           : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: tpl!.name, language: { code: 'he' }, ...(params.length ? { components: [{ type: 'body', parameters: params }] } : {}) } })).messages?.[0]?.id ?? null;

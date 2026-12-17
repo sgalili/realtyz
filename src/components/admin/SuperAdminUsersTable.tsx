@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Trash2, BadgeCheck, History, X, Sparkles, Archive, ArchiveRestore, BellRing } from 'lucide-react';
+import { Trash2, BadgeCheck, History, X, Sparkles, Archive, ArchiveRestore } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
@@ -67,8 +67,6 @@ export function SuperAdminUsersTable() {
   const [recentSearches, setRecentSearches] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('admin-users-recent-searches') || '[]'); } catch { return []; } });
   const [searchFocused, setSearchFocused] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  // The same panel sends either a newly written invitation or the ready next step reminder.
-  const [reminderMode, setReminderMode] = useState(false);
   const factsRef = useRef<((id: string) => { status: string; facts: string }) | null>(null);
   useEffect(() => {
     const q = search.trim(); if (q.length < 2) return;
@@ -262,8 +260,7 @@ export function SuperAdminUsersTable() {
       <span className="text-sm font-semibold">נבחרו {selected.length}</span>
       <Button variant="outline" size="sm" onClick={() => setSelected(eligible)}>בחירת הכל ({eligible.length})</Button>
       <Button variant="outline" size="icon" aria-label={allArchived ? `החזרת ${selected.length} מהארכיון` : `העברת ${selected.length} לארכיון`} title={allArchived ? 'החזרה מהארכיון' : 'העברה לארכיון'} disabled={!selected.length || archiving.isPending} onClick={() => setArchiveIds({ ids: [...selected], archive: !allArchived })}>{allArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button>
-      <Button size="sm" className="gap-1 bg-success text-success-foreground hover:bg-success/90" disabled={!selected.length} title="ריטה פונה לכל אחד בהודעה אישית" onClick={() => { setReminderMode(false); setInviteOpen(true); }}><Sparkles className="h-4 w-4" />הזמנה של ריטה</Button>
-      <Button size="sm" variant="outline" className="gap-1 border-success/50 text-success" disabled={!selected.length} title="לכל אחד ההודעה של הצעד הבא שלו" onClick={() => { setReminderMode(true); setInviteOpen(true); }}><BellRing className="h-4 w-4" />תזכורת</Button>
+      <Button size="sm" className="gap-1 bg-success text-success-foreground hover:bg-success/90" disabled={!selected.length} title="לכל אחד ההודעה הבאה שלו: הזמנה ראשונה למי שעוד לא הוזמן, ותזכורת לצעד הבא לשאר" onClick={() => setInviteOpen(true)}><Sparkles className="h-4 w-4" />ההודעה הבאה</Button>
       <Button variant="destructive" size="icon" aria-label={`מחיקת ${selected.length} משתמשים`} title="מחיקת המשתמשים שנבחרו" disabled={!selected.length || deletion.isPending} onClick={() => setPendingIds([...selected])}><Trash2 className="h-4 w-4" /></Button>
       <Button variant="ghost" size="sm" onClick={() => { setSelecting(false); setSelected([]); }}>ביטול בחירה</Button>
     </div>, document.body)}
@@ -282,7 +279,7 @@ export function SuperAdminUsersTable() {
         </ul>}
       </div>}
       quietLines={<><WelcomeWhatsAppCard /><WindowNudgeCard /></>}
-      belowTabs={<>{searchOpen && <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />}{inviteOpen && selected.length > 0 && <RitaInvitePanel key={`${reminderMode}:${selected.join(',')}`} reminder={reminderMode} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
+      belowTabs={<>{searchOpen && <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />}{inviteOpen && selected.length > 0 && <RitaInvitePanel key={selected.join(',')} reminderOf={id => !!onboarding.data?.[id]?.invited_at} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}</>}
       loginFilter={filters.login}
       factsRef={factsRef}
       isImported={importedOf}
