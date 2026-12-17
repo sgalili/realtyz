@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/accordion';
 import { ArrowLeft, Check } from 'lucide-react';
 import { FREE_CONTACTS, FREE_PROPERTIES } from '@/lib/pricing';
-import { MONTHLY_FREE_CREDITS_DEFAULT, useMonthlyFreeCredits } from '@/hooks/useMonthlyFreeCredits';
+import { BONUS_CREDITS_DEFAULT, bonusCreditsLine, type BonusCredits, useBonusCredits } from '@/hooks/useBonusCredits';
 import CreditsSection from '@/components/landing/CreditsSection';
 import ScheduleDemoDialog from '@/components/landing/ScheduleDemoDialog';
 import { cn } from '@/lib/utils';
@@ -130,16 +130,16 @@ const INCLUDED = [
   'משתמשים וצוות',
 ];
 
-const freeTiles = (credits: number) => [
+const freeTiles = (credits: BonusCredits) => [
   { image: imgOmnichannel, label: `${FREE_CONTACTS} לידים` },
   { image: imgPublishing, label: `${FREE_PROPERTIES} נכסים` },
-  { image: imgAi, label: `${credits} קרדיטים בחודש` },
+  { image: imgAi, label: `${credits.welcome} קרדיטים מתנה ועוד ${credits.daily} בכל יום` },
 ];
 
-const faq = (credits: number): { q: string; a: string }[] => [
+const faq = (credits: BonusCredits): { q: string; a: string }[] => [
   {
     q: 'איך המחירים עובד?',
-    a: `אין מנוי חודשי. כל חודש מקבלים ${credits} קרדיטים חינם, וכשצריך יותר טוענים חבילת קרדיטים עם בונוס שגדל לפי גודל החבילה. כל פעולה בתשלום, כמו פרסום, SMS או הודעת WhatsApp, נגרעת מהארנק לפי המחירון.`,
+    a: `אין מנוי חודשי. מקבלים ${bonusCreditsLine(credits)}, וכשצריך יותר טוענים חבילת קרדיטים עם בונוס שגדל לפי גודל החבילה. כל פעולה בתשלום, כמו פרסום, SMS או הודעת WhatsApp, נגרעת מהארנק לפי המחירון.`,
   },
   {
     q: 'מה זה "מגע קרדיט" (T.C) ואיך הוא נספר?',
@@ -171,7 +171,7 @@ const faq = (credits: number): { q: string; a: string }[] => [
   },
   {
     q: 'מה כולל השימוש החינמי?',
-    a: `${FREE_CONTACTS} לידים, ${FREE_PROPERTIES} נכסים, ${credits} קרדיטים בכל חודש וכל יכולות ה-AI פתוחות, ללא הגבלת זמן וללא כרטיס אשראי.`,
+    a: `${FREE_CONTACTS} לידים, ${FREE_PROPERTIES} נכסים, ${bonusCreditsLine(credits)} וכל יכולות ה-AI פתוחות, ללא הגבלת זמן וללא כרטיס אשראי.`,
   },
   {
     q: 'צריך כרטיס אשראי כדי להתחיל?',
@@ -267,9 +267,9 @@ function Reveal({ children, delay = 0, className }: { children: React.ReactNode;
 
 /** Landing sections (hero → FAQ) shared by the landing page and the broker post-signup welcome. */
 export function LandingContent() {
-  const monthlyCredits = useMonthlyFreeCredits().data ?? MONTHLY_FREE_CREDITS_DEFAULT;
-  const FAQ = faq(monthlyCredits);
-  const FREE_TILES = freeTiles(monthlyCredits);
+  const bonusCredits = useBonusCredits().data ?? BONUS_CREDITS_DEFAULT;
+  const FAQ = faq(bonusCredits);
+  const FREE_TILES = freeTiles(bonusCredits);
   return (
     <>
       {/* ───────── Hero ───────── */}

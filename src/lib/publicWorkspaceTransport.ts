@@ -82,7 +82,7 @@ export function simulationQuery(store: PublicWorkspaceData, table: string) {
 
 export function simulationRpc(store: PublicWorkspaceData, name: string, args: DemoRow = {}) {
   const rpc: Record<string, unknown> = {
-    get_public_platform_settings: [{ platform_mode: store.platformMode, monthly_free_credits: 20 }],
+    get_public_platform_settings: [{ platform_mode: store.platformMode, monthly_free_credits: 20, daily_bonus_credits: 5, welcome_bonus_credits: 20 }],
     // Base sidebar totals; leads, chats, campaigns and signatures are counted from the same rows as the screens.
     get_sidebar_counts: { listings: store.listings.length, deals: (store.tables.deal_room_matches ?? []).length, tasks: (store.tables.scheduled_items ?? []).length, sharedListings: 0, invitations: 0, projects: store.projects.length },
     get_my_wallet: store.tables.credit_wallets?.[0] ?? null, get_my_wallet_ledger: store.ledger,
