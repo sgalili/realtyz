@@ -12082,8 +12082,10 @@ export type Database = {
           send_at: string
           sent_at: string | null
           status: string
+          template: string | null
           text: string
           user_id: string
+          via: string
         }
         ComputedFields: never
         Insert: {
@@ -12094,8 +12096,10 @@ export type Database = {
           send_at: string
           sent_at?: string | null
           status?: string
+          template?: string | null
           text: string
           user_id: string
+          via?: string
         }
         Update: {
           created_at?: string
@@ -12105,8 +12109,10 @@ export type Database = {
           send_at?: string
           sent_at?: string | null
           status?: string
+          template?: string | null
           text?: string
           user_id?: string
+          via?: string
         }
         Relationships: [
           {

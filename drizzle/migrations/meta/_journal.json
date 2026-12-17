@@ -3571,6 +3571,13 @@
       "when": 1797535485043,
       "tag": "0508_rita_invite_channel_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797537391543,
+      "tag": "0509_run_pending_activity_ignore_adjustments",
+      "breakpoints": true
     }
   ]
 }
