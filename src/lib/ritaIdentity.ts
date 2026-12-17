@@ -1,4 +1,5 @@
-/** Who Rita's answers are signed as, per scope: "lead:<id>", "client:<kind>" or "workspace". Default: in my name. */
+/** Who Rita's answers are signed as, per scope: "lead:<id>", "client:<kind>" or "workspace". The workspace choice follows the
+ * personal WhatsApp (in my name when connected, set by the database); with nothing saved, Rita's name from the official number. */
 export type RitaIdentity = 'self' | 'rita';
 
 function identities(extra: Record<string, unknown> | undefined): Record<string, unknown> {
@@ -10,7 +11,7 @@ function identities(extra: Record<string, unknown> | undefined): Record<string, 
 export function ritaIdentityFor(extra: Record<string, unknown> | undefined, scopes: string[]): RitaIdentity {
   const root = identities(extra);
   for (const scope of [...scopes, 'workspace']) { const value = root[scope]; if (value === 'self' || value === 'rita') return value; }
-  return 'self';
+  return 'rita';
 }
 
 export function ritaIdentityPatch(extra: Record<string, unknown> | undefined, scope: string, identity: RitaIdentity) {

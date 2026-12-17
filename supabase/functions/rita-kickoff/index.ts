@@ -4,6 +4,8 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, canSendForWorkspace } from '../_shared/authz.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('rita-kickoff', '2026-12-18a');
 
 const Input = z.object({ lead_id: z.string().uuid(), mode: z.enum(['semi', 'autopilot']).optional(), identity: z.enum(['self', 'rita']).optional() });
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
