@@ -7,7 +7,8 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('rita-engage', '2026-12-18d');
+import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
+reportDeployed('rita-engage', '2026-12-18e');
 
 const OFFICIAL = '972537983832';
 const WELCOME_CREDITS = 20;
@@ -22,7 +23,13 @@ const schema = z.object({
   items: z.array(Item).max(30).optional(),
   send_at: z.string().datetime({ offset: true }).optional(),
   ids: z.array(z.string().uuid()).max(200).optional(),
+  // personal: from the Super Admin's own connected WhatsApp (the default); official: Rita's number with an approved template.
+  via: z.enum(['personal', 'official']).optional(),
+  template: z.string().max(120).optional(),
 });
+// Friendly Hebrew names for the official templates Rita uses; any other approved template is named by its opening words.
+const TEMPLATE_HE: Record<string, string> = { [CHECKIN_TEMPLATE]: 'בדיקה אישית מריטה' };
+type Tpl = { name: string; label: string; body: string; vars: number };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 const oneLine = (s: string) => s.replace(/\s*\n+\s*/g, ' ').replace(/ {4,}/g, ' ').replace(/[\u2013\u2014]/g, ',').trim();
 
@@ -64,6 +71,7 @@ Deno.serve(async req => {
   try { parsed = schema.safeParse(await req.json()); } catch { return json({ error: 'Invalid JSON' }, 400); }
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
   const { action } = parsed.data;
+  const via = parsed.data.via ?? 'personal';
   let items = parsed.data.items ?? [];
   // The scheduler (cron) may only deliver what a Super Admin already approved and scheduled.
   if (caller.kind !== 'user' ? action !== 'run_due' : !(await isSuperAdmin(caller.userId))) return json({ error: 'Super Admin required' }, 403);
@@ -74,7 +82,7 @@ Deno.serve(async req => {
   if (action === 'schedule') {
     const at = parsed.data.send_at ? Date.parse(parsed.data.send_at) : NaN;
     if (!Number.isFinite(at) || at < Date.now() - 60000) return json({ error: 'יש לבחור מועד עתידי' }, 400);
-    const rows = items.filter(i => oneLine(i.text ?? '')).map(i => ({ user_id: i.user_id, text: oneLine(i.text ?? ''), send_at: new Date(at).toISOString(), created_by: callerId }));
+    const rows = items.filter(i => oneLine(i.text ?? '')).map(i => ({ user_id: i.user_id, text: oneLine(i.text ?? ''), send_at: new Date(at).toISOString(), created_by: callerId, via, template: parsed.data.template ?? null }));
     const { error } = await admin.from('rita_scheduled_invites').insert(rows);
     if (error) return json({ error: error.message }, 500);
     return json({ scheduled: rows.length, send_at: new Date(at).toISOString() });
@@ -90,11 +98,11 @@ Deno.serve(async req => {
     const { data } = await admin.from('rita_scheduled_invites').update({ status: 'cancelled' }).in('id', parsed.data.ids ?? []).eq('status', 'pending').select('id');
     return json({ cancelled: data?.length ?? 0 });
   }
-  let due: { id: string; user_id: string; created_by: string | null }[] = [];
+  let due: { id: string; user_id: string; created_by: string | null; via?: string | null; template?: string | null }[] = [];
   if (action === 'run_due') {
     const { data: ready } = await admin.from('rita_scheduled_invites').select('id').eq('status', 'pending').lte('send_at', new Date().toISOString()).order('send_at').limit(30);
     if (!ready?.length) return json({ sent: 0 });
-    const { data: claimed } = await admin.from('rita_scheduled_invites').update({ status: 'processing' }).in('id', ready.map(r => r.id)).eq('status', 'pending').select('id,user_id,text,created_by');
+    const { data: claimed } = await admin.from('rita_scheduled_invites').update({ status: 'processing' }).in('id', ready.map(r => r.id)).eq('status', 'pending').select('id,user_id,text,created_by,via,template');
     due = (claimed ?? []) as typeof due;
     if (!due.length) return json({ sent: 0 });
     items = (claimed ?? []).map(r => ({ user_id: r.user_id as string, text: r.text as string }));
@@ -121,6 +129,40 @@ Deno.serve(async req => {
     } catch { return 'UNKNOWN'; }
   };
 
+  // Approved Hebrew templates that can carry this invitation: plain text, at most the name and the personal line.
+  const approvedTemplates = async (): Promise<Tpl[]> => {
+    if (!waReady) return [];
+    try {
+      const live = await call(`${cfg!.waba_id}/message_templates?status=APPROVED&fields=name,status,language,category,components&limit=200`);
+      const out: Tpl[] = [];
+      for (const t of (live.data ?? []) as { name: string; status: string; language: string; category: string; components: { type: string; format?: string; text?: string; buttons?: { url?: string }[] }[] }[]) {
+        if (t.status !== 'APPROVED' || !t.language.startsWith('he') || t.category === 'AUTHENTICATION') continue;
+        const body = t.components.find(c => c.type === 'BODY')?.text ?? '';
+        const header = t.components.find(c => c.type === 'HEADER');
+        const urlVar = t.components.some(c => c.type === 'BUTTONS' && (c.buttons ?? []).some(b => /\{\{/.test(b.url ?? '')));
+        if (!body || (header && (header.format !== 'TEXT' || /\{\{/.test(header.text ?? ''))) || urlVar) continue;
+        const vars = new Set(body.match(/\{\{\d+\}\}/g) ?? []).size;
+        if (vars > 2) continue;
+        out.push({ name: t.name, body, vars, label: TEMPLATE_HE[t.name] ?? body.replace(/\{\{\d+\}\}/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) });
+      }
+      return out.sort((a, b) => Number(b.name === CHECKIN_TEMPLATE) - Number(a.name === CHECKIN_TEMPLATE) || b.vars - a.vars);
+    } catch { return []; }
+  };
+  // The personal WhatsApp: the sender's own connected line, otherwise another Super Admin's (the platform's).
+  const personalCreds = async (by: string | null): Promise<GreenCreds | null> => {
+    const own = by ? await resolveGreenCreds(admin, by) : null;
+    if (own) return own;
+    const { data: admins } = await admin.from('user_roles').select('user_id').eq('role', 'super_admin').limit(10);
+    for (const a of admins ?? []) { const c = await resolveGreenCreds(admin, String(a.user_id)); if (c) return c; }
+    return null;
+  };
+  const sendPersonal = async (creds: GreenCreds, phone: string, message: string) => {
+    const res = await fetch(`${safeGreenBase(creds.api_url)}/waInstance${creds.instance_id}/sendMessage/${creds.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ chatId: `${phone}@c.us`, message }), signal: AbortSignal.timeout(20000) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.idMessage) throw new Error(`[${res.status}] שליחה מהוואטסאפ האישי נכשלה`);
+    return String(data.idMessage);
+  };
+
   if (action === 'status') return json({ template: await templateStatus(), body: CHECKIN_BODY });
   if (action === 'register') {
     if (!waReady) return json({ error: 'פרטי חשבון WhatsApp הרשמי אינם זמינים' }, 503);
@@ -145,7 +187,16 @@ Deno.serve(async req => {
     for (const r of recent ?? []) { const u = userOf.get(r.session_id as string); if (u) open.add(u); }
   }
   const template = await templateStatus();
-  const waMode = (id: string) => { const p = byId.get(id); if (!p || !intlPhone(p.phone) || !waReady) return 'none'; return open.has(id) ? 'free' : template === 'APPROVED' ? 'template' : 'waiting_template'; };
+  const templates = await approvedTemplates();
+  const pickTemplate = (name?: string | null) => templates.find(t => t.name === name) ?? templates[0] ?? null;
+  const personalByCaller = new Map<string, GreenCreds | null>();
+  const credsFor = async (by: string | null) => { const k = by ?? ''; if (!personalByCaller.has(k)) personalByCaller.set(k, await personalCreds(by)); return personalByCaller.get(k) ?? null; };
+  const waMode = (id: string, channel: string, personalReady: boolean, tpl: Tpl | null) => {
+    const p = byId.get(id); if (!p || !intlPhone(p.phone)) return 'no_phone';
+    if (channel === 'personal') return personalReady ? 'personal' : 'no_personal';
+    if (!waReady) return 'none';
+    return open.has(id) ? 'free' : tpl ? 'template' : 'no_template';
+  };
 
   if (action === 'preview') {
     // Personal WhatsApp trial: days left from the saved trial row, or the full configured length if it was never started.
@@ -168,10 +219,10 @@ Deno.serve(async req => {
         const p = byId.get(it.user_id);
         if (!p) return { user_id: it.user_id, error: 'not_found' };
         const line = await personalLine(p, it.status ?? 'new', [it.facts ?? '', waFact(it.user_id)].filter(Boolean).join(', '));
-        return { user_id: it.user_id, name: firstNameOf(p.full_name), text: line, whatsapp: waMode(it.user_id) };
+        return { user_id: it.user_id, name: firstNameOf(p.full_name), text: line, phone: !!intlPhone(p.phone), open: open.has(it.user_id) };
       })));
     }
-    return json({ items: out, template, body: CHECKIN_BODY });
+    return json({ items: out, body: CHECKIN_BODY, personal_ready: !!(await credsFor(callerId)), templates: templates.map(t => ({ name: t.name, label: t.label, body: t.body, vars: t.vars })) });
   }
 
   // send: exactly the lines the Super Admin approved
@@ -181,19 +232,25 @@ Deno.serve(async req => {
     const p = byId.get(it.user_id); const line = oneLine(it.text ?? '');
     if (!p || !line || p.is_suspended) { results.push({ user_id: it.user_id, app: false, whatsapp: 'skipped' }); continue; }
     const name = firstNameOf(p.full_name);
-    const full = CHECKIN_BODY.replace('{{1}}', name || '').replace('{{2}}', line);
+    const channel = due[index]?.via ?? via;
+    const tpl = channel === 'official' ? pickTemplate(due[index]?.template ?? parsed.data.template) : null;
+    const creds = channel === 'personal' ? await credsFor(by) : null;
+    const fill = (body: string) => body.replace('{{1}}', name || '').replace('{{2}}', line);
+    // What the user reads: the chosen template on the official line (unless their 24 hours are open), otherwise the free message.
+    const full = fill(tpl && !open.has(p.id) ? tpl.body : CHECKIN_BODY);
     // Inside TORAFF: the message waits in the user's Rita chat.
     const { error: appErr } = await admin.from('ai_drawer_history').insert({ user_id: p.id, workspace_owner_id: p.id, role: 'assistant', content: full, payload: { source: 'rita_engage', by, scheduled: !!due[index] } });
-    let wa = waMode(p.id);
-    if (wa === 'free' || wa === 'template') {
+    let wa = waMode(p.id, channel, !!creds, tpl);
+    if (wa === 'free' || wa === 'template' || wa === 'personal') {
       try {
         const phone = intlPhone(p.phone)!;
-        const res = await call(`${cfg!.phone_number_id}/messages`, wa === 'free'
+        const params = [name || 'שלום', line].slice(0, tpl?.vars ?? 0).map(text => ({ type: 'text', text }));
+        const externalId = wa === 'personal' ? await sendPersonal(creds!, phone, full) : (await call(`${cfg!.phone_number_id}/messages`, wa === 'free'
           ? { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: full } }
-          : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: CHECKIN_TEMPLATE, language: { code: 'he' }, components: [{ type: 'body', parameters: [{ type: 'text', text: name || 'שלום' }, { type: 'text', text: line }] }] } });
-        // So Rita sees what she sent when the user answers on WhatsApp.
+          : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: tpl!.name, language: { code: 'he' }, ...(params.length ? { components: [{ type: 'body', parameters: params }] } : {}) } })).messages?.[0]?.id ?? null;
+        // So Rita sees what she sent when the user answers on the official WhatsApp.
         const session = sessionOf.get(p.id);
-        if (session) await admin.from('rita_live_messages').insert({ session_id: session, role: 'assistant', content: full, channel: 'whatsapp', kind: 'text', external_id: res.messages?.[0]?.id ?? null, delivery_status: 'sent' });
+        if (session && wa !== 'personal') await admin.from('rita_live_messages').insert({ session_id: session, role: 'assistant', content: full, channel: 'whatsapp', kind: 'text', external_id: externalId, delivery_status: 'sent' });
         wa = `sent_${wa}`;
       } catch (e) { results.push({ user_id: p.id, app: !appErr, whatsapp: 'failed', error: (e instanceof Error ? e.message : String(e)).slice(0, 200) }); continue; }
     }

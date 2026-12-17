@@ -3564,6 +3564,13 @@
       "when": 1797535425043,
       "tag": "0507_activity_ignore_adjustments_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1797535485043,
+      "tag": "0508_rita_invite_channel_applied",
+      "breakpoints": true
     }
   ]
 }

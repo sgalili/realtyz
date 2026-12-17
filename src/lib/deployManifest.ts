@@ -28,6 +28,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218090000_rita_scheduled_invites', what: 'תזמון יום ושעה להזמנות של ריטה' },
   { name: '20261218100000_remove_old_free_credits', what: 'איפוס ל-20 קרדיטים מתנה: הסרת ה-20 הישנים חינם לחודש' },
   { name: '20261218110000_activity_ignore_adjustments', what: 'תיקון מצב המשתמשים: עדכון ארנק של המערכת לא נחשב פעילות' },
+  { name: '20261218120000_rita_invite_channel', what: 'הזמנה מתוזמנת זוכרת וואטסאפ אישי או רשמי ותבנית' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -42,7 +43,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'ai-agent', rev: '2026-12-18d' },
   { name: 'rita-kickoff', rev: '2026-12-18' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
-  { name: 'rita-engage', rev: '2026-12-18d' },
+  { name: 'rita-engage', rev: '2026-12-18e' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18a' },
   { name: 'rita-live', rev: '2026-12-18a' },
 );
