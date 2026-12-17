@@ -1,16 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { RitaAvatar } from '@/components/RitaAvatar';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { sendViaOfficialWaba, waMeLink, cleanIntlPhone } from '@/lib/officialWa';
 
 export type NudgeStatus = 'new' | 'active' | 'dormant' | 'stuck';
+/** The next thing a user should do in TORAFF, from what they already did. */
+export type NextStep = 'login' | 'rita' | 'listing' | 'buyers' | 'automation';
+export const NEXT_STEP_LABEL: Record<NextStep, string> = { login: 'כניסה ראשונה', rita: 'שיחה ראשונה עם ריטה', listing: 'נכס ראשון', buyers: 'לקוחות וקונים', automation: 'ריטה באוטומט' };
+
+/** One line from Rita that moves the user to the next step, with her personal help on any channel. */
+export function stepLine(step: NextStep, account: NudgeAccount, aboutRita = false) {
+  const g = (m: string, w: string) => (account.gender === 'female' ? w : m);
+  const r = (mine: string, hers: string) => (aboutRita ? hers : mine);
+  if (step === 'login') return `החשבון שלך מוכן ומחכה, עם קרדיטים מתנה להתחלה. ${g('תיכנס', 'תיכנסי')} ל toraff.co.il, ${r('ואני אעשה', 'וריטה תעשה')} איתך את הצעד הראשון בליווי אישי.`;
+  if (step === 'rita') return `${r('אני יכולה', 'ריטה יכולה')} לעשות בשבילך הרבה יותר ממה שנראה: לענות ללקוחות, להעלות נכסים ולמצוא קונים. ${g('תכתוב', 'תכתבי')} ${r('לי', 'לה')} "מה את יודעת לעשות?" ${r('ואראה', 'והיא תראה')} לך תוך דקה.`;
+  if (step === 'listing') return `הצעד הבא הוא נכס ראשון. ${g('תשלח', 'תשלחי')} ${r('לי', 'לריטה')} קישור למודעה או כמה תמונות, ${r('ואני אעלה ואפרסם', 'והיא תעלה ותפרסם')} אותו בשבילך תוך דקות.`;
+  if (step === 'buyers') return `יש לך כבר נכסים במערכת, עכשיו ${g('בוא', 'בואי')} נמצא להם קונים. ${g('תשלח', 'תשלחי')} ${r('לי', 'לריטה')} רשימת לקוחות, ${r('ואני אתאים', 'והיא תתאים')} נכסים לכל אחד אוטומטית.`;
+  return `הכול מוכן כדי שהמשרד יעבוד לבד: ${r('אני עונה', 'ריטה עונה')} ללקוחות, ${r('מפרסמת', 'מפרסמת')} קמפיינים ומביאה לידים גם ${g('כשאתה ישן', 'כשאת ישנה')}. ${g('רוצה', 'רוצה')} שנעביר את הכול לאוטומט?`;
+}
+
 export type NudgeAccount = { id: string; full_name: string | null; phone: string | null; gender?: string | null };
 type Channel = 'official' | 'personal';
 type Who = 'rita' | 'self';
@@ -62,7 +77,7 @@ export function nudgeText(status: NudgeStatus, account: NudgeAccount, who: Who, 
  * Within 24 hours of the user's last message to Rita a free message goes out; otherwise only an approved template.
  */
 export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
-  target: { account: NudgeAccount; status: NudgeStatus; credits: number } | null;
+  target: { account: NudgeAccount; status: NudgeStatus; credits: number; step?: NextStep } | null;
   adminFirst: string;
   onClose: () => void;
   onSent: (account: NudgeAccount, text: string, via: string) => void;
@@ -72,15 +87,20 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
   const who: Who = channel === 'official' ? 'rita' : identity;
   const [text, setText] = useState('');
   const [line, setLine] = useState('');
-  const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const account = target?.account ?? null;
   const name = firstName(account?.full_name) || 'המשתמש';
   const phone = cleanIntlPhone(account?.phone);
 
-  useEffect(() => { if (target) { setChannel('personal'); setIdentity('self'); setConfirming(false); } }, [target]);
-  useEffect(() => { if (target) setText(nudgeText(target.status, target.account, who, adminFirst, target.credits)); }, [target, who, adminFirst]);
-  useEffect(() => { if (target) setLine(nudgeLine(target.status, target.account, target.credits)); }, [target]);
+  useEffect(() => { if (target) { setChannel('personal'); setIdentity('self'); } }, [target]);
+  useEffect(() => {
+    if (!target) return;
+    if (!target.step) { setText(nudgeText(target.status, target.account, who, adminFirst, target.credits)); return; }
+    const hi = `היי ${firstName(target.account.full_name)}`.trim();
+    const me = who === 'rita' ? 'כאן ריטה מצוות TORAFF' : adminFirst ? `כאן ${adminFirst} מצוות TORAFF` : 'כאן צוות TORAFF';
+    setText(`${hi}, ${me} 👋\n${stepLine(target.step, target.account, who !== 'rita')}`);
+  }, [target, who, adminFirst]);
+  useEffect(() => { if (target) setLine(target.step ? stepLine(target.step, target.account) : nudgeLine(target.status, target.account, target.credits)); }, [target]);
 
   // The user's last message to Rita on WhatsApp opens the 24 hour window for a free message.
   const windowOpen = useQuery({ queryKey: ['admin-user-wa-window', account?.id], enabled: !!account, staleTime: 60000, queryFn: async () => {
@@ -125,12 +145,11 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
       onClose();
     } catch (error) {
       toast.error(error instanceof Error && /[\u0590-\u05FF]/.test(error.message) ? error.message : 'השליחה נכשלה. נסו שוב');
-    } finally { setSending(false); setConfirming(false); }
+    } finally { setSending(false); }
   }
 
   const tile = (active: boolean) => cn('flex min-h-14 items-center gap-2 rounded-xl border px-2.5 py-2 text-right text-sm font-semibold transition-colors disabled:opacity-50', active ? 'border-2 border-success bg-success/10 text-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted/50');
-  const sendLabel = channel === 'official' ? 'שליחה מהוואטסאפ הרשמי (הודעה אחת)' : 'פתיחה בוואטסאפ שלי (הודעה אחת)';
-  const via = useMemo(() => channel === 'official' ? 'מהוואטסאפ הרשמי של TORAFF, בשם ריטה' : `מהוואטסאפ שלך, ${who === 'rita' ? 'בשם ריטה' : 'בשמך'}. ההודעה תיפתח ותישלח רק כשתלחץ שליחה שם`, [channel, free, who]);
+  const sendLabel = channel === 'official' ? `שליחה אל ${name} מהרשמי (1)` : `שליחה אל ${name} מהוואטסאפ שלי (1)`;
 
   return <Dialog open={!!target} onOpenChange={o => { if (!o && !sending) onClose(); }}>
     <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto text-right">
@@ -158,18 +177,33 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
       </section>
       <section className="space-y-1.5">
         <h3 className="text-sm font-bold">ההודעה</h3>
-        {free ? <Textarea rows={6} value={text} onChange={e => setText(e.target.value)} aria-label="תוכן ההודעה" />
-          : checkin.isLoading ? <p role="status" className="text-sm">טוענת…</p>
-          : checkinReady ? <>
-            <Textarea rows={5} value={line} onChange={e => setLine(e.target.value)} aria-label="מה ריטה כותבת" />
-            <p className="whitespace-pre-line rounded-lg bg-muted/50 p-2 text-sm">{preview}</p>
-          </>
-          : <p role="alert" className="text-sm text-destructive">ההודעה של ריטה מהוואטסאפ הרשמי עוד ממתינה לאישור של מטא. בינתיים אפשר לשלוח מהוואטסאפ שלי.</p>}
+        {!free && !checkin.isLoading && !checkinReady
+          ? <p role="alert" className="text-sm text-destructive">ההודעה של ריטה מהוואטסאפ הרשמי עוד ממתינה לאישור של מטא. בינתיים אפשר לשלוח מהוואטסאפ שלי.</p>
+          : <div dir="rtl" className="overflow-hidden rounded-xl border border-black/5">
+            {/* Exactly as it looks in WhatsApp: the chat header, the wallpaper and the sent bubble, edited in place. */}
+            <div className="flex items-center gap-2 bg-[#008069] px-2.5 py-1.5 text-white">
+              {channel === 'official' ? <RitaAvatar className="h-8 w-8" /> : <IdentityAvatar who="self" className="h-8 w-8 shrink-0 rounded-full object-cover" />}
+              <span className="min-w-0 leading-tight"><span className="block text-[13px] font-semibold">{account?.full_name?.trim() || name}</span><span className="block text-[10px] opacity-80">{channel === 'official' ? 'מהוואטסאפ הרשמי של ריטה' : 'מהוואטסאפ שלך'}</span></span>
+            </div>
+            <div className="bg-[#efeae2] p-2.5" style={{ backgroundImage: 'radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
+              {checkin.isLoading && !free ? <p role="status" className="text-sm">טוענת…</p> : <div className="relative ms-6 rounded-lg rounded-tl-none bg-[#d9fdd3] px-2.5 pb-4 pt-1.5 text-[14px] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">
+                <span aria-hidden className="absolute -left-2 top-0 h-0 w-0 border-r-[8px] border-t-[8px] border-r-transparent border-t-[#d9fdd3]" />
+                {free
+                  ? <textarea dir="rtl" aria-label="תוכן ההודעה" className="w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none [field-sizing:content]" rows={6} value={text} disabled={sending} onChange={e => setText(e.target.value)} />
+                  : (() => { const [head, tail] = CHECKIN_BODY.replace('{{1}}', name).split('{{2}}'); return <>
+                    <p className="whitespace-pre-line">{head.trim()}</p>
+                    <textarea dir="rtl" aria-label="מה ריטה כותבת" className="my-1 w-full resize-none rounded-md border border-dashed border-[#008069]/40 bg-white/60 p-1.5 text-[14px] leading-relaxed outline-none [field-sizing:content] focus:border-solid focus:border-[#008069]" rows={4} value={line} disabled={sending} onChange={e => setLine(e.target.value)} />
+                    <p className="whitespace-pre-line">{(tail ?? '').trim()}</p>
+                  </>; })()}
+                <span className="absolute bottom-1 right-2 text-[10px] text-[#667781]">{new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>}
+            </div>
+          </div>}
       </section>
-      {confirming && <p className="rounded-lg bg-success/10 p-2 text-sm">ההודעה תישלח אל {name} {via}.</p>}
       <DialogFooter className="flex-row justify-between gap-2 sm:justify-between">
-        <Button variant="outline" disabled={sending} onClick={() => confirming ? setConfirming(false) : onClose()}>{confirming ? 'חזרה' : 'ביטול'}</Button>
-        <Button className="bg-success text-success-foreground hover:bg-success/90" disabled={blocked || sending} onClick={() => confirming ? void send() : setConfirming(true)}><WhatsAppIcon className="h-4 w-4" />{sending ? 'שולחת…' : confirming ? `אישור: ${sendLabel}` : sendLabel}</Button>
+        <Button variant="outline" disabled={sending} onClick={onClose}>ביטול</Button>
+        {/* One button: on my WhatsApp it opens the chat with the message ready to send; on the official number it sends now. */}
+        <Button className="bg-success text-success-foreground hover:bg-success/90" disabled={blocked || sending} onClick={() => void send()}><WhatsAppIcon className="h-4 w-4" />{sending ? 'שולחת…' : sendLabel}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>;
