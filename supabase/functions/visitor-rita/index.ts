@@ -4,6 +4,8 @@ import { createResponsesCall } from './responses.ts';
 import { visitorBody, visitorPrompt } from './policy.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { readRitaPlatformMode } from '../_shared/ritaBrokerMessaging.ts';
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("visitor-rita", "2026-12-18a");
 
 const json = (message: string, status: number) => new Response(JSON.stringify({ error: message }), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 

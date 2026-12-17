@@ -5,6 +5,8 @@ import { supabase } from '@/integrations/supabase/client';
 export type LastAction = { kind: string; at: string };
 export type LastActivity = { user_id: string; last_at: string; last_kind: string; activity_count: number; last_sign_in_at?: string | null };
 
+export type UserTools = { user_id: string; docs: number; campaigns: number; monitors: number; personal_wa: boolean };
+
 export const ACTION_LABEL: Record<string, string> = { rita: 'כתב לריטה', listing: 'הוסיף נכס', lead: 'הוסיף לקוח', campaign: 'יצא לקמפיין', credit: 'פעולה בארנק', whatsapp: 'כתב לריטה בוואטסאפ', login: 'נכנס למערכת' };
 
 /** Activity pulse of every account: the summary function when deployed, plus live counts and the latest real action read straight from the tables. */
@@ -43,6 +45,12 @@ export function useUsersPulse(ids: string[], enabled = true) {
     for (const r of (leads ?? []) as { workspace_owner_id: string | null; created_at: string | null }[]) seen(r.workspace_owner_id, 'lead', r.created_at);
     return { messages, listings, last, firstChannel };
   } });
+  // What each user already set up among the tools: signed documents, campaigns, group monitors, personal WhatsApp.
+  const tools = useQuery({ queryKey: ['super-admin-users-tools', ids.length], enabled: enabled && ids.length > 0, staleTime: 300000, retry: false, queryFn: async () => {
+    const { data, error } = await (supabase.rpc as any)('super_admin_users_tools', { _ids: ids });
+    if (error) return null;
+    return Object.fromEntries(((data ?? []) as UserTools[]).map(r => [r.user_id, r])) as Record<string, UserTools>;
+  } });
   /** The newest real action (never a plain login) from either source. */
   const lastActionOf = (id: string): LastAction | null => {
     const rpc = lastActivity.data?.[id];
@@ -53,6 +61,8 @@ export function useUsersPulse(ids: string[], enabled = true) {
   };
   return {
     lastActivity, live, lastActionOf,
+    /** null until the summary function is deployed, so the next step skips what it cannot know. */
+    toolsOf: (id: string): UserTools | null => tools.data?.[id] ?? (tools.data ? { user_id: id, docs: 0, campaigns: 0, monitors: 0, personal_wa: false } : null),
     messagesOf: (id: string) => live.data?.messages[id] ?? 0,
     liveListingsOf: (id: string) => live.data?.listings[id] ?? 0,
     signedInOf: (id: string) => lastActivity.data?.[id]?.last_sign_in_at ?? null,

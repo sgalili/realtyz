@@ -12,18 +12,36 @@ import { sendViaOfficialWaba, waMeLink, cleanIntlPhone } from '@/lib/officialWa'
 
 export type NudgeStatus = 'new' | 'active' | 'dormant' | 'stuck';
 /** The next thing a user should do in TORAFF, from what they already did. */
-export type NextStep = 'login' | 'rita' | 'listing' | 'buyers' | 'automation';
-export const NEXT_STEP_LABEL: Record<NextStep, string> = { login: 'כניסה ראשונה', rita: 'שיחה ראשונה עם ריטה', listing: 'נכס ראשון', buyers: 'לקוחות וקונים', automation: 'ריטה באוטומט' };
+export type NextStep = 'login' | 'rita' | 'listing' | 'whatsapp' | 'buyers' | 'signing' | 'campaign' | 'monitor' | 'automation';
+export const NEXT_STEP_LABEL: Record<NextStep, string> = { login: 'כניסה ראשונה', rita: 'שיחה ראשונה עם ריטה', listing: 'נכס ראשון', whatsapp: 'חיבור הוואטסאפ האישי', buyers: 'לקוחות וקונים', signing: 'הסכם ראשון בחתימה דיגיטלית', campaign: 'קמפיין ראשון', monitor: 'ניטור קבוצות', automation: 'ריטה באוטומט' };
 
-/** One line from Rita that moves the user to the next step, with her personal help on any channel. */
-export function stepLine(step: NextStep, account: NudgeAccount, aboutRita = false) {
+/** How Rita opens, by where the user stands: new, signed up and stuck, active, or away for a while. */
+function opener(status: NudgeStatus | undefined, account: NudgeAccount, credits: number) {
+  const g = (m: string, w: string) => (account.gender === 'female' ? w : m);
+  if (status === 'new') return `${g('ברוך הבא', 'ברוכה הבאה')} ל TORAFF! `;
+  if (status === 'stuck') return 'ראיתי שנרשמת ועוד לא התחלנו, אז אני כאן כדי לעשות את זה קל. ';
+  if (status === 'active') return `רואה ש${g('אתה עובד', 'את עובדת')} יפה במערכת, ויש עוד כלי שיחסוך לך זמן. `;
+  if (status === 'dormant') return `מזמן לא נפגשנו, ובינתיים המערכת עברה שדרוג גדול${credits > 0 ? ` ומחכים לך ${Math.round(credits)} קרדיטים בארנק` : ''}. `;
+  return '';
+}
+
+/** One line from Rita that moves the user to the next step, opened by their status, with her personal help on any channel. */
+export function stepLine(step: NextStep, account: NudgeAccount, aboutRita = false, status?: NudgeStatus, credits = 0) {
   const g = (m: string, w: string) => (account.gender === 'female' ? w : m);
   const r = (mine: string, hers: string) => (aboutRita ? hers : mine);
-  if (step === 'login') return `החשבון שלך מוכן ומחכה, עם קרדיטים מתנה להתחלה. ${g('תיכנס', 'תיכנסי')} ל toraff.co.il, ${r('ואני אעשה', 'וריטה תעשה')} איתך את הצעד הראשון בליווי אישי.`;
-  if (step === 'rita') return `${r('אני יכולה', 'ריטה יכולה')} לעשות בשבילך הרבה יותר ממה שנראה: לענות ללקוחות, להעלות נכסים ולמצוא קונים. ${g('תכתוב', 'תכתבי')} ${r('לי', 'לה')} "מה את יודעת לעשות?" ${r('ואראה', 'והיא תראה')} לך תוך דקה.`;
-  if (step === 'listing') return `הצעד הבא הוא נכס ראשון. ${g('תשלח', 'תשלחי')} ${r('לי', 'לריטה')} קישור למודעה או כמה תמונות, ${r('ואני אעלה ואפרסם', 'והיא תעלה ותפרסם')} אותו בשבילך תוך דקות.`;
-  if (step === 'buyers') return `יש לך כבר נכסים במערכת, עכשיו ${g('בוא', 'בואי')} נמצא להם קונים. ${g('תשלח', 'תשלחי')} ${r('לי', 'לריטה')} רשימת לקוחות, ${r('ואני אתאים', 'והיא תתאים')} נכסים לכל אחד אוטומטית.`;
-  return `הכול מוכן כדי שהמשרד יעבוד לבד: ${r('אני עונה', 'ריטה עונה')} ללקוחות, ${r('מפרסמת', 'מפרסמת')} קמפיינים ומביאה לידים גם ${g('כשאתה ישן', 'כשאת ישנה')}. ${g('רוצה', 'רוצה')} שנעביר את הכול לאוטומט?`;
+  const write = `${g('תכתוב', 'תכתבי')} ${r('לי', 'לריטה')}`;
+  const body = {
+    login: `החשבון שלך מוכן ומחכה, עם קרדיטים מתנה להתחלה. ${g('תיכנס', 'תיכנסי')} ל toraff.co.il, ${r('ואני אעשה', 'וריטה תעשה')} איתך את הצעד הראשון בליווי אישי.`,
+    rita: `${r('אני יכולה', 'ריטה יכולה')} לעשות בשבילך הרבה יותר ממה שנראה: לענות ללקוחות, להעלות נכסים, להכין הסכמים לחתימה דיגיטלית ולמצוא קונים. ${write} "מה את יודעת לעשות?" ${r('ואראה', 'והיא תראה')} לך תוך דקה.`,
+    listing: `הצעד הבא הוא נכס ראשון. ${g('תשלח', 'תשלחי')} ${r('לי', 'לריטה')} קישור למודעה או כמה תמונות, ${r('ואני אעלה ואפרסם', 'והיא תעלה ותפרסם')} אותו בשבילך תוך דקות.`,
+    whatsapp: `הצעד הבא הוא לחבר את הוואטסאפ שלך למערכת. ככה ${r('אני עונה', 'ריטה עונה')} ללקוחות בשמך, שולחת להם נכסים ומזכירה לחזור אליהם, ו${g('אתה רק מאשר', 'את רק מאשרת')} בקליק.`,
+    buyers: `יש לך כבר נכסים במערכת, עכשיו ${g('בוא', 'בואי')} נמצא להם קונים. ${g('תשלח', 'תשלחי')} ${r('לי', 'לריטה')} רשימת לקוחות, ${r('ואני אתאים', 'והיא תתאים')} נכסים לכל אחד אוטומטית.`,
+    signing: `הגיע הזמן להסכמים: הסכם תיווך, בלעדיות או הזמנת שירותי תיווך יוצאים ללקוח לחתימה דיגיטלית בקליק אחד, והמסמך החתום חוזר אליך מסודר בתיק הלקוח. ${write} "תכיני הסכם תיווך ל..." ${r('ואכין', 'והיא תכין')} אותו תוך דקה.`,
+    campaign: `${g('בוא', 'בואי')} נביא לידים חדשים: ${r('אני מכינה', 'ריטה מכינה')} קמפיין לנכסים שלך בוואטסאפ, בפייסבוק ובאינסטגרם, עם טקסט ותמונות, ו${g('אתה רק מאשר', 'את רק מאשרת')}. ${write} "תפרסמי את הנכסים שלי".`,
+    monitor: `עוד כלי שחוסך שעות: ניטור קבוצות. ${r('אני סורקת', 'ריטה סורקת')} את קבוצות הוואטסאפ והפייסבוק שלך, מוצאת מי שמחפש נכס כמו שלך ומתריעה לך מיד. ${write} "תתחילי לנטר קבוצות".`,
+    automation: `הכול מוכן כדי שהמשרד יעבוד לבד: ${r('אני עונה', 'ריטה עונה')} ללקוחות, מפרסמת קמפיינים, שולחת הסכמים לחתימה ומביאה לידים גם ${g('כשאתה ישן', 'כשאת ישנה')}. רוצה שנעביר את הכול לאוטומט?`,
+  }[step];
+  return `${opener(status, account, credits)}${body}`;
 }
 
 export type NudgeAccount = { id: string; full_name: string | null; phone: string | null; gender?: string | null };
@@ -99,9 +117,9 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
     if (!target.step) { setText(nudgeText(target.status, target.account, who, adminFirst, target.credits)); return; }
     const hi = `היי ${firstName(target.account.full_name)}`.trim();
     const me = who === 'rita' ? 'כאן ריטה מצוות TORAFF' : adminFirst ? `כאן ${adminFirst} מצוות TORAFF` : 'כאן צוות TORAFF';
-    setText(`${hi}, ${me} 👋\n${stepLine(target.step, target.account, who !== 'rita')}`);
+    setText(`${hi}, ${me} 👋\n${stepLine(target.step, target.account, who !== 'rita', target.status, target.credits)}`);
   }, [target, who, adminFirst]);
-  useEffect(() => { if (target) setLine(target.step ? stepLine(target.step, target.account) : nudgeLine(target.status, target.account, target.credits)); }, [target]);
+  useEffect(() => { if (target) setLine(target.step ? stepLine(target.step, target.account, false, target.status, target.credits) : nudgeLine(target.status, target.account, target.credits)); }, [target]);
 
   // The user's last message to Rita on WhatsApp opens the 24 hour window for a free message.
   const windowOpen = useQuery({ queryKey: ['admin-user-wa-window', account?.id], enabled: !!account, staleTime: 60000, queryFn: async () => {
