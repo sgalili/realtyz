@@ -29,6 +29,8 @@ import { invitedBrokerFallbackText } from '../_shared/invitedBrokerFallback.ts';
 import { orderedRitaSend } from '../_shared/ritaOpeningFlow.ts';
 import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("meta-wa-webhook", "2026-12-18a");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>

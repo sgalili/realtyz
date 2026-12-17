@@ -13,6 +13,8 @@ import { genderPromptBlock } from '../_shared/hebrewGender.ts';
 import { conversationTools } from './tools.ts';
 import { claimAndExecute } from './actions.ts';
 import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts';
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("rita-conversation", "2026-12-18a");
 
 const bodySchema = z.object({
   kind: z.enum(['peer', 'group', 'lead']), target: z.string().uuid(),

@@ -8,7 +8,7 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-engage', '2026-12-18e');
+reportDeployed('rita-engage', '2026-12-18f');
 
 const OFFICIAL = '972537983832';
 const WELCOME_CREDITS = 20;

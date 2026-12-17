@@ -21,7 +21,7 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
-import { UserNudgeDialog, NEXT_STEP_LABEL, comebackLine, stepLine, type NextStep } from './UserNudgeDialog';
+import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, type NextStep } from './UserNudgeDialog';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 
 export type LicenseState = 'verified' | 'pending' | 'failed' | 'none';
@@ -51,10 +51,10 @@ const intlPhone = (raw: string | null | undefined) => {
   if (!d) return '';
   return d.startsWith('972') ? d : d.startsWith('0') ? `972${d.slice(1)}` : d;
 };
-/** "לפני 5 דקות", "לפני 3 שעות", "לפני יומיים" */
 /** A reminder from my personal WhatsApp only opens the chat: 'nudge_open' until I confirm it went out ('nudge') or not ('nudge_void'). */
 type NoteKind = 'note' | 'nudge' | 'nudge_open' | 'nudge_void';
 
+/** "לפני 5 דקות", "לפני 3 שעות", "לפני יומיים" */
 export function ago(iso: string) {
   const ms = Date.now() - Date.parse(iso);
   const min = Math.max(1, Math.round(ms / 60000));
@@ -68,12 +68,6 @@ export function ago(iso: string) {
 }
 const actionText = (last: LastAction, female: boolean) => `${(female ? FEMALE_ACTION : ACTION_LABEL)[last.kind] ?? (female ? 'פעילה' : 'פעיל')} · ${ago(last.at)}`;
 
-const suggestion = (s: StatusKey, f: boolean) => ({
-  stuck: `${f ? 'נרשמה ולא התחילה' : 'נרשם ולא התחיל'}. כדאי לשלוח הודעה קצרה עם צעד ראשון.`,
-  dormant: `${f ? 'לא פעילה' : 'לא פעיל'} כבר זמן מה. כדאי להזכיר ולהחזיר לפעילות.`,
-  new: `${f ? 'נרשמה' : 'נרשם'} עכשיו. הודעת ברוכים הבאים אישית מגדילה את הסיכוי ${f ? 'שתתחיל' : 'שיתחיל'}.`,
-  active: '',
-})[s];
 
 /** Opens its content with a slow slide downward. */
 const LICENSE_LOOK: Record<LicenseState, { Icon: typeof Shield; cls: string; label: string }> = {
@@ -385,7 +379,19 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     );
   };
   // The next thing this user should do, from what they already did.
-  const nextStepOf = (a: CommandAccount): NextStep => !signedInOf(a) ? 'login' : pulse.messagesOf(a.id) === 0 ? 'rita' : ownListings(a.id) === 0 ? 'listing' : buyersOf(a.id) === 0 ? 'buyers' : 'automation';
+  const nextStepOf = (a: CommandAccount): NextStep => {
+    if (!signedInOf(a)) return 'login';
+    if (pulse.messagesOf(a.id) === 0) return 'rita';
+    if (ownListings(a.id) === 0) return 'listing';
+    // The tools below are known once the summary function is deployed; until then they are skipped.
+    const t = pulse.toolsOf(a.id);
+    if (t && !t.personal_wa) return 'whatsapp';
+    if (buyersOf(a.id) === 0) return 'buyers';
+    if (t && t.docs === 0) return 'signing';
+    if (t && t.campaigns === 0) return 'campaign';
+    if (t && t.monitors === 0) return 'monitor';
+    return 'automation';
+  };
   const details = (a: CommandAccount) => {
     const name = a.full_name?.trim() || 'ללא שם';
     const signedIn = signedInOf(a);
@@ -641,11 +647,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge_void' })}>לא</Button>
             <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge' })}>נשלחה</Button>
           </div>}
-          {!openNudge && suggestion(s, female) && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
+          {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             <Lightbulb className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
-            <span className="line-clamp-2 min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : `"${s === 'dormant' ? comebackLine(a, credits) : stepLine(nextStepOf(a), a)}"`}</span>
-            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: s, credits, step: s === 'dormant' ? undefined : nextStepOf(a) })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
+            <span className="line-clamp-2 min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : `"${stepLine(nextStepOf(a), a, false, s, credits)}"`}</span>
+            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: s, credits, step: nextStepOf(a) })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
           </div>}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}

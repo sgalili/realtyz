@@ -33,22 +33,26 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218140000_rita_window_nudge_channel', what: 'פנייה לפני סגירת חלון: וואטסאפ אישי או רשמי, בשמי או בשם ריטה' },
   { name: '20261218150000_rita_default_semi_self', what: 'ריטה בחצי אוטומט כברירת מחדל לכולם, בשמי כשהוואטסאפ האישי מחובר' },
   { name: '20261218160000_welcome_whatsapp_channel', what: 'הודעת ברוכים הבאים מהוואטסאפ האישי כברירת מחדל' },
+  { name: '20261218170000_super_admin_users_tools', what: 'הצעד הבא של כל משתמש לפי הכלים שכבר הפעיל (חתימות, קמפיינים, ניטור, וואטסאפ)' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
 export const FUNCTIONS: { name: string; rev: string }[] = [
-  'crm-json-import', 'public-listing-view', 'visitor-rita', 'rita-conversation', 'meta-wa-webhook',
+  'crm-json-import', 'public-listing-view',
   'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-18b' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-18d' },
   { name: 'rita-window-nudge', rev: '2026-12-18c' },
-  { name: 'ai-agent', rev: '2026-12-18e' },
+  { name: 'ai-agent', rev: '2026-12-18f' },
+  { name: 'rita-conversation', rev: '2026-12-18a' },
+  { name: 'visitor-rita', rev: '2026-12-18a' },
+  { name: 'meta-wa-webhook', rev: '2026-12-18a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
-  { name: 'whatsapp-webhook', rev: '2026-12-18a' },
+  { name: 'whatsapp-webhook', rev: '2026-12-18b' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
-  { name: 'rita-engage', rev: '2026-12-18e' },
+  { name: 'rita-engage', rev: '2026-12-18f' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18b' },
   { name: 'green-instances-watch', rev: '2026-12-18a' },
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
