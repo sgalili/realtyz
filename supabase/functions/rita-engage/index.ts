@@ -6,6 +6,8 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('rita-engage', '2026-12-18b');
 
 const OFFICIAL = '972537983832';
 export const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';

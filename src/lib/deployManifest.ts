@@ -22,6 +22,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218020000_super_admin_rita_transcript', what: 'בדיקה חוזרת של שיחות ריטה' },
   { name: '20261218030000_super_admin_imported_listings', what: 'הבחנה בין נכסים שייבאנו לנכסים של המשתמש' },
   { name: '20261218040000_super_admin_global_search', what: 'חיפוש כללי בכל המערכת בניהול משתמשים' },
+  { name: '20261218060000_rita_window_nudge', what: 'פנייה של ריטה לפני סגירת חלון 24 השעות' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -30,11 +31,13 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
-  ['welcome-whatsapp', 'meeting-reminder-cron'].map(name => ({ name, rev: '2026-12-18' })),
+  ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-18' })),
+  { name: 'meeting-reminder-cron', rev: '2026-12-18b' },
+  { name: 'rita-window-nudge', rev: '2026-12-18b' },
   { name: 'ai-agent', rev: '2026-12-18c' },
   { name: 'rita-kickoff', rev: '2026-12-18' },
-  { name: 'super-admin-delete-users', rev: '2026-12-18' },
-  { name: 'rita-engage', rev: '2026-12-18' },
+  { name: 'super-admin-delete-users', rev: '2026-12-18b' },
+  { name: 'rita-engage', rev: '2026-12-18b' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {

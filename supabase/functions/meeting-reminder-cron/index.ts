@@ -9,6 +9,8 @@
 
 import { requireCaller } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('meeting-reminder-cron', '2026-12-18b');
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -53,6 +55,8 @@ Deno.serve(async (req) => {
   if (__caller instanceof Response) return __caller;
   // Rita's WhatsApp welcome to new users rides on this five minute schedule.
   await fetch(`${SUPABASE_URL}/functions/v1/welcome-whatsapp`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'run' }), signal: AbortSignal.timeout(25000) }).catch(e => console.error('welcome-whatsapp run', e));
+  // Rita's one nudge before a user's 24 hour WhatsApp window closes, when something is still open.
+  await fetch(`${SUPABASE_URL}/functions/v1/rita-window-nudge`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'run' }), signal: AbortSignal.timeout(25000) }).catch(e => console.error('rita-window-nudge run', e));
   try {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
     const now = new Date();

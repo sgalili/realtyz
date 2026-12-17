@@ -409,6 +409,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
   // Active users sort by their latest action; the rest keep the newest signup first.
   if (tab === 'active' || tab === 'dormant') visible.sort((x, y) => (pulse.lastActionOf(y.a.id)?.at ?? '').localeCompare(pulse.lastActionOf(x.a.id)?.at ?? ''));
+  // "כולם" reads like a live feed: whatever happened last (an action, or a signup with no action yet) comes first, whatever the status.
+  const liveAt = (a: CommandAccount) => Math.max(Date.parse(pulse.lastActionOf(a.id)?.at ?? '') || 0, Date.parse(a.created_at) || 0);
+  if (tab === 'all' && !searching && !archiveView) visible.sort((x, y) => liveAt(y.a) - liveAt(x.a));
   useEffect(() => setLimit(30), [tab, archiveView, accounts.length, searching]);
   // Endless scroll: the next 30 load when the end of the list comes into view.
   const moreRef = useRef<HTMLElement | null>(null);

@@ -3,6 +3,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { userDeletionProtection } from '../_shared/userDeletionPolicy.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('super-admin-delete-users', '2026-12-18b');
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
