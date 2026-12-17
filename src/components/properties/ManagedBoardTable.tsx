@@ -26,8 +26,8 @@ import type { PublicCard } from '@/pages/PublicListingsBoard';
 
 type Row = { card: PublicCard; result: UnifiedResult };
 
-/** Width of the swipe strip: three 56px toggles and the 40px menu. Keep in sync with -translate-x-[208px]. */
-const STRIP = 208;
+/** Width of the swipe strip: three 56px toggles and the 48px menu. Keep in sync with -translate-x-[216px]. */
+const STRIP = 216;
 const shekel = (n?: number | null) => (n ? `₪${Number(n).toLocaleString('he-IL')}` : '');
 
 /** /properties table: same columns, headers, rows and expansion as the homepage board, plus management tools. */
@@ -92,7 +92,13 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     window.requestAnimationFrame(() => wrapRef.current?.scrollTo({ left: 0 }));
   };
   // A swipe back to the right closes the strip, springing back like it opened.
-  const conceal = () => { if (revealTimer.current) window.clearTimeout(revealTimer.current); revealTimer.current = null; setRevealedKey(null); };
+  // and back to the table's first column (photo, then title), never scrolled toward the price.
+  const conceal = () => {
+    if (revealTimer.current) window.clearTimeout(revealTimer.current);
+    revealTimer.current = null;
+    setRevealedKey(null);
+    window.requestAnimationFrame(() => wrapRef.current?.scrollTo({ left: 0 }));
+  };
   const stripMenu = (open: boolean) => {
     if (revealTimer.current) window.clearTimeout(revealTimer.current);
     revealTimer.current = open ? null : window.setTimeout(() => setRevealedKey(null), 10000);
@@ -170,7 +176,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
               const raw = (result.raw ?? {}) as Record<string, unknown>;
               const live = isLive(raw);
               return [
-                <tr key={result.key} data-row-id={result.key} data-open-row={open || undefined} data-selected={(localId && selectedIds.has(localId)) || undefined} tabIndex={0} aria-expanded={open} {...rowGestures(result.key, localId)} onClick={() => { if (press.current.fired) { press.current.fired = false; return; } if (selectionMode && localId) { onToggleSelected(localId); return; } toggle(); }} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className={cn('cursor-pointer select-none border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&>td]:transition-transform [&>td]:duration-500 [&>td]:ease-[cubic-bezier(0.34,1.45,0.64,1)]', localId && selectedIds.has(localId) && 'bg-primary/10 hover:bg-primary/15', revealedKey === result.key && '[&>td]:-translate-x-[208px]')}>
+                <tr key={result.key} data-row-id={result.key} data-open-row={open || undefined} data-selected={(localId && selectedIds.has(localId)) || undefined} tabIndex={0} aria-expanded={open} {...rowGestures(result.key, localId)} onClick={() => { if (press.current.fired) { press.current.fired = false; return; } if (selectionMode && localId) { onToggleSelected(localId); return; } toggle(); }} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className={cn('cursor-pointer select-none border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&>td]:transition-transform [&>td]:duration-500 [&>td]:ease-[cubic-bezier(0.34,1.45,0.64,1)]', localId && selectedIds.has(localId) && 'bg-primary/10 hover:bg-primary/15', revealedKey === result.key && '[&>td]:-translate-x-[216px] [&>td]:touch-pan-y')}>
                   <td className="relative p-0 align-middle" style={{ width: STRIP, minWidth: STRIP, maxWidth: STRIP}} onClick={e => e.stopPropagation()}>
                     {localId && <OwnerListingActions listingId={localId} swipe onMenuOpenChange={stripMenu} />}
                   </td>

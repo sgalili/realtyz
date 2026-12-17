@@ -1,4 +1,5 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
+import { RITA_DATA_INTAKE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
 import { readRitaPlatformMode, useBrokerMessaging, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
@@ -1985,7 +1986,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       ? await loadRitaCrossChannelBlock(supabase as any, currentOwnerId, voiceTurn ? 'voice' : owner_phone ? 'whatsapp' : 'app').catch(() => '')
       : '';
     const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
-      ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
+      ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
           .replace("{{CAMPAIGN_CONTEXT}}", campaignContext)
@@ -2169,6 +2170,14 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
           const mime = String(a.mime ?? "").toLowerCase();
           const dataUrl = a.data_url || a.url || "";
           if (!dataUrl) continue;
+          if (isTextLikeAttachment(a)) {
+            // Chats, notes, CSV and spreadsheets from another CRM: Rita reads the content itself.
+            const body = await attachmentText(a).catch((e) => { console.warn("[ai-agent] attachment text failed:", (e as Error).message); return null; });
+            textPart.text += body
+              ? `\n\n[קובץ מצורף: ${a.name || "קובץ"}]\n${body}\n[סוף הקובץ]`
+              : `\n\n[קובץ מצורף: ${a.name || "קובץ"}, לא ניתן היה לקרוא אותו]`;
+            continue;
+          }
           if (mime.startsWith("image/")) {
             attachmentParts.push({ type: "image_url", image_url: { url: dataUrl } });
           } else if (mime === "application/pdf" || /\.pdf(\?|$)/i.test(dataUrl) || /\.pdf$/i.test(a.name ?? "")) {
@@ -2182,7 +2191,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 
     // When attachments OR research are present in Master Agent mode, relax the
     // strict JSON-only contract so the model can return a rich Hebrew brief.
-    const richResponseHint = isInternalDashboard && (attachments.length > 0 || !!researchBlock)
+    const richResponseHint = isInternalDashboard && !!researchBlock
       ? `\n\nRESPONSE OVERRIDE: המשימה הזו כוללת קבצים מצורפים ו/או תקציר מחקר חי שכבר בוצע (LIVE WEB RESEARCH BRIEF למעלה). חובה עליך:
 1. להחזיר JSON יחיד בצורה {"type":"text","content":"..."} — לא SQL, לא markdown-fences.
 2. content חייב להיות התוצר הסופי של המחקר בעברית מובנית עם הכותרות הבאות (##): תקציר מנהלים / סטטוס תכנון ובינוי / חינוך וקהילה / תחבורה ונגישות / מסחר ופנאי / תמונת מחירים / קהל יעד אופטימלי / חמישה צעדים שיווקיים מומלצים / מקורות.

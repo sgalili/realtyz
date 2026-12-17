@@ -154,8 +154,8 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
       </>}
       <DropdownMenu onOpenChange={onMenuOpenChange}>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" className={swipe ? 'order-1 h-full w-10 shrink-0 rounded-none bg-white text-foreground hover:bg-white' : 'h-8 w-8 bg-transparent hover:bg-transparent'} title="ניהול המודעה שלי" aria-label="ניהול המודעה שלי">
-            <MoreVertical className={swipe ? 'h-5 w-5' : 'h-4 w-4'} />
+          <Button size="icon" variant="ghost" className={swipe ? 'order-1 h-full w-12 shrink-0 rounded-none bg-white text-foreground hover:bg-white' : 'h-8 w-8 bg-transparent hover:bg-transparent'} title="ניהול המודעה שלי" aria-label="ניהול המודעה שלי">
+            <MoreVertical className={swipe ? 'h-7 w-7' : 'h-4 w-4'} strokeWidth={swipe ? 2.5 : 2} />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-52" onClick={(e) => e.stopPropagation()}>
