@@ -49,7 +49,9 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
     const deal = kind === 'buyer' || kind === 'seller' ? 'sale' : 'rent';
     // Sellers and landlords own the matching demo property; buyers and renters are matched to one.
     const own = listings.filter(l => l.deal_type === deal);
-    const linked = own[i % Math.max(1, own.length)] ?? listings[0];
+    // One property per owner: the n-th seller owns the n-th sale property (5 sellers, 5 sale; 3 landlords, 3 rent).
+    const rank = demoContactIdentities.slice(0, i).filter(c => c.kind === kind).length;
+    const linked = own[rank % Math.max(1, own.length)] ?? listings[0];
     const daysAgo = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
     return {
       id: demoId(200 + i), user_id: owner, workspace_owner_id: owner, full_name: contact.name, lead_name: contact.name, gender: contact.gender,

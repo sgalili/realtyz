@@ -1,7 +1,8 @@
 // The /properties action bar (Yad2 ad, campaign, share, edit, delete, affiliate).
 // Shared by the workspace table and the public board's owner-only expansion.
 import { returnState } from "@/lib/returnNav";
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
 import { Activity, ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2 } from 'lucide-react';
@@ -16,7 +17,7 @@ import PropertyReferralButton from '@/components/public/PropertyReferralButton';
 import { RewardDialog } from '@/components/affiliate/RewardDialog';
 import { PropertyDeleteDialog } from '@/components/properties/PropertyDeleteDialog';
 import { Yad2Icon } from '@/components/properties/Yad2Icon';
-import { ConfirmNavigationDialog, CAMPAIGN_INTENT_COPY, EDIT_INTENT_COPY, OPEN_PAGE_INTENT_COPY, type NavigationIntent } from '@/components/properties/ConfirmNavigationDialog';
+import { ConfirmNavigationDialog, CAMPAIGN_INTENT_COPY, OPEN_PAGE_INTENT_COPY, type NavigationIntent } from '@/components/properties/ConfirmNavigationDialog';
 import { useYad2AdStatus } from '@/hooks/useYad2AdStatus';
 import { useDeleteListings } from '@/hooks/useDeleteListings';
 import { useWorkspace } from '@/hooks/useWorkspace';
@@ -106,6 +107,13 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
   const [contactOpen, setContactOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Inside an open card, activity and contact buttons expand within the card instead of opening a window.
+  const panelSlot = (activityOpen || contactOpen) && typeof document !== 'undefined' ? document.getElementById(`listing-inline-panel-${listingId}`) : null;
+  useEffect(() => {
+    if (!panelSlot) return;
+    const timer = window.setTimeout(() => panelSlot.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
+    return () => window.clearTimeout(timer);
+  }, [panelSlot, activityOpen, contactOpen]);
   const [navIntent, setNavIntent] = useState<NavigationIntent | null>(null);
 
   const { isSuperAdmin } = useUserRole();
@@ -129,7 +137,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
   const rawAff = raw;
   const affiliateActive = !!rawAff.affiliate_enabled && Number(rawAff.affiliate_reward_amount ?? 0) > 0;
   const fav = isFavorite(listingId);
-  const openEdit = () => { const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; setNavIntent({ ...EDIT_INTENT_COPY, go: () => navigate(`/properties/${listingId}`, { state }) }); };
+  const openEdit = () => { const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; navigate(`/properties/${listingId}`, { state }); };
   const tile = 'flex h-full w-14 shrink-0 items-center justify-center bg-white transition-colors duration-200 [&_svg]:h-6 [&_svg]:w-6';
   return (
     <div className={swipe ? 'absolute inset-0 flex items-stretch bg-white' : 'relative flex items-center justify-start'} onClick={(e) => e.stopPropagation()}>
@@ -176,11 +184,12 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ListingActivityDialog listingId={listingId} title={row.title || 'הנכס'} open={activityOpen} onOpenChange={setActivityOpen} />
+      {panelSlot && activityOpen ? createPortal(<ListingActivityDialog inline listingId={listingId} title={row.title || 'הנכס'} open onOpenChange={setActivityOpen} />, panelSlot)
+        : <ListingActivityDialog listingId={listingId} title={row.title || 'הנכס'} open={activityOpen && !panelSlot} onOpenChange={setActivityOpen} />}
       <PropertyShareMenu results={[row]} iconOnly variant="ghost" hidePublish hideTrigger open={shareOpen} onOpenChange={setShareOpen} />
       <RewardDialog listing={rewardOpen ? raw : null} open={rewardOpen}
         onOpenChange={(v) => { setRewardOpen(v); if (!v) setReloadKey((k) => k + 1); }} />
-      <PropertyContactVisibilityDialog listingId={listingId} workspaceOwnerId={String(raw.workspace_owner_id ?? activeWorkspaceId ?? '')} options={(raw.contact_options ?? null) as ContactOptions | null} open={contactOpen} onOpenChange={setContactOpen} onSaved={options => { window.dispatchEvent(propertyContactOptionsEvent(listingId, options)); setReloadKey(key => key + 1); }} />
+      {(() => { const contact = <PropertyContactVisibilityDialog inline={!!panelSlot && contactOpen} listingId={listingId} workspaceOwnerId={String(raw.workspace_owner_id ?? activeWorkspaceId ?? '')} options={(raw.contact_options ?? null) as ContactOptions | null} open={contactOpen} onOpenChange={setContactOpen} onSaved={options => { window.dispatchEvent(propertyContactOptionsEvent(listingId, options)); setReloadKey(key => key + 1); }} />; return panelSlot && contactOpen ? createPortal(contact, panelSlot) : contact; })()}
       <PropertyDeleteDialog count={1} open={confirm} deleting={del.isPending} onOpenChange={setConfirm}
         onConfirm={() => del.mutate([listingId], {
           onSuccess: () => { setConfirm(false); toast.success('הנכס נמחק'); window.location.reload(); },

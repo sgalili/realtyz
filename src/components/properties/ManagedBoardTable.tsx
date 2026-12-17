@@ -1,6 +1,7 @@
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent as ReactTouchEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FixedTablePanel, HorizontalTableScroll } from '@/components/ui/horizontal-table-scroll';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
@@ -67,7 +68,11 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     if (revealTimer.current) window.clearTimeout(revealTimer.current);
     setRevealedKey(key);
     revealTimer.current = window.setTimeout(() => setRevealedKey(null), 10000);
+    // The swipe itself also scrolls the table sideways, which left the sticky price column over the titles of the other rows.
+    window.requestAnimationFrame(() => wrapRef.current?.scrollTo({ left: 0 }));
   };
+  // A swipe back to the right closes the strip, springing back like it opened.
+  const conceal = () => { if (revealTimer.current) window.clearTimeout(revealTimer.current); revealTimer.current = null; setRevealedKey(null); };
   const stripMenu = (open: boolean) => {
     if (revealTimer.current) window.clearTimeout(revealTimer.current);
     revealTimer.current = open ? null : window.setTimeout(() => setRevealedKey(null), 10000);
@@ -78,7 +83,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   const cancelPress = () => { if (press.current.timer) window.clearTimeout(press.current.timer); press.current.timer = null; };
   const rowGestures = (key: string, localId?: string | null) => ({
     onTouchStart: (e: ReactTouchEvent) => { const t = e.touches[0]; swipe.current = t ? { x: t.clientX, y: t.clientY } : null; },
-    onTouchEnd: (e: ReactTouchEvent) => { const t = e.changedTouches[0]; const s0 = swipe.current; swipe.current = null; if (t && s0 && s0.x - t.clientX > 40 && Math.abs(t.clientY - s0.y) < 30) reveal(key); },
+    onTouchEnd: (e: ReactTouchEvent) => { const t = e.changedTouches[0]; const s0 = swipe.current; swipe.current = null; if (!t || !s0 || Math.abs(t.clientY - s0.y) >= 30) return; if (s0.x - t.clientX > 40) reveal(key); else if (t.clientX - s0.x > 40 && revealedKey === key) conceal(); },
     onPointerDown: (e: ReactPointerEvent) => {
       if (e.button !== 0) return;
       cancelPress();
@@ -86,7 +91,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
       if (localId && onLongPress) press.current.timer = window.setTimeout(() => { press.current.fired = true; press.current.timer = null; onLongPress(localId); try { navigator.vibrate?.(15); } catch { /* optional */ } }, 480);
     },
     onPointerMove: (e: ReactPointerEvent) => { if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) cancelPress(); },
-    onPointerUp: (e: ReactPointerEvent) => { cancelPress(); if (e.pointerType === 'mouse' && press.current.x - e.clientX > 40 && Math.abs(e.clientY - press.current.y) < 30) reveal(key); },
+    onPointerUp: (e: ReactPointerEvent) => { cancelPress(); if (e.pointerType !== 'mouse' || Math.abs(e.clientY - press.current.y) >= 30) return; if (press.current.x - e.clientX > 40) reveal(key); else if (e.clientX - press.current.x > 40 && revealedKey === key) conceal(); },
     onPointerCancel: cancelPress,
     onContextMenu: (e: ReactMouseEvent) => { if (onLongPress) e.preventDefault(); },
   });
@@ -118,6 +123,11 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     const fixedBottom = Array.from(document.querySelectorAll<HTMLElement>('footer, [data-fixed-bottom]')).filter(f => getComputedStyle(f).position === 'fixed').reduce((h, f) => Math.max(h, window.innerHeight - f.getBoundingClientRect().top), 0);
     const top = Math.max(0, el.getBoundingClientRect().top);
     el.style.maxHeight = `${Math.max(320, Math.round(window.innerHeight - top - fixedBottom))}px`;
+    // The open row starts the visible area, with no part of the row above it, also once a row closing above it has shrunk.
+    const alignRow = () => { const row = el.querySelector<HTMLElement>('tr[data-open-row]'); if (row) el.scrollTo({ top: row.offsetTop, behavior: 'smooth' }); };
+    const first = window.requestAnimationFrame(alignRow);
+    const settle = window.setTimeout(alignRow, 620);
+    return () => { window.cancelAnimationFrame(first); window.clearTimeout(settle); };
   }, [expandedId]);
 
   return (
@@ -144,7 +154,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                   <td className="relative p-0 align-middle" style={{ width: STRIP, minWidth: STRIP, maxWidth: STRIP}} onClick={e => e.stopPropagation()}>
                     {localId && <OwnerListingActions listingId={localId} swipe onMenuOpenChange={stripMenu} />}
                   </td>
-                  {visible.filter(id => !(open && id === 'price' && visible.includes('address'))).map(id => <td key={id} data-column={id} colSpan={open && id === 'address' && visible.includes('price') ? 2 : undefined} className={cn('p-2', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap', id === 'price' && revealedKey !== result.key && 'max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
+                  {visible.filter(id => !(open && id === 'price' && visible.includes('address'))).map(id => <td key={id} data-column={id} colSpan={open && id === 'address' && visible.includes('price') ? 2 : undefined} className={cn('p-2', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap', id === 'price' && !revealedKey && 'max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
                     {id === 'publish' && commissionPick && localId && commissionPick.candidates.has(localId) ? <div className="flex justify-center" onClick={e => e.stopPropagation()}><Checkbox checked={commissionPick.picked.has(localId)} onCheckedChange={() => onToggleCommissionPick?.(localId)} aria-label="הכללה בהגדרת העמלות" /></div>
                     : id === 'publish' ? <div onClick={e => e.stopPropagation()}><QuickPublicPromotion ids={localId ? [localId] : []} compact statusLive={live} onPublished={onPublished} fallback={<PublishStatusGlobe live={live} />} /></div>
                     : id === 'photo' ? (
@@ -153,7 +163,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                         {(card.photos?.length ?? 0) > 1 && <span aria-label={`${card.photos!.length} תמונות`} className="absolute right-0.5 top-0.5 rounded bg-foreground/70 px-1 text-[9px] font-semibold leading-tight text-background">{card.photos!.length}</span>}
                         {localId && <span title="שלי" aria-label="שלי" className="absolute bottom-0 right-0 inline-flex h-4 w-4 items-center justify-center rounded-br rounded-tl bg-white/80 text-success"><BadgeCheck className="h-3 w-3" aria-hidden="true" /></span>}
                       </div>
-                    ) : id === 'address' && open ? <h2 className="whitespace-normal break-words text-[17px] font-bold leading-snug text-foreground" style={{ width: wrapWidth ? Math.max(160, wrapWidth - 96) : undefined }}>{title}</h2>
+                    ) : id === 'address' && open ? <div className="flex items-start gap-2" style={{ width: wrapWidth ? Math.max(160, wrapWidth - 96) : undefined }}><h2 className="min-w-0 flex-1 whitespace-normal break-words text-[17px] font-bold leading-snug text-foreground">{title}</h2><Button type="button" variant="ghost" size="icon" onClick={event => { event.stopPropagation(); setExpandedId(null); }} aria-label="סגירת הכרטיסייה" title="סגירה" className="-my-1 h-9 w-9 shrink-0 [&_svg]:!size-6"><X /></Button></div>
                     : id === 'price' && open ? null
                     : id === 'address' ? <div className="w-32 min-w-0 max-w-[8rem] whitespace-normal break-words sm:w-72 sm:max-w-[18rem] lg:w-96 lg:max-w-[24rem]"><PublicCardSummary card={card} showCommissions={false} showBroker={false} dense /></div>
                     : id === 'price' ? <span className="text-[17px] font-bold">{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-xs font-normal"> / לחודש</span> : null}</span>
@@ -170,7 +180,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                     <AnimatedExpansion open={open} autoReveal={false} duration={0.55}>
                       <div className="sticky right-0 min-w-0 space-y-3 p-3 lg:p-5" style={wrapWidth ? { width: wrapWidth } : undefined}>
                         {open && (localId
-                          ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={<span className={cn('text-[22px] font-bold', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-sm font-normal"> / לחודש</span> : null}</span>} onCollapse={() => setExpandedId(null)} actions={<OwnerListingActions listingId={localId} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
+                          ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={<span className={cn('text-[22px] font-bold', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-sm font-normal"> / לחודש</span> : null}</span>} onCollapse={() => setExpandedId(null)} collapseInTitle actions={<OwnerListingActions listingId={localId} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
                           : <><PropertyGallerySlider photos={card.photos} alt={title} />{card.description && <p className="whitespace-pre-line text-sm text-foreground">{card.description}</p>}</>)}
                       </div>
                     </AnimatedExpansion>

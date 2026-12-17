@@ -14,7 +14,9 @@ export function demoPhotoMap(pool: PhotoPool, deals: string[]): Map<string, stri
   const next: Record<string, number> = { sale: 0, rent: 0 };
   deals.forEach((deal, i) => {
     const key = deal === 'rent' ? 'rent' : 'sale';
-    const sets = pool[key] ?? [];
+    // Too few rent photos: borrow sale sets rather than leave broken frames.
+    const own = pool[key] ?? [];
+    const sets = own.length >= 3 ? own : [...own, ...(pool[key === 'rent' ? 'sale' : 'rent'] ?? [])];
     const set = sets.length ? sets[next[key]++ % sets.length] : undefined;
     if (!set?.length) return;
     for (let k = 1; k <= 6; k++) map.set(`/demo/properties/p${i + 1}-${k}.jpg`, set[(k - 1) % set.length]!);
