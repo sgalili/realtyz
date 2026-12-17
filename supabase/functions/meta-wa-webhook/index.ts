@@ -30,7 +30,7 @@ import { orderedRitaSend } from '../_shared/ritaOpeningFlow.ts';
 import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("meta-wa-webhook", "2026-12-18a");
+reportDeployed("meta-wa-webhook", "2026-12-18b");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -304,7 +304,8 @@ Deno.serve(async (req) => {
                     if(acceptedInvitationError)throw acceptedInvitationError;
                     if(shouldRecoverBrokerInvitationHandoff(journey,acceptedInvitation))handoffBrokerId=acceptedInvitation.broker_id;
                   }
-                  if(handoffBrokerId&&(!journey||!!journey.first_otp_login_at||['not_requested','pending'].includes(journey.voice_status)||outreachReply(replyText)!=='unknown'||acceptsInvitedBrokerCall(replyText,['accepted','sent','delivered','read'].includes(journey.voice_status)))){
+                  // A signed-in broker is past onboarding: Rita's AI answers below, never a canned onboarding reply.
+                  if(handoffBrokerId&&!journey?.first_otp_login_at&&(!journey||['not_requested','pending'].includes(journey.voice_status)||outreachReply(replyText)!=='unknown'||acceptsInvitedBrokerCall(replyText,['accepted','sent','delivered','read'].includes(journey.voice_status)))){
                     const work=fetch(`${Deno.env.get('BROKER_OUTREACH_APP_URL')??'https://toraff.co.il'}/api/public/broker-outreach/reply`,{method:'POST',headers:{Authorization:`Bearer ${serviceRoleKey}`,'Content-Type':'application/json'},body:JSON.stringify({phone:from,messageId:String(m?.id??''),replyTo:brokerReplyContext(replyText,m?.context?.id??null),text:replyText}),signal:AbortSignal.timeout(50000)}).then(async response=>{const body=await response.text().catch(()=>'');if(!response.ok)throw new Error(`outreach_reply_http_${response.status}: ${body.slice(0,300)}`);if(/"handled"\s*:\s*false/.test(body))throw new Error('outreach_reply_not_handled');}).catch(async error=>{
                       const reason=String(error);const messageId=String(m?.id??crypto.randomUUID());
                       console.error('[broker-outreach-handoff] failed',{reason,message_id:messageId,phone_last4:from.slice(-4)});
