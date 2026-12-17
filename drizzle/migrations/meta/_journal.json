@@ -3522,6 +3522,13 @@
       "when": 1797532893451,
       "tag": "0501_rita_chat_threads_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 502,
+      "version": "7",
+      "when": 1797532953451,
+      "tag": "0502_rita_voice_billing_applied",
+      "breakpoints": true
     }
   ]
 }

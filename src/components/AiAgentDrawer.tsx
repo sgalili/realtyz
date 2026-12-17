@@ -94,6 +94,7 @@ interface Attachment {
 interface Message {
   role: 'user' | 'assistant';
   content: string;
+  channel?: 'voice';
   created_at?: string;
   data?: any[];
   query?: string;
@@ -711,6 +712,18 @@ ${shareUrl}
     window.addEventListener('rita:state-request', publish);
     return () => window.removeEventListener('rita:state-request', publish);
   }, [messages, isLoading, scope]);
+  // In-app voice turns join this same conversation and its saved history, marked as spoken.
+  useEffect(() => {
+    const onVoice = (event: Event) => {
+      const detail = (event as CustomEvent<{ scope?: string; role?: string; content?: string }>).detail;
+      if (!scope || detail?.scope !== scope || !detail.content) return;
+      const turn = { role: detail.role === 'user' ? 'user' : 'assistant', content: detail.content, created_at: new Date().toISOString(), channel: 'voice' } as Message;
+      setMessages(prev => [...prev, turn]);
+      void persistRef.current?.(turn);
+    };
+    window.addEventListener('rita:voice-turn', onVoice);
+    return () => window.removeEventListener('rita:voice-turn', onVoice);
+  }, [scope]);
   // Sidebar mini chat "clear" button resets this same conversation.
   useEffect(() => {
     const onClear = (event: Event) => {

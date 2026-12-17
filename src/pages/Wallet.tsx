@@ -1,25 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowDownLeft, CreditCard, Plus, Wallet as WalletIcon, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, ChevronDown, CreditCard, Plus, Wallet as WalletIcon, X } from 'lucide-react';
 import { ACTION_META, fmtCompactCredits, fmtCredits, ilsToCredits, parseActionNote } from '@/lib/credits';
 import { fmtILS } from '@/lib/formatCurrency';
 import { supabase } from '@/integrations/supabase/client';
 import { useCreditWallet } from '@/hooks/useSubscription';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { WalletTopUp } from '@/components/billing/WalletTopUp';
 import { UsagePriceList } from '@/components/billing/UsagePriceListButton';
 import { GrowSubscriptionPurchase } from '@/components/billing/GrowSubscriptionPurchase';
 import { campaignCreditBreakdown } from '@/lib/campaignCreditBreakdown';
+import { groupLedgerRows } from '@/lib/walletLedgerGroups';
+import { cn } from '@/lib/utils';
 
 type LedgerRow = {
   id: string; amount_ils: number; type: string; note: string | null; created_at: string; reference_id: string | null;
   tier: number | null; gross: number | null; extra_fee: number | null; dispute_status: string | null;
   listing_id: string | null; listing_title: string | null; listing_city: string | null; lead_name: string | null;
   campaign_breakdown?: { posts_created: number; groups_published: number };
+  actor_id?: string | null; actor_name?: string | null;
+  details?: { channel?: string; seconds?: number; minutes?: number; summary?: string } | null;
 };
 type Card = { id: string; brand: string | null; last4: string | null; exp_month: number | null; exp_year: number | null; status: string; auto_recharge_enabled: boolean; recharge_amount: number; last_charge_error: string | null };
 
@@ -47,7 +50,8 @@ export default function Wallet() {
     if (error) throw error;
   }, onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['grow-saved-card'] }); toast.success('ההרשאה לחיובים עתידיים בוטלה'); }, onError: () => toast.error('ביטול ההרשאה נכשל') });
   const { data: wallet } = useCreditWallet();
-  const [detail, setDetail] = useState<LedgerRow | null>(null);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [topupOpen, setTopupOpen] = useState(false);
   const [pricesOpen, setPricesOpen] = useState(false);
   // The hero "טעינת ארנק" button toggles the inline top-up section.
@@ -100,27 +104,75 @@ export default function Wallet() {
     const value = campaignCreditBreakdown(r.campaign_breakdown);
     return value ? <div className="mt-2 space-y-1 whitespace-normal text-sm text-muted-foreground"><p>יצירת {value.created} פוסטים · {value.creationCredits} קרדיטים</p><p>פרסום ב־{value.published} קבוצות · כלול ללא חיוב נוסף</p><p className="font-semibold text-foreground">סך הכול: {value.totalCredits} קרדיטים</p></div> : null;
   };
-  // One clear row per movement (fits a phone): icon, purpose, target and date, amount on the left.
+  const credits = (ils: number) => `${ils > 0 ? '+' : ''}${fmtCredits(ilsToCredits(ils))}`;
+  const amount = (ils: number) => (
+    <span dir="ltr" className={`shrink-0 text-left font-bold tabular-nums ${ils < 0 ? 'text-destructive' : 'text-primary'}`}>
+      {ils > 0 ? '+' : ''}{money(ils)}
+      <span className="block text-xs font-normal text-muted-foreground">{credits(ils)}</span>
+    </span>
+  );
+  const who = (r: LedgerRow) => r.actor_name || (r.amount_ils > 0 ? 'המערכת' : 'פעולה אוטומטית של ריטה');
+  const length = (r: LedgerRow) => {
+    const sec = Number(r.details?.seconds ?? 0);
+    return sec > 0 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} דקות` : null;
+  };
+  // Full data of one movement, opened in place under its row.
+  const detailList = (r: LedgerRow) => (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 bg-muted/30 px-4 py-3 text-sm">
+      <dt className="text-muted-foreground">עבור</dt><dd>{purpose(r)}</dd>
+      <dt className="text-muted-foreground">מתי</dt><dd>{when(r.created_at)}</dd>
+      <dt className="text-muted-foreground">מי הפעיל</dt><dd>{who(r)}</dd>
+      <dt className="text-muted-foreground">סכום</dt><dd dir="ltr" className="text-right font-bold">{money(r.amount_ils)} · {credits(r.amount_ils)}</dd>
+      {length(r) && <><dt className="text-muted-foreground">משך</dt><dd>{length(r)}{r.details?.minutes ? ` · חויבו ${r.details.minutes} דקות` : ''}</dd></>}
+      {r.details?.summary && <><dt className="text-muted-foreground">תקציר</dt><dd className="whitespace-pre-wrap">{r.details.summary}</dd></>}
+      <dt className="text-muted-foreground">סטטוס</dt><dd>{statusOf(r)}</dd>
+      {r.listing_title && <><dt className="text-muted-foreground">נכס</dt><dd>{target(r)}</dd></>}
+      {r.lead_name && <><dt className="text-muted-foreground">לקוח</dt><dd>{r.lead_name}</dd></>}
+      {!!r.gross && <><dt className="text-muted-foreground">עלות הפנייה</dt><dd>{ils(r.gross)}</dd></>}
+      {!!r.extra_fee && <><dt className="text-muted-foreground">שדות ושאלות נוספים</dt><dd>{ils(r.extra_fee)}</dd></>}
+      {r.campaign_breakdown && <><dt className="text-muted-foreground">פירוט הקמפיין</dt><dd>{breakdown(r)}</dd></>}
+      {r.note && !parseActionNote(r.note) && <><dt className="text-muted-foreground">הערה</dt><dd>{r.note}</dd></>}
+      <dt className="text-muted-foreground">מזהה</dt><dd dir="ltr" className="text-right text-xs text-muted-foreground">{r.id}</dd>
+    </dl>
+  );
+  const single = (r: LedgerRow, withTarget: boolean, nested = false) => {
+    const status = statusOf(r);
+    const sub = [withTarget && target(r) !== '—' ? target(r) : null, when(r.created_at), who(r), status !== 'הושלם' ? status : null].filter(Boolean).join(' · ');
+    const open = openRow === r.id;
+    return (
+      <li key={r.id}>
+        <button type="button" aria-expanded={open} onClick={() => setOpenRow(open ? null : r.id)} className={cn('flex w-full items-start gap-3 py-3 text-right hover:bg-muted/40', nested ? 'pe-3 ps-6' : 'px-3')}>
+          {iconFor(r)}
+          <span className="min-w-0 flex-1">
+            <span className="block break-words font-semibold leading-snug">{purpose(r)}</span>
+            <span className="block text-sm text-muted-foreground">{sub}</span>
+          </span>
+          {amount(r.amount_ils)}
+        </button>
+        {open && detailList(r)}
+      </li>
+    );
+  };
+  // Repeated actions of the same kind (one conversation, one campaign, one day) fold into one card that opens.
   const rows = (list: LedgerRow[], withTarget: boolean) => (
     <ul className="divide-y divide-border rounded-lg border bg-card">
       {list.length === 0 && <li className="p-6 text-center text-muted-foreground">אין תנועות עדיין</li>}
-      {list.map((r) => {
-        const status = statusOf(r);
-        const sub = [withTarget && target(r) !== '—' ? target(r) : null, when(r.created_at), status !== 'הושלם' ? status : null].filter(Boolean).join(' · ');
+      {groupLedgerRows(list).map((g) => {
+        if (g.rows.length === 1) return single(g.rows[0], withTarget);
+        const first = g.rows[g.rows.length - 1], last = g.rows[0];
+        const open = openGroup === g.key;
+        const people = [...new Set(g.rows.map(who))].join(', ');
         return (
-          <li key={r.id}>
-            <button type="button" onClick={() => setDetail(r)} className="flex w-full items-start gap-3 px-3 py-3 text-right hover:bg-muted/40">
-              {iconFor(r)}
+          <li key={g.key}>
+            <button type="button" aria-expanded={open} onClick={() => setOpenGroup(open ? null : g.key)} className="flex w-full items-start gap-3 px-3 py-3 text-right hover:bg-muted/40">
+              {iconFor(last)}
               <span className="min-w-0 flex-1">
-                <span className="block break-words font-semibold leading-snug">{purpose(r)}</span>
-                <span className="block text-sm text-muted-foreground">{sub}</span>
-                {breakdown(r)}
+                <span className="flex items-center gap-1.5 font-semibold leading-snug">{purpose(last)}<span className="rounded-full bg-muted px-1.5 text-xs font-bold text-muted-foreground">× {g.rows.length}</span><ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', open && 'rotate-180')} /></span>
+                <span className="block text-sm text-muted-foreground">{when(first.created_at)} עד {when(last.created_at).split(' ').pop()} · {people}</span>
               </span>
-              <span dir="ltr" className={`shrink-0 text-left font-bold tabular-nums ${r.amount_ils < 0 ? 'text-destructive' : 'text-primary'}`}>
-                {r.amount_ils > 0 ? '+' : ''}{money(r.amount_ils)}
-                <span className="block text-xs font-normal text-muted-foreground">{r.amount_ils > 0 ? '+' : ''}{fmtCredits(ilsToCredits(r.amount_ils))}</span>
-              </span>
+              {amount(g.total)}
             </button>
+            {open && <ul className="divide-y divide-border border-t bg-muted/10">{g.rows.map(r => single(r, withTarget, true))}</ul>}
           </li>
         );
       })}
@@ -187,27 +239,6 @@ export default function Wallet() {
       <GrowSubscriptionPurchase />
       {savedGrowCard.data && !savedGrowCard.data.revoked_at && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="flex items-center gap-2"><CreditCard className="h-4 w-4" />{savedGrowCard.data.brand} · {savedGrowCard.data.last4}</span><Button variant="outline" disabled={revokeGrow.isPending} onClick={() => revokeGrow.mutate()}>ביטול הרשאת חיוב</Button></div>}
 
-      <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
-        <DialogContent dir="rtl">
-          <DialogHeader><DialogTitle>פרטי תנועה</DialogTitle></DialogHeader>
-          {detail && (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">מועד</dt><dd>{when(detail.created_at)}</dd>
-              <dt className="text-muted-foreground">סוג</dt><dd>{purpose(detail)}</dd>
-              <dt className="text-muted-foreground">סטטוס</dt><dd>{statusOf(detail)}</dd>
-              <dt className="text-muted-foreground">סכום</dt><dd dir="ltr" className="text-right font-bold">{ils(detail.amount_ils)}</dd>
-              {detail.listing_title && <><dt className="text-muted-foreground">נכס</dt><dd>{target(detail)}</dd></>}
-              {detail.lead_name && <><dt className="text-muted-foreground">ליד</dt><dd>{detail.lead_name}</dd></>}
-              {!!detail.gross && <><dt className="text-muted-foreground">עלות הפנייה</dt><dd>{ils(detail.gross)}</dd></>}
-              {!!detail.extra_fee && <><dt className="text-muted-foreground">שדות/שאלות נוספים</dt><dd>{ils(detail.extra_fee)}</dd></>}
-              {detail.dispute_status && <><dt className="text-muted-foreground">מחלוקת</dt><dd>{detail.dispute_status}</dd></>}
-              {detail.note && <><dt className="text-muted-foreground">הערה</dt><dd>{detail.note}</dd></>}
-              {detail.campaign_breakdown && <><dt className="text-muted-foreground">פירוט הקמפיין</dt><dd>{breakdown(detail)}</dd></>}
-              <dt className="text-muted-foreground">מזהה</dt><dd dir="ltr" className="text-right text-xs text-muted-foreground">{detail.id}</dd>
-            </dl>
-          )}
-        </DialogContent>
-      </Dialog>
 
     </div>
   );

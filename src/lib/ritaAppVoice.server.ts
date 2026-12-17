@@ -1,0 +1,127 @@
+import { z } from 'zod';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database, Json } from '@/integrations/supabase/types';
+import { buildRitaDynamicVariables, normalizeRitaGender, ritaOpeningGreeting, ritaPhoneE164, ritaProviderVariables, type RitaCallRole } from './ritaVoice';
+import { ritaPronunciationLocators } from './ritaHebrewSpeech';
+import { getRitaRuntime, type RitaAdmin } from './ritaVoiceSecurity.server';
+import { requireRitaStartupBalance } from './ritaVoiceQuota.server';
+
+/** Longest single in-app voice conversation, also capped by what the wallet can pay for. */
+export const RITA_APP_VOICE_MAX_SECONDS = 1800;
+
+const startSchema = z.object({ thread_id: z.string().uuid().nullish() });
+const bindSchema = z.object({ context_id: z.string().uuid(), conversation_id: z.string().trim().min(1).max(160) });
+
+function json(value: unknown): NonNullable<Json> {
+  return (JSON.parse(JSON.stringify(value ?? {})) ?? {}) as NonNullable<Json>;
+}
+
+/** Seconds the wallet can pay for at the per minute price, rounded down to whole minutes. */
+export function affordableVoiceSeconds(balanceIls: number, priceAgorot: number): number {
+  if (!(priceAgorot > 0)) return RITA_APP_VOICE_MAX_SECONDS;
+  const minutes = Math.floor((Math.max(0, balanceIls) * 100) / priceAgorot);
+  return Math.min(RITA_APP_VOICE_MAX_SECONDS, minutes * 60);
+}
+
+/** Short background from the open app conversation, so the voice session continues it. */
+export function appChatBackground(rows: Array<{ role: string | null; content: string | null }>): string {
+  const lines = rows
+    .filter(row => row.content && (row.role === 'user' || row.role === 'assistant'))
+    .map(row => `${row.role === 'user' ? 'המשתמש' : 'ריטה'}: ${String(row.content).replace(/\s+/g, ' ').slice(0, 280)}`);
+  if (!lines.length) return '';
+  return `זו שיחה קולית מתוך האפליקציה, המשך ישיר של הצ'אט הפתוח. רקע אחרון מהצ'אט:\n${lines.join('\n')}`;
+}
+
+export async function startRitaAppVoiceSession(args: { admin: RitaAdmin; userClient: SupabaseClient<Database>; userId: string; rawInput: unknown }) {
+  const { admin, userClient, userId } = args;
+  const input = startSchema.parse(args.rawInput ?? {});
+  const { data: owner, error: ownerError } = await userClient.rpc('current_workspace_owner');
+  if (ownerError || !owner) throw new Error('לא נמצא מרחב עבודה פעיל');
+
+  const [{ data: price }, { data: wallet, error: walletError }] = await Promise.all([
+    admin.from('action_pricing').select('price_agorot,label_he').eq('action_key', 'ai_call_minute').maybeSingle(),
+    userClient.rpc('get_my_wallet'),
+  ]);
+  if (walletError) throw new Error('לא ניתן לבדוק את יתרת הקרדיטים');
+  const priceAgorot = Number(price?.price_agorot ?? 0);
+  const balance = Number((wallet as { balance_ils?: unknown } | null)?.balance_ils ?? 0);
+  const maxSeconds = affordableVoiceSeconds(balance, priceAgorot);
+  if (maxSeconds < 60) throw new Error('אין מספיק קרדיטים לדקת שיחה עם ריטה');
+
+  const key = process.env['ELEVENLABS_API_KEY'];
+  if (!key) throw new Error('ElevenLabs אינו מחובר לפרויקט');
+  await requireRitaStartupBalance(key);
+  const runtime = await getRitaRuntime(admin);
+
+  const [{ data: me }, { data: officeProfile }, { data: brand }, { data: broker }] = await Promise.all([
+    admin.from('profiles').select('full_name,gender,phone').eq('id', userId).maybeSingle(),
+    admin.from('profiles').select('full_name,broker_byline').eq('id', owner).maybeSingle(),
+    admin.from('white_label_settings').select('agency_name').eq('user_id', owner).maybeSingle(),
+    userClient.from('user_roles').select('user_id').eq('user_id', userId).in('role', ['agent', 'managing_broker', 'lead_agent']).limit(1).maybeSingle(),
+  ]);
+  let history = admin.from('ai_drawer_history').select('role,content').eq('user_id', userId).eq('workspace_owner_id', owner);
+  if (input.thread_id) history = history.eq('thread_id' as never, input.thread_id as never);
+  const { data: recent } = await history.order('created_at', { ascending: false }).limit(10);
+
+  const agentName = officeProfile?.broker_byline?.trim() || officeProfile?.full_name?.trim() || 'TORAFF';
+  const callRole: RitaCallRole = broker ? 'broker_support' : 'general_inbound';
+  const variables = buildRitaDynamicVariables({
+    agencyName: brand?.agency_name?.trim() || agentName,
+    agentName,
+    brokerId: owner,
+    fullName: me?.full_name ?? '',
+    phone: me?.phone ?? '',
+    source: 'app_voice',
+    instructions: appChatBackground((recent ?? []).reverse()),
+    callRole,
+    gender: normalizeRitaGender(me?.gender),
+  });
+  const { data: context, error: contextError } = await admin.from('rita_call_contexts').insert({
+    workspace_owner_id: owner,
+    direction: 'inbound',
+    source: 'app_voice',
+    full_name: me?.full_name ?? null,
+    lead_phone: ritaPhoneE164(me?.phone) || null,
+    agency_name: variables.agency_name,
+    agent_name: variables.agent_name,
+    dynamic_variables: json(variables),
+    status: 'pending',
+    source_context: json({ requested_by: userId, bill: true, channel: 'app_voice', thread_id: input.thread_id ?? null }),
+  }).select('id').single();
+  if (contextError || !context) throw new Error('שמירת הקשר השיחה נכשלה');
+  const dynamicVariables = { ...variables, rita_call_context_id: context.id };
+  await admin.from('rita_call_contexts').update({ dynamic_variables: json(dynamicVariables) }).eq('id', context.id);
+
+  const response = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/token?agent_id=${encodeURIComponent(runtime.agent_id)}`, {
+    headers: { 'xi-api-key': key },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    console.error('[rita-app-voice] token failed', response.status, (await response.text()).slice(0, 500));
+    await admin.from('rita_call_contexts').update({ status: 'failed', transcript_summary: 'פתיחת השיחה הקולית נכשלה' }).eq('id', context.id);
+    throw new Error('ElevenLabs דחה את פתיחת השיחה הקולית');
+  }
+  const { token } = await response.json() as { token?: string };
+  if (!token) throw new Error('ElevenLabs לא החזיר אסימון שיחה');
+  return {
+    token,
+    context_id: context.id,
+    dynamic_variables: ritaProviderVariables(dynamicVariables),
+    first_message: ritaOpeningGreeting(dynamicVariables),
+    pronunciation: ritaPronunciationLocators(runtime.pronunciation_dictionaries, dynamicVariables.gender),
+    max_seconds: maxSeconds,
+    price_agorot: priceAgorot,
+  };
+}
+
+/** Ties the live conversation id to its saved context, only for the user who opened it. */
+export async function bindRitaAppVoiceSession(args: { admin: RitaAdmin; userId: string; rawInput: unknown }) {
+  const input = bindSchema.parse(args.rawInput);
+  const { data, error } = await args.admin.from('rita_call_contexts')
+    .update({ conversation_id: input.conversation_id, status: 'queued', updated_at: new Date().toISOString() })
+    .eq('id', input.context_id).eq('source', 'app_voice').is('conversation_id', null)
+    .eq('source_context->>requested_by', args.userId)
+    .select('id').maybeSingle();
+  if (error) throw new Error('עדכון השיחה הקולית נכשל');
+  return { bound: !!data };
+}

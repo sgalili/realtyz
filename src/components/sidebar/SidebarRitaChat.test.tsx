@@ -69,13 +69,13 @@ it('asks before clearing and emits the scoped clear only after confirmation', ()
   publish('admin:shafi', 'היסטוריה לבדיקה');
   const cleared = vi.fn();
   window.addEventListener('rita:clear', cleared);
-  const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false);
   fireEvent.click(screen.getByRole('button', { name: 'איפוס ההיסטוריה של השיחה' }));
   expect(cleared).not.toHaveBeenCalled();
-  confirmation.mockReturnValue(true);
+  fireEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+  expect(cleared).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'איפוס ההיסטוריה של השיחה' }));
+  fireEvent.click(screen.getByRole('button', { name: 'אישור' }));
   expect(cleared.mock.calls[0][0].detail).toEqual({ scope: 'admin:shafi' });
-  confirmation.mockRestore();
   window.removeEventListener('rita:clear', cleared);
 });
 it('grows the conversation upward when the divider is dragged', () => {

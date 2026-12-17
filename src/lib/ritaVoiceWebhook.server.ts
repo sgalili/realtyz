@@ -252,6 +252,12 @@ export async function processVerifiedRitaPostCall(admin: RitaAdmin, payload: Rec
     }),
   });
   if (error) throw error;
+  // Calls the user asked for (phone or in-app voice) are billed once, per started minute, after the provider reports the length.
+  const sourceContext = record(context.source_context);
+  if (sourceContext['bill'] === true && context.workspace_owner_id && duration > 0) {
+    const { error: chargeError } = await admin.rpc('charge_rita_voice_call' as never, { _context_id: context.id, _seconds: duration } as never);
+    if (chargeError) console.error('[rita-post-call] billing failed', { context_id: context.id, reason: chargeError.message });
+  }
   if (needsCallback && conversationId) {
     // Rita confirmed a transfer to a human: alert Super Admins, create their task and log the client timeline now.
     try {
@@ -282,7 +288,7 @@ export async function processVerifiedRitaPostCall(admin: RitaAdmin, payload: Rec
       return {...record(result),received:true,followup_pending:true};
     }
   }
-  if (callRole !== 'broker_invite' && context.workspace_owner_id && context.lead_phone && conversationId && (duration > 0 || (Array.isArray(transcript) && transcript.length > 0))) {
+  if (callRole !== 'broker_invite' && context.source !== 'app_voice' && context.workspace_owner_id && context.lead_phone && conversationId && (duration > 0 || (Array.isArray(transcript) && transcript.length > 0))) {
     try {
       const { orderedRitaSend } = await import('../../supabase/functions/_shared/ritaOpeningFlow');
       const { officialOutreachSend } = await import('./brokerOutreach.server');

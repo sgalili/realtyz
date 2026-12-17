@@ -3,15 +3,15 @@ import { useServerFn } from '@tanstack/react-start';
 import { useQuery } from '@tanstack/react-query';
 import { Phone } from 'lucide-react';
 import { toast } from 'sonner';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { startRitaCall } from '@/lib/ritaVoice.functions';
 import { agorotToCredits } from '@/lib/credits';
 import { formatPhoneDisplay } from '@/lib/ritaCallMe';
+import { RitaCostConfirm } from '@/components/rita/RitaCostConfirm';
 
-/** Red phone icon beside the Rita composer: after explicit confirmation Rita calls the user's own saved phone. */
-export function RitaCallMeButton({ className = 'text-call' }: { className?: string } = {}) {
+/** State of "Rita calls me": asking opens an inline approval with the per minute price, never a popup. */
+export function useRitaCallMe() {
   const { user } = useAuth();
   const call = useServerFn(startRitaCall);
   const [open, setOpen] = useState(false);
@@ -27,8 +27,6 @@ export function RitaCallMeButton({ className = 'text-call' }: { className?: stri
       return { phone: profile?.phone ?? '', credits: price ? agorotToCredits(Number(price.price_agorot)) : null };
     },
   });
-  if (!user) return null;
-  const phone = data?.phone ? formatPhoneDisplay(data.phone) : '';
   const dial = async () => {
     setBusy(true);
     try {
@@ -40,29 +38,33 @@ export function RitaCallMeButton({ className = 'text-call' }: { className?: stri
       toast.error(ritaCallErrorMessage(error));
     } finally { setBusy(false); }
   };
-  return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label="ריטה תתקשר אליי" title="ריטה תתקשר אליי" className={`shrink-0 border-0 bg-transparent p-0 ${className}`}>
+  return { enabled: !!user, open, busy, phone: data?.phone ? formatPhoneDisplay(data.phone) : '', credits: data?.credits, ask: () => setOpen(true), cancel: () => !busy && setOpen(false), dial };
+}
+
+/** Red phone icon beside the Rita composer. */
+export function RitaCallMeButton({ className = 'text-call', onClick }: { className?: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="ריטה תתקשר אליי" title="ריטה תתקשר אליי" className={`shrink-0 border-0 bg-transparent p-0 ${className}`}>
       <Phone className="h-5 w-5" />
     </button>
-    <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
-      <AlertDialogContent dir="rtl">
-        <AlertDialogHeader>
-          <AlertDialogTitle>לקבל שיחה של ריטה?</AlertDialogTitle>
-          <AlertDialogDescription asChild>
-            <div className="space-y-2 text-right">
-              <p>האם תרצה שריטה תתקשר אליך למספר הטלפון שלך?</p>
-              <p className="font-semibold text-foreground" dir="ltr">{phone || 'אין מספר טלפון שמור בפרופיל'}</p>
-              <p>מחיר: {data?.credits != null ? `${data.credits.toLocaleString('he-IL', { maximumFractionDigits: 2 })} קרדיטים לדקה` : 'טוען…'}</p>
-            </div>
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter className="flex-row justify-between">
-          <AlertDialogCancel disabled={busy}>ביטול</AlertDialogCancel>
-          <AlertDialogAction disabled={busy || !phone || data?.credits == null} onClick={(event) => { event.preventDefault(); void dial(); }}>{busy ? 'מחייגת…' : 'אישור וחיוג'}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  </>;
+  );
+}
+
+export function RitaCallMeConfirm({ callMe }: { callMe: ReturnType<typeof useRitaCallMe> }) {
+  if (!callMe.open) return null;
+  return (
+    <RitaCostConfirm
+      icon={<Phone className="h-4 w-4" />}
+      title="ריטה תתקשר אליך לטלפון"
+      detail={callMe.credits === undefined ? undefined : <span dir="ltr">{callMe.phone || 'אין מספר טלפון שמור בפרופיל'}</span>}
+      pricePerMinute={callMe.credits}
+      actionLabel="אישור וחיוג"
+      busy={callMe.busy}
+      disabled={!callMe.phone}
+      onConfirm={() => { void callMe.dial(); }}
+      onCancel={callMe.cancel}
+    />
+  );
 }
 
 export function ritaCallErrorMessage(error: unknown): string {
