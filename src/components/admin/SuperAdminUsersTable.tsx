@@ -28,8 +28,6 @@ import { useSessionState } from '@/hooks/useSessionState';
 
 import { signupSourceLabel } from '@/lib/signupSource';
 import { toast } from 'sonner';
-import { BrokerInvitationDialog } from './BrokerInvitationDialog';
-import { BrokerEmailConsentButton, useBrokerEmailStates } from './BrokerEmailInvitations';
 import { BROKER_STAGE_LABELS, type BrokerOnboardingStatus } from '@/lib/brokerOnboarding';
 import { UserCreditBalanceEditor } from './UserCreditBalanceEditor';
 import { emptyAdminUserFilters, matchesAdminUser, type AdminUserFilters } from '@/lib/adminUserFilters';
@@ -39,7 +37,6 @@ import { RitaLatestCallBadge, RitaProfileCall } from '@/components/dealroom/Rita
 import { useRitaProfileCalls } from '@/hooks/useRitaCalls';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { useAdminAccountDirectory } from '@/hooks/useAdminAccountDirectory';
-import { AccountReinvitationActions } from './AccountReinvitationActions';
 
 const ROLE_LABELS: Record<string, string> = {
   super_admin: 'סופר אדמין', admin: 'מנהל', moderator: 'מנחה', managing_broker: 'מתווך מנהל', agent: 'מתווך',
@@ -114,7 +111,6 @@ export function SuperAdminUsersTable() {
     if (error) throw error;
     return data as Record<string, BrokerOnboardingStatus | null>;
   } });
-  const emailStates = useBrokerEmailStates(isSuperAdmin);
   const balances = useQuery({ queryKey: ['admin-credit-balances'], enabled: isSuperAdmin, staleTime: 30000, refetchInterval: 60000, queryFn: async () => {
     const data = await readAllPages<any>((from, to) => (supabase.rpc as any)('super_admin_credit_balances').order('user_id').range(from, to), 1000);
     return Object.fromEntries(data.map((row: any) => [row.user_id, { balance_ils: Number(row.balance_ils), balance_credits: Number(row.balance_credits) }]));
@@ -316,7 +312,6 @@ export function SuperAdminUsersTable() {
         const userRoles = rolesOf(a.id);
         const type = typeOf(userRoles);
         const name = a.full_name || a.email || a.phone || 'משתמש';
-        const isBroker = userRoles.some(role => ['agent', 'lead_agent', 'managing_broker', 'junior_agent'].includes(role));
         return <>
           <Select value={type ?? ''} onValueChange={v => { if (v !== type) setTypeChange({ id: a.id, name, type: v as AppRole, current: userRoles }); }} disabled={changeType.isPending || a.id === user?.id}>
             <SelectTrigger dir="rtl" className="h-8 w-32 text-xs" aria-label={`סוג משתמש עבור ${name}`}><SelectValue placeholder="בחירת סוג" /></SelectTrigger>
@@ -328,11 +323,6 @@ export function SuperAdminUsersTable() {
           <span className="basis-full" aria-hidden />
           <RitaLatestCallBadge summary={profileCalls.data?.[a.id] ?? null} />
           {onboarding.data?.[a.id] && <span className="text-xs text-primary">{BROKER_STAGE_LABELS[onboarding.data[a.id]?.stage ?? '']}</span>}
-          <span className="flex items-center gap-0.5">
-            {isBroker && <BrokerInvitationDialog broker={p} />}
-            <AccountReinvitationActions key={a.id} account={p} compact />
-            {onboarding.data?.[a.id] && <BrokerEmailConsentButton broker={p} state={emailStates.data?.[a.id]} />}
-          </span>
         </>;
       }}
     />}

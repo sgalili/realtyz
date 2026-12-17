@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { publicWorkspaceRoute } from "@/components/demo/PublicWorkspaceProvider";
+import { installAdminQueryCache } from "@/lib/adminQueryCache";
 
 // Plain query strings, exactly like the previous router: "?id=123" stays a string
 // and is never JSON-quoted.
@@ -30,6 +31,9 @@ export const getRouter = () => {
       // Mutations handle their own errors with context-specific messages.
     },
   });
+
+  // The Super Admin's pages open at once from the last saved lists, then refresh behind them.
+  installAdminQueryCache(queryClient);
 
   // View-only demo prefix (/demo or /demo/<role>) of the address the router last read.
   let demoBase: string | undefined;

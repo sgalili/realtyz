@@ -1,3 +1,4 @@
+import { clearAdminQueryCache } from '@/lib/adminQueryCache';
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
@@ -46,7 +47,7 @@ const LiveAuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => { apply(session); }
+      (event, session) => { if (event === 'SIGNED_OUT') clearAdminQueryCache(); apply(session); }
     );
 
     supabase.auth.getSession()

@@ -21,7 +21,7 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
-import { UserNudgeDialog } from './UserNudgeDialog';
+import { UserNudgeDialog, NEXT_STEP_LABEL, comebackLine, stepLine, type NextStep } from './UserNudgeDialog';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 
 export type LicenseState = 'verified' | 'pending' | 'failed' | 'none';
@@ -327,7 +327,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const [limit, setLimit] = useState(30);
   const [note, setNote] = useState<{ account: CommandAccount; text: string } | null>(null);
   const [licenseOpenId, setLicenseOpenId] = useState<string | null>(null);
-  const [nudge, setNudge] = useState<{ account: CommandAccount; status: StatusKey; credits: number } | null>(null);
+  const [nudge, setNudge] = useState<{ account: CommandAccount; status: StatusKey; credits: number; step?: NextStep } | null>(null);
   const adminFirst = firstName(accounts.find(a => a.id === user?.id)?.full_name);
 
   // The Super Admin's own notes and reminders about each account, newest first.
@@ -381,12 +381,19 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           </div>
     );
   };
+  // The next thing this user should do, from what they already did.
+  const nextStepOf = (a: CommandAccount): NextStep => !signedInOf(a) ? 'login' : pulse.messagesOf(a.id) === 0 ? 'rita' : ownListings(a.id) === 0 ? 'listing' : buyersOf(a.id) === 0 ? 'buyers' : 'automation';
   const details = (a: CommandAccount) => {
     const name = a.full_name?.trim() || 'ללא שם';
     const signedIn = signedInOf(a);
     const myNotes = notes.data?.[a.id] ?? [];
     return <div className="border-t border-border/60">
             <div className="flex flex-wrap items-center gap-2 px-3 pt-3">{renderControls(a)}</div>
+            {/* Instead of invitations: the one next step for this user, and a nudge from Rita to take it. */}
+            {(() => { const step = nextStepOf(a); return <div className="mx-3 mt-2 flex items-center gap-2 rounded-lg bg-primary/5 px-2 py-1.5 text-xs">
+              <span className="min-w-0 flex-1"><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></span>
+              {intlPhone(a.phone) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: statusOf(a), credits: balanceOf(a.id) ?? 0, step })}>לדחוף לצעד הבא</Button>}
+            </div>; })()}
             {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
               {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
             </ul>}
@@ -586,7 +593,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
             {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
-            <span className="absolute left-1 top-0.5 z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-11 w-11 [&>span]:scale-[1.45]" /></span>
+            <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-10 w-10 [&>span]:scale-[1.2]" /></span>
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
               <span className={`shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
@@ -624,8 +631,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           {licenseOpenId === a.id && renderLicensePanel && <div className="mx-2.5 mt-2">{renderLicensePanel(a, () => setLicenseOpenId(null))}</div>}
           {suggestion(s, female) && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             <Lightbulb className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
-            <span className="min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : suggestion(s, female)}</span>
-            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: s, credits })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
+            {/* The opening of the message Rita is about to send, instead of a generic tip. */}
+            <span className="line-clamp-2 min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : `"${s === 'dormant' ? comebackLine(a, credits) : stepLine(nextStepOf(a), a)}"`}</span>
+            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: s, credits, step: s === 'dormant' ? undefined : nextStepOf(a) })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
           </div>}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
