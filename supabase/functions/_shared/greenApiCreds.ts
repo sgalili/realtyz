@@ -197,7 +197,12 @@ export async function fetchGreenAvatarDetailed(
     }
   };
 
-  const failure = (response: { httpStatus: number; networkError: boolean }): GreenAvatarLookup => ({
+  const failure = (response: { httpStatus: number; networkError: boolean }): GreenAvatarLookup => {
+    // A dead instance (bad key or ended subscription) wakes the Green watch at once, so the Super Admin hears about it.
+    if ([401, 403, 466].includes(response.httpStatus)) pokeGreenWatch();
+    return failureResult(response);
+  };
+  const failureResult = (response: { httpStatus: number; networkError: boolean }): GreenAvatarLookup => ({
     url: null,
     ...avatarProviderDiagnostic(response.httpStatus, response.networkError),
   });
@@ -251,3 +256,11 @@ export function triggerAvatarFetch(
   } catch { /* silent */ }
 }
 
+
+/** Fire and forget: asks green-instances-watch to check every instance now (it limits itself to once in 10 minutes). */
+export function pokeGreenWatch() {
+  const env = (globalThis as any).Deno?.env;
+  const url = env?.get('SUPABASE_URL'); const key = env?.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) return;
+  fetch(`${url}/functions/v1/green-instances-watch`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true }) }).catch(() => {});
+}

@@ -10,7 +10,7 @@
 import { requireCaller } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('meeting-reminder-cron', '2026-12-18c');
+reportDeployed('meeting-reminder-cron', '2026-12-18d');
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,6 +59,8 @@ Deno.serve(async (req) => {
   await fetch(`${SUPABASE_URL}/functions/v1/rita-engage`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'run_due' }), signal: AbortSignal.timeout(25000) }).catch(e => console.error('rita-engage run_due', e));
   // Rita's one nudge before a user's 24 hour WhatsApp window closes, when something is still open.
   await fetch(`${SUPABASE_URL}/functions/v1/rita-window-nudge`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'run' }), signal: AbortSignal.timeout(25000) }).catch(e => console.error('rita-window-nudge run', e));
+  // Every Green API instance: disconnect, block or subscription end reaches the Super Admin (the watch keeps its own 30 minute pace).
+  await fetch(`${SUPABASE_URL}/functions/v1/green-instances-watch`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(25000) }).catch(e => console.error('green-instances-watch', e));
   try {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
     const now = new Date();
