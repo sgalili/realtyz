@@ -11,6 +11,10 @@ export type BrandImagesStatus = { avatarMissing: boolean; logoMissing: boolean }
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 const httpUrl = (v: unknown) => { const t = text(v); return t && /^https?:\/\//i.test(t) ? t : null; };
 
+const OWN_STORAGE = `${String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')}/storage/v1/object/public/`;
+/** A logo already saved in our own storage (not the Yad2 cache) is copied as a regular image, not as a Yad2 one. */
+const fromYad2 = (url: string) => !url.startsWith(OWN_STORAGE) || url.startsWith(`${OWN_STORAGE}post-media-cache/yad2/`);
+
 async function mirror(url: string, yad2: boolean): Promise<string | null> {
   try {
     const { data, error } = await supabase.functions.invoke('mirror-external-image', { body: { url, ...(yad2 ? { source: 'yad2' } : {}) } });
@@ -61,7 +65,7 @@ export function useBrandImages() {
         if (!logo) {
           const pick = metas.map(m => httpUrl(m.office_logo_url) || httpUrl(m.agency_logo_url)).find(Boolean);
           const office = metas.map(m => text(m.office_name) || text(m.agency_name)).find(Boolean);
-          const saved = pick ? await mirror(pick, true) : null;
+          const saved = pick ? await mirror(pick, fromYad2(pick)) : null;
           if (saved) {
             const { error } = await supabase.from('white_label_settings').upsert({ user_id: uid, logo_url: saved, ...(!text(brand?.agency_name) && office ? { agency_name: office } : {}) } as never, { onConflict: 'user_id' });
             if (!error) logo = saved;
@@ -69,7 +73,7 @@ export function useBrandImages() {
         }
         if (!avatar) {
           const pick = metas.map(m => httpUrl(m.broker_avatar_url) || httpUrl(m.contact_avatar_url)).find(Boolean);
-          const saved = pick ? await mirror(pick, true) : null;
+          const saved = pick ? await mirror(pick, fromYad2(pick)) : null;
           if (saved && !(await supabase.from('profiles').update({ avatar_url: saved }).eq('id', uid)).error) avatar = saved;
         }
       }
