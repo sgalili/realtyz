@@ -14,11 +14,12 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Trash2, BadgeCheck, SlidersHorizontal, ListChecks, Archive, ArchiveRestore } from 'lucide-react';
+import { Trash2, BadgeCheck, SlidersHorizontal, History, Archive, ArchiveRestore } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
 import { UsersCommandCenter } from './users/UsersCommandCenter';
+import { GlobalSearchResults } from './users/GlobalSearchResults';
 import { WelcomeWhatsAppCard } from './users/WelcomeWhatsAppCard';
 import { signupSourceLabel } from '@/lib/signupSource';
 import { toast } from 'sonner';
@@ -58,6 +59,18 @@ export function SuperAdminUsersTable() {
   const profileCalls = useRitaProfileCalls();
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  // The last 5 searches, offered in a drop down when the empty search box is focused.
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('admin-users-recent-searches') || '[]'); } catch { return []; } });
+  const [searchFocused, setSearchFocused] = useState(false);
+  useEffect(() => {
+    const q = search.trim(); if (q.length < 2) return;
+    const t = window.setTimeout(() => setRecentSearches(list => {
+      const next = [q, ...list.filter(x => x !== q && !q.startsWith(x))].slice(0, 5);
+      try { localStorage.setItem('admin-users-recent-searches', JSON.stringify(next)); } catch { /* noop */ }
+      return next;
+    }), 1500);
+    return () => clearTimeout(t);
+  }, [search]);
   // Search and add-user controls live in the blue page header.
   useEffect(() => {
     const search = () => setSearchOpen(value => !value);
@@ -179,7 +192,17 @@ export function SuperAdminUsersTable() {
   }, onError: (e: Error) => toast.error(`הפעולה נכשלה${e?.message ? `: ${e.message}` : ''}`) });
   if (!isSuperAdmin) return null;
   const rolesOf = (id: string) => (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role as AppRole);
-  const rows = (profiles.data ?? []).filter(p => matchesAdminUser({ ...p, office_name: agencies.data?.[p.id]?.agency_name ?? null }, rolesOf(p.id), search, filters));
+  // Super Admin filters beyond the basic ones: where the account came from, when it joined, listings, phone, first sign in.
+  const extraMatch = (p: any) => {
+    const f = filters, days = (Date.now() - Date.parse(p.created_at)) / 86400000;
+    if (f.origin !== 'all' && (f.origin === 'imported') !== !!p.created_by_super_admin) return false;
+    if (f.joined !== 'all' && (f.joined === 'older' ? days <= 90 : days > Number(f.joined))) return false;
+    const listed = (clientCounts.data?.[p.id]?.listings_count ?? 0) > 0;
+    if (f.listings !== 'all' && (f.listings === 'with') !== listed) return false;
+    if (f.phone !== 'all' && (f.phone === 'with') !== !!String(p.phone ?? '').replace(/\D/g, '')) return false;
+    return true;
+  };
+  const rows = (profiles.data ?? []).filter(p => matchesAdminUser({ ...p, office_name: agencies.data?.[p.id]?.agency_name ?? null }, rolesOf(p.id), search, filters) && extraMatch(p));
   const referrers = Object.fromEntries((referrals.data ?? []).map(r => [r.referred_user_id, r.referrer_id]));
   // Accounts the import (or a Super Admin) created; a resent invitation alone does not make a self signup "imported".
   const importedOf = (id: string) => !!((profiles.data ?? []).find(x => x.id === id) as any)?.created_by_super_admin;
@@ -212,18 +235,23 @@ export function SuperAdminUsersTable() {
     </div>}
     {createOpen && <div id="admin-create-user-pane" className="space-y-3"><SuperAdminCreateUserCard /><SuperAdminRecordingSeedCard /></div>}
     {searchOpen && <div id="admin-users-search">
-      <div className="flex items-center rounded-md border border-input bg-background">
-        <Input autoFocus className="min-w-0 flex-1 border-0 bg-transparent shadow-none" aria-label="חיפוש משתמשים" placeholder="חיפוש לפי שם, טלפון, אימייל או משרד" value={search} onChange={e => setSearch(e.target.value)} />
-        <Button variant="ghost" size="icon" className="shrink-0" aria-label="בחירה מרובה" title="בחירה מרובה" onClick={() => { setSelecting(v => !v); setSelected([]); }}><ListChecks className="h-4 w-4" /></Button>
+      <div className="relative flex items-center rounded-md border border-input bg-background">
+        <Input autoFocus className="min-w-0 flex-1 border-0 bg-transparent shadow-none" aria-label="חיפוש משתמשים" placeholder="חיפוש בכל המערכת: שם, טלפון, אימייל או משרד" value={search} onChange={e => setSearch(e.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} />
+        {searchFocused && !search.trim() && recentSearches.length > 0 && <ul role="listbox" aria-label="חיפושים אחרונים" className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-md border bg-popover py-1 shadow-lg">
+          {recentSearches.map(q => <li key={q}><button type="button" role="option" aria-selected={false} className="flex w-full items-center gap-2 px-3 py-2 text-right text-sm hover:bg-muted" onMouseDown={e => e.preventDefault()} onClick={() => setSearch(q)}><History className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />{q}</button></li>)}
+        </ul>}
         <Button variant="ghost" size="icon" className="shrink-0" aria-label="סינון משתמשים" title="סינון משתמשים" onClick={() => setFilterOpen(true)}><SlidersHorizontal className="h-4 w-4" /></Button>
       </div>
       {filtersActive && <div className="mt-1 flex justify-end"><Button variant="ghost" size="sm" onClick={clearFilters}>נקה סינון</Button></div>}
+      <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />
     </div>}
     <WelcomeWhatsAppCard />
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
+      searching={!!search.trim()}
+      loginFilter={filters.login}
       isImported={importedOf}
       notInvited={id => !onboarding.data?.[id]?.invited_at}
       sourceOf={sourceOf}
@@ -269,13 +297,18 @@ export function SuperAdminUsersTable() {
       }}
     />}
     <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
-      <DialogContent dir="rtl" className="max-w-md text-right">
+      <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto text-right">
         <DialogHeader><DialogTitle>סינון משתמשים</DialogTitle></DialogHeader>
         {filtersActive && <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={clearFilters}>נקה סינון</Button></div>}
         {([
           ['role', 'סוג משתמש', [['all', 'כל הסוגים'], ...Object.entries(ROLE_LABELS)]],
           ['status', 'גישה לחשבון', [['all', 'כל החשבונות'], ['active', 'פעילים'], ['suspended', 'מושהים']]],
           ['gender', 'מגדר', [['all', 'כל המגדרים'], ['male', 'גבר'], ['female', 'אישה']]],
+          ['origin', 'מקור', [['all', 'כל המקורות'], ['self', 'נרשמו בעצמם'], ['imported', 'ייבוא וסופר אדמין']]],
+          ['joined', 'מועד הרשמה', [['all', 'כל הזמנים'], ['7', 'בשבוע האחרון'], ['30', 'בחודש האחרון'], ['90', 'בשלושה חודשים'], ['older', 'לפני יותר משלושה חודשים']]],
+          ['login', 'כניסה למערכת', [['all', 'הכל'], ['yes', 'נכנסו לפחות פעם אחת'], ['no', 'עוד לא נכנסו']]],
+          ['listings', 'נכסים', [['all', 'הכל'], ['with', 'עם נכסים'], ['without', 'בלי נכסים']]],
+          ['phone', 'טלפון', [['all', 'הכל'], ['with', 'עם טלפון'], ['without', 'בלי טלפון']]],
         ] as [keyof AdminUserFilters, string, string[][]][]).map(([key, label, options]) => <div key={key} className="grid gap-2"><Label>{label}</Label><Select value={filters[key]} onValueChange={value => setFilters(current => ({ ...current, [key]: value }))}><SelectTrigger aria-label={label}><SelectValue /></SelectTrigger><SelectContent dir="rtl">{options.map(([value, text]) => <SelectItem key={value} value={value}>{text}</SelectItem>)}</SelectContent></Select></div>)}
         <DialogFooter><Button onClick={() => setFilterOpen(false)}>סגירה</Button></DialogFooter>
       </DialogContent>

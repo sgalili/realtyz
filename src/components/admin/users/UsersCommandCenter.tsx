@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, LayoutGrid, List, Activity, Ban, ChevronDown, Compass, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,11 +32,11 @@ const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edg
   stuck: { label: 'תקוע', chip: 'bg-destructive/10 text-destructive', ring: 'ring-destructive', edge: 'border-s-destructive' },
 };
 const TABS: { key: TabKey; label: string; tile: string }[] = [
+  { key: 'all', label: 'כולם', tile: 'text-foreground bg-muted/60 border-border' },
   { key: 'recent', label: 'אחרונים', tile: 'text-primary bg-primary/10 border-primary/30' },
   { key: 'active', label: 'פעילים', tile: 'text-success bg-success/10 border-success/30' },
   { key: 'dormant', label: 'רדומים', tile: 'text-warning bg-warning/10 border-warning/30' },
   { key: 'stuck', label: 'תקועים', tile: 'text-destructive bg-destructive/10 border-destructive/30' },
-  { key: 'all', label: 'כולם', tile: 'text-foreground bg-muted/60 border-border' },
 ];
 const FEMALE_ACTION: Record<string, string> = { rita: 'כתבה לריטה', listing: 'הוסיפה נכס', lead: 'הוסיפה לקוח', campaign: 'יצאה לקמפיין', credit: 'פעולה בארנק', whatsapp: 'כתבה לריטה בוואטסאפ', login: 'נכנסה למערכת' };
 
@@ -80,7 +80,11 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false }: {
+  /** A search is typed: show every match, whatever tab is chosen. */
+  searching?: boolean;
+  /** 'yes': signed in at least once, 'no': never signed in. */
+  loginFilter?: string;
   accounts: CommandAccount[];
   /** Accounts created by the broker/developer import; until they sign in they are managed only in the import area. */
   isImported: (id: string) => boolean;
@@ -118,11 +122,12 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
   const { setActiveWorkspace } = useWorkspace();
   const since = useRef(readSignupsSeenAt(user?.id));
   useEffect(() => { if (user?.id) markSignupsSeen(user.id); }, [user?.id]);
-  const allIds = useMemo(() => allAccounts.map(a => a.id), [allAccounts]);
+  const allIds = useMemo(() => rawAccounts.map(a => a.id), [rawAccounts]);
   const pulse = useUsersPulse(allIds);
   const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? null;
   // Imported accounts that never signed in are not our users yet: they stay in the import area.
   // "כולם" shows every registered account; the status tabs leave out imported accounts that never signed in. Archived accounts show only in the archive.
+  const allAccounts = useMemo(() => loginFilter === 'all' ? rawAccounts : rawAccounts.filter(a => !!signedInOf(a) === (loginFilter === 'yes')), [rawAccounts, loginFilter, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useMemo(() => allAccounts.filter(a => !a.archived_at), [allAccounts]);
   const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at), [allAccounts]);
   const waiting = live.filter(a => isImported(a.id) && !signedInOf(a));
@@ -159,6 +164,20 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
   const tabsRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
+  const cardRefs = useRef(new Map<string, HTMLLIElement>());
+  // Dragging the handle under the column titles up gives the whole screen to the table: tabs and search scroll away.
+  const [full, setFull] = useState(false);
+  const [headH, setHeadH] = useState(40);
+  const drag = useRef<{ y: number } | null>(null);
+  const handleProps = {
+    onPointerDown: (e: RPointerEvent) => { drag.current = { y: e.clientY }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); },
+    onPointerUp: (e: RPointerEvent) => {
+      const start = drag.current; drag.current = null; if (!start) return;
+      const dy = e.clientY - start.y;
+      setFull(f => Math.abs(dy) < 8 ? !f : dy < 0);
+    },
+    onPointerCancel: () => { drag.current = null; },
+  };
   // The list fills the screen right below the pinned tabs.
   const [fit, setFit] = useState({ max: 520, top: 160 });
   useEffect(() => {
@@ -166,25 +185,53 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
       const tabs = tabsRef.current; if (!tabs) return;
       const parent = scrollParent(tabs);
       // The tabs pin flush under the blue hero (the page's 20px top padding is cancelled), the list right under them.
-      const top = tabs.offsetHeight + 4;
+      const top = full ? 0 : tabs.offsetHeight + 4;
       const screenTop = (parent ? parent.getBoundingClientRect().top : 0) + top;
       setFit({ top, max: Math.max(280, window.innerHeight - screenTop - 8) });
+      const head = listRef.current?.querySelector('thead'); if (head) setHeadH(head.getBoundingClientRect().height);
     };
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [view]);
-  // Opening a row brings it to the top of the list (under the column titles) and the list under the tabs.
+  }, [view, full]);
+  // Going full screen brings the table's column titles right under the blue hero; going back shows the tabs again.
   useEffect(() => {
-    if (view !== 'list' || !openId) return;
+    if (view !== 'list') return;
     const t = window.setTimeout(() => {
-      listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (full) listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else scrollParent(tabsRef.current)?.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 30);
+    return () => clearTimeout(t);
+  }, [full, view]);
+  // Opening a row brings it to the top of the list (under the column titles) and the list under the tabs.
+  // In the cards view the open card scrolls up to right under the tabs.
+  // Pulling the open row down unpins it, so the closed rows above can be seen again.
+  const [pinned, setPinned] = useState(true);
+  const pull = useRef<number | null>(null);
+  const pullProps = {
+    onTouchStart: (e: RTouchEvent) => { pull.current = e.touches[0]?.clientY ?? null; },
+    onTouchMove: (e: RTouchEvent) => { const y0 = pull.current; const y = e.touches[0]?.clientY; if (y0 != null && y != null && y - y0 > 40) { pull.current = null; setPinned(false); } },
+    onTouchEnd: () => { pull.current = null; },
+  };
+  useEffect(() => {
+    if (!openId) return;
+    setPinned(true);
+    const t = window.setTimeout(() => {
+      if (view === 'cards') {
+        const card = cardRefs.current.get(openId); if (!card) return;
+        const parent = scrollParent(card);
+        const tabsH = tabsRef.current?.offsetHeight ?? 0;
+        if (parent) parent.scrollTo({ top: card.getBoundingClientRect().top - parent.getBoundingClientRect().top + parent.scrollTop - 20 - tabsH - 6, behavior: 'smooth' });
+        return;
+      }
       const row = rowRefs.current.get(openId);
       const box = row?.closest('[data-table-scroll]') as HTMLElement | null;
       if (!row || !box) return;
+      // One smooth scroll at a time: nested smooth scrolls cancel each other on phones.
+      listRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
       const head = box.querySelector('thead')?.getBoundingClientRect().height ?? 0;
-      box.scrollTo({ top: row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - head, behavior: 'smooth' });
-    }, 30);
+      box.scrollTo({ top: row.offsetTop - head, behavior: 'smooth' });
+    }, 60);
     return () => clearTimeout(t);
   }, [openId, view]);
   const [limit, setLimit] = useState(30);
@@ -269,7 +316,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
       const credits = balanceOf(a.id) ?? 0;
       const open = openId === a.id;
       return <Fragment key={a.id}>
-        <TableRow ref={el => { if (el) rowRefs.current.set(a.id, el); else rowRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none [-webkit-touch-callout:none] ${a.is_suspended ? 'opacity-60' : ''} ${open ? '[&>td]:sticky [&>td]:top-[var(--table-head-h,0px)] [&>td]:z-[15] [&>td]:bg-card [&>td]:shadow-[0_1px_0_hsl(var(--border))]' : ''}`}>
+        <TableRow ref={el => { if (el) rowRefs.current.set(a.id, el); else rowRefs.current.delete(a.id); }} {...pressProps(a.id)} {...(open ? pullProps : {})} className={`select-none [-webkit-touch-callout:none] ${a.is_suspended ? 'opacity-60' : ''} ${open && pinned ? '[&>td]:sticky [&>td]:top-[var(--table-head-h,0px)] [&>td]:z-[15] [&>td]:bg-card [&>td]:shadow-[0_1px_0_hsl(var(--border))]' : ''}`}>
           {selecting && <TableCell>{canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}</TableCell>}
           <TableCell className="min-w-40"><button type="button" aria-expanded={open} className="flex items-center gap-2 text-right font-semibold text-primary hover:underline" onClick={() => tapCard(a, open)}>
             <span className={`shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-card ${st.ring}`}><Face account={a} size="h-8 w-8" /></span>
@@ -289,7 +336,8 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
         {/* The open details stay within the visible width, not the table's: nothing is cut off at the side. */}
         {open && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="p-0 whitespace-normal"><FixedTablePanel><SlideDown>{details(a)}</SlideDown></FixedTablePanel></TableCell></TableRow>}
       </Fragment>;
-    })}{!visible.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">אין משתמשים בקבוצה הזו</TableCell></TableRow>}</TableBody>
+    })}{!visible.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">אין משתמשים בקבוצה הזו</TableCell></TableRow>}
+      {visible.length > limit && <TableRow ref={el => { moreRef.current = el; }}><TableCell colSpan={selecting ? 12 : 11} className="text-center text-xs text-muted-foreground">טוענת עוד…</TableCell></TableRow>}</TableBody>
   </Table>;
   const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
 
@@ -318,19 +366,29 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
   const withStatus = newestFirst(accounts).map(a => ({ a, s: statusOf(a) }));
   const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? true : key === 'recent' ? Date.now() - Date.parse(row.a.created_at) < 14 * DAY : key === 'new' ? row.s === 'new' : row.s === key;
   const count = (key: TabKey) => key === 'all' ? live.length : withStatus.filter(r => inTab(key, r)).length;
-  const visible = archiveView ? newestFirst(archived).map(a => ({ a, s: statusOf(a) }))
+  const visible = searching ? newestFirst(allAccounts).map(a => ({ a, s: statusOf(a) }))
+    : archiveView ? newestFirst(archived).map(a => ({ a, s: statusOf(a) }))
     : tab === 'all' ? sorted.map(a => ({ a, s: statusOf(a) })) : withStatus.filter(r => inTab(tab, r));
   const visibleKey = visible.map(r => r.a.id).join(',');
   useEffect(() => { onVisibleIds(visibleKey ? visibleKey.split(',') : []); }, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
   // Active users sort by their latest action; the rest keep the newest signup first.
   if (tab === 'active' || tab === 'dormant') visible.sort((x, y) => (pulse.lastActionOf(y.a.id)?.at ?? '').localeCompare(pulse.lastActionOf(x.a.id)?.at ?? ''));
-  useEffect(() => setLimit(30), [tab, archiveView, accounts.length]);
+  useEffect(() => setLimit(30), [tab, archiveView, accounts.length, searching]);
+  // Endless scroll: the next 30 load when the end of the list comes into view.
+  const moreRef = useRef<HTMLElement | null>(null);
+  const total = visible.length;
+  useEffect(() => {
+    const el = moreRef.current; if (!el || total <= limit) return;
+    const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) setLimit(l => l + 30); }, { rootMargin: '400px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [limit, total, view]);
   const fresh = sorted.filter(a => Date.parse(a.created_at) > since.current).length;
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className="sticky -top-[20px] z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-1">
+    <div ref={tabsRef} role="tablist" aria-label="סינון משתמשים לפי מצב" className={`${full && view === 'list' ? '' : 'sticky -top-[20px]'} z-30 grid grid-cols-5 gap-1.5 bg-background pb-1.5 pt-1`}>
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
@@ -350,6 +408,11 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)]" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       <Button variant="outline" size="icon" className="absolute left-1 top-1 z-30 h-8 w-8 bg-background/95 shadow-sm" aria-label="תצוגת כרטיסיות" title="תצוגת כרטיסיות" onClick={() => setView('cards')}><LayoutGrid className="h-4 w-4" /></Button>
       {listView()}
+      <button type="button" {...handleProps} aria-label={full ? 'הצגת הלשוניות והחיפוש' : 'הגדלת הטבלה למסך מלא'} title={full ? 'גרירה למטה להצגת הלשוניות' : 'גרירה למעלה להגדלת הטבלה'} aria-pressed={full}
+        className="absolute left-1/2 z-30 flex h-5 w-14 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab items-center justify-center active:cursor-grabbing" style={{ top: headH }}>
+        <span className="h-1.5 w-10 rounded-full bg-muted-foreground/40" aria-hidden />
+      </button>
+      {full && <div aria-hidden style={{ height: '100dvh' }} className="pointer-events-none absolute inset-x-0 top-full" />}
     </div> : <ul className="space-y-2">
       {visible.slice(0, limit).map(({ a, s }) => {
         const st = STATUS[s];
@@ -364,7 +427,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
         const myNotes = notes.data?.[a.id] ?? [];
         const lastNudge = myNotes.find(n => n.kind === 'nudge');
         const isNew = Date.parse(a.created_at) > since.current;
-        return <li key={a.id} {...pressProps(a.id)} className={`select-none overflow-hidden rounded-2xl border border-s-4 bg-card shadow-sm [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
+        return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none overflow-hidden rounded-2xl border border-s-4 bg-card shadow-sm [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
           <div className="flex items-start gap-2 px-2.5 pt-2.5">
             {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
@@ -403,7 +466,7 @@ export function UsersCommandCenter({ accounts: allAccounts, isImported, notInvit
         </li>;
       })}
     </ul>}
-    {visible.length > limit && <Button variant="outline" className="w-full" onClick={() => setLimit(limit + 30)}>הצגת עוד {Math.min(30, visible.length - limit)} מתוך {visible.length - limit}</Button>}
+    {view !== 'list' && visible.length > limit && <div ref={el => { moreRef.current = el; }} role="status" className="py-3 text-center text-xs text-muted-foreground">טוענת עוד…</div>}
 
     <Dialog open={!!note} onOpenChange={o => { if (!o && !saveNote.isPending) setNote(null); }}>
       <DialogContent dir="rtl" className="max-w-md text-right">
