@@ -28,7 +28,7 @@ export const demoPersonas = {
   buyer: { name: 'משה הדר', gender: 'male', avatar: h7, office: '' , phone: demoPhone(5) },
   affiliate: { name: 'אסתר שחר', gender: 'female', avatar: h15, office: '' , phone: demoPhone(6) },
 } as const;
-/** Fictional clients for the demo: 5 buyers, 4 sellers, 5 renters and 4 landlords, each with a gender matched portrait. */
+/** Fictional clients for the demo: 5 buyers, 6 sellers, 5 renters and 3 landlords, each with a gender matched portrait. */
 export const demoContactIdentities = [
   { name: 'נועה אלמוג', gender: 'female', avatar: h5, phone: demoPhone(11), kind: 'buyer', city: 'כפר סבא', neighborhood: 'הירוקה', email: 'noa.almog@demo.toraff.co.il', budget: '2,600,000 עד 3,000,000', rooms: 4, notes: 'זוג צעיר עם תינוק, מחפשים 4 חדרים עם ממ״ד ומעלית, קרוב לגנים.' },
   { name: 'איתי ברקן', gender: 'male', avatar: h2, phone: demoPhone(12), kind: 'buyer', city: 'רעננה', neighborhood: 'נווה זמר', email: 'itay.barkan@demo.toraff.co.il', budget: '3,800,000 עד 4,400,000', rooms: 5, notes: 'רוצה קוטג׳ או דירת גן, חשוב לו מרחב עבודה בבית וחניה כפולה.' },
@@ -48,4 +48,5 @@ export const demoContactIdentities = [
   { name: 'משה דקל', gender: 'male', avatar: h3, phone: demoPhone(26), kind: 'landlord', city: 'פתח תקווה', neighborhood: 'רחוב השקד', email: 'moshe.dekel@demo.toraff.co.il', budget: '6,200', rooms: 2.5, notes: 'משכיר דירת גן, מעדיף שוכרים ללא עישון.' },
   { name: 'רונית שחם', gender: 'female', avatar: h18, phone: demoPhone(27), kind: 'landlord', city: 'רמת השרון', neighborhood: 'רחוב הערבה', email: 'ronit.shaham@demo.toraff.co.il', budget: '6,900', rooms: 3, notes: 'משכירה דירה משופצת, מבקשת ערבויות מלאות.' },
   { name: 'אבי כרמל', gender: 'male', avatar: h7, phone: demoPhone(28), kind: 'seller', city: 'ראשון לציון', neighborhood: 'רחוב האלה', email: 'avi.carmel@demo.toraff.co.il', budget: '2,450,000', rooms: 3.5, notes: 'מוכר דירת 3.5 חדרים, גמיש במועד הפינוי.' },
+  { name: 'מירב אשכנזי', gender: 'female', avatar: h19, phone: demoPhone(29), kind: 'seller', city: 'כפר סבא', neighborhood: 'רחוב ויצמן', email: 'merav.ashkenazi@demo.toraff.co.il', budget: '2,350,000', rooms: 3, notes: 'כתבה בוואטסאפ שהיא רוצה למכור עד סוף הרבעון. ריטה זיהתה את הנכס וממתינה לאישור.' },
 ] as const;
