@@ -189,13 +189,21 @@ Deno.serve(async (req) => {
         agency_logo_url: affiliation?.agency_logo_url ?? txt(m.office_logo_url) ?? txt(m.agency_logo_url) ?? txt(m.avatar_url) ?? (broker ? null : privatePublisherAvatar(row.owner_id ?? row.id, name)),
       };
     };
-    for (const row of [listing, ...(workspaceRows ?? [])]) (row as any).__attr = attributionFor(row as any);
+    // The broker's own edit of the advertiser wins; an emptied field stays empty on purpose.
+    const withOverride = (row: Record<string, any>) => {
+      const base = attributionFor(row);
+      const o = row.source_metadata?.advertiser_override;
+      if (!o || typeof o !== "object") return base;
+      const t = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+      return { ...base, office_name: t(o.office_name) || null, broker_name: t(o.broker_name) || null, broker_license_number: licenseNumber(t(o.license)) || null, agency_logo_url: t(o.logo_url) || null };
+    };
+    for (const row of [listing, ...(workspaceRows ?? [])]) (row as any).__attr = withOverride(row as any);
     const strip = (r: any) => { const { source_metadata: _m, owner_id: _o, __attr: _a, ...rest } = r; return rest; };
     return new Response(JSON.stringify({
       property: { ...strip(property), attribution: (listing as any).__attr },
       workspace_properties: (workspaceRows ?? []).map((r: any, i: number) => ({ ...strip(workspace_properties[i]), attribution: r.__attr })),
       attribution: (listing as any).__attr,
-      project_units: projectRows.map(row => ({ ...strip(publicProperty(row)), attribution: attributionFor(row), building_name: maskContactText(row.features?.developer_unit_details?.building_name ?? '') })),
+      project_units: projectRows.map(row => ({ ...strip(publicProperty(row)), attribution: withOverride(row), building_name: maskContactText(row.features?.developer_unit_details?.building_name ?? '') })),
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (error) {
     console.error("[public-listing-view]", error);
