@@ -3554,8 +3554,15 @@
     {
       "idx": 506,
       "version": "7",
-      "when": 1797534418672,
-      "tag": "0506_activity_ignore_adjustments_applied",
+      "when": 1797535365043,
+      "tag": "0506_ensure_rita_scheduled_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 507,
+      "version": "7",
+      "when": 1797535425043,
+      "tag": "0507_activity_ignore_adjustments_applied",
       "breakpoints": true
     }
   ]

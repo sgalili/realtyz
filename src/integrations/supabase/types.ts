@@ -4200,8 +4200,10 @@ export type Database = {
       }
       credit_transactions: {
         Row: {
+          actor_id: string | null
           amount_ils: number
           created_at: string
+          details: Json | null
           id: string
           note: string | null
           reference_id: string | null
@@ -4211,8 +4213,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          actor_id?: string | null
           amount_ils: number
           created_at?: string
+          details?: Json | null
           id?: string
           note?: string | null
           reference_id?: string | null
@@ -4221,8 +4225,10 @@ export type Database = {
           wallet_id: string
         }
         Update: {
+          actor_id?: string | null
           amount_ils?: number
           created_at?: string
+          details?: Json | null
           id?: string
           note?: string | null
           reference_id?: string | null
@@ -12067,6 +12073,51 @@ export type Database = {
         }
         Relationships: []
       }
+      rita_scheduled_invites: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          result: Json | null
+          send_at: string
+          sent_at: string | null
+          status: string
+          text: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          result?: Json | null
+          send_at: string
+          sent_at?: string | null
+          status?: string
+          text: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          result?: Json | null
+          send_at?: string
+          sent_at?: string | null
+          status?: string
+          text?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rita_scheduled_invites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rita_voice_runtime: {
         Row: {
           agent_id: string
@@ -14701,6 +14752,10 @@ export type Database = {
           _tier: number
         }
         Returns: Json
+      }
+      charge_rita_voice_call: {
+        Args: { _context_id: string; _seconds: number }
+        Returns: number
       }
       chat_receipt_states: {
         Args: { _ids: string[]; _kind: string }
