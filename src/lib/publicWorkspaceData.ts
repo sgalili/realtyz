@@ -156,7 +156,14 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
   tables.credit_wallets = [{ user_id: owner, balance_ils: balance, locked_at: null, frozen: false }];
   // Dashboard cards: listings Rita spotted in chats, lead to property matches and open market alerts.
   const board = buildRecordingDashboard(owner, leads.map(l => ({ id: String(l.id), full_name: (l.full_name as string) ?? null, phone_number: (l.phone_number as string) ?? null, preferences: { lead_kind: l.lead_kind } })), listings.map(l => ({ id: String(l.id), property_title: (l.property_title as string) ?? null, address: (l.address as string) ?? null, city: (l.city as string) ?? null, deal_type: (l.deal_type as string) ?? null })));
-  tables.listings = [...(tables.listings ?? listings), ...board.pendingListings.map(row => ({ ...row, photos: [], images: [] }))];
+  // The property Rita spotted in a chat belongs to its own new seller, so sellers and sale properties stay equal.
+  const spotter = leads.find(l => l.full_name === 'מירב אשכנזי');
+  const spotted = board.pendingListings.filter(row => row.deal_type === 'sale').slice(0, 1).map(row => ({ ...row, extracted_from_lead_id: spotter?.id ?? row.extracted_from_lead_id, photos: [], images: [] }));
+  if (spotter && spotted[0]) {
+    Object.assign(spotter, { linked_listing_id: spotted[0].id, listing_id: spotted[0].id });
+    for (const link of (tables.lead_listings ?? []) as DemoRow[]) if (link.lead_id === spotter.id) link.listing_id = spotted[0].id;
+  }
+  tables.listings = [...(tables.listings ?? listings), ...spotted];
   tables.deal_room_matches = board.matches.map(m => { const lead = leads.find(l => l.id === m.lead_id); const listing = listings.find(l => l.id === m.listing_id); return { ...m, leads: { full_name: lead?.full_name ?? null, profile_picture_url: lead?.avatar_url ?? null }, listings: { property_title: listing?.property_title ?? null, city: listing?.city ?? null } }; });
   tables.escalation_alerts = board.alerts;
   tables.buyer_search_jobs = board.buyerSearchJobs;

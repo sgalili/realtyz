@@ -44,8 +44,8 @@ describe('isolated registered-screen simulation', () => {
       expect(n >= 4 && n <= 7).toBe(true);
     }
     // Every property has exactly one owner: sellers match sale properties, landlords match rent properties.
-    expect(store.leads.filter(l => l.lead_category === 'seller').length).toBe(store.listings.filter(l => l.deal_type === 'sale').length);
-    expect(store.leads.filter(l => l.lead_category === 'landlord').length).toBe(store.listings.filter(l => l.deal_type === 'rent').length);
+    expect(store.leads.filter(l => l.lead_category === 'seller').length).toBe((store.tables.listings as typeof store.listings).filter(l => l.deal_type === 'sale').length);
+    expect(store.leads.filter(l => l.lead_category === 'landlord').length).toBe((store.tables.listings as typeof store.listings).filter(l => l.deal_type === 'rent').length);
     expect(store.profile.gender).toBe('male');
     expect(createPublicWorkspaceData('marketing').profile.gender).toBe('female');
     expect(store.leads.some(l => l.avatar_url === store.profile.avatar_url)).toBe(false);
