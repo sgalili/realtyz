@@ -1,5 +1,6 @@
 import { Bell, Bot, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 import { IdentityAvatar } from "./IdentityAvatar";
 import {
   ACTIVITY_IDENTITY_LABELS,
@@ -36,23 +37,32 @@ export function ActivityModeCubes({
   disabled = false,
   label = "אופן הפעילות",
   compact = false,
+  selfOffer,
+  modes = ACTIVITY_MODE_ORDER,
 }: {
   value: ActivityChoice | null;
   onChange: (value: ActivityChoice) => void;
   disabled?: boolean;
   label?: string;
   compact?: boolean;
+  /** Set while the personal WhatsApp is not connected: "בשמי" is locked and this connect offer shows under the names. */
+  selfOffer?: ReactNode;
+  /** Which cubes to show, for a setting that has no semi step (for example a single nudge that is on or off). */
+  modes?: readonly ActivityMode[];
 }) {
-  const identity = value?.identity ?? "self";
+  // "In my name" needs the personal WhatsApp; until it is connected Rita answers in her name and selfOffer invites to connect.
+  const personalOff = !!selfOffer;
+  const identity: ActivityIdentity = personalOff ? "rita" : value?.identity ?? "self";
   return (
     <div className="space-y-2" dir="rtl">
     <div
-      className="grid grid-cols-3 gap-2"
+      className="grid gap-2"
+      style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}
       role="radiogroup"
       aria-label={label}
       dir="rtl"
     >
-      {ACTIVITY_MODE_ORDER.map((mode) => {
+      {modes.map((mode) => {
         const Icon = ICONS[mode];
         const selected = value?.mode === mode;
         return (
@@ -122,7 +132,7 @@ export function ActivityModeCubes({
               type="button"
               role="radio"
               aria-checked={chosen}
-              disabled={disabled}
+              disabled={disabled || (personalOff && who === "self")}
               data-identity={who}
               className={cn(
                 "flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
@@ -142,6 +152,7 @@ export function ActivityModeCubes({
         })}
       </div>
     )}
+    {value && value.mode !== "alert" && selfOffer && <div className="flex justify-center">{selfOffer}</div>}
     </div>
   );
 }

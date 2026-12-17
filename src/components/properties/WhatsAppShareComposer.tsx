@@ -1,3 +1,4 @@
+import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { getPersonalWaProfile } from '@/lib/personalWhatsAppSetup.functions';
 import { sendViaOfficialWaba } from '@/lib/officialWa';
 import { useMemo, useState } from 'react';
@@ -169,6 +170,8 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
           <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של ריטה</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{lead.data && serviceWindow.isLoading ? 'בודקת את חלון השיחה…' : windowOpen ? 'שיחה פתוחה, הודעה חופשית' : 'תבנית מאושרת'}</span></span>
         </button>
       </div>
+      {/* Not connected yet: one tap to the free trial, or to the monthly plan once the trial was used. */}
+      {channel === 'personal' && !accounts.isLoading && !personalAccount && <div className="flex justify-center"><PersonalWhatsAppGate source="שליחת נכס ללקוח" /></div>}
     </section>
 
     <section className="space-y-1.5">

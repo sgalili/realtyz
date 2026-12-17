@@ -3592,6 +3592,13 @@
       "when": 1797537511543,
       "tag": "0511_rita_window_nudge_channel_applied",
       "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1797537571543,
+      "tag": "0512_rita_default_semi_self_applied",
+      "breakpoints": true
     }
   ]
 }

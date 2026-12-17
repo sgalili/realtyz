@@ -39,7 +39,7 @@ export function nudgeText(status: NudgeStatus, account: NudgeAccount, who: Who, 
 }
 
 /**
- * WhatsApp to a platform user from the Super Admin: by default from TORAFF's official WhatsApp in Rita's name.
+ * WhatsApp to a platform user from the Super Admin: by default from my personal WhatsApp in my name; the official number in Rita's name is the alternative.
  * Within 24 hours of the user's last message to Rita a free message goes out; otherwise only an approved template.
  */
 export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
@@ -48,8 +48,8 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
   onClose: () => void;
   onSent: (account: NudgeAccount, text: string, via: string) => void;
 }) {
-  const [channel, setChannel] = useState<Channel>('official');
-  const [identity, setIdentity] = useState<Who>('rita');
+  const [channel, setChannel] = useState<Channel>('personal');
+  const [identity, setIdentity] = useState<Who>('self');
   const who: Who = channel === 'official' ? 'rita' : identity;
   const [text, setText] = useState('');
   const [templateName, setTemplateName] = useState('');
@@ -59,7 +59,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
   const name = firstName(account?.full_name) || 'המשתמש';
   const phone = cleanIntlPhone(account?.phone);
 
-  useEffect(() => { if (target) { setChannel('official'); setIdentity('rita'); setConfirming(false); } }, [target]);
+  useEffect(() => { if (target) { setChannel('personal'); setIdentity('self'); setConfirming(false); } }, [target]);
   useEffect(() => { if (target) setText(nudgeText(target.status, target.account, who, adminFirst, target.credits)); }, [target, who, adminFirst]);
 
   // The user's last message to Rita on WhatsApp opens the 24 hour window for a free message.
@@ -111,20 +111,20 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
       <section className="space-y-1.5">
         <h3 className="text-sm font-bold">דרך איזה וואטסאפ לשלוח</h3>
         <div role="radiogroup" aria-label="דרך איזה וואטסאפ לשלוח" className="grid grid-cols-2 gap-2">
-          <button type="button" role="radio" aria-checked={channel === 'official'} className={tile(channel === 'official')} onClick={() => setChannel('official')}>
-            <IdentityAvatar who="rita" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-            <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של ריטה</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{windowOpen.isLoading ? 'בודקת את חלון השיחה…' : windowOpen.data ? 'שיחה פתוחה, הודעה חופשית' : 'תבנית מאושרת'}</span></span>
-          </button>
           <button type="button" role="radio" aria-checked={channel === 'personal'} className={tile(channel === 'personal')} onClick={() => setChannel('personal')}>
             <IdentityAvatar who="self" className="h-8 w-8 shrink-0 rounded-full object-cover" />
             <span className="min-w-0"><span className="block">הוואטסאפ שלי</span><span className="block truncate text-[11px] font-normal text-muted-foreground">ייפתח בוואטסאפ שלך</span></span>
+          </button>
+          <button type="button" role="radio" aria-checked={channel === 'official'} className={tile(channel === 'official')} onClick={() => setChannel('official')}>
+            <IdentityAvatar who="rita" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+            <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של ריטה</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{windowOpen.isLoading ? 'בודקת את חלון השיחה…' : windowOpen.data ? 'שיחה פתוחה, הודעה חופשית' : 'תבנית מאושרת'}</span></span>
           </button>
         </div>
       </section>
       <section className="space-y-1.5">
         <h3 className="text-sm font-bold">בשם מי נשלחת ההודעה</h3>
         <div role="radiogroup" aria-label="בשם מי נשלחת ההודעה" className="grid grid-cols-2 gap-2">
-          {(['rita', 'self'] as const).map(w => <button key={w} type="button" role="radio" aria-checked={who === w} disabled={channel === 'official' && w === 'self'} className={tile(who === w)} onClick={() => setIdentity(w)}>
+          {(['self', 'rita'] as const).map(w => <button key={w} type="button" role="radio" aria-checked={who === w} disabled={channel === 'official' && w === 'self'} className={tile(who === w)} onClick={() => setIdentity(w)}>
             <IdentityAvatar who={w} className="h-8 w-8 shrink-0 rounded-full object-cover" />{w === 'self' ? 'בשמי' : 'בשם ריטה'}
           </button>)}
         </div>

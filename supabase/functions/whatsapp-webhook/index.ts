@@ -55,6 +55,8 @@ import {
   looksLikeSystemErrorReply,
   ritaRecruitmentFallback,
 } from "../_shared/brokerRecruitment.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("whatsapp-webhook", "2026-12-18a");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1167,7 +1169,8 @@ async function handleLeadInboxInbound(
     else if (!scopedKindMode && lead.ai_autopilot !== false) {
       try {
         const { data: ps } = await admin.from("platform_settings").select("rita_mode").eq("user_id", semiOwnerId).maybeSingle();
-        semiDraft = (ps as any)?.rita_mode === "semi";
+        // No saved mode (or no settings row): semi automatic is the default for everyone.
+        semiDraft = ((ps as any)?.rita_mode ?? "semi") === "semi";
       } catch (_) { /* fall back to the legacy gates */ }
     }
   }

@@ -19,7 +19,8 @@ export function resolveRitaMode(leadMode: string | null | undefined, leadAutopil
 export function workspaceRitaMode(settings: { rita_mode?: string | null; enable_ai_autopilot?: boolean | null }): RitaMode {
   const m = settings.rita_mode;
   if (m === 'off' || m === 'autopilot' || m === 'semi') return m;
-  return settings.enable_ai_autopilot ? 'autopilot' : 'off';
+  // No saved choice: semi automatic is the default for everyone (Rita drafts, the user approves).
+  return 'semi';
 }
 
 /** Columns to save for a mode; semi keeps automatic sending (ai_autopilot / enable_ai_autopilot) off. */
