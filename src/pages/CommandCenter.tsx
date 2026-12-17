@@ -32,7 +32,6 @@ import {
   todayKey,
   type ScheduleView,
 } from '@/components/dashboard/ScheduleViews';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -93,6 +92,11 @@ const TAB_ICON: Record<SectionTab, JSX.Element> = {
 };
 const TAB_TONE: Record<SectionTab, string> = {
   tours: 'text-sale', tasks: 'text-[hsl(270_70%_55%)]', leads: 'text-primary', demos: 'text-primary', notes: 'text-[#0b3982]', calls: 'text-lead-phone',
+};
+
+/** The "new" button of each kind wears that kind's colour, like its icon. */
+const TAB_FILL: Record<SectionTab, string> = {
+  tours: 'bg-sale text-sale-foreground hover:bg-sale', tasks: 'bg-[hsl(270_70%_55%)] text-white hover:bg-[hsl(270_70%_55%)]', leads: 'bg-primary text-primary-foreground hover:bg-primary', demos: 'bg-primary text-primary-foreground hover:bg-primary', notes: 'bg-[#0b3982] text-white hover:bg-[#0b3982]', calls: 'bg-lead-phone text-primary-foreground hover:bg-lead-phone',
 };
 
 /** Tabs that never show a card count next to their label. */
@@ -173,6 +177,7 @@ const TASK_FILTERS = [
   ['open', 'פתוחות'],
   ['today', 'היום'],
   ['overdue', 'באיחור'],
+  ['completed', 'הושלמו'],
 ] as const;
 
 export default function CommandCenter() {
@@ -206,7 +211,7 @@ function ProfessionalCommandCenter() {
   const hub = !searchParams.get('tab');
   const [taskFilter, setTaskFilter] = useState<TaskFilter>(() => {
     const requested = searchParams.get('filter');
-    return ['open', 'today', 'overdue'].includes(requested ?? '') ? requested as TaskFilter : 'open';
+    return ['open', 'today', 'overdue', 'completed'].includes(requested ?? '') ? requested as TaskFilter : 'open';
   });
   const changeTab = (next: SectionTab) => {
     setTab(next);
@@ -237,7 +242,7 @@ function ProfessionalCommandCenter() {
     const requestedTab = searchParams.get('tab') as SectionTab | null;
     if (requestedTab && visibleTabs.includes(requestedTab) && requestedTab !== tab) setTab(requestedTab);
     const requestedFilter = searchParams.get('filter') as TaskFilter | null;
-    if (requestedFilter && ['open', 'today', 'overdue'].includes(requestedFilter) && requestedFilter !== taskFilter) setTaskFilter(requestedFilter);
+    if (requestedFilter && ['open', 'today', 'overdue', 'completed'].includes(requestedFilter) && requestedFilter !== taskFilter) setTaskFilter(requestedFilter);
   }, [searchParams, visibleTabs, tab, taskFilter]);
 
   const [editing, setEditing] = useState<CommandTask | null>(null);
@@ -371,6 +376,9 @@ function ProfessionalCommandCenter() {
       ? { ...dueLabel(task.dueAt), overdue: false }
       : dueLabel(task.dueAt);
     const cardKey = `${task.source}-${task.id}`;
+    /* The status reads as plain text inside the date line, never as a badge; an open task needs no word. */
+    const statusLabel = TASK_STATUS_LABEL[task.status];
+    const statusText = closed ? (statusLabel && statusLabel !== 'פתוח' ? statusLabel : 'בוצעה') : statusLabel && statusLabel !== 'פתוח' ? statusLabel : '';
     const isOpen = openIds.has(cardKey);
     const callSummary = isCallSummary(task);
     /* One compact card for every kind (calls, tasks, notes): the property's photo and the title (a tap opens or closes the full text),
@@ -398,20 +406,19 @@ function ProfessionalCommandCenter() {
               ? <button type="button" onClick={openProperty} className="mt-0.5 block max-w-full truncate text-right text-[15px] font-medium text-primary hover:underline">{propertyLabel}</button>
               : <span className="mt-0.5 block truncate text-[15px] text-muted-foreground">{propertyLabel}</span>)}
           </div>
-          {TASK_STATUS_LABEL[task.status] && <Badge variant="outline" className="shrink-0 self-start text-[13px]">{TASK_STATUS_LABEL[task.status]}</Badge>}
-          {/* Who handles the client, in the top left corner beside the status; negative margins keep the card height. */}
-          {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadName={task.leadName} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} className="-my-1.5 -me-1.5 self-start" />}
-        </div>
-        {task.description && task.description.trim() !== heading && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <span dir="rtl" className={`text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{due.overdue ? `באיחור · ${due.text}` : due.text}</span>
-          <div className="flex items-center gap-1.5">
-            {/* In RTL the last button sits furthest left: done is first from the left, close right beside it. */}
+          {/* Done and close sit in the top left corner; in RTL the last button is furthest left. */}
+          <div className="-my-1.5 -me-1.5 flex shrink-0 items-center gap-0.5 self-start">
             {task.source !== 'imported_task' && task.source !== 'imported_activity' && <IconAction big label="סגירת המשימה" destructive onClick={() => setClosing(task)}><X className="h-6 w-6" strokeWidth={2.5} /></IconAction>}
             {(task.source === 'task' || task.source === 'imported_task' || task.source === 'meeting') && !closed && (
               <IconAction big label="בוצע" onClick={() => completeTask(task)}><Check className="h-6 w-6 text-success" strokeWidth={2.5} /></IconAction>
             )}
           </div>
+        </div>
+        {task.description && task.description.trim() !== heading && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span dir="rtl" className={`text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{[statusText, due.overdue ? 'באיחור' : '', due.text].filter(Boolean).join(' · ')}</span>
+          {/* Who handles the client, in the bottom left corner. */}
+          {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadName={task.leadName} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} className="-my-1.5 -me-1.5" />}
         </div>
       </li>
     );
@@ -479,7 +486,7 @@ function ProfessionalCommandCenter() {
               className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent focus-visible:ring-primary [&_svg]:size-7">
               <span className={TAB_TONE[key]}>{TAB_ICON[key]}</span>
               <span className="flex items-baseline justify-center gap-1.5 text-base"><span className="text-xl font-extrabold tabular-nums">{counts[key].toLocaleString('he-IL')}</span><span className="font-semibold">{TAB_LABEL[key]}</span></span>
-              <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground/50 transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
+              <ArrowLeft className="absolute bottom-2 left-2 !size-4 text-muted-foreground/50 transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
             </Button>
             <button type="button" onClick={() => addNew(key)} aria-label={ADD_LABEL[key]} title={ADD_LABEL[key]} className={`absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full after:absolute after:-inset-2 after:content-[''] hover:opacity-80 ${TAB_TONE[key]}`}><Plus className="h-5 w-5" strokeWidth={2.5} /></button>
           </div>)}
@@ -508,7 +515,7 @@ function ProfessionalCommandCenter() {
             tasksHeroHost,
           )}
           </div>
-          {counts[tab] === 0 && <Button size="sm" className="h-10 gap-1 bg-success text-lg font-bold text-success-foreground hover:bg-success/90 md:mt-[50px]" onClick={() => addNew(tab)}>
+          {counts[tab] === 0 && <Button size="sm" className={`h-10 gap-1 text-lg font-bold hover:opacity-90 md:mt-[50px] ${TAB_FILL[tab]}`} onClick={() => addNew(tab)}>
             <Plus className="h-4 w-4" />
             {ADD_LABEL[tab]}
           </Button>}
@@ -563,7 +570,7 @@ function ProfessionalCommandCenter() {
       {tab === 'notes' && <PropertyNotesCard view={taskView} month={taskMonth} onMonthChange={setTaskMonth} openDay={taskDay} onOpenDay={setTaskDay} />}
       {/* Under the cards of this kind: the same green add button that an empty page shows at the top. */}
       {counts[tab] > 0 && <div className="mt-5 flex justify-center">
-        <Button size="sm" className="h-10 gap-1 bg-success text-lg font-bold text-success-foreground hover:bg-success/90" onClick={() => addNew(tab)}>
+        <Button size="sm" className={`h-10 gap-1 text-lg font-bold hover:opacity-90 ${TAB_FILL[tab]}`} onClick={() => addNew(tab)}>
           <Plus className="h-4 w-4" />
           {ADD_LABEL[tab]}
         </Button>

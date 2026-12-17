@@ -1,3 +1,4 @@
+import { isClosedTaskStatus } from '@/lib/crmImport';
 import type { CommandTask } from '@/hooks/useCommandCenter';
 
 export type SectionTab = 'tours' | 'tasks' | 'leads' | 'demos' | 'notes' | 'calls';
@@ -26,7 +27,8 @@ export function taskTabCounts(
     notes: 0,
     calls: 0,
   };
-  for (const task of tasks) counts[sectionOf(task)] += 1;
+  // Only open items count, so a tile matches the list it opens and drops at once after a delete or a done.
+  for (const task of tasks) if (!isClosedTaskStatus(task.status)) counts[sectionOf(task)] += 1;
   return counts;
 }
 

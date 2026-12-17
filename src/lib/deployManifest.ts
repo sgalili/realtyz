@@ -49,8 +49,10 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
+  // As short as possible to spend the fewest Lovable credits: just the action, and no reply unless something fails.
   const parts: string[] = [];
-  if (migrations.length) parts.push(`Run these Supabase migrations in this exact order, one after another: ${migrations.map(m => `${m}.sql`).join(', ')}.`);
-  if (functions.length) parts.push(`${migrations.length ? 'Then redeploy' : 'Redeploy'} these edge functions: ${functions.join(', ')}.`);
+  if (migrations.length) parts.push(`Run migrations in order: ${migrations.map(m => `${m}.sql`).join(', ')}.`);
+  if (functions.length) parts.push(`Deploy functions: ${functions.join(', ')}.`);
+  parts.push('No code changes, no explanation. Reply only "done" or the error.');
   return parts.join(' ');
 }
