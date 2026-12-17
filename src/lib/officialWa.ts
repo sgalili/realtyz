@@ -97,6 +97,24 @@ export function openWhatsAppContactPicker(text: string): void {
  * template (required for business-initiated messages outside the 24h
  * customer-service window); `message` is kept as a readable preview.
  */
+/** The edge function's own reason, in Hebrew, instead of the generic "non-2xx status code". */
+async function readableWaError(error: { message?: string; context?: unknown }): Promise<string> {
+  let reason = '';
+  try {
+    const ctx = error.context as Response | undefined;
+    if (ctx && typeof ctx.clone === 'function') {
+      const body = await ctx.clone().json().catch(() => null) as { error?: unknown; meta_error?: { message?: string } } | null;
+      reason = typeof body?.error === 'string' ? body.error : String(body?.meta_error?.message ?? '');
+    }
+  } catch { /* keep the generic text */ }
+  if (/[\u0590-\u05FF]/.test(reason)) return reason;
+  if (/not configured|phone_number_id/i.test(reason)) return 'הוואטסאפ הרשמי עדיין לא מחובר לחשבון. אפשר לשלוח מהוואטסאפ שלך.';
+  if (/Invalid phone/i.test(reason)) return 'מספר הטלפון אינו תקין';
+  if (/Authentication/i.test(reason)) return 'יש להתחבר מחדש ולנסות שוב';
+  if (/template|24|re-engage|131047|132/i.test(reason)) return 'הוואטסאפ הרשמי דחה את ההודעה ללקוח הזה. אפשר לשלוח מהוואטסאפ שלך.';
+  return 'השליחה בוואטסאפ הרשמי נכשלה. אפשר לשלוח מהוואטסאפ שלך.';
+}
+
 export async function sendViaOfficialWaba(params: {
   phone_number?: string | null;
   lead_id?: string | null;
@@ -113,7 +131,7 @@ export async function sendViaOfficialWaba(params: {
   }
   try {
     const { data, error } = await supabase.functions.invoke('send-whatsapp', { body });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: await readableWaError(error) };
     const ok = (data as any)?.success ?? (data as any)?.ok ?? false;
     return ok ? { ok: true } : { ok: false, error: (data as any)?.error || 'שליחה נכשלה' };
   } catch (e) {

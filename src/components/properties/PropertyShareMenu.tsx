@@ -17,7 +17,8 @@ import {
 import { Share2, MessageCircle, Copy, Loader2, Smartphone, Mail, ExternalLink, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import type { UnifiedResult } from '@/lib/propertySearch';
-import { shareProperties, mintShareUrlForResult, prepareCampaignListingIds, type ShareMode } from '@/lib/propertyShare';
+import { shareProperties, mintShareUrlForResult, prepareCampaignListingIds, buildPropertyShareMessage, type ShareMode } from '@/lib/propertyShare';
+import { waMeLink } from '@/lib/officialWa';
 import { useMetaWaTemplates } from '@/hooks/useMetaWaTemplates';
 import { propertyShareTemplate, type PreparedPropertyShare } from '@/lib/propertyShareTemplate';
 import { withShareUtm } from '@/lib/shareTracking';
@@ -147,6 +148,15 @@ export function PropertyShareMenu({
     }
   };
 
+  /** Opens the broker's own WhatsApp (app or web) on this contact, with the property message filled in. */
+  const sendFromMyWhatsApp = () => {
+    const text = prepared.length === 1
+      ? buildPropertyShareMessage(prepared[0].r, prepared[0].url, recipientName.trim() || null)
+      : prepared.map(p => p.url).join('\n');
+    window.open(waMeLink(recipientValue.trim() || null, text), '_blank', 'noopener,noreferrer');
+    closeDialog();
+  };
+
   const openPage = async () => {
     if (count !== 1) return;
     setBusy(true);
@@ -250,6 +260,7 @@ export function PropertyShareMenu({
         {busy && <SendingStatusTicker />}
         <div className="flex flex-row items-center justify-between gap-2 pt-1">
           <Button variant="outline" onClick={closeDialog}>ביטול</Button>
+          {recipientMode === 'whatsapp' && <Button variant="outline" className="gap-1.5 border-success/40 text-success" disabled={busy || preparing || !prepared.length} onClick={sendFromMyWhatsApp}><MessageCircle className="h-4 w-4" />מהוואטסאפ שלי</Button>}
           <Button disabled={busy || !recipientValue.trim() || (recipientMode === 'whatsapp' && (preparing || !readyMessage))} onClick={() => recipientMode && void run(recipientMode)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'שליחה'}</Button>
         </div>
       </DialogContent>
