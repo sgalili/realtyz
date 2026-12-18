@@ -30,7 +30,8 @@ import { orderedRitaSend } from '../_shared/ritaOpeningFlow.ts';
 import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("meta-wa-webhook", "2026-12-19b");
+import { handlePushPrefsMessage } from '../_shared/ritaPushPrefs.ts';
+reportDeployed("meta-wa-webhook", "2026-12-19c");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -229,6 +230,13 @@ Deno.serve(async (req) => {
                 const node=['image','video','audio','document','sticker'].map(t=>m?.[t]).find(n=>n?.id);
                 if(node){const {data:ritaInbound}=await admin.from('rita_live_messages').select('id').eq('external_id',inboundId).maybeSingle();
                   if(ritaInbound){const media=await storeInboundMedia(admin,waCfg,String(node.id),inboundId,String(node.mime_type??''),String(node.filename??''));if(media)await admin.from('rita_live_messages').update({media}).eq('id',ritaInbound.id);}}}}
+              // An answer about Rita's proactive follow-ups ("כן", "הפסק", "הגדרות", the menu numbers) is handled here and goes no further.
+              if(replyText){const prefs=await handlePushPrefsMessage(admin,from,'official',replyText).catch(e=>{console.error('[rita-push-prefs] official',String(e));return null;});
+                if(prefs){const waCfg=await officialWa(admin);
+                  if(waCfg){const res=await fetch(`https://graph.facebook.com/${waCfg.api_version}/${waCfg.phone_number_id}/messages`,{method:'POST',headers:{Authorization:`Bearer ${waCfg.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:from,type:'text',text:{body:prefs.reply}}),signal:AbortSignal.timeout(20000)}).catch(()=>null);
+                    const sent=res?.ok?await res.json().catch(()=>null):null;
+                    await admin.rpc('record_rita_whatsapp_message',{_phone:from,_role:'assistant',_content:prefs.reply,_external_id:String(sent?.messages?.[0]?.id??`push-prefs-${String(m?.id??'')}`),_kind:'text'});}
+                  continue;}}
               // Admin rehearsal uses the existing verified handoff, never creates broker records.
               if(replyText&&!hasPropertyIdentity(replyText)){
                 const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(10);

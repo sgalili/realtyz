@@ -44,6 +44,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218235000_broker_wa_audit', what: 'ביקורת מספרי וואטסאפ של מתווכים ודגימה חוזרת ביד2 מקו הסריקה בלבד' },
   { name: '20261219001000_broker_wa_audit_fast', what: 'בדיקת התאמת מספרי וואטסאפ מהירה, בלי חריגת זמן' },
   { name: '20261219010000_user_activity_truth', what: 'כרטיסי משתמשים: רק פעילות אמיתית של המשתמש, וזיהוי הזמנה מכל ערוץ' },
+  { name: '20261219020000_rita_push_prefs', what: 'ריטה שואלת אם מתאים לקבל ממנה פושים, ומאפשרת לבחור מה לקבל ומתי' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -54,11 +55,11 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-18b' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-18d' },
-  { name: 'rita-window-nudge', rev: '2026-12-18c' },
+  { name: 'rita-window-nudge', rev: '2026-12-19a' },
   { name: 'ai-agent', rev: '2026-12-18i' },
   { name: 'rita-conversation', rev: '2026-12-18c' },
   { name: 'visitor-rita', rev: '2026-12-18a' },
-  { name: 'meta-wa-webhook', rev: '2026-12-19b' },
+  { name: 'meta-wa-webhook', rev: '2026-12-19c' },
   { name: 'public-listing-view', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-18c' },
@@ -74,7 +75,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'task-suggest', rev: '2026-12-19a' },
   { name: 'elevenlabs-call-webhook', rev: '2026-12-19a' },
   { name: 'broker-gender-guess', rev: '2026-12-18a' },
-  { name: 'greenapi-webhook', rev: '2026-12-18a' },
+  { name: 'greenapi-webhook', rev: '2026-12-19a' },
   { name: 'send-whatsapp', rev: '2026-12-18a' },
   { name: 'notify-agent', rev: '2026-12-18b' },
   { name: 'book-property-tour', rev: '2026-12-18a' },

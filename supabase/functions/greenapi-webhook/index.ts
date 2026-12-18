@@ -11,7 +11,9 @@ import { safeEqual } from "../_shared/authz.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getStateInstance } from "../_shared/greenApi.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("greenapi-webhook", "2026-12-18a");
+import { handlePushPrefsMessage } from "../_shared/ritaPushPrefs.ts";
+import { resolveGreenCreds, safeGreenBase } from "../_shared/greenApiCreds.ts";
+reportDeployed("greenapi-webhook", "2026-12-19a");
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -151,6 +153,20 @@ Deno.serve(async (req) => {
       const logged = await logPersonalMessage(admin, instance, type, payload);
       if (logged === 'failed') return json({ ok: false, error: 'personal_log_failed' }, 500);
       // A private reply may follow a campaign with semi or auto follow-up: the site decides and drafts or answers.
+      // A user answering the permission question after my personal follow-up ("כן", "הפסק", "הגדרות", the menu numbers).
+      // Only on a Super Admin's own line, where those follow-ups are sent from; the reply goes back on the same line.
+      if (logged === 'stored' && sender === chat && /^972\d{8,9}@c\.us$/.test(sender) && text) {
+        const owner = await personalOwner(admin, instance);
+        const { data: role } = owner && owner !== 'failed' ? await admin.from('user_roles').select('user_id').eq('user_id', owner).eq('role', 'super_admin').maybeSingle() : { data: null };
+        if (role) {
+          const prefs = await handlePushPrefsMessage(admin, sender.replace(/@c\.us$/, ''), 'personal', text).catch(e => { console.error('[rita-push-prefs] personal', String(e)); return null; });
+          const creds = prefs ? await resolveGreenCreds(admin, owner as string) : null;
+          if (prefs && creds && String(creds.instance_id) === instance) {
+            await fetch(`${safeGreenBase(creds.api_url)}/waInstance${creds.instance_id}/sendMessage/${creds.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ chatId: sender, message: prefs.reply }), signal: AbortSignal.timeout(20000) }).catch(e => console.error('[rita-push-prefs] personal send', String(e)));
+            return json({ ok: true, logged: true, push_prefs: true });
+          }
+        }
+      }
       if (logged === 'stored' && sender === chat && /^972\d{8,9}@c\.us$/.test(sender) && text && externalId) {
         const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
         await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-campaign-reply/callback`, {

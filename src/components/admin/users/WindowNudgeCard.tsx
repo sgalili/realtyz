@@ -79,7 +79,7 @@ export function WindowNudgeCard() {
           </div>
           {confirm && <div className="rounded-xl border border-success/50 bg-background p-2.5">
             <p className="text-sm font-semibold">להפעיל את הפנייה לפני סגירת החלון?</p>
-            <p className="mb-2 text-xs text-muted-foreground">{personal ? `הודעה אחת מהוואטסאפ האישי שלך, ${afterLabel(s.after_hours ?? 24)} אחרי ההודעה האחרונה של המשתמש, רק אם משהו פתוח.` : 'ריטה תשלח הודעה אחת בוואטסאפ למשתמשים שהחלון שלהם עומד להיסגר ויש להם משהו פתוח.'}</p>
+            <p className="mb-2 text-xs text-muted-foreground">{personal ? `הודעה אחת מהוואטסאפ האישי שלך, ${afterLabel(s.after_hours ?? 24)} בלי תגובה מהמשתמש, ואחריה שאלה נפרדת אם זה בסדר לפנות.` : 'ריטה תשלח הודעה אחת בוואטסאפ למשתמשים שהחלון שלהם עומד להיסגר, בשעות הפעילות בלבד.'}</p>
             <div className="flex gap-2">
               <Button className="flex-1 bg-success text-success-foreground hover:bg-success/90" disabled={busy} onClick={() => { setConfirm(false); void run({ action: 'settings', enabled: true }, 'הפנייה הופעלה'); }}>הפעלה (1)</Button>
               <Button variant="ghost" disabled={busy} onClick={() => setConfirm(false)}>ביטול</Button>
@@ -92,7 +92,7 @@ export function WindowNudgeCard() {
                   <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
                   <SelectContent>{AFTER.map(h => <SelectItem key={h} value={String(h)}>{afterLabel(h)}</SelectItem>)}</SelectContent>
                 </Select>
-                <span className="text-xs text-muted-foreground">אחרי ההודעה האחרונה שלו</span>
+                <span className="text-xs text-muted-foreground">בלי תגובה ממנו</span>
               </div>
             : <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">נשלחת כשנשארו עד</span>
@@ -102,9 +102,18 @@ export function WindowNudgeCard() {
                 </Select>
                 <span className="text-xs text-muted-foreground">לסגירה</span>
               </div>}
-          <p className="text-xs text-muted-foreground">בשבוע האחרון: נשלחו {s.sent_7d}, דולגו {s.skipped_7d} כי לא היה משהו פתוח.</p>
+          <p className="text-xs text-muted-foreground">בשבוע האחרון: נשלחו {s.sent_7d}, דולגו {s.skipped_7d}.</p>
           {s.recent.map((r, i) => <p key={i} className="whitespace-pre-line rounded-xl bg-muted/50 p-3 text-xs leading-relaxed">{r.text}</p>)}
-          <p className="text-xs text-muted-foreground">ריטה בודקת את השיחה האחרונה בוואטסאפ, טיוטות שמחכות לאישור ומטלות פתוחות. רק אם משהו באמת מחכה למשתמש היא שולחת הודעה אחת קצרה עם פקודה מוכנה או קישור לעמוד המתאים. לכל היותר פעם אחת לכל שיחה{personal ? ', מהוואטסאפ האישי שלך.' : ', בתוך החלון ולכן חינם.'}</p>
+          {/* How the timing works, in plain words, by the line the follow-up goes out from. */}
+          <div className="space-y-1.5 rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+            <p><span className="font-semibold text-foreground">מתי נשלחת:</span> {personal
+              ? `מהוואטסאפ האישי שלך, ${afterLabel(s.after_hours ?? 24)} אחרי שהמשתמש לא ענה להודעה האחרונה.`
+              : `מהמספר הרשמי של ריטה, ${s.hours_before} שעות לפני שחלון 24 השעות נסגר. אם זה יוצא בלילה, היא נשלחת בשעה האחרונה של שעות הפעילות שלפני הסגירה.`}</p>
+            <p><span className="font-semibold text-foreground">שעות הפעילות:</span> ראשון עד חמישי 9:00 עד 20:00, שישי עד 14:00, בשבת לא נשלח כלום.</p>
+            <p><span className="font-semibold text-foreground">מה נשלח:</span> הודעה אחת קצרה לכל שיחה. אם משהו מחכה למשתמש (טיוטה, מטלה, שאלה פתוחה) ריטה מזכירה אותו, ואם לא, היא מחדשת את הקשר עם כלי אחד במערכת שיחסוך לו זמן.</p>
+            {personal && <p><span className="font-semibold text-foreground">הסכמה:</span> אחרי הפנייה הראשונה נשלחת הודעה נפרדת ששואלת אם זה בסדר לקבל פניות כאלה. מי שעונה "הפסק" מקבל רשימה ובוחר מה לקבל ומתי, ורק "0" עוצר הכל. "הגדרות" פותח את הרשימה בכל רגע.</p>}
+            {!personal && <p><span className="font-semibold text-foreground">שליטה:</span> משתמש שכותב "הגדרות" או "הפסק" בוחר מה לקבל ומתי, ורק "0" עוצר הכל.</p>}
+          </div>
         </div>}
       </div>}
   </div>;
