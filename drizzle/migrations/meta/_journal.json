@@ -3676,6 +3676,13 @@
       "when": 1797571723762,
       "tag": "0523_wallet_auto_topup_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1797575323762,
+      "tag": "0524_broker_wa_audit",
+      "breakpoints": true
     }
   ]
 }

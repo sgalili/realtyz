@@ -20,6 +20,7 @@ import { ManualPendingOffice } from './ManualPendingOffice';
 import { BrokerInviteBatchMenu } from './BrokerInviteBatchMenu';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { PendingBrokerFilterIcon } from './PendingBrokerFilterIcon';
+import { BrokerWaAudit } from './BrokerWaAudit';
 import { pendingBrokerOptions, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
 import { useAdminImportJobs } from '@/hooks/useAdminImportJobs';
 import { importEntityProgress, pendingRedLicenses, type WaitingLicense } from '@/lib/brokerAdminMetrics';
@@ -102,6 +103,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
         {field('daily_cap','מכסה יומית',1,500)}{field('max_outstanding','פניות במקביל',1,5)}{field('jitter_min_seconds','השהיה מ',45,600)}{field('jitter_max_seconds','עד',45,600)}{field('error_threshold','עצירה אחרי שגיאות',1,5)}
         <Button size="sm" variant="outline" disabled={act.isPending || !settingsValid} onClick={() => setConfirm('configure')}>שמירה</Button>
       </div>
+      <BrokerWaAudit scannerActive={!!active && !!ready} />
     </div>}
   </section>;
 }
