@@ -135,7 +135,7 @@ function useOpenWorkspace() {
   const navigate = useNavigate();
   return async (id: string, developer?: boolean) => {
     const origin = returnState();
-    try { await setActiveWorkspace(id); navigate(developer ? '/developer-dashboard' : '/properties', developer ? { state: origin } : undefined); } catch { /* toast shown by switcher */ }
+    try { await setActiveWorkspace(id); navigate(developer ? '/developer-dashboard' : '/clients/all?view=properties', developer ? { state: origin } : undefined); } catch { /* toast shown by switcher */ }
   };
 }
 
@@ -371,6 +371,9 @@ function SendHistory({ search, active = true }: { search: ImportSearch; active?:
   const toggleOpen = (key: string) => { const next = openKey === key ? null : key; setOpenKey(next); saveSuperAdminViewState({ openSendKey: next }); };
   const [visibleCount, setVisibleCount] = useState(100);
   useEffect(() => setVisibleCount(100), [group, search, prioritySort]);
+  const selection = useAdminSelection();
+  const shownKey = shown.map(b => b.user_id).join(',');
+  useEffect(() => { if (active) selection?.reportVisible(shownKey ? shownKey.split(',') : []); }, [shownKey, active]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="space-y-4">
     <div data-import-secondary-tabs className="sticky top-[66px] z-20 space-y-4 bg-background pb-4">
       <Tabs value={group} onValueChange={v => setGroup(v as RecipientGroup)} dir="rtl"><TabsList secondary className="grid w-full grid-cols-3">
@@ -419,6 +422,12 @@ export function useImportHistoryRows(enabled = true) {
   return useQuery({ queryKey: ['broker-import-history', gate.uid], enabled: enabled && gate.enabled, retry: false, staleTime: 5 * 60_000, queryFn: () => invoke<{ items: ImportItem[] }>('admin-broker-contact', { action: 'imports' }) });
 }
 
+/** A long press on an import row selects its account, like the cards in the other tabs. */
+function SelectableImportRow({ owner, children }: { owner?: string | null; children: ReactNode }) {
+  const pick = useSelectableCard(owner ?? '');
+  return <tr {...pick.props} aria-selected={pick.selected || undefined} className={pick.selected ? 'bg-primary/10' : undefined}>{children}</tr>;
+}
+
 export function ImportHistory({ search = emptyImportSearch, active = true }: { search?: ImportSearch; active?: boolean }) {
   const { data: progress } = useAdminImportJobs(active);
   const qc = useQueryClient();
@@ -435,7 +444,7 @@ export function ImportHistory({ search = emptyImportSearch, active = true }: { s
     if (!item.workspace_owner_id) return;
     const origin = { ...returnState(), importHistoryReturn: true, previousWorkspaceId: activeWorkspaceId };
     setOpening(item.id);
-    try { await setActiveWorkspace(item.workspace_owner_id); navigate(item.kind === 'developer' ? '/developer-dashboard' : '/properties', { state: origin }); }
+    try { await setActiveWorkspace(item.workspace_owner_id); navigate(item.kind === 'developer' ? '/developer-dashboard' : '/clients/all?view=properties', { state: origin }); }
     catch { /* workspace provider shows authorization errors */ }
     finally { setOpening(null); }
   };
@@ -451,6 +460,9 @@ export function ImportHistory({ search = emptyImportSearch, active = true }: { s
   const items = allImports.filter(i => (searching || i.kind === kind) && matchesImportSearch({ ...i }, { ...search, channel: 'all', whatsapp: 'all' })).sort((a, b) => Number(isRemoved(a)) - Number(isRemoved(b)));
   const [visibleCount, setVisibleCount] = useState(100);
   useEffect(() => setVisibleCount(100), [kind, search]);
+  const selection = useAdminSelection();
+  const ownersKey = [...new Set(items.map(i => i.workspace_owner_id).filter(Boolean))].join(',');
+  useEffect(() => { if (active) selection?.reportVisible(ownersKey ? ownersKey.split(',') : []); }, [ownersKey, active]); // eslint-disable-line react-hooks/exhaustive-deps
   const kindTabs = <Tabs value={kind} onValueChange={v => setKind(v as 'broker' | 'developer')} dir="rtl" className="mb-3"><TabsList secondary className="grid w-full grid-cols-2"><TabsTrigger value="broker">מתווכים ({allImports.filter(i => i.kind === 'broker' && !isRemoved(i)).length})</TabsTrigger><TabsTrigger value="developer">יזמים ({allImports.filter(i => i.kind === 'developer' && !isRemoved(i)).length})</TabsTrigger></TabsList></Tabs>;
   if (q.isLoading) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />;
   if (q.isError && !q.data) return <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p>;
@@ -458,12 +470,12 @@ export function ImportHistory({ search = emptyImportSearch, active = true }: { s
   return <div>{kindTabs}<div className="overflow-x-auto rounded-xl border border-border/70">
     <table className="w-full min-w-[380px] text-right text-sm">
       <thead className="bg-muted/50 text-muted-foreground"><tr><th className="p-2 font-semibold">שם</th><th className="p-2 font-semibold">{kind === 'developer' ? 'פרויקטים' : 'נכסים'}</th><th className="p-2 font-semibold">תאריך</th><th className="p-2"><span className="sr-only">מחיקת רשומה</span></th></tr></thead>
-      <tbody className="divide-y divide-border/70">{items.slice(0, visibleCount).map(i => <tr key={`${i.kind}-${i.id}`}>
+      <tbody className="divide-y divide-border/70">{items.slice(0, visibleCount).map(i => <SelectableImportRow key={`${i.kind}-${i.id}`} owner={i.workspace_owner_id}>
         <td className="p-2"><Button variant="ghost" className="h-auto justify-start gap-2 p-0 text-right font-bold whitespace-normal" disabled={!i.workspace_owner_id || opening !== null} aria-label={`פתיחת ${i.kind === 'developer' ? 'הפרויקטים' : 'הנכסים'} של ${i.name}`} onClick={() => void openInventory(i)}><ImportIdentityImage item={i} /><span>{i.name || 'ללא שם'}</span>{opening === i.id && <Loader2 className="h-4 w-4 animate-spin" />}</Button></td>
         <td className="p-2"><ImportCount item={i} running={activeIds.has(i.id)} /></td>
         <td className="p-2 whitespace-nowrap">{new Date(i.imported_at).toLocaleDateString('he-IL')}</td>
         <td className="p-2"><Button variant="ghost" size="icon" className="text-destructive" title="מחיקת רשומה מההיסטוריה" aria-label={`מחיקת רשומת היבוא של ${i.name}`} onClick={() => setDeleting(i)}><Trash2 className="h-4 w-4" /></Button></td>
-      </tr>)}</tbody>
+      </SelectableImportRow>)}</tbody>
     </table>
     {visibleCount < items.length && <div className="flex justify-center border-t border-border/70 p-3"><Button variant="outline" onClick={() => setVisibleCount(count => count + 100)}>הצגת עוד ({items.length - visibleCount})</Button></div>}
     <Dialog open={!!deleting} onOpenChange={open => { if (!open && !remove.isPending) setDeleting(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>מחיקת רשומה מההיסטוריה</DialogTitle></DialogHeader><p>למחוק את רשומת היבוא של {deleting?.name}? החשבון, הפרויקטים והנכסים יישארו ללא שינוי.</p><DialogFooter className="flex-row justify-between sm:justify-between"><Button variant="outline" disabled={remove.isPending} onClick={() => setDeleting(null)}>ביטול</Button><Button variant="destructive" disabled={remove.isPending} onClick={() => { if (deleting) remove.mutate(deleting); }}>{remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}מחיקה</Button></DialogFooter></DialogContent></Dialog>
@@ -502,7 +514,7 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
   useEffect(() => setVisibleCount(100), [group, pendingFilter, search]);
   const selection = useAdminSelection();
   const brokersKey = brokers.map(b => b.user_id).join(',');
-  useEffect(() => { selection?.reportVisible(brokersKey ? brokersKey.split(',') : []); }, [brokersKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (active) selection?.reportVisible(brokersKey ? brokersKey.split(',') : []); }, [brokersKey, active]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="space-y-4">
     {/* Exact 6px hero gap + 60px primary tab band. Keep both the secondary
         tabs and scanner in one opaque sticky band inside the list scrollport. */}

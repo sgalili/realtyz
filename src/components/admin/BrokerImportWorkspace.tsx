@@ -1,3 +1,4 @@
+import { BrokerImportSelection } from './BrokerImportSelection';
 import { SearchReveal } from '@/components/ui/search-reveal';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -71,6 +72,7 @@ export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
         <Select value={search.whatsapp} onValueChange={whatsapp => setSearch(s => ({ ...s, whatsapp }))}><SelectTrigger aria-label="מספר וואטסאפ"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">כל מספרי הוואטסאפ</SelectItem><SelectItem value="saved">מספר שמור</SelectItem><SelectItem value="missing">מספר חסר</SelectItem></SelectContent></Select>
       </div>}
     </div></SearchReveal>
+    <BrokerImportSelection tab={activeTab as 'pending' | 'sends' | 'imports'}>
     <Tabs value={activeTab} onValueChange={selectTab} dir="rtl" className="min-w-0">
       {/* The import page owns an exact 6px gap below the blue hero. The opaque
           pseudo-element masks that gap while the tabs remain stuck 6px down. */}
@@ -86,5 +88,6 @@ export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
       <TabsContent value="imports" forceMount={visited.has('imports') ? true : undefined} hidden={activeTab !== 'imports'} className="m-0"><BrokerContactQueueCard view="imports" search={search} active={active && activeTab === 'imports'} /></TabsContent>
       <TabsContent value="sends" forceMount={visited.has('sends') ? true : undefined} hidden={activeTab !== 'sends'} className="m-0"><BrokerContactQueueCard view="sends" search={search} active={active && activeTab === 'sends'} /></TabsContent>
     </Tabs>
+    </BrokerImportSelection>
   </div>;
 }

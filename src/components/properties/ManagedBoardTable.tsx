@@ -106,7 +106,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   };
   useEffect(() => () => { if (revealTimer.current) window.clearTimeout(revealTimer.current); }, []);
   // Once every 12 hours, the first row opens its strip for 5 seconds by itself, to show that the swipe is there.
-  useSwipePeek('properties-board', rows[0]?.result.localId ? rows[0].result.key : null, key => { setRevealedKey(key); window.requestAnimationFrame(() => wrapRef.current?.scrollTo({ left: 0 })); }, key => setRevealedKey(k => k === key ? null : k));
+  useSwipePeek('properties-board', rows.slice(0, 8).find(r => r.result.localId)?.result.key ?? null, key => { setRevealedKey(key); window.requestAnimationFrame(() => wrapRef.current?.scrollTo({ left: 0 })); }, key => setRevealedKey(k => k === key ? null : k));
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const press = useRef<{ timer: number | null; x: number; y: number; fired: boolean }>({ timer: null, x: 0, y: 0, fired: false });
   const cancelPress = () => { if (press.current.timer) window.clearTimeout(press.current.timer); press.current.timer = null; };

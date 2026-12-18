@@ -47,7 +47,7 @@ export function RecentSignupsSummary({ accounts, roleLabel, officeOf, countsOf, 
   const { setActiveWorkspace } = useWorkspace();
   const navigate = useNavigate();
   // Quick entry: the Super Admin switches into this account's workspace in one tap.
-  const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
+  const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/clients/all?view=properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
   const lastActivity = useQuery({ queryKey: ['super-admin-users-last-activity'], staleTime: 60000, queryFn: async () => {
     const { data, error } = await (supabase.rpc as any)('super_admin_users_last_activity');
     if (error) throw error;
