@@ -1,3 +1,5 @@
+import { useAdminSelection, useSelectableCard } from '@/components/admin/users/adminSelection';
+import { SelectBox } from '@/components/ui/multi-select-controls';
 import { importRatioLabel } from '@/lib/importRatio';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -160,6 +162,8 @@ function OfficeNameField({ b, showLogo = true }: { b: ContactBroker; showLogo?: 
 }
 
 function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; marketing?: MarketingContact | null; extra?: ReactNode; collapse?: { open: boolean; end: ReactNode } }) {
+  const pick = useSelectableCard(b.user_id);
+  const selectionOn = !!useAdminSelection()?.selecting;
   const hideContacts = !!collapse && !collapse.open;
   const qc = useQueryClient();
   const openWs = useOpenWorkspace();
@@ -211,10 +215,11 @@ function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; market
           <button type="button" dir={b.phone ? 'ltr' : 'rtl'} disabled={!!b.first_login_at} title="נייד" aria-label={b.phone ? `עריכת הנייד של ${b.full_name}` : `הוספת נייד ל${b.full_name}`} onClick={() => setEditing(true)} className={`whitespace-nowrap px-1 text-xs underline decoration-dotted underline-offset-4 disabled:no-underline sm:text-base ${b.phone ? '' : 'text-primary'}`}>{b.phone ? formatPhoneDisplay(b.phone) : 'הוסף טלפון'}</button>
           {b.phone && <a href={`tel:+${b.phone}`} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-primary hover:bg-accent" aria-label={`חיוג אל ${b.full_name} ${formatPhoneDisplay(b.phone)}`} title={formatPhoneDisplay(b.phone)}><Phone className="h-4 w-4" /></a>}
         </>;
-  return <li data-broker-card={b.is_developer ? undefined : b.user_id} className="space-y-2 rounded-xl border border-border/70 p-3 sm:p-4">
+  return <li data-broker-card={b.is_developer ? undefined : b.user_id} {...pick.props} aria-selected={selectionOn ? pick.selected : undefined} className={`space-y-2 rounded-xl border p-3 sm:p-4 ${selectionOn ? 'select-none' : ''} ${pick.selected ? 'border-primary bg-primary/5 ring-2 ring-primary' : 'border-border/70'}`}>
     <div className={b.is_developer ? "flex flex-wrap items-center gap-1" : "flex flex-col gap-2"}>
       <div data-broker-row="identity" className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-2 gap-y-1">
         <div className="flex min-w-0 flex-1 items-center gap-1">
+        {selectionOn && <SelectBox label={`בחירת ${b.full_name || 'ללא שם'}`} checked={pick.selected} onChange={() => undefined} />}
         {b.license_verified ? <ShieldCheck className="h-4 w-4 shrink-0 fill-none text-success opacity-100" aria-label="אומת מול המאגר הממשלתי" /> : !b.is_developer && <BrokerRegistryNameButton compact userId={b.user_id} license={regLicense??''} noMatch={b.registry_no_match ?? false} onUpdated={() => { void qc.invalidateQueries({queryKey:['broker-contact-queue']}); void qc.invalidateQueries({queryKey:['broker-gender-remaining']}); }} />}
         <button type="button" onClick={() => void openWs(b.user_id, b.is_developer)} className="flex min-w-0 items-center gap-2 rounded-lg text-right hover:opacity-90" aria-label={`מעבר אל ${dest} של ${b.full_name}`}>
           {b.is_developer ? <DeveloperLogo name={b.full_name} logoUrl={b.office_logo_url} className="h-9 w-9" /> : b.avatar_url ? <img src={b.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : null}
@@ -466,6 +471,9 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
   const brokers = filtered.filter(row => matchesPendingBroker(row, pendingFilter, states));
   const [visibleCount, setVisibleCount] = useState(100);
   useEffect(() => setVisibleCount(100), [group, pendingFilter, search]);
+  const selection = useAdminSelection();
+  const brokersKey = brokers.map(b => b.user_id).join(',');
+  useEffect(() => { selection?.reportVisible(brokersKey ? brokersKey.split(',') : []); }, [brokersKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="space-y-4">
     {/* Exact 6px hero gap + 60px primary tab band. Keep both the secondary
         tabs and scanner in one opaque sticky band inside the list scrollport. */}
@@ -479,6 +487,22 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
       <ul className="space-y-3">{brokers.slice(0, visibleCount).map(b => <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} />)}</ul>}
     {visibleCount < brokers.length && <div className="flex justify-center"><Button variant="outline" onClick={() => setVisibleCount(count => count + 100)}>הצגת עוד ({brokers.length - visibleCount})</Button></div>}
   </div>;
+}
+
+/** The special broker toolbar (scan line, invites, gender, registry, filters) for the users page waiting tab.
+ * Reports the waiting accounts that match its filter, or null when nothing is filtered. */
+export function PendingBrokerToolbar({ onMatch }: { onMatch: (ids: string[] | null) => void }) {
+  const q = usePendingInvitations(true);
+  const gate = useAdminGate();
+  const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter>(() => readSuperAdminViewState().pendingFilter ?? 'all');
+  useEffect(() => saveSuperAdminViewState({ pendingFilter }), [pendingFilter]);
+  const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
+  const rows = (q.data?.brokers ?? []).filter(b => !b.is_developer);
+  const states = new Map((scanner.data?.overview?.rows ?? []).map(row => [row.broker_id, row]));
+  const counts = pendingBrokerCounts(rows, states);
+  const key = pendingFilter === 'all' ? '' : rows.filter(row => matchesPendingBroker(row, pendingFilter, states)).map(b => b.user_id).join(',');
+  useEffect(() => { onMatch(pendingFilter === 'all' ? null : key ? key.split(',') : []); }, [pendingFilter, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <BrokerScannerPanel filter={pendingFilter} onFilterChange={setPendingFilter} filterCounts={counts} totalCount={rows.length} />;
 }
 
 export type BrokerContactView = 'pending' | 'imports' | 'sends';

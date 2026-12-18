@@ -6,7 +6,7 @@ import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSessionHidden } from '@/hooks/useSessionHidden';
-import { ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, PackageOpen, CircleCheck, Home, IdCard, Lightbulb, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, PackageOpen, CircleCheck, Home, IdCard, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,7 +25,7 @@ import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
 import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
-import { BrokerContactQueueCard } from '@/components/admin/BrokerContactQueueCard';
+import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 
 export type LicenseState = 'verified' | 'pending' | 'failed' | 'none';
@@ -45,11 +45,11 @@ const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edg
 };
 const TABS: { key: TabKey; label: string; tile: string }[] = [
   { key: 'all', label: 'כולם', tile: 'text-foreground bg-muted/60 border-border' },
-  { key: 'waiting', label: 'ממתינים', tile: 'text-sky-700 bg-sky-500/10 border-sky-500/30' },
   { key: 'new', label: 'חדשים', tile: 'text-primary bg-primary/10 border-primary/30' },
   { key: 'active', label: 'פעילים', tile: 'text-success bg-success/10 border-success/30' },
   { key: 'dormant', label: 'רדומים', tile: 'text-warning bg-warning/10 border-warning/30' },
   { key: 'stuck', label: 'תקועים', tile: 'text-destructive bg-destructive/10 border-destructive/30' },
+  { key: 'waiting', label: 'ממתינים', tile: 'text-sky-700 bg-sky-500/10 border-sky-500/30' },
 ];
 const FEMALE_ACTION: Record<string, string> = { rita: 'כתבה לריטה', listing: 'הוסיפה נכס', lead: 'הוסיפה לקוח', campaign: 'יצאה לקמפיין', credit: 'פעולה בארנק', whatsapp: 'כתבה לריטה בוואטסאפ', login: 'נכנסה למערכת' };
 
@@ -561,10 +561,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? true : row.s === key;
   // "כולם" is exactly the sum of waiting, new, active, dormant and stuck.
   const waitingView = tab === 'waiting' && !searching && !archiveView;
+  const [brokerMatchIds, setBrokerMatchIds] = useState<string[] | null>(null);
+  const brokerMatch = useMemo(() => brokerMatchIds ? new Set(brokerMatchIds) : null, [brokerMatchIds]);
   const count = (key: TabKey) => key === 'all' ? withStatus.length : withStatus.filter(r => inTab(key, r)).length;
   const visible = searching ? newestFirst(allAccounts).map(a => ({ a, s: statusOf(a) }))
     : archiveView ? newestFirst(archived).map(a => ({ a, s: statusOf(a) }))
-    : withStatus.filter(r => inTab(tab, r));
+    : withStatus.filter(r => inTab(tab, r) && (!waitingView || !brokerMatch || brokerMatch.has(r.a.id)));
   const visibleKey = visible.map(r => r.a.id).join(',');
   useEffect(() => { onVisibleIds(visibleKey ? visibleKey.split(',') : []); }, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
@@ -714,7 +716,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     {archived.length > 0 && <div className="flex items-center justify-end">
       <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
     </div>}
-    {waitingView ? <BrokerContactQueueCard view="pending" active /> : <>
+    {waitingView && <PendingBrokerToolbar onMatch={setBrokerMatchIds} />}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       {listView()}
@@ -779,7 +781,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           </div>}
           {licenseOpenId === a.id && renderLicensePanel && <div className="mx-2.5 mt-2">{renderLicensePanel(a, () => setLicenseOpenId(null))}</div>}
           {openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs">
-            <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
             <span className="min-w-0 flex-1 font-semibold">התזכורת נפתחה בוואטסאפ שלי {ago(openNudge.created_at)}. נשלחה?</span>
             <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge_void' })}>לא</Button>
             <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge' })}>נשלחה</Button>
@@ -804,7 +805,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             </div>;
           })()}
           {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
-            <Lightbulb className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
             <span className="line-clamp-2 min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : `"${stepLine(nextStepOf(a), a, false, nudgeOf(s), credits)}"`}</span>
             {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: nextStepOf(a) })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
@@ -817,7 +817,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       })}
     </ul>}
     {view !== 'list' && visible.length > limit && <div ref={el => { moreRef.current = el; }} role="status" className="py-3 text-center text-xs text-muted-foreground">טוענת עוד…</div>}
-    </>}
 
     <Dialog open={!!note} onOpenChange={o => { if (!o && !saveNote.isPending) setNote(null); }}>
       <DialogContent dir="rtl" className="max-w-md text-right">
