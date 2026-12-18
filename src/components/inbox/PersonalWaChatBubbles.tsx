@@ -19,7 +19,7 @@ const chatTime = (iso: string) => new Date(iso).toLocaleTimeString('he-IL', { ti
 /** One sent, two delivered, two blue read; a clock while it waits. */
 export function Ticks({ status }: { status: string }) {
   const rank = personalWaStatusRank(status);
-  if (rank < 0) return <span className="text-destructive" aria-label="לא נמסרה">!</span>;
+  if (rank < 0) return <span className="font-bold text-destructive" title="לא נמסרה, הסיבה מופיעה בכרטיס המורחב" aria-label="לא נמסרה">!</span>;
   if (rank === 0) return <Clock className="h-3.5 w-3.5" aria-label="ממתינה לשליחה" />;
   if (rank === 1) return <Check className="h-4 w-4" aria-label="נשלחה" />;
   return <CheckCheck className="h-4 w-4" style={rank >= 3 ? { color: '#53bdeb' } : undefined} aria-label={rank >= 3 ? 'נקראה' : 'נמסרה'} />;

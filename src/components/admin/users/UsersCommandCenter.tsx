@@ -1,3 +1,4 @@
+import { messageFailureReason } from '@/lib/chatReceipts';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { SwipeDismiss, markSeen, wasSeen } from './SwipeDismiss';
 import { SearchReveal } from '@/components/ui/search-reveal';
@@ -642,8 +643,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     queryKey: ['admin-invite-delivery'], staleTime: 15_000, refetchInterval: 20_000, retry: false,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_invite_delivery' as never);
-      if (error) return new Map<string, { status: string; at: string }>();
-      return new Map(((data ?? []) as { user_id: string; status: string; status_at: string }[]).map(r => [r.user_id, { status: r.status, at: r.status_at }]));
+      if (error) return new Map<string, { status: string; at: string; error: unknown }>();
+      return new Map(((data ?? []) as { user_id: string; status: string; status_at: string; error?: unknown }[]).map(r => [r.user_id, { status: r.status, at: r.status_at, error: r.error ?? null }]));
     },
   });
   const autoReminders = useQuery({ queryKey: ['admin-auto-reminder-due'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
@@ -930,6 +931,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               </div>}
             </SwipeDismiss>;
           })()}
+          {/* An invitation that did not arrive: why, whether it will be tried again on its own, and a manual resend. */}
+          {(() => { const d = open && s === 'waiting' && !a.is_suspended ? inviteDelivery.data?.get(a.id) : undefined; if (d?.status !== 'failed') return null; const autoAt = autoReminders.data?.get(a.id);
+            return <div className="mx-2.5 mt-2 space-y-1.5 rounded-lg bg-destructive/10 px-2 py-1.5 text-xs">
+              <p className="font-semibold text-destructive">ההודעה האחרונה לא נמסרה ({statusWhen(d.at)})</p>
+              <p>{messageFailureReason({ status_errors: d.error })}</p>
+              <p className="text-muted-foreground">{autoAt ? `ניסיון נוסף יישלח אוטומטית ${new Date(autoAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}. אפשר גם לשלוח עכשיו.` : 'אין ניסיון חוזר אוטומטי. אפשר לשלוח שוב ידנית.'}</p>
+              {phone && <div className="flex justify-end"><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>שליחה חוזרת</Button></div>}
+            </div>; })()}
           {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
             {/* Always the next message waiting to go out, to move the user on to steady daily use. */}

@@ -52,7 +52,7 @@ export function SuperAdminSectionSelect() {
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent side="bottom" avoidCollisions={false} collisionPadding={8} className="max-h-[calc(var(--radix-select-content-available-height)_-_8px)]">
           {ADMIN_SECTIONS.map((item) => (
             <SelectItem key={item.value} value={item.value}>
               <span className="flex items-center gap-2">

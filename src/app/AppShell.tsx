@@ -21,6 +21,7 @@ import { CreditRateSync } from '@/hooks/useCreditRate';
 import { Toaster as Sonner } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider } from '@/hooks/useAuth';
+import { BulkModeRunner } from '@/components/admin/users/bulkModeJob';
 import { DemoViewBar } from '@/components/demo/DemoViewBar';
 import { PersonalLanguageProvider } from '@/i18n/personalLanguage';
 import { WhiteLabelProvider } from '@/hooks/useWhiteLabel';
@@ -141,6 +142,7 @@ function AppTree({ queryClient }: { queryClient: QueryClient }) {
             <WhiteLabelProvider>
             <DemoModeProvider>
             <RitaCallUpdates />
+            <BulkModeRunner />
             <BuyerSearchProgress />
             <CreditsUpgradeDialog />
             <ElectionTypeProvider>
