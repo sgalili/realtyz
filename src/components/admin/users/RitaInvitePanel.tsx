@@ -48,8 +48,8 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
   const [editing, setEditing] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [body, setBody] = useState('');
-  // The personal WhatsApp is the default; the official line uses an approved template chosen here.
-  const [via, setVia] = useState<'personal' | 'official'>('personal');
+  // TORAFF's official line is the default (an approved template chosen here); the personal WhatsApp only when picked.
+  const [via, setVia] = useState<'personal' | 'official'>('official');
   const [templates, setTemplates] = useState<Tpl[]>([]);
   const [tplName, setTplName] = useState('');
   const [personalReady, setPersonalReady] = useState(true);

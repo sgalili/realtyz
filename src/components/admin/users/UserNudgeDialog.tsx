@@ -144,10 +144,10 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   /** opened: the chat was only opened in my WhatsApp, so the send waits for my confirmation on the card. */
   onSent: (account: NudgeAccount, text: string, via: string, opened?: boolean) => void;
 }) {
-  const [channel, setChannel] = useState<Channel>('personal');
+  const [channel, setChannel] = useState<Channel>('official');
   // From my WhatsApp the message ends, by default, with a short TORAFF link to the official number: the user opens the chat there and Rita carries on.
   const [withLink, setWithLink] = useState(true);
-  const [identity, setIdentity] = useState<Who>('self');
+  const [identity, setIdentity] = useState<Who>('rita');
   const who: Who = identity;
   const [text, setText] = useState('');
   const [line, setLine] = useState('');
@@ -181,7 +181,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   const name = firstName(account?.full_name) || 'המשתמש';
   const phone = cleanIntlPhone(account?.phone);
 
-  useEffect(() => { if (target) { setChannel('personal'); setIdentity('self'); setWithLink(true); } }, [target]);
+  useEffect(() => { if (target) { setChannel('official'); setIdentity('rita'); setWithLink(true); } }, [target]);
   useEffect(() => {
     if (!target) return;
     if (target.reminder) { setText(joinReminderText(target.account, who, channel, adminFirst)); return; }
