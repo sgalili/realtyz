@@ -64,6 +64,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'public-listing-view', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-19a' },
+  { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
   { name: 'rita-engage', rev: '2026-12-19c' },
   { name: 'grow-payments', rev: '2026-12-19a' },
