@@ -3753,6 +3753,13 @@
       "when": 1797582013380,
       "tag": "0534_admin_bulk_lead_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 535,
+      "version": "7",
+      "when": 1797590393009,
+      "tag": "0535_run_pending_welcome_official_and_bulk_lead_mode",
+      "breakpoints": true
     }
   ]
 }

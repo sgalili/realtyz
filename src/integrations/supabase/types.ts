@@ -8416,6 +8416,7 @@ export type Database = {
           commission_amount: number | null
           commission_currency: string | null
           created_at: string | null
+          created_by_bulk: boolean
           deal_type: string
           drip_last_sent_at: string | null
           drip_stage: number
@@ -8481,6 +8482,7 @@ export type Database = {
           commission_amount?: number | null
           commission_currency?: string | null
           created_at?: string | null
+          created_by_bulk?: boolean
           deal_type?: string
           drip_last_sent_at?: string | null
           drip_stage?: number
@@ -8544,6 +8546,7 @@ export type Database = {
           commission_amount?: number | null
           commission_currency?: string | null
           created_at?: string | null
+          created_by_bulk?: boolean
           deal_type?: string
           drip_last_sent_at?: string | null
           drip_stage?: number
@@ -14834,6 +14837,12 @@ export type Database = {
       admin_broker_onboarding_statuses: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      admin_bulk_lead_mode: {
+        Args: { _mode: string; _names: string[]; _phones: string[] }
+        Returns: {
+          lead_id: string
+        }[]
       }
       admin_classify_verified_broker_genders: {
         Args: { _process?: boolean }
