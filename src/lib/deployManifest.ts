@@ -47,6 +47,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219020000_rita_push_prefs', what: 'ריטה שואלת אם מתאים לקבל ממנה פושים, ומאפשרת לבחור מה לקבל ומתי' },
   { name: '20261219030000_auto_reminder_due', what: 'ספירה לאחור על כפתור התזכורת עד שהתזכורת האוטומטית יוצאת' },
   { name: '20261219040000_welcome_official_default', what: 'הברכה האוטומטית לנרשמים חדשים יוצאת מהוואטסאפ הרשמי' },
+  { name: '20261219050000_admin_bulk_lead_mode', what: 'שינוי מצב מענה אוטומטי לכמה משתמשים בבת אחת, בשרת' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

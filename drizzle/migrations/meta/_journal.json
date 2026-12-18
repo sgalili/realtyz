@@ -3746,6 +3746,13 @@
       "when": 1797581953380,
       "tag": "0533_welcome_official_default",
       "breakpoints": true
+    },
+    {
+      "idx": 534,
+      "version": "7",
+      "when": 1797582013380,
+      "tag": "0534_admin_bulk_lead_mode",
+      "breakpoints": true
     }
   ]
 }
