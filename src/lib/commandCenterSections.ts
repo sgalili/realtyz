@@ -9,7 +9,7 @@ export const RITA_TABS: SectionTab[] = ['tasks', 'demos', 'calls'];
 export function sectionOf(task: CommandTask): SectionTab {
   if (task.source === 'imported_task') return 'tasks';
   if (task.source === 'imported_activity') return 'calls';
-  if (task.source === 'note') return task.actionType === 'interaction' ? 'calls' : 'notes';
+  if (task.source === 'note') return task.actionType === 'interaction' || task.actionType === 'message' ? 'calls' : 'notes';
   if (task.source === 'meeting') return task.actionType === 'call' ? 'calls' : 'tasks';
   if (task.actionType === 'call') return 'calls';
   return 'tasks';
