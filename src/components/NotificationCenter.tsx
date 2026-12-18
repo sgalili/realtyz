@@ -170,8 +170,8 @@ export default function NotificationCenter() {
     queryKey: ['visitor-whatsapp-alerts', user?.id], enabled: !!user?.id, refetchInterval: 5_000,
     queryFn: async () => {
       if (!user?.id) return [];
-      const { data, error } = await supabase.from('notifications').select('id, title, body, created_at, event_type, deep_link')
-        .eq('user_id', user.id).in('event_type', ['visitor_whatsapp', 'template_approved', 'human_handoff', 'app_feedback', 'green_instance_alert', 'brightdata_balance']).order('created_at', { ascending: false }).limit(30);
+      const { data, error } = await supabase.from('notifications').select('id, title, body, created_at, event_type, deep_link, delivery_result')
+        .eq('user_id', user.id).in('event_type', ['visitor_whatsapp', 'template_approved', 'human_handoff', 'app_feedback', 'green_instance_alert', 'brightdata_balance', 'rita_team_question']).order('created_at', { ascending: false }).limit(30);
       if (error) throw error;
       return data ?? [];
     },
@@ -523,6 +523,9 @@ export default function NotificationCenter() {
           </NotifRow>}
           {showAdmin && visibleVisitors.map(n => {
             const key = `visitor-${n.id}`;
+            if (n.event_type === 'rita_team_question') return <NotifRow key={key} unread={!viewedIds.has(key)} onDelete={() => deleteOne([key])}>
+              <RitaTeamAnswer notification={n} onDone={() => markViewed(key)} />
+            </NotifRow>;
             return <NotifRow key={key} unread={!viewedIds.has(key)} onDelete={() => deleteOne([key])}>
               <Button variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start whitespace-normal text-right" onClick={() => { markViewed(key); if (n.event_type === 'app_feedback' && (n.deep_link?.startsWith('/contact?feedback=') || n.deep_link?.startsWith('/feedback?feedback='))) { setOpen(false); navigate(n.deep_link.replace('/contact?', '/feedback?')); } else if (n.event_type === 'template_approved') { setOpen(false); navigate('/campaigns?tab=broadcast&channel=whatsapp'); } else if ((n.event_type === 'green_instance_alert' || n.event_type === 'brightdata_balance') && n.deep_link) { setOpen(false); navigate(n.deep_link); } }}>
                 <span className="text-sm font-semibold">{n.title}</span><span className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{n.body}</span>
@@ -703,4 +706,30 @@ function NotifRow({
       </Button>
     </div>
   );
+}
+
+/** A question Rita escalated: the answer is saved for Rita to learn from, and she answers alone from then on. */
+function RitaTeamAnswer({ notification, onDone }: { notification: { id: string; title: string; body: string; deep_link: string | null; delivery_result?: unknown }; onDone: () => void }) {
+  const meta = (notification.delivery_result ?? {}) as { question?: string };
+  const question = meta.question || notification.body.replace(/^❓\s*[^:]*:\s*/, '');
+  const [answer, setAnswer] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const { user } = useAuth();
+  const save = async () => {
+    if (!answer.trim()) return;
+    setSaving(true);
+    const { error } = await (supabase.from as any)('rita_team_answers').insert({ question, answer: answer.trim(), notification_id: notification.id, created_by: user?.id ?? null });
+    setSaving(false);
+    if (error) { toast.error('השמירה נכשלה. נסו שוב.'); return; }
+    setSaved(true); onDone(); toast.success('ריטה למדה את התשובה ותענה כך מעכשיו');
+  };
+  return <div className="min-w-0 flex-1 space-y-1.5 px-3 py-2 text-right">
+    <span className="block text-sm font-semibold">{notification.title}</span>
+    <span className="block whitespace-pre-wrap break-words text-sm text-muted-foreground">{notification.body}</span>
+    {saved ? <span className="block text-xs font-semibold text-success">התשובה נשמרה, ריטה תשתמש בה בפעם הבאה</span> : <>
+      <textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={2} placeholder="התשובה הנכונה, ריטה תלמד אותה" aria-label="תשובה לריטה" className="w-full resize-none rounded-md border bg-background px-2 py-1.5 text-sm" />
+      {answer.trim() && <Button size="sm" className="h-7 bg-success text-success-foreground hover:bg-success/90" disabled={saving} onClick={() => void save()}>{saving ? 'שומרת…' : 'שמירה ולמידה'}</Button>}
+    </>}
+  </div>;
 }

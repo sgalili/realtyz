@@ -1,6 +1,6 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("ai-agent", "2026-12-18h");
+reportDeployed("ai-agent", "2026-12-18i");
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
@@ -868,11 +868,12 @@ async function handleRita(req: Request): Promise<Response> {
           const rows = ((admins ?? []) as { user_id: string }[]).map((a) => ({
             user_id: a.user_id,
             lead_id: null,
-            event_type: "critical_question",
+            event_type: "rita_team_question",
             title: "ריטה צריכה תשובה מהצוות",
             body: `❓ ${who}: ${questions.join(" · ").slice(0, 600)}`,
             deep_link: lead_id ? `/lead-crm/${lead_id}` : "/super-admin",
             channel: "in_app",
+            delivery_result: { question: questions.join(" · ").slice(0, 600), asker: who, lead_id: lead_id ?? null },
           }));
           if (rows.length) await supabase.from("notifications").insert(rows);
         } catch (e) { console.warn("team question notify failed:", e); }
