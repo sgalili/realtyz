@@ -134,6 +134,6 @@ export function SignupDetails({ account, name, office, role, counts, onOpenCrm }
       {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words font-medium" dir={label === 'טלפון' || label === 'אימייל' ? 'ltr' : undefined} style={{ textAlign: 'right' }}>{value}</dd></div>)}
     </dl>
     <RitaReplayButton id={account.id} name={name} />
-    <ActivityFeed rows={feed.data} loading={feed.isLoading} failed={feed.isError} userName={name} userAvatar={account.avatar_url} userGender={account.gender} className="max-h-96" />
+    <ActivityFeed rows={feed.data} loading={feed.isLoading} failed={feed.isError} userName={name} userAvatar={account.avatar_url} userGender={account.gender} className="max-h-96" chainScroll />
   </div>;
 }
