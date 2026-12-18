@@ -104,7 +104,7 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
   tables.action_pricing = ([
     ['social_post', 'יצירה ופרסום פוסט Facebook בקבוצה', 'פוסט', 25], ['instagram_post', 'יצירת פוסט Instagram', 'פוסט', 25],
     ['whatsapp_marketing', 'הודעת וואטסאפ שיווקית', 'חלון הודעות', 35], ['sms', 'הודעת SMS', 'הודעה', 10], ['email', 'הודעת אימייל', 'הודעה', 2],
-    ['ai_heavy', 'ניתוח נכס חכם ב-AI', 'ניתוח', 50], ['rita_chat', 'שיחה עם ריטה', 'שיחה', 25], ['ai_call_minute', 'שיחת טלפון עם ריטה', 'דקה', 150], ['ivr_minute', 'הודעה קולית מוקלטת', 'דקה', 40],
+    ['ai_heavy', 'ניתוח נכס חכם ב-AI', 'ניתוח', 50], ['rita_chat', 'שיחה עם ריטה', 'שיחה', 25], ['ai_call_minute', 'שיחת טלפון עם ריטה', 'דקה', 150], ['ai_voice_app_minute', 'שיחה קולית עם ריטה באפליקציה', 'דקה', 50], ['ivr_minute', 'הודעה קולית מוקלטת', 'דקה', 40],
   ] as const).map(([action_key, label_he, unit_he, price_agorot], sort_order) => ({ id: action_key, action_key, label_he, unit_he, price_agorot, sort_order }));
   tables.rotating_messages = ['ריטה מסננת פניות בזמן שאתם מתמקדים בלקוחות', 'הנכסים, השיחות והמשימות במקום אחד', 'נרשמים ומתחילים לנהל את המשרד עם ריטה'].map((message_text,i) => ({ id: demoId(1500+i), role_key: 'guest', message_text, action_path: '/auth', sort_order: i, is_active: true }));
   listings.forEach((listing,i) => Object.assign(listing, { media_photos: listing.photos, image_url: listing.photos[0] }));

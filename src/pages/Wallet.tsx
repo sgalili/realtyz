@@ -27,10 +27,23 @@ type LedgerRow = {
 type Card = { id: string; brand: string | null; last4: string | null; exp_month: number | null; exp_year: number | null; status: string; auto_recharge_enabled: boolean; recharge_amount: number; last_charge_error: string | null };
 
 const TYPE_LABEL: Record<string, string> = {
-  topup: 'הפקדה', launch_bonus: 'בונוס הצטרפות', referral_reward: 'תגמול הפניה', manual_adjustment: 'התאמה ידנית',
+  topup: 'הפקדה', launch_bonus: 'מתנת הצטרפות', referral_reward: 'תגמול הפניה', manual_adjustment: 'התאמה ידנית',
   usage_deduction: 'שימוש בשירותים', affiliate_lead_charge: 'תשלום על פנייה', affiliate_lead_reward: 'תגמול שותף על פנייה',
   dispute_refund: 'החזר מחלוקת', action_charge: 'שימוש בפעולה',
 };
+/**
+ * What a user sees in the wallet tables: no manual or system adjustments and no daily bonus refills.
+ * The signup gift (20 credits) shows once, as "מתנת הצטרפות", on the date it was first given.
+ */
+function visibleLedger(rows: LedgerRow[]): LedgerRow[] {
+  const isGift = (r: LedgerRow) => r.amount_ils > 0 && (r.type === 'launch_bonus' || (r.type === 'manual_adjustment' && /הצטרפות/.test(r.note ?? '')));
+  const gifts = rows.filter(isGift);
+  const gift = gifts[gifts.length - 1];
+  const real = rows.filter((r) => r.type !== 'manual_adjustment' && r.type !== 'launch_bonus' && !/בונוס יומי/.test(r.note ?? ''));
+  if (!gift) return real;
+  const giftRow: LedgerRow = { ...gift, type: 'launch_bonus', note: 'מתנת הצטרפות', actor_id: null, actor_name: null };
+  return [...real, giftRow].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
 const TIER_LABEL: Record<number, string> = { 1: 'טופס', 2: 'וואטסאפ עם ריטה', 3: 'שיחת טלפון' };
 const DEPOSIT_TYPES = new Set(['topup', 'launch_bonus', 'referral_reward', 'manual_adjustment', 'dispute_refund']);
 export const ils = (n: number) => fmtILS(n);
@@ -82,8 +95,10 @@ export default function Wallet() {
     },
   });
 
-  const deposits = useMemo(() => ledger.filter((r) => r.amount_ils > 0 && DEPOSIT_TYPES.has(r.type)), [ledger]);
-  const payments = useMemo(() => ledger.filter((r) => r.amount_ils < 0 || !DEPOSIT_TYPES.has(r.type)), [ledger]);
+  // Only real movements are shown: system adjustments and the daily bonus are hidden; the signup gift appears once.
+  const visible = useMemo(() => visibleLedger(ledger), [ledger]);
+  const deposits = useMemo(() => visible.filter((r) => r.amount_ils > 0 && DEPOSIT_TYPES.has(r.type)), [visible]);
+  const payments = useMemo(() => visible.filter((r) => r.amount_ils < 0 || !DEPOSIT_TYPES.has(r.type)), [visible]);
   const locked = !!wallet?.lockedAt;
 
   const target = (r: LedgerRow) => [r.listing_title, r.listing_city].filter(Boolean).join(' · ') || r.lead_name || '—';

@@ -1,4 +1,4 @@
-import { Bot, Mail, MessageCircle, MessageSquare, Phone, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { Bot, Mail, Mic, MessageCircle, MessageSquare, Phone, Sparkles, Users, type LucideIcon } from 'lucide-react';
 
 /**
  * Single source of truth for credit ⇄ ILS conversion.
@@ -51,6 +51,7 @@ export const ACTION_META: Record<string, { icon: LucideIcon; tone: string }> = {
   rita_chat: { icon: Bot, tone: 'bg-secondary text-secondary-foreground' },
   group_post: { icon: Users, tone: 'bg-primary/15 text-primary' },
   ai_call_minute: { icon: Phone, tone: 'bg-destructive/15 text-destructive' },
+  ai_voice_app_minute: { icon: Mic, tone: 'bg-primary/15 text-primary' },
   ivr_minute: { icon: Phone, tone: 'bg-amber-500/15 text-amber-600' },
 };
 

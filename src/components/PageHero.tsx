@@ -648,7 +648,6 @@ export function PageHero() {
               <ArrowRight className="!h-6 !w-6" strokeWidth={2.2} />
             </Button>
           )}
-          {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {(location.pathname === '/affiliate' || location.pathname.startsWith('/affiliate-network')) && <AffiliateProgramHelp />}
           {false && isMyAdsPage && (
             <Button
@@ -768,6 +767,7 @@ export function PageHero() {
 
         {/* Visual left (RTL flex end): page-specific action button */}
         <div className="relative z-30 flex items-center justify-end gap-2" style={{ marginLeft: "-5px" }}>
+          {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {location.pathname === '/dashboard' && <Button size="icon" variant="ghost" onClick={() => { const index = (location.state as { __TSR_index?: number } | null)?.__TSR_index; if (typeof index === 'number' && index > 0) navigate(-1); else navigate('/properties'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           

@@ -25,6 +25,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218060000_rita_window_nudge', what: 'פנייה של ריטה לפני סגירת חלון 24 השעות' },
   { name: '20261218070000_rita_chat_threads', what: 'כמה שיחות נפרדות עם ריטה' },
   { name: '20261218080000_rita_voice_billing', what: 'חיוב שיחות קול עם ריטה ופירוט מי ביצע כל תנועה בארנק' },
+  { name: '20261218120000_rita_app_voice_price', what: 'מחיר נפרד לשיחה קולית עם ריטה באפליקציה: 2 קרדיטים לדקה' },
   { name: '20261218090000_rita_scheduled_invites', what: 'תזמון יום ושעה להזמנות של ריטה' },
   { name: '20261218100000_remove_old_free_credits', what: 'איפוס ל-20 קרדיטים מתנה: הסרת ה-20 הישנים חינם לחודש' },
   { name: '20261218110000_activity_ignore_adjustments', what: 'תיקון מצב המשתמשים: עדכון ארנק של המערכת לא נחשב פעילות' },
