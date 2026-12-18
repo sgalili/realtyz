@@ -40,14 +40,14 @@ const DAY = 86400000;
 const nudgeOf = (s: StatusKey): NudgeStatus => s === 'waiting' ? 'stuck' : s;
 const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edge: string }> = {
   waiting: { label: 'ממתין', chip: 'bg-muted text-muted-foreground', ring: 'ring-muted-foreground', edge: 'border-s-muted-foreground' },
-  new: { label: 'חדש', chip: 'bg-primary/10 text-primary', ring: 'ring-primary', edge: 'border-s-primary' },
+  new: { label: 'חדש', chip: 'bg-orange-500/10 text-orange-500', ring: 'ring-orange-500', edge: 'border-s-orange-500' },
   active: { label: 'פעיל', chip: 'bg-success/15 text-success', ring: 'ring-success', edge: 'border-s-success' },
   dormant: { label: 'רדום', chip: 'bg-warning/15 text-warning', ring: 'ring-warning', edge: 'border-s-warning' },
   stuck: { label: 'תקוע', chip: 'bg-destructive/10 text-destructive', ring: 'ring-destructive', edge: 'border-s-destructive' },
 };
 const TABS: { key: TabKey; label: string; tile: string }[] = [
   { key: 'all', label: 'כולם', tile: 'text-foreground bg-muted/60 border-border' },
-  { key: 'new', label: 'חדשים', tile: 'text-primary bg-primary/10 border-primary/30' },
+  { key: 'new', label: 'חדשים', tile: 'text-orange-500 bg-orange-500/10 border-orange-500/30' },
   { key: 'active', label: 'פעילים', tile: 'text-success bg-success/10 border-success/30' },
   { key: 'dormant', label: 'רדומים', tile: 'text-warning bg-warning/10 border-warning/30' },
   { key: 'stuck', label: 'תקועים', tile: 'text-destructive bg-destructive/10 border-destructive/30' },
@@ -168,7 +168,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const pulse = useUsersPulse(allIds);
   const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? null;
   // Imported accounts that never signed in get the "waiting" status; that tab shows the broker import queue inline.
-  // "כולם" counts every live account and equals the sum of the five status tiles. Archived accounts show only in the archive.
+  // "כולם" counts every live account except those waiting for a first sign in, and equals the sum of the other status tiles. Archived accounts show only in the archive.
   const allAccounts = useMemo(() => loginFilter === 'all' ? rawAccounts : rawAccounts.filter(a => !!signedInOf(a) === (loginFilter === 'yes')), [rawAccounts, loginFilter, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useMemo(() => allAccounts.filter(a => !a.archived_at), [allAccounts]);
   const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at), [allAccounts]);
@@ -590,12 +590,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const newestFirst = (xs: CommandAccount[]) => [...xs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const sorted = useMemo(() => newestFirst(live), [live]);
   const withStatus = newestFirst(live).map(a => ({ a, s: statusOf(a) }));
-  const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? true : row.s === key;
-  // "כולם" is exactly the sum of waiting, new, active, dormant and stuck.
+  const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? row.s !== 'waiting' : row.s === key;
+  // "כולם" is exactly the sum of new, active, dormant and stuck (waiting stays in its own tab).
   const waitingView = tab === 'waiting' && !searching && !archiveView;
   const [brokerMatchIds, setBrokerMatchIds] = useState<string[] | null>(null);
   const brokerMatch = useMemo(() => brokerMatchIds ? new Set(brokerMatchIds) : null, [brokerMatchIds]);
-  const count = (key: TabKey) => key === 'all' ? withStatus.length : withStatus.filter(r => inTab(key, r)).length;
+  const count = (key: TabKey) => withStatus.filter(r => inTab(key, r)).length;
   const visible = searching ? newestFirst(allAccounts).map(a => ({ a, s: statusOf(a) }))
     : archiveView ? newestFirst(archived).map(a => ({ a, s: statusOf(a) }))
     : withStatus.filter(r => inTab(tab, r) && (!waitingView || !brokerMatch || brokerMatch.has(r.a.id)));
