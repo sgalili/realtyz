@@ -1342,7 +1342,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                   />
                   {r.localId && (() => { const card = managedCard(r); const localId = r.localId; const title = card.title || 'נכס'; return (
                     <div id={`profile-property-${card.id}`} data-expanded-card={expandedCardKey === r.key || undefined} className="col-span-full min-w-0 scroll-mt-20">
-                      <AnimatedExpansion open={expandedCardKey === r.key}>
+                      <AnimatedExpansion natural open={expandedCardKey === r.key}>
                         {expandedCardKey === r.key && <div className="space-y-3 rounded-lg border bg-card p-3 lg:p-5">
                           {editingCardId === localId
                             ? <EditPropertyDialog inline open property={{ ...((r.raw ?? {}) as Record<string, unknown>), id: localId } as never} onOpenChange={value => { if (!value) setEditingCardId(null); }} onSaved={() => { setEditingCardId(null); afterInlineEdit(); }} />
