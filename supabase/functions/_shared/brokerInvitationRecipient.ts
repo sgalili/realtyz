@@ -38,6 +38,8 @@ export async function readBrokerInvitationRecipient(admin: any, brokerId: string
 
 /** Persist only the invitation identity, so replies and consumed OTPs reuse the existing account. */
 export async function bindBrokerInvitationProfilePhone(admin: any, brokerId: string, phone: string) {
+  const { data: line } = await admin.from('broker_wa_scanner_settings').select('scanner_phone').eq('id', true).maybeSingle();
+  if (line?.scanner_phone === phone) throw new Error('המספר בפרופיל הוא המספר של קו הסריקה ולא של המתווך. ההזמנה לא נשלחה.');
   const { error } = await admin.from('broker_whatsapp_contacts').upsert({
     broker_id: brokerId, workspace_owner_id: brokerId, whatsapp_phone: phone,
     whatsapp_link: `https://wa.me/${phone}`, source_url: 'profile',

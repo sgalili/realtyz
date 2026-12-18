@@ -8,7 +8,7 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-engage', '2026-12-19a');
+reportDeployed('rita-engage', '2026-12-19b');
 
 const OFFICIAL = '972537983832';
 // A personal WhatsApp number that sends many messages in a burst gets blocked: a few go now, a short random pause between
@@ -344,6 +344,8 @@ Deno.serve(async req => {
       actor_type: 'ai_agent', actor_id: by, actor_label: 'ריטה', content: `הזמנה של ריטה:\n${full}`,
       metadata: { source: 'super_admin_user_note', kind: 'nudge', target_user_id: p.id, via: wa },
     });
+    // A sent WhatsApp invitation marks the waiting broker as invited, so the card moves on to the next step.
+    if (wa.startsWith('sent')) await admin.from('admin_broker_onboarding').update({ invited_at: new Date().toISOString() }).eq('user_id', p.id).is('invited_at', null);
     results.push({ user_id: p.id, app: !appErr, whatsapp: wa });
   }
   if (due.length) {

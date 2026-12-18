@@ -41,7 +41,7 @@ import { activeImportHistoryIds } from '@/lib/importHistoryActivity';
 import { firstContactBody } from '../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { brokerUserError } from '../../../supabase/functions/_shared/brokerRecovery';
-import { matchesPendingBroker, pendingBrokerCounts, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
+import { matchesPendingBroker, pendingBrokerCounts, pendingBrokerOptions, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
 
 export type ContactBroker = { created_at?: string; user_id: string; full_name: string; phone: string | null; whatsapp_phone?: string | null; whatsapp_link?: string | null; email: string | null; license_number: string | null; office_name: string | null; office_logo_url?: string | null; avatar_url?: string | null; is_developer?: boolean; profile_license?: string | null; city?: string | null; license_verified?: boolean; registry_no_match?: boolean; gender?: string | null; drafts: number; yad2_total?: number | null; importing?: boolean; yad2_total_projects?: number | null; projects?: number; apartments?: number; contact_status: 'pending_contact' | 'complete'; first_login_at: string | null; first_invitation_at?: string | null; email_consent_at: string | null; email_invited_at: string | null };
 
@@ -502,7 +502,16 @@ export function PendingBrokerToolbar({ onMatch }: { onMatch: (ids: string[] | nu
   const counts = pendingBrokerCounts(rows, states);
   const key = pendingFilter === 'all' ? '' : rows.filter(row => matchesPendingBroker(row, pendingFilter, states)).map(b => b.user_id).join(',');
   useEffect(() => { onMatch(pendingFilter === 'all' ? null : key ? key.split(',') : []); }, [pendingFilter, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <BrokerScannerPanel filter={pendingFilter} onFilterChange={setPendingFilter} filterCounts={counts} totalCount={rows.length} />;
+  const label = pendingBrokerOptions.find(([k]) => k === pendingFilter)?.[1];
+  const shown = key ? key.split(',').length : 0;
+  // The chosen filter stays visible above the list, with how many it shows, so a selection never looks like nothing happened.
+  return <>
+    <BrokerScannerPanel filter={pendingFilter} onFilterChange={value => { setPendingFilter(value); window.scrollTo({ top: 0, behavior: 'smooth' }); }} filterCounts={counts} totalCount={rows.length} />
+    {pendingFilter !== 'all' && label && <div role="status" className="mt-1.5 flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm">
+      <span className="min-w-0 flex-1 truncate">מוצגים רק: <b>{label}</b> ({shown})</span>
+      <button type="button" className="shrink-0 rounded-full p-0.5 hover:bg-primary/15" aria-label="ביטול הסינון" title="ביטול הסינון" onClick={() => setPendingFilter('all')}><X className="h-4 w-4" /></button>
+    </div>}
+  </>;
 }
 
 export type BrokerContactView = 'pending' | 'imports' | 'sends';
