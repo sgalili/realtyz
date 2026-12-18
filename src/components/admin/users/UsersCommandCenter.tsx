@@ -188,13 +188,21 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const allIds = useMemo(() => rawAccounts.map(a => a.id), [rawAccounts]);
   const pulse = useUsersPulse(allIds);
   const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? null;
+  /** Anything the user did on their own: a listing they added (not one we imported), a message to Rita, or a real action. A user who acted never waits, even when no sign in was recorded. */
+  const actedOnOwn = (id: string) => {
+    const total = Math.max(listingsOf(id), pulse.liveListingsOf(id));
+    const own = total - Math.min(importedListingsOf(id), total);
+    const raw = pulse.lastActionOf(id);
+    return own > 0 || pulse.messagesOf(id) > 0 || (!!raw && !(raw.kind === 'listing' && own === 0) && raw.kind !== 'login');
+  };
+  const isWaiting = (a: CommandAccount) => isImported(a.id) && !signedInOf(a) && !actedOnOwn(a.id);
   // Imported accounts that never signed in get the "waiting" status; that tab shows the broker import queue inline.
   // "כולם" counts every live account except those waiting for a first sign in, and equals the sum of the other status tiles. Archived accounts show only in the archive.
   const allAccounts = useMemo(() => loginFilter === 'all' ? rawAccounts : rawAccounts.filter(a => !!signedInOf(a) === (loginFilter === 'yes')), [rawAccounts, loginFilter, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useMemo(() => allAccounts.filter(a => !a.archived_at), [allAccounts]);
   const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at), [allAccounts]);
-  const waiting = live.filter(a => isImported(a.id) && !signedInOf(a));
-  const accounts = useMemo(() => live.filter(a => !(isImported(a.id) && !(pulse.signedInOf(a.id) ?? a.last_sign_in_at))), [live, isImported, pulse]);
+  const waiting = live.filter(isWaiting);
+  const accounts = useMemo(() => live.filter(a => !isWaiting(a)), [live, isImported, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
   const [archiveView, setArchiveView] = useSessionState<boolean>('admin-users:archive', false, (v): v is boolean => typeof v === 'boolean');
   const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
   const pressProps = (id: string) => ({
@@ -510,7 +518,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             {/* Instead of invitations: the one next step for this user, and a nudge from Rita to take it. */}
             {(() => { const step = nextStepOf(a); return <div className="mx-3 mt-2 flex items-center gap-2 rounded-lg bg-primary/5 px-2 py-1.5 text-xs">
               <span className="min-w-0 flex-1"><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></span>
-              {intlPhone(a.phone) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(statusOf(a)), credits: balanceOf(a.id) ?? 0, step })}>לדחוף לצעד הבא</Button>}
+              {intlPhone(a.phone) && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(statusOf(a)), credits: balanceOf(a.id) ?? 0, step })}>לדחוף לצעד הבא</Button>}
             </div>; })()}
             {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
               {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
@@ -578,7 +586,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   };
   const statusOf = (a: CommandAccount): StatusKey => {
     // Imported accounts that never signed in wait in the broker import queue.
-    if (isImported(a.id) && !signedInOf(a)) return 'waiting';
+    if (isWaiting(a)) return 'waiting';
     const raw = pulse.lastActionOf(a.id);
     // Listings we imported are not the user's activity: a "listing" action counts only when the user added a listing of their own.
     const last = raw && !(raw.kind === 'listing' && ownListings(a.id) === 0) ? raw : null;
@@ -626,6 +634,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
   // Every tab, the archive and the search read like a live feed: the latest action (or sign in, or signup) first, the oldest last.
   const liveAt = (a: CommandAccount) => Math.max(Date.parse(pulse.lastActionOf(a.id)?.at ?? '') || 0, Date.parse(signedInOf(a) ?? '') || 0, Date.parse(a.created_at) || 0);
+  // The automatic 24 hour reminder that will go out on its own, per invited broker: the reminder button counts down to it.
+  const autoReminders = useQuery({ queryKey: ['admin-auto-reminder-due'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
+    const { data, error } = await (supabase.rpc as any)('admin_auto_reminder_due');
+    if (error) return new Map<string, string>();
+    return new Map(((data ?? []) as { user_id: string; due_at: string }[]).map(r => [r.user_id, r.due_at]));
+  } });
   const scheduledInvites = useQuery({ queryKey: ['rita-scheduled-invites'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
     const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'scheduled' } });
     if (error || data?.error) return new Map<string, string>();
@@ -912,7 +926,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               if (queuedAt) return <span className="min-w-0 flex-1 font-semibold">ההזמנה של ריטה מתוזמנת ל{new Date(queuedAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</span>;
               return <>{sentInvite && <span className="shrink-0 font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור:</span>}</>; })()}
             {!scheduledInvites.data?.get(a.id) && <span className="line-clamp-2 min-w-0 flex-1">"{s === 'waiting' && notInvited(a.id) && !lastNudge ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,') : s === 'waiting' ? joinReminderText({ ...a, gender: genderOf(a) }, 'self', 'personal', adminFirst) : stepLine(pushStepOf(a, lastNudge?.content), a, false, nudgeOf(s), credits)}"</span>}
-            {phone && !scheduledInvites.data?.get(a.id) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>{s === 'waiting' && notInvited(a.id) && !lastNudge ? 'הזמנה' : 'תזכורת'}</Button>}
+            {phone && !scheduledInvites.data?.get(a.id) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>{s === 'waiting' && notInvited(a.id) && !lastNudge ? 'הזמנה' : 'תזכורת'}{autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
           </div>}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
@@ -936,4 +950,16 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
     <UserNudgeDialog target={nudge ? { ...nudge, account: { ...nudge.account, gender: genderOf(nudge.account) }, ...(isImported(nudge.account.id) && !signedInOf(nudge.account as CommandAccount) ? (notInvited(nudge.account.id) && !(notes.data?.[nudge.account.id] ?? []).some(n => n.kind === 'nudge') ? { firstInvite: { roles: /יזמ/.test(roleLabel(nudge.account.id)) ? ['developer'] : ['agent'] } } : { reminder: true }) : {}) } : null} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
   </section>;
+}
+
+/** Counts down to a message that goes out on its own: minutes and hours, and days only when there are any. */
+function AutoCountdown({ at }: { at: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
+  const left = Math.max(0, new Date(at).getTime() - now);
+  if (!left) return null;
+  const mins = Math.floor(left / 60_000), d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+  const clock = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  const text = d > 0 ? `${d === 1 ? 'יום' : `${d} ימים`} ו ${clock}` : clock;
+  return <span className="text-[10px] font-normal tabular-nums opacity-90" title="התזכורת תישלח אוטומטית בעוד" aria-label={`נשלחת אוטומטית בעוד ${text}`}>אוטומטית בעוד {text}</span>;
 }

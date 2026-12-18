@@ -45,6 +45,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219001000_broker_wa_audit_fast', what: 'בדיקת התאמת מספרי וואטסאפ מהירה, בלי חריגת זמן' },
   { name: '20261219010000_user_activity_truth', what: 'כרטיסי משתמשים: רק פעילות אמיתית של המשתמש, וזיהוי הזמנה מכל ערוץ' },
   { name: '20261219020000_rita_push_prefs', what: 'ריטה שואלת אם מתאים לקבל ממנה פושים, ומאפשרת לבחור מה לקבל ומתי' },
+  { name: '20261219030000_auto_reminder_due', what: 'ספירה לאחור על כפתור התזכורת עד שהתזכורת האוטומטית יוצאת' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
