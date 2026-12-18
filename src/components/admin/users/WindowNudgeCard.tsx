@@ -67,7 +67,7 @@ export function WindowNudgeCard() {
     </div>
     {ritaOpen && <div className="mb-2 rounded-2xl border bg-card p-3 text-right" dir="rtl">
       {/* The regular Rita mode menu for every conversation, to move from notify only to semi or full automation. */}
-      <RitaModeSelector className="w-full" label="מצב ריטה בכל השיחות" value={workspaceRitaMode(settings)} onChange={mode => update(workspaceModePatch(mode)).then(() => toast.success('מצב ריטה עודכן'))} />
+      <RitaModeSelector className="w-full" label="מצב מענה אוטומטי בכל השיחות" value={workspaceRitaMode(settings)} onChange={mode => update(workspaceModePatch(mode)).then(() => toast.success('מצב ריטה עודכן'))} />
       <p className="mt-2 text-xs text-muted-foreground">אפשר לשנות לכל משתמש לחוד מהאייקון בפינה השמאלית התחתונה של הכרטיס שלו.</p>
     </div>}
     {open && <div className="mb-2 rounded-2xl border bg-card p-3 text-right" dir="rtl">
