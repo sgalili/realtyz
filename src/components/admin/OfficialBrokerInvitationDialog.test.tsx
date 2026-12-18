@@ -42,7 +42,7 @@ it('keeps the broker invitation trigger unavailable without either valid recipie
   mockInvocations();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-2', full_name: 'Dana' }} /></QueryClientProvider>);
   await waitFor(() => expect(state.invoke).toHaveBeenCalled());
-  expect(screen.queryByRole('button', { name: 'שליחת הזמנה רשמית ב־WhatsApp' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'שליחת הזמנה רשמית בWhatsApp' })).toBeNull();
   expect(state.invoke.mock.calls.some(([, { body }]) => body.action === 'send')).toBe(false);
 });
 it('does not enable sending when both the personal WhatsApp and profile phone are missing', async () => {
@@ -101,7 +101,7 @@ it('restarts and immediately sends the first consent template, closing only afte
   const send = state.invoke.mock.calls.find(([, { body }]) => body.action === 'send');
   expect(send?.[1].body).toEqual(expect.objectContaining({ action: 'send', broker_id: 'broker-1', request_id: expect.any(String), consent: true, demo: false, attachment_id: null, use_discovered_whatsapp: true }));
   expect(send?.[1].body.request_id).not.toBe(state.restart.mock.calls[0]?.[0].data.requestId);
-  expect(state.toastSuccess).toHaveBeenCalledWith('Meta קיבלה את ההזמנה לשליחה ב־WhatsApp. מסירה לנמען טרם אומתה.');
+  expect(state.toastSuccess).toHaveBeenCalledWith('Meta קיבלה את ההזמנה לשליחה בWhatsApp. מסירה לנמען טרם אומתה.');
 });
 it('does not reset or send when the resend dialog is closed', async () => {
   mockInvocations();

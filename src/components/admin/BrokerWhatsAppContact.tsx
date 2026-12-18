@@ -18,7 +18,7 @@ import { brokerInvitationPhone } from '../../../supabase/functions/_shared/broke
 
 type Job = { id: string; status: string; last_error: string | null; attempts: number };
 const activeStates = ['pending', 'running', 'retry'];
-const labels: Record<string, string> = { pending: 'ממתין לגילוי', running: 'מאתר מספר WhatsApp', retry: 'ממתין לניסיון נוסף', completed: 'המשימה הושלמה', not_found: 'לא נמצא קישור WhatsApp חד־משמעי במודעה', failed: 'הגילוי נכשל' };
+const labels: Record<string, string> = { pending: 'ממתין לגילוי', running: 'מאתר מספר WhatsApp', retry: 'ממתין לניסיון נוסף', completed: 'המשימה הושלמה', not_found: 'לא נמצא קישור WhatsApp חד משמעי במודעה', failed: 'הגילוי נכשל' };
 async function invoke(body: Record<string, unknown>): Promise<{ job: Job | null; contact?: { whatsapp_phone: string } | null }> {
   const call = () => brokerWhatsAppRequest<{ job: Job | null; contact?: { whatsapp_phone: string } | null }>('broker-whatsapp-worker', body);
   return body.action === 'status' ? withBrokerStatusSlot(call) : call();
@@ -66,7 +66,7 @@ export function BrokerWhatsAppContact({ brokerId, name, phone, profilePhone, sta
     </>}
     {!recipientPhone && !busy && <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-lead-whatsapp" aria-label={`גילוי WhatsApp של ${name}`} title="גילוי WhatsApp במודעת יד2" onClick={() => { if(starting.current||busy)return;starting.current=true;enqueue.mutate(brokerId); }}><Search className="h-4 w-4" /></Button>}
     <BrokerScannerInquiry brokerId={brokerId} name={name} hasWhatsApp={!!recipientPhone} lookupStatus={busy ? job?.status ?? 'pending' : undefined} lookupError={job?.last_error} statusSlot={statusSlot} />
-    <Dialog open={sendOpen} onOpenChange={setSendOpen}><DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto text-right"><DialogHeader><DialogTitle>הזמנה ב־WhatsApp ל־{name}</DialogTitle><DialogDescription>מספר וואטסאפ: <span dir="ltr">{recipientPhone ? formatPhoneDisplay(recipientPhone) : ''}</span></DialogDescription></DialogHeader>
+    <Dialog open={sendOpen} onOpenChange={setSendOpen}><DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto text-right"><DialogHeader><DialogTitle>הזמנה בWhatsApp ל{name}</DialogTitle><DialogDescription>מספר וואטסאפ: <span dir="ltr">{recipientPhone ? formatPhoneDisplay(recipientPhone) : ''}</span></DialogDescription></DialogHeader>
       {sendOpen && <OfficialBrokerInvitationPanel broker={{ id: brokerId, full_name: name }} useDiscoveredWhatsApp onClose={() => setSendOpen(false)} />}
     </DialogContent></Dialog>
   </span>;

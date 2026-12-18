@@ -224,7 +224,7 @@ export function BrightDataUsageDialog({
           {!loading && sortedItems.length === 0 && (
             <p className="rounded-md border border-border/60 bg-muted/30 p-3 text-[12px] text-muted-foreground">
               {usageQ.data?.message ||
-                'ה־API של Bright Data לא החזיר פירוט חיובים עבור החשבון הזה. היתרה מוצגת למעלה, והפירוט המלא זמין בדף החיוב של Bright Data.'}
+                'הAPI של Bright Data לא החזיר פירוט חיובים עבור החשבון הזה. היתרה מוצגת למעלה, והפירוט המלא זמין בדף החיוב של Bright Data.'}
             </p>
           )}
 

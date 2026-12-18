@@ -10,11 +10,11 @@ export type ScrapingReport = {
 };
 export function scrapingAlerts(report: ScrapingReport) {
   const alerts: string[] = [];
-  if (report.alerts.provider_denials) alerts.push(`Bright Data דחה ${report.alerts.provider_denials} בקשות ב־24 השעות האחרונות`);
+  if (report.alerts.provider_denials) alerts.push(`Bright Data דחה ${report.alerts.provider_denials} בקשות ב24 השעות האחרונות`);
   if (report.alerts.stalled_calls) alerts.push(`${report.alerts.stalled_calls} פעולות לא דיווחו סיום`);
-  if (report.alerts.errors_today) alerts.push(`${report.alerts.errors_today} שגיאות ב־24 השעות האחרונות`);
+  if (report.alerts.errors_today) alerts.push(`${report.alerts.errors_today} שגיאות ב24 השעות האחרונות`);
   if (report.alerts.empty_runs) alerts.push(`${report.alerts.empty_runs} ריצות מתוזמנות הסתיימו ללא נכסים בתקופה הנבחרת`);
-  if (report.alerts.last_scheduled_run && Date.now() - Date.parse(report.alerts.last_scheduled_run) > 26 * 3600000) alerts.push('לא התקבלה ריצה מתוזמנת ביותר מ־26 שעות');
+  if (report.alerts.last_scheduled_run && Date.now() - Date.parse(report.alerts.last_scheduled_run) > 26 * 3600000) alerts.push('לא התקבלה ריצה מתוזמנת ביותר מ26 שעות');
   return alerts;
 }
 export const scrapingFeatureName = (key: string) => ({ yad2_extraction: 'חילוץ מודעות יד2', yad2_search: 'חיפוש במאגר יד2', yad2_sections: 'פרטי סביבה ומוסדות חינוך', yad2_status: 'בדיקת זמינות מודעה', developer_import: 'ייבוא פרויקטים של יזם', provider_usage: 'דוח ספק', legacy_yad2: 'סריקת יד2 מתוזמנת' }[key] ?? (key.startsWith('sections_') ? 'פרטי סביבה מהמטמון' : key));

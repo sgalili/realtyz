@@ -100,7 +100,7 @@ export function ClosingFeeSlider({ dealType, price, value, valueType = 'percent'
     </div>
     {publisherCard ? <div className="space-y-2 text-center">
       <p className="flex items-center justify-center gap-1 text-xs closing-tone" dir="rtl"><Zap className="h-3.5 w-3.5" />{['תחילת הדרך', 'יותר תמריץ לשותפים', 'פוטנציאל חשיפה מוגבר', 'תמריץ מרבי לרשת השותפים'][level]}</p>
-      <p className="text-sm font-semibold" aria-live="polite">פוטנציאל שיתוף: כ־{potential.count} שותפים</p>
+      <p className="text-sm font-semibold" aria-live="polite">פוטנציאל שיתוף: כ{potential.count} שותפים</p>
       <div className="flex h-8 flex-row-reverse items-center justify-center gap-2 closing-tone" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <Users key={index} className={`h-6 w-6 transition-all duration-300 motion-reduce:transition-none ${index < potential.icons ? 'scale-100 opacity-100' : 'scale-75 opacity-20'}`} />)}</div>
       <p className="text-[11px] leading-relaxed text-muted-foreground">*ההפצה תלויה בשותפים ובקבוצות הזמינות; אין התחייבות לכמות פרסומים או לסגירה.</p>
     </div> : <LeadPopularityNote />}

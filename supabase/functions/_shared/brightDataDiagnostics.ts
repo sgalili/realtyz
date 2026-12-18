@@ -60,11 +60,11 @@ function describeError(error: unknown): string {
 }
 
 export function providerErrorMessage(status: number | undefined, timedOut = false): string {
-  if (timedOut) return 'הבקשה ל־Bright Data חרגה מזמן ההמתנה. ההתקדמות נשמרה; ניתן ללחוץ על המשך כדי לנסות שוב.';
+  if (timedOut) return 'הבקשה לBright Data חרגה מזמן ההמתנה. ההתקדמות נשמרה; ניתן ללחוץ על המשך כדי לנסות שוב.';
   if (status === 401 || status === 403) return `Bright Data: שגיאת הרשאה (${status}). יש לבדוק את הגדרות החיבור לפני המשך.`;
   if (status === 429) return 'Bright Data: מגבלת בקשות (429). המתן מעט ולחץ על המשך; ההתקדמות נשמרה.';
   if (status === 504) return 'Bright Data: פסק זמן בשער השירות (504). ניתן ללחוץ על המשך מאותה נקודה.';
-  return `הבקשה ל־Bright Data נכשלה${status ? ` (HTTP ${status})` : ''}. ההתקדמות נשמרה; ניתן לנסות שוב באמצעות המשך.`;
+  return `הבקשה לBright Data נכשלה${status ? ` (HTTP ${status})` : ''}. ההתקדמות נשמרה; ניתן לנסות שוב באמצעות המשך.`;
 }
 
 // Injected transport makes delayed/error responses testable without paid provider calls.

@@ -95,7 +95,7 @@ export function DriveImporterPicker({ onFileFetched }: Props) {
       const filename = isGoogleSheet ? `${f.name}.csv` : f.name;
       const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
       onFileFetched(file);
-      toast.success('הקובץ הוטען מ־Google Drive');
+      toast.success('הקובץ הוטען מGoogle Drive');
     } finally {
       setDownloadingId(null);
     }
@@ -106,7 +106,7 @@ export function DriveImporterPicker({ onFileFetched }: Props) {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Cloud className="h-5 w-5 text-primary" />
-          ייבוא מ־Google Drive
+          ייבוא מGoogle Drive
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">

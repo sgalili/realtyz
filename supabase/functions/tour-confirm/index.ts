@@ -9,6 +9,8 @@
  * instant WhatsApp alert.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("tour-confirm", "2026-12-18a");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -108,6 +110,23 @@ Deno.serve(async (req) => {
       }
     } catch (e) {
       console.error("[tour-confirm] broker alert failed", e);
+    }
+
+    try {
+      await fetch(`${SUPABASE_URL}/functions/v1/notify-agent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY },
+        body: JSON.stringify({
+          event_type: "meeting_booked",
+          override_user_id: row.owner_id,
+          lead_id: row.lead_id ?? undefined,
+          lead_name: row.client_name ?? null,
+          in_app_only: true,
+          detail: `הלקוח אישר את הסיור: ${where}, ${formatSlot(row.scheduled_at ?? null)}`,
+        }),
+      });
+    } catch (e) {
+      console.error("[tour-confirm] notify failed", e);
     }
 
     // The database trigger owns calendar synchronization, so confirmation

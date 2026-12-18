@@ -114,7 +114,7 @@ export function buildRecordingActivity(owner: string, leads: SeedLead[], listing
   const taskPlan: Array<[string, string, string, SeedLead | undefined, SeedListing | undefined, number, number, string]> = [
     ['follow_up', `לחזור ל${first(pick(buyers, 1))} לגבי ההצעה`, 'ביקש לחשוב עד הערב, לבדוק אם המוכר גמיש במחיר ובמועד הכניסה.', pick(buyers, 1), pick(sale, 0), 0, 14, 'high'],
     ['property_matching', `לשלוח ל${first(pick(buyers, 2))} דירות עם נוף לים`, 'שלוש אפשרויות בקומה גבוהה עד 3.7 מיליון, כולל תמונות וסרטון.', pick(buyers, 2), pick(sale, 3), 1, 9, 'medium'],
-    ['status_check', 'לבדוק מועד כניסה עם בעל הדירה', 'השוכרים המעוניינים רוצים להיכנס ב־1 לחודש, לוודא שהדירה מתפנה בזמן.', pick(landlords, 0), pick(rent, 0), 1, 11, 'medium'],
+    ['status_check', 'לבדוק מועד כניסה עם בעל הדירה', 'השוכרים המעוניינים רוצים להיכנס ב1 לחודש, לוודא שהדירה מתפנה בזמן.', pick(landlords, 0), pick(rent, 0), 1, 11, 'medium'],
     ['marketing_followup', 'להעלות את הפנטהאוז לקבוצות ולסטטוס', 'תמונות חדשות מהצלם הגיעו, לפרסם בקבוצות השרון ובסטטוס.', pick(sellers, 0), pick(sale, 3), 2, 10, 'low'],
     ['follow_up', 'לתאם חתימה על הסכם תיווך', 'המוכר מעדיף חתימה דיגיטלית, לשלוח לו קישור אחרי השיחה.', pick(sellers, 1), pick(sale, 1), 3, 16, 'high'],
     ['property_search', `למצוא ל${first(pick(renters, 2))} דירת 3 חדרים`, 'תקציב עד 7,500, חייב מעלית וחניה, אזור הוד השרון או רעננה.', pick(renters, 2), undefined, 2, 13, 'medium'],

@@ -1267,7 +1267,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
         void refreshInbox();
         void supabase.functions.invoke('lead-first-whatsapp', { body: { lead_id: lead.id } }).then(async ({ data, error }) => {
           if (error || data?.error) {
-            toast.error('הליד נשמר, אך הודעת הפתיחה לא נשלחה', { description: data?.error === 'approved_opt_in_template_required' ? 'נדרשת תבנית פתיחה מאושרת ב־Meta.' : 'יש לבדוק את חיבור WhatsApp ואת תבנית הפתיחה.' });
+            toast.error('הליד נשמר, אך הודעת הפתיחה לא נשלחה', { description: data?.error === 'approved_opt_in_template_required' ? 'נדרשת תבנית פתיחה מאושרת בMeta.' : 'יש לבדוק את חיבור WhatsApp ואת תבנית הפתיחה.' });
           } else if (data?.success && !data?.skipped) {
             await refreshInbox();
             await queryClient.invalidateQueries({ queryKey: ['chat-messages'] });

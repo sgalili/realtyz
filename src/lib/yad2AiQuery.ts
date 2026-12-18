@@ -22,7 +22,7 @@ export function buildYad2AiQuery(criteria: Record<string, unknown>, originalText
   const maxPrice = number(criteria['budget_max']) ?? range?.budget_max ?? null;
   if (minPrice !== null && maxPrice !== null) parts.push(`תקציב ${money(minPrice)} עד ${money(maxPrice)}`);
   else if (maxPrice !== null) parts.push(`תקציב עד ${money(maxPrice)}`);
-  else if (minPrice !== null) parts.push(`תקציב החל מ־${money(minPrice)}`);
+  else if (minPrice !== null) parts.push(`תקציב החל מ${money(minPrice)}`);
 
   const rooms = number(criteria['rooms_min']) ?? number(criteria['rooms']);
   const roomsMax = number(criteria['rooms_max']);
@@ -44,7 +44,7 @@ export function buildYad2AiQuery(criteria: Record<string, unknown>, originalText
   if (text(criteria['view_type'])) parts.push(`נוף ${text(criteria['view_type'])}`);
   if (text(criteria['move_in_date'])) parts.push(`כניסה ${text(criteria['move_in_date'])}`);
   const proximity = Array.isArray(criteria['proximity']) ? criteria['proximity'].map(text).filter(Boolean) : [];
-  if (proximity.length) parts.push(`קרוב ל־${proximity.join(', ')}`);
+  if (proximity.length) parts.push(`קרוב ל${proximity.join(', ')}`);
   const requirements = Array.isArray(criteria['requirements']) ? criteria['requirements'].map(text).filter(Boolean) : [text(criteria['requirements'])].filter(Boolean);
   parts.push(...requirements);
   if (!parts.length && originalText.trim()) parts.push(originalText.trim());

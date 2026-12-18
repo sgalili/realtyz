@@ -18,14 +18,14 @@ const MAKE_URL = /^https:\/\/hook\.([a-z0-9-]+\.)?(make\.com|integromat\.com)\/\
 const TEST_REASONS: Record<string, string> = {
   make_not_configured: 'לא הוגדרה כתובת Webhook של Make לסביבה זו. יש לשמור כתובת ולנסות שוב.',
   make_timeout: 'Make לא ענה בתוך 15 שניות. יש לוודא שהתרחיש פעיל (ON).',
-  make_network: 'שגיאת רשת בפנייה ל־Make. יש לבדוק שהכתובת נכונה.',
+  make_network: 'שגיאת רשת בפנייה לMake. יש לבדוק שהכתובת נכונה.',
   make_response_must_be_json: 'Make ענה, אבל לא בפורמט JSON. יש להוסיף מודול Webhook response עם גוף JSON.',
   make_no_webhook_response: 'Make קיבל את הבקשה אך לא החזיר תשובה. יש להוסיף מודול Webhook response לתרחיש.',
   make_not_connected: 'Make ענה, אבל לא אישר חיבור. התשובה צריכה לכלול "connected": true.',
   make_environment_mismatch: 'Make ענה עבור סביבה אחרת מזו שנבחרה.',
-  make_http_404: 'הכתובת לא נמצאה ב־Make (404). ייתכן שה־Webhook נמחק.',
-  make_http_410: 'ה־Webhook ב־Make כבוי או נמחק (410).',
-  make_http_401: 'Make דחה את הבקשה (401). יש לבדוק את מפתח ה־API.',
+  make_http_404: 'הכתובת לא נמצאה בMake (404). ייתכן שהWebhook נמחק.',
+  make_http_410: 'הWebhook בMake כבוי או נמחק (410).',
+  make_http_401: 'Make דחה את הבקשה (401). יש לבדוק את מפתח הAPI.',
 };
 export function GrowPaymentSettings({ collapsible = false }: { collapsible?: boolean }) {
   const [open, setOpen] = useState(!collapsible);
@@ -75,7 +75,7 @@ export function GrowPaymentSettings({ collapsible = false }: { collapsible?: boo
       const env = data.environment === 'live' ? 'חי' : 'בדיקות';
       setResult(data.connected
         ? { ok: true, text: `Make החזיר תשובה תקינה בסביבת ${env}${data.ms ? ` (${(data.ms / 1000).toFixed(1)} שניות)` : ''}${data.response_status ? ` · סטטוס: ${data.response_status}` : ''}.` }
-        : { ok: false, text: TEST_REASONS[data.reason] ?? (String(data.reason ?? '').startsWith('make_http_') ? `Make החזיר שגיאה (קוד ${String(data.reason).slice(10)}).` : 'לא ניתן לאמת את החיבור ל־Make.') });
+        : { ok: false, text: TEST_REASONS[data.reason] ?? (String(data.reason ?? '').startsWith('make_http_') ? `Make החזיר שגיאה (קוד ${String(data.reason).slice(10)}).` : 'לא ניתן לאמת את החיבור לMake.') });
     } catch { setResult({ ok: false, text: 'הבדיקה לא הושלמה. נסו שוב בעוד רגע.' }); } finally { setBusy(null); }
   }
   async function copyUrl() {
@@ -102,15 +102,15 @@ export function GrowPaymentSettings({ collapsible = false }: { collapsible?: boo
         <Button type="button" variant="outline" size="icon" aria-label="העתקת הכתובת" disabled={!urlValue} onClick={copyUrl}><Copy className="h-4 w-4" /></Button>
       </div>
       {urlInvalid && <p className="text-sm text-destructive">נדרשת כתובת https תקינה של Make, לדוגמה https://hook.eu1.make.com/…</p>}
-      <p className="text-sm text-muted-foreground">החיבור לחשבון Grow, האימות וקוד ה־OTP מתבצעים בתוך Make בלבד, לא בדפדפן של טוראף. כאן נשמרת רק הכתובת שאליה טוראף שולח בקשות תשלום.</p>
-      {status.data && status.data.notify_ready === false && <p className="text-sm text-amber-800">חסר סוד אימות לאישורי תשלום מ־Make, לכן לא ניתן עדיין לזכות קרדיטים אוטומטית.</p>}
+      <p className="text-sm text-muted-foreground">החיבור לחשבון Grow, האימות וקוד הOTP מתבצעים בתוך Make בלבד, לא בדפדפן של טוראף. כאן נשמרת רק הכתובת שאליה טוראף שולח בקשות תשלום.</p>
+      {status.data && status.data.notify_ready === false && <p className="text-sm text-amber-800">חסר סוד אימות לאישורי תשלום מMake, לכן לא ניתן עדיין לזכות קרדיטים אוטומטית.</p>}
     </div>
     <div className="space-y-2 sm:max-w-xs"><Label>אופן שליחה ברירת מחדל</Label><Select value={form.sending_mode} onValueChange={v => set('sending_mode', v)}><SelectTrigger aria-label="אופן שליחה"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">ללא שליחה</SelectItem><SelectItem value="sms">SMS</SelectItem></SelectContent></Select></div>
     <Label className="flex items-center gap-3"><Switch aria-label="הפעלת תשלומים" checked={form.enabled} onCheckedChange={v => set('enabled', v)} />הפעלת תשלומים</Label>
     <div className="flex justify-between gap-3"><Button variant="outline" onClick={test} disabled={!!busy || !urlValue || urlInvalid}>{busy === 'test' ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}בדיקת חיבור</Button><Button onClick={save} disabled={!!busy}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}שמירה</Button></div>
     <GrowPathDiagnostics />
     {result && <p role="status" className={`rounded-md border p-3 text-sm ${result.ok ? 'border-green-300 bg-green-50 text-green-800' : 'border-red-300 bg-red-50 text-red-800'}`}>{result.text}</p>}
-    <Button variant="ghost" size="sm" onClick={() => setGuide(g => !g)}><BookOpen className="h-4 w-4" />{guide ? 'הסתרת מדריך החיבור' : 'מדריך חיבור Make ו־Grow'}</Button>
+    <Button variant="ghost" size="sm" onClick={() => setGuide(g => !g)}><BookOpen className="h-4 w-4" />{guide ? 'הסתרת מדריך החיבור' : 'מדריך חיבור Make וGrow'}</Button>
     {guide && <pre dir="ltr" className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">{makeGuide}</pre>}
     </>}
   </section>;

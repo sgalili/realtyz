@@ -216,7 +216,7 @@ export async function fetchGreenAvatarDetailed(
   if (avatarResponse.networkError) return failure(avatarResponse);
   if (avatarResponse.httpStatus < 200 || avatarResponse.httpStatus >= 300) return failure(avatarResponse);
   const direct = validUrl(avatarResponse.body?.urlAvatar);
-  if (direct && avatarResponse.body?.available !== false) return { url: direct, status: 'updated', reason: 'תמונת הפרופיל נשמרה מ־WhatsApp.' };
+  if (direct && avatarResponse.body?.available !== false) return { url: direct, status: 'updated', reason: 'תמונת הפרופיל נשמרה מWhatsApp.' };
 
   if (avatarResponse.body?.available === false) return { url: null, status: 'not_whatsapp', reason: NOT_ON_WHATSAPP_REASON };
   // Fallback: getContactInfo also carries photos for contacts without an active chat.
@@ -224,7 +224,7 @@ export async function fetchGreenAvatarDetailed(
   if (infoResponse.networkError) return failure(infoResponse);
   if (infoResponse.httpStatus < 200 || infoResponse.httpStatus >= 300) return failure(infoResponse);
   const fromInfo = validUrl(infoResponse.body?.avatar ?? infoResponse.body?.urlAvatar);
-  if (fromInfo) return { url: fromInfo, status: 'updated', reason: 'תמונת הפרופיל נשמרה מ־WhatsApp.' };
+  if (fromInfo) return { url: fromInfo, status: 'updated', reason: 'תמונת הפרופיל נשמרה מWhatsApp.' };
   return { url: null, status: 'no_photo', reason: NO_WHATSAPP_PHOTO_REASON };
 }
 

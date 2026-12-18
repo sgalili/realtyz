@@ -613,7 +613,7 @@ function SafeUsageRules({ workspace, phone }: { workspace?: string | null; phone
         </ul>
       </div>
       {acceptedAt ? (
-        <p role="status" className="flex items-center gap-2 rounded-lg bg-social-whatsapp/10 p-3 font-semibold"><CheckCircle2 className="h-5 w-5 shrink-0 text-social-whatsapp" />הכללים אושרו ב־{new Date(acceptedAt).toLocaleString('he-IL')}</p>
+        <p role="status" className="flex items-center gap-2 rounded-lg bg-social-whatsapp/10 p-3 font-semibold"><CheckCircle2 className="h-5 w-5 shrink-0 text-social-whatsapp" />הכללים אושרו ב{new Date(acceptedAt).toLocaleString('he-IL')}</p>
       ) : <>
         <label className="flex cursor-pointer items-start gap-3">
           <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--social-whatsapp))]" checked={checked} onChange={e => setChecked(e.target.checked)} />

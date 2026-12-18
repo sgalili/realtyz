@@ -35,7 +35,7 @@ export function validateProjectStep(form: ProjectForm, step: number): string | n
   if (step === 0 && form.phone && !/^(?:0\d{8,9}|972\d{8,9})$/.test(form.phone.replace(/[^\d]/g, ''))) return 'יש להזין מספר טלפון תקין';
   if (step === 1 && !form.name.trim()) return 'יש להזין שם פרויקט';
   const urls = step === 0 ? [form.company_source_url, form.logo_url] : step === 1 ? [form.source_url] : step === 5 ? form.images : [];
-  if (urls.some(value => { if (!value.trim()) return false; try { return new URL(value).protocol !== 'https:'; } catch { return true; } })) return 'יש להזין קישור תקין שמתחיל ב־https://';
+  if (urls.some(value => { if (!value.trim()) return false; try { return new URL(value).protocol !== 'https:'; } catch { return true; } })) return 'יש להזין קישור תקין שמתחיל בhttps://';
   if (step === 3 || step === 4) {
     const values = step === 3 ? [form.total_units, form.available_units, form.price_from] : form.units.flatMap(u => [u.rooms, u.size_sqm, u.price, u.count, u.balcony_sqm, u.parking]);
     if (values.some(v => v.trim() && (!Number.isFinite(projectNumber(v)) || Number(v.replace(/,/g, '')) < 0))) return 'יש להזין מספרים חיוביים או אפס';

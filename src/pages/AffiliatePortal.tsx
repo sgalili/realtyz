@@ -1370,7 +1370,7 @@ export default function AffiliatePortal({ activityOnly = false, initialTab = 'ma
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label className="text-[11px] text-muted-foreground">שווי ליד מ־ (₪)</Label>
+                    <Label className="text-[11px] text-muted-foreground">שווי ליד מ (₪)</Label>
                     <Input type="number" min={0} dir="ltr" value={leadFilter.min ?? ''} onChange={(event) => setLeadFilter({ ...leadFilter, min: event.target.value.trim() === '' ? null : Math.max(0, Number(event.target.value) || 0) })} />
                   </div>
                   <div className="space-y-2">

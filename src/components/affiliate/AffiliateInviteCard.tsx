@@ -39,7 +39,7 @@ export function AffiliateInviteCard() {
   const brokersOnly = useBrokersOnly();
   const referrerLabel = gender === 'female' ? 'לך · המזמינה' : 'לך · המזמין';
   const link = data?.code ? referralLink(data.code) : '';
-  const message = `${brokersOnly ? 'מערכת ההפעלה שלי כמתווך היא TORAFF. ' : ''}בואו ל־TORAFF! אחרי העסקה המאושרת הראשונה שלכם, תקבלו ${fmtCredits(bonus.friend_credits)} לארנק ואני אקבל ${fmtCredits(bonus.referrer_credits)}. מצטרפים דרך הקישור שלי: ${link}`;
+  const message = `${brokersOnly ? 'מערכת ההפעלה שלי כמתווך היא TORAFF. ' : ''}בואו לTORAFF! אחרי העסקה המאושרת הראשונה שלכם, תקבלו ${fmtCredits(bonus.friend_credits)} לארנק ואני אקבל ${fmtCredits(bonus.referrer_credits)}. מצטרפים דרך הקישור שלי: ${link}`;
   const copy = async () => {
     if (!link) return;
     try {
@@ -93,7 +93,7 @@ export function AffiliateInviteCard() {
           <div className="grid grid-cols-3 gap-3">
             <Button className="gap-2 px-2" size="lg" disabled={!link} onClick={() => void copy()} aria-label="העתק קישור אישי"><Copy className="h-5 w-5 shrink-0" /><span className="truncate">העתק קישור</span></Button>
             <Button variant="outline" className="gap-2 px-2" disabled={!link} onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(tagShareText(message, 'whatsapp'))}`, '_blank', 'noopener,noreferrer')}><FaWhatsapp className="h-5 w-5 shrink-0 text-social-whatsapp" />וואטסאפ</Button>
-            <Button variant="outline" className="gap-2 px-2" disabled={!link} onClick={() => window.open(`mailto:?subject=${encodeURIComponent('הזמנה ל־TORAFF · בונוס כפול')}&body=${encodeURIComponent(tagShareText(message, 'email'))}`, '_blank', 'noopener,noreferrer')}><Mail className="h-5 w-5 shrink-0 text-social-email" />אימייל</Button>
+            <Button variant="outline" className="gap-2 px-2" disabled={!link} onClick={() => window.open(`mailto:?subject=${encodeURIComponent('הזמנה לTORAFF · בונוס כפול')}&body=${encodeURIComponent(tagShareText(message, 'email'))}`, '_blank', 'noopener,noreferrer')}><Mail className="h-5 w-5 shrink-0 text-social-email" />אימייל</Button>
           </div>
         </div>
       </div>

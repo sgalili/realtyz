@@ -6,7 +6,7 @@ import { useWorkspace } from '@/hooks/useWorkspace';
 import type { TransparencyFilter } from './TransparencyWidget';
 
 const statusLabel = (s: string | null) => s === 'open' ? 'במחלוקת' : s === 'upheld' ? 'נדחתה' : 'מאושרת';
-const titles: Record<string, string> = { leads_30d: 'פניות ב־30 הימים האחרונים', approved: 'פניות מאושרות', disputed: 'פניות במחלוקת', rejected: 'פניות שנדחו' };
+const titles: Record<string, string> = { leads_30d: 'פניות ב30 הימים האחרונים', approved: 'פניות מאושרות', disputed: 'פניות במחלוקת', rejected: 'פניות שנדחו' };
 
 /** Filtered inquiry records for the selected transparency box (server-authorized). */
 export default function TransparencyResults({ filter }: { filter: TransparencyFilter }) {

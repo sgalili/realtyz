@@ -61,6 +61,6 @@ export function WalletPackageSelector({ value, onChange }: { value: string; onCh
     </div>
     <Slider dir="ltr" aria-label="סכום חבילת קרדיטים" aria-valuetext={`${valid ? amount : WALLET_PACKAGE_MIN} שקלים`} min={WALLET_PACKAGE_MIN} max={WALLET_PACKAGE_MAX} step={0.01} value={[Math.min(WALLET_PACKAGE_MAX, Math.max(WALLET_PACKAGE_MIN, Number.isFinite(amount) ? amount : WALLET_PACKAGE_MIN))]} onValueChange={([next]) => { if (next !== undefined) onChange(String(Math.round(next * 100) / 100)); }} />
     <div className="flex justify-between text-sm text-muted-foreground" dir="ltr"><span>5 ₪</span><span>2,500 ₪</span></div>
-    {!valid && <p role="alert" className="text-sm text-destructive">יש להזין סכום בין 5 ל־2,500 ₪, עד שתי ספרות אחרי הנקודה.</p>}
+    {!valid && <p role="alert" className="text-sm text-destructive">יש להזין סכום בין 5 ל2,500 ₪, עד שתי ספרות אחרי הנקודה.</p>}
   </section>;
 }

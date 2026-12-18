@@ -31,8 +31,8 @@ const validLink = (value: string) => /^https:\/\//i.test(value) && Boolean(agenc
 const separateLinks = (value: string) => value.replace(/[ \t]+(?=https?:\/\/)/gi, '\n').replace(/\n{2,}/g, '\n');
 
 const stages: Record<string, string> = {
-  queued: 'ממתין ל־Worker חיצוני',
-  scanning: 'סריקה ב־Bright Data', enriching: 'איסוף פרטי מתווכים', validating: 'בדיקת מודעות פעילות',
+  queued: 'ממתין לWorker חיצוני',
+  scanning: 'סריקה בBright Data', enriching: 'איסוף פרטי מתווכים', validating: 'בדיקת מודעות פעילות',
   creating: 'יצירת מתווך', importing: 'ייבוא טיוטות', developer_discovering: 'איתור יזמים ביד2', developer_scanning: 'קריאת עמודי יזם ופרויקטים',
   developer_creating: 'יצירת חשבון יזם פעיל ללא הודעות', developer_saving: 'שמירת פרויקטים ויחידות', completed: 'הייבוא הסתיים',
 };
@@ -234,9 +234,9 @@ export function BrokerBatchImportCard({ visible = true }: { visible?: boolean })
       {scanInfo && <p className="text-base text-muted-foreground">{scanInfo}</p>}
       {current.status !== 'completed' && waitSeconds > 0 && <p aria-live="polite" className="text-base font-medium text-muted-foreground">{checkpoint?.waitReason === 'rate_limit' ? `מגבלת בקשות (429) · ניסיון חוזר אוטומטי ${checkpoint?.rateRetries ?? 1}` : checkpoint?.waitReason === DEVELOPER_TRANSIENT_RETRY ? `תקלה זמנית בחיבור · ניסיון חוזר אוטומטי ${checkpoint?.transientRetries ?? 1}` : 'השהיית בטיחות בין סריקות למניעת עומס…'} · בעוד {waitSeconds} שניות</p>}
       {current.status === 'running' && waitSeconds === 0 && (checkpoint?.waitReason === 'rate_limit' || checkpoint?.waitReason === DEVELOPER_TRANSIENT_RETRY) && <p aria-live="polite" className="text-base font-medium text-muted-foreground">זמן ההמתנה הסתיים · ממשיך כעת…</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 text-base text-muted-foreground">{current.status === 'running' && !stalled ? (estimate ? `זמן משוער שנותר: כ־${estimate} דקות` : current.step_average_ms ? `כ־${Math.round(Number(current.step_average_ms) / 1000)} שניות לכל שלב · זמן כולל יוצג לאחר איתור מתווכים` : 'זמן משוער: יופיע לאחר השלמת שלב ראשון') : current.status === 'completed' && targetKind === 'brokers' && current.brokers_done < (checkpoint?.totalBrokerUrls ?? current.target_brokers) ? 'הסריקה הסתיימה עם פחות מתווכים מהיעד' : ''}{checkpoint?.brokers?.length ? ` · מתווך ${(checkpoint.brokerIndex ?? 0) + 1}, מודעה ${(checkpoint.listingIndex ?? 0) + 1}` : ''}</span><div className="flex shrink-0 flex-row items-center gap-2"></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 text-base text-muted-foreground">{current.status === 'running' && !stalled ? (estimate ? `זמן משוער שנותר: כ${estimate} דקות` : current.step_average_ms ? `כ${Math.round(Number(current.step_average_ms) / 1000)} שניות לכל שלב · זמן כולל יוצג לאחר איתור מתווכים` : 'זמן משוער: יופיע לאחר השלמת שלב ראשון') : current.status === 'completed' && targetKind === 'brokers' && current.brokers_done < (checkpoint?.totalBrokerUrls ?? current.target_brokers) ? 'הסריקה הסתיימה עם פחות מתווכים מהיעד' : ''}{checkpoint?.brokers?.length ? ` · מתווך ${(checkpoint.brokerIndex ?? 0) + 1}, מודעה ${(checkpoint.listingIndex ?? 0) + 1}` : ''}</span><div className="flex shrink-0 flex-row items-center gap-2"></div></div>
       {current.status === 'paused' && current.lease_until && Date.parse(current.lease_until) > Date.now() && <p className="text-base text-muted-foreground">הפעולה שכבר התחילה תסתיים ותישמר; לא תתחיל פעולה נוספת.</p>}
-      {stalled && <p role="alert" className="text-base font-medium text-destructive">{externalWorker ? 'לא התקבל עדכון מה־Worker החיצוני. ההתקדמות נשמרה; הייבוא יתחדש אוטומטית כשהחיבור יחזור, ללא לחיצה על המשך.' : 'לא התקבל עדכון מהסריקה. ההתקדמות נשמרה וההמשך יופעל אוטומטית.'}</p>}
+      {stalled && <p role="alert" className="text-base font-medium text-destructive">{externalWorker ? 'לא התקבל עדכון מהWorker החיצוני. ההתקדמות נשמרה; הייבוא יתחדש אוטומטית כשהחיבור יחזור, ללא לחיצה על המשך.' : 'לא התקבל עדכון מהסריקה. ההתקדמות נשמרה וההמשך יופעל אוטומטית.'}</p>}
       {current.error && <p role="alert" className="text-base font-medium text-destructive">{current.error}</p>}
       {error && !open && <p role="alert" className="text-base text-destructive">{error}</p>}
       </div>}
@@ -286,7 +286,7 @@ function ImportSummary({ checkpoint, job }: { checkpoint: any; job: any }) {
   const brokers = ((checkpoint?.brokerResults ?? []) as any[]).filter(r => r.full_name || r.office_name);
   const skipped = ((checkpoint?.skippedExisting ?? []) as any[]).filter(x => (x.kind === 'developer' ? wantsDevelopers : wantsBrokers));
   const names = (list: string[]) => list.join('، ');
-  return <details><summary className="cursor-pointer truncate text-sm text-muted-foreground">יובאו {brokers.length} מתווכים ו־{developers.length} יזמים · {job.listings_done} טיוטות</summary><div className="space-y-1 text-base">
+  return <details><summary className="cursor-pointer truncate text-sm text-muted-foreground">יובאו {brokers.length} מתווכים ו{developers.length} יזמים · {job.listings_done} טיוטות</summary><div className="space-y-1 text-base">
     {wantsDevelopers && <p className="font-medium">{developers.length ? `יובאו ${developers.length} יזמים: ${names(developers.map(r => `${r.company_name} (${r.projects} פרויקטים, ${r.units} דירות)`))}` : 'לא יובאו יזמים חדשים בתהליך זה'}</p>}
     {wantsBrokers && <p className="font-medium">{brokers.length ? `יובאו ${brokers.length} מתווכים: ${names(brokers.map(r => r.full_name ? `${r.full_name}${r.office_name ? ` (${r.office_name})` : ''}` : r.office_name))} · ${job.listings_done} נכסים כטיוטות` : 'לא יובאו מתווכים חדשים בתהליך זה'}</p>}
     {skipped.length > 0 && <p className="text-muted-foreground">דולגו כי כבר קיימים במערכת: {names(skipped.map(x => x.name).filter(Boolean))}</p>}

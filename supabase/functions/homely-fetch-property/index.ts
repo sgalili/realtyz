@@ -418,6 +418,8 @@ async function fetchVerifiedMedia(listingUrl: string): Promise<string[]> {
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "../_shared/cors.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("homely-fetch-property", "2026-12-18a");
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -1929,6 +1931,23 @@ async function resolveWorkspaceOwnerId(admin: any, userId: string): Promise<stri
   return membership ? owner : userId;
 }
 
+// Each workspace reads only its own Webtiv streams (webtiv_sync_state of the
+// workspace owner). No shared or sample GUIDs: a workspace without its own
+// Homely setup gets nothing, never another office's data.
+async function workspaceStreamGuids(admin: any, ownerId: string): Promise<{ sellers: string; buyers: string }> {
+  const { data } = await admin
+    .from("webtiv_sync_state")
+    .select("sellers_guid, buyers_guid")
+    .eq("user_id", ownerId)
+    .maybeSingle();
+  return {
+    sellers: String((data as any)?.sellers_guid ?? "").trim(),
+    buyers: String((data as any)?.buyers_guid ?? "").trim(),
+  };
+}
+
+const streamUrl = (guid: string) => guid ? `${WEBTIV_BASE}/AutomaionJson/outJson.ashx?guid=${encodeURIComponent(guid)}` : "";
+
 async function configuredHomelyFeedUrl(admin: any, ownerId: string): Promise<string> {
   const { data } = await admin
     .from("homely_broker_credentials")
@@ -2375,20 +2394,18 @@ Deno.serve(async (req) => {
       const contactIds = new Set(((body as any)?.contactIds ?? []).map((v: unknown) => String(v)));
       let properties = Array.isArray((body as any)?.properties) ? (body as any).properties : [];
       let contacts = Array.isArray((body as any)?.contacts) ? (body as any).contacts : [];
-      const SELLERS_GUID = Deno.env.get("HOMELY_SELLERS_GUID") || "32dc79a4-88ba-49a4-816e-f1fc43024c2f";
-      const BUYERS_GUID = Deno.env.get("HOMELY_BUYERS_GUID") || "b6bb7f44-571b-4551-8de9-e075b8a89128";
+      const guids = await workspaceStreamGuids(admin, workspaceOwnerId);
       const customPropertiesFeedUrl = await configuredHomelyFeedUrl(admin, workspaceOwnerId);
-      if (propertyIds.size && properties.length === 0) {
-        const r = await getJson(
-          customPropertiesFeedUrl || `${WEBTIV_BASE}/AutomaionJson/outJson.ashx?guid=${SELLERS_GUID}`,
-        );
+      const propertiesUrl = customPropertiesFeedUrl || streamUrl(guids.sellers);
+      if (propertyIds.size && properties.length === 0 && propertiesUrl) {
+        const r = await getJson(propertiesUrl);
         if (r.status < 200 || r.status >= 300) throw new Error(`properties_stream_http_${r.status}`);
         properties = asArray(r.data)
           .map(mapStreamProperty)
           .filter((p) => propertyIds.has(String(p.homely_id)));
       }
-      if (contactIds.size && contacts.length === 0) {
-        const r = await getJson(`${WEBTIV_BASE}/AutomaionJson/outJson.ashx?guid=${BUYERS_GUID}`);
+      if (contactIds.size && contacts.length === 0 && guids.buyers) {
+        const r = await getJson(streamUrl(guids.buyers));
         if (r.status < 200 || r.status >= 300) throw new Error(`contacts_stream_http_${r.status}`);
         contacts = asArray(r.data)
           .map(mapStreamContact)
@@ -3011,12 +3028,14 @@ Deno.serve(async (req) => {
           empty: true,
         });
       }
-      const SELLERS_GUID = Deno.env.get("HOMELY_SELLERS_GUID") || "32dc79a4-88ba-49a4-816e-f1fc43024c2f";
-      const BUYERS_GUID = Deno.env.get("HOMELY_BUYERS_GUID") || "b6bb7f44-571b-4551-8de9-e075b8a89128";
+      const guids = await workspaceStreamGuids(admin, workspaceOwnerId);
       const isPropertiesAction = action === "fetchAllProperties" || action === "searchProperties";
-      const guid = isPropertiesAction ? SELLERS_GUID : BUYERS_GUID;
+      const guid = isPropertiesAction ? guids.sellers : guids.buyers;
       const customPropertiesFeedUrl = isPropertiesAction ? await configuredHomelyFeedUrl(admin, workspaceOwnerId) : "";
-      const url = customPropertiesFeedUrl || `${WEBTIV_BASE}/AutomaionJson/outJson.ashx?guid=${guid}`;
+      const url = customPropertiesFeedUrl || streamUrl(guid);
+      if (!url) {
+        return json({ ok: true, source: "AutomaionJson", count: 0, rawCount: 0, properties: [], contacts: [], empty: true, not_configured: true });
+      }
 
       const r = await getJson(url);
       console.log(`[homely-fetch-property] GET ${url} → ${r.status}, bytes-sample=${r.sample.length}`);
@@ -3224,11 +3243,9 @@ Deno.serve(async (req) => {
       }
     }
     if (!detail) {
-      const SELLERS_GUID = Deno.env.get("HOMELY_SELLERS_GUID") || "32dc79a4-88ba-49a4-816e-f1fc43024c2f";
-      const customPropertiesFeedUrl = await configuredHomelyFeedUrl(admin, workspaceOwnerId);
-      const stream = await getJson(
-        customPropertiesFeedUrl || `${WEBTIV_BASE}/AutomaionJson/outJson.ashx?guid=${SELLERS_GUID}`,
-      );
+      const guids = await workspaceStreamGuids(admin, workspaceOwnerId);
+      const sellersUrl = (await configuredHomelyFeedUrl(admin, workspaceOwnerId)) || streamUrl(guids.sellers);
+      const stream = sellersUrl ? await getJson(sellersUrl) : { data: [] as unknown };
       const streamItems = asArray(stream.data);
       detail =
         streamItems.find((it: any) => String(it?.serial ?? it?.Serial ?? it?.sidur ?? it?.Sidur ?? "") === serialStr) ??

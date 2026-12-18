@@ -46,7 +46,7 @@ export function SelectedListingsActions({ ids, liveIds, unconfiguredIds, workspa
   };
   const rotate = async () => {
     if (rotationRunning.current || busy !== null) return;
-    if (!window.confirm(`להזיז את 2 התמונות הראשונות לסוף ב־${ids.length} הנכסים שנבחרו? יעודכנו רק נכסים עם יותר משתי תמונות.`)) return;
+    if (!window.confirm(`להזיז את 2 התמונות הראשונות לסוף ב${ids.length} הנכסים שנבחרו? יעודכנו רק נכסים עם יותר משתי תמונות.`)) return;
     rotationRunning.current = true;
     setBusy('photos');
     const total: PhotoRotationResult = { listings: 0, projects: 0, apartments: 0, total: 0 };

@@ -31,10 +31,10 @@ export function AccountReinvitationActions({ account, compact = false }: { accou
     finally { inFlight.current = false; setBusy(false); }
   };
   return <div className="flex flex-wrap items-center gap-2" dir="rtl">
-    <OfficialBrokerInvitationDialog key={account.id} broker={account} restartOnOpen {...(!compact ? { triggerLabel: 'הזמנה מחדש ב־WhatsApp' } : {})} />
+    <OfficialBrokerInvitationDialog key={account.id} broker={account} restartOnOpen {...(!compact ? { triggerLabel: 'הזמנה מחדש בWhatsApp' } : {})} />
     <Button variant="outline" size={compact ? 'icon' : 'default'} aria-label="הזמנה מחדש באימייל" title="הזמנה מחדש באימייל" onClick={() => { request.current = crypto.randomUUID(); setError(''); setOpen(true); }}><Mail className="h-4 w-4" />{!compact && 'הזמנה מחדש באימייל'}</Button>
     <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}><DialogContent dir="rtl" className="max-w-lg text-right">
-      <DialogHeader><DialogTitle>הזמנה מחדש ל־{account.full_name || 'החשבון'}</DialogTitle><DialogDescription>החשבון, הנכסים, הפרטים המאומתים והיסטוריית השיחות יישמרו. הפנייה מפנה לוואטסאפ לקבלת הסכמה חדשה לפני ההקלטה וקישור הכניסה.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>הזמנה מחדש ל{account.full_name || 'החשבון'}</DialogTitle><DialogDescription>החשבון, הנכסים, הפרטים המאומתים והיסטוריית השיחות יישמרו. הפנייה מפנה לוואטסאפ לקבלת הסכמה חדשה לפני ההקלטה וקישור הכניסה.</DialogDescription></DialogHeader>
       <p dir="ltr" className="break-all text-base">{account.email || 'אין כתובת אימייל שמורה'}</p>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <div className="flex justify-between gap-2"><Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>ביטול</Button><Button disabled={busy || !account.email} onClick={() => void submit()}><RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />{busy ? 'מאפס ושולח…' : 'איפוס ושליחה באימייל'}</Button></div>

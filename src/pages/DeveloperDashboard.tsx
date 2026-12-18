@@ -50,7 +50,7 @@ import { canRotateFirstTwoPhotos } from '@/lib/photoRotation';
 import { sqlNull } from '@/lib/sqlNull';
 
 const projectImages = developerProjectImages;
-const priceLabel = (price: number | null) => price && price > 0 ? `החל מ־₪${Number(price).toLocaleString('he-IL')}` : '';
+const priceLabel = (price: number | null) => price && price > 0 ? `החל מ₪${Number(price).toLocaleString('he-IL')}` : '';
 const PROJECT_COLUMNS = { columns: [{ id: 'photo', label: 'תמונה' }, { id: 'address', label: 'פרויקט' }, { id: 'price', label: 'מחיר' }, { id: 'commissions', label: 'תגמולים' }, { id: 'rooms', label: 'סוגי יחידות' }, { id: 'floor', label: 'סטטוס' }] as { id: BoardColumnId; label: string }[], value: (p: DeveloperProject, id: BoardColumnId) => id === 'price' ? p.price_from : id === 'address' ? p.name : id === 'commissions' ? savedProjectHierarchy(p).buildings.length : id === 'rooms' ? savedProjectHierarchy(p).apartments.length : id === 'floor' ? (p as DeveloperProject & { source_status?: string | null }).source_status ?? p.status : projectImages(p).length };
 
 type Mode = 'choose' | 'import' | 'manual' | null;
@@ -218,7 +218,7 @@ function DeveloperDashboardContent() {
       }
       return { projects: selectedProjects.size, units: selectedUnits.size };
     },
-    onSuccess: result => { refresh(); setSelectedProjects(new Set()); setSelectedUnits(new Set()); setSelectionMode(false); toast.success(`נמחקו ${result.projects} פרויקטים ו־${result.units} דירות`); },
+    onSuccess: result => { refresh(); setSelectedProjects(new Set()); setSelectedUnits(new Set()); setSelectionMode(false); toast.success(`נמחקו ${result.projects} פרויקטים ו${result.units} דירות`); },
     onError: () => { refresh(); toast.error('המחיקה המרובה לא הושלמה. ייתכן שחלק מהפריטים עודכנו; הרשימה רועננה.'); },
   });
   const bulkRotate = useMutation({
@@ -239,7 +239,7 @@ function DeveloperDashboardContent() {
       }
       return total;
     },
-    onSuccess: total => { refresh(); setSelectedProjects(new Set()); setSelectedUnits(new Set()); setSelectionMode(false); toast.success(total ? `סדר התמונות עודכן ב־${total} פריטים` : 'לא נמצאו פריטים עם יותר משתי תמונות'); },
+    onSuccess: total => { refresh(); setSelectedProjects(new Set()); setSelectedUnits(new Set()); setSelectionMode(false); toast.success(total ? `סדר התמונות עודכן ב${total} פריטים` : 'לא נמצאו פריטים עם יותר משתי תמונות'); },
     onError: () => { refresh(); toast.error('עדכון סדר התמונות לא הושלם'); },
   });
   const busy = !ws || isLoading || companiesLoading;
@@ -282,7 +282,7 @@ function DeveloperDashboardContent() {
         </div>
         <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2"><SelectModeToggle total={filtered.length} active={selectionMode} count={selectedCount} closeAction onToggle={() => { setSelectionMode(value => !value); setSelectedProjects(new Set()); setSelectedUnits(new Set()); }} onSelectAll={() => setSelectedProjects(new Set(filtered.map(project => project.id)))} /><span aria-label="סך הפרויקטים" className="shrink-0 whitespace-nowrap rounded-full border border-border bg-muted px-2 py-1 text-sm font-semibold">{projects.length} פרויקטים</span></div>
-          <div className="flex flex-wrap items-center gap-2">{selectionMode && selectedCount > 0 && canRotate && <Button variant="outline" disabled={bulkRotate.isPending} onClick={() => { if (confirm(`להעביר את 2 התמונות הראשונות לסוף ב־${selectedProjects.size} פרויקטים ו־${selectedUnits.size} דירות שנבחרו?`)) bulkRotate.mutate(); }}>{bulkRotate.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Images className="h-4 w-4" />}העבר 2 תמונות ראשונות לסוף</Button>}{selectionMode && selectedCount > 0 && <Button variant="outline" className="text-destructive" disabled={bulkRemove.isPending} onClick={() => { if (confirm(`למחוק ${selectedProjects.size} פרויקטים ו־${selectedUnits.size} דירות?`)) bulkRemove.mutate(); }}>{bulkRemove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}מחיקה מרובה</Button>}<Button variant="outline" onClick={selectionMode && selectedCount ? openBulkPricing : () => openPricing()}><span aria-hidden className="text-base font-bold leading-none">₪</span>הגדרת עמלות ותגמולים</Button></div>
+          <div className="flex flex-wrap items-center gap-2">{selectionMode && selectedCount > 0 && canRotate && <Button variant="outline" disabled={bulkRotate.isPending} onClick={() => { if (confirm(`להעביר את 2 התמונות הראשונות לסוף ב${selectedProjects.size} פרויקטים ו${selectedUnits.size} דירות שנבחרו?`)) bulkRotate.mutate(); }}>{bulkRotate.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Images className="h-4 w-4" />}העבר 2 תמונות ראשונות לסוף</Button>}{selectionMode && selectedCount > 0 && <Button variant="outline" className="text-destructive" disabled={bulkRemove.isPending} onClick={() => { if (confirm(`למחוק ${selectedProjects.size} פרויקטים ו${selectedUnits.size} דירות?`)) bulkRemove.mutate(); }}>{bulkRemove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}מחיקה מרובה</Button>}<Button variant="outline" onClick={selectionMode && selectedCount ? openBulkPricing : () => openPricing()}><span aria-hidden className="text-base font-bold leading-none">₪</span>הגדרת עמלות ותגמולים</Button></div>
         </div>
         {filtered.length === 0 ? <p className="py-16 text-center text-sm text-muted-foreground">לא נמצאו פרויקטים מתאימים</p> : grid ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map(p => { const open = expandedId === p.id; const deal = projectDeal(p); return <article key={p.id} className={cn('flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card shadow-xs transition-shadow hover:shadow-md', open && 'sm:col-span-2 lg:col-span-3')}>
@@ -322,7 +322,7 @@ function DeveloperDashboardContent() {
           {mode === 'manual' && !busy && <DeveloperProjectWizard key={`${ws}-${editing?.id ?? 'new'}`} project={editing} company={developer} onSaved={saved} onCancel={close} />}
         </DialogContent>
       </Dialog>
-      <Dialog open={companyPricing || !!commissionProject || bulkPricing} onOpenChange={open => { if (!open && !savingFees) { setCompanyPricing(false); setCommissionProject(null); setBulkPricing(false); } }}><DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{bulkPricing ? `עמלות ל־${selectedCount} פריטים נבחרים` : commissionProject ? `עמלות ${commissionProject.name}` : 'עמלות החברה לכל הפרויקטים'}</DialogTitle><DialogDescription>{bulkPricing ? 'השמירה תחיל את המחירים על הפרויקטים והדירות שנבחרו בלבד, בלי לשנות את שאר המלאי.' : commissionProject ? 'ברירת מחדל לפרויקט והתאמות ליחידות' : 'שמירה תחיל את ברירת המחדל על כל פרויקטי החברה, בלי לשנות התאמות אישיות ליחידות. מודעות שכבר פורסמו יתעדכנו רק בפרסום מחדש.'}</DialogDescription></DialogHeader><DeveloperCommissionEditor key={bulkPricing ? 'bulk' : commissionProject?.id ?? 'company'} value={feeConfig} units={commissionProject && !bulkPricing ? savedProjectHierarchy(commissionProject).apartments : []} price={commissionProject?.price_from || 0} deal="sale" onChange={setFeeConfig} /><Button disabled={savingFees} onClick={() => void saveFees()}>{savingFees && <Loader2 className="animate-spin" />}שמירת עמלות</Button></DialogContent></Dialog>
+      <Dialog open={companyPricing || !!commissionProject || bulkPricing} onOpenChange={open => { if (!open && !savingFees) { setCompanyPricing(false); setCommissionProject(null); setBulkPricing(false); } }}><DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{bulkPricing ? `עמלות ל${selectedCount} פריטים נבחרים` : commissionProject ? `עמלות ${commissionProject.name}` : 'עמלות החברה לכל הפרויקטים'}</DialogTitle><DialogDescription>{bulkPricing ? 'השמירה תחיל את המחירים על הפרויקטים והדירות שנבחרו בלבד, בלי לשנות את שאר המלאי.' : commissionProject ? 'ברירת מחדל לפרויקט והתאמות ליחידות' : 'שמירה תחיל את ברירת המחדל על כל פרויקטי החברה, בלי לשנות התאמות אישיות ליחידות. מודעות שכבר פורסמו יתעדכנו רק בפרסום מחדש.'}</DialogDescription></DialogHeader><DeveloperCommissionEditor key={bulkPricing ? 'bulk' : commissionProject?.id ?? 'company'} value={feeConfig} units={commissionProject && !bulkPricing ? savedProjectHierarchy(commissionProject).apartments : []} price={commissionProject?.price_from || 0} deal="sale" onChange={setFeeConfig} /><Button disabled={savingFees} onClick={() => void saveFees()}>{savingFees && <Loader2 className="animate-spin" />}שמירת עמלות</Button></DialogContent></Dialog>
     </div>
   );
 }

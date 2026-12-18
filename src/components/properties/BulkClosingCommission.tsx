@@ -94,7 +94,7 @@ export function BulkClosingCommission({ ids, workspaceId, autoOpenKey, trigger, 
     <ImportCommissionDialog closingOnly open={open} onOpenChange={setOpen} count={loading && !rows.length ? ids.length : rows.length} types={types} rule={rule} onRuleChange={setRule} saving={saving} onApply={accepted => void apply(accepted)} prices={averagePricesByDealType(rows)} extra={extra} />
     <AlertDialog open={!!summary} onOpenChange={next => { if (!next) finish(); }}>
       <AlertDialogContent dir="rtl" className="w-[calc(100%-2rem)] rounded-lg">
-        <AlertDialogHeader><AlertDialogTitle>סיכום פרסום</AlertDialogTitle><AlertDialogDescription className="text-start text-base leading-relaxed">העמלות נשמרו ב־{summary?.saved ?? 0} נכסים{summary && summary.published > 0 ? ` ו־${summary.published} נכסים פורסמו בלוח.` : '. לא פורסמו נכסים חדשים.'}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogHeader><AlertDialogTitle>סיכום פרסום</AlertDialogTitle><AlertDialogDescription className="text-start text-base leading-relaxed">העמלות נשמרו ב{summary?.saved ?? 0} נכסים{summary && summary.published > 0 ? ` ו${summary.published} נכסים פורסמו בלוח.` : '. לא פורסמו נכסים חדשים.'}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><Button className="w-full" onClick={finish}>אישור</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

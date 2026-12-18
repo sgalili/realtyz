@@ -92,7 +92,7 @@ describe('partner lead pricing information', () => {
     state.editable = null;
     render(<LeadPricingDialog listing={listing} />);
     fireEvent.click(screen.getByRole('button', { name: 'מחירים לידים' }));
-    expect(screen.queryByText('מקס׳ ב־24 שעות')).toBeNull();
+    expect(screen.queryByText('מקס׳ ב24 שעות')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
   it('shows net rewards and questions but not advertiser daily targets', () => {

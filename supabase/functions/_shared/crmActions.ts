@@ -764,7 +764,7 @@ export async function executeCrmActions(
         scheduled_at: startsAt,
         ends_at: endsAt,
         property_address: addressLabel,
-        property_title: addresses.length > 1 ? `סיור ב־${addresses.length} נכסים` : addresses[0],
+        property_title: addresses.length > 1 ? `סיור ב${addresses.length} נכסים` : addresses[0],
         location: addressLabel,
         notes: a.notes ? String(a.notes).slice(0, 1000) : null,
         status: "confirmed",

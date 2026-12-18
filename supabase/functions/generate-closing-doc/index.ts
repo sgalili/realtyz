@@ -222,7 +222,7 @@ Deno.serve(async (req) => {
     }
     const sharePercent = parsed.data.commission_share_percent ?? 50;
     if (isCommissionSharing && (!(sharePercent > 0) || sharePercent > 100)) {
-      return new Response(JSON.stringify({ error: "שיעור השיתוף חייב להיות בין 0 ל־100 אחוז" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ error: "שיעור השיתוף חייב להיות בין 0 ל100 אחוז" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const sharingTerms = isCommissionSharing ? buildCommissionSharingTerms(sharePercent, buildFeeText(dealType, parsed.data)) : null;
     const feeText = sharingTerms?.feeText ?? buildFeeText(dealType, parsed.data);

@@ -9,8 +9,8 @@ type Report = { environment: 'sandbox' | 'live'; active: boolean; steps: Step[] 
 const STEP_LABEL: Record<string, string> = {
   webhook: 'כתובת Webhook של Make',
   notify_secret: 'סוד אימות לאישורי תשלום',
-  test: 'Make מחובר ל־Grow',
-  capabilities: 'אמצעי תשלום מ־Grow',
+  test: 'Make מחובר לGrow',
+  capabilities: 'אמצעי תשלום מGrow',
   create: 'יצירת דף תשלום',
 };
 
@@ -18,17 +18,17 @@ const STEP_LABEL: Record<string, string> = {
 function failureText(step: Step) {
   const d = step.detail;
   if (d === 'make_not_configured') return 'לא נשמרה כתובת Webhook לסביבה הזו.';
-  if (d.startsWith('missing_')) return 'חסר הסוד GROW_MAKE_NOTIFY_SECRET ב־Supabase Secrets, ולכן תשלום לא יאושר אוטומטית.';
+  if (d.startsWith('missing_')) return 'חסר הסוד GROW_MAKE_NOTIFY_SECRET בSupabase Secrets, ולכן תשלום לא יאושר אוטומטית.';
   if (d === 'make_timeout') return 'Make לא ענה בזמן. יש לוודא שהתרחיש פעיל (ON).';
   if (d === 'make_no_webhook_response') return 'Make קיבל את הבקשה אך לא החזיר תשובה. חסר מודול Webhook response בנתיב הזה.';
   if (d === 'make_response_must_be_json') return 'Make החזיר תשובה שאינה JSON.';
   if (d.startsWith('make_http_')) return `Make החזיר שגיאה (קוד ${d.slice(10)}).`;
-  if (d.startsWith('make_environment_mismatch')) return 'Make ענה עבור הסביבה השנייה. ייתכן שהחיבור ל־Grow בתרחיש הזה שייך לסביבה האחרת.';
+  if (d.startsWith('make_environment_mismatch')) return 'Make ענה עבור הסביבה השנייה. ייתכן שהחיבור לGrow בתרחיש הזה שייך לסביבה האחרת.';
   if (d === 'make_not_connected') return 'Make ענה, אבל בלי "connected": true.';
   if (d.startsWith('no_methods')) return `לא התקבלה רשימת אמצעי תשלום תקינה. התקבל: ${d.slice(11)}`;
   if (d.startsWith('invalid_payment_url')) return `Make לא החזיר כתובת דף תשלום של Grow. התקבל: ${d.slice(20)}`;
   if (d === 'order_creation_failed') return 'לא ניתן ליצור הזמנת בדיקה במסד הנתונים.';
-  return 'שגיאת רשת בפנייה ל־Make.';
+  return 'שגיאת רשת בפנייה לMake.';
 }
 
 export function GrowPathDiagnostics() {
@@ -51,7 +51,7 @@ export function GrowPathDiagnostics() {
   }
   async function checkPaid(orderId: string) {
     const { data } = await supabase.functions.invoke('grow-payments', { body: { action: 'diagnose_order', order_id: orderId } });
-    setPaid(data?.paid ? 'התשלום התקבל ואושר: Grow שלח אישור, Make אימת מול Grow, וההזמנה סומנה כשולמה. המסלול המלא עובד.' : `התשלום עוד לא אושר (מצב: ${data?.status ?? 'לא ידוע'}). אם כבר שילמת, האישור מ־Grow דרך Make לא הגיע או נכשל באימות.`);
+    setPaid(data?.paid ? 'התשלום התקבל ואושר: Grow שלח אישור, Make אימת מול Grow, וההזמנה סומנה כשולמה. המסלול המלא עובד.' : `התשלום עוד לא אושר (מצב: ${data?.status ?? 'לא ידוע'}). אם כבר שילמת, האישור מGrow דרך Make לא הגיע או נכשל באימות.`);
   }
   return <div className="space-y-3 rounded-md border p-3">
     <div className="flex items-center justify-between gap-2">

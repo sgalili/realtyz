@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { AddClientButton, AddProjectButton, AddUnitButton, useOwnsMarketingCompany } from '@/components/marketing/MarketingAddDialogs';
 
 type Client = { id: string; name: string | null; logo_url: string | null; projects: number; units: number };
-const priceLabel = (price?: number | null) => price && price > 0 ? `החל מ־₪${Number(price).toLocaleString('he-IL')}` : '';
+const priceLabel = (price?: number | null) => price && price > 0 ? `החל מ₪${Number(price).toLocaleString('he-IL')}` : '';
 
 function useViewToggle(key: string) {
   const [grid, setGrid] = useState(() => { try { return localStorage.getItem(key) !== 'list'; } catch { return true; } });

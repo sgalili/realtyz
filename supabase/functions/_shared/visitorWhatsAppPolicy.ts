@@ -1,4 +1,4 @@
-export const VISITOR_WHATSAPP_INTRO = 'היי ריטה, הגעתי ל־TORAFF ואשמח לשמוע פרטים נוספים ולבדוק איך המערכת יכולה לעזור לי.';
+export const VISITOR_WHATSAPP_INTRO = 'היי ריטה, הגעתי לTORAFF ואשמח לשמוע פרטים נוספים ולבדוק איך המערכת יכולה לעזור לי.';
 
 /** An explicit property inquiry always retains its existing authorized routing. */
 export function isVisitorIntroduction(text: string): boolean {

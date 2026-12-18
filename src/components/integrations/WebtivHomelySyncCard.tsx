@@ -10,8 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { RefreshCw } from 'lucide-react';
 
-const DEFAULT_BUYERS = 'b6bb7f44-571b-4551-8de9-e075b8a89128';
-const DEFAULT_SELLERS = '32dc79a4-88ba-49a4-816e-f1fc43024c2f';
+const GUID_PLACEHOLDER = 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx';
 
 type State = {
   buyers_guid: string | null;
@@ -27,8 +26,8 @@ export function WebtivHomelySyncCard() {
   const { connected } = useHomelyConnection();
   const { user } = useAuth();
   const [state, setState] = useState<State | null>(null);
-  const [buyers, setBuyers] = useState(DEFAULT_BUYERS);
-  const [sellers, setSellers] = useState(DEFAULT_SELLERS);
+  const [buyers, setBuyers] = useState('');
+  const [sellers, setSellers] = useState('');
   const [enabled, setEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -45,8 +44,8 @@ export function WebtivHomelySyncCard() {
     if (data) {
       const d = data as any;
       setState(d);
-      setBuyers(d.buyers_guid || DEFAULT_BUYERS);
-      setSellers(d.sellers_guid || DEFAULT_SELLERS);
+      setBuyers(d.buyers_guid || '');
+      setSellers(d.sellers_guid || '');
       setEnabled(Boolean(d.enabled));
     } else {
       setState(null);
@@ -111,7 +110,7 @@ export function WebtivHomelySyncCard() {
         <div>
           <p className="text-sm font-semibold">סנכרון Webtiv ⇄ Homely (אוטומטי)</p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            משיכת לידים חיים מערוצי קונים ומוכרים של Webtiv ישירות לכרטיסי Open Card בחשבון Homely שלך, עם דה־דופליקציה לפי טלפון/אימייל.
+            משיכת לידים חיים מערוצי קונים ומוכרים של Webtiv ישירות לכרטיסי Open Card בחשבון Homely שלך, עם דה דופליקציה לפי טלפון/אימייל.
           </p>
         </div>
         {statusBadge()}
@@ -120,11 +119,11 @@ export function WebtivHomelySyncCard() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
         <div className="space-y-1">
           <Label className="text-xs">GUID ערוץ קונים</Label>
-          <Input dir="ltr" value={buyers} onChange={(e) => setBuyers(e.target.value)} placeholder={DEFAULT_BUYERS} />
+          <Input dir="ltr" value={buyers} onChange={(e) => setBuyers(e.target.value)} placeholder={GUID_PLACEHOLDER} />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">GUID ערוץ מוכרים</Label>
-          <Input dir="ltr" value={sellers} onChange={(e) => setSellers(e.target.value)} placeholder={DEFAULT_SELLERS} />
+          <Input dir="ltr" value={sellers} onChange={(e) => setSellers(e.target.value)} placeholder={GUID_PLACEHOLDER} />
         </div>
       </div>
 
@@ -162,7 +161,7 @@ export function WebtivHomelySyncCard() {
         <p className="text-[10px] text-red-600 dir-ltr break-all">{state.last_error}</p>
       )}
       <p className="text-[10px] text-muted-foreground">
-        לכל ליד מסונכרן נשמר קישור עומק ל־Webtiv OpenCard לפי מספר הסידור — נגיש מתוך כרטיס הליד בלוח המרכזי.
+        לכל ליד מסונכרן נשמר קישור עומק לWebtiv OpenCard לפי מספר הסידור — נגיש מתוך כרטיס הליד בלוח המרכזי.
       </p>
     </div>
   );

@@ -71,7 +71,7 @@ export function BrokerClosingInfo() {
       <PopoverContent dir="rtl" align="start" className="w-80 space-y-2 text-sm">
         <p className="font-semibold">עמלות סגירת עסקה</p>
         <p className="leading-relaxed text-muted-foreground">
-          עמלת הסגירה נעה בין 0.2% ל־2% מערך העסקה, בהתאם לקביעת המפרסם, ומיועדת אך ורק למתווכים בעלי רישיון תיווך ישראלי בתוקף.
+          עמלת הסגירה נעה בין 0.2% ל2% מערך העסקה, בהתאם לקביעת המפרסם, ומיועדת אך ורק למתווכים בעלי רישיון תיווך ישראלי בתוקף.
         </p>
         <BrokerTestLinks />
       </PopoverContent>

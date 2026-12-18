@@ -36,7 +36,7 @@ export default function DailyPostingLimitNotice({ always = false }: { always?: b
         </p>
       </div>
       <p className="text-sm text-muted-foreground leading-relaxed">
-        כדי לשמור על החשבון שלך בטוח, כל דף עסקי מפרסם עד {data!.per_page_limit} פוסטים ביום, עם רווח של כמה דקות בין פוסט לפוסט. כל הדפים יחד מוגבלים ל־{data!.account_limit} ביום. הפוסטים הנותרים ימשיכו אוטומטית מחר בבוקר.
+        כדי לשמור על החשבון שלך בטוח, כל דף עסקי מפרסם עד {data!.per_page_limit} פוסטים ביום, עם רווח של כמה דקות בין פוסט לפוסט. כל הדפים יחד מוגבלים ל{data!.account_limit} ביום. הפוסטים הנותרים ימשיכו אוטומטית מחר בבוקר.
       </p>
       {s.canAddPage && (
         <Button size="sm" className="gap-1" onClick={openFacebookConnection}>

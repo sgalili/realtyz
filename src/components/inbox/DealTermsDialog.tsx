@@ -35,7 +35,7 @@ export function DealTermsDialog({ peerId, peerName, label = false }: { peerId: s
       if (error) throw error;
     },
     onSuccess: () => { toast.success('תנאי השותפות נשמרו ומתועדים בטוראף'); setProperty(''); setShare(''); setTerms(''); void qc.invalidateQueries({ queryKey: key }); },
-    onError: (e: Error) => toast.error(e.message === 'אחוז לא תקין' ? 'יש להזין אחוז בין 0 ל־100' : 'שמירת התנאים נכשלה'),
+    onError: (e: Error) => toast.error(e.message === 'אחוז לא תקין' ? 'יש להזין אחוז בין 0 ל100' : 'שמירת התנאים נכשלה'),
   });
   return <>
     <Button size={label ? 'default' : 'icon'} variant="ghost" aria-label="שמור תנאי שותפות לעסקה זו" title="שמור תנאי שותפות לעסקה זו" onClick={() => setOpen(true)}><Handshake className="h-5 w-5" />{label && 'תנאי שותפות לעסקה'}</Button>

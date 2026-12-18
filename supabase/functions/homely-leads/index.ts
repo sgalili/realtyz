@@ -11,14 +11,14 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "../_shared/cors.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("homely-leads", "2026-12-18a");
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const STREAM_BASE = "https://webtivapi.webtiv.co.il/AutomaionJson/outJson.ashx";
-const DEFAULT_BUYERS_GUID = "b6bb7f44-571b-4551-8de9-e075b8a89128";
-const DEFAULT_SELLERS_GUID = "32dc79a4-88ba-49a4-816e-f1fc43024c2f";
 
 // Route outbound Webtiv calls through the Cloudflare proxy worker to bypass
 // the upstream firewall block on Supabase edge IPs. Mirrors the wrapper used
@@ -382,26 +382,15 @@ Deno.serve(async (req) => {
     let sellerGuid = (state as any)?.sellers_guid as string | null;
     console.log("[STREAM-GUID-CHECK]:", { user_id: user.id, buyerGuid, sellerGuid });
 
-    // Auto-seed defaults if missing so first-run still ingests
-    if (!state) {
-      console.log("[STREAM-GUID-SEED]: inserting default GUIDs for", user.id);
-      await admin.from("webtiv_sync_state").insert({
-        user_id: user.id,
-        buyers_guid: DEFAULT_BUYERS_GUID,
-        sellers_guid: DEFAULT_SELLERS_GUID,
-        enabled: true,
-      });
-      buyerGuid = DEFAULT_BUYERS_GUID;
-      sellerGuid = DEFAULT_SELLERS_GUID;
-    } else if (!buyerGuid && !sellerGuid) {
-      console.warn("[STREAM-GUID-MISSING]: row exists but both GUIDs are null");
+    // No shared sample GUIDs: a workspace sees only its own Homely streams.
+    if (!buyerGuid && !sellerGuid) {
       return json({
         source: "homely",
         connected: false,
         imported: 0,
         leads: [],
         note: "missing_guids",
-        error: "תצורת סנכרון Webtiv חסרה — אין GUID של קונים/מוכרים. עדכן בהגדרות.",
+        error: "הומלי לא מחובר במרחב העבודה הזה. מזינים בהגדרות את פרטי חשבון הומלי שלכם.",
       });
     }
 

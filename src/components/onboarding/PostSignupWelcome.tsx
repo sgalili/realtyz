@@ -96,7 +96,7 @@ export function PostSignupWelcome() {
         <DialogContent onInteractOutside={event => event.preventDefault()} dir="rtl" className="w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto p-6 pt-12 text-right [&>button:last-child]:left-4 [&>button:last-child]:right-auto">
           <DialogHeader className="space-y-2 text-center sm:text-center">
             <div className="text-4xl" aria-hidden>🎉</div>
-            <DialogTitle className="break-words text-2xl font-extrabold leading-snug">ברוכים הבאים ל־TORAFF</DialogTitle>
+            <DialogTitle className="break-words text-2xl font-extrabold leading-snug">ברוכים הבאים לTORAFF</DialogTitle>
             <DialogDescription className="text-base leading-relaxed">החשבון שלך מוכן. שלושה צעדים קצרים ואפשר להתחיל לעבוד.</DialogDescription>
           </DialogHeader>
           <ol className="grid gap-2">

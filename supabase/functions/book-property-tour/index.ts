@@ -17,6 +17,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "https://esm.sh/zod@3.23.8";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("book-property-tour", "2026-12-18a");
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -154,6 +156,22 @@ Deno.serve(async (req) => {
     if (insErr) {
       console.error("book-property-tour insert failed", insErr);
       return json({ error: "שמירת הסיור נכשלה, נסו שוב" }, 500);
+    }
+
+    // In-app bell notification to the broker (best effort).
+    try {
+      await fetch(`${SUPABASE_URL}/functions/v1/notify-agent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY },
+        body: JSON.stringify({
+          event_type: "meeting_booked",
+          override_user_id: share.owner_id,
+          lead_name: b.client_name,
+          detail: `נקבע סיור מדף הנכס ל ${b.date.slice(8, 10)}/${b.date.slice(5, 7)} בשעה ${b.time}${address ? `, ${address}` : ""}. טלפון: ${phone}`,
+        }),
+      });
+    } catch (e) {
+      console.error("book-property-tour notify failed", e);
     }
 
     // WhatsApp confirmation (best effort — never fails the booking).

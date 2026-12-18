@@ -118,7 +118,7 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
   if (!src) {
     return <div role="status" className="flex items-center gap-2 text-sm leading-relaxed">
       {fetchState === 'loading' && <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
-      <span>{kindLabel[media.kind]} · {fetchState === 'loading' ? 'טוען…' : fetchState === 'authorization' ? 'נדרש חידוש הרשאת WhatsApp כדי לטעון את הקובץ' : fetchState === 'unavailable' ? 'הקובץ אינו זמין עוד ב־WhatsApp' : 'לא ניתן לטעון את הקובץ כרגע'}</span>
+      <span>{kindLabel[media.kind]} · {fetchState === 'loading' ? 'טוען…' : fetchState === 'authorization' ? 'נדרש חידוש הרשאת WhatsApp כדי לטעון את הקובץ' : fetchState === 'unavailable' ? 'הקובץ אינו זמין עוד בWhatsApp' : 'לא ניתן לטעון את הקובץ כרגע'}</span>
       {fetchState === 'error' && <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="נסה לטעון שוב" title="נסה לטעון שוב" onClick={() => setRetry(v => v + 1)}><RotateCcw className="h-4 w-4" /></Button>}
     </div>;
   }

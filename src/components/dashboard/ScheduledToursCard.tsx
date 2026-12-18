@@ -502,8 +502,8 @@ export function ScheduledToursCard({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-48">
                   {id && <DropdownMenuItem onSelect={() => navigate(`/properties/${id}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } })}>פתיחת הנכס</DropdownMenuItem>}
-                  <DropdownMenuItem onSelect={() => window.open(waze, '_blank', 'noopener')}>ניווט ב־Waze</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => window.open(gmaps, '_blank', 'noopener')}>ניווט ב־Google Maps</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => window.open(waze, '_blank', 'noopener')}>ניווט בWaze</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => window.open(gmaps, '_blank', 'noopener')}>ניווט בGoogle Maps</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             );

@@ -10,6 +10,6 @@ function ProfileDestination() {
 }
 
 export const Route = createFileRoute("/lead-profile/$leadId")({
-  head: () => ({ meta: [{ title: 'TORAFF | פרטי לקוח' }, { name: 'description', content: 'פרטי לקוח מורשים ב־TORAFF.' }, { property: 'og:title', content: 'TORAFF | פרטי לקוח' }, { property: 'og:description', content: 'פרטי לקוח מורשים ב־TORAFF.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  head: () => ({ meta: [{ title: 'TORAFF | פרטי לקוח' }, { name: 'description', content: 'פרטי לקוח מורשים בTORAFF.' }, { property: 'og:title', content: 'TORAFF | פרטי לקוח' }, { property: 'og:description', content: 'פרטי לקוח מורשים בTORAFF.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: ProfileDestination,
 });

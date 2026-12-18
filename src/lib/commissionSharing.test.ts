@@ -11,7 +11,7 @@ describe('commission-sharing document', () => {
 
   it('keeps fractional shares and rejects an invalid split', () => {
     expect(buildCommissionSharingTerms(25.5, '2%').feeText).toContain('25.5%');
-    expect(() => buildCommissionSharingTerms(0, '2%')).toThrow('בין 0 ל־100');
-    expect(() => buildCommissionSharingTerms(101, '2%')).toThrow('בין 0 ל־100');
+    expect(() => buildCommissionSharingTerms(0, '2%')).toThrow('בין 0 ל100');
+    expect(() => buildCommissionSharingTerms(101, '2%')).toThrow('בין 0 ל100');
   });
 });

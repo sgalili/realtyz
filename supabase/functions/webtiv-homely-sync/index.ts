@@ -1,4 +1,6 @@
 import { isCronCall } from "../_shared/authz.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("webtiv-homely-sync", "2026-12-18a");
 // Webtiv → Homely background sync.
 //
 // Pulls live JSON from Webtiv "outJson.ashx" buyer + seller streams,
@@ -315,10 +317,12 @@ Deno.serve(async (req) => {
       const { data: existing } = await admin
         .from("webtiv_sync_state").select("*").eq("user_id", user.id).maybeSingle();
       if (!existing) {
+        // Only the GUIDs this workspace's user entered; never shared samples.
+        if (!buyersGuid && !sellersGuid) return json({ ok: false, error: "יש להזין את מזהי הפיד של חשבון הומלי שלכם" }, 400);
         await admin.from("webtiv_sync_state").insert({
           user_id: user.id,
-          buyers_guid: buyersGuid ?? "b6bb7f44-571b-4551-8de9-e075b8a89128",
-          sellers_guid: sellersGuid ?? "32dc79a4-88ba-49a4-816e-f1fc43024c2f",
+          buyers_guid: buyersGuid || null,
+          sellers_guid: sellersGuid || null,
           enabled: true,
         });
       } else if (buyersGuid || sellersGuid) {

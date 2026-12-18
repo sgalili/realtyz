@@ -85,7 +85,7 @@ export function ImportedLicenseGate({ children }: { children: React.ReactNode })
       <Dialog open={open} onOpenChange={o => { setOpen(o); if (!o) sessionStorage.setItem(dismissKey, '1'); }}>
         <DialogContent dir="rtl" className="text-right">
           <DialogHeader>
-            <DialogTitle className="text-right">ברוכים הבאים ל־TORAFF</DialogTitle>
+            <DialogTitle className="text-right">ברוכים הבאים לTORAFF</DialogTitle>
             <DialogDescription className="text-right leading-relaxed">
               חסכנו לכם עבודה: הקמנו עבורכם מראש חשבון עם הפרטים והנכסים שלכם כטיוטות. שום דבר לא פורסם בלי אישורכם.
               כדי להמשיך להשתמש בחשבון, נשאר רק לאמת את מספר רישיון התיווך שלכם.

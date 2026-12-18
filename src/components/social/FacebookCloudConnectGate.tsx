@@ -212,7 +212,7 @@ function ActiveFacebookCloudConnectGate({ alwaysVisible = false, connectionOnly 
       {phase !== 'idle' ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : <Facebook className="h-[30px] w-[30px]" />}
       {phase === 'waiting' ? 'ממתינים להשלמת החיבור…' : phase === 'syncing' ? 'משלימים את החיבור…' : connected ? connectionOnly ? 'בדיקת החיבור השמור' : 'ייבוא הקבוצות שלי' : 'חיבור באמצעות פייסבוק'}
     </Button>}
-    {isSuperAdmin && <div className="rounded-md border-2 border-destructive p-2" aria-label="כלי מנהל־על">
+    {isSuperAdmin && <div className="rounded-md border-2 border-destructive p-2" aria-label="כלי מנהל על">
       <Button type="button" variant="outline" className="h-auto min-h-11 w-full gap-2 whitespace-normal" disabled={!owner || checkingStatus || phase === 'syncing'} onClick={() => void checkConnection(generation.current, true)}>
         {checkingStatus ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" />}אימות וסנכרון סשן מ-GoLogin
       </Button>
