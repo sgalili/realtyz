@@ -38,6 +38,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218200000_rita_team_answers', what: 'ריטה לומדת: תשובות הצוות לשאלות שהעבירה, נקראות בכל תשובה' },
   { name: '20261218210000_task_suggestions', what: 'מטלות מוצעות מהודעות לקוחות בוואטסאפ, ממתינות לאישור' },
   { name: '20261218220000_sync_user_gender', what: 'סנכרון מגדר בין פרופיל המשתמש לכרטיס הלקוח שלו אצל הסופר אדמין' },
+  { name: '20261218230000_app_source_reports', what: 'זיהוי שינויים שעוד לא פורסמו באתר, לנקודה הכתומה במגן' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

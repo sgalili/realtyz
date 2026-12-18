@@ -9,6 +9,24 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+// A fingerprint of the app's source: the same code gives the same value in the preview and on the published site,
+// so the preview can tell the Super Admin that a publish is waiting.
+function sourceFingerprint(): string {
+  const hash = createHash("sha256");
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir).sort()) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (!name.endsWith(".test.ts") && !name.endsWith(".test.tsx")) hash.update(path).update(readFileSync(path));
+    }
+  };
+  try { walk("src"); } catch { return "unknown"; }
+  return hash.digest("hex").slice(0, 16);
+}
 
 export default defineConfig({
   tanstackStart: {
@@ -20,5 +38,6 @@ export default defineConfig({
     // The MCP server stays a backend function at its fixed URL; this keeps bundling it.
     plugins: [mcpPlugin()],
     server: { hmr: { overlay: false } },
+    define: { "import.meta.env.VITE_APP_SOURCE": JSON.stringify(sourceFingerprint()) },
   },
 });
