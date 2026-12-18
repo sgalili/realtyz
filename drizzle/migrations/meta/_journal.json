@@ -3767,6 +3767,13 @@
       "when": 1797590453009,
       "tag": "0536_invite_delivery_ticks",
       "breakpoints": true
+    },
+    {
+      "idx": 537,
+      "version": "7",
+      "when": 1797590513009,
+      "tag": "0537_bulk_mode_identity",
+      "breakpoints": true
     }
   ]
 }
