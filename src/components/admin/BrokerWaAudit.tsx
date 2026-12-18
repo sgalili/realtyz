@@ -54,7 +54,7 @@ function useBrokerWaAuditQueries() {
 export function BrokerWaAuditWatcher() { useBrokerWaAuditQueries(); return null; }
 
 /** Step 1 audits saved numbers against their Yad2 reply; step 2 re-asks Yad2 for a random sample through the dedicated scanner line only. */
-export function BrokerWaAudit({ scannerActive }: { scannerActive: boolean }) {
+export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive: boolean; blockedReason?: string | null }) {
   const qc = useQueryClient();
   const { auditOn, audit, sample } = useBrokerWaAuditQueries();
   const [show, setShow] = useState<Verdict | null>(null);
@@ -105,6 +105,8 @@ export function BrokerWaAudit({ scannerActive }: { scannerActive: boolean }) {
       {!confirming ? <Button size="sm" variant="outline" disabled={!scannerActive || start.isPending || sCount.waiting > 0} title={!scannerActive ? 'קו הסריקה צריך להיות פעיל' : undefined} onClick={() => setConfirming(true)}>בדיקה חוזרת של 30 מתווכים</Button>
         : <span className="flex flex-wrap items-center gap-2"><span className="text-xs">הפניות יישלחו רק מקו הסריקה, למודעה אחרת של כל מתווך. המספרים בכרטיסים לא ישתנו.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'התחלת בדיקה של 30 מתווכים'}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></span>}
     </div>
+    {!scannerActive && blockedReason && <p className="text-xs text-destructive">{blockedReason}</p>}
+    {scannerActive && sCount.waiting > 0 && <p className="text-xs text-muted-foreground">יש דגימה שעוד ממתינה ל{sCount.waiting} תשובות. דגימה חדשה תיפתח כשהיא תסתיים.</p>}
     {s.length > 0 && <div className="space-y-1">
       <p className="text-xs"><span className="text-lead-whatsapp">תואם {sCount.match}</span> · <span className="text-destructive">לא תואם {sCount.mismatch}</span> · בלי מספר בתשובה {sCount.none} · ממתינים {sCount.waiting}</p>
       <ul className="max-h-72 space-y-1 overflow-y-auto">
