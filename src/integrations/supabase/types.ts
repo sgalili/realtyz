@@ -14885,6 +14885,17 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_leads_by_digits: {
+        Args: { _digits: string[] }
+        Returns: {
+          ai_autopilot: boolean
+          full_name: string
+          gender: string
+          id: string
+          phone_number: string
+          rita_mode: string
+        }[]
+      }
       admin_link_referral: {
         Args: { _referred: string; _referrer: string }
         Returns: Json
