@@ -49,7 +49,6 @@ function visibleLedger(rows: LedgerRow[]): LedgerRow[] {
 const TIER_LABEL: Record<number, string> = { 1: 'טופס', 2: 'וואטסאפ עם ריטה', 3: 'שיחת טלפון' };
 const DEPOSIT_TYPES = new Set(['topup', 'launch_bonus', 'referral_reward', 'manual_adjustment', 'dispute_refund']);
 export const ils = (n: number) => fmtILS(n);
-const money = (n: number) => fmtILS(n);
 const when = (d: string) => new Date(d).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export default function Wallet() {
@@ -142,8 +141,8 @@ export default function Wallet() {
   const credits = (ils: number) => `${ils > 0 ? '+' : ''}${fmtCredits(ilsToCredits(ils))}`;
   const amount = (ils: number) => (
     <span dir="ltr" className={`shrink-0 text-left font-bold tabular-nums ${ils < 0 ? 'text-destructive' : 'text-primary'}`}>
-      {ils > 0 ? '+' : ''}{money(ils)}
-      <span className="block text-xs font-normal text-muted-foreground">{credits(ils)}</span>
+      {/* Users see credits only; shekels appear just in the page title. */}
+      {credits(ils)}
     </span>
   );
   const who = (r: LedgerRow) => r.actor_name || (r.amount_ils > 0 ? 'המערכת' : 'פעולה אוטומטית של ריטה');
@@ -157,14 +156,14 @@ export default function Wallet() {
       <dt className="text-muted-foreground">עבור</dt><dd>{purpose(r)}</dd>
       <dt className="text-muted-foreground">מתי</dt><dd>{when(r.created_at)}</dd>
       <dt className="text-muted-foreground">מי הפעיל</dt><dd>{who(r)}</dd>
-      <dt className="text-muted-foreground">סכום</dt><dd dir="ltr" className="text-right font-bold">{money(r.amount_ils)} · {credits(r.amount_ils)}</dd>
+      <dt className="text-muted-foreground">סכום</dt><dd dir="ltr" className="text-right font-bold">{credits(r.amount_ils)}</dd>
       {length(r) && <><dt className="text-muted-foreground">משך</dt><dd>{length(r)}{r.details?.minutes ? ` · חויבו ${r.details.minutes} דקות` : ''}</dd></>}
       {r.details?.summary && <><dt className="text-muted-foreground">תקציר</dt><dd className="whitespace-pre-wrap">{r.details.summary}</dd></>}
       <dt className="text-muted-foreground">סטטוס</dt><dd>{statusOf(r)}</dd>
       {r.listing_title && <><dt className="text-muted-foreground">נכס</dt><dd>{target(r)}</dd></>}
       {r.lead_name && <><dt className="text-muted-foreground">לקוח</dt><dd>{r.lead_name}</dd></>}
-      {!!r.gross && <><dt className="text-muted-foreground">עלות הפנייה</dt><dd>{ils(r.gross)}</dd></>}
-      {!!r.extra_fee && <><dt className="text-muted-foreground">שדות ושאלות נוספים</dt><dd>{ils(r.extra_fee)}</dd></>}
+      {!!r.gross && <><dt className="text-muted-foreground">עלות הפנייה</dt><dd>{fmtCredits(ilsToCredits(r.gross))}</dd></>}
+      {!!r.extra_fee && <><dt className="text-muted-foreground">שדות ושאלות נוספים</dt><dd>{fmtCredits(ilsToCredits(r.extra_fee))}</dd></>}
       {r.campaign_breakdown && <><dt className="text-muted-foreground">פירוט הקמפיין</dt><dd>{breakdown(r)}</dd></>}
       {r.note && !parseActionNote(r.note) && <><dt className="text-muted-foreground">הערה</dt><dd>{r.note}</dd></>}
       <dt className="text-muted-foreground">מזהה</dt><dd dir="ltr" className="text-right text-xs text-muted-foreground">{r.id}</dd>

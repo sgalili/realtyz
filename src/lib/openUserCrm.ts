@@ -14,7 +14,7 @@ export async function openUserCrm(navigate: (to: string, options?: { state?: unk
   const { data: auth } = await supabase.auth.getUser();
   const me = auth.user?.id;
   if (digits && me) {
-    const { data: mine } = await supabase.from('leads').select('id').eq('assigned_to', me).in('phone_number', [local, intl, `+${intl}`]).order('created_at', { ascending: true }).limit(1).maybeSingle();
+    const { data: mine } = await supabase.from('leads').select('id').eq('assigned_to', me).in('phone_number', [local, intl, `+${intl}`, `${local.slice(0, 3)}-${local.slice(3)}`, `+${intl.slice(0, 3)} ${intl.slice(3)}`]).order('created_at', { ascending: true }).limit(1).maybeSingle();
     if (mine?.id) { navigate(`/lead-crm/${mine.id}`, { state }); return; }
     const { data: created, error } = await supabase.from('leads')
       .insert({ full_name: profile?.full_name?.trim() || local, phone_number: local, workspace_owner_id: me, assigned_to: me, status: 'new', lead_stage: 'new' } as never)

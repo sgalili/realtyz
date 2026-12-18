@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import ritaAvatar from '@/assets/rita-avatar.jpg';
 import { RitaReplayDialog } from './RitaReplayDialog';
+import { fmtCredits, ilsToCredits } from '@/lib/credits';
 
 export type ActivityRow = { at: string; kind: string; title: string; detail: string | null };
 
@@ -20,7 +21,22 @@ export function tidyDetail(kind: string, text: string) {
   const plain = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
   const words = kind === 'lead' ? plain.replace(/\b(broker|buyer|seller|renter|tenant|landlord|owner|investor|other)\b/g, w => LEAD_CATEGORY_HE[w] ?? w) : plain;
   const numbers = words.replace(/-?\d+\.\d+/g, n => Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }));
-  return kind === 'credit' ? numbers.replace(/\b[a-z_]+\b/g, t => CREDIT_TYPES[t] ?? t) : numbers;
+  return kind === 'credit' ? creditLine(numbers) : numbers;
+}
+
+/** Wallet rows in credits only: "manual_adjustment · 1.25 ₪ · 5 קרדיטי בונוס יומי" reads "5 קרדיטי בונוס יומי". */
+function creditLine(text: string) {
+  const parts = text.split(' · ').map(p => p.trim()).filter(Boolean);
+  const type = parts[0] && /^[a-z_]+$/.test(parts[0]) ? parts.shift()! : '';
+  const label = type ? CREDIT_TYPES[type] ?? type : '';
+  const shekel = parts.findIndex(p => /₪/.test(p));
+  const ils = shekel >= 0 ? Number(parts[shekel].replace(/[^\d.-]/g, '').replace(/^-?$/, '')) : NaN;
+  if (shekel >= 0) parts.splice(shekel, 1);
+  const note = parts.join(' · ');
+  const credits = Number.isFinite(ils) ? fmtCredits(Math.abs(ilsToCredits(ils))) : '';
+  // A note that already names the credits says it all; otherwise the type and the amount in credits.
+  if (note && /קרדיט/.test(note)) return type && type !== 'manual_adjustment' ? `${label} · ${note}` : note;
+  return [type === 'manual_adjustment' ? '' : label, credits, note].filter(Boolean).join(' · ');
 }
 
 /** Activity titles saved in English by older code, in Hebrew. */
