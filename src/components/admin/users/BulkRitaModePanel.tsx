@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
@@ -14,6 +14,22 @@ const FROM_CUBE: Record<ActivityMode, RitaMode> = { alert: 'off', semi: 'semi', 
 const digitsOf = (phone: string | null | undefined) => { const d = String(phone ?? '').replace(/\D/g, ''); return d.startsWith('0') ? `972${d.slice(1)}` : d; };
 
 const TOAST_ID = 'bulk-auto-reply-mode';
+
+/** The running bulk change lives outside the panel, so closing the panel does not hide its progress. */
+let job = '';
+const listeners = new Set<() => void>();
+const setJob = (text: string) => { job = text; listeners.forEach(l => l()); };
+const useBulkJob = () => useSyncExternalStore(cb => { listeners.add(cb); return () => { listeners.delete(cb); }; }, () => job, () => job);
+
+/** A quiet line at the top of users management while the change runs, until it ends. */
+export function BulkModeProgress() {
+  const text = useBulkJob();
+  if (!text) return null;
+  return <div dir="rtl" role="status" className="flex items-center gap-2 rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-sm font-medium text-success">
+    <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+    <span className="min-w-0 flex-1">מעדכנת מצב מענה אוטומטי {text}</span>
+  </div>;
+}
 
 type Account = { id: string; full_name: string | null; phone: string | null };
 
@@ -30,11 +46,12 @@ export function BulkRitaModePanel({ accounts, onClose, onDone }: { accounts: Acc
 
   const apply = async () => {
     if (!choice || !user?.id || !withPhone.length) return;
+    if (job) { toast.info('שינוי קודם עוד רץ, אפשר להתחיל חדש כשהוא מסתיים'); return; }
     setSaving(true);
     try {
       const mode = FROM_CUBE[choice.mode];
       // A toast that stays on screen on any page until the change is done.
-      const show = (text: string) => { setProgress(text); toast.loading(`מעדכנת מצב מענה אוטומטי ${text}`, { id: TOAST_ID, description: 'אפשר להמשיך לעבוד, השינוי ממשיך ברקע' }); };
+      const show = (text: string) => { setProgress(text); setJob(text); toast.loading(`מעדכנת מצב מענה אוטומטי ${text}`, { id: TOAST_ID, description: 'אפשר לסגור את החלונית, השינוי ממשיך ברקע', duration: Infinity }); };
       show(`ל ${withPhone.length} משתמשים`);
       // On the server, in small batches so none hits the server's time limit; each batch is saved as it ends.
       // The client cards it opens are quiet (no new lead alerts or messages).
@@ -69,7 +86,7 @@ export function BulkRitaModePanel({ accounts, onClose, onDone }: { accounts: Acc
       toast.success(`מצב המענה האוטומטי עודכן ל ${ids.length} משתמשים${left > 0 ? `, ${left} לא עודכנו` : ''}`, { id: TOAST_ID, description: undefined });
       onDone();
     } catch (e) { console.error('[bulk-rita-mode]', e); toast.error(`עדכון מצב המענה נכשל: ${(e as { message?: string })?.message ?? 'שגיאה לא ידועה'}`, { id: TOAST_ID, description: undefined }); }
-    finally { setSaving(false); setProgress(''); }
+    finally { setSaving(false); setProgress(''); setJob(''); }
   };
 
   return <div dir="rtl" className="relative space-y-3 rounded-2xl border bg-card p-3 shadow-sm">
