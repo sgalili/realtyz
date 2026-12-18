@@ -203,7 +203,7 @@ export default function Wallet() {
           ['קרדיטים בתשלום', wallet.paid, 'נצברים ולא פגים', 'text-success'],
         ] as const).map(([label, ils, hint, tone]) => <div key={label} className="rounded-xl border bg-card px-2 py-3">
           <p className="text-xs text-muted-foreground">{label}</p>
-          <p className={`text-2xl font-bold tabular-nums ${tone}`}>{fmtCredits(ilsToCredits(ils))}</p>
+          <p className={`whitespace-nowrap text-base font-bold tabular-nums sm:text-xl ${tone}`}>{fmtCredits(ilsToCredits(ils))}</p>
           <p className="text-[11px] text-muted-foreground">{hint}</p>
         </div>)}
         <p className="col-span-3 text-xs text-muted-foreground">כל פעולה משתמשת קודם בבונוס היומי, אחר כך במתנת ההצטרפות, ורק בסוף בקרדיטים בתשלום.</p>
