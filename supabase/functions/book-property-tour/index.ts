@@ -141,7 +141,8 @@ Deno.serve(async (req) => {
       .insert({
         owner_id: share.owner_id,
         listing_id: share.listing_id,
-        share_token: b.token,
+        // A private token per tour: the public property link must not be able to confirm it.
+        share_token: crypto.randomUUID().replace(/-/g, ""),
         client_name: b.client_name,
         client_phone: phone,
         client_email: b.client_email || null,

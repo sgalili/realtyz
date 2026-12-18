@@ -188,7 +188,6 @@ Deno.serve(async (req) => {
       return json({
         token: accessToken,
         unlocked: false,
-        lead_id: leadId,
         greeting: `היי ${name}, אני ריטה. ספרי לי מה חשוב לך בנכס הזה ואשלח לך מיד את כל הפרטים המלאים.`,
       });
     }

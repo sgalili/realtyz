@@ -2,6 +2,7 @@
 // an audio sample, or register an existing ElevenLabs Voice ID. Persists
 // the result to public.cloned_voices for the calling user.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { looksLikeAudio } from "../_shared/audioSniff.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -55,10 +56,12 @@ Deno.serve(async (req) => {
       if ((existingClones ?? 0) >= 1) return json({ error: 'one_custom_clone_per_user' }, 409);
       if (!apiKey) return json({ error: "missing_elevenlabs_api_key" }, 500);
       const audioB64 = String(body?.audio_base64 ?? "");
-      const mime = String(body?.mime ?? "audio/mpeg");
-      const filename = String(body?.filename ?? "sample.mp3");
+      const claimedMime = String(body?.mime ?? "audio/mpeg").split(";")[0].trim().toLowerCase();
+      const mime = /^(audio\/(mpeg|mp3|wav|x-wav|wave|mp4|m4a|x-m4a|aac|webm|ogg|flac)|video\/webm)$/.test(claimedMime) ? claimedMime : "audio/mpeg";
+      const filename = String(body?.filename ?? "sample.mp3").replace(/[^A-Za-z0-9._-]/g, "_").slice(-80) || "sample.mp3";
       if (!audioB64) return json({ error: "audio_required" }, 400);
       const bytes = b64ToBytes(audioB64);
+      if (!looksLikeAudio(bytes)) return json({ error: "invalid_audio_file" }, 400);
       if (bytes.byteLength > 8 * 1024 * 1024) {
         return json({ error: "file_too_large", max_mb: 8 }, 413);
       }

@@ -37,6 +37,20 @@ Deno.serve(async (req) => {
     const external_snapshot = body?.external_snapshot ?? null;
     const lead_phone: string | null = body?.lead_phone ?? null;
 
+    // A listing may be shared only by someone who is allowed to see it.
+    if (listing_id) {
+      const forbidden = () => new Response(JSON.stringify({ error: "listing_not_accessible" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+      if (!/^[0-9a-f-]{36}$/i.test(String(listing_id))) return forbidden();
+      const asUser = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: `Bearer ${token_jwt}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: visible } = await asUser.from("listings").select("id").eq("id", listing_id).maybeSingle();
+      if (!visible) return forbidden();
+    }
+
     // Resolve broker profile for public label / WA button
     const { data: prof } = await admin
       .from("profiles")

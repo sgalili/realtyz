@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
   });
 
   if (!leadId) {
-    console.warn(`[resend-inbound] no lead matches sender ${fromEmail}`);
+    console.warn("[resend-inbound] no lead matches sender");
     return json({ ok: true, skipped: "no_lead_match", from: fromEmail }, 202);
   }
 

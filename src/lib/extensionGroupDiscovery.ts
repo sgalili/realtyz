@@ -45,7 +45,7 @@ export function searchGroupsViaExtension(query: string, timeoutMs = 90_000): Pro
     const timer = window.setTimeout(() => { cleanup(); reject(new Error("timeout")); }, timeoutMs);
     const onMsg = (e: MessageEvent) => {
       const d = e.data;
-      if (!d || d.source !== "realtyz-extension" || d.type !== "RZ_FB_GROUP_SEARCH_RESULT" || d.requestId !== requestId) return;
+      if (e.source !== window || e.origin !== window.location.origin || !d || d.source !== "realtyz-extension" || d.type !== "RZ_FB_GROUP_SEARCH_RESULT" || d.requestId !== requestId) return;
       cleanup();
       if (!d.ok) reject(new Error(String(d.error || "search_failed")));
       else resolve(Array.isArray(d.groups) ? d.groups : []);

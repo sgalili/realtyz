@@ -65,6 +65,8 @@ function heDate(iso: string) {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 function downloadInvoice(row: { id: string; created_at: string; amount: number; reason: string | null }, email?: string | null) {
   const html = `<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8">
 <title>חשבונית ${row.id.slice(0, 8)}</title>
@@ -75,9 +77,9 @@ td,th{border:1px solid #dbe1ee;padding:10px;text-align:right}
 <h1>TORAFF — חשבונית / קבלה</h1>
 <div>מספר מסמך: ${row.id.slice(0, 8).toUpperCase()}</div>
 <div>תאריך: ${heDate(row.created_at)}</div>
-<div>לקוח: ${email ?? '—'}</div>
+<div>לקוח: ${escapeHtml(email ?? '')}</div>
 <table><thead><tr><th>תיאור</th><th>סכום</th></tr></thead>
-<tbody><tr><td>${row.reason ?? 'הטענת ארנק קרדיטים'}</td><td>${fmtILS(row.amount, { fractionDigits: 2 })}</td></tr></tbody></table>
+<tbody><tr><td>${escapeHtml(row.reason ?? 'הטענת ארנק קרדיטים')}</td><td>${fmtILS(row.amount, { fractionDigits: 2 })}</td></tr></tbody></table>
 <div class="total">סה"כ: ${fmtILS(row.amount, { fractionDigits: 2 })}</div>
 <p style="margin-top:32px;font-size:12px;color:#64748b">המחירים אינם כוללים מע"מ.</p>
 </body></html>`;

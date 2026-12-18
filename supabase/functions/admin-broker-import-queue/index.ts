@@ -335,7 +335,7 @@ Deno.serve(async req => {
         const fresh=results.filter(r=>{const k=agencyRegistryKey(r);if(!k||seenOffices.has(k))return false;seenOffices.add(k);return true;});
         c.seenOffices=[...seenOffices].slice(-3000);
         if(!fresh.length){advanceSearchPoint(c);await save(c.phase==='completed'?{status:'completed'}:{});return json({ok:true});}
-        console.log('[broker-import-directory]',JSON.stringify({job_id:job.id,url:agencyDirectoryUrl(query),results:results.length,fresh:fresh.length,children:children.length,sample:fresh.slice(0,3).map(r=>({url:r.source_url,name:r.publisher?.broker_name??r.owner_name??null,office:r.publisher?.office_name??null,license:r.publisher?.broker_license_number??null,phone:Boolean(r.owner_phone),count:r.active_listing_count??null,links:r.listing_urls?.length??0}))}));
+        console.log('[broker-import-directory]',JSON.stringify({job_id:job.id,url:agencyDirectoryUrl(query),results:results.length,fresh:fresh.length,children:children.length,sample:fresh.slice(0,3).map(r=>({url:r.source_url,name:Boolean(r.publisher?.broker_name??r.owner_name),office:r.publisher?.office_name??null,license:Boolean(r.publisher?.broker_license_number),phone:Boolean(r.owner_phone),count:r.active_listing_count??null,links:r.listing_urls?.length??0}))}));
         const known=await recentKeys(fresh);
         // Pre-check saved brokers by unique license/phone before any paid detail read; existing brokers are skipped immediately.
         const licenses=[...new Set(fresh.map(r=>String(r.publisher?.broker_license_number??'').trim()).filter(Boolean))];
@@ -345,13 +345,13 @@ Deno.serve(async req => {
         if(cardPhones.length){const {data,error}=await admin.from('profiles').select('phone').in('phone',cardPhones);if(error)throw error;for(const r of data??[])if(r.phone)savedPhones.add(r.phone);}
         const eligible:Record<string,any>[]=[];
         const decisions:Record<string,any>[]=[];
-        const decide=(r:Record<string,any>,reason:string)=>decisions.push({office:r.publisher?.office_name??r.owner_name??null,url:r.source_url,name:r.publisher?.broker_name??null,license:r.publisher?.broker_license_number??null,phone:Boolean(r.owner_phone),count:r.active_listing_count??null,reason});
+        const decide=(r:Record<string,any>,reason:string)=>decisions.push({office:r.publisher?.office_name??r.owner_name??null,url:r.source_url,name:r.publisher?.broker_name??null,license:Boolean(r.publisher?.broker_license_number),phone:Boolean(r.owner_phone),count:r.active_listing_count??null,reason});
         for(const r of fresh){
           const key=agencyRegistryKey(r);
           if(key && known.has(key)){c.registrySkips=(c.registrySkips??0)+1;decide(r,'checked_last_7_days');continue;}
           const lic=String(r.publisher?.broker_license_number??'').trim();
           if((lic&&savedLicenses.has(lic))||(r.owner_phone&&savedPhones.has(r.owner_phone))){
-            c.skippedExisting=[...(c.skippedExisting??[]),{kind:'broker',key:lic||r.owner_phone,name:r.publisher?.broker_name??r.owner_name??null}].slice(-500);
+            c.skippedExisting=[...(c.skippedExisting??[]),{kind:'broker',key:lic||r.owner_phone,name:Boolean(r.publisher?.broker_name??r.owner_name)}].slice(-500);
             await recordCheck(r,'checked','already_saved');if(key)known.add(key);decide(r,'duplicate_existing_broker');continue;
           }
           if(!agencyVolumeAllowed(r,job.min_listings,job.max_listings)){
@@ -394,7 +394,7 @@ Deno.serve(async req => {
           });
           const eligible=c.source==='urls'?rows:rows.filter(r=>agencyVolumeAllowed(r,job.min_listings,job.max_listings));
           await recordCheck({...card,active_listing_count:rows.find(r=>r.active_listing_count!=null)?.active_listing_count??card.active_listing_count},eligible.length?'checked':'disqualified',eligible.length?'detail_checked':'detail_volume_or_empty');
-          console.log('[broker-import-office]',JSON.stringify({job_id:job.id,url,rows:rows.length,eligible:eligible.length,parsed:rows.slice(0,3).map(r=>({name:r.publisher?.broker_name??r.owner_name??null,license:r.publisher?.broker_license_number??null,phone:Boolean(r.owner_phone),count:r.active_listing_count??null,links:r.listing_urls?.length??0}))}));
+          console.log('[broker-import-office]',JSON.stringify({job_id:job.id,url,rows:rows.length,eligible:eligible.length,parsed:rows.slice(0,3).map(r=>({name:Boolean(r.publisher?.broker_name??r.owner_name),license:Boolean(r.publisher?.broker_license_number),phone:Boolean(r.owner_phone),count:r.active_listing_count??null,links:r.listing_urls?.length??0}))}));
           if(!rows.length)console.warn('[broker-import-office-reject]',JSON.stringify({job_id:job.id,url,reason:'no_rows_parsed'}));
           else if(!eligible.length)console.warn('[broker-import-office-reject]',JSON.stringify({job_id:job.id,url,reason:'below_min_listings',count:rows.find(r=>r.active_listing_count!=null)?.active_listing_count??null,min:job.min_listings}));
           else if(!collectBrokers(eligible,job.min_listings,job.max_listings).length)console.warn('[broker-import-office-reject]',JSON.stringify({job_id:job.id,url,reason:'missing_identity_or_links',parsed:eligible.slice(0,3).map(r=>({name:Boolean(r.publisher?.broker_name),license:Boolean(r.publisher?.broker_license_number),kind:r.publisher?.publisher_kind??null,links:r.listing_urls?.length??0}))}));
@@ -469,7 +469,7 @@ Deno.serve(async req => {
               admin.from('admin_broker_onboarding').select('user_id').eq('imported_license_number',lic).limit(1),
             ]);if(pe)throw pe;if(ae)throw ae;if(ie)throw ie;
             if(byProfile?.length||byApproval?.length||byImport?.length){
-              console.log('[broker-import-skip-existing]',JSON.stringify({job_id:job.id,broker_index:c.brokerIndex,license:lic,reason:byProfile?.length?'license_on_existing_profile':'license_already_approved'}));
+              console.log('[broker-import-skip-existing]',JSON.stringify({job_id:job.id,broker_index:c.brokerIndex,license:Boolean(lic),reason:byProfile?.length?'license_on_existing_profile':'license_already_approved'}));
               c.skippedExisting=[...(c.skippedExisting??[]),{kind:'broker',key:lic,name:b.full_name??b.office_name??null}];c.brokerIndex++;c.phase='validating';c.transientRetries=0;await save({skipped:job.skipped+1,error:null});return json({ok:true,skipped:true});
             }
           }

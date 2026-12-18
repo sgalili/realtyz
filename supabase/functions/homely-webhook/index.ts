@@ -75,6 +75,8 @@ Deno.serve(async (req) => {
         .from("leads")
         .select("id")
         .eq("phone_number", phone)
+        .eq("workspace_owner_id", ownerId)
+        .limit(1)
         .maybeSingle();
 
       if (!existing) {
@@ -97,7 +99,8 @@ Deno.serve(async (req) => {
           const { error: upErr } = await admin
             .from("leads")
             .update({ lead_stage: String(newStage) } as any)
-            .eq("id", (existing as any).id);
+            .eq("id", (existing as any).id)
+            .eq("workspace_owner_id", ownerId);
           processed = !upErr;
           note = upErr ? `update_failed:${upErr.message}` : "lead_stage_updated";
         } else {

@@ -507,6 +507,15 @@ Deno.serve(async (req) => {
       const message = ensureMandatoryComment(anonymousSocialText(body?.first_comment ?? body?.message, await socialPrivacyIdentities(db, ownerId, body?.listing_id)));
       if (!postId) return json({ success: false, error: "post_id is required" }, 400);
       if (!page) return json({ success: false, error: "not_connected", message: "דף הפייסבוק לא מחובר" }, 200);
+      // Comment only on posts of this workspace: its own Page posts or posts it published.
+      if (!/^[A-Za-z0-9_.:-]{3,160}$/.test(postId)) return json({ success: false, error: "invalid_post_id" }, 400);
+      if (!postId.startsWith(`${page.pageId}_`)) {
+        const [direct, viaGroup] = await Promise.all([
+          db.from("campaign_logs").select("id").eq("workspace_owner_id", ownerId).eq("provider_message_id", postId).limit(1),
+          db.from("campaign_logs").select("id").eq("workspace_owner_id", ownerId).contains("provider_response", { group_results: [{ post_id: postId }] }).limit(1),
+        ]);
+        if (!direct.data?.length && !viaGroup.data?.length) return json({ success: false, error: "post_not_in_workspace" }, 403);
+      }
       page = await ensurePageToken(db, ownerId, page);
       const c = await postFirstComment(page.pageId, page.token, postId, message);
       if ("comment_id" in c) return json({ success: true, comment_id: c.comment_id, target: c.target });

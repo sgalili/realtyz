@@ -1858,7 +1858,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         if (filters.deal) marketQ = marketQ.eq("deal_type", filters.deal);
         let ownQ = supabase.from("listings").select("id, property_title, address, city, neighborhood, rooms, asking_price, deal_type, source, status, is_published")
           .eq("workspace_owner_id", currentOwnerId).order("created_at", { ascending: false }).limit(1000);
-        if (filters.city) ownQ = ownQ.or(`city.ilike.%${filters.city}%,address.ilike.%${filters.city}%,neighborhood.ilike.%${filters.city}%`);
+        if (filters.city) ownQ = ownQ.or(`city.ilike.%${safeLike(filters.city)}%,address.ilike.%${safeLike(filters.city)}%,neighborhood.ilike.%${safeLike(filters.city)}%`);
         const [{ data: marketRows }, { data: ownRows }] = await Promise.all([marketQ, ownQ]);
         const marketAsRows: DualRow[] = (marketRows ?? []).map((r: any) => ({ id: r.id, property_title: r.title, address: r.address, city: r.city, neighborhood: r.neighborhood, rooms: r.rooms, asking_price: r.price, deal_type: r.deal_type, source: "yad2" }));
         const own = (ownRows ?? []) as DualRow[];
@@ -2397,7 +2397,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         .eq("workspace_owner_id", currentOwnerId)
         .not("is_demo", "is", true)
         .limit(20);
-      if (text) query = query.or(`full_name.ilike.%${text}%,phone_number.ilike.%${text}%,city.ilike.%${text}%`);
+      if (text) query = query.or(`full_name.ilike.%${safeLike(text)}%,phone_number.ilike.%${safeLike(text)}%,city.ilike.%${safeLike(text)}%`);
       if (args.city) query = query.eq("city", String(args.city));
       if (args.deal_type === "sale" || args.deal_type === "rent") query = query.eq("deal_type", args.deal_type);
       const { data, error } = await query;
@@ -2484,7 +2484,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         let q = supabase.from("property_tours").select("id, client_name, property_address, scheduled_at, lead_id, status")
           .eq("owner_id", currentOwnerId).gte("scheduled_at", since).lte("scheduled_at", until)
           .not("status", "in", "(cancelled,canceled)").order("scheduled_at", { ascending: true }).limit(10);
-        if (text) q = q.or(`client_name.ilike.%${text}%,property_address.ilike.%${text}%`);
+        if (text) q = q.or(`client_name.ilike.%${safeLike(text)}%,property_address.ilike.%${safeLike(text)}%`);
         const { data, error } = await q;
         if (error) throw error;
         for (const r of data ?? []) rows.push({ kind: "tour", id: r.id, title: [r.client_name, r.property_address].filter(Boolean).join(", "), when: r.scheduled_at, lead_id: r.lead_id });
@@ -2870,4 +2870,9 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
+}
+
+// Search text goes into a filter expression, so characters with a meaning there are removed.
+function safeLike(v: unknown): string {
+  return String(v ?? "").replace(/[,()%*\\":]/g, " ").replace(/\s+/g, " ").trim();
 }

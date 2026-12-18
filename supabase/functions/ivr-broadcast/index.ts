@@ -6,6 +6,7 @@ import { requireCaller, enforceRequestScope, canSendForWorkspace } from "../_sha
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from 'npm:zod@3';
+import { looksLikeAudio } from '../_shared/audioSniff.ts';
 import { encode as b64encode } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { decode as b64decode } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { IVR_MODEL_ID, IVR_DEFAULT_VOICES, canUseIvrVoice } from '../_shared/ivrVoices.ts';
@@ -183,6 +184,7 @@ Deno.serve(async (req) => {
         finalScript = text;
       } else if (body.audio_b64) {
         bytes = b64decode(body.audio_b64);
+        if (!looksLikeAudio(bytes)) return json({ error: 'invalid_audio_file' }, 400);
         ext = (body.ext as string) || (source === "recording" ? "webm" : "mp3");
       } else {
         return json({ error: "missing_audio" }, 400);

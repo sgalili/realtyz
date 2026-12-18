@@ -124,6 +124,13 @@ async function callerWorkspace(admin: any, userId: string): Promise<string> {
   return sa ? ws : userId;
 }
 
+// Shared Google links may be read or replaced only by the office owner or a manager.
+async function mayManageIntegrations(admin: any, userId: string, wsOwner: string): Promise<boolean> {
+  if (userId === wsOwner) return true;
+  const { data } = await admin.from('user_roles').select('role').eq('user_id', userId).in('role', ['admin', 'managing_broker', 'super_admin']).limit(1);
+  return Boolean(data?.length);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -157,6 +164,12 @@ Deno.serve(async (req: Request) => {
       if (!GOOGLE_PLATFORMS.has(platform)) {
         return new Response(JSON.stringify({ ok: false, error: 'Platform not supported' }), {
           status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (!(await mayManageIntegrations(admin, user.id, wsOwner))) {
+        return new Response(JSON.stringify({ ok: false, error: 'Forbidden' }), {
+          status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }

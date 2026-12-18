@@ -47,8 +47,6 @@ Deno.serve(async (req) => {
         .eq("email", email)
         .gt("created_at", windowStart);
       if ((recentSends ?? 0) >= 3) return json({ error: "נשלחו יותר מדי קודים. נסו שוב בעוד כמה דקות." }, 429);
-      await admin.from("email_login_otps").update({ consumed_at: new Date().toISOString() })
-        .eq("email", email).is("consumed_at", null);
 
       // Uniform 6-digit code (rejection sampling avoids modulo bias).
       let rnd = 0;
@@ -111,6 +109,7 @@ Deno.serve(async (req) => {
         .from("email_login_otps")
         .select("id, code_hash, attempts, expires_at, consumed_at, request_nonce_hash")
         .eq("email", email)
+        .eq("request_nonce_hash", await hashCode(email, `nonce:${verificationId}`))
         .is("consumed_at", null)
         .gt("expires_at", new Date().toISOString())
         .order("created_at", { ascending: false })

@@ -242,11 +242,10 @@ Deno.serve(async (req) => {
         const admin = scoped;
         for (const u of dateUrls) {
           const token = itemToken(u);
-          const { data: rows } = await admin
-            .from('listings')
-            .select('id, source_metadata')
-            .or(`source_url.eq.${u}${token ? `,external_id.eq.${token}` : ''}`)
-            .limit(5);
+          const byUrl = await admin.from('listings').select('id, source_metadata').eq('source_url', u).limit(5);
+          const byToken = token ? await admin.from('listings').select('id, source_metadata').eq('external_id', token).limit(5) : { data: [] };
+          const seen = new Set<string>();
+          const rows = [...(byUrl.data ?? []), ...(byToken.data ?? [])].filter((r) => !seen.has(r.id) && seen.add(r.id)).slice(0, 5);
           for (const row of rows ?? []) {
             const meta = (row.source_metadata ?? {}) as Record<string, unknown>;
             await admin.from('listings').update({

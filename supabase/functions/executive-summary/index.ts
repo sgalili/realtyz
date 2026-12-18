@@ -76,7 +76,7 @@ serve(async (req) => {
       sb.from("leads").select("*", { count: "exact", head: true }).eq("workspace_owner_id", workspaceOwnerId).in("status", ["supporter", "active", "voted"]),
       sb.from("leads").select("city, sentiment").eq("workspace_owner_id", workspaceOwnerId),
       sb.from("leads").select("sentiment").eq("workspace_owner_id", workspaceOwnerId),
-      sb.from("campaign_settings").select("key, value"),
+      createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } }).from("campaign_settings").select("key, value"),
       sb.from("leads").select("created_at, city").eq("workspace_owner_id", workspaceOwnerId).gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString()),
     ]);
 

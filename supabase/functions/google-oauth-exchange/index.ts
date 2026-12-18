@@ -292,6 +292,16 @@ async function handle(req: Request): Promise<Response> {
     const workspaceOwnerId =
       (callerProfile as { active_workspace_owner_id?: string } | null)?.active_workspace_owner_id ??
       callerUserId;
+    // A shared office link may be replaced only by the office owner or a manager.
+    if (workspaceOwnerId !== callerUserId) {
+      const { data: managerRole } = await admin.from('user_roles').select('role').eq('user_id', callerUserId).in('role', ['admin', 'managing_broker', 'super_admin']).limit(1);
+      if (!managerRole?.length) {
+        return new Response(
+          JSON.stringify({ ok: false, error: 'רק בעל המשרד או מנהל יכולים לחבר את חשבון גוגל של המשרד.', code: 'forbidden' }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        );
+      }
+    }
     const { data: row } = await admin
       .from('social_connections')
       .select('id, credentials, display_name')

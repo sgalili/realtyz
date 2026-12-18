@@ -1,3 +1,4 @@
+import { userFromRequest } from '../_shared/authz.ts';
 // Test connectivity for social/messaging platforms.
 // Validates credentials by hitting a lightweight endpoint per platform.
 const corsHeaders = {
@@ -151,6 +152,12 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
+    if (!(await userFromRequest(req))) {
+      return new Response(JSON.stringify({ success: false, message: 'נדרשת התחברות' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     const body = (await req.json()) as Body;
     if (!body?.platform || !body?.credentials) {
       return new Response(JSON.stringify({ success: false, message: 'בקשה לא חוקית' }), {

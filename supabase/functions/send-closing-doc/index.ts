@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     if (!parsed.success) {
       return new Response(JSON.stringify({ error: parsed.error.flatten() }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const { document_id, site_url } = parsed.data;
+    const { document_id } = parsed.data;
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
@@ -143,7 +143,8 @@ Deno.serve(async (req) => {
       has_workspace_waba: hasWorkspaceWaba,
     });
 
-    const origin = site_url ?? req.headers.get("origin") ?? "https://toraff.co.il";
+    // The signing link always points at the official site, never at a caller-chosen address.
+    const origin = "https://toraff.co.il";
     const signUrl = `${origin.replace(/\/$/, "")}/sign/${doc.sign_token}`;
     const signerName = (doc.signer_name || "").trim() || "הלקוח";
     const templateVariables = { "1": brokerName, "2": signerName, "3": doc.title, "4": signUrl };
