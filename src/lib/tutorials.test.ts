@@ -17,9 +17,9 @@ describe('page tutorials', () => {
     }
   });
 
-  it('keeps partner slides focused on personal sharing, tracking and wallet actions', () => {
+  it('keeps the partner slide focused on personal sharing and the wallet', () => {
     const tutorial = tutorialForPath('/affiliate-network');
-    expect(tutorial?.slides).toHaveLength(3);
+    expect(tutorial?.slides).toHaveLength(1);
     expect(JSON.stringify(tutorial)).toContain('**העתקת קישור אישי**');
     expect(JSON.stringify(tutorial)).toContain('**בארנק**');
   });
@@ -35,6 +35,13 @@ describe('page tutorials', () => {
         expect(slide).not.toHaveProperty('emoji');
       }
     }
+  });
+
+  it('opens the personal WhatsApp campaign guide only on that channel', () => {
+    expect(tutorialForPath('/campaigns', '?channel=whatsapp')?.title).toBe('קמפיין וואטסאפ אישי');
+    expect(tutorialForPath('/campaigns', '?channel=whatsapp&wa=official')?.title).toBe('קמפיינים');
+    expect(tutorialForPath('/campaigns')?.title).toBe('קמפיינים');
+    expect(tutorialForPath('/lead-crm/abc')?.title).toBe('כרטיס לקוח');
   });
 
   it('reopens a seen page on later visits and stops only after explicit dismissal', () => {
