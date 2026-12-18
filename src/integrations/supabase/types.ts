@@ -12189,6 +12189,40 @@ export type Database = {
         }
         Relationships: []
       }
+      rita_push_prefs: {
+        Row: {
+          asked_at: string | null
+          channel: string
+          phone: string | null
+          preferred_window: string
+          status: string
+          topics: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          asked_at?: string | null
+          channel?: string
+          phone?: string | null
+          preferred_window?: string
+          status?: string
+          topics?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          asked_at?: string | null
+          channel?: string
+          phone?: string | null
+          preferred_window?: string
+          status?: string
+          topics?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       rita_scheduled_invites: {
         Row: {
           created_at: string
@@ -17850,7 +17884,6 @@ export type Database = {
           activity_count: number
           last_at: string
           last_kind: string
-          last_sign_in_at: string
           user_id: string
         }[]
       }

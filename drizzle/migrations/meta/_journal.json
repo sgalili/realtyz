@@ -3718,6 +3718,13 @@
       "when": 1797579519057,
       "tag": "0529_rita_push_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 530,
+      "version": "7",
+      "when": 1797580322010,
+      "tag": "0530_apply_user_activity_truth",
+      "breakpoints": true
     }
   ]
 }
