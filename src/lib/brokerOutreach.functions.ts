@@ -1,7 +1,7 @@
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { outreachReply } from './brokerOutreachPolicy';
+import { outreachReply, isBrokerAutoReply } from './brokerOutreachPolicy';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { brokerVoiceChoice } from './brokerVoiceChoice';
@@ -165,8 +165,12 @@ export async function handleBrokerFollowupRequest(request: Request): Promise<Res
 /** Only called by a verified provider handoff; no browser-callable RPC. */
 export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:string;messageId:string;replyTo:string|null;text:string})=>{
   const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
-  const {error:inboundError}=await admin.rpc('note_broker_outreach_inbound',{_phone:input.phone,_message:input.messageId});
-  if(inboundError)console.error('[broker-reminder] inbound cancellation failed',inboundError.message);
+  // An automatic away message is not a person answering: keep the no-reply reminders running.
+  const maybeAuto=isBrokerAutoReply(input.text);
+  if(!maybeAuto){
+    const {error:inboundError}=await admin.rpc('note_broker_outreach_inbound',{_phone:input.phone,_message:input.messageId});
+    if(inboundError)console.error('[broker-reminder] inbound cancellation failed',inboundError.message);
+  }
   const {handleInviteSimulationReply,continueBrokerLoginSequence}=await import('./brokerOutreach.server');
   const simulation=await handleInviteSimulationReply(admin,input);
   if(simulation.handled)return simulation;
@@ -270,6 +274,19 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     }
   }
   const classification=outreachReply(input.text);
+  if(initial&&classification==='unknown'){
+    const {data:sent}=await admin.from('broker_invitation_sends').select('created_at').eq('message_id',j.outreach_message_id).limit(1).maybeSingle();
+    const seconds=sent?.created_at?(Date.now()-Date.parse(sent.created_at))/1000:null;
+    if(isBrokerAutoReply(input.text,seconds)){
+      const {outreachEvent,sendSignedInBrokerAck}=await import('./brokerOutreach.server');
+      await outreachEvent(admin,j.broker_id,'auto_reply_detected',{inbound_message_id:input.messageId,text:input.text.slice(0,500),seconds_after_send:seconds});
+      // One personal line per invitation run; later automatic replies are only noted.
+      const {data:nudged,error:nudgedError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id').eq('broker_id',j.broker_id).eq('kind','auto_reply_nudge_sent'),j.run_started_at).limit(1).maybeSingle();
+      if(nudgedError)throw nudgedError;
+      if(!nudged)await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by??j.broker_id,phone:input.phone,messageId:input.messageId,kind:'auto_reply',outreachId:j.outreach_message_id});
+      return {handled:true};
+    }
+  }
   const kind=initial&&classification==='unknown'?'positive':classification;
   if(kind==='unknown'){
     await admin.from('import_invitation_followups').update({status:'cancelled'}).eq('user_id',j.broker_id).in('status',['scheduled','pending']);

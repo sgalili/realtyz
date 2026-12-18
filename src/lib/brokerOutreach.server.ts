@@ -5,7 +5,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerAlternativeCallOffer, BROKER_LINK_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -559,11 +559,13 @@ export async function sendBrokerPostCall(admin: Admin, context: {id?:string;crea
 }
 
 /** Per-message idempotent text reply for a signed-in broker's unrecognized WhatsApp message. */
-export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:string;owner:string;phone:string;messageId:string;kind?:'unknown'|'voice_pending'|'link_pending'|'link_declined'|'link_question';outreachId?:string;retryKey?:string}) {
+export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:string;owner:string;phone:string;messageId:string;kind?:'unknown'|'voice_pending'|'link_pending'|'link_declined'|'link_question'|'auto_reply';outreachId?:string;retryKey?:string}) {
   // Link acceptance must not wait for inventory, brain reads or audio generation.
-  const {data:profile,error}=await admin.from('profiles').select('gender').eq('id',input.brokerId).single();
+  const {data:profile,error}=await admin.from('profiles').select('gender,full_name').eq('id',input.brokerId).single();
   if(error)throw error;
-  const message=input.kind==='voice_pending'||input.kind==='link_pending'
+  const message=input.kind==='auto_reply'
+    ? brokerAutoReplyNudge(profile?.full_name,profile?.gender)
+    : input.kind==='voice_pending'||input.kind==='link_pending'
     ? brokerLoginLinkPendingAck(profile?.gender)
     : input.kind==='link_declined'
       ? brokerLoginLinkDeclined(profile?.gender)
@@ -571,6 +573,6 @@ export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:strin
         ? brokerSimulationAck(profile?.gender,'awaiting_login','')
         : brokerSignedInAck(profile?.gender);
   const messageId=await orderedRitaSend(admin,{flow:`broker-ack:${input.retryKey??input.messageId}`,step:'text',phone:input.phone,owner:input.owner,payload:invitationPayload(input.brokerId,input.outreachId,{phone_number:input.phone,message})},payload=>officialOutreachSend(admin,input.owner,payload));
-  await outreachEvent(admin,input.brokerId,'signed_in_ack_sent',{inbound_message_id:input.messageId,message_id:messageId});
+  await outreachEvent(admin,input.brokerId,input.kind==='auto_reply'?'auto_reply_nudge_sent':'signed_in_ack_sent',{inbound_message_id:input.messageId,message_id:messageId});
   return messageId;
 }

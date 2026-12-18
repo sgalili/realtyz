@@ -1,3 +1,4 @@
+import { outreachEventLabel } from '@/lib/outreachEventLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Paperclip, X } from 'lucide-react';
@@ -23,7 +24,7 @@ import { useHealedAvatar } from '@/hooks/useHealedAvatar';
 
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null; last_error?: string | null; updated_at?: string };
-type Profile = { id: string; full_name: string | null; avatar_url: string | null };
+type Profile = { id: string; full_name: string | null; avatar_url: string | null; gender?: string | null };
 type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null; error?: boolean; eventKind?: string; delivery_status?: string | null; media?: RitaChatMedia | null };
 
 export function mergeRitaTranscript(current: Msg[], incoming: Msg[]) {
@@ -50,6 +51,8 @@ const EVENT_LABEL: Record<string, string> = {
   call_completed: 'שיחת הדגמה הסתיימה',
   opted_out: 'הסיר את עצמו',
   first_login: 'נכנס לחשבון',
+  auto_reply_detected: 'התקבל מענה אוטומטי',
+  auto_reply_nudge_sent: 'נשלחה פנייה אישית אחרי המענה האוטומטי',
 };
 const ERROR_EVENTS = new Set(['permission_question_failed', 'login_link_preparation_failed', 'voice_retryable', 'voice_needs_review', 'login_link_failed', 'reply_handoff_failed']);
 const readableEventReason = (reason: string) => reason
@@ -76,14 +79,15 @@ function Linkified({ text }: { text: string }) {
 }
 
 /** Short Hebrew progress label for an invited broker's onboarding journey. */
-export function invitationStatus(j?: Journey): string | null {
+export function invitationStatus(j?: Journey, gender?: string | null): string | null {
   if (!j) return null;
-  if (j.opted_out_at) return 'הסיר את עצמו';
-  if (j.first_otp_login_at) return 'נכנס לחשבון';
+  const f = gender === 'female';
+  if (j.opted_out_at) return f ? 'הסירה את עצמה' : 'הסיר את עצמו';
+  if (j.first_otp_login_at) return f ? 'נכנסה לחשבון' : 'נכנס לחשבון';
   if (['completed', 'done', 'ended'].includes(j.call_status ?? '')) return 'שיחה הסתיימה';
   if (['dialing', 'in_progress', 'queued', 'ready_to_schedule', 'scheduled'].includes(j.call_status ?? '')) return 'שיחת הדגמה';
   if (['sent', 'delivered', 'read', 'accepted'].includes(j.voice_status ?? '')) return 'הודעה קולית נשלחה';
-  if (j.stage === 'interested' || j.stage === 'positive_reply') return 'הגיב בחיוב';
+  if (j.stage === 'interested' || j.stage === 'positive_reply') return f ? 'הגיבה בחיוב' : 'הגיב בחיוב';
   if (j.stage === 'outreach_accepted') return 'הזמנה נשלחה';
   return j.stage ? 'בתהליך הצטרפות' : null;
 }
@@ -115,7 +119,7 @@ function useSessions() {
     refetchIntervalInBackground: false,
     queryFn: async () => {
       const [{ data: profiles, error: profileError }, { data: journeys, error: journeyError }] = await Promise.all([
-        supabase.from('profiles').select('id,full_name,avatar_url').in('id', ids),
+        supabase.from('profiles').select('id,full_name,avatar_url,gender').in('id', ids),
         waIds.length ? supabase.from('broker_outreach_journeys').select('broker_id,stage,voice_status,call_status,opted_out_at,first_otp_login_at,last_error,updated_at').in('broker_id', waIds) : Promise.resolve({ data: [], error: null }),
       ]);
       if (profileError || journeyError) throw profileError ?? journeyError;
@@ -180,7 +184,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
       if (error || ev.error) throw error ?? ev.error;
       const events = ((ev.data ?? []) as { id: string; kind: string; detail: { reason?: unknown } | null; created_at: string }[]).filter(e => EVENT_LABEL[e.kind]).map(e => {
         const reason = typeof e.detail?.reason === 'string' ? readableEventReason(e.detail.reason) : '';
-        return { id: e.id, role: 'event' as const, content: `${EVENT_LABEL[e.kind]!}${reason ? `: ${reason}` : ''}`, created_at: e.created_at, error: ERROR_EVENTS.has(e.kind), eventKind: e.kind };
+        return { id: e.id, role: 'event' as const, content: `${outreachEventLabel(e.kind, profile?.gender) ?? EVENT_LABEL[e.kind]!}${reason ? `: ${reason}` : ''}`, created_at: e.created_at, error: ERROR_EVENTS.has(e.kind), eventKind: e.kind };
       });
       return mergeRitaTranscript(cached, [...((data ?? []) as Msg[]), ...events]);
     },
@@ -309,7 +313,7 @@ export function RitaChatsManager() {
   const sessions = q.data?.sessions ?? [];
   const open = sessions.find(s => s.id === openId || s.sessionIds.includes(openId ?? ''));
   if (open) return <section dir="rtl" className="min-w-0 max-w-full pb-2 text-right">
-    <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id)) : null} onClose={() => setOpen(null)} />
+    <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id), q.data!.profiles.get(open.user_id)?.gender) : null} onClose={() => setOpen(null)} />
   </section>;
   return <section dir="rtl" className="min-w-0 max-w-full space-y-4 overflow-x-hidden py-5 text-right">
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError ? <p role="alert" className="text-destructive">קריאת השיחות נכשלה</p> : sessions.length === 0 ? <p className="text-muted-foreground">עדיין לא התקיימו שיחות עם ריטה.</p> :
