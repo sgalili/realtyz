@@ -29,20 +29,25 @@ export function BulkRitaModePanel({ accounts, onClose, onDone }: { accounts: Acc
     if (!choice || !user?.id || !withPhone.length) return;
     setSaving(true);
     try {
-      // Find each user's client card in my CRM; open one for whoever has none yet.
-      const variants = [...new Set(withPhone.flatMap(a => { const intl = digitsOf(a.phone); return [intl, `0${intl.slice(3)}`, `+${intl}`]; }))];
+      // Find each user's client card in my CRM by its digits, whatever format the phone was saved in; open one for whoever has none yet.
       const found = new Map<string, string>();
-      for (let i = 0; i < variants.length; i += 300) {
-        const { data, error } = await supabase.from('leads').select('id, phone_number').eq('assigned_to', user.id).in('phone_number', variants.slice(i, i + 300));
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from('leads').select('id, phone_number').eq('assigned_to', user.id).not('phone_number', 'is', null).order('id').range(from, from + 999);
         if (error) throw error;
-        for (const l of data ?? []) found.set(digitsOf((l as { phone_number: string | null }).phone_number), (l as { id: string }).id);
+        for (const l of data ?? []) { const d = digitsOf((l as { phone_number: string | null }).phone_number); if (d && !found.has(d)) found.set(d, (l as { id: string }).id); }
+        if (!data || data.length < 1000) break;
       }
-      const missing = withPhone.filter(a => !found.has(digitsOf(a.phone)));
+      const missing = [...new Map(withPhone.filter(a => !found.has(digitsOf(a.phone))).map(a => [digitsOf(a.phone), a])).values()];
+      const rowOf = (a: Account) => ({ full_name: a.full_name?.trim() || 'משתמש', phone_number: `0${digitsOf(a.phone).slice(3)}`, workspace_owner_id: user.id, assigned_to: user.id, status: 'new', lead_stage: 'new' });
       for (let i = 0; i < missing.length; i += 100) {
-        const rows = missing.slice(i, i + 100).map(a => ({ full_name: a.full_name?.trim() || 'משתמש', phone_number: a.phone, workspace_owner_id: user.id, assigned_to: user.id, status: 'new', lead_stage: 'new' }));
-        const { data, error } = await supabase.from('leads').insert(rows as never).select('id, phone_number');
-        if (error) throw error;
-        for (const l of data ?? []) found.set(digitsOf((l as { phone_number: string | null }).phone_number), (l as { id: string }).id);
+        const chunk = missing.slice(i, i + 100);
+        const { data, error } = await supabase.from('leads').insert(chunk.map(rowOf) as never).select('id, phone_number');
+        if (!error) { for (const l of data ?? []) found.set(digitsOf((l as { phone_number: string | null }).phone_number), (l as { id: string }).id); continue; }
+        // One bad row must not stop the rest: open them one by one.
+        for (const a of chunk) {
+          const one = await supabase.from('leads').insert(rowOf(a) as never).select('id').maybeSingle();
+          if (one.data) found.set(digitsOf(a.phone), (one.data as { id: string }).id);
+        }
       }
       const ids = [...new Set(withPhone.map(a => found.get(digitsOf(a.phone))).filter((x): x is string => !!x))];
       const mode = FROM_CUBE[choice.mode];
@@ -57,9 +62,10 @@ export function BulkRitaModePanel({ accounts, onClose, onDone }: { accounts: Acc
         await update({ extra: { ...(settings.extra ?? {}), rita_identities: { ...current, ...Object.fromEntries(ids.map(id => [`lead:${id}`, choice.identity])) } } });
       }
       await qc.invalidateQueries();
-      toast.success(`מצב ריטה עודכן ל ${ids.length} משתמשים`);
+      const left = withPhone.length - withPhone.filter(a => found.has(digitsOf(a.phone))).length;
+      toast.success(`מצב ריטה עודכן ל ${ids.length} משתמשים${left ? `, ${left} לא עודכנו` : ''}`);
       onDone();
-    } catch { toast.error('עדכון מצב ריטה נכשל'); }
+    } catch (e) { console.error('[bulk-rita-mode]', e); toast.error(`עדכון מצב ריטה נכשל: ${(e as { message?: string })?.message ?? 'שגיאה לא ידועה'}`); }
     finally { setSaving(false); }
   };
 
