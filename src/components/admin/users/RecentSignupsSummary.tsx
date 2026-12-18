@@ -121,6 +121,7 @@ export function SignupDetails({ account, name, office, role, counts, onOpenCrm }
     ['טלפון', account.phone ? formatPhoneDisplay(account.phone) : 'אין'],
     ['אימייל', account.email || 'אין'],
     ['סוג משתמש', role || 'לא הוגדר'],
+    ['מגדר', account.gender === 'female' ? 'אישה' : account.gender === 'male' ? 'גבר' : 'לא הוגדר (פנייה בלשון זכר)'],
     ['משרד', office || 'אין'],
     ['עיר', account.city || 'אין'],
     ['נכסים / קונים', counts ? `${counts.listings_count} / ${counts.buyers_count}` : 'אין'],

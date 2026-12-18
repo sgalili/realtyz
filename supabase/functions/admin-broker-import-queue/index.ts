@@ -1,4 +1,3 @@
-import { classifyHebrewName } from '../_shared/hebrewNameGender.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -16,6 +15,8 @@ import { DEVELOPER_DIRECTORY_URL } from '../_shared/yad2DeveloperDirectory.ts';
 import { scheduleImportRateLimitRetry, scheduleImportTransientRetry } from '../_shared/importRateLimitRetry.ts';
 import { fatalImportFailure, finishFailedImportItem, recordImportItemFailure, IMPORT_ITEM_ATTEMPTS } from '../_shared/importItemFailure.ts';
 import { alertImportBalance } from '../_shared/importBalanceAlert.ts';
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("admin-broker-import-queue", "2026-12-19a");
 
 const schema = z.discriminatedUnion('action', [
   z.object({action:z.literal('start'),target_brokers:z.number().int().min(1).max(1000),min_listings:z.number().int().min(1).max(10),max_listings:z.number().int().min(1).max(50)}).strict(),
@@ -488,7 +489,6 @@ Deno.serve(async req => {
               throw err;
             }
             if(!d.user_id)throw new Error('יצירת המתווך נכשלה');brokerId=d.user_id;
-            {const g=classifyHebrewName(b.full_name);if(g.confidence==='high'&&g.gender!=='unknown'){const {error}=await admin.from('profiles').update({gender:g.gender}).eq('id',brokerId).is('gender',null);if(error)console.error('[broker-import-gender]',error.message);}}
           }
           if(b.office_name) {
             const {data:office}=await admin.from('white_label_settings').select('id,agency_name,agency_description').eq('user_id',brokerId).maybeSingle();
