@@ -623,14 +623,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     })();
     return () => { alive = false; };
   }, [noPhoto, qc]);
-  const shownPhones = view === 'list' ? [] : visible.slice(0, limit).map(({ a }) => String(a.phone ?? '').replace(/\D/g, '')).filter(d => d.length >= 9);
+  const shownPhones = [...(view === 'list' ? [] : visible.slice(0, limit).map(({ a }) => a.phone)), nudge?.account.phone].map(p => String(p ?? '').replace(/\D/g, '')).filter(d => d.length >= 9);
   const phoneVariants = [...new Set(shownPhones.flatMap(d => { const local = d.startsWith('972') ? `0${d.slice(3)}` : d; const intl = local.startsWith('0') ? `972${local.slice(1)}` : d; return [local, intl, `+${intl}`]; }))];
   const userLeads = useQuery({
     queryKey: ['admin-user-leads', user?.id, phoneVariants.join(',')], enabled: !!user?.id && phoneVariants.length > 0, staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from('leads').select('id, full_name, phone_number, rita_mode, ai_autopilot').eq('assigned_to', user!.id).in('phone_number', phoneVariants);
+      const { data, error } = await supabase.from('leads').select('id, full_name, phone_number, rita_mode, ai_autopilot, gender').eq('assigned_to', user!.id).in('phone_number', phoneVariants);
       if (error) throw error;
-      const byDigits = new Map<string, { id: string; full_name: string | null; rita_mode: string | null; ai_autopilot: boolean | null }>();
+      const byDigits = new Map<string, { id: string; full_name: string | null; rita_mode: string | null; ai_autopilot: boolean | null; gender: string | null }>();
       for (const l of data ?? []) { const d = String(l.phone_number ?? '').replace(/\D/g, ''); byDigits.set(d.startsWith('0') ? `972${d.slice(1)}` : d, l as never); }
       return byDigits;
     },
@@ -644,6 +644,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return (data as { id: string }).id;
   };
   const leadOf = (phone: string | null | undefined) => { const d = String(phone ?? '').replace(/\D/g, ''); return userLeads.data?.get(d.startsWith('0') ? `972${d.slice(1)}` : d) ?? null; };
+  /** The gender to write in: my CRM card of the user wins (the database keeps both in sync), then the profile. */
+  const genderOf = (a: { phone: string | null; gender?: string | null }) => leadOf(a.phone)?.gender ?? a.gender ?? null;
   // After a reminder: the user's replies in my CRM chat with them (personal WhatsApp and the official one both land there).
   const replyLeadIds = [...new Set(visible.slice(0, limit).map(({ a }) => leadOf(a.phone)?.id).filter((x): x is string => !!x))];
   const replies = useQuery({
@@ -829,6 +831,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       </DialogContent>
     </Dialog>
 
-    <UserNudgeDialog target={nudge} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
+    <UserNudgeDialog target={nudge ? { ...nudge, account: { ...nudge.account, gender: genderOf(nudge.account) } } : null} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
   </section>;
 }
