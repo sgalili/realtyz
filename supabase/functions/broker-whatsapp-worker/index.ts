@@ -179,6 +179,9 @@ Deno.serve(async req => {
       const {data: shared,error: se}=await admin.from('broker_whatsapp_shared_numbers').select('whatsapp_phone').eq('whatsapp_phone',phone).maybeSingle();
       if(se)throw se;
       if(shared)return json({error:'זה מספר WhatsApp משותף של יד2 ולא של המתווך'},400);
+      const {data: line,error: le}=await admin.from('broker_wa_scanner_settings').select('scanner_phone').eq('id',true).maybeSingle();
+      if(le)throw le;
+      if(line?.scanner_phone===phone)return json({error:'זה המספר של קו הסריקה שלנו ולא של המתווך'},400);
       const {data,error}=await admin.from('broker_whatsapp_contacts').upsert({broker_id:input.broker_id,workspace_owner_id:input.broker_id,whatsapp_phone:phone,whatsapp_link:`https://wa.me/${phone}`,source_url:'manual',discovered_at:new Date().toISOString()}).select('whatsapp_phone').single();
       if(error)throw error;
       await admin.from('audit_logs').insert({actor_id:caller.userId,action:'super_admin.broker_whatsapp_manual_set',target_table:'broker_whatsapp_contacts',target_id:input.broker_id,details:{manual:true}});

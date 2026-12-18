@@ -21,5 +21,14 @@ export async function readBrokerScannerStatus(db: any, brokerId: string | undefi
     queueAhead = ahead.count ?? 0;
   }
   const outstandingUntil = busy.data?.status === 'awaiting_reply' ? busy.data.reply_deadline : busy.data?.send_reserved_at ? new Date(Date.parse(busy.data.send_reserved_at) + 90000).toISOString() : null;
-  return { settings: settings.data, job: row, contact: contact.data, manual_replies: events.count ?? 0, overview: overview.data, queue_ahead: queueAhead, outstanding: !!busy.data, outstanding_until: outstandingUntil };
+  // Name the account that holds the scanner line's own number, so the admin can remove it in one place.
+  let phoneConflict: { broker_id: string; name: string | null; source: string | null } | null = null;
+  if (!brokerId && settings.data?.pause_reason === 'scanner_phone_is_broker_contact' && settings.data?.scanner_phone) {
+    const held = await db.from('broker_whatsapp_contacts').select('broker_id,source_url').eq('whatsapp_phone', settings.data.scanner_phone).limit(1).abortSignal(signal).maybeSingle();
+    if (held.data?.broker_id) {
+      const profile = await db.from('profiles').select('full_name').eq('id', held.data.broker_id).abortSignal(signal).maybeSingle();
+      phoneConflict = { broker_id: held.data.broker_id, name: profile.data?.full_name ?? null, source: held.data.source_url ?? null };
+    }
+  }
+  return { phone_conflict: phoneConflict, settings: settings.data, job: row, contact: contact.data, manual_replies: events.count ?? 0, overview: overview.data, queue_ahead: queueAhead, outstanding: !!busy.data, outstanding_until: outstandingUntil };
 }

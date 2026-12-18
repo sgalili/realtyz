@@ -519,7 +519,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <span className={`shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-card ${st.ring}`}><Face account={a} size="h-8 w-8" /></span>
             <span className="min-w-0"><span className={`block break-words ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={roleLabel(a.id) || undefined}>{name}</span></span>
           </button></TableCell>
-          <TableCell><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{a.is_suspended ? 'מושהה' : st.label}</span></TableCell>
+          <TableCell><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{a.is_suspended ? 'מושהה' : statusOf(a) === 'waiting' && !notInvited(a.id) ? 'נשלחה הזמנה' : st.label}</span></TableCell>
           <TableCell className="min-w-32 text-xs">{last ? stageText(a.id, last, female) : '—'}</TableCell>
           <TableCell className="min-w-28 text-xs">{originOf(a)}</TableCell>
           <TableCell className="min-w-24 text-xs">{officeOf(a.id) || '—'}</TableCell>
@@ -681,6 +681,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const genderOf = (a: { phone: string | null; gender?: string | null }) => leadOf(a.phone)?.gender ?? a.gender ?? null;
   // After a reminder: the user's replies in my CRM chat with them (personal WhatsApp and the official one both land there).
   const replyLeadIds = [...new Set(visible.slice(0, limit).map(({ a }) => leadOf(a.phone)?.id).filter((x): x is string => !!x))];
+  // Rita invitations waiting for their hour: the card shows the scheduled time instead of offering the invitation again.
+  const scheduledInvites = useQuery({ queryKey: ['rita-scheduled-invites'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
+    const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'scheduled' } });
+    if (error || data?.error) return new Map<string, string>();
+    return new Map(((data?.items ?? []) as { user_id: string; send_at: string }[]).map(r => [r.user_id, r.send_at]));
+  } });
   const replies = useQuery({
     queryKey: ['admin-user-replies', replyLeadIds.join(',')], enabled: replyLeadIds.length > 0, staleTime: 30_000, refetchInterval: 60_000,
     queryFn: async () => {
@@ -789,7 +795,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-10 w-10 [&>span]:scale-[1.2]" /></span>
             {selecting && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
-              <span role="link" tabIndex={0} title={`כרטיס ה CRM של ${name}`} aria-label={`כרטיס ה CRM של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); onOpenCrm(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); onOpenCrm(a); } }} className={`shrink-0 cursor-pointer rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
+              <span className="relative shrink-0 pb-4"><span role="link" tabIndex={0} title={`כרטיס ה CRM של ${name}`} aria-label={`כרטיס ה CRM של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); onOpenCrm(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); onOpenCrm(a); } }} className={`shrink-0 cursor-pointer rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
+              <ChevronDown aria-hidden className={`pointer-events-none absolute top-[calc(100%+2px)] left-1/2 h-4 w-4 -translate-x-1/2 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-180' : ''}`} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
@@ -803,7 +810,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   </span>
                 </span>
                 <span className="mt-1 flex items-center gap-1.5">
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{a.is_suspended ? 'מושהה' : st.label}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${s === 'waiting' && (lastNudge || !notInvited(a.id)) && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : s === 'waiting' && scheduledInvites.data?.get(a.id) ? 'הזמנה מתוזמנת' : s === 'waiting' && (lastNudge || !notInvited(a.id)) ? 'נשלחה הזמנה' : st.label}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">{stage}</span>
                   {/* Open or close the card: the left end of the status line. */}
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
@@ -848,8 +855,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
             {/* Always the next message waiting to go out, to move the user on to steady daily use. */}
-            <span className="line-clamp-2 min-w-0 flex-1">"{s === 'waiting' && notInvited(a.id) ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,') : stepLine(pushStepOf(a, lastNudge?.content), a, false, nudgeOf(s), credits)}"</span>
-            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>{s === 'waiting' && notInvited(a.id) ? 'הזמנה' : 'תזכורת'}</Button>}
+            {(() => { const queuedAt = scheduledInvites.data?.get(a.id); const sentInvite = s === 'waiting' && lastNudge && /^הזמנה/.test(lastNudge.content) ? lastNudge : undefined;
+              if (queuedAt) return <span className="min-w-0 flex-1 font-semibold">ההזמנה של ריטה מתוזמנת ל{new Date(queuedAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</span>;
+              return <>{sentInvite && <span className="shrink-0 font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור:</span>}</>; })()}
+            {!scheduledInvites.data?.get(a.id) && <span className="line-clamp-2 min-w-0 flex-1">"{s === 'waiting' && notInvited(a.id) && !lastNudge ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,') : stepLine(pushStepOf(a, lastNudge?.content), a, false, nudgeOf(s), credits)}"</span>}
+            {phone && !scheduledInvites.data?.get(a.id) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>{s === 'waiting' && notInvited(a.id) && !lastNudge ? 'הזמנה' : 'תזכורת'}</Button>}
           </div>}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
