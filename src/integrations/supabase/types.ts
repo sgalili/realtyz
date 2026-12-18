@@ -1752,6 +1752,8 @@ export type Database = {
           broker_id: string
           created_at: string
           created_by: string
+          delivery_status: string | null
+          delivery_status_at: string | null
           message_id: string | null
           request_id: string
           status: string
@@ -1762,6 +1764,8 @@ export type Database = {
           broker_id: string
           created_at?: string
           created_by: string
+          delivery_status?: string | null
+          delivery_status_at?: string | null
           message_id?: string | null
           request_id: string
           status?: string
@@ -1771,6 +1775,8 @@ export type Database = {
           broker_id?: string
           created_at?: string
           created_by?: string
+          delivery_status?: string | null
+          delivery_status_at?: string | null
           message_id?: string | null
           request_id?: string
           status?: string
@@ -12070,6 +12076,7 @@ export type Database = {
           content: string
           created_at: string
           delivery_status: string | null
+          delivery_status_at: string | null
           external_id: string | null
           id: string
           kind: string | null
@@ -12083,6 +12090,7 @@ export type Database = {
           content: string
           created_at?: string
           delivery_status?: string | null
+          delivery_status_at?: string | null
           external_id?: string | null
           id?: string
           kind?: string | null
@@ -12095,6 +12103,7 @@ export type Database = {
           content?: string
           created_at?: string
           delivery_status?: string | null
+          delivery_status_at?: string | null
           external_id?: string | null
           id?: string
           kind?: string | null
@@ -14847,6 +14856,14 @@ export type Database = {
       admin_classify_verified_broker_genders: {
         Args: { _process?: boolean }
         Returns: Json
+      }
+      admin_invite_delivery: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          status: string
+          status_at: string
+          user_id: string
+        }[]
       }
       admin_link_referral: {
         Args: { _referred: string; _referrer: string }
