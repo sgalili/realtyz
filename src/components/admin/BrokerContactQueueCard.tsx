@@ -3,14 +3,13 @@ import { SelectBox } from '@/components/ui/multi-select-controls';
 import { importRatioLabel } from '@/lib/importRatio';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Save, Loader2, Mail, UserRoundSearch, Check, X, Trash2, ShieldCheck, ChevronDown, Phone } from 'lucide-react';
+import { Save, Loader2, Mail, UserRoundSearch, Check, X, Trash2, ShieldCheck, ChevronDown, Phone, Home } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BrokerRegistryNameButton } from './BrokerRegistryNameButton';
 import { MarketingContactLine, type MarketingContact } from './MarketingContactLine';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { InvitationAttachmentPicker } from './InvitationAttachmentPicker';
 import { BrokerImportGate } from './BrokerImportGate';
 import { inviteLockReason } from '@/lib/brokerInviteGate';
@@ -161,10 +160,10 @@ function OfficeNameField({ b, showLogo = true }: { b: ContactBroker; showLogo?: 
   </span>;
 }
 
-function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; marketing?: MarketingContact | null; extra?: ReactNode; collapse?: { open: boolean; end: ReactNode } }) {
+function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; marketing?: MarketingContact | null; extra?: ReactNode; collapse?: { open: boolean; end: ReactNode; onToggle: () => void } }) {
   const pick = useSelectableCard(b.user_id);
   const selectionOn = !!useAdminSelection()?.selecting;
-  const hideContacts = !!collapse && !collapse.open;
+  const [ownOpen, setOwnOpen] = useState(false);
   const qc = useQueryClient();
   const openWs = useOpenWorkspace();
   const [editing, setEditing] = useState(false);
@@ -215,37 +214,64 @@ function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; market
           <button type="button" dir={b.phone ? 'ltr' : 'rtl'} disabled={!!b.first_login_at} title="נייד" aria-label={b.phone ? `עריכת הנייד של ${b.full_name}` : `הוספת נייד ל${b.full_name}`} onClick={() => setEditing(true)} className={`whitespace-nowrap px-1 text-xs underline decoration-dotted underline-offset-4 disabled:no-underline sm:text-base ${b.phone ? '' : 'text-primary'}`}>{b.phone ? formatPhoneDisplay(b.phone) : 'הוסף טלפון'}</button>
           {b.phone && <a href={`tel:+${b.phone}`} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-primary hover:bg-accent" aria-label={`חיוג אל ${b.full_name} ${formatPhoneDisplay(b.phone)}`} title={formatPhoneDisplay(b.phone)}><Phone className="h-4 w-4" /></a>}
         </>;
-  return <li data-broker-card={b.is_developer ? undefined : b.user_id} {...pick.props} aria-selected={selectionOn ? pick.selected : undefined} className={`space-y-2 rounded-xl border p-3 sm:p-4 ${selectionOn ? 'select-none' : ''} ${pick.selected ? 'border-primary bg-primary/5 ring-2 ring-primary' : 'border-border/70'}`}>
-    <div className={b.is_developer ? "flex flex-wrap items-center gap-1" : "flex flex-col gap-2"}>
-      <div data-broker-row="identity" className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-2 gap-y-1">
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-        {selectionOn && <SelectBox label={`בחירת ${b.full_name || 'ללא שם'}`} checked={pick.selected} onChange={() => undefined} />}
-        {b.license_verified ? <ShieldCheck className="h-4 w-4 shrink-0 fill-none text-success opacity-100" aria-label="אומת מול המאגר הממשלתי" /> : !b.is_developer && <BrokerRegistryNameButton compact userId={b.user_id} license={regLicense??''} noMatch={b.registry_no_match ?? false} onUpdated={() => { void qc.invalidateQueries({queryKey:['broker-contact-queue']}); void qc.invalidateQueries({queryKey:['broker-gender-remaining']}); }} />}
-        <button type="button" onClick={() => void openWs(b.user_id, b.is_developer)} className="flex min-w-0 items-center gap-2 rounded-lg text-right hover:opacity-90" aria-label={`מעבר אל ${dest} של ${b.full_name}`}>
-          {b.is_developer ? <DeveloperLogo name={b.full_name} logoUrl={b.office_logo_url} className="h-9 w-9" /> : b.avatar_url ? <img src={b.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" /> : null}
-          <span className="flex min-w-0 items-center gap-1 text-base sm:text-lg"><span className="min-w-0 break-words font-bold">{b.full_name || 'ללא שם'}</span>{!b.is_developer && regLicense && <span dir="ltr" className="shrink-0 whitespace-nowrap text-sm font-normal text-muted-foreground sm:text-base">{regLicense}</span>}{!b.is_developer && <span dir="ltr" title="יובאו / סה״כ ביד2" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-normal tabular-nums text-muted-foreground sm:text-base">{importRatioLabel(b.drafts, b.yad2_total)}{b.importing && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary motion-reduce:animate-none" aria-label="הייבוא פעיל" />}</span>}</span>
-        </button>
-        {!b.is_developer && !hasSelectedGender && <div role="radiogroup" aria-label="מגדר המתווך" className="flex shrink-0">{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <Button key={g} type="button" size="icon" variant="ghost" role="radio" aria-checked={false} aria-label={label} title={label} className={`h-7 w-7 text-base ${g === 'male' ? 'text-gender-male' : 'text-gender-female'}`} disabled={setGender.isPending} onClick={() => setGender.mutate(g)}>{icon}</Button>)}</div>}
+  // Same card language as the Users page: colored start edge, face with the open/close arrow under it, name and counters, a status chip line, details sliding open below.
+  const open = collapse ? collapse.open : ownOpen;
+  const toggle = collapse ? collapse.onToggle : () => setOwnOpen(o => !o);
+  const hasNumber = !!(b.phone || b.whatsapp_phone);
+  const chip = collapse ? null : b.importing ? { label: 'בייבוא', cls: 'bg-primary/10 text-primary', edge: 'border-s-primary' }
+    : !b.is_developer && !hasNumber ? { label: 'חסר נייד', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400', edge: 'border-s-amber-500' }
+    : inviteLocked ? { label: 'ממתין לנכסים', cls: 'bg-muted text-muted-foreground', edge: 'border-s-muted-foreground' }
+    : { label: 'מוכן להזמנה', cls: 'bg-success/15 text-success', edge: 'border-s-success' };
+  const edge = chip?.edge ?? (b.first_login_at ? 'border-s-success' : 'border-s-primary');
+  const onHeader = (e: { target: EventTarget }) => { if (selectionOn || (e.target as HTMLElement).closest('button,a,input,textarea,[role="radio"],[role="link"],[role="checkbox"],[role="dialog"]')) return; toggle(); };
+  const face = b.is_developer ? <DeveloperLogo name={b.full_name} logoUrl={b.office_logo_url} className="h-9 w-9" />
+    : b.avatar_url ? <img src={b.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+    : <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">{(b.full_name || '?').trim().charAt(0)}</span>;
+  return <li data-broker-card={b.is_developer ? undefined : b.user_id} {...pick.props} aria-selected={selectionOn ? pick.selected : undefined} className={`rounded-2xl border border-s-4 bg-card shadow-sm ${edge} ${selectionOn ? 'select-none' : ''} ${pick.selected ? 'bg-primary/5 ring-2 ring-primary' : ''}`}>
+    <div data-broker-row="identity" className="flex cursor-pointer items-start gap-2 px-2.5 pt-2.5" onClick={onHeader}>
+      {selectionOn && <SelectBox label={`בחירת ${b.full_name || 'ללא שם'}`} checked={pick.selected} onChange={() => undefined} />}
+      <span className="flex shrink-0 flex-col items-center gap-[6px]">
+        <button type="button" onClick={() => void openWs(b.user_id, b.is_developer)} className="block shrink-0 rounded-full hover:opacity-90" aria-label={`מעבר אל ${dest} של ${b.full_name}`}>{face}</button>
+        <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${b.full_name || 'ללא שם'}`} onClick={toggle} className="block text-muted-foreground"><ChevronDown className={`block h-4 w-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} /></button>
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          {b.license_verified ? <ShieldCheck className="h-4 w-4 shrink-0 fill-none text-success" aria-label="אומת מול המאגר הממשלתי" /> : !b.is_developer && <BrokerRegistryNameButton compact userId={b.user_id} license={regLicense??''} noMatch={b.registry_no_match ?? false} onUpdated={() => { void qc.invalidateQueries({queryKey:['broker-contact-queue']}); void qc.invalidateQueries({queryKey:['broker-gender-remaining']}); }} />}
+          <button type="button" onClick={() => void openWs(b.user_id, b.is_developer)} className="min-w-0 truncate text-right text-sm font-bold hover:underline" title={`מעבר אל ${dest} של ${b.full_name}`}>{b.full_name || 'ללא שם'}</button>
+          {!b.is_developer && !hasSelectedGender && <span role="radiogroup" aria-label="מגדר המתווך" className="flex shrink-0">{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <Button key={g} type="button" size="icon" variant="ghost" role="radio" aria-checked={false} aria-label={label} title={label} className={`h-7 w-7 text-base ${g === 'male' ? 'text-gender-male' : 'text-gender-female'}`} disabled={setGender.isPending} onClick={() => setGender.mutate(g)}>{icon}</Button>)}</span>}
+          <span className="ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground">
+            {!b.is_developer && regLicense && <span dir="ltr" title="מספר רישיון">{regLicense}</span>}
+            {!b.is_developer && <span dir="ltr" title="יובאו / סה״כ ביד2" className="flex items-center gap-0.5">{b.importing && <Loader2 className="h-3 w-3 animate-spin text-primary motion-reduce:animate-none" aria-label="הייבוא פעיל" />}{importRatioLabel(b.drafts, b.yad2_total)}<Home className="h-3 w-3" aria-hidden /></span>}
+          </span>
+          {/* Notes and account deletion stay at the far edge, like Rita's badge on the Users cards. */}
+          <span className="flex shrink-0 items-center"><AdminAccountNotes userId={b.user_id} name={b.full_name} /><Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-destructive" aria-label={`מחיקת החשבון של ${b.full_name || 'ללא שם'}`} title="מחיקת החשבון" disabled={remove.isPending} onClick={() => setDeleting(true)}><Trash2 className="h-4 w-4" /></Button></span>
         </div>
-        {/* Notes and account deletion sit at the far edge of the card, not beside the name. */}
-        <div className="flex shrink-0 items-center"><AdminAccountNotes userId={b.user_id} name={b.full_name} /><Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-destructive" aria-label={`מחיקת החשבון של ${b.full_name || 'ללא שם'}`} title="מחיקת החשבון" disabled={remove.isPending} onClick={() => setDeleting(true)}><Trash2 className="h-4 w-4" /></Button></div>
-        {!b.is_developer && <div data-broker-row="office" className="flex w-full min-w-0 items-center gap-2"><div className="min-w-0"><OfficeNameField b={b} /></div>{b.city && <span className="shrink-0 text-sm text-muted-foreground sm:text-base">{b.city}</span>}{collapse && <span className="ms-auto flex shrink-0 items-center gap-1 whitespace-nowrap">{collapse.end}</span>}</div>}
+        <div data-broker-row="office" className="mt-1 flex min-w-0 items-center gap-1.5">
+          {chip && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${chip.cls}`}>{chip.label}</span>}
+          {collapse && <span className="flex shrink-0 items-center">{collapse.end}</span>}
+          {b.is_developer ? <span className="min-w-0 flex-1 truncate text-xs text-foreground/80" title={details}>{details}</span>
+            : <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-foreground/80 [&_button]:text-xs"><span className="min-w-0"><OfficeNameField b={b} /></span>{b.city && <span className="shrink-0">· {b.city}</span>}</span>}
+        </div>
       </div>
-      {!hideContacts && <div data-broker-row="contacts" className={b.is_developer ? "flex max-w-full flex-wrap items-center gap-0" : "flex min-w-0 max-w-full flex-nowrap items-start gap-x-1 gap-y-0"}>
-        {phoneControls}
-        {!b.is_developer && <div className="min-w-0 flex-1"><BrokerWhatsAppContact brokerId={b.user_id} name={b.full_name} phone={b.whatsapp_phone} profilePhone={b.phone} statusSlot={statusSlot} sendLocked={inviteLocked} /></div>}
-        <EmailSendDialog b={b} contactPhone={marketing?.contact_phone} contactName={marketing?.contact_name} sendLocked={inviteLocked} />
-      </div>}
-      {b.is_developer && collapse && <div className="flex justify-end">{collapse.end}</div>}
-      {!hideContacts && !b.is_developer && <BrokerImportGate b={b} override={inviteOverride} onOverride={() => setInviteOverride(true)} />}
-      {!b.is_developer && <AdminAccountNotePreview userId={b.user_id} />}
-      {!hideContacts && !b.is_developer && <div ref={setStatusSlot} data-broker-row="status" className="-mt-1 empty:hidden" />}
     </div>
-    {b.is_developer && <div data-broker-row="office" className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
-      <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground sm:text-base" title={details}>{details}</p>
-    </div>}
-    {b.is_developer && <MarketingContactLine ownerId={b.user_id} devName={b.full_name} contact={marketing} />}
-    {!hideContacts && <RitaProfileCall key={`rita:${b.user_id}`} userId={b.user_id} />}
+    {!b.is_developer && <div className="mx-2.5 mt-2 empty:hidden"><AdminAccountNotePreview userId={b.user_id} /></div>}
+    {b.is_developer && <div className="mx-2.5 mt-2"><MarketingContactLine ownerId={b.user_id} devName={b.full_name} contact={marketing} /></div>}
+    <div className={`grid transition-[grid-template-rows] duration-500 ease-out ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+      <div className="min-h-0 overflow-hidden">
+        {open && <div className="space-y-2 px-2.5 pb-2.5 pt-2">
+          <div data-broker-row="contacts" className={b.is_developer ? 'flex max-w-full flex-wrap items-center gap-0' : 'flex min-w-0 max-w-full flex-nowrap items-start gap-x-1 gap-y-0'}>
+            {phoneControls}
+            {!b.is_developer && <div className="min-w-0 flex-1"><BrokerWhatsAppContact brokerId={b.user_id} name={b.full_name} phone={b.whatsapp_phone} profilePhone={b.phone} statusSlot={statusSlot} sendLocked={inviteLocked} /></div>}
+            <EmailSendDialog b={b} contactPhone={marketing?.contact_phone} contactName={marketing?.contact_name} sendLocked={inviteLocked} />
+          </div>
+          {!b.is_developer && <BrokerImportGate b={b} override={inviteOverride} onOverride={() => setInviteOverride(true)} />}
+          {!b.is_developer && <div ref={setStatusSlot} data-broker-row="status" className="-mt-1 empty:hidden" />}
+          <RitaProfileCall key={`rita:${b.user_id}`} userId={b.user_id} />
+          {extra}
+        </div>}
+      </div>
+    </div>
+    {!open && <div className="h-2.5" />}
     <Dialog open={deleting} onOpenChange={open => { if (!remove.isPending) setDeleting(open); }}>
       <DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-md text-right">
         <DialogHeader><DialogTitle>מחיקת החשבון של {b.full_name || 'ללא שם'}</DialogTitle></DialogHeader>
@@ -253,7 +279,6 @@ function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; market
         <DialogFooter className="flex-row justify-between gap-2 sm:justify-between"><Button variant="outline" disabled={remove.isPending} onClick={() => setDeleting(false)}>ביטול</Button><Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>{remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}מחיקה לצמיתות</Button></DialogFooter>
       </DialogContent>
     </Dialog>
-    {extra}
   </li>;
 }
 
@@ -357,8 +382,8 @@ function SendHistory({ search, active = true }: { search: ImportSearch; active?:
         const latest = thread[0];
         const statusLabel = b.first_login_at ? 'התחבר' : latest ? STATUS[latest.status] ?? latest.status : 'נשלח';
         const steps = invitationTimeline(b, thread, (events.data ?? []).filter(e => e.broker_id === b.user_id));
-        const end = <><Badge variant={b.first_login_at ? 'default' : 'secondary'} className="whitespace-nowrap">{statusLabel}</Badge><button type="button" aria-expanded={isOpen} aria-label={isOpen ? 'סגירת פרטי השליחה' : 'פתיחת פרטי השליחה'} onClick={() => toggleOpen(b.user_id)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-muted/40"><ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} /></button></>;
-        return <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} collapse={{ open: isOpen, end }} extra={isOpen ? <div className="space-y-2 border-t border-border/60 pt-2">
+        const end = <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${b.first_login_at ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>{statusLabel}</span>;
+        return <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} collapse={{ open: isOpen, end, onToggle: () => toggleOpen(b.user_id) }} extra={isOpen ? <div className="space-y-2 border-t border-border/60 pt-2">
           <ol aria-label="סטטוסים" className="space-y-1 text-sm">{steps.map((st, i) => <li key={i} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{st.label}</span><span className="shrink-0 tabular-nums text-muted-foreground">{new Date(st.at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</span></li>)}</ol>
           {thread.length > 0 && <div className="space-y-2 rounded-md bg-muted/20 p-3 text-sm">{thread.map(item => <div key={invitationHistoryKey(item)} className="space-y-2"><SendHistoryContent item={item} />{item.followups.map(f => <div key={invitationHistoryKey(f)} className="space-y-2 border-t border-border/60 pt-3"><p className="font-semibold">הודעת המשך · {STATUS[f.status] ?? f.status}</p><SendHistoryContent item={f} /></div>)}</div>)}</div>}
         </div> : null} />; })}</ul>}
