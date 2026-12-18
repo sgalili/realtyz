@@ -84,7 +84,7 @@ export function UserActivityDialog({ target, onClose }: { target: { id: string; 
   <RitaReplayDialog target={replay && target ? { id: target.id, name: target.name } : null} onClose={() => setReplay(false)} /></>;
 }
 
-export function ActivityFeed({ rows, loading, failed, userName, userAvatar, userGender, className }: { rows?: ActivityRow[]; loading: boolean; failed: boolean; userName: string; userAvatar?: string | null; userGender?: string | null; className?: string }) {
+export function ActivityFeed({ rows, loading, failed, userName, userAvatar, userGender, className, chainScroll }: { rows?: ActivityRow[]; loading: boolean; failed: boolean; userName: string; userAvatar?: string | null; userGender?: string | null; className?: string; chainScroll?: boolean }) {
   const f = userGender === 'female';
   const [filter, setFilter] = useState('all');
   if (loading) return <p role="status" className="py-6 text-center text-sm text-muted-foreground">טוען פעילות…</p>;
@@ -99,7 +99,7 @@ export function ActivityFeed({ rows, loading, failed, userName, userAvatar, user
         return <Button key={key} role="tab" aria-selected={filter === key} type="button" size="sm" variant={filter === key ? 'default' : 'outline'} className="h-7 px-2 text-xs" onClick={() => setFilter(key)}>{label} ({count})</Button>;
       })}
     </div>
-    {!shown.length ? <p className="py-6 text-center text-sm text-muted-foreground">אין פעילות להצגה</p> : <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pe-1">
+    {!shown.length ? <p className="py-6 text-center text-sm text-muted-foreground">אין פעילות להצגה</p> : <ol className={`min-h-0 flex-1 space-y-2 overflow-y-auto pe-1 ${chainScroll ? 'overscroll-auto' : 'overscroll-contain'}`}>
       {shown.map((row, i) => {
         const Icon = KIND_ICON[row.kind] ?? Activity;
         const face = row.kind === 'rita_reply' ? ritaAvatar : row.kind === 'rita_user' ? userAvatar : null;

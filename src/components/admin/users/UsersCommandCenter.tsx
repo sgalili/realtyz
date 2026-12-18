@@ -830,7 +830,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             if (!r && !silent) return null;
             // Seen (opened the chat) or swiped away: hidden until a newer reply or reminder arrives.
             const seenAt = r ? r.created_at : lastNudge.created_at;
-            if (wasSeen(a.id, seenAt)) return null;
+            if (!open && wasSeen(a.id, seenAt)) return null; // put away in the compact card, still shown when the card is expanded
             return <SwipeDismiss onDismiss={() => markSeen(a.id, seenAt)} className={`mx-2.5 mt-2 space-y-1.5 rounded-lg px-2 py-1.5 text-xs ${r ? 'bg-success/10' : 'bg-amber-500/10'}`}>
               <div className="flex items-center gap-2">
                 <MessageCircle className={`h-3.5 w-3.5 shrink-0 ${r ? 'text-success' : 'text-amber-600'}`} aria-hidden />

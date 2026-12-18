@@ -28,7 +28,9 @@ export function SwipeDismiss({ onDismiss, children, className }: { onDismiss: ()
     <div
       className={className}
       style={{ transform: `translateX(${gone ? 110 : dx}${gone ? '%' : 'px'})`, opacity: gone ? 0 : 1 - Math.min(dx, 160) / 240, transition: start.current ? 'none' : 'transform 180ms, opacity 180ms', touchAction: 'pan-y' }}
-      onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; }}
+      onPointerDown={(e) => { e.stopPropagation(); start.current = { x: e.clientX, y: e.clientY }; }}
+      onTouchStart={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
       onPointerMove={(e) => {
         if (!start.current) return;
         const x = e.clientX - start.current.x, y = e.clientY - start.current.y;
