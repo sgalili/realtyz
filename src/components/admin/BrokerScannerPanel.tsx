@@ -44,6 +44,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const redCount = waiting.data ? pendingRedLicenses(waiting.data.brokers) : null;
   const s = status.data?.settings;
   const [open, setOpen] = useState(() => readSuperAdminViewState().scannerExpanded ?? false);
+  const [genderSlot, setGenderSlot] = useState<HTMLDivElement | null>(null);
   useEffect(() => saveSuperAdminViewState({ scannerExpanded: open }), [open]);
   const [confirm, setConfirm] = useState<'pause' | 'resume' | 'configure' | null>(null);
   const [draft, setDraft] = useState<Partial<Record<keyof ScannerSettings, number | string>>>({});
@@ -78,14 +79,15 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
     <div className="flex flex-nowrap items-center gap-1 overflow-x-auto text-sm">
       <ManualPendingOffice />
       <BrokerInviteBatchMenu />
-      <BrokerGenderSort missing={filterCounts?.gender} onShowMissing={onFilterChange ? () => onFilterChange('gender') : undefined} />
+      <BrokerGenderSort confirmSlot={genderSlot} missing={filterCounts?.gender} onShowMissing={onFilterChange ? () => onFilterChange('gender') : undefined} />
       <div className="ms-auto flex shrink-0 items-center gap-1">
-        <span className="inline-flex items-center gap-1 [&>button:first-child]:h-8 [&>button:first-child]:w-7"><BulkBrokerWhatsAppScan scanActive={active} disconnected={!ready || !active} connectionPending={act.isPending} onReconnect={() => act.mutate({ action: 'resume' })} /><button type="button" className="shrink-0 tabular-nums text-xs text-muted-foreground hover:text-foreground" dir="ltr" aria-expanded={open} aria-label={`וואטסאפ שהושלמו מתוך התור, ${open ? 'כיווץ' : 'הרחבה'}`} title="וואטסאפ שהושלמו מתוך התור. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{status.data?.overview?.done ?? 0}/{status.data?.overview?.total ?? 0}</button></span>
+        <span className="inline-flex items-center gap-1 [&>button:first-child]:h-8 [&>button:first-child]:w-7"><BulkBrokerWhatsAppScan scanActive={active} disconnected={!ready || !active} connectionPending={act.isPending} onReconnect={() => act.mutate({ action: 'resume' })} /><button type="button" className="shrink-0 tabular-nums text-xs text-muted-foreground hover:text-foreground" dir="ltr" aria-expanded={open} aria-label={`מספרי וואטסאפ שאותרו מתוך התור, ${open ? 'כיווץ' : 'הרחבה'}`} title="מספרי וואטסאפ שאותרו ואומתו בלבד, מתוך כל התור. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{filterCounts?.found ?? status.data?.overview?.done ?? 0}/{status.data?.overview?.total ?? 0}</button></span>
         <span className="inline-flex items-center gap-0 [&>button]:h-8 [&>button]:w-7"><BulkBrokerRegistryRecheck onProgress={() => undefined} /><span role="status" className="tabular-nums text-xs text-muted-foreground" dir="ltr" title="ממתינים לאימות רישיון, מגן אדום">{redCount ?? '…'}</span></span>
         <span className="inline-flex items-center gap-0"><Button size="icon" variant="ghost" className="h-8 w-7" aria-label="פתיחת כרטיס הייבוא" title="ייבוא מתווכים ויזמים" onClick={openImport}><Download className="h-4 w-4" /></Button>{importProgress && <span role="status" dir="ltr" className="text-xs tabular-nums text-muted-foreground" title="מתווכים ויזמים שעובדו מתוך תהליך הייבוא">{importProgress.done}/{importProgress.total}</span>}</span>
         {onFilterChange ? <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className={`h-8 w-7 ${filter !== 'all' ? 'text-primary' : 'text-muted-foreground'}`} aria-label="סינון ומיון ממתינים" title="סינון ומיון ממתינים"><ArrowDownWideNarrow className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="max-w-[calc(100vw-1rem)]"><DropdownMenuRadioGroup value={filter} onValueChange={value => onFilterChange(value as PendingBrokerFilter)}><DropdownMenuRadioItem value="all"><Users className="me-2 h-4 w-4 shrink-0" />כל החשבונות ({totalCount})</DropdownMenuRadioItem><DropdownMenuSeparator />{pendingBrokerOptions.map(([key, label]) => { return <DropdownMenuRadioItem key={key} value={key}><PendingBrokerFilterIcon filter={key} />{label} ({filterCounts?.[key] ?? 0})</DropdownMenuRadioItem>; })}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu> : onPrioritySort && <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="מיון ממתינים" onClick={onPrioritySort}><ArrowDownWideNarrow className="h-4 w-4" /></Button>}
       </div>
     </div>
+    <div ref={setGenderSlot} className="empty:hidden" />
     {open && <div className="rounded-md bg-background/60 p-1 text-sm" aria-label="מצב קו הוואטסאפ"><span className="text-xs text-muted-foreground">{stateText}</span></div>}
     {open && (!status.data?.credentials_ready || w !== 'connected') && <p className="text-xs text-destructive">{[!status.data?.credentials_ready && 'חסרים פרטי קו', w !== 'connected' && workerStateLabels[w]].filter(Boolean).join(' · ')}</p>}
     {result && <p role="status" aria-live="polite" className={`text-xs ${result.ok ? 'text-lead-whatsapp' : 'text-destructive'}`}>{result.text}</p>}

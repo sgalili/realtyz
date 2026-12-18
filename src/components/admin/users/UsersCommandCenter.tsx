@@ -107,7 +107,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string; fixed?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
@@ -152,6 +152,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   onLongPressSelect: (id: string) => void;
   /** The ids shown now (current tab or archive), for "select all". */
   onVisibleIds: (ids: string[]) => void;
+  /** A tab change ends multi select. */
+  onTabChange?: () => void;
   selecting: boolean;
   selected: string[];
   onToggleSelect: (id: string) => void;
@@ -727,7 +729,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </div>
     </div>
     <div role="tablist" aria-label="סינון משתמשים לפי מצב" className="grid grid-cols-6 gap-1">
-      {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
+      {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { if (t.key !== tab || archiveView) onTabChange?.(); setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
@@ -738,7 +740,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </div>
     {!linesHidden && (waiting.length > 0 || quietLines) && <div className="relative pe-6">
       <button type="button" className="absolute left-0 top-0.5 z-10 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורות עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setLinesHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>
-      {waiting.length > 0 && <button type="button" onClick={() => { setTab('waiting'); setArchiveView(false); setOpenId(null); }} title="הצגת הממתינים ליבוא מתווכים ויזמים" className="flex w-full min-w-0 items-center gap-1.5 px-1 py-1 text-start text-xs">
+      {waiting.length > 0 && <button type="button" onClick={() => { if (tab !== 'waiting' || archiveView) onTabChange?.(); setTab('waiting'); setArchiveView(false); setOpenId(null); }} title="הצגת הממתינים ליבוא מתווכים ויזמים" className="flex w-full min-w-0 items-center gap-1.5 px-1 py-1 text-start text-xs">
         <PackageOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="truncate text-muted-foreground"><b className="tabular-nums text-foreground">{waitingCount.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
       </button>}
@@ -746,7 +748,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </div>}
     {belowTabs}
     {archived.length > 0 && <div className="flex items-center justify-end">
-      <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
+      <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { onTabChange?.(); setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
     </div>}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>

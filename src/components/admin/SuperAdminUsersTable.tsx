@@ -90,8 +90,9 @@ export function SuperAdminUsersTable() {
   const [filters, setFilters] = useState<AdminUserFilters>(emptyAdminUserFilters);
   const [createOpen, setCreateOpen] = useState(false);
   // Multi select and the chosen users survive leaving the page and a refresh.
-  const [selecting, setSelecting] = useSessionState<boolean>('admin-users:selecting', false, (v): v is boolean => typeof v === 'boolean');
-  const [selected, setSelected] = useSessionState<string[]>('admin-users:selected', [], (v): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string'));
+  // Multi select lives only while staying on the same tab: switching tabs or leaving the page ends it.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   const [archiveIds, setArchiveIds] = useState<{ ids: string[]; archive: boolean } | null>(null);
@@ -336,6 +337,7 @@ export function SuperAdminUsersTable() {
       onToggleSelect={toggle}
       onLongPressSelect={id => { setSelecting(true); setSelected(cur => cur.includes(id) ? cur : [...cur, id]); }}
       onVisibleIds={setVisibleIds}
+      onTabChange={() => { setSelecting(false); setSelected([]); setInviteOpen(false); }}
       licenseOf={licenseStateOf}
       renderLicensePanel={(a, close) => { const p = (profiles.data ?? []).find(x => x.id === a.id) as any; return <LicenseReviewPanel userId={a.id} name={(a.full_name || 'המשתמש').trim().split(/\s+/)[0]} state={licenseStateOf(a.id) ?? 'none'} license={p?.broker_license_number ?? null} request={licenseRequests.data?.get(a.id) ?? null} onClose={close} />; }}
       renderControls={a => {
