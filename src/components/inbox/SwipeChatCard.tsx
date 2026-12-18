@@ -3,13 +3,15 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Bot, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChatFavoriteButton } from './ChatFavoriteButton';
+import { useSwipePeek } from '@/lib/swipePeek';
 import type { InboxFavoriteKind } from '@/hooks/useInboxFavorites';
 
-export function SwipeChatCard({ children, actions, kind, id, onDelete, autopilot, onAutopilot, busy = false }: { children: ReactNode; actions?: ReactNode; kind: InboxFavoriteKind; id: string; onDelete: () => void; autopilot: boolean; onAutopilot?: () => void; busy?: boolean }) {
+export function SwipeChatCard({ children, actions, kind, id, onDelete, autopilot, onAutopilot, busy = false, peek }: { /** Page name: this card shows the 12 hourly swipe demo. */ peek?: string; children: ReactNode; actions?: ReactNode; kind: InboxFavoriteKind; id: string; onDelete: () => void; autopilot: boolean; onAutopilot?: () => void; busy?: boolean }) {
   const [open, setOpen] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const reduced = useReducedMotion();
+  useSwipePeek(peek ?? '', peek ? id : null, () => setOpen(true), () => setOpen(false));
   return <div className="relative isolate overflow-hidden" data-swipe-chat>
     <div aria-hidden={!open} className={`absolute inset-y-0 right-0 flex w-36 items-stretch ${open ? '' : 'invisible'}`}>
       <Button variant="destructive" className="h-full w-12 rounded-none" aria-label="מחיקת שיחה" title="מחיקת שיחה" onClick={onDelete}><Trash2 className="h-5 w-5" /></Button>

@@ -31,7 +31,7 @@ type Tool = 'activity' | 'share' | 'campaign' | 'contact' | 'delete';
  * each tool opens its panel below, the rest of the card dims, and the up arrow (or the tool again) closes it.
  */
 /** The same eight campaign types as the campaigns page; each opens its own creation screen with this property. */
-const PROPERTY_CAMPAIGN_OPTIONS = [
+export const PROPERTY_CAMPAIGN_OPTIONS = [
   { key: 'whatsapp-personal', label: 'וואטסאפ אישי', channel: 'whatsapp', wa: 'personal', icon: 'whatsapp' },
   { key: 'whatsapp-official', label: 'וואטסאפ רשמי', channel: 'whatsapp', wa: 'official', icon: 'whatsapp_wba' },
   { key: 'facebook', label: 'פייסבוק', channel: 'facebook', icon: 'facebook' },

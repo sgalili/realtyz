@@ -22,6 +22,7 @@ import { publicUrl } from '@/lib/publicUrl';
 import { ritaPropertyPremsg } from '@/lib/ritaPremsg';
 import { publicAdTitle } from '@/lib/publicAdPresentation';
 import type { UnifiedResult } from '@/lib/propertySearch';
+import { useSwipePeek } from '@/lib/swipePeek';
 import type { PublicCard } from '@/pages/PublicListingsBoard';
 
 type Row = { card: PublicCard; result: UnifiedResult };
@@ -104,6 +105,8 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     revealTimer.current = open ? null : window.setTimeout(() => setRevealedKey(null), 10000);
   };
   useEffect(() => () => { if (revealTimer.current) window.clearTimeout(revealTimer.current); }, []);
+  // Once every 12 hours, the first row opens its strip for 5 seconds by itself, to show that the swipe is there.
+  useSwipePeek('properties-board', rows[0]?.result.localId ? rows[0].result.key : null, key => { setRevealedKey(key); window.requestAnimationFrame(() => wrapRef.current?.scrollTo({ left: 0 })); }, key => setRevealedKey(k => k === key ? null : k));
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const press = useRef<{ timer: number | null; x: number; y: number; fired: boolean }>({ timer: null, x: 0, y: 0, fired: false });
   const cancelPress = () => { if (press.current.timer) window.clearTimeout(press.current.timer); press.current.timer = null; };
