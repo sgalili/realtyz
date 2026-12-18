@@ -209,13 +209,15 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
         <div data-expanded-title-row className="flex min-w-0 items-start gap-2">
     {/* With a collapse control: the menu on the start side, the price, and a plain X at the end. */}
     {onCollapse && !toolbar && <div className="-ms-1 flex shrink-0 items-center" onClick={event => event.stopPropagation()}>{actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />)}</div>}
-    {headline !== undefined ? <div className={collapseInTitle ? 'flex min-w-0 flex-1 justify-end' : 'min-w-0 flex-1'}>{headline}</div> : <div className="flex min-w-0 flex-1 items-end gap-2"><h2 className="min-w-0 flex-1 break-words text-base font-bold">{listing.title}</h2>{titlePrice && <span className="shrink-0">{titlePrice}</span>}</div>}
+    {headline !== undefined ? <div className={collapseInTitle ? 'flex min-w-0 flex-1 justify-end' : 'min-w-0 flex-1'}>{headline}</div> : <div className="flex min-w-0 flex-1 items-end gap-2"><h2 className="min-w-0 flex-1 break-words text-base font-bold">{listing.title}</h2>{titlePrice && !onClose && <span className="shrink-0">{titlePrice}</span>}</div>}
     <div className="flex shrink-0 items-center gap-1" onClick={event => event.stopPropagation()}>
       {onCollapse && !collapseInTitle && <Button type="button" variant="ghost" size="icon" onClick={onCollapse} aria-label="סגירת הכרטיסייה" title="סגירה" className="h-9 w-9 [&_svg]:!size-6"><X /></Button>}
       {onClose && <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="סגירת פרטי הנכס" title="סגירה"><X className="h-5 w-5" /></Button>}
       {!onCollapse && !toolbar && (actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />))}
     </div>
   </div>
+  {/* With an X at the end, the price sits on its own line, its far edge lined up with the X icon. */}
+  {headline === undefined && titlePrice && onClose && <div className="-mt-1 flex justify-end pe-2.5">{titlePrice}</div>}
       </div>}
       {toolbar?.({ onPanelChange: setToolOpen, closeSignal })}
       <div className={`min-w-0 space-y-5 transition-opacity duration-500 ${toolOpen ? 'cursor-pointer opacity-35' : 'opacity-100'}`} onClickCapture={event => { if (!toolOpen) return; event.preventDefault(); event.stopPropagation(); setCloseSignal(value => value + 1); }} aria-hidden={toolOpen ? true : undefined}>
