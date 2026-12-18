@@ -20,6 +20,7 @@ import { FixedTablePanel } from '@/components/ui/horizontal-table-scroll';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { Textarea } from '@/components/ui/textarea';
 import { SelectBox } from '@/components/ui/multi-select-controls';
+import { SelectionSlot } from './adminSelection';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
@@ -601,7 +602,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     // Same rule as the card: the next open step, skipping the one the last reminder already pushed.
     const lastNudgeText = (notes.data?.[id] ?? []).find(n => n.kind === 'nudge')?.content ?? null;
     return { status: statusOf(a), line: stepLine(pushStepOf(a, lastNudgeText), a, false, nudgeOf(statusOf(a)), credits ?? 0), facts: [
-      `נרשם לפני ${days} ימים`, roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null,
+      isImported(id) ? `החשבון נפתח מייבוא לפני ${days} ימים, לא נרשם בעצמו` : `נרשם לפני ${days} ימים`, roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null,
       `נכסים שהעלה בעצמו: ${ownListings(id)}`, importedListings(id) ? `נכסים שייבאנו עבורו: ${importedListings(id)}` : null,
       `קונים: ${buyersOf(id)}`, `הודעות לריטה: ${pulse.messagesOf(id)}`,
       last ? `פעולה אחרונה: ${stageText(a.id, last, a.gender === 'female')}` : 'עוד לא ביצע פעולה',
@@ -801,6 +802,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       {quietLines}
     </div>}
     {belowTabs}
+    <SelectionSlot />
     {archived.length > 0 && <div className="flex items-center justify-end">
       <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { onTabChange?.(); setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
     </div>}
@@ -820,7 +822,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
         const last = pulse.lastActionOf(a.id);
         const signedIn = signedInOf(a);
-        const stage = last ? stageText(a.id, last, female) : signedIn ? `${female ? 'נכנסה' : 'נכנס'} ${ago(signedIn)}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה` : `${female ? 'נרשמה' : 'נרשם'}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה`;
+        const stage = last ? stageText(a.id, last, female) : signedIn ? `${female ? 'נכנסה' : 'נכנס'} ${ago(signedIn)}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה` : isImported(a.id) ? `נפתח מייבוא, עוד לא ${female ? 'נכנסה' : 'נכנס'}` : `${female ? 'נרשמה' : 'נרשם'}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה`;
         const credits = balanceOf(a.id) ?? 0;
         const phone = intlPhone(a.phone);
         const myNotes = notes.data?.[a.id] ?? [];

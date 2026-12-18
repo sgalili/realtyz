@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Copy, Download, Mail, MessageCircle, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -8,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
-import { AdminSelectionContext, type AdminSelection } from './users/adminSelection';
+import { AdminSelectionContext, SelectionBar, type AdminSelection } from './users/adminSelection';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
 
 type Action = 'whatsapp' | 'email' | 'delete';
@@ -82,7 +81,7 @@ export function BrokerImportSelection({ tab, children }: { tab: 'pending' | 'sen
   const n = Math.min(selected.length, 200);
   return <AdminSelectionContext.Provider value={selection}>
     {children}
-    {selecting && typeof document !== 'undefined' && createPortal(<div dir="rtl" role="toolbar" aria-label="בחירה מרובה" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-t-2xl border border-b-0 bg-card p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] shadow-[0_-4px_16px_rgba(15,23,42,0.12)]">
+    {selecting && typeof document !== 'undefined' && <SelectionBar>
       {confirm ? <>
         <p className="w-full text-sm">{ACTION_TEXT[confirm](n)}</p>
         <Button size="sm" className={confirm === 'delete' ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : 'btn-green-3d'} disabled={run.isPending || !n} onClick={() => run.mutate(confirm)}>{confirm === 'delete' ? `מחיקת ${n}` : `אישור ושליחה ל${n}`}</Button>
@@ -92,7 +91,7 @@ export function BrokerImportSelection({ tab, children }: { tab: 'pending' | 'sen
         {!allChosen && visible.length > 0 && <Button variant="outline" size="sm" onClick={() => setSelected(cur => [...new Set([...cur, ...visible])])}>בחירת הכל ({visible.length})</Button>}
         <DropdownMenu dir="rtl">
           <DropdownMenuTrigger asChild><Button size="sm" className="gap-1 bg-success text-success-foreground hover:bg-success/90" disabled={!selected.length}>פעולות<ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="top" className="w-64 text-right">
+          <DropdownMenuContent align="end" side="bottom" className="w-64 text-right">
             {tab !== 'sends' && <>
               <DropdownMenuItem onSelect={() => setConfirm('whatsapp')}><MessageCircle className="me-2 h-4 w-4 text-lead-whatsapp" />שליחת הזמנה בוואטסאפ ({n})</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setConfirm('email')}><Mail className="me-2 h-4 w-4" />שליחת הזמנה במייל ({n})</DropdownMenuItem>
@@ -106,6 +105,6 @@ export function BrokerImportSelection({ tab, children }: { tab: 'pending' | 'sen
         </DropdownMenu>
         <Button variant="ghost" size="icon" className="ms-auto" aria-label="יציאה מבחירה מרובה" title="יציאה מבחירה" onClick={reset}><X className="h-4 w-4" /></Button>
       </>}
-    </div>, document.body)}
+    </SelectionBar>}
   </AdminSelectionContext.Provider>;
 }

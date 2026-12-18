@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom';
 import { readAllPages } from '@/lib/readAllPages';
 import { SuperAdminRecordingSeedCard } from './SuperAdminRecordingSeedCard';
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
 import { Trash2, BadgeCheck, History, X, Sparkles, Archive, ArchiveRestore, ChevronDown, Copy, Download, Bot } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { AdminSelectionContext, type AdminSelection } from './users/adminSelection';
+import { AdminSelectionContext, SelectionBar, type AdminSelection } from './users/adminSelection';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { isDemoAccount } from '@/lib/demoAccounts';
 import { useNavigate } from '@/lib/router-compat';
@@ -284,13 +283,12 @@ export function SuperAdminUsersTable() {
     reportVisible: setVisibleIds,
   };
   return <AdminSelectionContext.Provider value={selection}><section dir="rtl" className="admin-users-page space-y-3">
-    {/* In a portal on the page body: a parent's transform or scroll box can never lift it off the screen's bottom edge. */}
-    {selecting && !((inviteOpen || modeOpen) && selected.length > 0) && typeof document !== 'undefined' && createPortal(<div dir="rtl" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-t-2xl border border-b-0 bg-card p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] shadow-[0_-4px_16px_rgba(15,23,42,0.12)]" role="toolbar" aria-label="בחירה מרובה">
+    {selecting && !((inviteOpen || modeOpen) && selected.length > 0) && typeof document !== 'undefined' && <SelectionBar>
       <button type="button" className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-sm font-semibold tabular-nums hover:bg-muted disabled:opacity-60" disabled={!selected.length} aria-label={`ניקוי ${selected.length} הנבחרים`} title="ניקוי הבחירה" onClick={() => setSelected([])}>נבחרו {selected.length}{selected.length > 0 && <X className="h-3.5 w-3.5" />}</button>
       {!allChosen && <Button variant="outline" size="sm" onClick={() => setSelected(cur => [...new Set([...cur, ...eligible])])}>בחירת הכל ({eligible.length})</Button>}
       <DropdownMenu dir="rtl">
         <DropdownMenuTrigger asChild><Button size="sm" className="gap-1 bg-success text-success-foreground hover:bg-success/90" disabled={!selected.length}>פעולות<ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="top" className="w-60 text-right">
+        <DropdownMenuContent align="end" side="bottom" className="w-60 text-right">
           <DropdownMenuItem onSelect={() => { setModeOpen(false); setInviteOpen(true); }}><Sparkles className="me-2 h-4 w-4 text-success" />שליחת תזכורת חכמה ({selected.length})</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { setInviteOpen(false); setModeOpen(true); }}><Bot className="me-2 h-4 w-4 text-rita-semi" />שינוי מצב ריטה ({selected.length})</DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -302,7 +300,7 @@ export function SuperAdminUsersTable() {
         </DropdownMenuContent>
       </DropdownMenu>
       <Button variant="ghost" size="icon" className="ms-auto" aria-label="יציאה מבחירה מרובה" title="יציאה מבחירה" onClick={() => { setSelecting(false); setSelected([]); }}><X className="h-4 w-4" /></Button>
-    </div>, document.body)}
+    </SelectionBar>}
     {createOpen && <div id="admin-create-user-pane" className="space-y-3"><SuperAdminCreateUserCard /><SuperAdminRecordingSeedCard /></div>}
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
