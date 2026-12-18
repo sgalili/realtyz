@@ -6821,6 +6821,7 @@ export type Database = {
       grow_payment_orders: {
         Row: {
           amount_ils: number
+          auto_topup: boolean
           base_amount_ils: number | null
           benefits: string
           card_mandate: boolean
@@ -6829,6 +6830,8 @@ export type Database = {
           duration_days: number
           environment: string
           id: string
+          invoice_number: string | null
+          invoice_url: string | null
           mandate_at: string | null
           paid_at: string | null
           parent_order_id: string | null
@@ -6852,6 +6855,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount_ils?: number
+          auto_topup?: boolean
           base_amount_ils?: number | null
           benefits: string
           card_mandate?: boolean
@@ -6860,6 +6864,8 @@ export type Database = {
           duration_days: number
           environment: string
           id?: string
+          invoice_number?: string | null
+          invoice_url?: string | null
           mandate_at?: string | null
           paid_at?: string | null
           parent_order_id?: string | null
@@ -6882,6 +6888,7 @@ export type Database = {
         }
         Update: {
           amount_ils?: number
+          auto_topup?: boolean
           base_amount_ils?: number | null
           benefits?: string
           card_mandate?: boolean
@@ -6890,6 +6897,8 @@ export type Database = {
           duration_days?: number
           environment?: string
           id?: string
+          invoice_number?: string | null
+          invoice_url?: string | null
           mandate_at?: string | null
           paid_at?: string | null
           parent_order_id?: string | null
@@ -14177,6 +14186,40 @@ export type Database = {
         }
         Relationships: []
       }
+      wallet_auto_topup: {
+        Row: {
+          amount_ils: number
+          consent_at: string | null
+          enabled: boolean
+          last_attempt_at: string | null
+          last_status: string | null
+          threshold_ils: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_ils?: number
+          consent_at?: string | null
+          enabled?: boolean
+          last_attempt_at?: string | null
+          last_status?: string | null
+          threshold_ils?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_ils?: number
+          consent_at?: string | null
+          enabled?: boolean
+          last_attempt_at?: string | null
+          last_status?: string | null
+          threshold_ils?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       webtiv_sync_state: {
         Row: {
           buyers_guid: string | null
@@ -16485,6 +16528,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_my_payment_invoices: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          amount_ils: number
+          auto_topup: boolean
+          invoice_number: string
+          invoice_url: string
+          order_id: string
+          paid_at: string
+          title: string
+        }[]
+      }
       get_my_referral_code: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -17400,6 +17455,10 @@ export type Database = {
           _token: string
         }
         Returns: boolean
+      }
+      save_wallet_auto_topup: {
+        Args: { _amount_ils: number; _enabled: boolean }
+        Returns: undefined
       }
       save_workspace_lead_screening: {
         Args: { _form_fields: Json; _questions: Json; _questions_phone: Json }

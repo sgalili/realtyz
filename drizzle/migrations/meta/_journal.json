@@ -3669,6 +3669,13 @@
       "when": 1797568143729,
       "tag": "0522_rita_app_voice_price",
       "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1797571723762,
+      "tag": "0523_wallet_auto_topup_invoices",
+      "breakpoints": true
     }
   ]
 }
