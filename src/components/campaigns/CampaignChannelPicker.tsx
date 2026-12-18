@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft } from 'lucide-react';
+import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { Button } from '@/components/ui/button';
 import { CampaignServiceIcon } from './CampaignServiceIcon';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
@@ -30,6 +31,14 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
   whatsappSource?: WhatsAppCampaignSource;
 }) {
   const { data: prices = [], isLoading, isError, refetch } = useCampaignPricing();
+  const { data: sidebarCounts } = useSidebarCounts();
+  /** Live and scheduled campaigns of a tile's channel; WhatsApp joins personal and official. */
+  const channelCount = (id: DistributionChannel) => {
+    const keys = id === 'whatsapp' ? ['whatsapp-personal', 'whatsapp-official'] : [id];
+    const live = sidebarCounts?.campaignChannels as Record<string, number> | undefined;
+    const planned = (sidebarCounts as { campaignScheduled?: Record<string, number> } | undefined)?.campaignScheduled;
+    return keys.reduce((sum, k) => sum + (live?.[k] ?? 0) + (planned?.[k] ?? 0), 0);
+  };
   const channel = DISTRIBUTION_CHANNELS.find((item) => item.id === selected);
   const price = channel ? campaignServicePrice(channel.id, prices) : null;
   const priceLabel = price ? <><span className="text-base font-bold text-foreground">{formatCampaignCredits(price.credits)}</span> ל{price.unit}</> : 'המחירון אינו זמין';
@@ -58,6 +67,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
             <span className="flex flex-col items-center justify-center gap-1"><span className="text-base font-semibold">{item.label}</span>
             <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">{inventoryToolLocked(item.id) ? 'ייפתח בקרוב' : configured ? `${formatCampaignCredits(configured.credits)} ל${configured.unit}` : isLoading ? 'טוען מחיר…' : 'המחירון אינו זמין'}</span></span>
             <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
+            {sidebarCounts && <span className="absolute right-2 top-1.5 text-sm font-extrabold tabular-nums text-foreground" title="קמפיינים פעילים ומתוזמנים בערוץ">{channelCount(item.id)}</span>}
           </Button>;
         })}
         <Button asChild variant="outline" className="group relative h-auto min-h-36 flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות בקבוצות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות בקבוצות</span><ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground" /></Link></Button>

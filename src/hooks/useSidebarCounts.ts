@@ -7,7 +7,7 @@ import { applyRealLeadFilters } from '@/lib/realLeads';
 import { fetchAllPages } from '@/lib/fetchAllPages';
 import { countPersistedCampaignCards, type CampaignCountRow } from '@/lib/campaignCounts';
 import { fetchWorkspaceConversationCount } from '@/lib/inboxConversationCounts';
-import { campaignHeaderCounts } from '@/lib/campaignChannels';
+import { campaignChannelOf, campaignHeaderCounts } from '@/lib/campaignChannels';
 
 /** Exact, workspace-scoped totals shared by the sidebar and every blue hero. */
 export function useSidebarCounts() {
@@ -72,6 +72,14 @@ export function useSidebarCounts() {
           .range(from, to)).catch(() => [] as { wa_batch: string | null }[]),
       ]);
       const campaignTotals = campaignHeaderCounts(campaignRows, personalWaRows, countPersistedCampaignCards);
+      // Scheduled campaigns of each channel (not yet sent), one per launch.
+      const scheduledKeys: Record<string, Set<string>> = {};
+      for (const row of campaignRows) {
+        if (!['scheduled', 'pending', 'queued'].includes(String(row.status ?? '').toLowerCase())) continue;
+        const ch = campaignChannelOf(row.channel) ?? String(row.channel ?? '').toLowerCase();
+        (scheduledKeys[ch] ??= new Set()).add(`${row.campaign_name}|${row.created_at}`);
+      }
+      const campaignScheduled = Object.fromEntries(Object.entries(scheduledKeys).map(([k, v]) => [k, v.size])) as Record<string, number>;
       if (signaturesResult.error) throw signaturesResult.error;
       return {
         ...empty,
@@ -86,6 +94,7 @@ export function useSidebarCounts() {
         chats,
         campaigns: campaignTotals.total,
         campaignChannels: campaignTotals.channels,
+        campaignScheduled,
         signatures: signaturesResult.count ?? 0,
       };
     },
