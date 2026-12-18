@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { sendViaOfficialWaba, waMeLink, cleanIntlPhone, OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, MessageCircle } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
@@ -191,7 +191,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
     // From my own WhatsApp in my name they know who writes: just "היי". Rita, or anyone on the official number, says who she is.
     const me = who === 'rita' ? ', כאן ריטה מצוות TORAFF' : channel === 'official' ? (adminFirst ? `, כאן ${adminFirst} מצוות TORAFF` : ', כאן צוות TORAFF') : '';
     const linked = channel === 'personal' && withLink;
-    setText(`${hi}${me} 👋\n${stepLine(target.step, target.account, who !== 'rita', target.status, target.credits, channel === 'official' ? 'here' : linked ? 'link' : 'me')}${linked ? `\n\n👉 ${who === 'rita' ? 'להמשך איתי בוואטסאפ הרשמי' : 'לשיחה עם ריטה'}: ${RITA_LINK}` : ''}`);
+    setText(`${hi}${me} 👋\n${stepLine(target.step, target.account, who !== 'rita', target.status, target.credits, channel === 'official' ? 'here' : linked ? 'link' : 'me')}`);
   }, [target, who, channel, adminFirst, withLink]);
   useEffect(() => { if (target) setLine(target.reminder ? joinReminderLine(target.account, who !== 'rita') : target.step ? stepLine(target.step, target.account, who !== 'rita', target.status, target.credits, 'here') : nudgeLine(target.status, target.account, target.credits)); }, [target, who]);
 
@@ -208,12 +208,17 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   const checkin = useQuery({ queryKey: ['rita-checkin-template'], enabled: !!account && channel === 'official' && windowOpen.data === false, staleTime: 300000, queryFn: async () => {
     const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'status' } });
     if (error) throw error;
-    const d = (data ?? {}) as { template?: string; team?: string };
-    return { rita: String(d.template ?? 'UNKNOWN'), self: String(d.team ?? 'UNKNOWN') };
+    const d = (data ?? {}) as { template?: string; team?: string; approved?: { name: string; label: string; body: string; vars: number }[] };
+    return { rita: String(d.template ?? 'UNKNOWN'), self: String(d.team ?? 'UNKNOWN'), approved: (d.approved ?? []).filter(t => t.name !== CHECKIN_TEMPLATE && t.name !== 'toraff_team_checkin_v1') };
   } });
   const tplState = checkin.data?.[who] ?? '';
-  const checkinReady = tplState === 'APPROVED';
-  const body = who === 'self' ? TEAM_BODY.replace('{{2}}', adminFirst || 'צוות').replace('{{3}}', '{{2}}') : CHECKIN_BODY;
+  const mainReady = tplState === 'APPROVED';
+  // While the template for this exact action waits for Meta, any other approved template sends right away.
+  const [altName, setAltName] = useState<string | null>(null);
+  const approvedAlt = checkin.data?.approved ?? [];
+  const alt = mainReady && !altName ? null : approvedAlt.find(t => t.name === altName) ?? (mainReady ? null : approvedAlt[0] ?? null);
+  const checkinReady = mainReady || !!alt;
+  const body = alt ? alt.body : who === 'self' ? TEAM_BODY.replace('{{2}}', adminFirst || 'צוות').replace('{{3}}', '{{2}}') : CHECKIN_BODY;
   // A template that was never sent, or was rejected, goes to Meta for review on its own (once per open), and again from a button.
   const [submitting, setSubmitting] = useState(false);
   const autoSent = useRef(false);
@@ -233,22 +238,26 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   const oneLine = (v: string) => v.replace(/\s+/g, ' ').trim();
   const invite = !!target?.firstInvite;
   const free = channel === 'personal' || windowOpen.data === true;
-  const preview = free ? text : checkinReady && oneLine(line) ? body.replace('{{1}}', name).replace('{{2}}', oneLine(line)) : '';
+  const preview = free ? text : checkinReady && (oneLine(line) || !body.includes('{{2}}')) ? body.replace('{{1}}', name).replace('{{2}}', oneLine(line)) : '';
   const blocked = !phone || !preview.trim() || (channel === 'official' && windowOpen.isLoading);
 
+  // The link to Rita is shown as a button under the bubble, and goes out as its own last line.
+  const linkLabel = who === 'rita' ? 'להמשך איתי בוואטסאפ הרשמי' : 'לשיחה עם ריטה';
+  const hasLink = channel === 'personal' && withLink && !invite && !target?.reminder && !!target?.step;
+  const outgoing = hasLink ? `${text.trim()}\n\n${linkLabel} 👈\n${RITA_LINK}` : text.trim();
   async function send() {
     if (!account) return;
     setSending(true);
     try {
       if (channel === 'personal') {
-        window.open(waMeLink(phone, text.trim()), '_blank', 'noopener,noreferrer');
-        onSent(account, text.trim(), who === 'rita' ? 'הוואטסאפ שלי, בשם ריטה' : 'הוואטסאפ שלי', true);
+        window.open(waMeLink(phone, outgoing), '_blank', 'noopener,noreferrer');
+        onSent(account, outgoing, who === 'rita' ? 'הוואטסאפ שלי, בשם ריטה' : 'הוואטסאפ שלי', true);
       } else {
         if (free) {
           const sent = await sendViaOfficialWaba({ phone_number: phone, message: preview.trim(), template: null });
           if (!sent.ok) throw new Error(sent.error || 'השליחה מהוואטסאפ הרשמי נכשלה');
         } else {
-          const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'send', via: 'official', ...(who === 'self' ? { as_who: 'self', sender: adminFirst || 'צוות' } : { template: CHECKIN_TEMPLATE }), items: [{ user_id: account.id, text: oneLine(line) }] } });
+          const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'send', via: 'official', ...(alt ? { template: alt.name } : who === 'self' ? { as_who: 'self', sender: adminFirst || 'צוות' } : { template: CHECKIN_TEMPLATE }), items: [{ user_id: account.id, text: oneLine(line) }] } });
           const r = (data as { results?: { whatsapp: string; error?: string }[] })?.results?.[0];
           if (error || !r?.whatsapp?.startsWith('sent')) throw new Error(r?.error && /[\u0590-\u05FF]/.test(r.error) ? r.error : 'השליחה מהוואטסאפ הרשמי נכשלה');
         }
@@ -266,14 +275,16 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   const tplOptions: { key: 'first' | Who; label: string }[] = invite ? [{ key: 'first', label: 'הזמנה ראשונה' }]
     : target?.reminder ? [{ key: 'self', label: 'תזכורת הצטרפות בשמי' }, { key: 'rita', label: 'תזכורת הצטרפות מריטה' }]
     : [{ key: 'self', label: 'הודעה אישית בשמי' }, { key: 'rita', label: 'הודעה מריטה' }];
-  const tplNow = tplOptions.find(o => o.key === (invite ? 'first' : who)) ?? tplOptions[0];
+  const pendingMark = (k: 'first' | Who) => k !== 'first' && checkin.data && checkin.data[k] !== 'APPROVED' ? ' · ממתינה לאישור מטא' : '';
+  const tplNow = alt ? { key: 'alt', label: alt.label } : tplOptions.find(o => o.key === (invite ? 'first' : who)) ?? tplOptions[0];
   const officialHeader = free
     ? <p className="text-sm text-muted-foreground">חלון השיחה פתוח, הודעה חופשית · <span dir="ltr">{officialNumber}</span></p>
     : <p className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
       <DropdownMenu dir="rtl">
         <DropdownMenuTrigger asChild><button type="button" className="inline-flex items-center gap-0.5 font-semibold text-primary underline decoration-dotted underline-offset-4" aria-label="בחירת תבנית מאושרת">נשלח בתבנית מאושרת: {tplNow.label}<ChevronDown className="h-3.5 w-3.5" aria-hidden /></button></DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="text-right">
-          {tplOptions.map(o => <DropdownMenuItem key={o.key} className={o.key === tplNow.key ? 'font-bold' : undefined} onSelect={() => { if (o.key !== 'first') setIdentity(o.key); }}>{o.label}</DropdownMenuItem>)}
+          {tplOptions.map(o => <DropdownMenuItem key={o.key} disabled={!!pendingMark(o.key)} className={o.key === tplNow.key ? 'font-bold' : undefined} onSelect={() => { setAltName(null); if (o.key !== 'first') setIdentity(o.key); }}>{o.label}{pendingMark(o.key)}</DropdownMenuItem>)}
+          {!invite && approvedAlt.map(t => <DropdownMenuItem key={t.name} className={alt?.name === t.name ? 'font-bold' : undefined} onSelect={() => setAltName(t.name)}>{t.label}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
       <span>· <span dir="ltr">{officialNumber}</span></span>
@@ -330,10 +341,10 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
               {checkin.isLoading && !free ? <p role="status" className="text-sm">טוענת…</p> : <div className="relative ms-6 rounded-lg rounded-tl-none bg-[#d9fdd3] px-2.5 pb-4 pt-1.5 text-[14px] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">
                 <span aria-hidden className="absolute -left-2 top-0 h-0 w-0 border-r-[8px] border-t-[8px] border-r-transparent border-t-[#d9fdd3]" />
                 {free
-                  ? <textarea dir="rtl" aria-label="תוכן ההודעה" className="w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none [field-sizing:content]" rows={6} value={text} disabled={sending} onChange={e => setText(e.target.value)} />
+                  ? <><textarea dir="rtl" aria-label="תוכן ההודעה" className="w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none [field-sizing:content]" rows={6} value={text} disabled={sending} onChange={e => setText(e.target.value)} />{hasLink && <span className="mt-1 flex items-center justify-center gap-1.5 border-t border-black/10 pt-1.5 text-[14px] font-semibold text-[#027eb5]"><MessageCircle className="h-4 w-4" aria-hidden />{linkLabel}</span>}</>
                   : (() => { const [head, tail] = body.replace('{{1}}', name).split('{{2}}'); return <>
                     <p className="whitespace-pre-line">{head.trim()}</p>
-                    <textarea dir="rtl" aria-label="השורה האישית" className="my-1 w-full resize-none rounded-md border border-dashed border-[#008069]/40 bg-white/60 p-1.5 text-[14px] leading-relaxed outline-none [field-sizing:content] focus:border-solid focus:border-[#008069]" rows={4} value={line} disabled={sending} onChange={e => setLine(e.target.value)} />
+                    {body.includes('{{2}}') && <textarea dir="rtl" aria-label="השורה האישית" className="my-1 w-full resize-none rounded-md border border-dashed border-[#008069]/40 bg-white/60 p-1.5 text-[14px] leading-relaxed outline-none [field-sizing:content] focus:border-solid focus:border-[#008069]" rows={4} value={line} disabled={sending} onChange={e => setLine(e.target.value)} />}
                     <p className="whitespace-pre-line">{(tail ?? '').trim()}</p>
                   </>; })()}
                 <span className="absolute bottom-1 right-2 text-[10px] text-[#667781]">{new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</span>
