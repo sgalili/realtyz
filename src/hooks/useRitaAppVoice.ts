@@ -96,7 +96,8 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean }
   const ask = useCallback(async () => {
     if (g.store.state !== 'idle') return;
     set({ state: 'confirm' });
-    const { data } = await supabase.from('action_pricing').select('price_agorot').eq('action_key', 'ai_call_minute').maybeSingle();
+    const { data: rows } = await supabase.from('action_pricing').select('action_key,price_agorot').in('action_key', ['ai_voice_app_minute', 'ai_call_minute']);
+    const data = rows?.find(r => r.action_key === 'ai_voice_app_minute') ?? rows?.find(r => r.action_key === 'ai_call_minute');
     set({ pricePerMinute: data ? agorotToCredits(Number(data.price_agorot)) : 0 });
   }, []);
 

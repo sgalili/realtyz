@@ -39,7 +39,8 @@ export async function startRitaAppVoiceSession(args: { admin: RitaAdmin; userCli
   if (ownerError || !owner) throw new Error('לא נמצא מרחב עבודה פעיל');
 
   const [{ data: price }, { data: wallet, error: walletError }] = await Promise.all([
-    admin.from('action_pricing').select('price_agorot,label_he').eq('action_key', 'ai_call_minute').maybeSingle(),
+    // Own in-app price; until its migration runs, the phone price stands in.
+    admin.from('action_pricing').select('action_key,price_agorot,label_he').in('action_key', ['ai_voice_app_minute', 'ai_call_minute']).then(r => ({ ...r, data: r.data?.find(x => x.action_key === 'ai_voice_app_minute') ?? r.data?.find(x => x.action_key === 'ai_call_minute') ?? null })),
     userClient.rpc('get_my_wallet'),
   ]);
   if (walletError) throw new Error('לא ניתן לבדוק את יתרת הקרדיטים');
