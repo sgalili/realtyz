@@ -36,6 +36,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218170000_super_admin_users_tools', what: 'הצעד הבא של כל משתמש לפי הכלים שכבר הפעיל (חתימות, קמפיינים, ניטור, וואטסאפ)' },
   { name: '20261218180000_homely_workspace_isolation', what: 'הומלי נפרד לכל מרחב עבודה: הסרת פרטי המשרד המשותף ממרחבים אחרים' },
   { name: '20261218200000_rita_team_answers', what: 'ריטה לומדת: תשובות הצוות לשאלות שהעבירה, נקראות בכל תשובה' },
+  { name: '20261218210000_task_suggestions', what: 'מטלות מוצעות מהודעות לקוחות בוואטסאפ, ממתינות לאישור' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -59,6 +60,8 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'green-instances-watch', rev: '2026-12-18a' },
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
   { name: 'rita-live', rev: '2026-12-18b' },
+  { name: 'task-suggest', rev: '2026-12-18a' },
+  { name: 'greenapi-webhook', rev: '2026-12-18a' },
   { name: 'send-whatsapp', rev: '2026-12-18a' },
   { name: 'notify-agent', rev: '2026-12-18b' },
   { name: 'book-property-tour', rev: '2026-12-18a' },
