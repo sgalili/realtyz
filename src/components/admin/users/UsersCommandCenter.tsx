@@ -462,6 +462,21 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     if (t && t.monitors === 0) return 'monitor';
     return 'automation';
   };
+  /** Every step the user has not done yet, in order. */
+  const openStepsOf = (a: CommandAccount): NextStep[] => {
+    if (!signedInOf(a)) return ['login'];
+    const t = pulse.toolsOf(a.id);
+    const steps: [NextStep, boolean][] = [['rita', pulse.messagesOf(a.id) === 0], ['listing', ownListings(a.id) === 0], ['whatsapp', !!t && !t.personal_wa], ['buyers', buyersOf(a.id) === 0], ['signing', !!t && t.docs === 0], ['campaign', !!t && t.campaigns === 0], ['monitor', !!t && t.monitors === 0]];
+    const open = steps.filter(([, missing]) => missing).map(([k]) => k);
+    return open.length ? open : ['automation'];
+  };
+  /** The next message waiting to go out: the next open step, skipping the one the last reminder already pushed. */
+  const pushStepOf = (a: CommandAccount, lastNudgeText?: string | null): NextStep => {
+    const open = openStepsOf(a);
+    if (!lastNudgeText || open.length < 2) return open[0];
+    const fresh = open.find(step => !lastNudgeText.includes(stepLine(step, a, false, nudgeOf(statusOf(a)), balanceOf(a.id) ?? 0).slice(0, 40)));
+    return fresh ?? open[0];
+  };
   const details = (a: CommandAccount) => {
     const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
     const signedIn = signedInOf(a);
@@ -820,8 +835,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           })()}
           {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
-            <span className="line-clamp-2 min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : `"${stepLine(nextStepOf(a), a, false, nudgeOf(s), credits)}"`}</span>
-            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: nextStepOf(a) })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
+            {/* Always the next message waiting to go out, to move the user on to steady daily use. */}
+            <span className="line-clamp-2 min-w-0 flex-1">"{s === 'waiting' && notInvited(a.id) ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,') : stepLine(pushStepOf(a, lastNudge?.content), a, false, nudgeOf(s), credits)}"</span>
+            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>{s === 'waiting' && notInvited(a.id) ? 'הזמנה' : 'תזכורת'}</Button>}
           </div>}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
