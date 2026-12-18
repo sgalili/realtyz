@@ -17779,6 +17779,7 @@ export type Database = {
         Args: { _details: Json; _license: string }
         Returns: Json
       }
+      start_broker_wa_audit_for: { Args: { _ids: string[] }; Returns: Json }
       start_broker_wa_audit_sample: { Args: { _count?: number }; Returns: Json }
       start_fresh_broker_import_job: {
         Args: {
