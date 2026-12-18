@@ -1588,7 +1588,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                     <ChatMessageInput
                       key={selectedVoterId}
                       aria-label="תוכן ההודעה"
-                      placeholder={attachment ? `מצורף: ${attachment.name}` : 'הקלד הודעה...'}
+                      placeholder={attachment ? `מצורף: ${attachment.name}` : contactName ? `הקלד הודעה ל${contactName}` : 'הקלד הודעה...'}
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
                       onText={text => setNewMessage(current => current ? `${current} ${text}` : text)}
