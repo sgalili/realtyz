@@ -22,17 +22,22 @@ export function claimSwipePeek(page: string, now = Date.now()): boolean {
  */
 export function useSwipePeek(page: string, firstKey: string | null | undefined, open: (key: string) => void, close: (key: string) => void) {
   const done = useRef(false);
+  const closeTimer = useRef<number | undefined>(undefined);
   const fns = useRef({ open, close });
   fns.current = { open, close };
+  // The close timer lives outside the effect, so a list that refetches or reorders while the
+  // strip is open does not cut the 5 seconds short; it is only cleared when the page closes.
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   useEffect(() => {
+    // done is set only once the demo really starts: a list that reorders while it loads used to
+    // cancel the pending timer after marking it done, so the demo never ran.
     if (done.current || !firstKey) return;
-    done.current = true;
-    let closeTimer: number | undefined;
     const openTimer = window.setTimeout(() => {
+      done.current = true;
       if (!claimSwipePeek(page)) return;
       fns.current.open(firstKey);
-      closeTimer = window.setTimeout(() => fns.current.close(firstKey), 5000);
+      closeTimer.current = window.setTimeout(() => fns.current.close(firstKey), 5000);
     }, 900);
-    return () => { window.clearTimeout(openTimer); if (closeTimer) window.clearTimeout(closeTimer); };
+    return () => window.clearTimeout(openTimer);
   }, [page, firstKey]);
 }

@@ -1345,11 +1345,11 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
             <>
               {!clientChat && !brokersOnly && <CommunityChatThreads search={search} onSelect={() => setSelectedVoterId(null)} />}
               {!clientChat && <PersonalWhatsAppThreads active={inboxSection === 'leads'} search={search} onSelect={() => setSelectedVoterId(null)} />}
-              {filteredVoters?.map((voter) => {
+              {filteredVoters?.map((voter, voterIndex) => {
                 const lastMsg = lastMessages?.get(voter.id);
                 const isActive = voter.id === selectedVoterId;
                 return (
-                  <SwipeChatCard actions={<ChatHeaderActions label="פעולות כרטיס">{leadActions(voter.id)}</ChatHeaderActions>} key={voter.id} kind={voter.id.startsWith('phone:') ? 'message' : 'lead'} id={voter.id.startsWith('phone:') ? lastMsg?.id ?? '' : voter.id} onDelete={() => setDeleteTargetId(voter.id)} autopilot={activeChatAutopilot(voter, aiAutopilot)} onAutopilot={voter.id.startsWith('phone:') ? undefined : () => void updateCardAutopilot(voter.id, !activeChatAutopilot(voter, aiAutopilot))} busy={autopilotBusy === voter.id}>
+                  <SwipeChatCard peek={voterIndex === 0 ? 'omnichannel-inbox' : undefined} actions={<ChatHeaderActions label="פעולות כרטיס">{leadActions(voter.id)}</ChatHeaderActions>} key={voter.id} kind={voter.id.startsWith('phone:') ? 'message' : 'lead'} id={voter.id.startsWith('phone:') ? lastMsg?.id ?? '' : voter.id} onDelete={() => setDeleteTargetId(voter.id)} autopilot={activeChatAutopilot(voter, aiAutopilot)} onAutopilot={voter.id.startsWith('phone:') ? undefined : () => void updateCardAutopilot(voter.id, !activeChatAutopilot(voter, aiAutopilot))} busy={autopilotBusy === voter.id}>
                   <motion.div
                     layout
                     initial={{ opacity: 0, y: -24, scale: 0.98 }}

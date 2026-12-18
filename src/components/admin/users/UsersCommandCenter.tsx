@@ -536,7 +536,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     })}{!visible.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">אין משתמשים בקבוצה הזו</TableCell></TableRow>}
       {visible.length > limit && <TableRow ref={el => { moreRef.current = el; }}><TableCell colSpan={selecting ? 12 : 11} className="text-center text-xs text-muted-foreground">טוענת עוד…</TableCell></TableRow>}</TableBody>
   </Table>;
-  const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
+  const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/clients/all?view=properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
 
   const listings = (id: string) => Math.max(listingsOf(id), pulse.liveListingsOf(id));
   const importedListings = (id: string) => Math.min(importedListingsOf(id), listings(id));
