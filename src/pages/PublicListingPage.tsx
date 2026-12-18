@@ -63,6 +63,8 @@ export type PublicListing = {
   brokerName: string;
   officeName: string;
   brokerLicenceNumber: string | null;
+  /** Set only by the broker in the property edit, never from an imported ad. */
+  brokerExclusive?: boolean;
   agencyLogoUrl: string | null;
   brokerAvatarUrl: string | null;
   publisherKind?: string | null;
@@ -230,6 +232,7 @@ export function normalizeListing(row: any, attribution?: any): PublicListing {
     brokerLicenceNumber: typeof attribution?.broker_license_number === 'string' ? attribution.broker_license_number : null,
     agencyLogoUrl: typeof attribution?.agency_logo_url === 'string' ? attribution.agency_logo_url : null,
     brokerAvatarUrl: typeof attribution?.broker_avatar_url === 'string' ? attribution.broker_avatar_url : null,
+    brokerExclusive: attribution?.broker_exclusive === true,
     publisherKind: typeof attribution?.publisher_kind === 'string' ? attribution.publisher_kind : null,
     details: detailRows(row),
     attributes: attributeCards(row ?? {}),

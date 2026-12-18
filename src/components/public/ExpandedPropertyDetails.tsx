@@ -5,7 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { fmtILS } from '@/lib/formatCurrency';
 import type { LucideIcon } from 'lucide-react';
 import {
-  X, Accessibility, Armchair, Award, BadgeCheck, Banknote, Bath, Building, Building2, Bus, CalendarDays, Car, CarFront,
+  X, Accessibility, Armchair, BadgeCheck, Banknote, Bath, Building, Building2, Bus, CalendarDays, Car, CarFront,
   CheckCircle2, Compass, DoorOpen, Dog, Fence, Flame, GraduationCap, Home, Layers, Loader2, MapPin, Maximize2,
   Navigation, Package, Receipt, Ruler, School, ShieldCheck, Snowflake, Sparkles, Store, Trees, Utensils, Wallet, Wrench,
   ChevronUp,
@@ -55,7 +55,6 @@ const AMENITIES: Array<[string, string, LucideIcon]> = [
   ['isKitchenKosher', 'מטבח כשר', Utensils],
   ['isPetsAllowed', 'מותר בעלי חיים', Dog],
   ['isPillarBuilding', 'בניין על עמודים', Building2],
-  ['isAssetExclusive', 'בבלעדיות', Award],
 ];
 
 function perkIcon(text: string): LucideIcon {
@@ -216,13 +215,13 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
       {!onCollapse && !toolbar && (actions ?? (listing.id && <ProfileAssetMenu card={{ id: listing.id }} title={listing.title} isOwner={false} isFav={favorite} onFavorite={toggleFavorite} />))}
     </div>
   </div>
-  {/* With an X at the end, the price sits on its own line, its far edge lined up with the X icon. */}
-  {headline === undefined && titlePrice && onClose && <div className="-mt-1 flex justify-end pe-2.5">{titlePrice}</div>}
+  {/* With an X at the end, the price sits on its own line, at the card's far (left) edge. */}
+  {headline === undefined && titlePrice && onClose && <div className="-mt-1 flex justify-end">{titlePrice}</div>}
       </div>}
       {toolbar?.({ onPanelChange: setToolOpen, closeSignal })}
       <div className={`min-w-0 space-y-5 transition-opacity duration-500 ${toolOpen ? 'cursor-pointer opacity-35' : 'opacity-100'}`} onClickCapture={event => { if (!toolOpen) return; event.preventDefault(); event.stopPropagation(); setCloseSignal(value => value + 1); }} aria-hidden={toolOpen ? true : undefined}>
-      <header className="min-w-0 space-y-3 pb-1">
-        <BrokerAttribution listingId={listing.id} compact brokerName={listing.brokerName} officeName={listing.officeName} licenceNumber={listing.brokerLicenceNumber} logoUrl={listing.agencyLogoUrl} brokerAvatarUrl={listing.brokerAvatarUrl} publisherKind={listing.publisherKind} dealType={listing.dealType} exclusive={a.isAssetExclusive === true} guestStack={!user} trailing={listing.id && (!hideRewards || !user) ? <PropertyCommissionIcons listingId={listing.id} raw={raw} facts={rewardFacts} /> : undefined} />
+      <header className="min-w-0 space-y-3 pb-1 [&>[data-publisher-attribution]]:border-t-0">
+        <BrokerAttribution listingId={listing.id} compact brokerName={listing.brokerName} officeName={listing.officeName} licenceNumber={listing.brokerLicenceNumber} logoUrl={listing.agencyLogoUrl} brokerAvatarUrl={listing.brokerAvatarUrl} publisherKind={listing.publisherKind} dealType={listing.dealType} exclusive={listing.brokerExclusive === true} guestStack={!user} trailing={listing.id && (!hideRewards || !user) ? <PropertyCommissionIcons listingId={listing.id} raw={raw} facts={rewardFacts} /> : undefined} />
         {galleryEl}
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1">

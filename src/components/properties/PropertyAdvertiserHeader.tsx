@@ -7,20 +7,22 @@ import { advertiserText } from '@/lib/advertiserIdentity';
 import { PublicIdentityLink } from '@/components/community/PublicIdentityLink';
 import { useListingProfileTargets } from '@/hooks/useListingProfileTargets';
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Trash2 } from 'lucide-react';
+import { Award, ImagePlus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { uploadMediaToLibrary } from '@/lib/mediaUpload';
 
 /** The broker's own edit of the advertiser shown on the property (kept in source_metadata.advertiser_override). */
-export type AdvertiserOverride = { office_name: string; broker_name: string; license: string; logo_url: string };
+export type AdvertiserOverride = { office_name: string; broker_name: string; license: string; logo_url: string; exclusive?: boolean };
 
 export function readAdvertiserOverride(meta: unknown): AdvertiserOverride | null {
   const o = (meta as Record<string, unknown> | null)?.advertiser_override as Record<string, unknown> | undefined;
   if (!o || typeof o !== 'object') return null;
+  // Only an exclusivity mark, no edit of the names: the original advertiser still shows.
+  if (!['office_name', 'broker_name', 'license', 'logo_url'].some(key => key in o)) return null;
   const t = (v: unknown) => (typeof v === 'string' ? v : '');
-  return { office_name: t(o.office_name), broker_name: t(o.broker_name), license: t(o.license), logo_url: t(o.logo_url) };
+  return { office_name: t(o.office_name), broker_name: t(o.broker_name), license: t(o.license), logo_url: t(o.logo_url), exclusive: o.exclusive === true };
 }
 
 /** Original advertiser from the same authorized projection used by property details. */
@@ -118,5 +120,9 @@ function AdvertiserEditor({ value, onChange }: { value: AdvertiserOverride; onCh
       <Input aria-label="שם המתווך" placeholder="שם המתווך" value={value.broker_name} onChange={(e) => set('broker_name', e.target.value)} />
       <Input aria-label="מספר רישיון" placeholder="מספר רישיון" dir="ltr" inputMode="numeric" value={value.license} onChange={(e) => set('license', e.target.value)} />
     </div>
+    <label className="flex cursor-pointer items-center gap-2 text-sm">
+      <input type="checkbox" className="h-4 w-4 accent-primary" checked={value.exclusive === true} onChange={(e) => onChange({ ...value, exclusive: e.target.checked })} />
+      <Award className="h-4 w-4 text-primary" />הנכס בבלעדיות שלי ושל המשרד
+    </label>
   </section>;
 }
