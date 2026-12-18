@@ -81,7 +81,7 @@ async function checkScannerConnectionOnce(admin = adminClient()): Promise<{ ok: 
   }
   const phone = normalizeBrokerWhatsApp(String(settings.wid ?? '').replace(/@c\.us$/, ''));
   if (!phone || (await officialPhones(admin)).includes(phone) || phone === '972559895695') return { ok: false, reason: 'scanner_phone_not_dedicated' };
-  const { data: usedPhone, error: pe } = await admin.from('broker_whatsapp_contacts').select('broker_id').eq('whatsapp_phone',phone).limit(1).maybeSingle();
+  const { data: usedPhone, error: pe } = await admin.from('broker_whatsapp_contacts').select('broker_id').eq('whatsapp_phone',phone).like('source_url','https://%').limit(1).maybeSingle(); // A demo account may share our number by hand or from its profile; only a Yad2 reply blocks the line.
   if (pe) throw brokerFailure('scanner_phone_check_failed', pe);
   if (usedPhone) return { ok: false, reason: 'scanner_phone_is_broker_contact' };
   const expected = `${Deno.env.get('SUPABASE_URL')}/functions/v1/broker-whatsapp-scanner-webhook`;

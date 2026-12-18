@@ -10,7 +10,7 @@ import { continueBrokerScanner } from '../_shared/brokerScannerContinuation.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { brokerFailure, brokerUserError, transientBrokerConnectionError } from '../_shared/brokerRecovery.ts';
 
-reportDeployed('broker-whatsapp-scanner', '2026-12-19a');
+reportDeployed('broker-whatsapp-scanner', '2026-12-19b');
 import { readBrokerScannerStatus } from '../_shared/brokerScannerStatus.ts';
 
 const schema = z.discriminatedUnion('action',[

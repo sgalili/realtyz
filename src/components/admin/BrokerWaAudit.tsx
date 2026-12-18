@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -25,21 +25,40 @@ const verdictHelp: Record<Verdict, string> = {
 const order: Verdict[] = ['mismatch', 'duplicate', 'review', 'no_reply', 'ok', 'manual', 'profile'];
 const rpc = (name: string, args?: Record<string, unknown>) => (supabase.rpc as any)(name, args);
 
-/** Step 1 audits saved numbers against their Yad2 reply; step 2 re-asks Yad2 for a random sample through the dedicated scanner line only. */
-export function BrokerWaAudit({ scannerActive }: { scannerActive: boolean }) {
-  const qc = useQueryClient();
-  const [auditOn, setAuditOn] = useState(false);
-  const [show, setShow] = useState<Verdict | null>(null);
-  const [confirming, setConfirming] = useState(false);
+const AUDIT_ON_KEY = 'toraff:broker-wa-audit-on';
+const readOn = () => { try { return typeof window !== 'undefined' && localStorage.getItem(AUDIT_ON_KEY) === '1'; } catch { return false; } };
+const AUDIT_EVENT = 'toraff:broker-wa-audit-on';
+function setAuditOnStored(on: boolean) { try { if (on) localStorage.setItem(AUDIT_ON_KEY, '1'); else localStorage.removeItem(AUDIT_ON_KEY); } catch { /* private mode */ } window.dispatchEvent(new Event(AUDIT_EVENT)); }
+function useAuditOn() {
+  const [on, setOn] = useState(readOn);
+  useEffect(() => { const sync = () => setOn(readOn()); window.addEventListener(AUDIT_EVENT, sync); window.addEventListener('storage', sync); return () => { window.removeEventListener(AUDIT_EVENT, sync); window.removeEventListener('storage', sync); }; }, []);
+  return on;
+}
+
+/** The audit and the sample keep checking in the background (survives closing the panel and refreshing) until stopped on purpose. */
+function useBrokerWaAuditQueries() {
+  const auditOn = useAuditOn();
   const audit = useQuery({
-    queryKey: ['broker-wa-audit'], enabled: auditOn, staleTime: 60_000,
-    queryFn: async () => { const { data, error } = await rpc('audit_broker_whatsapp_contacts'); if (error) throw error; return (data ?? []) as AuditRow[]; },
+    queryKey: ['broker-wa-audit'], enabled: auditOn, staleTime: 60_000, refetchInterval: auditOn ? 120_000 : false, refetchIntervalInBackground: true, retry: 2,
+    queryFn: async () => { const all: AuditRow[] = []; for (let from = 0; ; from += 1000) { const { data, error } = await rpc('audit_broker_whatsapp_contacts').range(from, from + 999); if (error) throw error; all.push(...((data ?? []) as AuditRow[])); if (!data || data.length < 1000) return all; } },
   });
   const sample = useQuery({
-    queryKey: ['broker-wa-audit-sample'],
+    queryKey: ['broker-wa-audit-sample'], refetchIntervalInBackground: true,
     queryFn: async () => { const { data, error } = await rpc('get_broker_wa_audit_sample'); if (error) throw error; return (data ?? []) as SampleRow[]; },
     refetchInterval: q => ((q.state.data as SampleRow[] | undefined)?.some(r => !r.result && isWaiting(r.job_status)) ? 30_000 : false),
   });
+  return { auditOn, audit, sample };
+}
+
+/** Mounted outside the collapsible block so the checks go on while the panel is closed. */
+export function BrokerWaAuditWatcher() { useBrokerWaAuditQueries(); return null; }
+
+/** Step 1 audits saved numbers against their Yad2 reply; step 2 re-asks Yad2 for a random sample through the dedicated scanner line only. */
+export function BrokerWaAudit({ scannerActive }: { scannerActive: boolean }) {
+  const qc = useQueryClient();
+  const { auditOn, audit, sample } = useBrokerWaAuditQueries();
+  const [show, setShow] = useState<Verdict | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const start = useMutation({
     mutationFn: async () => { const { data, error } = await rpc('start_broker_wa_audit_sample', { _count: 30 }); if (error) throw error; return data as { ok: boolean; count?: number; error?: string }; },
     onSuccess: data => {
@@ -62,8 +81,10 @@ export function BrokerWaAudit({ scannerActive }: { scannerActive: boolean }) {
     <div className="flex flex-wrap items-center gap-2">
       <ShieldCheck className="h-4 w-4 text-primary" />
       <b>בדיקת התאמת מספרים</b>
-      <Button size="sm" variant="outline" disabled={audit.isFetching} onClick={() => { setAuditOn(true); void audit.refetch(); }}>{audit.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : auditOn ? 'רענון הבדיקה' : 'הרצת בדיקה'}</Button>
+      <Button size="sm" variant="outline" disabled={audit.isFetching} onClick={() => { if (!auditOn) setAuditOnStored(true); else void audit.refetch(); }}>{audit.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : auditOn ? 'רענון הבדיקה' : 'הרצת בדיקה'}</Button>
+      {auditOn && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setAuditOnStored(false); void qc.cancelQueries({ queryKey: ['broker-wa-audit'] }); }}>עצירת הבדיקה</Button>}
     </div>
+    {auditOn && <p className="text-xs text-muted-foreground">הבדיקה פועלת ברקע ומתעדכנת כל 2 דקות, גם אחרי סגירה או רענון. עוצרים רק בכפתור.</p>}
     {audit.error && <p className="text-xs text-destructive">הבדיקה נכשלה: {(audit.error as { message?: string }).message ?? "שגיאה לא ידועה"}</p>}
     {audit.data && <div className="flex flex-wrap gap-1.5">
       {counts.map(([v, n]) => <button key={v} type="button" title={verdictHelp[v]} onClick={() => setShow(show === v ? null : v)} className={`rounded-full border px-2 py-0.5 text-xs ${show === v ? 'border-primary bg-primary/10 text-primary' : ''} ${v === 'mismatch' || v === 'duplicate' ? 'text-destructive' : v === 'ok' ? 'text-lead-whatsapp' : ''}`}>{verdictLabels[v]} ({n})</button>)}

@@ -20,7 +20,7 @@ import { ManualPendingOffice } from './ManualPendingOffice';
 import { BrokerInviteBatchMenu } from './BrokerInviteBatchMenu';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { PendingBrokerFilterIcon } from './PendingBrokerFilterIcon';
-import { BrokerWaAudit } from './BrokerWaAudit';
+import { BrokerWaAudit, BrokerWaAuditWatcher } from './BrokerWaAudit';
 import { pendingBrokerOptions, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
 import { useAdminImportJobs } from '@/hooks/useAdminImportJobs';
 import { importEntityProgress, pendingRedLicenses, type WaitingLicense } from '@/lib/brokerAdminMetrics';
@@ -94,6 +94,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
     {open && (!status.data?.credentials_ready || w !== 'connected') && <p className="text-xs text-destructive">{[!status.data?.credentials_ready && 'חסרים פרטי קו', w !== 'connected' && workerStateLabels[w]].filter(Boolean).join(' · ')}</p>}
     {result && <p role="status" aria-live="polite" className={`text-xs ${result.ok ? 'text-lead-whatsapp' : 'text-destructive'}`}>{result.text}</p>}
     <ScannerActionConfirm open={confirm !== null} onOpenChange={value => { if (!value) setConfirm(null); }} title={confirm === 'pause' ? 'השהיית קו הסריקה' : confirm === 'configure' ? 'שמירת הגדרות הקו' : 'חיבור והפעלת קו הסריקה'} description={confirm === 'pause' ? 'להשהות את הקו? המשימות יישמרו וימשיכו לאחר הפעלה מחדש.' : confirm === 'configure' ? 'לשמור את ההגדרות ולחדש אוטומטית את הסריקה?' : `להפעיל את הקו עם מכסה של ${s.daily_cap} פניות ביום? הפניות הממתינות ימשיכו ברקע.`} confirmLabel={confirm === 'pause' ? 'השהיית הסריקה' : confirm === 'configure' ? 'שמירת ההגדרות' : 'הפעלת הסריקה'} pending={act.isPending} onConfirm={() => { if (confirm) act.mutate(confirm === 'configure' ? { action: confirm, daily_cap: value('daily_cap'), jitter_min_seconds: value('jitter_min_seconds'), jitter_max_seconds: value('jitter_max_seconds'), error_threshold: value('error_threshold'), max_outstanding: value('max_outstanding') } : { action: confirm }); }} />
+    {!open && <BrokerWaAuditWatcher />}
     {open && <div className="space-y-2 border-t pt-2">
       {(() => { const text = s.pause_reason ? reasons[s.pause_reason] ?? scannerFailureReason(s.pause_reason) ?? 'הקו הושהה בעקבות תקלה; יש לבדוק את החיבור' : scannerDelayReason({ ...s, used_today: status.data?.used_today ?? 0, outstanding_until: status.data?.outstanding_until }); return text ? <p role="status" className="text-sm text-muted-foreground">{text}</p> : null; })()}
       {conflict && <ScannerNumberConflict conflict={conflict} phone={s.scanner_phone ?? ''} onCleared={() => { void qc.invalidateQueries({ queryKey: ['broker-wa-scanner'] }); act.mutate({ action: 'resume' }); }} />}
