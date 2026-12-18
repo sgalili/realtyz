@@ -41,7 +41,10 @@ import { activeImportHistoryIds } from '@/lib/importHistoryActivity';
 import { firstContactBody } from '../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { brokerUserError } from '../../../supabase/functions/_shared/brokerRecovery';
-import { matchesPendingBroker, pendingBrokerCounts, pendingBrokerOptions, type PendingBrokerFilter } from '@/lib/pendingBrokerFilters';
+import { isReplyModeFilter, matchesPendingBroker, pendingBrokerCounts, pendingBrokerOptions, replyModeKey, replyModeOptions, type PendingBrokerFilter, type ReplyModeFilter } from '@/lib/pendingBrokerFilters';
+import { usePlatformSettings } from '@/hooks/usePlatformSettings';
+import { resolveRitaMode, workspaceRitaMode } from '@/lib/ritaMode';
+import { ritaIdentityFor } from '@/lib/ritaIdentity';
 
 export type ContactBroker = { created_at?: string; user_id: string; full_name: string; phone: string | null; whatsapp_phone?: string | null; whatsapp_link?: string | null; email: string | null; license_number: string | null; office_name: string | null; office_logo_url?: string | null; avatar_url?: string | null; is_developer?: boolean; profile_license?: string | null; city?: string | null; license_verified?: boolean; registry_no_match?: boolean; gender?: string | null; drafts: number; yad2_total?: number | null; importing?: boolean; yad2_total_projects?: number | null; projects?: number; apartments?: number; contact_status: 'pending_contact' | 'complete'; first_login_at: string | null; first_invitation_at?: string | null; email_consent_at: string | null; email_invited_at: string | null };
 
@@ -533,7 +536,7 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
       <Tabs value={group} onValueChange={v => setGroup(v as RecipientGroup)} dir="rtl"><TabsList secondary className="grid w-full grid-cols-3">
         <TabsTrigger value="broker" className="px-1">מתווכים ({count('broker')})</TabsTrigger><TabsTrigger value="developer" className="px-1">יזמים ({count('developer')})</TabsTrigger><TabsTrigger value="marketing" className="px-1">חברות שיווק ({count('marketing')})</TabsTrigger>
       </TabsList></Tabs>
-      {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={setPendingFilter} filterCounts={counts} totalCount={filtered.length} />}
+      {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={value => { if (!isReplyModeFilter(value)) setPendingFilter(value); }} filterCounts={counts} totalCount={filtered.length} />}
     </div>
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : brokers.length === 0 ? <p className="text-base text-muted-foreground">אין חשבונות שממתינים להזמנה ראשונה.</p> :
       <ul className="space-y-3">{brokers.slice(0, visibleCount).map(b => <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} />)}</ul>}
@@ -546,19 +549,39 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
 export function PendingBrokerToolbar({ onMatch }: { onMatch: (ids: string[] | null) => void }) {
   const q = usePendingInvitations(true);
   const gate = useAdminGate();
-  const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter>(() => readSuperAdminViewState().pendingFilter ?? 'all');
-  useEffect(() => saveSuperAdminViewState({ pendingFilter }), [pendingFilter]);
+  const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter | ReplyModeFilter>(() => (readSuperAdminViewState().pendingFilter as PendingBrokerFilter | ReplyModeFilter | undefined) ?? 'all');
+  useEffect(() => saveSuperAdminViewState({ pendingFilter: pendingFilter as PendingBrokerFilter }), [pendingFilter]);
   const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const rows = (q.data?.brokers ?? []).filter(b => !b.is_developer);
   const states = new Map((scanner.data?.overview?.rows ?? []).map(row => [row.broker_id, row]));
   const counts = pendingBrokerCounts(rows, states);
-  const key = pendingFilter === 'all' ? '' : rows.filter(row => matchesPendingBroker(row, pendingFilter, states)).map(b => b.user_id).join(',');
+  // The automatic reply mode of every waiting account: its client card in my CRM by phone digits, else my workspace default.
+  const { settings } = usePlatformSettings();
+  const norm = (p: string | null | undefined) => { const d = String(p ?? '').replace(/\D/g, ''); return d.startsWith('0') ? `972${d.slice(1)}` : d; };
+  const phones = [...new Set(rows.map(b => norm(b.phone ?? b.whatsapp_phone)).filter(d => d.length >= 11))].sort();
+  const leadModes = useQuery({
+    queryKey: ['admin-user-leads', 'all-modes', phones.length, phones[0], phones[phones.length - 1]], enabled: gate.enabled && phones.length > 0, staleTime: 60_000, retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_leads_by_digits' as never, { _digits: phones } as never);
+      if (error) return new Map<string, { id: string; rita_mode: string | null; ai_autopilot: boolean | null }>();
+      return new Map(((data ?? []) as { id: string; phone_number: string | null; rita_mode: string | null; ai_autopilot: boolean | null }[]).map(l => [norm(l.phone_number), l]));
+    },
+  });
+  const modeOf = (b: { phone: string | null; whatsapp_phone?: string | null }): ReplyModeFilter => {
+    const lead = leadModes.data?.get(norm(b.phone ?? b.whatsapp_phone));
+    const mode = resolveRitaMode(lead?.rita_mode, lead?.ai_autopilot, workspaceRitaMode(settings));
+    return replyModeKey(mode, ritaIdentityFor(settings.extra as Record<string, unknown> | undefined, lead ? [`lead:${lead.id}`] : []));
+  };
+  const modeCounts = Object.fromEntries(replyModeOptions.map(([key]) => [key, 0])) as Record<ReplyModeFilter, number>;
+  if (leadModes.data) for (const b of rows) modeCounts[modeOf(b)] += 1;
+  const matching = pendingFilter === 'all' ? [] : isReplyModeFilter(pendingFilter) ? rows.filter(b => leadModes.data && modeOf(b) === pendingFilter) : rows.filter(row => matchesPendingBroker(row, pendingFilter, states));
+  const key = matching.map(b => b.user_id).join(',');
   useEffect(() => { onMatch(pendingFilter === 'all' ? null : key ? key.split(',') : []); }, [pendingFilter, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const label = pendingBrokerOptions.find(([k]) => k === pendingFilter)?.[1];
+  const label = [...pendingBrokerOptions, ...replyModeOptions].find(([k]) => k === pendingFilter)?.[1];
   const shown = key ? key.split(',').length : 0;
   // The chosen filter stays visible above the list, with how many it shows, so a selection never looks like nothing happened.
   return <>
-    <BrokerScannerPanel filter={pendingFilter} onFilterChange={value => { setPendingFilter(value); window.scrollTo({ top: 0, behavior: 'smooth' }); }} filterCounts={counts} totalCount={rows.length} />
+    <BrokerScannerPanel filter={pendingFilter} onFilterChange={value => { setPendingFilter(value); window.scrollTo({ top: 0, behavior: 'smooth' }); }} filterCounts={counts} totalCount={rows.length} modeCounts={leadModes.data ? modeCounts : undefined} />
     {pendingFilter !== 'all' && label && <div role="status" className="mt-1.5 flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm">
       <span className="min-w-0 flex-1 truncate">מוצגים רק: <b>{label}</b> ({shown})</span>
       <button type="button" className="shrink-0 rounded-full p-0.5 hover:bg-primary/15" aria-label="ביטול הסינון" title="ביטול הסינון" onClick={() => setPendingFilter('all')}><X className="h-4 w-4" /></button>
