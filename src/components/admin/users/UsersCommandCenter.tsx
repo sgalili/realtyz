@@ -254,12 +254,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const extra = tabs.getBoundingClientRect().top - parent.getBoundingClientRect().top - pinned;
     if (extra > 1) setLift(l => Math.min(24, l + extra));
   }, [view]);
-  // The search row scrolls away with the page while the five tabs pin. Once it is gone it folds, and comes back
-  // only on one more downward pull after the page is already at its top.
-  const [barHidden, setBarHidden] = useState(false);
+  // The search row starts folded (unless a search is already typed). It opens with a downward pull while the page
+  // is at its top; scrolled away again under the pinned tabs, it folds again.
+  const [barHidden, setBarHidden] = useState(() => !searching);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [barH, setBarH] = useState(0);
-  const folded = useRef(false);
+  const folded = useRef(!searching);
   useLayoutEffect(() => {
     const bar = barRef.current; if (!bar) return;
     const read = () => setBarH(bar.offsetHeight);
@@ -269,8 +269,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   }, []);
   useEffect(() => {
     const scroller = () => scrollParent(tabsRef.current) ?? (document.scrollingElement as HTMLElement | null);
-    let topSince = 0; let touch: { y: number; atTop: boolean } | null = null;
+    let touch: { y: number; atTop: boolean } | null = null;
     const atTop = () => (scroller()?.scrollTop ?? 0) <= 0;
+    let topSince = atTop() ? Date.now() - 1000 : 0;
     const show = () => { if (!folded.current) return; folded.current = false; setBarHidden(false); };
     const onScroll = () => {
       const el = scroller(); const tabs = tabsRef.current; const bar = barRef.current; if (!el || !tabs || !bar) return;

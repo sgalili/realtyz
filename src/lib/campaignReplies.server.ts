@@ -22,7 +22,7 @@ export async function saveCampaignFollowups(admin: Client, workspace: string, in
  */
 export async function sendCampaignReply(admin: Client, reply: Reply, text: string, approved = false) {
   const { loadPersonalConnectionByInstance, healPersonalPause } = await import('./personalWhatsAppCampaign.server');
-  const { sendPersonalGreenCampaign } = await import('./personalWhatsAppProvider.server');
+  const { sendPersonalGreenCampaign, personalTypingBeforeReply } = await import('./personalWhatsAppProvider.server');
   const claim = await admin.from('personal_wa_campaign_replies').update({ status: 'sending', reply: text, updated_at: new Date().toISOString() }).eq('id', reply.id).in('status', ['received', 'draft']).select('id').maybeSingle();
   if (claim.error || !claim.data) throw new Error('ההודעה כבר בטיפול');
   let attempted = false;
@@ -30,6 +30,7 @@ export async function sendCampaignReply(admin: Client, reply: Reply, text: strin
     const connection = await loadPersonalConnectionByInstance(admin, reply.workspace_owner_id, reply.instance_id);
     if (connection.instance !== reply.instance_id) throw new Error('החיבור השתנה');
     if (!approved && (await healPersonalPause(admin, reply.workspace_owner_id, connection)).byUser) throw new Error('השליחה בהשהיה שבחרת. אפשר לאשר את הטיוטה ידנית');
+    await personalTypingBeforeReply(connection, reply.chat_id, text);
     attempted = true;
     const id = await sendPersonalGreenCampaign(connection, 'contact', reply.chat_id, text);
     await admin.from('personal_wa_campaign_replies').update({ status: 'sent', provider_id: typeof id === 'string' ? id : null, last_error: null, updated_at: new Date().toISOString() }).eq('id', reply.id);

@@ -123,6 +123,18 @@ export async function personalGreenChatHistory(connection: PersonalGreenConnecti
   return personalGreenRequest(connection, 'getChatHistory', { chatId, count: boundedCount }, request);
 }
 
+/**
+ * Before an automatic reply from the personal number: the incoming chat is marked read (blue ticks) and the
+ * other side sees the standard "מקליד…" for a few seconds, about as long as a person would type the text.
+ * Never throws: a reply is never held back by the typing notice.
+ */
+export async function personalTypingBeforeReply(connection: PersonalGreenConnection, chatId: string, text: string, opts: { markRead?: boolean } = {}, request: typeof fetch = fetch) {
+  const typingMs = Math.min(7000, Math.max(2500, text.length * 35));
+  if (opts.markRead !== false) await personalGreenRequest(connection, 'readChat', { chatId }, request, 8000).catch(() => null);
+  await personalGreenRequest(connection, 'sendTyping', { chatId, typingTime: typingMs }, request, 8000).catch(() => null);
+  await new Promise(resolve => setTimeout(resolve, typingMs));
+}
+
 export async function sendPersonalGreenCampaign(connection: PersonalGreenConnection, kind: 'group' | 'status' | 'contact', target: string, message: string, request: typeof fetch = fetch, media?: { urlFile: string; fileName: string }, participants: string[] = []) {
   await checkPersonalGreen(connection, request);
   if (kind === 'group') {

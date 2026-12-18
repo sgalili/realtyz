@@ -19,6 +19,7 @@ import { Trash2, BadgeCheck, History, X, Sparkles, Archive, ArchiveRestore, Chev
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AdminSelectionContext, type AdminSelection } from './users/adminSelection';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { isDemoAccount } from '@/lib/demoAccounts';
 import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
@@ -237,7 +238,8 @@ export function SuperAdminUsersTable() {
     if (f.phone !== 'all' && (f.phone === 'with') !== !!String(p.phone ?? '').replace(/\D/g, '')) return false;
     return true;
   };
-  const rows = (profiles.data ?? []).filter(p => matchesAdminUser({ ...p, office_name: agencies.data?.[p.id]?.agency_name ?? null }, rolesOf(p.id), search, filters) && extraMatch(p));
+  // Demo logins are not real users: out of every tab and count.
+  const rows = (profiles.data ?? []).filter(p => !isDemoAccount(p) && matchesAdminUser({ ...p, office_name: agencies.data?.[p.id]?.agency_name ?? null }, rolesOf(p.id), search, filters) && extraMatch(p));
   const referrers = Object.fromEntries((referrals.data ?? []).map(r => [r.referred_user_id, r.referrer_id]));
   // Accounts the import (or a Super Admin) created; a resent invitation alone does not make a self signup "imported".
   const importedOf = (id: string) => !!((profiles.data ?? []).find(x => x.id === id) as any)?.created_by_super_admin;
