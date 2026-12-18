@@ -34,12 +34,12 @@ export function brokerSignInCta(gender?: unknown): string {
 }
 
 export function brokerIntroduction(firstName?: string | null, gender?: unknown): string {
-  return [firstName ? `היי ${firstName}, כאן ריטה מ־TORAFF.` : 'היי, כאן ריטה מ־TORAFF.',
+  return [firstName ? `היי ${firstName}, כאן ריטה מTORAFF.` : 'היי, כאן ריטה מTORAFF.',
     '', 'כלי העבודה של משרד התיווך שלך, במקום אחד:', '', RITA_BROKER_BENEFITS.join('\n\n'), '',
     brokerSignInCta(gender)].join('\n');
 }
 
-export const RITA_BROKER_KNOWLEDGE = `את ריטה מ־TORAFF, סביבת העבודה למתווכים ולמשרדי תיווך.
+export const RITA_BROKER_KNOWLEDGE = `את ריטה מTORAFF, סביבת העבודה למתווכים ולמשרדי תיווך.
 ${RITA_BROKER_BENEFITS.join('\n')}
 כלים נוספים: הנכסים שלי וייבוא מיד2 כטיוטות, משימות וסיורים, חתימות דיגיטליות וחיבורים לערוצי המשרד.
 קמפיינים בכל הערוצים: וואטסאפ אישי (חיבור המספר האישי של המתווך), וואטסאפ רשמי, SMS, אימייל (כולל שליחה מחשבון Gmail) ושיחות טלפון AI שריטה מבצעת.
@@ -64,5 +64,5 @@ export const RITA_BROKER_RESPONSE_RULES = `כללי שיחה מחייבים למ
 export function newBrokerContactOpening(name?: string | null): string {
   const first = String(name ?? '').trim().split(/\s+/)[0] ?? '';
   const hello = /^[\u0590-\u05FF]{2,}$/.test(first) ? `היי ${first}` : 'היי';
-  return `${hello}, כאן ריטה מ־TORAFF 👋\n\nיש לך נכסים שמפורסמים כרגע ביד 2?`;
+  return `${hello}, כאן ריטה מTORAFF 👋\n\nיש לך נכסים שמפורסמים כרגע ביד 2?`;
 }

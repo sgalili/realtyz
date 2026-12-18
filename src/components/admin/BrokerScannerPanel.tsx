@@ -97,7 +97,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
       {status.error && <p className="text-xs text-muted-foreground">רענון המצב נכשל זמנית. מוצג המצב האחרון שנקרא; התור לא השתנה.</p>}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span role="status">הושלמו {status.data?.overview?.done ?? 0} מתוך {status.data?.overview?.total ?? 0}</span><span>מספר הקו: <span dir="ltr" className="inline-block tabular-nums">{s.scanner_phone ? formatPhoneDisplay(s.scanner_phone) : 'לא זוהה'}</span></span></div>
       <div className="flex flex-wrap items-center gap-2">
-        {field('daily_cap','מכסה יומית',1,500)}{field('max_outstanding','פניות במקביל',1,5)}{field('jitter_min_seconds','השהיה מ־',45,600)}{field('jitter_max_seconds','עד',45,600)}{field('error_threshold','עצירה אחרי שגיאות',1,5)}
+        {field('daily_cap','מכסה יומית',1,500)}{field('max_outstanding','פניות במקביל',1,5)}{field('jitter_min_seconds','השהיה מ',45,600)}{field('jitter_max_seconds','עד',45,600)}{field('error_threshold','עצירה אחרי שגיאות',1,5)}
         <Button size="sm" variant="outline" disabled={act.isPending || !settingsValid} onClick={() => setConfirm('configure')}>שמירה</Button>
       </div>
     </div>}

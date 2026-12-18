@@ -81,7 +81,7 @@ export async function startGoogleOAuth(platform: GooglePlatform): Promise<boolea
     // fall through to the setup notice
   }
   if (!clientId) {
-    toast.error('לא הוגדרו אישורי Google', { description: 'שמרו Client ID ו־Client Secret ולאחר מכן נסו שוב.' });
+    toast.error('לא הוגדרו אישורי Google', { description: 'שמרו Client ID וClient Secret ולאחר מכן נסו שוב.' });
     return false;
   }
   clearPendingOAuth();
@@ -413,7 +413,7 @@ export function GoogleServiceConnectCard({
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div className="text-[13px] leading-relaxed">
-              <p className="font-semibold text-amber-800 dark:text-amber-300">נדרשת הגדרת אפליקציית Google חד־פעמית</p>
+              <p className="font-semibold text-amber-800 dark:text-amber-300">נדרשת הגדרת אפליקציית Google חד פעמית</p>
               <ol className="mt-1 list-decimal space-y-0.5 pr-4 text-amber-700 dark:text-amber-400">
                 <li>פתחו את Google Cloud Console ← Credentials וצרו OAuth Client (Web).</li>
                 <li>
@@ -422,7 +422,7 @@ export function GoogleServiceConnectCard({
                     https://realtyz.co.il/oauth/callback
                   </code>
                 </li>
-                <li>שמרו את ה־Client ID וה־Client Secret באישורי ה־OAuth המשותפים של Google במערכת.</li>
+                <li>שמרו את הClient ID והClient Secret באישורי הOAuth המשותפים של Google במערכת.</li>
               </ol>
               <Button
                 size="sm"

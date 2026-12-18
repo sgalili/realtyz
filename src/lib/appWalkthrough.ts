@@ -59,7 +59,7 @@ const ACTION_COPY: Record<string, { selector: string; title: string; body: strin
 /** Use only navigation actually rendered by the authorized role/workspace/mode. */
 export function buildWalkthrough(menus: { path: string; title: string }[]): WalkthroughStep[] {
   const steps: WalkthroughStep[] = [
-    { title: 'ברוכים הבאים ל־TORAFF', body: '' },
+    { title: 'ברוכים הבאים לTORAFF', body: '' },
     { title: 'התפריט שלכם', body: 'מכאן מגיעים למסכים של הפעילות שלכם.', selector: '[data-walkthrough="menu"]' },
   ];
   const paths = new Set<string>();

@@ -34,6 +34,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218150000_rita_default_semi_self', what: 'ריטה בחצי אוטומט כברירת מחדל לכולם, בשמי כשהוואטסאפ האישי מחובר' },
   { name: '20261218160000_welcome_whatsapp_channel', what: 'הודעת ברוכים הבאים מהוואטסאפ האישי כברירת מחדל' },
   { name: '20261218170000_super_admin_users_tools', what: 'הצעד הבא של כל משתמש לפי הכלים שכבר הפעיל (חתימות, קמפיינים, ניטור, וואטסאפ)' },
+  { name: '20261218180000_homely_workspace_isolation', what: 'הומלי נפרד לכל מרחב עבודה: הסרת פרטי המשרד המשותף ממרחבים אחרים' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -58,7 +59,14 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
   { name: 'rita-live', rev: '2026-12-18a' },
   { name: 'send-whatsapp', rev: '2026-12-18a' },
-  { name: 'notify-agent', rev: '2026-12-18a' },
+  { name: 'notify-agent', rev: '2026-12-18b' },
+  { name: 'book-property-tour', rev: '2026-12-18a' },
+  { name: 'tour-confirm', rev: '2026-12-18a' },
+  { name: 'test-sms-connection', rev: '2026-12-18a' },
+  { name: 'homely-fetch-property', rev: '2026-12-18a' },
+  { name: 'homely-leads', rev: '2026-12-18a' },
+  { name: 'homely-search', rev: '2026-12-18a' },
+  { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {

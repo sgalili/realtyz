@@ -41,7 +41,7 @@ export function PartnerProgramIntro({ consentAccepted = false, onComplete, onCan
     { id: 'terms', label: <>קראתי ואני {gender === 'female' ? 'מסכימה' : 'מסכים'} ל<a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline">תקנון האתר</a></> },
     { id: 'privacy', label: <>ל<a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">מדיניות הפרטיות</a></> },
     { id: 'commission', label: <>למנגנון העמלות: תגמול נקבע לפי תנאי הנכס ברגע הבחירה בו ומשולם רק לאחר אישור הפנייה</> },
-    ...(audience === 'broker' ? [{ id: 'brokerage', label: <>לתנאי התיווך: בעסקה שנסגרה 80% מהעמלה למתווך ו־20% ל־TORAFF</> }] : []),
+    ...(audience === 'broker' ? [{ id: 'brokerage', label: <>לתנאי התיווך: בעסקה שנסגרה 80% מהעמלה למתווך ו20% לTORAFF</> }] : []),
   ];
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const agreed = consentAccepted || consents.every(c => checked[c.id]);

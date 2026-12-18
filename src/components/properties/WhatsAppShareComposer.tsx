@@ -181,7 +181,7 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
           <IdentityAvatar who={who} className="h-8 w-8 shrink-0 rounded-full object-cover" />{who === 'self' ? 'בשמי' : 'בשם ריטה'}
         </button>)}
       </div>
-      {channel === 'official' && <p className="text-xs text-muted-foreground">מהוואטסאפ הרשמי ההודעה יוצאת תמיד בשם ריטה. {windowOpen ? 'הלקוח כתב ב־24 השעות האחרונות, לכן תישלח הודעה חופשית בדיוק כפי שמוצגת.' : 'אין הודעה מהלקוח ב־24 השעות האחרונות, לכן תישלח תבנית מאושרת בדיוק כפי שמוצגת.'}</p>}
+      {channel === 'official' && <p className="text-xs text-muted-foreground">מהוואטסאפ הרשמי ההודעה יוצאת תמיד בשם ריטה. {windowOpen ? 'הלקוח כתב ב24 השעות האחרונות, לכן תישלח הודעה חופשית בדיוק כפי שמוצגת.' : 'אין הודעה מהלקוח ב24 השעות האחרונות, לכן תישלח תבנית מאושרת בדיוק כפי שמוצגת.'}</p>}
     </section>
 
     <section className="space-y-1.5">

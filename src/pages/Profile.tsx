@@ -959,7 +959,8 @@ export default function Profile() {
       </div>
 
       <Tabs value={tab} onValueChange={handleTabChange} dir="rtl">
-        <div className="mx-auto mt-[15px] w-full max-w-2xl">
+        {/* The tabs stay frozen at the top while the settings pages scroll. */}
+        <div className="sticky -top-[8px] z-30 mx-auto w-full max-w-2xl bg-background pb-2 pt-[15px]">
           <TabsList className={`grid h-[44px] w-full gap-1 rounded-xl border border-border/60 bg-muted/40 p-1 ${isAgency ? 'grid-cols-5' : 'grid-cols-4'}`}>
             <TabsTrigger style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none" value="personal">פרופיל</TabsTrigger>
             <TabsTrigger style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none" value="workspace">{officeLabel}</TabsTrigger>

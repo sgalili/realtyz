@@ -13,7 +13,7 @@ const AccountDeletionEmail = ({ code = '' }: { code?: string }) => (
         <Section style={{ backgroundColor: '#f1f5f9', padding: '20px', borderRadius: '8px', textAlign: 'center' }}>
           <Text dir="ltr" style={{ fontSize: '36px', fontWeight: 700, color: '#0B2545' }}>{code}</Text>
         </Section>
-        <Text>הקוד תקף ל־10 דקות. אם לא ביקשתם למחוק את החשבון, אל תשתפו את הקוד ואל תאשרו את המחיקה.</Text>
+        <Text>הקוד תקף ל10 דקות. אם לא ביקשתם למחוק את החשבון, אל תשתפו את הקוד ואל תאשרו את המחיקה.</Text>
         <Text>רשומה מוגנת של החשבון תישמר לעיון מנהל העל בלבד.</Text>
       </Container>
     </Body>

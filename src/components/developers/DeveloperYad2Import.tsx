@@ -106,7 +106,7 @@ export function DeveloperYad2Import({ onSaved, initialUrl, developerId }: { onSa
   useEffect(() => {
     if (!job || job.status !== 'completed' || !inventory.data || reported.current === job.id) return;
     reported.current = job.id;
-    toast.success(failed ? `הייבוא הסתיים: ${inventory.data.projects} פרויקטים שמורים, ${failed} עמודים נכשלו` : `שמורים ${inventory.data.projects} פרויקטים ו־${inventory.data.units} דירות`);
+    toast.success(failed ? `הייבוא הסתיים: ${inventory.data.projects} פרויקטים שמורים, ${failed} עמודים נכשלו` : `שמורים ${inventory.data.projects} פרויקטים ו${inventory.data.units} דירות`);
     onSaved?.(inventory.data);
   }, [job, inventory.data, failed, onSaved]);
 

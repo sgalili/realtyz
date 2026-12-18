@@ -122,7 +122,7 @@ export function UsageMeterPanel() {
             <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
             <AlertTitle>התראה: התקרבות למגבלה החודשית</AlertTitle>
             <AlertDescription>
-              חרגת מ־90% מהמכסה ב־
+              חרגת מ90% מהמכסה ב
               {overSoft.map((s, i) => (
                 <span key={s.key}>
                   {i > 0 ? ", " : " "}

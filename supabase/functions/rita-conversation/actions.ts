@@ -43,7 +43,7 @@ export async function executeConversationAction(admin: any, client: any, scope: 
     if (sendError || data?.success !== true || !data.message_id) throw new Error('שליחת WhatsApp לא אושרה; יש לבדוק את החיבור והרשאות Meta לפני ניסיון נוסף');
     const { error: saveError } = await admin.rpc('record_interaction_message', { _lead_id: scope.target, _content: content, _direction: 'outbound', _sender_type: 'ai', _platform: 'whatsapp', _external_id: data.message_id, _created_at: new Date().toISOString(), _metadata: { message_id: data.message_id, status: 'sent', rita_interaction_id: scope.interaction } });
     if (saveError) return { success: true, message: 'ההודעה נשלחה; שמירת ההיסטוריה דורשת בדיקה', message_id: data.message_id };
-    return { success: true, message: 'ההודעה נשלחה ב־WhatsApp', message_id: data.message_id };
+    return { success: true, message: 'ההודעה נשלחה בWhatsApp', message_id: data.message_id };
   }
   const checks = scope.kind === 'peer'
     ? await Promise.all([client.rpc('is_community_chat_member', { _user: scope.actor }), client.rpc('is_community_chat_member', { _user: scope.target })])

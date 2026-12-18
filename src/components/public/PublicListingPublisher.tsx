@@ -1255,7 +1255,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
               </div>
               <label htmlFor="publisher-marketing-consent" className="flex items-start gap-2 text-sm">
                 <Checkbox id="publisher-marketing-consent" className="rounded-none" checked={fields.marketingAccepted} onCheckedChange={(checked) => set('marketingAccepted', checked === true)} />
-                אני מסכים/ה לקבל תוכן שיווקי ועדכונים מ־TORAFF
+                אני מסכים/ה לקבל תוכן שיווקי ועדכונים מTORAFF
               </label>
 
             </div>
@@ -1291,7 +1291,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           <AlertDialogHeader>
             <AlertDialogTitle>פניות ועדכונים על הפעילות שלך</AlertDialogTitle>
             <AlertDialogDescription className="text-right text-base leading-relaxed">
-              רוצה לקבל מאת ריטה ו TORAFF הזדמנויות וכלים לקידום הנכס בווטסאפ, ב־SMS, במייל ובטלפון? ההסכמה מאפשרת עדכונים בהתאם להעדפות ולהרשאות שלך, לא שליחה בלתי מוגבלת בשמך. אפשר להמשיך בלי להסכים; פניות לנכס והודעות שירות ימשיכו כרגיל.
+              רוצה לקבל מאת ריטה ו TORAFF הזדמנויות וכלים לקידום הנכס בווטסאפ, בSMS, במייל ובטלפון? ההסכמה מאפשרת עדכונים בהתאם להעדפות ולהרשאות שלך, לא שליחה בלתי מוגבלת בשמך. אפשר להמשיך בלי להסכים; פניות לנכס והודעות שירות ימשיכו כרגיל.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">

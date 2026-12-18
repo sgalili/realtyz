@@ -1,5 +1,5 @@
 export function buildCommissionSharingTerms(sharePercent: number, totalFeeText: string) {
-  if (!(sharePercent > 0) || sharePercent > 100) throw new Error("שיעור השיתוף חייב להיות בין 0 ל־100 אחוז");
+  if (!(sharePercent > 0) || sharePercent > 100) throw new Error("שיעור השיתוף חייב להיות בין 0 ל100 אחוז");
   const shareText = String(sharePercent).replace(/\.0+$/, "");
   return {
     feeText: `${shareText}% מדמי התיווך שיתקבלו בפועל`,

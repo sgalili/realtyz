@@ -50,7 +50,7 @@ export function QuickCardChargeCard() {
           <div className="space-y-1"><Label htmlFor="qc-name">שם בעל הכרטיס</Label><Input id="qc-name" maxLength={120} value={name} onChange={e => setName(e.target.value)} /></div>
           <div className="space-y-1"><Label htmlFor="qc-phone">נייד לקבלה</Label><Input id="qc-phone" dir="ltr" inputMode="tel" maxLength={10} value={phone} onChange={e => setPhone(e.target.value)} /></div>
         </div>
-        <p className="text-xs text-muted-foreground">מספר הכרטיס, התוקף וה־CVV מוזנים בדף התשלום המאובטח של Grow שנפתח מיד.</p>
+        <p className="text-xs text-muted-foreground">מספר הכרטיס, התוקף והCVV מוזנים בדף התשלום המאובטח של Grow שנפתח מיד.</p>
         <Button className="w-full" onClick={() => void charge()} disabled={!valid || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}חיוב עכשיו</Button>
       </CardContent>
     </Card>

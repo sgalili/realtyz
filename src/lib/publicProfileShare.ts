@@ -11,8 +11,8 @@ export function publicProfileShare(path: string, title: string, mode: PlatformMo
   const url = publicUrl(path);
   const presentation = platformPresentation(mode);
   const text = title === 'TORAFF' ? presentation.shareText : mode === 'brokers_only'
-    ? `${title} ב־TORAFF, מערכת ההפעלה למתווכי נדל״ן`
-    : `${title} ב־TORAFF`;
+    ? `${title} בTORAFF, מערכת ההפעלה למתווכי נדל״ן`
+    : `${title} בTORAFF`;
   const message = `${text}\n${url}`;
 
   return {

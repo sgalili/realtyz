@@ -322,7 +322,7 @@ Deno.serve(async req => {
         const results=await cached(admin,'search_page',`agencies:v4:${query||'national'}`,c,async()=>{
           const d=await pacedCall('yad2-unlocker',{owner_id:job.created_by,url:agencyDirectoryUrl(query),page:c.page,pages:1,limit:60,preview_only:true,admin_import_job_id:job.id,admin_import_lease_token:job.lease_token});
           if(!d)throw new DelayStepFinished();
-          if(!Array.isArray(d.results) || d.served_from==='pool') throw new Error('הסריקה לא החזירה תוצאות מאומתות מ־Bright Data');
+          if(!Array.isArray(d.results) || d.served_from==='pool') throw new Error('הסריקה לא החזירה תוצאות מאומתות מBright Data');
           fetchedChildren=Array.isArray(d.children)?d.children.map(agencyDirectoryQuery).filter(Boolean):[];
           return d.results.map((r:Record<string,any>)=>({...compactDirectoryRows([r])[0],directory_children:fetchedChildren}));
         });

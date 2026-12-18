@@ -25,7 +25,7 @@ export function Yad2ImportStatus({ banner = false }: { banner?: boolean }) {
         {job.phase === 'discovering' ? 'מאתר מודעות בעמוד המשרד…' : job.phase === 'importing' ? 'יבוא מיד 2 בתהליך' : 'היבוא מיד 2 הסתיים'}
       </span>
       {busy ? <span className="flex items-center gap-1 tabular-nums text-muted-foreground"><Timer className="h-4 w-4" />
-        {remaining > 0 ? <>נותרו כ־<b className="text-foreground">{formatCountdown(remaining)}</b></> : 'עוד רגע…'}
+        {remaining > 0 ? <>נותרו כ<b className="text-foreground">{formatCountdown(remaining)}</b></> : 'עוד רגע…'}
       </span> : banner && <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="סגירה" onClick={resetYad2ImportJob}><X className="h-4 w-4" /></Button>}
     </div>
     <Progress value={pct} />

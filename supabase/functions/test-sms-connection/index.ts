@@ -9,7 +9,9 @@
 import { adminClient, requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { corsHeaders } from "../_shared/cors.ts";
-import { resolveSms019Config, sendSms019, sms019Balance, toLocalIL } from "../_shared/sms019.ts";
+import { envSms019Config, resolveSms019Config, sendSms019, sms019Balance, toLocalIL } from "../_shared/sms019.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("test-sms-connection", "2026-12-18a");
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -60,7 +62,7 @@ Deno.serve(async (req) => {
       workspaceOwnerId = member ? requested : caller.id;
     }
 
-    const cfg = await resolveSms019Config(admin as any, workspaceOwnerId);
+    let cfg = await resolveSms019Config(admin as any, workspaceOwnerId);
     if (!cfg) {
       return json({
         success: false,
@@ -68,7 +70,17 @@ Deno.serve(async (req) => {
       });
     }
 
-    const bal = await sms019Balance(cfg);
+    let bal = await sms019Balance(cfg);
+    // Stored credentials rejected: the platform TORAFF 019 account (project
+    // secrets) serves every workspace, exactly like sendSms019 falls back.
+    if (!bal.ok) {
+      const envCfg = envSms019Config();
+      if (envCfg && (envCfg.token !== cfg.token || envCfg.username !== cfg.username)) {
+        const fallback = { ...envCfg, username: envCfg.username || cfg.username, sender: envCfg.sender || cfg.sender };
+        const retry = await sms019Balance(fallback);
+        if (retry.ok) { cfg = fallback; bal = retry; }
+      }
+    }
     if (!bal.ok) {
       console.log("[test-sms-connection] balance failed", cfg.scope, bal.error);
       return json({ success: false, scope: cfg.scope, username: cfg.username, error: bal.error });

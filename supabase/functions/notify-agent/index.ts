@@ -15,7 +15,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("notify-agent", "2026-12-18a");
+reportDeployed("notify-agent", "2026-12-18b");
 
 import { channelsForEvent, notificationIsQuiet, allowsNotificationOverride } from "../_shared/notificationPreferences.ts";
 import { sendSms019 } from "../_shared/sms019.ts";
@@ -38,7 +38,8 @@ type Payload = {
   event_type: EventType;
   lead_id?: string | null;
   lead_name?: string | null;
-  detail?: string | null;          // freeform context (e.g., the question text, meeting time)
+  detail?: string | null;
+  in_app_only?: boolean;           // bell only, when the caller already alerted on WhatsApp          // freeform context (e.g., the question text, meeting time)
   override_user_id?: string;       // for server-to-server calls
 };
 
@@ -124,7 +125,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, skipped: "event disabled in preferences" });
     }
     const inQuiet = notificationIsQuiet(pref);
-    const channels = channelsForEvent(pref ?? {}, body.event_type === "document_signed" ? "meeting_booked" : body.event_type);
+    const channels = body.in_app_only ? [] : channelsForEvent(pref ?? {}, body.event_type === "document_signed" ? "meeting_booked" : body.event_type);
 
     // Build deep link back to the Deal Room card
     // Straight to the client's card in the CRM.

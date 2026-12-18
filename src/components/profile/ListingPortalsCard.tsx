@@ -25,28 +25,25 @@ const PORTALS: Portal[] = [
   {
     id: 'homely',
     label: 'Homely',
-    description: 'התחברות לחשבון Homely (Webtiv) + מפתח API לדחיפת לידים אוטומטית ל-OpenCard',
+    description: 'התחברות לחשבון Homely (Webtiv) + מפתח API לדחיפת לידים אוטומטית אל OpenCard',
     link: 'https://www.homely.co.il/',
     fields: [
       { col: 'homely_agency', label: 'קוד משרד (Client)', dir: 'ltr', placeholder: 'agency code' },
       { col: 'homely_username', label: 'שם משתמש', dir: 'ltr' },
       { col: 'homely_password', label: 'סיסמה', type: 'password', dir: 'ltr', placeholder: '••••••••' },
-      { col: 'homely_api_key', label: 'API Key (OpenCard — )', type: 'password', dir: 'ltr', placeholder: 'Homely API key' },
+      { col: 'homely_api_key', label: 'API Key של OpenCard', type: 'password', dir: 'ltr', placeholder: 'Homely API key' },
     ],
   },
   {
     id: 'yad2',
     label: 'יד2',
-    description: '\n',
+    description: 'חיבור כללי אחד של TORAFF, בזמן אמת, לכל מרחבי העבודה.',
     link: 'https://www.yad2.co.il/',
-    fields: [
-      { col: 'brightdata_api_token', label: 'Bright Data API Token', type: 'password', dir: 'ltr', placeholder: 'bd_xxxxxxxx' },
-      { col: 'brightdata_zone', label: 'Bright Data Zone / Dataset ID', dir: 'ltr', placeholder: 'yad2' },
-    ],
+    fields: [],
   },
 ];
 
-export function ListingPortalsCard() {
+export function ListingPortalsCard({ only }: { only?: 'homely' | 'yad2' } = {}) {
   const { user } = useAuth();
   const workspaceOwnerId = useActiveWorkspaceOwnerId();
   const [values, setValues] = useState<Record<string, string>>({});
@@ -116,9 +113,9 @@ export function ListingPortalsCard() {
 
       setValues(v);
       setLoading(false);
-      void refreshBrightDataBalance();
+      if (only !== 'homely') void refreshBrightDataBalance();
     })();
-  }, [user?.id, workspaceOwnerId, refreshBrightDataBalance]);
+  }, [user?.id, workspaceOwnerId, refreshBrightDataBalance, only]);
 
   const saveHomely = async () => {
     if (!user?.id || !workspaceOwnerId) return;
@@ -227,20 +224,20 @@ export function ListingPortalsCard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-right">
           <Link2 className="h-4 w-4 text-primary" />
-          חיבורים לפורטלי נדל"ן
+          {only === 'homely' ? 'חשבון הומלי של מרחב העבודה' : only === 'yad2' ? 'יד2' : 'חיבורים לפורטלי נדל"ן'}
         </CardTitle>
         <CardDescription className="text-right">
-          חברו את החשבונות שלכם ב-Homely וביד2 כדי לסנכרן נכסים ולידים אוטומטית.
+          {only === 'yad2' ? 'חיבור כללי אחד לכל מרחבי העבודה.' : 'כל מרחב עבודה מחבר את חשבון הומלי שלו בלבד, כדי לסנכרן נכסים ולידים אוטומטית.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         {loading ? (
           <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-        ) : PORTALS.map((p) => {
+        ) : PORTALS.filter((p) => !only || p.id === only).map((p) => {
           const isHomely = p.id === 'homely';
           const configured = isHomely
             ? Boolean((values.homely_agency ?? '').trim() && (values.homely_username ?? '').trim() && homelyHasPassword)
-            : p.fields.every((f) => (values[f.col] ?? '').trim().length > 0);
+            : Boolean(bdBalance?.token_source);
           return (
             <div key={p.id} className="rounded-lg border bg-card/40 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -256,13 +253,13 @@ export function ListingPortalsCard() {
                 </div>
                 {/* External site link removed per product spec */}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {p.fields.length > 0 && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {p.fields.map((f) => (
                   <div key={f.col} className="space-y-1.5">
                     <Label htmlFor={f.col} className="text-xs">
                       {f.label}
                       {isHomely && f.col === 'homely_password' && homelyHasPassword && (
-                        <span className="text-muted-foreground mr-1">(שמורה — מלאו רק כדי להחליף)</span>
+                        <span className="text-muted-foreground mr-1">(שמורה, ממלאים רק כדי להחליף)</span>
                       )}
                     </Label>
                     {f.type === 'password' ? (
@@ -297,7 +294,7 @@ export function ListingPortalsCard() {
                     )}
                   </div>
                 ))}
-              </div>
+              </div>}
               {p.id === 'yad2' && (
                 <>
                   <BrightDataBalanceWidget data={bdBalance} loading={bdLoading} onRefresh={refreshBrightDataBalance} />
@@ -305,7 +302,7 @@ export function ListingPortalsCard() {
                   <BrightDataUsageDialog open={bdUsageOpen} onOpenChange={setBdUsageOpen} />
                 </>
               )}
-              <div className="flex justify-start gap-2">
+              {isHomely && <div className="flex justify-start gap-2">
                 <Button size="sm" onClick={() => savePortal(p)} disabled={saving === p.id} className="gap-2">
                   {saving === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   שמירת {p.label}
@@ -317,7 +314,7 @@ export function ListingPortalsCard() {
                   </Button>
                 )}
 
-              </div>
+              </div>}
             </div>
           );
         })}

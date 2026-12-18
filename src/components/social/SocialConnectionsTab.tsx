@@ -230,7 +230,7 @@ export function SocialConnectionsTab() {
   );
 
   const totalActivity24h = visiblePlatforms.reduce((sum, p) => sum + activityFor(p.platform), 0);
-  const activitySuffix = totalActivity24h > 0 ? ` · ${totalActivity24h} פעולות ב־24 שעות אחרונות` : '';
+  const activitySuffix = totalActivity24h > 0 ? ` · ${totalActivity24h} פעולות ב24 שעות אחרונות` : '';
 
   const banner = hasIssues
     ? { tone: 'warn' as const, title: 'נדרש סינכרון מחדש', sub: `${connectedCount} מתוך ${totalCount} ערוצים פעילים · אחד או יותר דורש אימות מחדש${activitySuffix}` }
@@ -494,10 +494,10 @@ export function SocialConnectionsTab() {
                             </span>
                             <Activity className="h-3 w-3 opacity-60 shrink-0" />
                             <span className="tabular-nums font-medium text-foreground/80">{activityCount}</span>
-                            <span className="opacity-70 truncate">פעולות ב־24 שעות אחרונות</span>
+                            <span className="opacity-70 truncate">פעולות ב24 שעות אחרונות</span>
                           </>
                         ) : (
-                          <span className="italic opacity-70 truncate">אין פעילות ב־24 שעות האחרונות</span>
+                          <span className="italic opacity-70 truncate">אין פעילות ב24 שעות האחרונות</span>
                         )}
                       </div>
                     ) : null}

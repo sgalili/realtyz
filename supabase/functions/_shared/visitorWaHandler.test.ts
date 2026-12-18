@@ -110,7 +110,7 @@ Deno.test('a plain hello from a new number gets Rita\'s Yad2 opening by first na
     assertEquals(await handleVisitorWhatsApp(admin, { phone: '972537759408', name: 'יואב כהן', text: 'היי', messageId: 'new-contact', newContact: true }), true);
     assertEquals(claims[0]?.['_introduction'], true);
     assertEquals(sends.length, 1);
-    assertEquals(sends[0]?.['message'], 'היי יואב, כאן ריטה מ־TORAFF 👋\n\nיש לך נכסים שמפורסמים כרגע ביד 2?');
+    assertEquals(sends[0]?.['message'], 'היי יואב, כאן ריטה מTORAFF 👋\n\nיש לך נכסים שמפורסמים כרגע ביד 2?');
   } finally {
     globalThis.fetch = originalFetch;
   }

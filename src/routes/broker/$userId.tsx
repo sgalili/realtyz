@@ -12,6 +12,6 @@ function ProfileDestination() {
 }
 
 export const Route = createFileRoute("/broker/$userId")({
-  head: () => ({ meta: [{ title: 'TORAFF | פרופיל מקצועי' }, { name: 'description', content: 'פרופיל מקצועי ונכסים שפורסמו ב־TORAFF.' }, { property: 'og:title', content: 'TORAFF | פרופיל מקצועי' }, { property: 'og:description', content: 'פרופיל מקצועי ונכסים שפורסמו ב־TORAFF.' }, { property: 'og:type', content: 'profile' }, { name: 'twitter:card', content: 'summary' }] }),
+  head: () => ({ meta: [{ title: 'TORAFF | פרופיל מקצועי' }, { name: 'description', content: 'פרופיל מקצועי ונכסים שפורסמו בTORAFF.' }, { property: 'og:title', content: 'TORAFF | פרופיל מקצועי' }, { property: 'og:description', content: 'פרופיל מקצועי ונכסים שפורסמו בTORAFF.' }, { property: 'og:type', content: 'profile' }, { name: 'twitter:card', content: 'summary' }] }),
   component: ProfileDestination,
 });

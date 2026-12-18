@@ -891,7 +891,7 @@ export const getDemoCandidateSurveyInsights = (candidateId?: DemoCandidateId | n
   return [{
     id: `demo-survey-${candidate.id}`,
     title: 'סקר שטח - [שם הנכס]',
-    summary: `${candidate.focus.join(' ו־')} מובילים את הסנטימנט; תרחיש המשבר המרכזי: ${candidate.crisis}.`,
+    summary: `${candidate.focus.join(' ו')} מובילים את הסנטימנט; תרחיש המשבר המרכזי: ${candidate.crisis}.`,
     row_count: 1240 + candidate.mandateGoal * 73,
     created_at: recentTimestamp(55),
     top_concerns: candidate.focus.map((label) => ({ label })),

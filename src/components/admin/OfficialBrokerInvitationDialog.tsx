@@ -131,7 +131,7 @@ export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerCl
       if (!result?.success || !result.message_id) throw new Error('Meta לא אישרה את שליחת ההזמנה. בדקו את היסטוריית השליחה לפני ניסיון נוסף.');
       setSent(true);
       setOpen(false);
-      toast.success('Meta קיבלה את ההזמנה לשליחה ב־WhatsApp. מסירה לנמען טרם אומתה.');
+      toast.success('Meta קיבלה את ההזמנה לשליחה בWhatsApp. מסירה לנמען טרם אומתה.');
       // Cache refreshes are background work: a slow status read must never hold the action in its loading state.
       for (const key of ['broker-onboarding', 'broker-whatsapp-invitation-eligibility', 'official-broker-template', 'broker-contact-queue', 'broker-contact-history', 'broker-sent-brokers', 'broker-outreach', 'broker-invite-queue']) {
         void qc.invalidateQueries({ queryKey: [key] });
@@ -149,9 +149,9 @@ export function OfficialBrokerInvitationDialog({ broker, triggerLabel, triggerCl
   // Neither a saved personal WhatsApp nor a valid profile phone: hide the regular invitation trigger.
   if (!restartOnOpen && !hasSavedWhatsApp && !open) return null;
   return <>
-    <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : 'שליחת הזמנה רשמית ב־WhatsApp'} title={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : whatsappEligibility.data?.reason || 'שליחת הזמנה רשמית ב־WhatsApp'} disabled={restartOnOpen ? busy : (!hasSavedWhatsApp || !whatsappEligibility.data?.canSend || whatsappEligibility.isFetching)} onClick={() => { setOpen(true); setSent(false); setError(''); restartRequestId.current = crypto.randomUUID(); sendRequestId.current = crypto.randomUUID(); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>
+    <Button variant={triggerLabel ? 'default' : 'ghost'} size={triggerLabel ? 'default' : 'icon'} className={triggerLabel ? 'h-11 text-base' : triggerClassName ?? 'h-8 w-8'} aria-label={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : 'שליחת הזמנה רשמית בWhatsApp'} title={restartOnOpen ? 'איפוס ושליחה חוזרת של הזמנה' : whatsappEligibility.data?.reason || 'שליחת הזמנה רשמית בWhatsApp'} disabled={restartOnOpen ? busy : (!hasSavedWhatsApp || !whatsappEligibility.data?.canSend || whatsappEligibility.isFetching)} onClick={() => { setOpen(true); setSent(false); setError(''); restartRequestId.current = crypto.randomUUID(); sendRequestId.current = crypto.randomUUID(); }}><Send className="h-4 w-4 shrink-0" />{triggerLabel}</Button>
     <Dialog open={open} onOpenChange={value => { if (busy && !value) return; setOpen(value); if (!value && sent) void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); }}><DialogContent dir="rtl" className={`w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto text-right${restartOnOpen ? ' max-w-md [&>div:first-child]:-me-4 [&>div:first-child]:-mt-4' : ''}`}>
-      <DialogHeader><DialogTitle className={restartOnOpen ? 'pe-10' : undefined}>{restartOnOpen ? `הזמנה ל${broker.full_name || 'מתווך'}` : <>הזמנה ב־WhatsApp ל־{broker.full_name || 'מתווך'}</>}</DialogTitle><DialogDescription className="sr-only">שליחת הזמנה בוואטסאפ בתבנית Meta מאושרת</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle className={restartOnOpen ? 'pe-10' : undefined}>{restartOnOpen ? `הזמנה ל${broker.full_name || 'מתווך'}` : <>הזמנה בWhatsApp ל{broker.full_name || 'מתווך'}</>}</DialogTitle><DialogDescription className="sr-only">שליחת הזמנה בוואטסאפ בתבנית Meta מאושרת</DialogDescription></DialogHeader>
       {open && (restartOnOpen ? <div className="space-y-4">
         {whatsappEligibility.data?.phone && <p className="text-sm text-muted-foreground">בוואטסאפ למספר <span dir="ltr" className="font-medium text-foreground">{formatPhoneDisplay(whatsappEligibility.data.phone)}</span></p>}
         {/* The exact first message the recipient gets: the approved consent template. */}

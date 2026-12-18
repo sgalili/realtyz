@@ -55,7 +55,7 @@ export function BrokerNumberEditor({ brokerId, name, phone, kind, discoveryBusy 
     setTracking(false);
     if (kind === 'phone' && job.discovered_phone) setValue(formatPhoneDisplay(job.discovered_phone));
     else if (kind === 'whatsapp' && job.status === 'completed') { setOpen(false); void qc.invalidateQueries({ queryKey: ['broker-contact-queue'] }); void qc.invalidateQueries({ queryKey: ['broker-whatsapp-invitation-eligibility', brokerId] }); }
-    else toast.info(job.last_error === 'worker_not_connected_no_progress_180s' ? 'העובד לא התקדם במשך שלוש דקות. המשימה שוחררה; יש לבדוק את שירות Railway.' : 'לא נמצא מספר חד־משמעי במודעה');
+    else toast.info(job.last_error === 'worker_not_connected_no_progress_180s' ? 'העובד לא התקדם במשך שלוש דקות. המשימה שוחררה; יש לבדוק את שירות Railway.' : 'לא נמצא מספר חד משמעי במודעה');
   }, [tracking, job, kind, qc]);
   // Keep tracking and the editor draft intact when a background read fails; the next poll retries.
   const busy = discover.isPending || tracking;

@@ -190,7 +190,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
     if (demo) { notifyDemoReadOnly(); return; }
     if (!user || !owner || !lead) return;
     if (file.type !== 'application/pdf') { toast.error('אפשר להעלות קובץ PDF בלבד'); return; }
-    if (file.size > 10 * 1024 * 1024) { toast.error('הקובץ גדול מ־10MB'); return; }
+    if (file.size > 10 * 1024 * 1024) { toast.error('הקובץ גדול מ10MB'); return; }
     setUploading(true);
     try {
       const id = crypto.randomUUID();
@@ -329,7 +329,7 @@ function ReviewDialog({ doc, onClose, onOpen, onApproved }: { doc: Doc; onClose:
   const f = doc.fields ?? {};
   const idNumber = (f.identity_number ?? f.signer_identity_number) as string | undefined;
   const checks = [
-    { ok: doc.status === 'signed' && !!doc.signed_at, label: `המסמך נחתם ב־${fmt(doc.signed_at)}` },
+    { ok: doc.status === 'signed' && !!doc.signed_at, label: `המסמך נחתם ב${fmt(doc.signed_at)}` },
     { ok: !!doc.signed_pdf_path, label: 'קובץ חתום נשמר במערכת' },
     { ok: !!doc.signer_name, label: `שם החותם: ${doc.signer_name ?? 'לא נשמר'}` },
     ...(idNumber ? [{ ok: true, label: `תעודת זהות: ${idNumber}` }] : []),
@@ -348,7 +348,7 @@ function ReviewDialog({ doc, onClose, onOpen, onApproved }: { doc: Doc; onClose:
         <DialogHeader><DialogTitle>אימות חתימה</DialogTitle><DialogDescription>{doc.title}</DialogDescription></DialogHeader>
         <ul className="space-y-2">{checks.map(c => <li key={c.label} className="flex items-center gap-2"><CheckCircle2 className={`h-4 w-4 ${c.ok ? 'text-success' : 'text-destructive'}`} />{c.label}</li>)}</ul>
         <Button variant="outline" onClick={() => onOpen(doc.signed_pdf_path)}>פתיחת הקובץ החתום לבדיקה</Button>
-        {doc.approved_at ? <p className="text-sm text-muted-foreground">אושר ב־{fmt(doc.approved_at)}{doc.approval_note ? ` · ${doc.approval_note}` : ''}</p> : <>
+        {doc.approved_at ? <p className="text-sm text-muted-foreground">אושר ב{fmt(doc.approved_at)}{doc.approval_note ? ` · ${doc.approval_note}` : ''}</p> : <>
           <Textarea value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="הערה לאישור (לא חובה)" aria-label="הערה לאישור" />
           <div className="flex justify-between gap-2"><Button variant="outline" onClick={onClose}>ביטול</Button><Button disabled={busy || !checks.every(c => c.ok)} onClick={() => void approve()}>אישור המסמך</Button></div>
         </>}

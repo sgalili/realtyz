@@ -1448,7 +1448,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const bulkActions: BulkClientAction[] = [
     ...(buyerSide ? [{
       key: 'match', label: 'איתור נכסים לכל הנבחרים', icon: <HousePlusIcon className="h-5 w-5 text-[#16a34a]" strokeWidth={1.8} />, confirmLabel: 'אשר והפעל איתור', limit: 10,
-      summary: (n: number) => `ריטה תחפש נכסים מתאימים ביד2 ובמאגר שלך לכל אחד מ־${n} הלקוחות לפי הדרישות בכרטיס. התוצאות יופיעו בכרטיס של כל לקוח. לא נשלח דבר ללקוחות.`,
+      summary: (n: number) => `ריטה תחפש נכסים מתאימים ביד2 ובמאגר שלך לכל אחד מ${n} הלקוחות לפי הדרישות בכרטיס. התוצאות יופיעו בכרטיס של כל לקוח. לא נשלח דבר ללקוחות.`,
       run: async () => {
         if (!activeWorkspaceId) return;
         const picked = selectedLeads().slice(0, 10);
@@ -1462,12 +1462,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     }] : []),
     {
       key: 'scan', label: 'סריקת וואטסאפ', icon: <WhatsAppScanIcon className="h-5 w-5 text-[#25D366]" />, confirmLabel: 'אשר והתחל סריקה', limit: 25,
-      summary: (n: number) => `ריטה תסרוק את שיחות הוואטסאפ עם ${n} הלקוחות מ־7 הימים האחרונים, תסכם כל שיחה ותציע מטלות לאישורך. לא נשלחת אף הודעה.`,
+      summary: (n: number) => `ריטה תסרוק את שיחות הוואטסאפ עם ${n} הלקוחות מ7 הימים האחרונים, תסכם כל שיחה ותציע מטלות לאישורך. לא נשלחת אף הודעה.`,
       run: () => navigate(`/whatsapp-scan?range=7&ids=${selectedLeads().slice(0, 25).map(v => v.id).join(',')}`),
     },
     {
       key: 'task', label: 'מטלת מעקב לכולם', icon: <TaskBellIcon className="h-5 w-5 text-[#7c3aed]" strokeWidth={1.8} />, confirmLabel: 'אשר וצור מטלות',
-      summary: (n: number) => `תיווצר מטלת מעקב למחר ב־10:00 לכל אחד מ־${n} הלקוחות, בעמוד המטלות ובכרטיס שלו.`,
+      summary: (n: number) => `תיווצר מטלת מעקב למחר ב10:00 לכל אחד מ${n} הלקוחות, בעמוד המטלות ובכרטיס שלו.`,
       run: async () => {
         if (!user) return;
         const when = new Date(); when.setDate(when.getDate() + 1); when.setHours(10, 0, 0, 0);
@@ -1485,7 +1485,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     },
     ...(recruitmentMode ? [{
       key: 'outreach', label: 'הודעת פתיחה למתווכים', icon: <Send className="h-5 w-5 text-primary" />, confirmLabel: 'אשר ושלח',
-      summary: (n: number) => `תישלח הודעת פתיחה בוואטסאפ ל־${n} המתווכים הנבחרים.`,
+      summary: (n: number) => `תישלח הודעת פתיחה בוואטסאפ ל${n} המתווכים הנבחרים.`,
       run: () => handleBrokerFirstOutreach(),
     }] : []),
     {

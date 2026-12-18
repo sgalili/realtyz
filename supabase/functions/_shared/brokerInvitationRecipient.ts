@@ -32,7 +32,7 @@ export async function readBrokerInvitationRecipient(admin: any, brokerId: string
     admin.from('broker_whatsapp_contacts').select('broker_id', { head: true, count: 'exact' }).eq('whatsapp_phone', phone).neq('broker_id', brokerId),
   ]);
   if (sharedError || countError || count == null) throw new Error('לא ניתן לבדוק את שיוך מספר WhatsApp כרגע');
-  if (shared || count > 0) throw new Error('מספר הוואטסאפ משותף למספר חשבונות. יש לשמור מספר אישי חד־משמעי לפני שליחה.');
+  if (shared || count > 0) throw new Error('מספר הוואטסאפ משותף למספר חשבונות. יש לשמור מספר אישי חד משמעי לפני שליחה.');
   return { phone, usesProfilePhone: !contact?.whatsapp_phone };
 }
 

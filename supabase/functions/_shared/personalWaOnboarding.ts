@@ -1,4 +1,4 @@
-export const PERSONAL_WA_SETUP_REQUEST_PREFIX = 'היי ריטה, אשמח להצטרף עם חשבון הוואטסאפ האישי שלי ל־3 ימי הניסיון ב־TORAFF.';
+export const PERSONAL_WA_SETUP_REQUEST_PREFIX = 'היי ריטה, אשמח להצטרף עם חשבון הוואטסאפ האישי שלי ל3 ימי הניסיון בTORAFF.';
 
 export function personalWaSetupRequest(phone: string): string {
   const digits = phone.replace(/\D/g, '');
@@ -13,7 +13,7 @@ export function isPersonalWaSetupRequest(text: string): boolean {
 }
 
 export function personalWaSetupReply(): string {
-  return `היי, כאן ריטה מ־TORAFF. קיבלתי את בקשתך לחיבור הוואטסאפ האישי לניסיון.
+  return `היי, כאן ריטה מTORAFF. קיבלתי את בקשתך לחיבור הוואטסאפ האישי לניסיון.
 
 בחיבור אפשר:
 • לפרסם בקבוצות WhatsApp
@@ -23,5 +23,5 @@ export function personalWaSetupReply(): string {
 
 חשוב להימנע מקמפיינים המוניים ומתוכן חוזר. קראו את מדריך הפעילות הבטוחה לפני שליחה כדי להפחית את הסיכון להגבלה או חסימה.
 
-חזרו למסך הקמפיינים ב־TORAFF כדי להשלים את החיבור באמצעות קוד או QR. אני כאן אם תצטרכו עזרה.`;
+חזרו למסך הקמפיינים בTORAFF כדי להשלים את החיבור באמצעות קוד או QR. אני כאן אם תצטרכו עזרה.`;
 }

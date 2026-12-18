@@ -90,7 +90,7 @@ export default function DeveloperProjectWizard({ project, company, onSaved, onCa
     {i === 3 && <>
       <div className="space-y-2"><Label className="text-base" htmlFor="project-status">שלב הפרויקט</Label><Select value={form.status} onValueChange={v => set('status', v)}><SelectTrigger id="project-status" className="h-11 text-base"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(PROJECT_STATUS).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div>
       <div className="grid grid-cols-2 gap-3">{field('total_units', 'סך יחידות דיור', true)}{field('available_units', 'יחידות זמינות', true)}</div>
-      {field('price_from', 'מחיר החל מ־₪', true)}{field('delivery_date', 'מועד מסירה')}
+      {field('price_from', 'מחיר החל מ₪', true)}{field('delivery_date', 'מועד מסירה')}
     </>}
     {i === 4 && <>
       {form.units.map((u, idx) => <fieldset key={`${u.building_id ?? ''}:${u.source_unit_id}`} className="space-y-3 border-b border-border pb-4">
@@ -115,7 +115,7 @@ export default function DeveloperProjectWizard({ project, company, onSaved, onCa
       <h3 className="text-2xl font-bold">{form.name}</h3><p className="text-lg">{form.company_name}</p>
       <dl className="divide-y divide-border text-base">{[
         ['מיקום', [form.city, form.neighborhood, form.address].filter(Boolean).join(' · ')], ['שלב', PROJECT_STATUS[form.status] ?? form.status],
-        ['יחידות דיור', form.total_units], ['זמינות', form.available_units], ['מחיר החל מ־', form.price_from ? `₪${Number(form.price_from.replace(/,/g, '')).toLocaleString('he-IL')}` : ''],
+        ['יחידות דיור', form.total_units], ['זמינות', form.available_units], ['מחיר החל מ', form.price_from ? `₪${Number(form.price_from.replace(/,/g, '')).toLocaleString('he-IL')}` : ''],
         ['מסירה', form.delivery_date], ['דגמי דירות', form.units.length || ''], ['תמונות', form.images.length || ''], ['מפרט', form.specifications], ['מאפיינים', form.amenities.join(' · ')],
       ].filter(([, v]) => v !== '').map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-2"><dt className="text-muted-foreground">{label}</dt><dd className="whitespace-pre-line font-semibold">{value}</dd></div>)}</dl>
       {form.description && <p className="whitespace-pre-line text-base">{form.description}</p>}

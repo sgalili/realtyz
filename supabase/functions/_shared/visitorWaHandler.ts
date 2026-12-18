@@ -60,7 +60,7 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   // Public, deterministic welcome: no private tools, no AI queue or paid-provider wait.
   if (introduction) {
     try {
-      const reply=brokerOnly && input.newContact && !isVisitorIntroduction(input.text) ? newBrokerContactOpening(input.name) : brokerOnly ? 'האם תרצה שאשלח לך קישור להתחברות?' : 'היי, כאן ריטה מ־TORAFF.\n\n🏠 לוח נכסים ושיתופי פעולה במקום אחד\n\n💬 ניהול פניות ושיחות\n\n📢 פרסום וקמפיינים\n\n📋 משימות וחתימות דיגיטליות\n\n🤖 ריטה כאן כדי לעזור לך להכיר את המערכת\n\nכניסה לTORAFF:\nhttps://toraff.co.il/auth';
+      const reply=brokerOnly && input.newContact && !isVisitorIntroduction(input.text) ? newBrokerContactOpening(input.name) : brokerOnly ? 'האם תרצה שאשלח לך קישור להתחברות?' : 'היי, כאן ריטה מTORAFF.\n\n🏠 לוח נכסים ושיתופי פעולה במקום אחד\n\n💬 ניהול פניות ושיחות\n\n📢 פרסום וקמפיינים\n\n📋 משימות וחתימות דיגיטליות\n\n🤖 ריטה כאן כדי לעזור לך להכיר את המערכת\n\nכניסה לTORAFF:\nhttps://toraff.co.il/auth';
       const send=async (payload:Record<string,unknown>)=>{
         const response=await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-whatsapp`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
         const raw=await response.text();

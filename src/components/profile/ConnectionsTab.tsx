@@ -34,6 +34,7 @@ import { CloudAutomationHealthCard } from '@/components/profile/CloudAutomationH
 import { GlobalAiBrainCard } from '@/components/profile/GlobalAiBrainCard';
 import {
   isRememberedConnected,
+  rememberedLabel,
   rememberConnected,
   type StickyService,
   CONN_STATUS_EVENT,
@@ -55,9 +56,10 @@ function StatusPill({ label, tone }: { label: string; tone: Tone }) {
     : { backgroundColor: 'hsl(0 80% 97%)', color: 'hsl(0 72% 45%)', borderColor: 'hsl(0 60% 82%)' };
   return (
     <span
-      className="shrink-0 rounded-full border px-3 py-1 text-[13px] font-bold"
+      className="shrink-0 max-w-[58vw] truncate rounded-full border px-3 py-1 text-[13px] font-bold sm:max-w-xs"
       style={style}
       dir="ltr"
+      title={label}
     >
       {label}
     </span>
@@ -338,6 +340,16 @@ export function ConnectionsTab() {
     .some((svc) => isRememberedConnected(svc, activeWorkspaceId));
   const googleLive = (svc: StickyService) =>
     connectedGoogle.has(svc) || isRememberedConnected(svc, activeWorkspaceId);
+  // The green pill shows the connected Google address instead of the word "מחובר".
+  const googleEmailFor = (svc: StickyService): string | null => {
+    const conn = liveGoogle.find((c) => c.platform === svc);
+    const own = String(conn?.credentials?.verified_identity?.email ?? conn?.credentials?.email ?? conn?.credentials?.account_email ?? conn?.credentials?.user_email ?? '').trim();
+    if (own.includes('@')) return own;
+    const remembered = rememberedLabel(svc, activeWorkspaceId);
+    if (remembered?.includes('@')) return remembered;
+    return googleAccountEmail;
+  };
+  const googlePill = (svc: StickyService) => googleLive(svc) ? (googleEmailFor(svc) ?? 'מחובר') : 'לא מחובר';
   const gmailLive = !!mailboxInfo?.gmail_connected || googleLive('gmail');
   const someGoogleConnected = connectedGoogle.size > 0 || rememberedGoogle;
   const googleStatus: [string, Tone] = someGoogleConnected
@@ -435,15 +447,15 @@ export function ConnectionsTab() {
     queryKey: ['listing-portals-status', activeWorkspaceId],
     queryFn: async () => {
       if (!activeWorkspaceId) return { yad2: false, homely: false };
-      const [keys, homely] = await Promise.all([
-        supabase.from('user_api_keys').select('brightdata_api_token, brightdata_zone').eq('user_id', activeWorkspaceId).maybeSingle(),
+      const [bd, homely] = await Promise.all([
+        // Yad2 is one global TORAFF connection (project Bright Data token) for every workspace.
+        isSuperAdmin ? supabase.functions.invoke('brightdata-balance', { body: {} }) : Promise.resolve({ data: null }),
         supabase.from('homely_broker_credentials' as never).select('connection_status, homely_password_encrypted').eq('user_id', activeWorkspaceId).maybeSingle(),
       ]);
-      const k = (keys.data ?? {}) as any;
       const h = (homely.data ?? {}) as any;
       return {
         // Yad2 shows in full color as soon as the BrightData API is connected.
-        yad2: Boolean(String(k?.brightdata_api_token ?? '').trim()),
+        yad2: Boolean((bd.data as { token_source?: string | null } | null)?.token_source),
         homely: h?.connection_status === 'ok' || Boolean(h?.homely_password_encrypted),
       };
     },
@@ -542,7 +554,7 @@ export function ConnectionsTab() {
       titleLead: mailboxInfo?.provider === 'realtyz'
         ? <Mail className={cn('h-5 w-5 shrink-0 text-primary', !mailboxInfo?.address && 'grayscale opacity-40')} strokeWidth={2.25} />
         : <GoogleBrandGlyph brand="gmail" connected={gmailLive} />,
-      status: mailboxInfo?.provider === 'realtyz' ? 'TORAFF' : gmailLive ? 'Gmail · מחובר' : 'Gmail · לא מחובר',
+      status: mailboxInfo?.provider === 'realtyz' ? 'TORAFF' : gmailLive ? (googleEmailFor('gmail') ?? 'Gmail · מחובר') : 'Gmail · לא מחובר',
       tone: (mailboxInfo?.provider === 'realtyz' ? !!mailboxInfo?.address : gmailLive) ? 'ok' as Tone : 'idle' as Tone,
       node: <WorkspaceMailboxCard />,
     },
@@ -550,7 +562,7 @@ export function ConnectionsTab() {
       id: 'google_calendar',
       title: 'יומן גוגל',
       titleLead: <GoogleBrandGlyph brand="calendar" connected={connectedGoogle.has('google_calendar') || isRememberedConnected('google_calendar', activeWorkspaceId)} />,
-      status: googleLive('google_calendar') ? 'מחובר' : 'לא מחובר',
+      status: googlePill('google_calendar'),
       tone: (googleLive('google_calendar') ? 'ok' : 'idle') as Tone,
       node: (
         <div data-plain>
@@ -569,7 +581,7 @@ export function ConnectionsTab() {
       id: 'youtube',
       title: 'YouTube',
       titleLead: <GoogleBrandGlyph brand="youtube" connected={connectedGoogle.has('youtube') || isRememberedConnected('youtube', activeWorkspaceId)} />,
-      status: googleLive('youtube') ? 'מחובר' : 'לא מחובר',
+      status: googlePill('youtube'),
       tone: (googleLive('youtube') ? 'ok' : 'idle') as Tone,
       node: (
         <div data-plain className="space-y-3">
@@ -633,22 +645,23 @@ export function ConnectionsTab() {
     }] : []),
 
 
-    // Voice calls and the real-estate portals are platform-level services:
-    // only a Super Admin may see or configure them.
-    ...(isSuperAdmin ? [{
-      id: 'portals',
-      title: 'יד2 / הומלי',
+    // Homely: every workspace connects its own account (one per workspace).
+    {
+      id: 'homely',
+      title: 'הומלי',
       status: '',
       tone: 'idle' as Tone,
-      // Portal brand marks replace the settings pill: full color when the
-      // portal is connected, grayscale when it is not.
-      headerAside: (
-        <span className="flex items-center gap-1.5" aria-label="portals">
-          <PortalBrandGlyph portal="yad2" connected={portalStatus.yad2} />
-          <PortalBrandGlyph portal="homely" connected={portalStatus.homely} />
-        </span>
-      ),
-      node: <ListingPortalsCard />,
+      headerAside: <PortalBrandGlyph portal="homely" connected={portalStatus.homely} />,
+      node: <ListingPortalsCard only="homely" />,
+    },
+    // Yad2 is one global TORAFF connection: Super Admin only.
+    ...(isSuperAdmin ? [{
+      id: 'yad2',
+      title: 'יד2',
+      status: '',
+      tone: 'idle' as Tone,
+      headerAside: <PortalBrandGlyph portal="yad2" connected={portalStatus.yad2} />,
+      node: <ListingPortalsCard only="yad2" />,
       restricted: true,
     }] : []),
   ];

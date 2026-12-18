@@ -174,7 +174,7 @@ export function QuickPublicPromotion({ ids, onPublished, compact = false, bare =
         onBlur={() => setEditingLimit(null)}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); setEditingLimit(null); } }} />
     ) : (
-      <Button type="button" variant="link" className="publication-limit-link h-auto p-0 text-xs underline" disabled={busy} aria-label={`מגבלה יומית: ${label}`} title="מקסימום פניות ב־24 שעות" onClick={() => setEditingLimit(controlId)}>{value ? `${value} / 24 שעות` : 'ללא הגבלה'}</Button>
+      <Button type="button" variant="link" className="publication-limit-link h-auto p-0 text-xs underline" disabled={busy} aria-label={`מגבלה יומית: ${label}`} title="מקסימום פניות ב24 שעות" onClick={() => setEditingLimit(controlId)}>{value ? `${value} / 24 שעות` : 'ללא הגבלה'}</Button>
     );
   };
   return <>

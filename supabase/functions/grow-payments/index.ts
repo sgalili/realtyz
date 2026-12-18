@@ -219,7 +219,7 @@ Deno.serve(async req => {
       const { data: active } = await activeQuery;
       if (active?.length) return json({ error: 'subscription_already_active' }, 409);
       stage = 'create_order';
-      const title = additional ? 'חשבון וואטסאפ אישי נוסף ב־TORAFF, מנוי חודשי' : 'וואטסאפ אישי ב־TORAFF, מנוי חודשי';
+      const title = additional ? 'חשבון וואטסאפ אישי נוסף בTORAFF, מנוי חודשי' : 'וואטסאפ אישי בTORAFF, מנוי חודשי';
       const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: caller.userId, workspace_owner_id: owner, purpose: 'personal_whatsapp', environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, duration_days: 30, title, benefits: additional ? 'חשבון וואטסאפ אישי נוסף ללא תקופת ניסיון' : 'שליחת הודעות מהמספר האישי', customer_phone: body.phone, payment_method: 'card', card_mandate: true, mandate_at: new Date().toISOString(), plan_code: 'personal_whatsapp_monthly', terms_accepted_at: new Date().toISOString(), personal_account_id: additional?.id ?? null }).select('id').single();
       if (error || !order) return json({ error: 'order_creation_failed' }, 503);
       const { error: reqError } = await admin.from('personal_whatsapp_requests').insert({ user_id: caller.userId, workspace_owner_id: owner, phone: '', order_id: order.id, personal_account_id: additional?.id ?? null });

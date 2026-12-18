@@ -16,7 +16,7 @@ export async function alertImportBalance(admin: AlertAdmin, jobId: string, statu
       const { data: claimed, error: claimError } = await admin.rpc('claim_import_balance_alert', { _recipient: recipient.user_id, _job: jobId });
       if (claimError) throw claimError;
       if (!claimed) continue;
-      const text = 'יתרת Bright Data אזלה. יש להטעין קרדיטים ב־Bright Data כדי להמשיך באיתור ובייבוא מתווכים, יזמים ונכסים. ההתקדמות שכבר נשמרה לא נמחקה.';
+      const text = 'יתרת Bright Data אזלה. יש להטעין קרדיטים בBright Data כדי להמשיך באיתור ובייבוא מתווכים, יזמים ונכסים. ההתקדמות שכבר נשמרה לא נמחקה.';
       const { data: profile, error: profileError } = await admin.from('profiles').select('phone').eq('id', recipient.user_id).maybeSingle();
       if (profileError) throw profileError;
       const { data: notification, error: notificationError } = await admin.from('notifications').insert({ user_id: recipient.user_id, event_type: 'brightdata_balance', title: 'נדרשת טעינת Bright Data', body: text, deep_link: '/super-admin?section=import', channel: 'whatsapp', delivered: false }).select('id').single();

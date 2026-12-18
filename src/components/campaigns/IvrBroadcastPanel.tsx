@@ -841,7 +841,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
             <Checkbox checked={includeWhatsapp} onCheckedChange={value => setIncludeWhatsapp(value === true)} />
             שליחת ההקלטה גם בוואטסאפ הרשמי
           </label>
-          {includeWhatsapp && <p className="text-xs text-muted-foreground">קובץ אודיו נשלח רק לנמענים עם חלון שיחה פתוח בוואטסאפ ב־24 השעות האחרונות.</p>}
+          {includeWhatsapp && <p className="text-xs text-muted-foreground">קובץ אודיו נשלח רק לנמענים עם חלון שיחה פתוח בוואטסאפ ב24 השעות האחרונות.</p>}
           <Button onClick={dispatchCurrent} disabled={dispatching || audienceCount === 0 || !price || (source === 'tts' ? !ttsText.trim() || !agentVoiceId : audioSeconds == null)}
             className="w-full min-h-12 h-auto py-3 whitespace-normal rounded-xl text-[17px] font-semibold">
             <PhoneForwarded className="ml-2 h-5 w-5" />

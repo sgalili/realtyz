@@ -40,7 +40,7 @@ export function CreditBalancePill() {
   const bonus = Math.max(0, Math.round(amount * 0.1));
 
   const sendWhatsApp = () => {
-    const text = `היי, אשמח להטעין את החשבון שלי ב־TORAFF ב-${amount} ש"ח לטובת שירותי פרימיום.`;
+    const text = `היי, אשמח להטעין את החשבון שלי בTORAFF ב-${amount} ש"ח לטובת שירותי פרימיום.`;
     void openOfficialWhatsApp(text);
   };
 

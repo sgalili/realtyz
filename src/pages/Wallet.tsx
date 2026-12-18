@@ -102,7 +102,7 @@ export default function Wallet() {
   const statusOf = (r: LedgerRow) => ({ open: 'במחלוקת', pending: 'במחלוקת', accepted: 'הוחזר', refunded: 'הוחזר', rejected: 'הושלם' } as Record<string, string>)[r.dispute_status ?? ''] ?? 'הושלם';
   const breakdown = (r: LedgerRow) => {
     const value = campaignCreditBreakdown(r.campaign_breakdown);
-    return value ? <div className="mt-2 space-y-1 whitespace-normal text-sm text-muted-foreground"><p>יצירת {value.created} פוסטים · {value.creationCredits} קרדיטים</p><p>פרסום ב־{value.published} קבוצות · כלול ללא חיוב נוסף</p><p className="font-semibold text-foreground">סך הכול: {value.totalCredits} קרדיטים</p></div> : null;
+    return value ? <div className="mt-2 space-y-1 whitespace-normal text-sm text-muted-foreground"><p>יצירת {value.created} פוסטים · {value.creationCredits} קרדיטים</p><p>פרסום ב{value.published} קבוצות · כלול ללא חיוב נוסף</p><p className="font-semibold text-foreground">סך הכול: {value.totalCredits} קרדיטים</p></div> : null;
   };
   const credits = (ils: number) => `${ils > 0 ? '+' : ''}${fmtCredits(ilsToCredits(ils))}`;
   const amount = (ils: number) => (

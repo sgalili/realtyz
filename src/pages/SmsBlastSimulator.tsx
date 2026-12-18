@@ -444,7 +444,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       const next = [...prev];
       for (const file of list) {
         if (file.size > 25 * 1024 * 1024) {
-          toast.error(`הקובץ ${file.name} גדול מ־25MB`);
+          toast.error(`הקובץ ${file.name} גדול מ25MB`);
           continue;
         }
         const previewUrl = file.type.startsWith('image/') || file.type.startsWith('video/') || file.type.startsWith('audio/')
@@ -1275,7 +1275,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                 <div className="flex items-center border-l border-border bg-muted/60 px-3 font-mono text-sm" dir="ltr">@{EMAIL_SENDER_DOMAIN}</div>
               </div>
               {emailAlias && sanitizeEmailAlias(aliasPrefix) === emailAlias
-                ? <Button type="button" className="w-full" onClick={() => setEmailSenderChosen('alias')}>שליחה מ־<span dir="ltr">{emailAlias}@{EMAIL_SENDER_DOMAIN}</span></Button>
+                ? <Button type="button" className="w-full" onClick={() => setEmailSenderChosen('alias')}>שליחה מ<span dir="ltr">{emailAlias}@{EMAIL_SENDER_DOMAIN}</span></Button>
                 : aliasPrefix.trim() && <Button type="button" variant="success" className="w-full" disabled={sanitizeEmailAlias(aliasPrefix).length < 2 || aliasSaving} onClick={() => void saveAlias().then((ok) => { if (ok) setEmailSenderChosen('alias'); })}>
                   {aliasSaving ? 'שומר…' : 'שמור והמשך עם כתובת זו'}
                 </Button>}
@@ -1887,7 +1887,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
         </div>
       )}
 
-      <Dialog open={waSummary !== null} onOpenChange={open => { if (!open) setWaSummary(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>סיכום שליחה רשמית</DialogTitle><DialogDescription>תבנית Meta · הודעה חד־כיוונית</DialogDescription></DialogHeader><p>{waSummary?.accepted ?? 0} הודעות התקבלו אצל הספק · {waSummary?.failed ?? 0} נכשלו · {waSummary?.pending ?? 0} עדיין בתור</p><p className="leading-relaxed">ריטה לא תתחיל שיחה או שיחת טלפון AI ולא נשלחת הקלטה. אישור הספק אינו אישור מסירה לנמען; מצב המסירה מתעדכן לפי הודעות Meta.</p><DialogFooter><Button variant="outline" onClick={() => setWaSummary(null)}>סגירה</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={waSummary !== null} onOpenChange={open => { if (!open) setWaSummary(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>סיכום שליחה רשמית</DialogTitle><DialogDescription>תבנית Meta · הודעה חד כיוונית</DialogDescription></DialogHeader><p>{waSummary?.accepted ?? 0} הודעות התקבלו אצל הספק · {waSummary?.failed ?? 0} נכשלו · {waSummary?.pending ?? 0} עדיין בתור</p><p className="leading-relaxed">ריטה לא תתחיל שיחה או שיחת טלפון AI ולא נשלחת הקלטה. אישור הספק אינו אישור מסירה לנמען; מצב המסירה מתעדכן לפי הודעות Meta.</p><DialogFooter><Button variant="outline" onClick={() => setWaSummary(null)}>סגירה</Button></DialogFooter></DialogContent></Dialog>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent dir="rtl">
           <div className="space-y-2">{broadcastCost.rows.map((row) => <div key={row.channel} className="flex items-center justify-between gap-2 text-xs"><span className="inline-flex items-center gap-2"><CampaignServiceIcon channel={row.channel} />{row.label}</span><span>{formatCampaignCredits(row.subtotal)}</span></div>)}</div>

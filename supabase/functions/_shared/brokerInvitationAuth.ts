@@ -15,7 +15,7 @@ export async function requireInvitedBrokerPhone(admin: any, brokerId: string, ph
   if ((roles ?? []).some((r: {role:string}) => ['developer','marketing_company','property_owner','property_seeker'].includes(r.role))) return false;
   if (!onboarding || (!onboarding.import_source && !onboarding.invitation_restart_at) || demo || !contact?.whatsapp_phone || toIntl(contact.whatsapp_phone) !== toIntl(phone)) throw new Error('יש להזין את מספר הוואטסאפ האישי שנשמר להזמנה');
   const { count, error: ambiguous } = await admin.from('broker_whatsapp_contacts').select('broker_id', { head: true, count: 'exact' }).eq('whatsapp_phone', contact.whatsapp_phone);
-  if (ambiguous || count !== 1) throw new Error('המספר אינו משויך באופן חד־משמעי לחשבון. יש לפנות למנהל');
+  if (ambiguous || count !== 1) throw new Error('המספר אינו משויך באופן חד משמעי לחשבון. יש לפנות למנהל');
   return true;
 }
 
