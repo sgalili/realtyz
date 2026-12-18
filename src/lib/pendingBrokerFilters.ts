@@ -44,3 +44,20 @@ export const isReplyModeFilter = (value: string): value is ReplyModeFilter => re
 export function replyModeKey(mode: 'off' | 'semi' | 'autopilot', identity: 'self' | 'rita'): ReplyModeFilter {
   return mode === 'off' ? 'mode_off' : `mode_${mode === 'autopilot' ? 'auto' : 'semi'}_${identity}` as ReplyModeFilter;
 }
+
+/** The WhatsApp state of the latest invitation or Rita message, for the third group of the same menu. */
+export const deliveryOptions = [
+  ['delivery_read', 'ההודעה נקראה'],
+  ['delivery_delivered', 'ההודעה נמסרה ולא נקראה'],
+  ['delivery_sent', 'ההודעה נשלחה ולא נמסרה'],
+  ['delivery_failed', 'ההודעה לא נמסרה (שגיאה)'],
+] as const;
+export type DeliveryFilter = typeof deliveryOptions[number][0];
+export const isDeliveryFilter = (value: string): value is DeliveryFilter => deliveryOptions.some(([key]) => key === value);
+export function deliveryKey(status: string | null | undefined): DeliveryFilter | null {
+  if (status === 'read' || status === 'played') return 'delivery_read';
+  if (status === 'delivered') return 'delivery_delivered';
+  if (status === 'failed') return 'delivery_failed';
+  if (status === 'sent' || status === 'accepted') return 'delivery_sent';
+  return null;
+}

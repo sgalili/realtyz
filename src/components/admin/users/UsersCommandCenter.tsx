@@ -1,3 +1,4 @@
+import { fetchInviteDelivery } from '@/lib/inviteDelivery';
 import { messageFailureReason } from '@/lib/chatReceipts';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { SwipeDismiss, markSeen, wasSeen } from './SwipeDismiss';
@@ -28,7 +29,7 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
-import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, joinReminderText, type NextStep, type NudgeStatus } from './UserNudgeDialog';
+import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, joinReminderText, joinReminderLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
 import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard';
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
@@ -641,11 +642,30 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // WhatsApp ticks on "נשלחה הזמנה": the latest official invitation's state and its time, refreshed every 20 seconds.
   const inviteDelivery = useQuery({
     queryKey: ['admin-invite-delivery'], staleTime: 15_000, refetchInterval: 20_000, retry: false,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('admin_invite_delivery' as never);
-      if (error) return new Map<string, { status: string; at: string; error: unknown }>();
-      return new Map(((data ?? []) as { user_id: string; status: string; status_at: string; error?: unknown }[]).map(r => [r.user_id, { status: r.status, at: r.status_at, error: r.error ?? null }]));
+    queryFn: fetchInviteDelivery,
+  });
+  // Resend after a failed delivery: our join reminder from the official number right away, with the approved template
+  // in Rita's name, or the team one in my name while Rita's waits for Meta. No editing, one confirmation on the card.
+  const [resendFor, setResendFor] = useState<string | null>(null);
+  const resend = useMutation({
+    mutationFn: async (a: CommandAccount) => {
+      const st = await supabase.functions.invoke('rita-engage', { body: { action: 'status' } });
+      const d = (st.data ?? {}) as { template?: string; team?: string };
+      const who = d.template === 'APPROVED' ? 'rita' : d.team === 'APPROVED' ? 'self' : null;
+      if (!who) throw new Error('אין כרגע תבנית מאושרת לתזכורת. אפשר לשלוח מהוואטסאפ שלי דרך כפתור התזכורת');
+      const line = joinReminderLine({ ...a, gender: genderOf(a) }, who === 'self').replace(/\s*\n+\s*/g, ' ').trim();
+      const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'send', via: 'official', ...(who === 'self' ? { as_who: 'self', sender: adminFirst || 'צוות' } : { template: 'toraff_rita_checkin_v1' }), items: [{ user_id: a.id, text: line }] } });
+      const r = (data as { results?: { whatsapp: string; error?: string }[] })?.results?.[0];
+      if (error || !r?.whatsapp?.startsWith('sent')) throw new Error(r?.error && /[\u0590-\u05FF]/.test(r.error) ? r.error : 'השליחה החוזרת נכשלה');
+      return { a, line, who };
     },
+    onSuccess: ({ a, line, who }) => {
+      setResendFor(null);
+      toast.success('התזכורת נשלחה שוב מהוואטסאפ הרשמי של TORAFF');
+      saveNote.mutate({ account: a, text: `${who === 'rita' ? 'הוואטסאפ הרשמי של TORAFF, בשם ריטה' : 'הוואטסאפ הרשמי של TORAFF'}:\n${line}`, kind: 'nudge' });
+      void qc.invalidateQueries({ queryKey: ['admin-invite-delivery'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
   const autoReminders = useQuery({ queryKey: ['admin-auto-reminder-due'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
     const { data, error } = await (supabase.rpc as any)('admin_auto_reminder_due');
@@ -939,7 +959,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <p className="font-semibold text-destructive">ההודעה האחרונה לא נמסרה ({statusWhen(d.at)})</p>
               <p>{messageFailureReason({ status_errors: d.error })}</p>
               <p className="text-muted-foreground">{autoAt ? `ניסיון נוסף יישלח אוטומטית ${new Date(autoAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}. אפשר גם לשלוח עכשיו.` : 'אין ניסיון חוזר אוטומטי. אפשר לשלוח שוב ידנית.'}</p>
-              {phone && <div className="flex justify-end"><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>שליחה חוזרת</Button></div>}
+              {phone && (resendFor === a.id
+                ? <div className="flex items-center justify-end gap-2"><span className="min-w-0 flex-1">תזכורת הצטרפות מהוואטסאפ הרשמי של TORAFF</span><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={resend.isPending} onClick={() => setResendFor(null)}>ביטול</Button><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={resend.isPending} onClick={() => resend.mutate(a)}>{resend.isPending ? 'שולחת…' : 'שליחה עכשיו (1)'}</Button></div>
+                : <div className="flex justify-end"><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setResendFor(a.id)}>שליחה חוזרת</Button></div>)}
             </div>; })()}
           {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}

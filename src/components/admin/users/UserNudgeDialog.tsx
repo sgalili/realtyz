@@ -216,7 +216,8 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   // While the template for this exact action waits for Meta, any other approved template sends right away.
   const [altName, setAltName] = useState<string | null>(null);
   const approvedAlt = checkin.data?.approved ?? [];
-  const alt = mainReady && !altName ? null : approvedAlt.find(t => t.name === altName) ?? (mainReady ? null : approvedAlt[0] ?? null);
+  // Another approved template only when I pick it: an unrelated wording (like an ad inquiry) never goes out on its own.
+  const alt = altName ? approvedAlt.find(t => t.name === altName) ?? null : null;
   const checkinReady = mainReady || !!alt;
   const body = alt ? alt.body : who === 'self' ? TEAM_BODY.replace('{{2}}', adminFirst || 'צוות').replace('{{3}}', '{{2}}') : CHECKIN_BODY;
   // A template that was never sent, or was rejected, goes to Meta for review on its own (once per open), and again from a button.
