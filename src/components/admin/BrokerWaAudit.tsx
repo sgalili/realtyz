@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 
 type AuditRow = { broker_id: string; full_name: string | null; whatsapp_phone: string; source: string; reply_text: string | null; reply_phone: string | null; verdict: Verdict; dup_count: number };
 type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null };
@@ -114,11 +115,26 @@ export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive:
           <b>{r.full_name || 'מתווך ללא שם'}</b>
           <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span>
           <span className={`text-xs ${r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{sampleLabel(r)}</span>
-          {r.result === 'mismatch' && r.found_phone && <span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span>}
+          {r.result === 'mismatch' && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
         </li>)}
       </ul>
     </div>}
   </div>;
+}
+
+/** A mismatch found in Yad2: replace the saved number with the one Yad2 gives now, after an inline confirmation. */
+function FixNumber({ brokerId, phone }: { brokerId: string; phone: string }) {
+  const qc = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState(false);
+  const save = useMutation({
+    mutationFn: () => brokerWhatsAppRequest<{ ok?: boolean; error?: string }>('broker-whatsapp-worker', { action: 'save_contact', broker_id: brokerId, phone }),
+    onSuccess: data => { if (data.error) { toast.error(data.error); return; } setDone(true); setConfirming(false); toast.success('המספר עודכן בכרטיס'); void qc.invalidateQueries({ queryKey: ['broker-wa-audit'] }); void qc.invalidateQueries({ queryKey: ['admin-invite-delivery'] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (done) return <span className="text-xs text-lead-whatsapp">עודכן</span>;
+  return !confirming ? <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setConfirming(true)}>עדכון המספר בכרטיס</Button>
+    : <span className="flex items-center gap-1"><Button size="sm" className="btn-green-3d h-7 px-2 text-xs" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'עדכון של מספר 1'}</Button><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setConfirming(false)}>ביטול</Button></span>;
 }
 
 function isWaiting(status: string) { return ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(status); }
