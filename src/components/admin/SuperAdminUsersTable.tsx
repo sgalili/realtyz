@@ -70,7 +70,7 @@ export function SuperAdminUsersTable() {
   const [recentSearches, setRecentSearches] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('admin-users-recent-searches') || '[]'); } catch { return []; } });
   const [searchFocused, setSearchFocused] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const factsRef = useRef<((id: string) => { status: string; facts: string }) | null>(null);
+  const factsRef = useRef<((id: string) => { status: string; facts: string; line?: string; fixed?: string }) | null>(null);
   useEffect(() => {
     const q = search.trim(); if (q.length < 2) return;
     const t = window.setTimeout(() => setRecentSearches(list => {
@@ -95,7 +95,6 @@ export function SuperAdminUsersTable() {
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   const [archiveIds, setArchiveIds] = useState<{ ids: string[]; archive: boolean } | null>(null);
-  const [genderIds, setGenderIds] = useState<{ ids: string[]; gender: 'male' | 'female' } | null>(null);
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const navigate = useNavigate();
   const [activityTarget, setActivityTarget] = useState<{ id: string; name: string; avatarUrl?: string | null } | null>(null);
@@ -223,21 +222,6 @@ export function SuperAdminUsersTable() {
     await refresh();
     toast.success(archive ? `${count} חשבונות הועברו לארכיון` : `${count} חשבונות הוחזרו מהארכיון`);
   }, onError: (e: Error) => toast.error(`הפעולה נכשלה${e?.message ? `: ${e.message}` : ''}`) });
-  const genderSave = useMutation({ mutationFn: async ({ ids, gender }: { ids: string[]; gender: 'male' | 'female' }) => {
-    let saved = 0;
-    for (const id of ids) {
-      const { error } = await supabase.rpc('save_pending_broker_gender', { _broker: id, _gender: gender });
-      if (!error) { saved++; continue; }
-      const { error: direct } = await supabase.from('profiles').update({ gender } as any).eq('id', id);
-      if (!direct) saved++;
-    }
-    return { saved, total: ids.length };
-  }, onSuccess: async ({ saved, total }) => {
-    setGenderIds(null);
-    await Promise.all(['broker-contact-queue', 'broker-gender-remaining'].map(k => qc.invalidateQueries({ queryKey: [k] })));
-    await refresh();
-    if (saved === total) toast.success(`המגדר עודכן ל ${saved} משתמשים`); else toast.error(`עודכנו ${saved} מתוך ${total}`);
-  }, onError: (e: Error) => toast.error(e.message) });
   if (!isSuperAdmin) return null;
   const rolesOf = (id: string) => (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role as AppRole);
   // Super Admin filters beyond the basic ones: where the account came from, when it joined, listings, phone, first sign in.
@@ -268,7 +252,8 @@ export function SuperAdminUsersTable() {
   const filtersActive = !!search.trim() || Object.values(filters).some(value => value !== 'all');
   const clearFilters = () => { setSearch(''); setFilters(emptyAdminUserFilters); };
   const protectedId = (id: string) => !roles.data || id === user?.id || roles.data.some(r => r.user_id === id && r.role === 'super_admin');
-  const eligible = visibleIds.filter(id => !protectedId(id));
+  const eligible = visibleIds;
+  const removable = selected.filter(id => !protectedId(id));
   const archivedOf = (id: string) => !!((profiles.data ?? []).find(x => x.id === id) as any)?.archived_at;
   const allArchived = selected.length > 0 && selected.every(archivedOf);
   const allChosen = eligible.length > 0 && eligible.every(id => selected.includes(id));
@@ -289,27 +274,25 @@ export function SuperAdminUsersTable() {
   const toggle = (id: string) => setSelected(current => current.includes(id) ? current.filter(v => v !== id) : [...current, id]);
   const openEdit = (p: any) => { const r = rolesOf(p.id); setDraft({ id: p.id, full_name: p.full_name ?? '', email: p.email ?? '', phone: p.phone ?? '', city: p.city ?? '', gender: p.gender ?? '', broker_license_number: p.broker_license_number ?? '', identityLocked: !!p.locked_broker_name || registryEvidence.isLoading || registryEvidence.isError || (registryEvidence.data ?? []).some(v => v.user_id === p.id && v.license_number === p.broker_license_number), manualApproved: (approvals.data ?? []).some(a => a.user_id === p.id && a.license_number === p.broker_license_number), roles: r, originalRoles: r }); };
   const selection: AdminSelection = {
-    selecting, isSelected: id => selected.includes(id), canSelect: id => !protectedId(id), toggle,
-    start: id => { if (protectedId(id)) return; setSelecting(true); setSelected(cur => cur.includes(id) ? cur : [...cur, id]); },
+    selecting, isSelected: id => selected.includes(id), canSelect: () => true, toggle,
+    start: id => { setSelecting(true); setSelected(cur => cur.includes(id) ? cur : [...cur, id]); },
     reportVisible: setVisibleIds,
   };
   return <AdminSelectionContext.Provider value={selection}><section dir="rtl" className="admin-users-page space-y-3">
     {/* In a portal on the page body: a parent's transform or scroll box can never lift it off the screen's bottom edge. */}
     {selecting && !(inviteOpen && selected.length > 0) && typeof document !== 'undefined' && createPortal(<div dir="rtl" className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-t-2xl border border-b-0 bg-card p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] shadow-[0_-4px_16px_rgba(15,23,42,0.12)]" role="toolbar" aria-label="בחירה מרובה">
-      <span className="text-sm font-semibold tabular-nums">נבחרו {selected.length}</span>
-      {allChosen ? <Button variant="outline" size="sm" onClick={() => setSelected([])}>ניקוי הבחירה</Button> : <Button variant="outline" size="sm" onClick={() => setSelected(cur => [...new Set([...cur, ...eligible])])}>בחירת הכל ({eligible.length})</Button>}
+      <button type="button" className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-sm font-semibold tabular-nums hover:bg-muted disabled:opacity-60" disabled={!selected.length} aria-label={`ניקוי ${selected.length} הנבחרים`} title="ניקוי הבחירה" onClick={() => setSelected([])}>נבחרו {selected.length}{selected.length > 0 && <X className="h-3.5 w-3.5" />}</button>
+      {!allChosen && <Button variant="outline" size="sm" onClick={() => setSelected(cur => [...new Set([...cur, ...eligible])])}>בחירת הכל ({eligible.length})</Button>}
       <DropdownMenu dir="rtl">
         <DropdownMenuTrigger asChild><Button size="sm" className="gap-1 bg-success text-success-foreground hover:bg-success/90" disabled={!selected.length}>פעולות<ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="top" className="w-60 text-right">
-          <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Sparkles className="me-2 h-4 w-4 text-success" />ההודעה הבאה ({selected.length})</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setGenderIds({ ids: [...selected], gender: 'male' })}><span className="me-2 inline-flex w-4 justify-center text-gender-male">{'\u2642\uFE0E'}</span>סימון כגבר</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setGenderIds({ ids: [...selected], gender: 'female' })}><span className="me-2 inline-flex w-4 justify-center text-gender-female">{'\u2640\uFE0E'}</span>סימון כאישה</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Sparkles className="me-2 h-4 w-4 text-success" />שליחת תזכורת חכמה ({selected.length})</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void copyPhones()}><Copy className="me-2 h-4 w-4" />העתקת מספרי הטלפון</DropdownMenuItem>
           <DropdownMenuItem onSelect={exportCsv}><Download className="me-2 h-4 w-4" />ייצוא לקובץ אקסל (CSV)</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={archiving.isPending} onSelect={() => setArchiveIds({ ids: [...selected], archive: !allArchived })}>{allArchived ? <ArchiveRestore className="me-2 h-4 w-4" /> : <Archive className="me-2 h-4 w-4" />}{allArchived ? 'החזרה מהארכיון' : 'העברה לארכיון'}</DropdownMenuItem>
-          <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={deletion.isPending} onSelect={() => setPendingIds([...selected])}><Trash2 className="me-2 h-4 w-4" />מחיקה לצמיתות</DropdownMenuItem>
+          <DropdownMenuItem disabled={archiving.isPending || !removable.length} onSelect={() => setArchiveIds({ ids: removable, archive: !allArchived })}>{allArchived ? <ArchiveRestore className="me-2 h-4 w-4" /> : <Archive className="me-2 h-4 w-4" />}{allArchived ? 'החזרה מהארכיון' : 'העברה לארכיון'}</DropdownMenuItem>
+          <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={deletion.isPending || !removable.length} onSelect={() => setPendingIds(removable)}><Trash2 className="me-2 h-4 w-4" />מחיקה לצמיתות</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Button variant="ghost" size="icon" className="ms-auto" aria-label="יציאה מבחירה מרובה" title="יציאה מבחירה" onClick={() => { setSelecting(false); setSelected([]); }}><X className="h-4 w-4" /></Button>
@@ -351,7 +334,7 @@ export function SuperAdminUsersTable() {
       selecting={selecting}
       selected={selected}
       onToggleSelect={toggle}
-      onLongPressSelect={id => { if (protectedId(id)) return; setSelecting(true); setSelected(cur => cur.includes(id) ? cur : [...cur, id]); }}
+      onLongPressSelect={id => { setSelecting(true); setSelected(cur => cur.includes(id) ? cur : [...cur, id]); }}
       onVisibleIds={setVisibleIds}
       licenseOf={licenseStateOf}
       renderLicensePanel={(a, close) => { const p = (profiles.data ?? []).find(x => x.id === a.id) as any; return <LicenseReviewPanel userId={a.id} name={(a.full_name || 'המשתמש').trim().split(/\s+/)[0]} state={licenseStateOf(a.id) ?? 'none'} license={p?.broker_license_number ?? null} request={licenseRequests.data?.get(a.id) ?? null} onClose={close} />; }}
@@ -435,11 +418,6 @@ export function SuperAdminUsersTable() {
       <AlertDialogContent dir="rtl"><AlertDialogHeader className="text-right"><AlertDialogTitle>{archiveIds?.archive ? `להעביר ${archiveIds?.ids.length ?? 0} משתמשים לארכיון?` : `להחזיר ${archiveIds?.ids.length ?? 0} משתמשים מהארכיון?`}</AlertDialogTitle><AlertDialogDescription>{archiveIds?.archive ? 'החשבונות לא נמחקים. הם יוצאו מהרשימות ויופיעו תחת "ארכיון", ואפשר להחזיר אותם בכל רגע.' : 'החשבונות יחזרו לרשימות המשתמשים.'}</AlertDialogDescription></AlertDialogHeader>
         <ul className="max-h-40 overflow-y-auto text-sm">{(archiveIds?.ids ?? []).map(id => <li key={id}>{profiles.data?.find(p => p.id === id)?.full_name || profiles.data?.find(p => p.id === id)?.email}</li>)}</ul>
         <AlertDialogFooter><AlertDialogCancel disabled={archiving.isPending}>ביטול</AlertDialogCancel><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={archiving.isPending} onClick={() => archiveIds && archiving.mutate(archiveIds)}>{archiving.isPending ? 'מעדכנת…' : archiveIds?.archive ? `העברה לארכיון (${archiveIds?.ids.length ?? 0})` : `החזרה (${archiveIds?.ids.length ?? 0})`}</Button></AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-    <AlertDialog open={!!genderIds} onOpenChange={open => { if (!open && !genderSave.isPending) setGenderIds(null); }}>
-      <AlertDialogContent dir="rtl"><AlertDialogHeader className="text-right"><AlertDialogTitle>{`לסמן ${genderIds?.ids.length ?? 0} משתמשים ${genderIds?.gender === 'female' ? 'כאישה' : 'כגבר'}?`}</AlertDialogTitle><AlertDialogDescription>המגדר נשמר בכרטיס ומשמש לניסוח ההודעות. אצל הממתינים ליבוא הוא גם נלמד לזיהוי הבא.</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel disabled={genderSave.isPending}>ביטול</AlertDialogCancel><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={genderSave.isPending} onClick={() => genderIds && genderSave.mutate(genderIds)}>{genderSave.isPending ? 'מעדכנת…' : `אישור (${genderIds?.ids.length ?? 0})`}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     <AlertDialog open={!!pendingIds.length} onOpenChange={open => { if (!open && !deletion.isPending) setPendingIds([]); }}>

@@ -26,6 +26,8 @@ import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
 import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
 import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard';
+import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
+import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 
 export type LicenseState = 'verified' | 'pending' | 'failed' | 'none';
@@ -107,7 +109,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 
 export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
-  factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string }) | null };
+  factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string; fixed?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
   belowTabs?: ReactNode;
   /** The users search field: it opens between the eye and the view switch, in the row above the tabs. */
@@ -182,11 +184,16 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     onPointerUp: () => { if (press.current && !press.current.fired) { clearTimeout(press.current.timer); press.current = null; } },
     onPointerCancel: () => { if (press.current) clearTimeout(press.current.timer); press.current = null; },
     onContextMenu: (e: RMouseEvent) => e.preventDefault(),
+    // While selecting, a tap anywhere on the card only adds or removes it; nothing inside the card runs.
+    onClickCapture: (e: RMouseEvent) => {
+      if (press.current?.fired) { press.current = null; e.preventDefault(); e.stopPropagation(); return; }
+      if (selecting) { e.preventDefault(); e.stopPropagation(); onToggleSelect(id); }
+    },
   });
   /** A click right after a long press, or while selecting, does not open the card. */
   const tapCard = (a: CommandAccount, open: boolean) => {
     if (press.current?.fired) { press.current = null; return; }
-    if (selecting) { if (canDelete(a.id)) onToggleSelect(a.id); return; }
+    if (selecting) { onToggleSelect(a.id); return; }
     setOpenId(open ? null : a.id);
   };
   const originOf = (a: CommandAccount) => {
@@ -487,7 +494,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       const open = openId === a.id;
       return <Fragment key={a.id}>
         <TableRow ref={el => { if (el) rowRefs.current.set(a.id, el); else rowRefs.current.delete(a.id); }} {...pressProps(a.id)} {...(open ? pullProps : {})} className={`select-none [-webkit-touch-callout:none] ${a.is_suspended ? 'opacity-60' : ''} ${open && pinned ? '[&>td]:sticky [&>td]:top-[var(--table-head-h,0px)] [&>td]:z-[15] [&>td]:bg-card [&>td]:shadow-[0_1px_0_hsl(var(--border))]' : ''}`}>
-          {selecting && <TableCell>{canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}</TableCell>}
+          {selecting && <TableCell>{<SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}</TableCell>}
           <TableCell className="min-w-40"><button type="button" aria-expanded={open} className="flex items-center gap-2 text-right font-semibold text-primary hover:underline" onClick={() => tapCard(a, open)}>
             <span className={`shrink-0 rounded-full ring-2 ring-offset-1 ring-offset-card ${st.ring}`}><Face account={a} size="h-8 w-8" /></span>
             <span className="min-w-0"><span className={`block break-words ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={roleLabel(a.id) || undefined}>{name}</span></span>
@@ -547,6 +554,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const last = pulse.lastActionOf(id);
     const days = Math.floor((Date.now() - Date.parse(a.created_at)) / 86400000);
     const credits = balanceOf(id);
+    // An account we opened and imported that never signed in: the standard first invitation, or, once invited, a follow up written by Rita.
+    if (statusOf(a) === 'waiting') {
+      const gender = genderOf(a);
+      if (notInvited(id)) return { status: 'waiting', facts: '', fixed: renderBrokerInvitation(coldInvitationBody(gender, /יזמ/.test(roleLabel(id)) ? ['developer'] : ['agent']), { brokerName: firstName(a.full_name), authLink: personalBrokerLink(id) }) };
+      return { status: 'waiting', facts: [`לא נרשם בעצמו: פתחנו עבורו חשבון${importedListings(id) ? ` וייבאנו ${importedListings(id)} נכסים` : ''}`, 'קיבל הזמנה ראשונה ועוד לא נכנס ולא אימת קוד', roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null, gender === 'female' ? 'אישה' : gender === 'male' ? 'גבר' : null].filter(Boolean).join(', ') };
+    }
     return { status: statusOf(a), line: stepLine(nextStepOf(a), a, false, nudgeOf(statusOf(a)), credits ?? 0), facts: [
       `נרשם לפני ${days} ימים`, roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null,
       `נכסים שהעלה בעצמו: ${ownListings(id)}`, importedListings(id) ? `נכסים שייבאנו עבורו: ${importedListings(id)}` : null,
@@ -750,7 +763,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
             {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
             <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-10 w-10 [&>span]:scale-[1.2]" /></span>
-            {selecting && canDelete(a.id) && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
+            {selecting && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
               <span role="link" tabIndex={0} title={`כרטיס ה CRM של ${name}`} aria-label={`כרטיס ה CRM של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); onOpenCrm(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); onOpenCrm(a); } }} className={`shrink-0 cursor-pointer rounded-full ring-2 ring-offset-2 ring-offset-card ${st.ring}`}><Face account={a} /></span>
               <span className="min-w-0 flex-1">

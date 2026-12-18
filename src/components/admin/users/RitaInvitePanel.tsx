@@ -10,7 +10,7 @@ import { RitaAvatar } from '@/components/RitaAvatar';
 
 type Row = { user_id: string; name: string; status: string; text: string; phone: boolean; open: boolean; error?: string };
 type Tpl = { name: string; label: string; body: string; vars: number };
-const STATUS_HE: Record<string, string> = { new: 'חדש', active: 'פעיל', dormant: 'רדום', stuck: 'תקוע' };
+const STATUS_HE: Record<string, string> = { waiting: 'ממתין', new: 'חדש', active: 'פעיל', dormant: 'רדום', stuck: 'תקוע' };
 const BATCH = 25;
 type Scheduled = { id: string; name: string; send_at: string; text: string };
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -35,7 +35,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
   ids: string[];
   /** One button for everyone: who was already invited gets the ready next step reminder; the rest get a newly written first invitation. */
   reminderOf?: (id: string) => boolean;
-  factsOf: (id: string) => { status: string; facts: string; line?: string };
+  factsOf: (id: string) => { status: string; facts: string; line?: string; fixed?: string };
   nameOf: (id: string) => string;
   onClose: () => void;
   onDone: () => void;
@@ -78,7 +78,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
     let stop = false;
     (async () => {
       for (let i = 0; i < ids.length && !stop; i += BATCH) {
-        const items = ids.slice(i, i + BATCH).map(id => { const f = factsOf(id); return { user_id: id, status: f.status, facts: f.facts, ...(reminderOf(id) && f.line ? { text: f.line } : {}) }; });
+        const items = ids.slice(i, i + BATCH).map(id => { const f = factsOf(id); return { user_id: id, status: f.status, facts: f.facts, ...(f.fixed ? { text: f.fixed } : reminderOf(id) && f.line ? { text: f.line } : {}) }; });
         try {
           const data = await call({ action: 'preview', items });
           setBody(data.body ?? ''); setPersonalReady(data.personal_ready !== false); setTemplates(data.templates ?? []);
