@@ -36,11 +36,12 @@ export async function officialWa(admin: any): Promise<OfficialWa | null> {
   return null;
 }
 
-/** Blue ticks for the sender: Rita has read the incoming message. */
-export async function markWhatsAppRead(cfg: OfficialWa, messageId: string) {
+/** Blue ticks for the sender: Rita has read the incoming message. With typing, the sender also sees "מקליד…"
+ * until Rita's reply goes out (WhatsApp hides it by itself after 25 seconds). */
+export async function markWhatsAppRead(cfg: OfficialWa, messageId: string, typing = false) {
   const res = await fetch(`https://graph.facebook.com/${cfg.api_version}/${cfg.phone_number_id}/messages`, {
     method: 'POST', headers: { Authorization: `Bearer ${cfg.access_token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: messageId }),
+    body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: messageId, ...(typing ? { typing_indicator: { type: 'text' } } : {}) }),
     signal: AbortSignal.timeout(10000),
   }).catch(() => null);
   if (res && !res.ok) console.warn('[rita-read] mark read rejected', res.status);

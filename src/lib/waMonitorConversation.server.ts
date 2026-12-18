@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { waMonitorConversationEnded } from './waMonitorConversationPolicy';
 import { requireWaActivityRunning, sendWaReply } from './waGroupMonitor.server';
 import { loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
-import { sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
+import { personalTypingBeforeReply, sendPersonalGreenCampaign } from './personalWhatsAppProvider.server';
 import { requirePersonalReplyWindow } from './personalWaReplyPermissions.server';
 import { personalWaEffectiveReplyMode } from './personalWaReplyPolicy';
 
@@ -51,6 +51,7 @@ export async function sendConversationTurn(admin: Client, conversation: Conversa
     if (fresh.data?.status !== 'active' || fresh.data.mode !== conversation.mode) throw new Error('מצב השיחה השתנה');
     const latestPermissions = await requirePersonalReplyWindow(admin, conversation.workspace_owner_id, conversation.instance_id);
     if (latestPermissions?.mode === 'notify' || (!approved && personalWaEffectiveReplyMode(latestPermissions, fresh.data.mode) !== 'autopilot')) throw new Error('הרשאות המענה השתנו');
+    await personalTypingBeforeReply(connection, conversation.sender_chat_id, text);
     attempted = true;
     const id = await sendPersonalGreenCampaign(connection, 'contact', conversation.sender_chat_id, text);
     const saved = await admin.from('wa_monitor_conversation_turns').update({ status: 'sent', provider_id: id }).eq('id', turn.id);

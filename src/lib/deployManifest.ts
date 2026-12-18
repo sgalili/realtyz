@@ -53,7 +53,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'ai-agent', rev: '2026-12-18i' },
   { name: 'rita-conversation', rev: '2026-12-18c' },
   { name: 'visitor-rita', rev: '2026-12-18a' },
-  { name: 'meta-wa-webhook', rev: '2026-12-18b' },
+  { name: 'meta-wa-webhook', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-18c' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },

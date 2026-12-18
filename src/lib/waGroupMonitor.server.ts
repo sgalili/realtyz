@@ -3,7 +3,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { z } from 'zod';
 import { assertWaActivityRunning, dedupeMessages, parseGroupMessages, type WaIncoming, WA_HISTORY_GROUP_LIMIT, scanWindowDays, withinDays } from './waGroupMonitorPolicy';
 import { loadPersonalConnection, loadPersonalConnectionByInstance } from './personalWhatsAppCampaign.server';
-import { personalGreenChatHistory, personalGreenGroups, PersonalGreenError, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
+import { personalGreenChatHistory, personalGreenGroups, PersonalGreenError, personalTypingBeforeReply, sendPersonalGreenCampaign, type PersonalGreenConnection } from './personalWhatsAppProvider.server';
 type Client = SupabaseClient<Database>;
 type Finding = Database['public']['Tables']['wa_group_monitor_findings']['Row'];
 
@@ -128,6 +128,7 @@ export async function sendWaReply(admin: Client, finding: Finding, text: string,
   try {
     const connection = await loadPersonalConnectionByInstance(admin, finding.workspace_owner_id, finding.instance_id);
     await requireWaActivityRunning(admin, finding.workspace_owner_id, finding.instance_id);
+    await personalTypingBeforeReply(connection, finding.sender_chat_id, text, { markRead: false });
     sendAttempted = true;
     const providerId = await sendPersonalGreenCampaign(connection, 'contact', finding.sender_chat_id, text);
     await admin.from('wa_group_monitor_findings').update({ status: 'replied', sent_at: new Date().toISOString(), sent_by: actor, sent_message_id: providerId, draft_message: text }).eq('id', finding.id);

@@ -30,7 +30,7 @@ import { orderedRitaSend } from '../_shared/ritaOpeningFlow.ts';
 import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("meta-wa-webhook", "2026-12-18b");
+reportDeployed("meta-wa-webhook", "2026-12-19a");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
               if(shown){const {error:logError}=await admin.rpc('record_rita_whatsapp_message',{_phone:from,_role:'user',_content:String(shown),_external_id:String(m?.id??''),_kind:'inbound'});if(logError)console.error('[rita-transcript] inbound',logError.message);}}
               // Rita has seen it (blue ticks for the sender), and an attachment in her chats is kept so it can be shown.
               {const waCfg=await officialWa(admin);const inboundId=String(m?.id??'');
-              if(waCfg&&inboundId){await markWhatsAppRead(waCfg,inboundId);
+              if(waCfg&&inboundId){await markWhatsAppRead(waCfg,inboundId,!!replyText);
                 const node=['image','video','audio','document','sticker'].map(t=>m?.[t]).find(n=>n?.id);
                 if(node){const {data:ritaInbound}=await admin.from('rita_live_messages').select('id').eq('external_id',inboundId).maybeSingle();
                   if(ritaInbound){const media=await storeInboundMedia(admin,waCfg,String(node.id),inboundId,String(node.mime_type??''),String(node.filename??''));if(media)await admin.from('rita_live_messages').update({media}).eq('id',ritaInbound.id);}}}}
