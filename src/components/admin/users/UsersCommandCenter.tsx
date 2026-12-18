@@ -1,3 +1,4 @@
+import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { SwipeDismiss, markSeen, wasSeen } from './SwipeDismiss';
 import { SearchReveal } from '@/components/ui/search-reveal';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
@@ -834,7 +835,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <div className="flex items-center gap-2">
                 <MessageCircle className={`h-3.5 w-3.5 shrink-0 ${r ? 'text-success' : 'text-amber-600'}`} aria-hidden />
                 <span className="line-clamp-2 min-w-0 flex-1">{r ? <><b>{a.gender === 'female' ? 'ענתה' : 'ענה'} {ago(r.created_at)}{r.count > 1 ? ` (${r.count} הודעות)` : ''}:</b> "{r.content.slice(0, 140)}"</> : <>{a.gender === 'female' ? 'עוד לא ענתה' : 'עוד לא ענה'} לתזכורת ששלחת {ago(lastNudge.created_at)}</>}</span>
-                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => { markSeen(a.id, r.created_at); onOpenCrm(a); }}>לשיחה</Button>}
+                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => { markSeen(a.id, r.created_at); const id = leadOf(a.phone)?.id; if (id) navigate(`/inbox?lead=${encodeURIComponent(id)}&channel=whatsapp`, { state: buildClientChatNavigation({ leadId: id, name: a.full_name?.trim() || 'ללא שם', avatarUrl: a.avatar_url ?? null, returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY }) }); else onOpenCrm(a); }}>לשיחה</Button>}
                 <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-xs" aria-label="מטלת המשך" title="מטלת המשך" onClick={() => setFollowFor(f => f === a.id ? null : a.id)}><TaskBellIcon className="h-3.5 w-3.5 text-[#7c3aed]" /></Button>
               </div>
               {followFor === a.id && <div className="flex items-center gap-2 border-t border-border/60 pt-1.5">

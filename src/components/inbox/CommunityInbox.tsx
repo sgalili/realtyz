@@ -264,7 +264,7 @@ export function CommunityInbox({ active, paneOnly = false }: { active: boolean; 
           <CommunityAutopilotReplies kind="peer" target={peer.id} /><div ref={endRef} />
         </div>
         <ChatComposerForm onSubmit={submit}>
-          <ChatComposerField><ChatMessageInput key={peer.id} aria-label="הודעה לקהילה" placeholder="הקלד הודעה..." maxLength={4000} value={draft} disabled={!eligibility.data} onChange={event => setDrafts(previous => ({ ...previous, [peer.id]: event.target.value }))} onText={text => setDrafts(previous => ({ ...previous, [peer.id]: [previous[peer.id], text].filter(Boolean).join(' ') }))} /></ChatComposerField>
+          <ChatComposerField><ChatMessageInput key={peer.id} aria-label="הודעה לקהילה" placeholder={`הקלד הודעה ל${cards.data?.get(peer.id)?.full_name ?? peer.full_name ?? 'משתמש'}`} maxLength={4000} value={draft} disabled={!eligibility.data} onChange={event => setDrafts(previous => ({ ...previous, [peer.id]: event.target.value }))} onText={text => setDrafts(previous => ({ ...previous, [peer.id]: [previous[peer.id], text].filter(Boolean).join(' ') }))} /></ChatComposerField>
           <ChatSendButton type="submit" variant="success" aria-label="שלח הודעה לקהילה" disabled={!eligibility.data || !communityMessageContent(draft) || send.isPending} pending={send.isPending} />
         </ChatComposerForm>
       </>}
