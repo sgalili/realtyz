@@ -64,7 +64,7 @@ export function BrokerWaAudit({ scannerActive }: { scannerActive: boolean }) {
       <b>בדיקת התאמת מספרים</b>
       <Button size="sm" variant="outline" disabled={audit.isFetching} onClick={() => { setAuditOn(true); void audit.refetch(); }}>{audit.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : auditOn ? 'רענון הבדיקה' : 'הרצת בדיקה'}</Button>
     </div>
-    {audit.error && <p className="text-xs text-destructive">הבדיקה נכשלה. ייתכן שצריך להריץ את המיגרציה בדף ההרצות</p>}
+    {audit.error && <p className="text-xs text-destructive">הבדיקה נכשלה: {(audit.error as { message?: string }).message ?? "שגיאה לא ידועה"}</p>}
     {audit.data && <div className="flex flex-wrap gap-1.5">
       {counts.map(([v, n]) => <button key={v} type="button" title={verdictHelp[v]} onClick={() => setShow(show === v ? null : v)} className={`rounded-full border px-2 py-0.5 text-xs ${show === v ? 'border-primary bg-primary/10 text-primary' : ''} ${v === 'mismatch' || v === 'duplicate' ? 'text-destructive' : v === 'ok' ? 'text-lead-whatsapp' : ''}`}>{verdictLabels[v]} ({n})</button>)}
       <span className="text-xs text-muted-foreground self-center">סך הכול {rows.length} מספרים שמורים</span>
