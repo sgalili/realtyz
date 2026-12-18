@@ -239,17 +239,17 @@ function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; market
         <div className="flex items-center gap-1.5">
           {b.license_verified ? <ShieldCheck className="h-4 w-4 shrink-0 fill-none text-success" aria-label="אומת מול המאגר הממשלתי" /> : !b.is_developer && <BrokerRegistryNameButton compact userId={b.user_id} license={regLicense??''} noMatch={b.registry_no_match ?? false} onUpdated={() => { void qc.invalidateQueries({queryKey:['broker-contact-queue']}); void qc.invalidateQueries({queryKey:['broker-gender-remaining']}); }} />}
           <button type="button" onClick={() => void openWs(b.user_id, b.is_developer)} className="min-w-0 truncate text-right text-sm font-bold hover:underline" title={`מעבר אל ${dest} של ${b.full_name}`}>{b.full_name || 'ללא שם'}</button>
+          {!b.is_developer && regLicense && <span dir="ltr" title="מספר רישיון" className="shrink-0 text-xs tabular-nums text-muted-foreground">{regLicense}</span>}
           {!b.is_developer && !hasSelectedGender && <span role="radiogroup" aria-label="מגדר המתווך" className="flex shrink-0">{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <Button key={g} type="button" size="icon" variant="ghost" role="radio" aria-checked={false} aria-label={label} title={label} className={`h-7 w-7 text-base ${g === 'male' ? 'text-gender-male' : 'text-gender-female'}`} disabled={setGender.isPending} onClick={() => setGender.mutate(g)}>{icon}</Button>)}</span>}
           <span className="ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground">
-            {!b.is_developer && regLicense && <span dir="ltr" title="מספר רישיון">{regLicense}</span>}
-            {!b.is_developer && <span dir="ltr" title="יובאו / סה״כ ביד2" className="flex items-center gap-0.5">{b.importing && <Loader2 className="h-3 w-3 animate-spin text-primary motion-reduce:animate-none" aria-label="הייבוא פעיל" />}{importRatioLabel(b.drafts, b.yad2_total)}<Home className="h-3 w-3" aria-hidden /></span>}
+            {!b.is_developer && <span dir="ltr" title="יובאו / סה״כ ביד2" className="flex items-center gap-0.5"><Home className="h-3 w-3" aria-hidden />{importRatioLabel(b.drafts, b.yad2_total).replace(/[()]/g, '')}{b.importing && <Loader2 className="h-3 w-3 animate-spin text-primary motion-reduce:animate-none" aria-label="הייבוא פעיל" />}</span>}
           </span>
           {/* Notes and account deletion stay at the far edge, like Rita's badge on the Users cards. */}
           <span className="flex shrink-0 items-center"><AdminAccountNotes userId={b.user_id} name={b.full_name} /><Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-destructive" aria-label={`מחיקת החשבון של ${b.full_name || 'ללא שם'}`} title="מחיקת החשבון" disabled={remove.isPending} onClick={() => setDeleting(true)}><Trash2 className="h-4 w-4" /></Button></span>
         </div>
         <div data-broker-row="office" className="mt-1 flex min-w-0 items-center gap-1.5">
           {chip && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${chip.cls}`}>{chip.label}</span>}
-          {collapse && <span className="flex shrink-0 items-center">{collapse.end}</span>}
+          {collapse && <span className="flex min-w-0 shrink items-center">{collapse.end}</span>}
           {b.is_developer ? <span className="min-w-0 flex-1 truncate text-xs text-foreground/80" title={details}>{details}</span>
             : <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-foreground/80 [&_button]:text-xs"><span className="min-w-0"><OfficeNameField b={b} /></span>{b.city && <span className="shrink-0">· {b.city}</span>}</span>}
         </div>
@@ -381,9 +381,12 @@ function SendHistory({ search, active = true }: { search: ImportSearch; active?:
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : shown.length === 0 ? <p className="text-base text-muted-foreground">אין שליחות בלשונית זו.</p> :
       <ul className="space-y-3">{shown.slice(0, visibleCount).map(b => { const thread = threads.filter(t => t.user_id === b.user_id); const isOpen = openKey === b.user_id;
         const latest = thread[0];
-        const statusLabel = b.first_login_at ? 'התחבר' : latest ? STATUS[latest.status] ?? latest.status : 'נשלח';
         const steps = invitationTimeline(b, thread, (events.data ?? []).filter(e => e.broker_id === b.user_id));
-        const end = <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${b.first_login_at ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>{statusLabel}</span>;
+        // The card shows the latest thing that happened with this broker, by us or by them, with its day and time.
+        const last = steps[steps.length - 1];
+        const statusLabel = last?.label ?? (latest ? STATUS[latest.status] ?? latest.status : 'נשלח');
+        const statusAt = last?.at ?? latest?.sent_at;
+        const end = <span className="flex min-w-0 items-center gap-1.5"><span className={`max-w-[11rem] truncate whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${b.first_login_at ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`} title={statusLabel}>{statusLabel}</span>{statusAt && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{new Date(statusAt).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}</span>;
         return <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} collapse={{ open: isOpen, end, onToggle: () => toggleOpen(b.user_id) }} extra={isOpen ? <div className="space-y-2 border-t border-border/60 pt-2">
           <ol aria-label="סטטוסים" className="space-y-1 text-sm">{steps.map((st, i) => <li key={i} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{st.label}</span><span className="shrink-0 tabular-nums text-muted-foreground">{new Date(st.at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</span></li>)}</ol>
           {thread.length > 0 && <div className="space-y-2 rounded-md bg-muted/20 p-3 text-sm">{thread.map(item => <div key={invitationHistoryKey(item)} className="space-y-2"><SendHistoryContent item={item} />{item.followups.map(f => <div key={invitationHistoryKey(f)} className="space-y-2 border-t border-border/60 pt-3"><p className="font-semibold">הודעת המשך · {STATUS[f.status] ?? f.status}</p><SendHistoryContent item={f} /></div>)}</div>)}</div>}
