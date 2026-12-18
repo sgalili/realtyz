@@ -117,13 +117,15 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
   };
   const send = async () => {
     setSending(true);
-    let app = 0, wa = 0, bad = 0;
+    let app = 0, wa = 0, bad = 0, queued = 0, lastAt = '';
     try {
       for (let i = 0; i < rows.length; i += BATCH) {
         const data = await call({ action: 'send', ...channelArgs, items: rows.slice(i, i + BATCH).map(r => ({ user_id: r.user_id, text: r.text })) });
-        for (const r of data.results as { app: boolean; whatsapp: string }[]) { if (r.app) app++; if (r.whatsapp.startsWith('sent')) wa++; if (r.whatsapp === 'failed') bad++; }
+        for (const r of data.results as { app: boolean; whatsapp: string; send_at?: string }[]) { if (r.app) app++; if (r.whatsapp.startsWith('sent')) wa++; if (r.whatsapp === 'failed') bad++; if (r.whatsapp === 'queued') { queued++; if (r.send_at && r.send_at > lastAt) lastAt = r.send_at; } }
       }
-      toast.success(`נשלח: ${app} בצ'אט של ריטה${wa ? `, ${wa} גם בוואטסאפ` : ''}`);
+      if (app) toast.success(`נשלח עכשיו: ${app} בצ'אט של ריטה${wa ? `, ${wa} גם בוואטסאפ` : ''}`);
+      // The personal number sends slowly so it is not blocked: the rest wait in the queue (cancel in the scheduled list).
+      if (queued) toast.success(`${queued} הודעות בתור ויישלחו בהדרגה מהוואטסאפ האישי, עד ${whenHe(lastAt)}`, { duration: 10000 });
       if (bad) toast.error(`${bad} הודעות וואטסאפ לא נשלחו`);
       void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] });
       onDone();
