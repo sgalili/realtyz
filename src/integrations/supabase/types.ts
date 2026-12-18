@@ -1048,6 +1048,25 @@ export type Database = {
         }
         Relationships: []
       }
+      app_source_reports: {
+        Row: {
+          host: string
+          reported_at: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          host: string
+          reported_at?: string
+          source: string
+        }
+        Update: {
+          host?: string
+          reported_at?: string
+          source?: string
+        }
+        Relationships: []
+      }
       approval_queue: {
         Row: {
           approved_at: string | null
@@ -17183,6 +17202,10 @@ export type Database = {
       remove_my_broker_license: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      report_app_source: {
+        Args: { _host: string; _source: string }
+        Returns: undefined
       }
       report_external_import_job: {
         Args: {
