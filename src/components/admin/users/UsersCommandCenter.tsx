@@ -40,14 +40,14 @@ const DAY = 86400000;
 const nudgeOf = (s: StatusKey): NudgeStatus => s === 'waiting' ? 'stuck' : s;
 const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edge: string }> = {
   waiting: { label: 'ממתין', chip: 'bg-muted text-muted-foreground', ring: 'ring-muted-foreground', edge: 'border-s-muted-foreground' },
-  new: { label: 'חדש', chip: 'bg-orange-500/10 text-orange-500', ring: 'ring-orange-500', edge: 'border-s-orange-500' },
+  new: { label: 'חדש', chip: 'bg-rita-semi/10 text-rita-semi', ring: 'ring-rita-semi', edge: 'border-s-rita-semi' },
   active: { label: 'פעיל', chip: 'bg-success/15 text-success', ring: 'ring-success', edge: 'border-s-success' },
   dormant: { label: 'רדום', chip: 'bg-warning/15 text-warning', ring: 'ring-warning', edge: 'border-s-warning' },
   stuck: { label: 'תקוע', chip: 'bg-destructive/10 text-destructive', ring: 'ring-destructive', edge: 'border-s-destructive' },
 };
 const TABS: { key: TabKey; label: string; tile: string }[] = [
   { key: 'all', label: 'כולם', tile: 'text-foreground bg-muted/60 border-border' },
-  { key: 'new', label: 'חדשים', tile: 'text-orange-500 bg-orange-500/10 border-orange-500/30' },
+  { key: 'new', label: 'חדשים', tile: 'text-rita-semi bg-rita-semi/10 border-rita-semi/30' },
   { key: 'active', label: 'פעילים', tile: 'text-success bg-success/10 border-success/30' },
   { key: 'dormant', label: 'רדומים', tile: 'text-warning bg-warning/10 border-warning/30' },
   { key: 'stuck', label: 'תקועים', tile: 'text-destructive bg-destructive/10 border-destructive/30' },

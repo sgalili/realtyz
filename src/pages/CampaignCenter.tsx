@@ -7264,7 +7264,7 @@ const VoiceLeadPickerDialog = ({
                       return (
                         <SelectItem key={a.id} value={a.id}>
                           <span className="inline-flex items-center gap-2">
-                            <button type="button" onClick={(e) => { e.stopPropagation(); playPreview(preview); }}
+                            <button aria-label="השמעה" type="button" onClick={(e) => { e.stopPropagation(); playPreview(preview); }}
                               className="text-[#C9A84C] hover:text-[#8a7327]">
                               <Play className="h-3 w-3" />
                             </button>

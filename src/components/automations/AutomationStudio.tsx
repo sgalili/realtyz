@@ -370,7 +370,7 @@ export function AutomationStudio() {
                     {a.run_count ? ` • ${a.run_count} הרצות` : ''}
                   </p>
                 </div>
-                <Button
+                <Button aria-label="מחיקת האוטומציה"
                   size="icon" variant="ghost"
                   onClick={() => deleteMutation.mutate(a.id)}
                   className="h-8 w-8"

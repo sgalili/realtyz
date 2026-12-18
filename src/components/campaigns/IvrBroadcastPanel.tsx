@@ -875,7 +875,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
                         </button>
                       )}
                     </div>
-                    <button type="button" onClick={() => deleteHistory(h.id)}
+                    <button aria-label="מחיקה מההיסטוריה" type="button" onClick={() => deleteHistory(h.id)}
                       className="shrink-0 h-9 w-9 rounded-lg border border-[#0f1b3d]/15 flex items-center justify-center hover:bg-red-50 hover:border-red-200">
                       <Trash2 className="h-4 w-4 text-muted-foreground" />
                     </button>

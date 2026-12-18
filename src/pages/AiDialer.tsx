@@ -298,10 +298,10 @@ export default function AiDialer() {
                 {targets.length > 0 && (
                   <div className="rounded-xl border border-[#0f1b3d]/15 bg-muted/30 px-3 py-2 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => setAudience("")} className="h-7 w-7 rounded-md hover:bg-background flex items-center justify-center">
+                      <button aria-label="ניקוי הקהל" type="button" onClick={() => setAudience("")} className="h-7 w-7 rounded-md hover:bg-background flex items-center justify-center">
                         <X className="h-3.5 w-3.5 text-muted-foreground" />
                       </button>
-                      <button type="button" onClick={() => setEditingPill((v) => !v)} className="h-7 w-7 rounded-md hover:bg-background flex items-center justify-center">
+                      <button aria-label="עריכת הקהל" type="button" onClick={() => setEditingPill((v) => !v)} className="h-7 w-7 rounded-md hover:bg-background flex items-center justify-center">
                         <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
                       </button>
                     </div>

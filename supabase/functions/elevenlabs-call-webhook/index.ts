@@ -7,6 +7,8 @@
 // ELEVENLABS_WEBHOOK_SECRET is configured.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("elevenlabs-call-webhook", "2026-12-19a");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -160,6 +162,15 @@ Deno.serve(async (req) => {
         last_interaction_at: new Date().toISOString(),
         lead_stage: needsCallback ? "qualified" : "engaged",
       }).eq("id", leadId);
+    }
+
+    // What was agreed on the call (a tour, a call back, a reminder) is prepared as a task for the broker's approval.
+    if (leadId && userId && (summary || transcriptText).trim()) {
+      const job = fetch(`${SUPABASE_URL}/functions/v1/task-suggest`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}` },
+        body: JSON.stringify({ owner: userId, lead_id: leadId, text: (summary || transcriptText).slice(0, 1500), source: "call_summary", source_key: `call:${conversationId}` }),
+      }).catch((e) => console.error("task-suggest failed", e));
+      (globalThis as any).EdgeRuntime?.waitUntil?.(job);
     }
 
     // High-priority callback notification

@@ -3,7 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeIlPhone } from "../_shared/crmActions.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("task-suggest", "2026-12-18a");
+reportDeployed("task-suggest", "2026-12-19a");
 
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -13,23 +13,33 @@ const HINT = /מחר|מחרתיים|היום|בערב|בבוקר|בצהריים|
 
 Deno.serve(async (req) => {
   if ((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim() !== SERVICE_KEY) return json({ error: "unauthorized" }, 401);
-  const body = await req.json().catch(() => ({})) as { owner?: string; phone?: string; text?: string; source?: string; source_key?: string };
+  const body = await req.json().catch(() => ({})) as { owner?: string; phone?: string; text?: string; source?: string; source_key?: string; lead_id?: string };
   const owner = String(body.owner ?? ""); const text = String(body.text ?? "").trim().slice(0, 1500);
-  const sourceKey = String(body.source_key ?? ""); const source = body.source === "whatsapp_official" ? "whatsapp_official" : "whatsapp_personal";
+  const sourceKey = String(body.source_key ?? ""); const source = body.source === "whatsapp_official" || body.source === "call_summary" ? body.source : "whatsapp_personal";
+  const isCall = source === "call_summary";
   if (!owner || !text || !sourceKey) return json({ ok: true, skipped: "missing" });
-  if (!HINT.test(text)) return json({ ok: true, skipped: "no_hint" });
+  // A call summary is short and always about what was agreed: it goes to the model without the word gate.
+  if (!isCall && !HINT.test(text)) return json({ ok: true, skipped: "no_hint" });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, SERVICE_KEY);
-  const phone = normalizeIlPhone(body.phone);
-  if (!phone) return json({ ok: true, skipped: "no_phone" });
-  const local = phone.startsWith("972") ? `0${phone.slice(3)}` : phone;
-  const { data: lead } = await admin.from("leads").select("id, full_name").eq("workspace_owner_id", owner).in("phone_number", [phone, local, `+${phone}`]).limit(1).maybeSingle();
+  let lead: { id: string; full_name: string | null } | null = null;
+  if (body.lead_id) {
+    const { data } = await admin.from("leads").select("id, full_name, workspace_owner_id, assigned_to, user_id").eq("id", body.lead_id).maybeSingle();
+    const l = data as { id: string; full_name: string | null; workspace_owner_id: string | null; assigned_to: string | null; user_id: string | null } | null;
+    if (l && [l.workspace_owner_id, l.assigned_to, l.user_id].includes(owner)) lead = { id: l.id, full_name: l.full_name };
+  } else {
+    const phone = normalizeIlPhone(body.phone);
+    if (!phone) return json({ ok: true, skipped: "no_phone" });
+    const local = phone.startsWith("972") ? `0${phone.slice(3)}` : phone;
+    const { data } = await admin.from("leads").select("id, full_name").eq("workspace_owner_id", owner).in("phone_number", [phone, local, `+${phone}`]).limit(1).maybeSingle();
+    lead = data as typeof lead;
+  }
   // Only clients already in the CRM: a stranger's message is not a task of ours.
   if (!lead) return json({ ok: true, skipped: "not_a_client" });
   const key = Deno.env.get("LOVABLE_API_KEY");
   if (!key) return json({ ok: true, skipped: "no_ai_key" });
   const now = new Date();
   const system = [
-    "את עוזרת למתווך נדל״ן. קיבלת הודעת וואטסאפ אחת מלקוח.",
+    isCall ? "את עוזרת למתווך נדל״ן. קיבלת סיכום של שיחת טלפון עם לקוח (ייתכן באנגלית)." : "את עוזרת למתווך נדל״ן. קיבלת הודעת וואטסאפ אחת מלקוח.",
     "החזירי JSON בלבד: {\"tasks\":[{\"title\":\"...\",\"action_type\":\"...\",\"due_at\":\"ISO או null\",\"evidence\":\"ציטוט קצר\"}]}",
     "action_type אחד מאלה: meeting (סיור או פגישה), call (שיחה חוזרת), reminder (תזכורת), follow_up (מעקב), property_search (חיפוש נכס), status_check, signature (חתימה על מסמך).",
     "רק מטלה שההודעה באמת מרמזת עליה. אם אין, החזירי tasks ריק. עד 2 מטלות. כותרת קצרה בעברית, בלי מקפים, עם שם הלקוח.",

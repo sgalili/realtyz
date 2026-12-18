@@ -343,7 +343,7 @@ const DeliveryReports = () => {
                           {row.status === 'failed' && row.failure_reason && (
                             <Popover>
                               <PopoverTrigger asChild>
-                                <button className="text-red-600 hover:text-red-700">
+                                <button aria-label="פרטי השגיאה" className="text-red-600 hover:text-red-700">
                                   <Info className="h-4 w-4" />
                                 </button>
                               </PopoverTrigger>

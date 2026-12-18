@@ -208,7 +208,7 @@ function QuickTemplatesManager() {
               </div>
               <p className="text-xs text-muted-foreground break-words">{t.body}</p>
             </div>
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => delTpl.mutate(t.id)}>
+            <Button aria-label="מחיקת התבנית" size="icon" variant="ghost" className="h-8 w-8" onClick={() => delTpl.mutate(t.id)}>
               <Trash2 className="h-3.5 w-3.5 text-destructive" />
             </Button>
           </div>

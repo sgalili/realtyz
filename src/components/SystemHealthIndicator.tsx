@@ -54,7 +54,7 @@ const SystemHealthIndicator = () => {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button aria-label="מצב המערכת" variant="ghost" size="icon" className="relative">
           <Activity className="h-4 w-4" />
           <span
             className={`absolute top-1.5 left-1.5 h-2 w-2 rounded-full ${

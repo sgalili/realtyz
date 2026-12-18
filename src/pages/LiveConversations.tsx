@@ -452,7 +452,7 @@ const LiveConversations = () => {
                                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendManual(); }
                                 }}
                               />
-                              <Button size="icon" onClick={handleSendManual} disabled={sending || !manualMsg.trim()} className="shrink-0 bg-primary hover:bg-primary/90">
+                              <Button aria-label="שליחה" size="icon" onClick={handleSendManual} disabled={sending || !manualMsg.trim()} className="shrink-0 bg-primary hover:bg-primary/90">
                                 <Send className="h-4 w-4" />
                               </Button>
                             </div>

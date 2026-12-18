@@ -263,7 +263,7 @@ export function VoiceComposer({ value, onChange }: Props) {
           </Button>
           <AudioWaveform className="h-4 w-4 text-primary" />
           <span className="flex-1 truncate text-xs text-foreground">{previewName}</span>
-          <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={clearPreview}>
+          <Button aria-label="מחיקת ההקלטה" type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={clearPreview}>
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
