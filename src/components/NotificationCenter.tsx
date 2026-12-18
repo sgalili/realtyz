@@ -202,13 +202,14 @@ export default function NotificationCenter() {
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       const { data, error } = await supabase
         .from('leads')
-        .select('id, full_name, phone_number, interest_tag, created_at')
+        .select('*')
         .eq('assigned_to', scope!)
         .gte('created_at', since)
         .order('created_at', { ascending: false })
-        .limit(20);
+        .limit(40);
       if (error) throw error;
-      return (data ?? []) as any[];
+      // Client cards opened in bulk by the super admin are not incoming leads.
+      return ((data ?? []) as any[]).filter(l => !l.created_by_bulk).slice(0, 20);
     },
   });
 
