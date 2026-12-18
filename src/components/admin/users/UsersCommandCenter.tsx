@@ -851,7 +851,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
             {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
-            <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-10 w-10 [&>span]:scale-[0.8]" /></span>
+            <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-10 w-10 [&>span>*:first-child]:!h-[22px] [&>span>*:first-child]:!w-[22px] [&_[data-rita-mode-dot]]:!h-[17px] [&_[data-rita-mode-dot]]:!w-[17px]" /></span>
             {selecting && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
               <span className="flex shrink-0 flex-col items-center gap-[6px]"><span role="link" tabIndex={0} title={`כרטיס ה CRM של ${name}`} aria-label={`כרטיס ה CRM של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); openCrm(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); openCrm(a); } }} className="block shrink-0 cursor-pointer rounded-full"><Face account={a} /></span>
@@ -877,8 +877,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
                   {when && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{statusWhen(when)}</span>}
                   <span className="flex-1" />
-                  {/* Open or close the card: the left end of the status line. */}
-                  <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
                 </span>
                 <span className="mt-0.5 block min-w-0 truncate text-xs text-foreground/80">{stage}</span>
                 </>; })()}
