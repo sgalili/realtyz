@@ -59,7 +59,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
   FROM (SELECT l.*, regexp_replace(coalesce(l.phone_number,''),'\D','','g') AS dd FROM public.leads l
         WHERE l.assigned_to = auth.uid() AND regexp_replace(coalesce(l.phone_number,''),'\D','','g') IN (SELECT k FROM keys)) l
   WHERE public.has_role(auth.uid(),'super_admin')
-  ORDER BY CASE WHEN dd LIKE '0%' THEN '972'||substr(dd,2) ELSE dd END, (l.rita_mode IS NULL), l.updated_at DESC NULLS LAST;
+  ORDER BY CASE WHEN dd LIKE '0%' THEN '972'||substr(dd,2) ELSE dd END, (l.rita_mode IS NULL), (l.rita_mode = 'autopilot') DESC, l.id;
 $$;
 REVOKE ALL ON FUNCTION public.admin_leads_by_digits(text[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_leads_by_digits(text[]) TO authenticated;
