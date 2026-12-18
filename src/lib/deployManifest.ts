@@ -49,6 +49,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219040000_welcome_official_default', what: 'הברכה האוטומטית לנרשמים חדשים יוצאת מהוואטסאפ הרשמי' },
   { name: '20261219050000_admin_bulk_lead_mode', what: 'שינוי מצב מענה אוטומטי לכמה משתמשים בבת אחת, בשרת' },
   { name: '20261219060000_invite_delivery_ticks', what: 'סימני וי (נשלחה, נמסרה, נקראה) על סטטוס ההזמנה בכרטיסי המשתמשים' },
+  { name: '20261219070000_bulk_mode_identity', what: 'שינוי מצב מענה מרובה שומר בשמי או בשם ריטה עם כל מנה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
