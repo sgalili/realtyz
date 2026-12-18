@@ -61,6 +61,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
   { name: 'rita-live', rev: '2026-12-18b' },
   { name: 'task-suggest', rev: '2026-12-18a' },
+  { name: 'broker-gender-guess', rev: '2026-12-18a' },
   { name: 'greenapi-webhook', rev: '2026-12-18a' },
   { name: 'send-whatsapp', rev: '2026-12-18a' },
   { name: 'notify-agent', rev: '2026-12-18b' },
