@@ -1,4 +1,5 @@
 import { fetchInviteDelivery } from '@/lib/inviteDelivery';
+import { FixNumber } from './BrokerWaAudit';
 import { outreachEventLabel } from '@/lib/outreachEventLabels';
 import { useAdminSelection, useSelectableCard } from '@/components/admin/users/adminSelection';
 import { SelectBox } from '@/components/ui/multi-select-controls';
@@ -614,17 +615,33 @@ function DeliveryRecheck({ ids }: { ids: string[] }) {
     mutationFn: async () => { const { data, error } = await supabase.rpc('start_broker_wa_audit_for' as never, { _ids: ids } as never); if (error) throw error; return data as unknown as { ok: boolean; count?: number; asked?: number; error?: string }; },
     onSuccess: data => {
       setConfirming(false);
-      if (!data.ok) { toast.error(data.error === 'sample_running' ? 'יש כבר בדיקה חוזרת שרצה. אפשר להתחיל חדשה אחרי שתסתיים' : 'קו הסריקה לא פעיל כרגע. יש לחבר אותו מחדש בפאנל קו הסריקה'); return; }
-      if (!data.count) { toast.error('לא נמצאו מודעות נוספות ביד 2 לבדיקה של המתווכים האלה'); return; }
+      if (!data.ok) { toast.error(data.error === 'sample_running' ? 'יש בדיקה קודמת שעוד פתוחה. יש להריץ בדף ההרצות את העדכון האחרון ולנסות שוב' : 'קו הסריקה לא פעיל כרגע. יש לחבר אותו מחדש בפאנל קו הסריקה'); return; }
+      if (!data.count) { toast.error('לא נמצאו מודעות נוספות ביד 2 לבדיקה של המתווכים האלה, או שהם כבר בבדיקה'); return; }
       const skipped = (data.asked ?? ids.length) - data.count;
       toast.success(`נכנסו לתור ${data.count} בדיקות חוזרות מקו הסריקה${skipped > 0 ? `. ${skipped} בלי מודעה נוספת לבדיקה` : ''}. התוצאות יופיעו בפאנל קו הסריקה`);
       void qc.invalidateQueries({ queryKey: ['broker-wa-audit-sample'] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  return <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-muted/60 p-2 text-sm">
+  // The latest check's results, right here: how many matched, which differ (with a fix button) and how many still wait.
+  const results = useQuery({
+    queryKey: ['broker-wa-audit-sample'], refetchIntervalInBackground: true,
+    queryFn: async () => { const { data, error } = await supabase.rpc('get_broker_wa_audit_sample' as never); if (error) throw error; return (data ?? []) as unknown as { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: string | null; job_status: string }[]; },
+    refetchInterval: q => ((q.state.data as { result: string | null; job_status: string }[] | undefined)?.some(r => !r.result && ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(r.job_status)) ? 30_000 : false),
+  });
+  const mine = (results.data ?? []).filter(r => ids.includes(r.broker_id));
+  const waiting = mine.filter(r => !r.result && ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(r.job_status)).length;
+  const match = mine.filter(r => r.result === 'match').length;
+  const differ = mine.filter(r => r.result === 'mismatch');
+  const none = mine.length - waiting - match - differ.length;
+  return <div className="mt-1.5 space-y-2 rounded-md bg-muted/60 p-2 text-sm"><div className="flex flex-wrap items-center gap-2">
     {!confirming ? <><span className="min-w-0 flex-1">אפשר לבדוק מחדש מול הצ'אט של יד 2 שהמספר השמור הוא הנכון.</span><Button size="sm" variant="outline" onClick={() => setConfirming(true)}>בדיקה חוזרת ביד 2 ({ids.length})</Button></>
       : <><span className="min-w-0 flex-1">הפניות יישלחו רק מקו הסריקה, למודעה אחרת של כל מתווך. המספרים בכרטיסים לא ישתנו מעצמם.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `בדיקה של ${ids.length} מתווכים`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></>}
+  </div>
+    {mine.length > 0 && <div className="space-y-1">
+      <p role="status" className="text-xs"><span className="text-lead-whatsapp">המספר נכון {match}</span> · <span className="text-destructive">מספר אחר ביד 2 {differ.length}</span> · בלי תשובה {none} · ממתינים לתשובה {waiting}</p>
+      {differ.map(r => <div key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5 text-xs"><b>{r.full_name || 'מתווך ללא שם'}</b><span>שמור <span dir="ltr" className="tabular-nums">{r.saved_phone}</span></span>{r.found_phone && <><span>ביד 2 <span dir="ltr" className="tabular-nums">{r.found_phone}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}</div>)}
+    </div>}
   </div>;
 }
 

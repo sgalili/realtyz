@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -15,6 +15,15 @@ export function BulkReminderPanel({ accounts, adminName, onClose, onDone }: { ac
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ sent: number; failed: number; done: number } | null>(null);
+  // Both reminder templates as Meta sees them now, so a blocked send always says why and what to do.
+  const status = useQuery({ queryKey: ['rita-engage-status'], staleTime: 30_000, refetchInterval: 60_000, queryFn: async () => { const { data } = await supabase.functions.invoke('rita-engage', { body: { action: 'status' } }); return (data ?? {}) as { template?: string; team?: string }; } });
+  const register = useMutation({
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'register' } }); if (error || (data as { error?: string })?.error) throw new Error((data as { error?: string })?.error || 'ההגשה נכשלה'); },
+    onSuccess: () => { toast.success('התבניות נשלחו לאישור של Meta'); void status.refetch(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const ready = status.data?.template === 'APPROVED' || status.data?.team === 'APPROVED';
+  const canSubmit = !!status.data && !ready && [status.data.template, status.data.team].some(t => t === 'NOT_REGISTERED' || t === 'REJECTED');
   const withPhone = accounts.filter(a => String(a.phone ?? '').replace(/\D/g, '').length >= 9);
 
   const run = async () => {
@@ -52,10 +61,27 @@ export function BulkReminderPanel({ accounts, adminName, onClose, onDone }: { ac
   return <div dir="rtl" className="mt-2 space-y-2 rounded-xl border bg-card p-3 text-sm shadow-sm">
     <div className="flex items-center gap-2"><b className="flex-1">שליחת תזכורת</b><button type="button" aria-label="סגירה" title="סגירה" disabled={busy} onClick={onClose} className="rounded-full p-1 hover:bg-muted"><X className="h-4 w-4" /></button></div>
     <p className="text-muted-foreground">התזכורת המוכנה בכל כרטיס תישלח מהוואטסאפ הרשמי של TORAFF, בתבנית מאושרת.{withPhone.length < accounts.length ? ` ${accounts.length - withPhone.length} בלי מספר טלפון ולא יקבלו.` : ''}</p>
+    {status.data && !ready && <div className="space-y-1 rounded-md bg-muted/60 p-2 text-xs">
+      <p>תבנית בשם ריטה: <b>{templateLabel(status.data.template)}</b></p>
+      <p>תבנית בשם הצוות: <b>{templateLabel(status.data.team)}</b></p>
+      <p className="text-muted-foreground">אפשר לשלוח מיד כשאחת מהן מאושרת. Meta מאשרת בדרך כלל תוך דקות ועד 24 שעות.</p>
+      {canSubmit && <Button size="sm" variant="outline" className="h-7 text-xs" disabled={register.isPending} onClick={() => register.mutate()}>{register.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'הגשה לאישור של Meta'}</Button>}
+    </div>}
     {progress && <p role="status" className="tabular-nums">נשלחו {progress.sent} מתוך {withPhone.length}{progress.failed ? ` · ${progress.failed} נכשלו` : ''}</p>}
     <div className="flex items-center gap-2">
-      <Button size="sm" className="btn-green-3d" disabled={busy || !withPhone.length} onClick={() => void run()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `שליחה עכשיו (${withPhone.length})`}</Button>
+      <Button size="sm" className="btn-green-3d" disabled={busy || !withPhone.length || !ready} onClick={() => void run()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `שליחה עכשיו (${withPhone.length})`}</Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>ביטול</Button>
     </div>
   </div>;
+}
+
+function templateLabel(status: string | undefined) {
+  switch (status) {
+    case 'APPROVED': return 'מאושרת';
+    case 'PENDING': case 'IN_APPEAL': return 'בבדיקה אצל Meta';
+    case 'REJECTED': return 'נדחתה. אפשר להגיש מחדש';
+    case 'NOT_REGISTERED': return 'עוד לא הוגשה';
+    case 'PAUSED': case 'DISABLED': return 'הושהתה על ידי Meta';
+    default: return 'לא ידוע כרגע';
+  }
 }
