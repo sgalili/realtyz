@@ -101,8 +101,14 @@ export function extractActionEnvelopes(raw: string): ExtractedEnvelope {
  * Hard guard: remove any code fence, JSON blob or internal action schema from
  * text that is about to be shown to a human.
  */
+/** Rita marks a question she is not sure about for the TORAFF team: [[לצוות: ...]]. Never shown to the person. */
+export const TEAM_QUESTION_RE = /\[\[לצוות:\s*([^\]]+)\]\]/g;
+export function extractTeamQuestions(raw: string | null | undefined): string[] {
+  return [...String(raw ?? "").matchAll(TEAM_QUESTION_RE)].map((m) => m[1].trim()).filter(Boolean);
+}
+
 export function stripRawJson(raw: string | null | undefined): string {
-  let text = String(raw ?? "");
+  let text = String(raw ?? "").replace(TEAM_QUESTION_RE, " ");
   // Fenced blocks: drop them entirely when the body looks like JSON/code.
   text = text.replace(/```[a-zA-Z]*\s*([\s\S]*?)```/g, (_m, inner) => {
     const body = String(inner).trim();
