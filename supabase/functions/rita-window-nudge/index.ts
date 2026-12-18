@@ -10,7 +10,8 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-window-nudge', '2026-12-18c');
+import { consentQuestion, inSendingHours, officialSendFrom, type PushWindow } from '../_shared/ritaPushPrefs.ts';
+reportDeployed('rita-window-nudge', '2026-12-19a');
 
 const schema = z.object({
   action: z.enum(['run', 'status', 'settings']),
@@ -29,7 +30,10 @@ const PAGES = `${SITE}/inbox (צ'אטים וטיוטות של ריטה שממת�
 
 type Msg = { role: string; content: string | null; created_at: string };
 
-async function decide(name: string, female: boolean, history: Msg[], open: string, signer: string | null): Promise<{ nudge: boolean; text: string; reason: string }> {
+// Tools worth rediscovering when nothing specific waits (only real features, never invented ones).
+const FEATURES = 'ייבוא הנכסים שלו מיד2 בלחיצה, קמפיין וואטסאפ ללקוחות מהמספר האישי שלו, ניטור קבוצות וואטסאפ שמוצא לו לידים, ריטה שעונה ללקוחות שלו בשמו, התאמת קונים לנכסים, חתימה דיגיטלית על הסכמי תיווך';
+
+async function decide(name: string, female: boolean, history: Msg[], open: string, signer: string | null, topics: string[] = ['open', 'tips', 'leads']): Promise<{ nudge: boolean; text: string; reason: string }> {
   const key = Deno.env.get('LOVABLE_API_KEY');
   if (!key) return { nudge: false, text: '', reason: 'no_ai' };
   const convo = history.map(m => `${m.role === 'user' ? 'המשתמש' : 'ריטה'}: ${String(m.content ?? '').slice(0, 400)}`).join('\n');
@@ -42,8 +46,10 @@ ${convo}
 
 דברים פתוחים במערכת שלו: ${open || 'אין'}.
 ${signer ? 'עבר זמן מאז ההודעה האחרונה שלו.' : 'חלון השיחה בוואטסאפ ייסגר בעוד כמה שעות.'} החליטי האם באמת נשאר משהו שמחכה לו: שאלה שלך שלא נענתה, תהליך שהתחיל ולא הסתיים, טיוטה שמחכה לאישור או משהו שדורש את ההתייחסות שלו.
-אם השיחה הסתיימה בצורה טבעית (תודה, סגרנו, אין מה להמשיך) או שהוא ביקש לא לפנות, אל תשלחי.
-אם כן: כתבי הודעה אחת קצרה (עד 300 תווים), אנושית וחמה, שמזכירה בדיוק מה פתוח ומציעה צעד אחד קל: פקודה מוכנה שהוא יכול פשוט לענות (למשל: "תעני לי כן ואני מפרסמת") או קישור אחד מתוך הרשימה הזו בלבד: ${PAGES}.
+אם הוא ביקש לא לפנות, אל תשלחי.
+${topics.includes('open') ? 'אם משהו פתוח מחכה לו: כתבי הודעה שמזכירה בדיוק מה פתוח ומציעה צעד אחד קל.' : 'אל תכתבי על דברים פתוחים, הוא בחר לא לקבל תזכורות כאלה.'}
+${topics.includes('tips') ? `אם אין משהו פתוח: המטרה היא לחדש את הקשר ולהחזיר אותו לשימוש יומיומי. בחרי כלי אחד שמתאים למה שעלה בשיחה ושכנראה עוד לא ניסה, מתוך: ${FEATURES}, והסבירי במשפט אחד מה הוא ירוויח ממנו בעבודה שלו.` : 'אם אין משהו פתוח, אל תשלחי.'}
+כתבי הודעה אחת קצרה (עד 300 תווים), אנושית וחמה, עם צעד אחד קל: פקודה מוכנה שהוא יכול פשוט לענות (למשל: "תעני לי כן ואני מפרסמת") או קישור אחד מתוך הרשימה הזו בלבד: ${PAGES}.
 בלי מקפים, בלי אימוג'ים, בלי להמציא עובדות או מספרים, בלי לחץ.
 החזירי JSON בלבד: {"nudge": true/false, "text": "...", "reason": "סיבה קצרה"}`;
   try {
@@ -102,21 +108,32 @@ Deno.serve(async req => {
   }
   if (!settings?.enabled) return json({ skipped: 'disabled' });
 
-  // Official: the user's last WhatsApp message to Rita fell between 23h ago (1h safety) and (24 − hoursBefore)h ago.
-  // Personal: it fell between afterHours and afterHours + 24h ago (no window to keep, just the chosen wait).
+  // Official: a few hours before the user's 24 hour window closes, inside our sending hours (Sunday to Thursday 9:00 to 20:00,
+  // Friday until 14:00, never Saturday); when that moment is at night, the latest in-hours moment before closing is used.
+  // Personal: Rita's (or my) last message got no answer for afterHours, sent only inside our hours.
   const now = Date.now();
-  const from = new Date(now - (via === 'personal' ? afterHours + 24 : 23) * HOUR).toISOString();
-  const to = new Date(now - (via === 'personal' ? afterHours : 24 - hoursBefore) * HOUR).toISOString();
+  if (!inSendingHours(now)) return json({ checked: 0, skipped: 'outside_sending_hours' });
+  const from = new Date(now - (via === 'personal' ? afterHours + 48 : 23) * HOUR).toISOString();
   const { data: sessions } = await admin.from('rita_live_sessions').select('id,user_id,phone,mode').eq('channel', 'whatsapp').not('user_id', 'is', null).neq('mode', 'human').gte('last_message_at', from).limit(500);
   if (!sessions?.length) return json({ checked: 0 });
-  const { data: userMsgs } = await admin.from('rita_live_messages').select('id,session_id,created_at').in('session_id', sessions.map(s => s.id)).eq('role', 'user').gte('created_at', from).order('created_at', { ascending: false }).limit(2000);
-  const lastOf = new Map<string, { id: string; created_at: string }>();
-  for (const m of userMsgs ?? []) if (!lastOf.has(m.session_id as string)) lastOf.set(m.session_id as string, { id: m.id as string, created_at: m.created_at as string });
-  const due = sessions.filter(s => { const l = lastOf.get(s.id as string); return l && l.created_at <= to; });
+  const { data: recentMsgs } = await admin.from('rita_live_messages').select('id,session_id,role,created_at').in('session_id', sessions.map(s => s.id)).in('role', via === 'personal' ? ['user', 'assistant'] : ['user']).gte('created_at', from).order('created_at', { ascending: false }).limit(4000);
+  const lastOf = new Map<string, { id: string; created_at: string; role: string }>();
+  for (const m of recentMsgs ?? []) if (!lastOf.has(m.session_id as string)) lastOf.set(m.session_id as string, { id: m.id as string, created_at: m.created_at as string, role: m.role as string });
+  const due = sessions.filter(s => {
+    const l = lastOf.get(s.id as string); if (!l) return false;
+    const at = Date.parse(l.created_at);
+    if (via === 'personal') return l.role === 'assistant' && now - at >= afterHours * HOUR;
+    const sendFrom = officialSendFrom(at, hoursBefore);
+    return sendFrom !== null && now >= sendFrom && now <= at + 23 * HOUR;
+  });
   if (!due.length) return json({ checked: 0 });
   const { data: done } = await admin.from('rita_window_nudges').select('anchor_message_id').in('anchor_message_id', due.map(s => lastOf.get(s.id as string)!.id));
   const handled = new Set((done ?? []).map(d => d.anchor_message_id as string));
-  const todo = due.filter(s => !handled.has(lastOf.get(s.id as string)!.id)).slice(0, 5); // a few per 5 minute run keeps each call short
+  // What each user agreed to: no proactive messages after "stop", none in the middle of choosing, and only in the part of the day they picked.
+  const { data: prefRows } = await admin.from('rita_push_prefs').select('user_id,status,topics,preferred_window').in('user_id', due.map(s => s.user_id as string));
+  const prefsOf = new Map((prefRows ?? []).map(p => [p.user_id as string, p as { status: string; topics: string[]; preferred_window: PushWindow }]));
+  const allowed = (userId: string) => { const p = prefsOf.get(userId); if (!p) return true; if (p.status === 'stopped' || p.status === 'choosing' || !p.topics?.length) return false; return via === 'official' || inSendingHours(now, p.preferred_window); };
+  const todo = due.filter(s => !handled.has(lastOf.get(s.id as string)!.id) && allowed(s.user_id as string)).slice(0, 5); // a few per 5 minute run keeps each call short
   if (!todo.length) return json({ checked: 0 });
 
   let cfg: Record<string, unknown> | undefined; let token = ''; let version = 'v25.0';
@@ -155,7 +172,7 @@ Deno.serve(async req => {
     const phone = intlPhone(String(s.phone ?? profile?.phone ?? ''));
     if (!profile || profile.is_suspended || !phone) { await admin.from('rita_window_nudges').update({ status: 'skipped', reason: 'no_phone_or_suspended' }).eq('anchor_message_id', anchor); results.push({ user_id: userId, status: 'skipped' }); continue; }
     const open = [drafts ? `${drafts} טיוטות של ריטה מחכות לאישור שלו` : '', overdue ? `${overdue} מטלות שהגיע זמנן ועוד פתוחות` : ''].filter(Boolean).join(', ');
-    const d = await decide(firstNameOf(profile.full_name), profile.gender === 'female', ((history ?? []) as Msg[]).reverse(), open, signer);
+    const d = await decide(firstNameOf(profile.full_name), profile.gender === 'female', ((history ?? []) as Msg[]).reverse(), open, signer, prefsOf.get(userId)?.topics);
     if (!d.nudge) { await admin.from('rita_window_nudges').update({ status: 'skipped', reason: d.reason }).eq('anchor_message_id', anchor); results.push({ user_id: userId, status: 'skipped' }); continue; }
     try {
       let messageId: string | null = null;
@@ -164,6 +181,13 @@ Deno.serve(async req => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.idMessage) throw new Error(`[${res.status}] שליחה מהוואטסאפ האישי נכשלה`);
         messageId = String(data.idMessage);
+        // The first follow-up on the personal line is followed, in a separate message, by the permission question.
+        const pref = prefsOf.get(userId);
+        if (!pref || pref.status === 'unknown') {
+          await new Promise(r => setTimeout(r, 4000));
+          const ask = await fetch(`${safeGreenBase(green.api_url)}/waInstance${green.instance_id}/sendMessage/${green.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ chatId: `${phone}@c.us`, message: consentQuestion(firstNameOf(profile.full_name), profile.gender === 'female') }), signal: AbortSignal.timeout(20000) }).catch(() => null);
+          if (ask?.ok) await admin.from('rita_push_prefs').upsert({ user_id: userId, phone, channel: 'personal', status: 'asked', asked_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+        }
       } else {
         const res = await fetch(`https://graph.facebook.com/${version}/${cfg!.phone_number_id}/messages`, {
           method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -174,6 +198,8 @@ Deno.serve(async req => {
         messageId = data.messages?.[0]?.id ?? null;
         // Only Rita's own number belongs in her conversation thread.
         await admin.from('rita_live_messages').insert({ session_id: s.id, role: 'assistant', content: d.text, channel: 'whatsapp', kind: 'text', external_id: messageId, delivery_status: 'sent' });
+        // Keeps the number on file, so "הגדרות" or "הפסק" from this user reaches the preferences conversation.
+        if (!prefsOf.has(userId)) await admin.from('rita_push_prefs').upsert({ user_id: userId, phone, channel: 'official' }, { onConflict: 'user_id', ignoreDuplicates: true });
       }
       await admin.from('rita_window_nudges').update({ status: 'sent', text: d.text, reason: d.reason, message_id: messageId }).eq('anchor_message_id', anchor);
       results.push({ user_id: userId, status: 'sent' });
