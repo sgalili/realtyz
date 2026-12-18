@@ -77,3 +77,10 @@ Settings > "בדיקת מסלול מלא" runs `diagnose` for sandbox and then l
 - האפליקציה מוסיפה ל-create את grow_notify_url (כתובת ה-Webhook של Make לאותה סביבה), והתרחיש ממפה אותה ל-notifyUrl של הקישור. כך גם סנדבוקס מקבל עדכונים.
 - chargeType = 2 כש-charge_type הוא recurring (מנוי וואטסאפ אישי), אחרת 1. הערך 2 טרם אומת מול Grow בתשלום אמיתי.
 - החיבור בתרחיש הקיים הוא Grow Sandbox. לסביבה פעילה צריך שכפול של התרחיש עם חיבור Production, וכתובת ה-Webhook שלו נשמרת בהגדרת live.
+
+## חשבוניות וטעינה אוטומטית (18.12.2026)
+- חשבונית: Grow מפיקה חשבונית מס קבלה בעצמה. הלוגו, הסלוגן, הטלפון, האימייל וח.פ. נקבעים בהגדרות המסמכים של Grow, ושם מפעילים שליחה אוטומטית ללקוח.
+- notify: אפשר להוסיף invoice_url (קישור https למסמך) ו-invoice_number. האפליקציה שומרת אותם על ההזמנה ומציגה כפתור "חשבונית" בארנק.
+- מסלול invoice (רשות): מקבל order_id ו-transaction_id ומחזיר { order_id, invoice_url, invoice_number }. נקרא רק אם notify לא הביא קישור.
+- מסלול charge_saved_card (חדש, דרוש לטעינה אוטומטית): מקבל order_id, customer_id, vault_reference, amount_ils, currency "ILS", title, credits. מחייב את הטוקן השמור ב-Grow עם cField1 = order_id ומחזיר מיד { accepted: true, order_id }. הקרדיטים נטענים רק אחרי notify מאומת כרגיל. כשל או חוסר ודאות: להחזיר accepted false ולא לנסות שוב בחיוב חדש.
+- הלקוח מפעיל טעינה אוטומטית רק בהסכמה מפורשת בארנק (ברירת מחדל כבויה). סף: פחות מעשרה קרדיטים. ניסיון אחד לכל היותר כל 30 דקות. ביטול הרשאת הכרטיס מכבה אותה.

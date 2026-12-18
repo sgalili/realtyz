@@ -9,6 +9,8 @@ import { canSaveGrowCard } from '../_shared/growLeadBilling.ts';
 import { validWalletPackage, walletPackage } from '../_shared/walletPackage.ts';
 import { developerPlanQuote } from '../_shared/developerSubscription.ts';
 import { notifyPersonalWhatsAppRequest } from './personalWhatsApp.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('grow-payments', '2026-12-19a');
 const PERSONAL_WA_AMOUNT_ILS = 59;
 
 const capabilitySchema = z.object({ methods: z.array(z.object({ id: z.enum(GROW_PAYMENT_METHODS), fields: z.array(z.enum(GROW_CUSTOMER_FIELDS)).max(4) })).max(5) });
@@ -48,7 +50,8 @@ const schema = z.discriminatedUnion('action', [
   // Super Admin end-to-end check of one environment, step by step, without charging anyone.
   z.object({ action: z.literal('diagnose'), environment: z.enum(['sandbox', 'live']) }),
   z.object({ action: z.literal('diagnose_order'), order_id: z.string().uuid() }),
-  z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128), amount_ils: z.union([z.number(), z.string().max(32)]).optional(), status: z.union([z.number(), z.string().max(32)]).optional(), process_id: z.string().max(128).optional() }),
+  z.object({ action: z.literal('notify'), order_id: z.string().uuid(), transaction_id: z.string().min(1).max(128), amount_ils: z.union([z.number(), z.string().max(32)]).optional(), status: z.union([z.number(), z.string().max(32)]).optional(), process_id: z.string().max(128).optional(), invoice_url: z.string().url().max(1000).optional(), invoice_number: z.string().max(64).optional() }),
+  z.object({ action: z.literal('auto_topup_run') }),
 ]);
 
 // This is a Make scenario contract, not a raw Grow API payload. The scenario
@@ -62,6 +65,48 @@ function growNotifyAmount(value: unknown) {
   const amount = Number(String(value ?? '').replace(/[^\d.]/g, ''));
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : NaN;
 }
+const httpsUrl = (value: unknown) => typeof value === 'string' && /^https:\/\//.test(value) && value.length <= 1000 ? value : null;
+
+/** Stores the invoice link Make passes with the notification, or reads it from Make's optional `invoice` route. */
+async function saveInvoice(admin: ReturnType<typeof adminClient>, order: { id: string; environment: string; invoice_url?: string | null }, body: { transaction_id: string; invoice_url?: string; invoice_number?: string }) {
+  let url = httpsUrl(body.invoice_url);
+  let number = body.invoice_number ?? null;
+  if (!url && !order.invoice_url) {
+    const found = await callMake(order.environment, { action: 'invoice', order_id: order.id, transaction_id: body.transaction_id }, 8000).catch(() => null) as Record<string, unknown> | null;
+    if (found && found.order_id === order.id) { url = httpsUrl(found.invoice_url); number = typeof found.invoice_number === 'string' ? found.invoice_number.slice(0, 64) : number; }
+  }
+  if (url) await admin.from('grow_payment_orders').update({ invoice_url: url, invoice_number: number }).eq('id', order.id);
+}
+
+/**
+ * Opt-in automatic top-up: when the balance is under the customer's threshold, charge the saved card through
+ * Make's `charge_saved_card` route. Credits arrive only through the same verified notify path as any payment.
+ */
+async function runAutoTopup(admin: ReturnType<typeof adminClient>, caller: { userId: string; token: string }, settings: Record<string, any> | null, makeReady: boolean) {
+  const { data: auto } = await admin.from('wallet_auto_topup').select('*').eq('user_id', caller.userId).maybeSingle();
+  if (!auto?.enabled) return { started: false, reason: 'disabled' };
+  const last = Date.parse(auto.last_attempt_at ?? '') || 0;
+  if (Date.now() - last < 30 * 60 * 1000) return { started: false, reason: 'recent_attempt' };
+  const { data: card } = await admin.from('grow_saved_cards').select('vault_reference,order_id').eq('workspace_owner_id', caller.userId).is('revoked_at', null).maybeSingle();
+  if (!card) return { started: false, reason: 'no_saved_card' };
+  const scoped = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: `Bearer ${caller.token}` } } });
+  const wallet = await scoped.rpc('get_my_wallet');
+  const balance = Number((wallet.data as { balance_ils?: number } | null)?.balance_ils ?? NaN);
+  if (!Number.isFinite(balance) || balance > Number(auto.threshold_ils)) return { started: false, reason: 'balance_ok' };
+  const mark = (status: string) => admin.from('wallet_auto_topup').update({ last_attempt_at: new Date().toISOString(), last_status: status, updated_at: new Date().toISOString() }).eq('user_id', caller.userId);
+  if (settings?.enabled !== true || !makeReady || !Deno.env.get('GROW_MAKE_NOTIFY_SECRET')) { await mark('not_available'); return { started: false, reason: 'not_available' }; }
+  const amount = Number(auto.amount_ils);
+  if (!validWalletPackage(amount)) { await mark('invalid_amount'); return { started: false, reason: 'invalid_amount' }; }
+  const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: caller.userId, workspace_owner_id: caller.userId, purpose: 'wallet_topup', environment: 'live', amount_ils: amount, duration_days: 1, title: 'טעינה אוטומטית לארנק TORAFF', benefits: '', payment_method: 'card', card_mandate: false, auto_topup: true }).select('id').single();
+  if (error || !order) { await mark('order_failed'); return { started: false, reason: 'order_failed' }; }
+  await mark('charging');
+  const pkg = walletPackage(amount, await creditRate(admin));
+  const result = await callMake('live', { action: 'charge_saved_card', order_id: order.id, customer_id: caller.userId, vault_reference: card.vault_reference, amount_ils: amount, currency: 'ILS', title: 'טעינה אוטומטית לארנק TORAFF', package_name: `חבילת ${pkg.credits} קרדיטים`, credits: pkg.credits }, 30000).catch(e => ({ error: e instanceof Error ? e.message : 'unknown' })) as Record<string, unknown>;
+  // Make must confirm it accepted this exact order. The charge itself is credited only by the verified notification.
+  if (result?.accepted !== true || result?.order_id !== order.id) { await mark(String(result?.error ?? '').startsWith('make_') ? 'not_available' : 'charge_not_confirmed'); return { started: false, reason: 'charge_not_confirmed' }; }
+  return { started: true, order_id: order.id };
+}
+
 async function creditRate(admin: ReturnType<typeof adminClient>) {
   const { data } = await admin.from('credit_conversion_settings').select('*').limit(1).maybeSingle();
   const r = Number((data as Record<string, unknown> | null)?.credits_per_ils ?? 4);
@@ -165,6 +210,9 @@ Deno.serve(async req => {
         await notifyPersonalWhatsAppRequest(admin, order.id).catch(e => console.error('[grow-payments] personal_wa_notify', e instanceof Error ? e.message : 'unknown'));
       }
       await deliverPaymentSms(admin, typeof completed?.order_id === 'string' ? completed.order_id : order.id);
+      stage = 'invoice';
+      // Grow issues the tax invoice receipt itself. Keep its link so the customer can open and print it from the wallet.
+      await saveInvoice(admin, order, body).catch(e => console.error('[grow-payments] invoice', e instanceof Error ? e.message : 'unknown'));
       stage = 'acknowledge';
       // Approval is best effort: the payment is already recorded, and a repeated
       // notification is idempotent.
@@ -181,6 +229,7 @@ Deno.serve(async req => {
     if (settingsError) return json({ error: 'settings_unavailable' }, 503);
     const environment = settings?.environment ?? 'sandbox';
     const makeReady = await growMakeReady(environment);
+    if (body.action === 'auto_topup_run') return json(await runAutoTopup(admin, caller, settings, makeReady));
     if (body.action === 'topup_offer') {
       const ready = settings?.enabled === true && makeReady;
       return json({ available: Boolean(ready), environment, methods: ready ? await capabilities(environment) : [] });
