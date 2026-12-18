@@ -68,7 +68,7 @@ it('checks the displayed workspace owner without offering submission as another 
 it('shows only the verified card after Super Admin approval', async () => {
   (state as any).approved = true; state.license = '77777'; mount();
   await waitFor(() => expect(screen.queryByRole('button', { name: 'בעלי רישיון תיווך מרוויחים יותר!' })).toBeNull());
-  expect(screen.queryByText('הרישיון הוזן — השדרוג טרם אושר')).toBeNull();
+  expect(screen.queryByText('הרישיון הוזן. השדרוג טרם אושר')).toBeNull();
 });
 it('does not continue publication on a rejected registration promise and permits retry', async () => {
   state.verified = true; state.sms = true; state.rejectRegistration = true;
