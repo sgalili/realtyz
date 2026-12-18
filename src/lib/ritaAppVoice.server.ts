@@ -103,8 +103,12 @@ export async function startRitaAppVoiceSession(args: { admin: RitaAdmin; userCli
   }
   const { token } = await response.json() as { token?: string };
   if (!token) throw new Error('ElevenLabs לא החזיר אסימון שיחה');
+  // A second way in: some phones and networks never finish the WebRTC handshake, so the app can fall back to a websocket.
+  const signedUrl = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(runtime.agent_id)}`, { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(10000) })
+    .then(async r => r.ok ? String(((await r.json()) as { signed_url?: string }).signed_url ?? '') : '').catch(() => '');
   return {
     token,
+    signed_url: signedUrl || null,
     context_id: context.id,
     dynamic_variables: ritaProviderVariables(dynamicVariables),
     first_message: ritaOpeningGreeting(dynamicVariables),

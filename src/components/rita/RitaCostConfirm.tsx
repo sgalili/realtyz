@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Speech, Loader2, PhoneOff, X } from 'lucide-react';
+import { Loader2, Mic, MicOff, PhoneOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -11,30 +11,54 @@ export function RitaCostConfirm({ icon, title, detail, pricePerMinute, actionLab
   actionLabel: string; busy?: boolean; disabled?: boolean; onConfirm: () => void; onCancel: () => void;
 }) {
   return (
-    <div dir="rtl" role="group" aria-label={title} className="flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-2 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-1">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">{icon}</span>
-      <span className="min-w-0 flex-1 leading-snug">
-        <span className="block font-semibold text-foreground">{title}</span>
-        <span className="block text-muted-foreground">{pricePerMinute == null ? 'טוען מחיר…' : `${credits(pricePerMinute)} קרדיטים לדקה`}</span>
-        {detail && <span className="block text-muted-foreground">{detail}</span>}
-      </span>
-      <Button type="button" size="sm" disabled={busy || disabled || pricePerMinute == null} onClick={onConfirm} className="btn-green-3d h-8 shrink-0 rounded-full px-3 text-xs font-bold">
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : actionLabel}
+    <div dir="rtl" role="group" aria-label={title} className="space-y-2 rounded-xl border border-border bg-card px-2.5 py-2 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-1">
+      {/* Top: what and how much, in full lines; below: one wide green button. Narrow panels never squeeze the text. */}
+      <div className="flex items-start gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">{icon}</span>
+        <span className="min-w-0 flex-1 leading-snug">
+          <span className="block font-semibold text-foreground">{title}</span>
+          <span className="block text-muted-foreground">{pricePerMinute == null ? 'טוען מחיר…' : `${credits(pricePerMinute)} קרדיטים לדקה`}{detail ? <>. {detail}</> : null}</span>
+        </span>
+        <button type="button" onClick={onCancel} disabled={busy} aria-label="ביטול" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
+      </div>
+      <Button type="button" size="sm" disabled={busy || disabled || pricePerMinute == null} onClick={onConfirm} className="btn-green-3d h-9 w-full rounded-full text-sm font-bold">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : actionLabel}
       </Button>
-      <button type="button" onClick={onCancel} disabled={busy} aria-label="ביטול" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
     </div>
   );
 }
 
-/** The running in-app voice conversation: who is talking, elapsed time and one button to end. */
-export function RitaVoiceLiveBar({ state, speaking, seconds, onEnd }: { state: 'connecting' | 'live' | 'ending'; speaking: boolean; seconds: number; onEnd: () => void }) {
+/** Credits used so far, as a short number with ק׳ (two decimals at most, none when whole). */
+export function CreditsMeter({ value, className }: { value: number; className?: string }) {
+  return <span dir="ltr" className={cn('shrink-0 tabular-nums font-semibold', className)} aria-label={`${credits(value)} קרדיטים`}>{credits(value)} ק׳</span>;
+}
+
+/** The running in-app voice call, styled like a live call (not a recording): a breathing orb, who talks, time, credits, mute and end. */
+export function RitaVoiceLiveBar({ state, speaking, muted, seconds, pricePerMinute, onMute, onEnd }: {
+  state: 'connecting' | 'live' | 'ending'; speaking: boolean; muted?: boolean; seconds: number; pricePerMinute?: number | null;
+  onMute?: () => void; onEnd: () => void;
+}) {
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const live = state === 'live';
   return (
-    <div dir="rtl" role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-2.5 py-2 text-xs">
-      <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground', state === 'live' && speaking && 'animate-pulse')}><Speech className="h-4 w-4" /></span>
-      <span className="min-w-0 flex-1 font-semibold">{state === 'connecting' ? 'מתחברת לריטה…' : state === 'ending' ? 'מסיימת…' : speaking ? 'ריטה מדברת' : 'ריטה מקשיבה'}</span>
-      {state === 'live' && <span className="tabular-nums text-muted-foreground">{clock}</span>}
-      <Button type="button" size="sm" onClick={onEnd} disabled={state === 'ending'} className="h-8 shrink-0 gap-1 rounded-full bg-destructive px-3 text-xs text-destructive-foreground hover:bg-destructive/90" aria-label="סיום השיחה הקולית"><PhoneOff className="h-3.5 w-3.5" />סיום</Button>
+    <div dir="rtl" role="status" aria-live="polite" className="flex items-center gap-2 rounded-full border border-primary/20 bg-gradient-to-l from-primary/10 via-card to-primary/5 py-1.5 pe-1.5 ps-2 text-xs shadow-sm">
+      <span className="relative flex h-8 w-8 shrink-0 items-center justify-center">
+        {live && <span className={cn('absolute inset-0 rounded-full bg-primary/30', speaking ? 'animate-ping' : 'animate-pulse')} />}
+        <span className={cn('relative h-6 w-6 rounded-full bg-gradient-to-br from-primary to-sky-400 transition-transform duration-300', live && speaking && 'scale-110')} />
+      </span>
+      <span className="min-w-0 flex-1 truncate font-semibold">{state === 'connecting' ? 'מתחברת לריטה…' : state === 'ending' ? 'מסיימת…' : speaking ? 'ריטה מדברת' : muted ? 'המיקרופון מושתק' : 'ריטה מקשיבה'}</span>
+      {live && <span className="shrink-0 tabular-nums text-muted-foreground">{clock}</span>}
+      {live && pricePerMinute != null && <CreditsMeter value={(seconds * pricePerMinute) / 60} className="text-rita-semi" />}
+      {live && onMute && (
+        <button type="button" onClick={onMute} aria-label={muted ? 'ביטול השתקה' : 'השתקת המיקרופון'} aria-pressed={!!muted}
+          className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border', muted ? 'bg-foreground text-background' : 'bg-card text-foreground hover:bg-muted')}>
+          {muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+        </button>
+      )}
+      <button type="button" onClick={onEnd} disabled={state === 'ending'} aria-label="סיום השיחה הקולית" title="סיום"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:opacity-60">
+        <PhoneOff className="h-4 w-4" />
+      </button>
     </div>
   );
 }

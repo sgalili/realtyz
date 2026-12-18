@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -7,7 +7,7 @@ import { agorotToCredits } from '@/lib/credits';
 import { bindRitaAppVoice, startRitaAppVoice } from '@/lib/ritaVoice.functions';
 
 export type RitaVoiceState = 'idle' | 'confirm' | 'connecting' | 'live' | 'ending';
-type Session = { endSession: () => Promise<void> };
+type Session = { endSession: () => Promise<void>; setMicMuted?: (muted: boolean) => void; setVolume?: (o: { volume: number }) => void };
 
 /** Friendly Hebrew reason for a voice session that could not open. */
 export function ritaVoiceErrorMessage(error: unknown): string {
@@ -19,98 +19,161 @@ export function ritaVoiceErrorMessage(error: unknown): string {
   return 'השיחה הקולית לא נפתחה בגלל תקלה זמנית. נסו שוב בעוד רגע.';
 }
 
+type Store = { state: RitaVoiceState; speaking: boolean; muted: boolean; seconds: number; pricePerMinute: number | null; inline: number };
+// One voice call for the whole app: it lives outside any component, so closing the side menu or moving between pages
+// never ends it. Only "סיום" (or the credit limit, or Rita) ends it.
+const g = {
+  store: { state: 'idle', speaking: false, muted: false, seconds: 0, pricePerMinute: null, inline: 0 } as Store,
+  listeners: new Set<() => void>(),
+  session: null as Session | null, timer: null as number | null, limit: 0, startedAt: 0, scope: null as string | null,
+  onFinish: null as null | (() => void),
+};
+const set = (patch: Partial<Store>) => { g.store = { ...g.store, ...patch }; g.listeners.forEach(l => l()); };
+const subscribe = (l: () => void) => { g.listeners.add(l); return () => { g.listeners.delete(l); }; };
+const snapshot = () => g.store;
+const stopTimer = () => { if (g.timer) window.clearInterval(g.timer); g.timer = null; };
+
 /**
- * Live two way voice conversation with Rita inside the app (WebRTC, not a phone call).
- * Every spoken turn is mirrored into the open Rita chat, so all channels share one history.
+ * Browsers only let a page play sound that starts inside a tap. The call opens after a server round trip, so the tap is
+ * gone by then and the voice library falls back to a muted <audio>: the transcript arrives but nothing is heard.
+ * Unlock audio inside the tap itself, and on the next tap unmute anything that was still started muted.
  */
-export function useRitaAppVoice(scope: string | null) {
+let audioCtx: AudioContext | null = null;
+function unlockAudio() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (Ctx) { audioCtx ??= new Ctx(); void audioCtx.resume().catch(() => undefined); const b = audioCtx.createBuffer(1, 1, 22050); const src = audioCtx.createBufferSource(); src.buffer = b; src.connect(audioCtx.destination); src.start(0); }
+    const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
+    void a.play().catch(() => undefined);
+  } catch { /* nothing to unlock */ }
+}
+function unmuteMedia() {
+  // Only live call streams (srcObject); recordings elsewhere on the page are left alone.
+  document.querySelectorAll('audio').forEach(el => { if (el.srcObject && (el.muted || el.paused)) { el.muted = false; void el.play().catch(() => undefined); } });
+  void audioCtx?.resume().catch(() => undefined);
+}
+let tapUnmute: (() => void) | null = null;
+const dropTapUnmute = () => { if (tapUnmute) document.removeEventListener('pointerdown', tapUnmute, true); tapUnmute = null; };
+
+function finish() {
+  stopTimer();
+  dropTapUnmute();
+  g.session = null;
+  const used = g.startedAt ? Math.round((Date.now() - g.startedAt) / 1000) : 0;
+  g.startedAt = 0;
+  const price = g.store.pricePerMinute;
+  set({ state: 'idle', speaking: false, muted: false });
+  if (used > 0) {
+    const minutes = Math.max(1, Math.ceil(used / 60));
+    const cost = price != null ? ` · כ ${(minutes * price).toLocaleString('he-IL', { maximumFractionDigits: 2 })} קרדיטים` : '';
+    toast.success(`השיחה עם ריטה הסתיימה · ${minutes} ${minutes === 1 ? 'דקה' : 'דקות'}${cost}`);
+    g.onFinish?.();
+  }
+}
+
+/**
+ * Live two way voice conversation with Rita inside the app (WebRTC, websocket as a fallback; not a phone call).
+ * Every spoken turn is mirrored into the open Rita chat, so all channels share one history.
+ * inline: this view shows the call itself (the side chat); while none does, a floating bar keeps it visible.
+ */
+export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean } = {}) {
   const start = useServerFn(startRitaAppVoice);
   const bind = useServerFn(bindRitaAppVoice);
   const cache = useQueryClient();
-  const [state, setState] = useState<RitaVoiceState>('idle');
-  const [speaking, setSpeaking] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const [pricePerMinute, setPricePerMinute] = useState<number | null>(null);
-  const session = useRef<Session | null>(null);
-  const timer = useRef<number | null>(null);
-  const limit = useRef(0);
-  const startedAt = useRef(0);
-
-  const stopTimer = () => { if (timer.current) window.clearInterval(timer.current); timer.current = null; };
-  useEffect(() => () => { stopTimer(); void session.current?.endSession(); }, []);
+  const store = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const inline = !!opts.inline;
+  useEffect(() => {
+    if (!inline) return;
+    set({ inline: g.store.inline + 1 });
+    return () => set({ inline: Math.max(0, g.store.inline - 1) });
+  }, [inline]);
+  useEffect(() => { if (scope) g.scope = scope; }, [scope]);
+  g.onFinish = () => {
+    // The provider reports the exact length a few seconds later; refresh the wallet then.
+    window.setTimeout(() => { void cache.invalidateQueries({ queryKey: ['credit-wallet'] }); void cache.invalidateQueries({ queryKey: ['wallet-ledger'] }); }, 15000);
+  };
 
   const ask = useCallback(async () => {
-    if (state !== 'idle') return;
-    setState('confirm');
+    if (g.store.state !== 'idle') return;
+    set({ state: 'confirm' });
     const { data } = await supabase.from('action_pricing').select('price_agorot').eq('action_key', 'ai_call_minute').maybeSingle();
-    setPricePerMinute(data ? agorotToCredits(Number(data.price_agorot)) : 0);
-  }, [state]);
+    set({ pricePerMinute: data ? agorotToCredits(Number(data.price_agorot)) : 0 });
+  }, []);
 
-  const cancel = useCallback(() => setState(current => (current === 'confirm' ? 'idle' : current)), []);
-
-  const finish = useCallback(() => {
-    stopTimer();
-    session.current = null;
-    setSpeaking(false);
-    const used = startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : 0;
-    startedAt.current = 0;
-    setState('idle');
-    if (used > 0) {
-      const minutes = Math.max(1, Math.ceil(used / 60));
-      const cost = pricePerMinute != null ? ` · כ ${(minutes * pricePerMinute).toLocaleString('he-IL', { maximumFractionDigits: 2 })} קרדיטים` : '';
-      toast.success(`השיחה עם ריטה הסתיימה · ${minutes} ${minutes === 1 ? 'דקה' : 'דקות'}${cost}`);
-      // The provider reports the exact length a few seconds later; refresh the wallet then.
-      window.setTimeout(() => { void cache.invalidateQueries({ queryKey: ['credit-wallet'] }); void cache.invalidateQueries({ queryKey: ['wallet-ledger'] }); }, 15000);
-    }
-  }, [cache, pricePerMinute]);
+  const cancel = useCallback(() => { if (g.store.state === 'confirm') set({ state: 'idle' }); }, []);
 
   const begin = useCallback(async () => {
-    if (state !== 'confirm') return;
-    setState('connecting');
+    if (g.store.state !== 'confirm') return;
+    if (scope) g.scope = scope;
+    unlockAudio();
+    set({ state: 'connecting', muted: false });
     try {
       const opened = await start({ data: {} });
-      limit.current = opened.max_seconds;
+      g.limit = opened.max_seconds;
       const { VoiceConversation } = await import('@elevenlabs/client');
       const mirror = (role: 'user' | 'assistant', content: string) => {
-        if (scope && content.trim()) window.dispatchEvent(new CustomEvent('rita:voice-turn', { detail: { scope, role, content: content.trim() } }));
+        if (g.scope && content.trim()) window.dispatchEvent(new CustomEvent('rita:voice-turn', { detail: { scope: g.scope, role, content: content.trim() } }));
       };
-      session.current = await VoiceConversation.startSession({
-        conversationToken: opened.token,
-        connectionType: 'webrtc',
+      // Only the attempt that is in use may move the state: an abandoned WebRTC try must not end the websocket call.
+      let attempt = 'webrtc';
+      const options = (mine: string) => ({
         dynamicVariables: opened.dynamic_variables,
         overrides: {
           agent: { firstMessage: opened.first_message },
           ...(opened.pronunciation.length ? { tts: { pronunciationDictionaryLocators: opened.pronunciation as never } } : {}),
         },
-        onConnect: ({ conversationId }) => {
-          startedAt.current = Date.now();
-          setSeconds(0);
-          setState('live');
+        onConnect: ({ conversationId }: { conversationId: string }) => {
+          if (attempt !== mine) return;
+          g.startedAt = Date.now();
+          set({ seconds: 0 });
+          set({ state: 'live' });
+          window.setTimeout(() => { g.session?.setVolume?.({ volume: 1 }); unmuteMedia(); }, 300);
+          dropTapUnmute();
+          tapUnmute = () => unmuteMedia();
+          document.addEventListener('pointerdown', tapUnmute, true);
           void bind({ data: { context_id: opened.context_id, conversation_id: conversationId } }).catch(() => undefined);
-          timer.current = window.setInterval(() => {
-            const elapsed = Math.round((Date.now() - startedAt.current) / 1000);
-            setSeconds(elapsed);
-            if (elapsed === limit.current - 30) toast.message('נשארו 30 שניות לפי יתרת הקרדיטים');
-            if (elapsed >= limit.current) void session.current?.endSession();
+          g.timer = window.setInterval(() => {
+            const elapsed = Math.round((Date.now() - g.startedAt) / 1000);
+            set({ seconds: elapsed });
+            if (elapsed === g.limit - 30) toast.message('נשארו 30 שניות לפי יתרת הקרדיטים');
+            if (elapsed >= g.limit) void g.session?.endSession();
           }, 1000);
         },
-        onMessage: ({ message, source }) => mirror(source === 'user' ? 'user' : 'assistant', message),
-        onModeChange: ({ mode }) => setSpeaking(mode === 'speaking'),
-        onDisconnect: () => finish(),
-        onError: (message) => { console.error('[rita-app-voice]', message); },
+        onMessage: ({ message, source }: { message: string; source: string }) => mirror(source === 'user' ? 'user' : 'assistant', message),
+        onModeChange: ({ mode }: { mode: string }) => set({ speaking: mode === 'speaking' }),
+        onDisconnect: () => { if (attempt === mine) finish(); },
+        onError: (message: unknown) => { console.error('[rita-app-voice]', mine, message); },
       });
+      // WebRTC first; if it does not connect within 12 seconds (some phones and networks block it), the same call over a websocket.
+      const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('voice_timeout')), ms))]);
+      const webrtc = VoiceConversation.startSession({ ...options('webrtc'), conversationToken: opened.token, connectionType: 'webrtc' } as never);
+      try {
+        g.session = await within(webrtc, 12000);
+      } catch (first) {
+        attempt = 'websocket';
+        void webrtc.then(s => s.endSession()).catch(() => undefined);
+        if (!opened.signed_url) throw first;
+        console.warn('[rita-app-voice] webrtc did not connect, trying websocket', first);
+        g.session = await within(VoiceConversation.startSession({ ...options('websocket'), signedUrl: opened.signed_url, connectionType: 'websocket' } as never), 12000);
+      }
     } catch (error) {
-      session.current = null;
-      setState('idle');
+      g.session = null;
+      set({ state: 'idle' });
       toast.error(ritaVoiceErrorMessage(error));
     }
-  }, [bind, finish, scope, start, state]);
+  }, [bind, scope, start]);
+
+  const toggleMute = useCallback(() => {
+    const muted = !g.store.muted;
+    g.session?.setMicMuted?.(muted);
+    set({ muted });
+  }, []);
 
   const end = useCallback(async () => {
-    if (!session.current) { finish(); return; }
-    setState('ending');
-    await session.current.endSession().catch(() => undefined);
-  }, [finish]);
+    if (!g.session) { finish(); return; }
+    set({ state: 'ending' });
+    await g.session.endSession().catch(() => undefined);
+  }, []);
 
-  return { state, speaking, seconds, pricePerMinute, ask, cancel, begin, end };
+  return { state: store.state, speaking: store.speaking, muted: store.muted, seconds: store.seconds, pricePerMinute: store.pricePerMinute, inlineShown: store.inline > 0, ask, cancel, begin, end, toggleMute };
 }
