@@ -3634,6 +3634,13 @@
       "when": 1797557157564,
       "tag": "0517_security_hardening_selected_findings",
       "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1797558624308,
+      "tag": "0518_rita_team_answers",
+      "breakpoints": true
     }
   ]
 }

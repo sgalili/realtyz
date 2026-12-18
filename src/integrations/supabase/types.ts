@@ -12155,6 +12155,37 @@ export type Database = {
           },
         ]
       }
+      rita_team_answers: {
+        Row: {
+          active: boolean
+          answer: string
+          created_at: string
+          created_by: string | null
+          id: string
+          notification_id: string | null
+          question: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          answer: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notification_id?: string | null
+          question: string
+        }
+        Update: {
+          active?: boolean
+          answer?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notification_id?: string | null
+          question?: string
+        }
+        Relationships: []
+      }
       rita_voice_runtime: {
         Row: {
           agent_id: string
