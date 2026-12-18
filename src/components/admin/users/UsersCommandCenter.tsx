@@ -1,3 +1,4 @@
+import { SwipeDismiss, markSeen, wasSeen } from './SwipeDismiss';
 import { SearchReveal } from '@/components/ui/search-reveal';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { flushSync } from 'react-dom';
@@ -694,6 +695,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     },
   });
   /** The latest reply after the reminder, if any. */
+  const [, setSeenTick] = useState(0);
+  useEffect(() => { const on = () => setSeenTick(t => t + 1); window.addEventListener('admin-reply-seen', on); return () => window.removeEventListener('admin-reply-seen', on); }, []);
   const replyAfter = (a: CommandAccount, at: string) => { const id = leadOf(a.phone)?.id; const r = id ? replies.data?.get(id) : undefined; return r && Date.parse(r.created_at) > Date.parse(at) ? r : null; };
   // A follow up task, offered after a reply or when a reminder went unanswered; created only after the green confirm.
   const [followFor, setFollowFor] = useState<string | null>(null);
@@ -824,11 +827,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             const r = replyAfter(a, lastNudge.created_at);
             const silent = !r && Date.now() - Date.parse(lastNudge.created_at) > 48 * 3600000;
             if (!r && !silent) return null;
-            return <div className={`mx-2.5 mt-2 space-y-1.5 rounded-lg px-2 py-1.5 text-xs ${r ? 'bg-success/10' : 'bg-amber-500/10'}`}>
+            // Seen (opened the chat) or swiped away: hidden until a newer reply or reminder arrives.
+            const seenAt = r ? r.created_at : lastNudge.created_at;
+            if (wasSeen(a.id, seenAt)) return null;
+            return <SwipeDismiss onDismiss={() => markSeen(a.id, seenAt)} className={`mx-2.5 mt-2 space-y-1.5 rounded-lg px-2 py-1.5 text-xs ${r ? 'bg-success/10' : 'bg-amber-500/10'}`}>
               <div className="flex items-center gap-2">
                 <MessageCircle className={`h-3.5 w-3.5 shrink-0 ${r ? 'text-success' : 'text-amber-600'}`} aria-hidden />
                 <span className="line-clamp-2 min-w-0 flex-1">{r ? <><b>{a.gender === 'female' ? 'ענתה' : 'ענה'} {ago(r.created_at)}{r.count > 1 ? ` (${r.count} הודעות)` : ''}:</b> "{r.content.slice(0, 140)}"</> : <>{a.gender === 'female' ? 'עוד לא ענתה' : 'עוד לא ענה'} לתזכורת ששלחת {ago(lastNudge.created_at)}</>}</span>
-                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => onOpenCrm(a)}>לשיחה</Button>}
+                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => { markSeen(a.id, r.created_at); onOpenCrm(a); }}>לשיחה</Button>}
                 <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-xs" aria-label="מטלת המשך" title="מטלת המשך" onClick={() => setFollowFor(f => f === a.id ? null : a.id)}><TaskBellIcon className="h-3.5 w-3.5 text-[#7c3aed]" /></Button>
               </div>
               {followFor === a.id && <div className="flex items-center gap-2 border-t border-border/60 pt-1.5">
@@ -836,7 +842,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs" onClick={() => setFollowFor(null)}>ביטול</Button>
                 <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={followTask.isPending} onClick={() => followTask.mutate({ a, name, replied: r?.content ?? null })}>יצירת מטלה (1)</Button>
               </div>}
-            </div>;
+            </SwipeDismiss>;
           })()}
           {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
