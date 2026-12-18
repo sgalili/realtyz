@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { BROKER_NAV_PATHS } from '@/lib/brokerNavigation';
+import { allClientsCount } from '@/lib/clientTypePresentation';
 import { Button } from '@/components/ui/button';
 import { APP_TOUR_EVENT } from '@/lib/appWalkthrough';
 import { HelpHint } from "@/components/tutorial/TutorialHost";
@@ -306,7 +307,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     const created = Date.parse(user.created_at ?? '');
     const key = `toraff:app-tour-auto:${user.id}`;
     try { if (!Number.isFinite(created) || Date.now() - created > 14 * 86400_000 || window.localStorage.getItem(key)) return; window.localStorage.setItem(key, '1'); } catch { return; }
-    const timer = window.setTimeout(() => window.dispatchEvent(new CustomEvent(APP_TOUR_EVENT, { detail: { menus: navItems.map(item => ({ path: item.url, title: item.title })) } })), 1500);
+    const timer = window.setTimeout(() => window.dispatchEvent(new CustomEvent(APP_TOUR_EVENT, { detail: { menus: navItems.map(item => ({ path: item.url, title: item.title })), landing: navItems.some(item => item.url === '/clients/all') ? '/clients/all?view=properties' : undefined } })), 1500);
     return () => window.clearTimeout(timer);
   }, [user?.id, roleLoading, roleError, navItems.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -315,7 +316,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     if (!counts || audience !== 'professional') return undefined;
     switch (url) {
       case '/command-center': return tasksTotal;
-      case '/clients/all': return counts.clients;
+      case '/clients/all': return allClientsCount(counts);
       case '/properties': return counts.listings;
       case '/developer-dashboard': return counts.projects;
       case '/inbox': return counts.chats;

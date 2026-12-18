@@ -2027,6 +2027,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const peopleLabel = lockedKind === 'seller' ? 'מוכרים' : lockedKind === 'landlord' ? 'משכירים' : 'לקוחות';
   const [ownerSearch, setOwnerSearch] = useSearchParams();
   const ownerView: 'properties' | 'clients' = ownerSearch.get('view') === 'clients' ? 'clients' : ownerSearch.get('view') === 'properties' ? 'properties' : allClients && !lockedKind ? 'clients' : 'properties';
+  // Kept in the URL (no new hook this deep in the component): ?deal=sale|rent.
+  const propertyDeal: 'sale' | 'rent' | null = ownerSearch.get('deal') === 'sale' ? 'sale' : ownerSearch.get('deal') === 'rent' ? 'rent' : null;
+  const setPropertyDeal = (d: 'sale' | 'rent' | null) => setOwnerSearch(current => { const next = new URLSearchParams(current); if (d) next.set('deal', d); else next.delete('deal'); return next; }, { replace: true });
   const setOwnerView = (v: 'properties' | 'clients') => setOwnerSearch(current => { const next = new URLSearchParams(current); next.set('view', v); return next; }, { replace: true });
   const clientCardPending = Boolean(selectedVoterId);
   const selectedClientKind = selectedVoter ? String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category ?? '') : '';
@@ -2158,7 +2161,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="mx-auto mb-2 mt-0.5 flex w-full max-w-xs rounded-full bg-muted p-1">
         {(['clients', 'properties'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} נכסים`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
       </div>}
-      {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : undefined} ownOnly hideBanner /></Suspense>}
+      {/* All clients, properties tab: sale / rent chips under the tabs, like the client type chips. */}
+      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="mb-2 flex justify-center gap-1.5">
+        {([[null, 'כל הנכסים', (ownerCounts?.sellers ?? 0) + (ownerCounts?.landlords ?? 0)], ['sale', 'למכירה', ownerCounts?.sellers], ['rent', 'להשכרה', ownerCounts?.landlords]] as const).map(([deal, label, n]) => { const on = propertyDeal === deal; return <button key={deal ?? 'all'} type="button" aria-pressed={on} onClick={() => setPropertyDeal(deal)} className={`h-7 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground'}`}><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
+      </div>}
+      {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage key={propertyDeal ?? 'all'} lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : propertyDeal ?? undefined} ownOnly hideBanner /></Suspense>}
       {/* Data Table */}
       {!embeddedLeadId && !managedLeadOpen && !(ownerKind && ownerView === 'properties') && <Card className="rounded-none border-0 bg-transparent shadow-none">
         {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
