@@ -11,6 +11,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
 import { leadModePatch, resolveRitaMode, workspaceRitaMode, type RitaMode } from '@/lib/ritaMode';
+import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
+import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
+import { OfficialBrokerInvitationPanel } from '@/components/admin/OfficialBrokerInvitationDialog';
 
 export type NudgeStatus = 'new' | 'active' | 'dormant' | 'stuck';
 /** The next thing a user should do in TORAFF, from what they already did. */
@@ -111,7 +114,8 @@ export function nudgeText(status: NudgeStatus, account: NudgeAccount, who: Who, 
  * Within 24 hours of the user's last message to Rita a free message goes out; otherwise only an approved template.
  */
 export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ensureLead }: {
-  target: { account: NudgeAccount; status: NudgeStatus; credits: number; step?: NextStep } | null;
+  /** firstInvite: an account we opened and imported that never signed in gets our standard first invitation, never a reminder. */
+  target: { account: NudgeAccount; status: NudgeStatus; credits: number; step?: NextStep; firstInvite?: { roles: string[] } } | null;
   /** The user's client card in my CRM: its Rita mode says how a reply in this chat is handled. */
   lead?: { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | null;
   /** No client card yet: the first mode change creates it. */
@@ -161,6 +165,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   useEffect(() => { if (target) { setChannel('personal'); setIdentity('self'); setWithLink(true); } }, [target]);
   useEffect(() => {
     if (!target) return;
+    if (target.firstInvite) { setText(renderBrokerInvitation(coldInvitationBody(target.account.gender, target.firstInvite.roles), { brokerName: firstName(target.account.full_name), authLink: personalBrokerLink(target.account.id) })); return; }
     if (!target.step) { setText(nudgeText(target.status, target.account, who, adminFirst, target.credits)); return; }
     const hi = `היי ${firstName(target.account.full_name)}`.trim();
     // From my own WhatsApp in my name they know who writes: just "היי". Rita, or anyone on the official number, says who she is.
@@ -206,6 +211,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
     if (checkin.data.rita === 'NOT_REGISTERED' || checkin.data.self === 'NOT_REGISTERED') { autoSent.current = true; void submit(); }
   }, [checkin.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const oneLine = (v: string) => v.replace(/\s+/g, ' ').trim();
+  const invite = !!target?.firstInvite;
   const free = channel === 'personal' || windowOpen.data === true;
   const preview = free ? text : checkinReady && oneLine(line) ? body.replace('{{1}}', name).replace('{{2}}', oneLine(line)) : '';
   const blocked = !phone || !preview.trim() || (channel === 'official' && windowOpen.isLoading);
@@ -260,16 +266,17 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
           </button>
         </div>
       </section>
-      <section className="space-y-1.5">
+      {invite && channel === 'official' && account ? <OfficialBrokerInvitationPanel broker={{ id: account.id, full_name: account.full_name }} useDiscoveredWhatsApp onClose={onClose} onSent={() => onSent(account, 'הזמנה ראשונה', 'הוואטסאפ הרשמי של TORAFF')} /> : <>
+      {!invite && <section className="space-y-1.5">
         <h3 className="text-sm font-bold">בשם מי נשלחת ההודעה</h3>
         <div role="radiogroup" aria-label="בשם מי נשלחת ההודעה" className="grid grid-cols-2 gap-2">
           {(['self', 'rita'] as const).map(w => <button key={w} type="button" role="radio" aria-checked={who === w} className={tile(who === w)} onClick={() => setIdentity(w)}>
             <IdentityAvatar who={w} className="h-8 w-8 shrink-0 rounded-full object-cover" />{w === 'self' ? 'בשמי' : 'בשם ריטה'}
           </button>)}
         </div>
-      </section>
+      </section>}
       <section className="space-y-1.5">
-        <h3 className="text-sm font-bold">ההודעה</h3>
+        <h3 className="text-sm font-bold">{invite ? 'הזמנה ראשונה' : 'ההודעה'}</h3>
         {!free && !checkin.isLoading && !checkinReady
           ? <div role="status" className="flex items-center gap-2 rounded-lg bg-amber-500/15 px-2.5 py-2 text-sm">
             <span className="min-w-0 flex-1">{submitting ? 'נשלחת לאישור מטא…' : TEMPLATE_STATE[tplState] ?? 'התבנית עוד לא מאושרת'}. בינתיים אפשר לשלוח מהוואטסאפ שלי.</span>
@@ -296,7 +303,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
             </div>
           </div>}
       </section>
-      {channel === 'personal' && <label className="flex items-center gap-2 text-sm">
+      {channel === 'personal' && !invite && <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" className="h-4 w-4 accent-[#25D366]" checked={withLink} onChange={e => setWithLink(e.target.checked)} />
         קישור להמשך השיחה בוואטסאפ הרשמי של TORAFF
       </label>}
@@ -304,12 +311,13 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
         <h3 className="text-sm font-bold">איך להמשיך אם {name} {account?.gender === 'female' ? 'תענה' : 'יענה'} בצ'אט הזה</h3>
         <RitaModeSelector label="אופן ההמשך בצ'אט הנוכחי" value={replyMode} identityScopes={leadScope} resolveScope={async () => `lead:${await getLeadId()}`} onChange={next => changeReplyMode(next)} />
       </section>}
-      <p className="text-xs text-muted-foreground">{after}{target?.step ? ` הצעד שמקדמים: ${NEXT_STEP_LABEL[target.step]}.` : ''}</p>
+      <p className="text-xs text-muted-foreground">{invite ? `ההזמנה הראשונה הקבועה, כמו מיבוא המתווכים. כש${name} ${account?.gender === 'female' ? 'תענה' : 'יענה'}, ריטה תשלח קישור כניסה אישי.` : after}{target?.step ? ` הצעד שמקדמים: ${NEXT_STEP_LABEL[target.step]}.` : ''}</p>
       <DialogFooter className="flex-row justify-between gap-2 sm:justify-between">
         <Button variant="outline" disabled={sending} onClick={onClose}>ביטול</Button>
         {/* One button: on my WhatsApp it opens the chat with the message ready to send; on the official number it sends now. */}
         <Button className="min-w-0 gap-2 whitespace-nowrap bg-success text-success-foreground hover:bg-success/90" disabled={blocked || sending} onClick={() => void send()}><IdentityAvatar who={who} className="h-6 w-6 shrink-0 rounded-full object-cover ring-1 ring-white/70" />{sending ? 'שולחת…' : sendLabel}</Button>
       </DialogFooter>
+      </>}
     </DialogContent>
   </Dialog>;
 }
