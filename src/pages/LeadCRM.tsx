@@ -2019,14 +2019,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
   const messageSentiment = getSentimentFromMessages(activeVoterMessages);
   const managedLeadOpen = showFullClientCard(user?.id, activeWorkspaceId, selectedVoter, selectedVoterId);
-  // Sellers and landlords open on their properties; ?view=clients shows the clients list.
   const ownerKind = lockedKind === 'seller' || lockedKind === 'landlord' || (allClients && !lockedKind);
   const { data: ownerCounts } = useSidebarCounts();
   const propertiesCount = lockedKind === 'seller' ? ownerCounts?.sellers : lockedKind === 'landlord' ? ownerCounts?.landlords : (ownerCounts ? (ownerCounts.sellers ?? 0) + (ownerCounts.landlords ?? 0) : undefined);
   const peopleCount = lockedKind === 'seller' ? ownerCounts?.sellerClients : lockedKind === 'landlord' ? ownerCounts?.landlordClients : ownerCounts?.clients;
   const peopleLabel = lockedKind === 'seller' ? 'מוכרים' : lockedKind === 'landlord' ? 'משכירים' : 'לקוחות';
   const [ownerSearch, setOwnerSearch] = useSearchParams();
-  const ownerView: 'properties' | 'clients' = ownerSearch.get('view') === 'clients' ? 'clients' : ownerSearch.get('view') === 'properties' ? 'properties' : allClients && !lockedKind ? 'clients' : 'properties';
+  // Every client page opens on its people (sellers, landlords, all clients); only ?view=properties (the first-login landing) opens on properties.
+  const ownerView: 'properties' | 'clients' = ownerSearch.get('view') === 'properties' ? 'properties' : 'clients';
   // Kept in the URL (no new hook this deep in the component): ?deal=sale|rent.
   const propertyDeal: 'sale' | 'rent' | null = ownerSearch.get('deal') === 'sale' ? 'sale' : ownerSearch.get('deal') === 'rent' ? 'rent' : null;
   const setPropertyDeal = (d: 'sale' | 'rent' | null) => setOwnerSearch(current => { const next = new URLSearchParams(current); if (d) next.set('deal', d); else next.delete('deal'); return next; }, { replace: true });
