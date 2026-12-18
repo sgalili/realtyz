@@ -440,7 +440,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-violet-500/15 text-violet-600`} title="מעקב פעילות" aria-label={`מעקב פעילות של ${name}`} onClick={() => onActivity(a)}><Activity className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="כרטיס CRM" aria-label={`כרטיס CRM של ${name}`} onClick={() => onOpenCrm(a)}><IdCard className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="כרטיס CRM" aria-label={`כרטיס CRM של ${name}`} onClick={() => openCrm(a)}><IdCard className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button type="button" className={`${iconBtn} ms-auto text-muted-foreground hover:bg-muted`} title="עוד" aria-label={`עוד פעולות עבור ${name}`}><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger>
@@ -496,7 +496,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
               {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
             </ul>}
-            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: ownListings(a.id), imported_count: importedListings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => onOpenCrm(a)} />
+            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: ownListings(a.id), imported_count: importedListings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => openCrm(a)} />
           </div>;
   };
   const listView = () => <Table>
@@ -689,6 +689,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     await userLeads.refetch();
     return (data as { id: string }).id;
   };
+  /** The user's client card in my CRM (never their own profile). The card stays open here, so the back arrow returns to it. */
+  function openCrm(a: CommandAccount) {
+    setOpenId(a.id);
+    const id = leadOf(a.phone)?.id;
+    if (id) { navigate(`/lead-crm/${id}`, { state: { crmReturnTo: window.location.pathname + window.location.search } }); return; }
+    onOpenCrm(a);
+  }
   const leadOf = (phone: string | null | undefined) => { const d = String(phone ?? '').replace(/\D/g, ''); return userLeads.data?.get(d.startsWith('0') ? `972${d.slice(1)}` : d) ?? null; };
   /** The gender to write in: my CRM card of the user wins (the database keeps both in sync), then the profile. */
   const genderOf = (a: { phone: string | null; gender?: string | null }) => leadOf(a.phone)?.gender ?? a.gender ?? null;
@@ -808,14 +815,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} className="h-10 w-10 [&>span]:scale-[1.2]" /></span>
             {selecting && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
-              <span className="flex shrink-0 flex-col items-center gap-[6px]"><span role="link" tabIndex={0} title={`כרטיס ה CRM של ${name}`} aria-label={`כרטיס ה CRM של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); onOpenCrm(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); onOpenCrm(a); } }} className="block shrink-0 cursor-pointer rounded-full"><Face account={a} /></span>
+              <span className="flex shrink-0 flex-col items-center gap-[6px]"><span role="link" tabIndex={0} title={`כרטיס ה CRM של ${name}`} aria-label={`כרטיס ה CRM של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); openCrm(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); openCrm(a); } }} className="block shrink-0 cursor-pointer rounded-full"><Face account={a} /></span>
               <ChevronDown aria-hidden className={`pointer-events-none block h-4 w-4 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-180' : ''}`} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
                   {licenseOf?.(a.id) && <LicenseShield state={licenseOf(a.id)!} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
                   {/* No role label: the name gets the room. Only a Super Admin stands out, by a red name. */}
-                  <span role="link" onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); onOpenCrm(a); }} className={`min-w-0 cursor-pointer truncate text-sm font-bold hover:underline ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={`כרטיס ה CRM של ${name}`}>{name}</span>
+                  <span role="link" onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); openCrm(a); }} className={`min-w-0 cursor-pointer truncate text-sm font-bold hover:underline ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={`כרטיס ה CRM של ${name}`}>{name}</span>
                   {!genderSaved[a.id] && genderOf(a) !== 'male' && genderOf(a) !== 'female' && <span role="radiogroup" aria-label="מגדר" className="flex shrink-0" onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <span key={g} role="radio" aria-checked={false} tabIndex={0} aria-label={label} title={label} className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-base hover:bg-accent ${g === 'male' ? 'text-gender-male' : 'text-gender-female'} ${saveGender.isPending ? 'pointer-events-none opacity-50' : ''}`} onClick={e => { e.stopPropagation(); saveGender.mutate({ a, g }); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); saveGender.mutate({ a, g }); } }}>{icon}</span>)}</span>}
                   <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-14`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
@@ -856,7 +863,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <div className="flex items-center gap-2">
                 <MessageCircle className={`h-3.5 w-3.5 shrink-0 ${r ? 'text-success' : 'text-amber-600'}`} aria-hidden />
                 <span className="line-clamp-2 min-w-0 flex-1">{r ? <><b>{a.gender === 'female' ? 'ענתה' : 'ענה'} {ago(r.created_at)}{r.count > 1 ? ` (${r.count} הודעות)` : ''}:</b> "{r.content.slice(0, 140)}"</> : <>{a.gender === 'female' ? 'עוד לא ענתה' : 'עוד לא ענה'} לתזכורת ששלחת {ago(lastNudge.created_at)}</>}</span>
-                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => { markSeen(a.id, r.created_at); const id = leadOf(a.phone)?.id; if (id) navigate(`/inbox?lead=${encodeURIComponent(id)}&channel=whatsapp`, { state: buildClientChatNavigation({ leadId: id, name: a.full_name?.trim() || 'ללא שם', avatarUrl: a.avatar_url ?? null, returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY }) }); else onOpenCrm(a); }}>לשיחה</Button>}
+                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => { markSeen(a.id, r.created_at); const id = leadOf(a.phone)?.id; if (id) navigate(`/inbox?lead=${encodeURIComponent(id)}&channel=whatsapp`, { state: buildClientChatNavigation({ leadId: id, name: a.full_name?.trim() || 'ללא שם', avatarUrl: a.avatar_url ?? null, returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY }) }); else openCrm(a); }}>לשיחה</Button>}
                 <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-xs" aria-label="מטלת המשך" title="מטלת המשך" onClick={() => setFollowFor(f => f === a.id ? null : a.id)}><TaskBellIcon className="h-3.5 w-3.5 text-[#7c3aed]" /></Button>
               </div>
               {followFor === a.id && <div className="flex items-center gap-2 border-t border-border/60 pt-1.5">

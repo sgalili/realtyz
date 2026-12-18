@@ -43,6 +43,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218230000_app_source_reports', what: 'זיהוי שינויים שעוד לא פורסמו באתר, לנקודה הכתומה במגן' },
   { name: '20261218235000_broker_wa_audit', what: 'ביקורת מספרי וואטסאפ של מתווכים ודגימה חוזרת ביד2 מקו הסריקה בלבד' },
   { name: '20261219001000_broker_wa_audit_fast', what: 'בדיקת התאמת מספרי וואטסאפ מהירה, בלי חריגת זמן' },
+  { name: '20261219010000_user_activity_truth', what: 'כרטיסי משתמשים: רק פעילות אמיתית של המשתמש, וזיהוי הזמנה מכל ערוץ' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
