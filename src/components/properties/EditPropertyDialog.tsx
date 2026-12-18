@@ -74,6 +74,8 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
   const [attributes,setAttributes] = useState<Record<string,unknown>>({});
   const [parking, setParking] = useState(false);
   const [elevator, setElevator] = useState(false);
+  // Exclusivity is only what the broker marks here; an imported ad's own flag never counts.
+  const [brokerExclusive, setBrokerExclusive] = useState(false);
   const [balcony, setBalcony] = useState(false);
   const [safeRoom, setSafeRoom] = useState(false);
   const [storage, setStorage] = useState(false);
@@ -142,6 +144,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
     setDirections(extras.directions ?? '');
     setParking(Boolean(p.parking ?? extras.parking));
     setElevator(Boolean(p.elevator ?? extras.elevator));
+    setBrokerExclusive(meta?.advertiser_override?.exclusive === true);
     setBalcony(Boolean(extras.balcony));
     setSafeRoom(Boolean(extras.safe_room));
     setStorage(Boolean(extras.storage));
@@ -247,6 +250,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
           image_url: (photos[0] as string | undefined) ?? null,
           source_metadata: {
             ...(saved.source_metadata ?? {}),
+            advertiser_override: { ...(saved.source_metadata?.advertiser_override ?? {}), exclusive: brokerExclusive },
             photos,
             videos,
             // Images removed in this edit are blocklisted forever.
@@ -507,6 +511,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
                   ['מיזוג אוויר', airConditioning, setAirConditioning],
                   ['משופץ', renovated, setRenovated],
                   ['סורגים', bars, setBars],
+                  ['בבלעדיות שלי ושל המשרד', brokerExclusive, setBrokerExclusive],
                 ] as const).map(([label, val, setter]) => (
                   <label key={label} className="flex items-center gap-2 cursor-pointer text-sm">
                     <Checkbox checked={val} onCheckedChange={(v) => (setter as any)(Boolean(v))} />

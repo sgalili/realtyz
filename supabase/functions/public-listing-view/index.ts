@@ -6,6 +6,8 @@ import { verifiedSourceLicense, licenseNumber, publicYad2AdUrl } from "../_share
 import { publicDeveloperDetails } from '../_shared/publicDeveloperDetails.ts';
 import { publicPricing, boardPublisherName, publisherDisplayKind, privatePublisherAvatar } from '../_shared/publicListingVisibility.ts';
 import { advertiserText, affiliatedOffice } from '../_shared/advertiserIdentity.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('public-listing-view', '2026-12-19a');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -168,6 +170,34 @@ Deno.serve(async (req) => {
       : { data: [] as any[] };
     const ownerMap = new Map((owners ?? []).map((o: any) => [o.id, o.full_name]));
     const { data: affiliatedBrand } = await admin.from('white_label_settings').select('agency_name,logo_url,landscape_logo_url').eq('agency_name', 'אנגלו סכסון הרצליה').order('created_at', { ascending: true }).limit(1).maybeSingle();
+    // The imported ad's broker may already be in our database (by licence): their photo and office logo come from there.
+    const importedLicences = [...new Set([listing, ...(workspaceRows ?? [])]
+      .filter((r: any) => r.source && r.source !== "manual").map((r: any) => verifiedSourceLicense((r.source_metadata ?? {}) as Record<string, any>)).filter(Boolean))] as string[];
+    const knownBrokers = new Map<string, { avatar: string | null; logo: string | null; office: string | null }>();
+    if (importedLicences.length) {
+      const [{ data: byProfile }, { data: byImport }] = await Promise.all([
+        admin.from("profiles").select("id, avatar_url, broker_license_number").in("broker_license_number", importedLicences),
+        admin.from("admin_broker_onboarding").select("user_id, imported_license_number").in("imported_license_number", importedLicences),
+      ]);
+      const ids = new Map<string, string>();
+      for (const r of byImport ?? []) if (r.user_id && r.imported_license_number) ids.set(String(r.user_id), String(r.imported_license_number));
+      for (const r of byProfile ?? []) if (r.id && r.broker_license_number) ids.set(String(r.id), String(r.broker_license_number));
+      const userIds = [...ids.keys()];
+      const [{ data: people }, { data: brands }] = userIds.length ? await Promise.all([
+        admin.from("profiles").select("id, avatar_url").in("id", userIds),
+        admin.from("white_label_settings").select("user_id, agency_name, logo_url, landscape_logo_url").in("user_id", userIds),
+      ]) : [{ data: [] as any[] }, { data: [] as any[] }];
+      for (const [id, lic] of ids) {
+        const person = (people ?? []).find((p: any) => p.id === id);
+        const brand = (brands ?? []).find((b: any) => b.user_id === id);
+        const prev = knownBrokers.get(lic);
+        knownBrokers.set(lic, {
+          avatar: prev?.avatar || person?.avatar_url || null,
+          logo: prev?.logo || brand?.logo_url || brand?.landscape_logo_url || null,
+          office: prev?.office || advertiserText(brand?.agency_name) || null,
+        });
+      }
+    }
     const attributionFor = (row: Record<string, any>) => {
       if (!row.source || row.source === "manual") {
         const kind = publisherDisplayKind(row.features?.publisher_type ?? row.source_metadata?.publisher_kind, (ownerRoles ?? []).map(item => item.role));
@@ -179,16 +209,17 @@ Deno.serve(async (req) => {
       const office = txt(m.agency_name) ?? txt(m.office_name) ?? txt(m.merchant_name);
       const licence = verifiedSourceLicense(m);
       const affiliation = affiliatedOffice(name, affiliatedBrand);
+      const known = licence ? knownBrokers.get(licence) : undefined;
       // "בלעדיות" on Yad2 means a broker/agency posted the ad, never a private owner.
       const exclusive = [row.additional_details, row.attributes].some((d: any) => d?.isAssetExclusive === true);
       const broker = exclusive || !!licence || !!office || ["broker", "agency"].includes(m.publisher_kind);
       return {
         publisher_kind: publisherDisplayKind(m.publisher_kind ?? (broker ? "broker" : "private")),
         broker_name: boardPublisherName(name, publisherDisplayKind(m.publisher_kind ?? (broker ? "broker" : "private"))),
-        office_name: office ?? affiliation?.office_name ?? null,
+        office_name: office ?? affiliation?.office_name ?? known?.office ?? null,
         broker_license_number: licence,
-        broker_avatar_url: txt(m.broker_avatar_url) ?? txt(m.contact_avatar_url),
-        agency_logo_url: affiliation?.agency_logo_url ?? txt(m.office_logo_url) ?? txt(m.agency_logo_url) ?? txt(m.avatar_url) ?? (broker ? null : privatePublisherAvatar(row.owner_id ?? row.id, name)),
+        broker_avatar_url: txt(m.broker_avatar_url) ?? txt(m.contact_avatar_url) ?? known?.avatar ?? null,
+        agency_logo_url: affiliation?.agency_logo_url ?? txt(m.office_logo_url) ?? txt(m.agency_logo_url) ?? txt(m.avatar_url) ?? known?.logo ?? (broker ? null : privatePublisherAvatar(row.owner_id ?? row.id, name)),
       };
     };
     // The broker's own edit of the advertiser wins; an emptied field stays empty on purpose.
@@ -196,8 +227,11 @@ Deno.serve(async (req) => {
       const base = attributionFor(row);
       const o = row.source_metadata?.advertiser_override;
       if (!o || typeof o !== "object") return base;
+      // "בבלעדיות" shows only when the broker marked it; an imported ad's flag never counts.
+      const marked = { ...base, broker_exclusive: o.exclusive === true };
+      if (!["office_name", "broker_name", "license", "logo_url"].some(k => k in o)) return marked;
       const t = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-      return { ...base, office_name: t(o.office_name) || null, broker_name: t(o.broker_name) || null, broker_license_number: licenseNumber(t(o.license)) || null, agency_logo_url: t(o.logo_url) || null };
+      return { ...marked, office_name: t(o.office_name) || null, broker_name: t(o.broker_name) || null, broker_license_number: licenseNumber(t(o.license)) || null, agency_logo_url: t(o.logo_url) || null };
     };
     for (const row of [listing, ...(workspaceRows ?? [])]) (row as any).__attr = withOverride(row as any);
     const strip = (r: any) => { const { source_metadata: _m, owner_id: _o, __attr: _a, ...rest } = r; return rest; };

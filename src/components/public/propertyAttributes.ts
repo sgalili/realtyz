@@ -4,7 +4,7 @@
 // public details page renders a clean icon-based grid (RTL).
 import type { LucideIcon } from 'lucide-react';
 import {
-  Accessibility, Armchair, Award, BadgeCheck, Bath, Bed, Building, CalendarDays, Car, CarFront,
+  Accessibility, Armchair, BadgeCheck, Bath, Bed, Building, CalendarDays, Car, CarFront,
   Compass, DoorOpen, Dog, Fence, Flame, GraduationCap, Hash, Layers, MapPin, Maximize2, Receipt,
   Ruler, School, ShieldCheck, Snowflake, Store, Trees, Utensils, Waves, Wallet, Wrench,
 } from 'lucide-react';
@@ -114,7 +114,6 @@ const TRANSLATIONS: Record<string, [string, LucideIcon]> = {
   isrenovated: ['משופץ', Wrench],
   renovated: ['משופץ', Wrench],
   ispillarbuilding: ['בניין על עמודים', Building],
-  isassetexclusive: ['בבלעדיות', Award],
   pool: ['בריכה', Waves],
   garden: ['גינה', Trees],
   yard: ['חצר', Trees],

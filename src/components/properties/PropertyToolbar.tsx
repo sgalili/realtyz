@@ -91,8 +91,8 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
 
   // display:contents lets the toolbar stick for the whole expanded card, not only inside this wrapper; it sits 8px closer to the title.
   return <div dir="rtl" className="contents" onClick={event => event.stopPropagation()}>
-    <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-2 mb-5 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="flex h-10 min-w-0 items-center justify-center gap-1.5 overflow-x-auto whitespace-nowrap sm:gap-2">
+    <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-4 mb-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+      <div className="flex h-10 w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto whitespace-nowrap sm:max-w-xl sm:gap-3">
         {button('activity', 'rita', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
         {button('share', 'chats', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button(null, 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
@@ -104,7 +104,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
       </div>
     </div>
 
-    <div className="-mt-3 mb-5 empty:hidden">
+    <div className="mb-3 empty:hidden">
     {tool === 'activity' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<Activity className={icon} strokeWidth={1.8} />} title={`פעילות הנכס: ${title}`} onClose={() => setTool(null)}>
       <ListingActivityDialog inline listingId={listingId} title={title} open onOpenChange={open => { if (!open) setTool(null); }} />
     </CardToolPanel>}
