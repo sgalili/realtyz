@@ -818,6 +818,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       </DialogContent>
     </Dialog>
 
-    <UserNudgeDialog target={nudge} adminFirst={adminFirst} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
+    <UserNudgeDialog target={nudge} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
   </section>;
 }
