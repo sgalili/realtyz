@@ -32,12 +32,13 @@ export function useUsersPulse(ids: string[], enabled = true) {
       const { data: rows } = await supabase.from('rita_live_messages').select('session_id,role,channel,created_at').in('session_id', [...owner.keys()]).limit(20000);
       for (const r of (rows ?? []) as { session_id: string; role: string; channel: string | null; created_at: string }[]) {
         const id = owner.get(r.session_id);
-        add(messages, id);
+        // Only what the user sent (typed, recorded, or an automatic reply from their phone): Rita's own messages never count as theirs.
+        if (r.role === 'user') add(messages, id);
         if (r.role === 'user') seen(id, r.channel === 'whatsapp' ? 'whatsapp' : 'rita', r.created_at);
       }
     }
     const { data: drawer } = await supabase.from('ai_drawer_history').select('user_id,role,created_at').in('user_id', scope).limit(20000);
-    for (const r of (drawer ?? []) as { user_id: string; role: string; created_at: string }[]) { add(messages, r.user_id); if (r.role === 'user') seen(r.user_id, 'rita', r.created_at); }
+    for (const r of (drawer ?? []) as { user_id: string; role: string; created_at: string }[]) { if (r.role === 'user') { add(messages, r.user_id); seen(r.user_id, 'rita', r.created_at); } }
     const list = scope.join(',');
     const { data: own } = await supabase.from('listings').select('workspace_owner_id,user_id,created_at').or(`workspace_owner_id.in.(${list}),user_id.in.(${list})`).limit(20000);
     for (const r of (own ?? []) as { workspace_owner_id: string | null; user_id: string | null; created_at: string | null }[]) { const id = r.workspace_owner_id ?? r.user_id; add(listings, id); seen(id, 'listing', r.created_at); }
