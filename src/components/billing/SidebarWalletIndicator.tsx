@@ -1,3 +1,4 @@
+import { useAutoTopupTrigger } from '@/components/billing/WalletAutoTopup';
 import { AlertTriangle, HelpCircle, Wallet } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { useQuery } from '@tanstack/react-query';
@@ -61,6 +62,7 @@ export function SidebarWalletIndicator() {
   const { data, isLoading } = useCreditWallet();
   const incoming = useIncomingLeadsCount();
   const balance = Number(data?.balance ?? 0);
+  useAutoTopupTrigger(balance, !isLoading && !!data);
   const locked = !!data?.lockedAt;
   const { isTeamMember, isDeveloper, isAffiliateOnly, isPropertyOwnerOnly, isPropertySeekerOnly, loading, error } = useUserRole();
   // Every account except pure seekers sees the leads shortcut, even with zero leads or while roles load.

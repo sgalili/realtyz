@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowDownLeft, ChevronDown, CreditCard, Plus, Wallet as WalletIcon, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, ChevronDown, CreditCard, FileText, Plus, Wallet as WalletIcon, X } from 'lucide-react';
+import { WalletAutoTopup } from '@/components/billing/WalletAutoTopup';
 import { ACTION_META, fmtCompactCredits, fmtCredits, ilsToCredits, parseActionNote } from '@/lib/credits';
 import { fmtILS } from '@/lib/formatCurrency';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,6 +25,7 @@ type LedgerRow = {
   actor_id?: string | null; actor_name?: string | null;
   details?: { channel?: string; seconds?: number; minutes?: number; summary?: string } | null;
 };
+type Invoice = { order_id: string; paid_at: string | null; amount_ils: number; title: string; invoice_url: string | null; invoice_number: string | null; auto_topup: boolean };
 type Card = { id: string; brand: string | null; last4: string | null; exp_month: number | null; exp_year: number | null; status: string; auto_recharge_enabled: boolean; recharge_amount: number; last_charge_error: string | null };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -96,6 +98,24 @@ export default function Wallet() {
   });
 
   // Only real movements are shown: system adjustments and the daily bonus are hidden; the signup gift appears once.
+  // Grow's tax invoice receipts of paid orders, matched to their deposit row by order or by time.
+  const { data: invoices = [] } = useQuery({
+    queryKey: ['wallet-invoices', ws], enabled: !!ws, staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)('get_my_payment_invoices');
+      if (error) return [];
+      return ((data ?? []) as Invoice[]).filter(i => !!i.invoice_url);
+    },
+  });
+  const invoiceFor = (r: LedgerRow): Invoice | null => {
+    if (r.type !== 'topup' || !invoices.length) return null;
+    const byRef = invoices.find(i => i.order_id === r.reference_id);
+    if (byRef) return byRef;
+    const at = Date.parse(r.created_at);
+    const near = invoices.filter(i => i.paid_at && Math.abs(Date.parse(i.paid_at) - at) < 15 * 60 * 1000).sort((a, b) => Math.abs(Date.parse(a.paid_at!) - at) - Math.abs(Date.parse(b.paid_at!) - at));
+    return near[0] ?? null;
+  };
+  const invoiceLink = (inv: Invoice) => <a href={inv.invoice_url!} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-sm font-semibold text-primary hover:bg-muted"><FileText className="h-4 w-4" aria-hidden />חשבונית{inv.invoice_number ? ` ${inv.invoice_number}` : ''}<span className="text-xs font-normal text-muted-foreground">לצפייה והדפסה</span></a>;
   const visible = useMemo(() => visibleLedger(ledger), [ledger]);
   const deposits = useMemo(() => visible.filter((r) => r.amount_ils > 0 && DEPOSIT_TYPES.has(r.type)), [visible]);
   const payments = useMemo(() => visible.filter((r) => r.amount_ils < 0 || !DEPOSIT_TYPES.has(r.type)), [visible]);
@@ -164,6 +184,7 @@ export default function Wallet() {
           </span>
           {amount(r.amount_ils)}
         </button>
+        {invoiceFor(r) && <div className={cn('pb-3', nested ? 'ps-6' : 'ps-13 pe-3')}>{invoiceLink(invoiceFor(r)!)}</div>}
         {open && detailList(r)}
       </li>
     );
@@ -253,6 +274,7 @@ export default function Wallet() {
       </Tabs>}
       <GrowSubscriptionPurchase />
       {savedGrowCard.data && !savedGrowCard.data.revoked_at && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="flex items-center gap-2"><CreditCard className="h-4 w-4" />{savedGrowCard.data.brand} · {savedGrowCard.data.last4}</span><Button variant="outline" disabled={revokeGrow.isPending} onClick={() => revokeGrow.mutate()}>ביטול הרשאת חיוב</Button></div>}
+      {savedGrowCard.data && !savedGrowCard.data.revoked_at && <WalletAutoTopup card={{ brand: savedGrowCard.data.brand, last4: savedGrowCard.data.last4 }} />}
 
 
     </div>
