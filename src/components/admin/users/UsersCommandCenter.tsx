@@ -575,7 +575,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       if (notInvited(id)) return { status: 'waiting', facts: '', fixed: renderBrokerInvitation(coldInvitationBody(gender, /יזמ/.test(roleLabel(id)) ? ['developer'] : ['agent']), { brokerName: firstName(a.full_name), authLink: personalBrokerLink(id) }) };
       return { status: 'waiting', facts: [`לא נרשם בעצמו: פתחנו עבורו חשבון${importedListings(id) ? ` וייבאנו ${importedListings(id)} נכסים` : ''}`, 'קיבל הזמנה ראשונה ועוד לא נכנס ולא אימת קוד', roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null, gender === 'female' ? 'אישה' : gender === 'male' ? 'גבר' : null].filter(Boolean).join(', ') };
     }
-    return { status: statusOf(a), line: stepLine(nextStepOf(a), a, false, nudgeOf(statusOf(a)), credits ?? 0), facts: [
+    // Same rule as the card: the next open step, skipping the one the last reminder already pushed.
+    const lastNudgeText = (notes.data?.[id] ?? []).find(n => n.kind === 'nudge')?.content ?? null;
+    return { status: statusOf(a), line: stepLine(pushStepOf(a, lastNudgeText), a, false, nudgeOf(statusOf(a)), credits ?? 0), facts: [
       `נרשם לפני ${days} ימים`, roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null,
       `נכסים שהעלה בעצמו: ${ownListings(id)}`, importedListings(id) ? `נכסים שייבאנו עבורו: ${importedListings(id)}` : null,
       `קונים: ${buyersOf(id)}`, `הודעות לריטה: ${pulse.messagesOf(id)}`,
