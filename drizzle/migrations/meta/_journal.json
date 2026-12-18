@@ -3802,6 +3802,13 @@
       "when": 1797593434995,
       "tag": "0541_run_pending_invite_delivery_error",
       "breakpoints": true
+    },
+    {
+      "idx": 542,
+      "version": "7",
+      "when": 1797593494995,
+      "tag": "0542_bulk_mode_fast",
+      "breakpoints": true
     }
   ]
 }

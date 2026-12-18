@@ -716,7 +716,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const userLeads = useQuery({
     queryKey: ['admin-user-leads', user?.id, phoneVariants.join(',')], enabled: !!user?.id && phoneVariants.length > 0, staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from('leads').select('id, full_name, phone_number, rita_mode, ai_autopilot, gender').eq('assigned_to', user!.id).in('phone_number', phoneVariants);
+      // By phone digits on the server, so a number typed with dashes or a duplicate card still shows its real mode.
+      const viaDigits = await supabase.rpc('admin_leads_by_digits' as never, { _digits: shownPhones } as never);
+      const { data, error } = viaDigits.error ? await supabase.from('leads').select('id, full_name, phone_number, rita_mode, ai_autopilot, gender').eq('assigned_to', user!.id).in('phone_number', phoneVariants) : { data: viaDigits.data as unknown as { phone_number: string | null }[], error: null };
       if (error) throw error;
       const byDigits = new Map<string, { id: string; full_name: string | null; rita_mode: string | null; ai_autopilot: boolean | null; gender: string | null }>();
       for (const l of data ?? []) { const d = String(l.phone_number ?? '').replace(/\D/g, ''); byDigits.set(d.startsWith('0') ? `972${d.slice(1)}` : d, l as never); }
