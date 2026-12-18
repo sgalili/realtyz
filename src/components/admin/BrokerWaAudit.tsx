@@ -123,7 +123,7 @@ export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive:
 }
 
 /** A mismatch found in Yad2: replace the saved number with the one Yad2 gives now, after an inline confirmation. */
-function FixNumber({ brokerId, phone }: { brokerId: string; phone: string }) {
+export function FixNumber({ brokerId, phone }: { brokerId: string; phone: string }) {
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);

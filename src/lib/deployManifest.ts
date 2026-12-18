@@ -54,6 +54,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219090000_bulk_mode_fast', what: 'מצב מענה מרובה מהיר, כולל כרטיסים כפולים לאותו טלפון' },
   { name: '20261219100000_all_users_rita_autopilot', what: 'הרצה חד פעמית: כל המשתמשים במצב מענה אוטומטי בשם ריטה' },
   { name: '20261219110000_broker_wa_audit_targeted', what: 'בדיקה חוזרת ביד 2 למתווכים שההודעה אליהם לא נמסרה' },
+  { name: '20261219120000_broker_wa_audit_targeted_unblock', what: 'בדיקה חוזרת ביד 2 רצה גם כשדגימה קודמת עוד פתוחה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
