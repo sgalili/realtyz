@@ -35,13 +35,19 @@
   background: radial-gradient(circle at 50% 30%, #1f1d18, #0a0a0b 75%); }
 /* Rita steps out of the coin: the lower body is clipped by the circle, the head rises above the rim. */
 .explainer-medallion-rita { overflow: visible; }
-.explainer-rita-pop { position: absolute; left: -32px; right: -32px; bottom: 2px; height: calc(76px + 36px); overflow: hidden; pointer-events: none;
-  -webkit-mask: linear-gradient(#000 0 0) top / 100% 42px no-repeat, radial-gradient(circle 38px at 50% calc(100% - 38px), #000 98%, transparent 100%);
-  mask: linear-gradient(#000 0 0) top / 100% 42px no-repeat, radial-gradient(circle 38px at 50% calc(100% - 38px), #000 98%, transparent 100%); }
-.explainer-rita-pop img { position: absolute; top: 0; left: 50%; translate: -50% 0; height: 315px; width: auto; max-width: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
-.explainer-rita-pop[data-pose="pointing"] img { height: 205px; }
-.explainer-rita-pop[data-pose="signature"] img, .explainer-rita-pop[data-pose="properties"] img { translate: -40% 0; }
-.explainer-rita-pop[data-pose="groups"] img { translate: -62% 0; }
+/* Everything above the coin's middle line (head, hair, hands and what she holds) is shown whole; below it only what is inside the circle.
+   --h: image height, --f: where on the image the coin's middle line falls (her hips), --cx: her body's horizontal center on the image. */
+.explainer-rita-pop { --h: 290px; --f: .42; --cx: .43; position: absolute; left: 50%; translate: -50% 0; width: 280px; bottom: 2px; height: calc(var(--h) * var(--f) + 38px); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 38px) no-repeat, radial-gradient(circle 38px at 50% calc(100% - 38px), #000 98%, transparent 100%);
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 38px) no-repeat, radial-gradient(circle 38px at 50% calc(100% - 38px), #000 98%, transparent 100%); }
+.explainer-rita-pop img { position: absolute; top: 0; left: 50%; translate: calc(var(--cx) * -100%) 0; height: var(--h); width: auto; max-width: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
+.explainer-rita-pop[data-flip] img { scale: -1 1; translate: calc((1 - var(--cx)) * -100%) 0; }
+.explainer-rita-pop[data-pose="client"] { --cx: .44; }
+.explainer-rita-pop[data-pose="inquiries"] { --cx: .44; }
+.explainer-rita-pop[data-pose="groups"] { --cx: .70; }
+.explainer-rita-pop[data-pose="properties"] { --cx: .40; }
+.explainer-rita-pop[data-pose="signature"] { --cx: .30; }
+.explainer-rita-pop[data-pose="pointing"] { --h: 205px; --f: .52; --cx: .57; }
 /* Buttons in a step: the screen's own color, the icon always white. */
 .explainer-action svg, .explainer-action svg.lucide-megaphone, .explainer-action svg.lucide-file-signature, .explainer-action svg.lucide-file-pen-line { color: #fff !important; stroke: #fff !important; }
 
