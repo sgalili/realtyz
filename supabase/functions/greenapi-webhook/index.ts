@@ -10,6 +10,8 @@ import { greenWebhookToken } from "../_shared/greenApi.ts";
 import { safeEqual } from "../_shared/authz.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getStateInstance } from "../_shared/greenApi.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("greenapi-webhook", "2026-12-18a");
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -155,6 +157,15 @@ Deno.serve(async (req) => {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
           body: JSON.stringify({ instance, sender, externalId, text, timestamp }),
         }).catch((error) => console.error('[greenapi-webhook] campaign_reply_forward_failed', String(error)));
+        // A client's message that implies a tour, a call or a reminder is prepared as a task for the broker's approval.
+        const owner = await personalOwner(admin, instance);
+        if (owner && owner !== 'failed') {
+          const job = fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/task-suggest`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+            body: JSON.stringify({ owner, phone: sender.replace(/@c\.us$/, ''), text, source: 'whatsapp_personal', source_key: `green:${instance}:${externalId}` }),
+          }).catch((error) => console.error('[greenapi-webhook] task_suggest_failed', String(error)));
+          (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+        }
       }
       if (logged === 'stored') return json({ ok: true, logged: true });
       console.error('[greenapi-webhook] incoming_routing_disabled', { webhook_type: type, has_instance: Boolean(payload?.instanceData?.idInstance), has_sender: Boolean(payload?.senderData?.sender) });
@@ -192,12 +203,19 @@ Deno.serve(async (req) => {
 
 
 // Personal (customer owned) instances only; the scanner lane and unknown instances stay untouched.
-async function logPersonalMessage(admin: any, instance: string, type: string, payload: any): Promise<'stored' | 'skipped' | 'failed'> {
+async function personalOwner(admin: any, instance: string): Promise<string | null | 'failed'> {
   const owner = await admin.from('workspace_whatsapp_settings').select('workspace_owner_id').eq('green_api_instance_id', instance).eq('connection_type', 'qr_session').maybeSingle();
   if (owner.error) return 'failed';
-  const secondary = owner.data?.workspace_owner_id ? { data: null, error: null } : await admin.from('personal_whatsapp_accounts').select('workspace_owner_id').eq('green_api_instance_id', instance).eq('qr_status', 'connected').maybeSingle();
+  if (owner.data?.workspace_owner_id) return owner.data.workspace_owner_id;
+  const secondary = await admin.from('personal_whatsapp_accounts').select('workspace_owner_id').eq('green_api_instance_id', instance).eq('qr_status', 'connected').maybeSingle();
   if (secondary.error) return 'failed';
-  const workspaceOwner = owner.data?.workspace_owner_id ?? secondary.data?.workspace_owner_id;
+  return secondary.data?.workspace_owner_id ?? null;
+}
+
+async function logPersonalMessage(admin: any, instance: string, type: string, payload: any): Promise<'stored' | 'skipped' | 'failed'> {
+  const found = await personalOwner(admin, instance);
+  if (found === 'failed') return 'failed';
+  const workspaceOwner = found;
   if (!workspaceOwner) return 'skipped';
   const externalId = String(payload?.idMessage ?? '');
   if (!externalId) return 'skipped';

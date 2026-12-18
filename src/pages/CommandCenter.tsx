@@ -64,6 +64,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { PropertyNotesCard } from '@/components/tasks/PropertyNotesCard';
+import { SuggestedTasksCard } from '@/components/tasks/SuggestedTasksCard';
 import { TasksHubList } from '@/components/tasks/TasksHubList';
 import {
   IncomingLeadsPanel,
@@ -522,6 +523,7 @@ function ProfessionalCommandCenter() {
         </div>
 
 
+        <SuggestedTasksCard />
         {tab === 'tours' ? (
           <ScheduledToursCard focusId={searchParams.get('focus')} view={taskView} onViewChange={setTaskView} month={taskMonth} onMonthChange={setTaskMonth} />
         ) : tab === 'leads' || tab === 'demos' ? (
