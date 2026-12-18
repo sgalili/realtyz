@@ -570,11 +570,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const visibleKey = visible.map(r => r.a.id).join(',');
   useEffect(() => { onVisibleIds(visibleKey ? visibleKey.split(',') : []); }, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
-  // Active users sort by their latest action; the rest keep the newest signup first.
-  if (tab === 'active' || tab === 'dormant') visible.sort((x, y) => (pulse.lastActionOf(y.a.id)?.at ?? '').localeCompare(pulse.lastActionOf(x.a.id)?.at ?? ''));
-  // "כולם" reads like a live feed: whatever happened last (an action, or a signup with no action yet) comes first, whatever the status.
-  const liveAt = (a: CommandAccount) => Math.max(Date.parse(pulse.lastActionOf(a.id)?.at ?? '') || 0, Date.parse(a.created_at) || 0);
-  if (tab === 'all' && !searching && !archiveView) visible.sort((x, y) => liveAt(y.a) - liveAt(x.a));
+  // Every tab, the archive and the search read like a live feed: the latest action (or sign in, or signup) first, the oldest last.
+  const liveAt = (a: CommandAccount) => Math.max(Date.parse(pulse.lastActionOf(a.id)?.at ?? '') || 0, Date.parse(signedInOf(a) ?? '') || 0, Date.parse(a.created_at) || 0);
+  visible.sort((x, y) => liveAt(y.a) - liveAt(x.a));
   useEffect(() => setLimit(30), [tab, archiveView, accounts.length, searching]);
   // Endless scroll: the next 30 load when the end of the list comes into view.
   const moreRef = useRef<HTMLElement | null>(null);
@@ -705,6 +703,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         <span className="mt-1 text-[11px] font-semibold">{t.label}</span>
       </button>)}
     </div>
+    {/* Frozen with the tabs: the waiting list scrolls under the scan line and its tools. */}
+    {waitingView && <div className="pt-1.5"><PendingBrokerToolbar onMatch={setBrokerMatchIds} /></div>}
     </div>
     {!linesHidden && (waiting.length > 0 || quietLines) && <div className="relative pe-6">
       <button type="button" className="absolute left-0 top-0.5 z-10 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורות עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setLinesHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>
@@ -718,7 +718,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     {archived.length > 0 && <div className="flex items-center justify-end">
       <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
     </div>}
-    {waitingView && <PendingBrokerToolbar onMatch={setBrokerMatchIds} />}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       {listView()}
@@ -831,6 +830,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       </DialogContent>
     </Dialog>
 
-    <UserNudgeDialog target={nudge ? { ...nudge, account: { ...nudge.account, gender: genderOf(nudge.account) } } : null} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
+    <UserNudgeDialog target={nudge ? { ...nudge, account: { ...nudge.account, gender: genderOf(nudge.account) }, firstInvite: isImported(nudge.account.id) && !signedInOf(nudge.account as CommandAccount) ? { roles: /יזמ/.test(roleLabel(nudge.account.id)) ? ['developer'] : ['agent'] } : undefined } : null} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
   </section>;
 }
