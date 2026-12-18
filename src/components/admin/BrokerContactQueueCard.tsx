@@ -242,17 +242,20 @@ function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; market
           {!b.is_developer && regLicense && <span dir="ltr" title="מספר רישיון" className="shrink-0 text-xs tabular-nums text-muted-foreground">{regLicense}</span>}
           {!b.is_developer && !hasSelectedGender && <span role="radiogroup" aria-label="מגדר המתווך" className="flex shrink-0">{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <Button key={g} type="button" size="icon" variant="ghost" role="radio" aria-checked={false} aria-label={label} title={label} className={`h-7 w-7 text-base ${g === 'male' ? 'text-gender-male' : 'text-gender-female'}`} disabled={setGender.isPending} onClick={() => setGender.mutate(g)}>{icon}</Button>)}</span>}
           <span className="ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground">
-            {!b.is_developer && <span dir="ltr" title="יובאו / סה״כ ביד2" className="flex items-center gap-0.5"><Home className="h-3 w-3" aria-hidden />{importRatioLabel(b.drafts, b.yad2_total).replace(/[()]/g, '')}{b.importing && <Loader2 className="h-3 w-3 animate-spin text-primary motion-reduce:animate-none" aria-label="הייבוא פעיל" />}</span>}
+            {!b.is_developer && <span dir="ltr" title="יובאו / סה״כ ביד2" className="flex items-center gap-0.5"><Home className="h-4 w-4" aria-hidden />{importRatioLabel(b.drafts, b.yad2_total).replace(/[()]/g, '')}{b.importing && <Loader2 className="h-3 w-3 animate-spin text-primary motion-reduce:animate-none" aria-label="הייבוא פעיל" />}</span>}
           </span>
           {/* Notes and account deletion stay at the far edge, like Rita's badge on the Users cards. */}
           <span className="flex shrink-0 items-center"><AdminAccountNotes userId={b.user_id} name={b.full_name} /><Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-destructive" aria-label={`מחיקת החשבון של ${b.full_name || 'ללא שם'}`} title="מחיקת החשבון" disabled={remove.isPending} onClick={() => setDeleting(true)}><Trash2 className="h-4 w-4" /></Button></span>
         </div>
         <div data-broker-row="office" className="mt-1 flex min-w-0 items-center gap-1.5">
-          {chip && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${chip.cls}`}>{chip.label}</span>}
-          {collapse && <span className="flex min-w-0 shrink items-center">{collapse.end}</span>}
           {b.is_developer ? <span className="min-w-0 flex-1 truncate text-xs text-foreground/80" title={details}>{details}</span>
             : <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-foreground/80 [&_button]:text-xs"><span className="min-w-0"><OfficeNameField b={b} /></span>{b.city && <span className="shrink-0">· {b.city}</span>}</span>}
         </div>
+        {/* Office and city sit under the name; the latest status with its day and time comes below them. */}
+        {(chip || collapse) && <div data-broker-row="status-line" className="mt-1 flex min-w-0 items-center gap-1.5">
+          {chip && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${chip.cls}`}>{chip.label}</span>}
+          {collapse && <span className="flex min-w-0 shrink items-center">{collapse.end}</span>}
+        </div>}
       </div>
     </div>
     {!b.is_developer && <div className="mx-2.5 mt-2 empty:hidden"><AdminAccountNotePreview userId={b.user_id} /></div>}
@@ -284,6 +287,14 @@ function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; market
 }
 
 type HistoryItem = { user_id: string; recipient_kind?: string | null; phone?: string | null; developer_logo_url?: string | null; channel: 'whatsapp' | 'email'; status: string; sent_at: string; full_name: string; avatar_url: string | null; office_name: string | null; office_logo_url: string | null; content?: { to?: string; subject?: string; body?: string; links?: { label: string; url: string }[]; demo?: boolean; error?: string | null; template?: string } };
+/** Short status of one send on the card: "נשלחה הזמנה", "הזמנה נקראה", "נשלחה הודעת המשך"... */
+function sendStepLabel(first: boolean, status: string) {
+  const what = first ? 'הזמנה' : 'הודעת המשך';
+  const done: Record<string, string> = { accepted: 'נשלחה', sent: 'נשלחה', pending: 'בשליחה', failed: 'נכשלה', delivered: 'נמסרה', read: 'נקראה' };
+  const verb = done[status];
+  if (!verb) return `${what} · ${status}`;
+  return verb === 'נשלחה' ? `נשלחה ${what}` : `${what} ${verb}`;
+}
 const STATUS: Record<string, string> = { accepted: 'נשלח', sent: 'נשלח', pending: 'בשליחה', failed: 'נכשל', delivered: 'נמסר', read: 'נקרא' };
 
 /** Recipient phone beside the name in send history: dotted edit, or "הוסף טלפון" when missing. */
@@ -333,7 +344,7 @@ const OUTREACH_EVENT: Record<string, string> = { initial_reply_accepted: 'הגי
 /** Every known status step for a sent broker, oldest first, each with its own timestamp. */
 function invitationTimeline(b: ContactBroker, thread: Array<HistoryItem & { followups: HistoryItem[] }>, events: { kind: string; created_at: string }[]) {
   const steps: { label: string; at: string }[] = [];
-  for (const t of thread) for (const it of [t, ...t.followups]) steps.push({ label: `${it === t ? 'הזמנה' : 'הודעת המשך'} ב${it.channel === 'whatsapp' ? 'וואטסאפ' : 'מייל'} · ${STATUS[it.status] ?? it.status}`, at: it.sent_at });
+  for (const t of thread) for (const it of [t, ...t.followups]) steps.push({ label: sendStepLabel(it === t, it.status), at: it.sent_at });
   for (const e of events) { const label = outreachEventLabel(e.kind, b.gender) ?? OUTREACH_EVENT[e.kind]; if (label) steps.push({ label, at: e.created_at }); }
   if (b.first_login_at) steps.push({ label: b.gender === 'female' ? 'התחברה לחשבון' : 'התחבר לחשבון', at: b.first_login_at });
   return steps.sort((x, y) => x.at.localeCompare(y.at));
