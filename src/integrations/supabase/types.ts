@@ -14807,6 +14807,13 @@ export type Database = {
         Args: { _company: string; _id: string; _kind: string }
         Returns: undefined
       }
+      admin_auto_reminder_due: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          due_at: string
+          user_id: string
+        }[]
+      }
       admin_broker_contact_enrichment: {
         Args: { owner_ids: string[] }
         Returns: {
