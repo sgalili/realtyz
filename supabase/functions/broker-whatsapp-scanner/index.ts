@@ -7,7 +7,10 @@ import { validWorkerCredential } from '../_shared/externalImportWorker.ts';
 import { extractYad2Inquiry, scannerDefaults, scannerJitter } from '../_shared/brokerScannerPolicy.ts';
 import { checkScannerConnection, processScannerEvent, scannerCredentials, scannerError, scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 import { continueBrokerScanner } from '../_shared/brokerScannerContinuation.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
 import { brokerFailure, brokerUserError, transientBrokerConnectionError } from '../_shared/brokerRecovery.ts';
+
+reportDeployed('broker-whatsapp-scanner', '2026-12-19a');
 import { readBrokerScannerStatus } from '../_shared/brokerScannerStatus.ts';
 
 const schema = z.discriminatedUnion('action',[
@@ -183,10 +186,10 @@ Deno.serve(async req=>{
       // Reserve consumed quota before networking; ambiguous outcomes never get retried.
       try {
         const {data:fresh,error:fe}=await admin.from('broker_wa_scanner_settings').select('paused,enabled').eq('id',true).single();
-        const {data:current,error:je}=await admin.from('broker_wa_scanner_jobs').select('status').eq('id',job.id).single();
+        const {data:current,error:je}=await admin.from('broker_wa_scanner_jobs').select('status,verify_only').eq('id',job.id).single();
         const {data:saved,error:ce}=await admin.from('broker_whatsapp_contacts').select('broker_id').eq('broker_id',job.broker_id).maybeSingle();
         if(fe||je||ce)throw new Error('scanner_presend_check_failed');
-        if(fresh.paused||!fresh.enabled||current.status!=='sending'||saved)return json({ok:true,cancelled:true});
+        if(fresh.paused||!fresh.enabled||current.status!=='sending'||(saved&&!current.verify_only))return json({ok:true,cancelled:true});
         const sent=await scannerGreen('sendMessage',{chatId:`${job.target_phone}@c.us`,message:job.prefilled_message});
         if(typeof sent.idMessage!=='string'||!sent.idMessage)throw Object.assign(new Error('green_no_message_id'),{status:502});
         const {error:ue}=await admin.from('broker_wa_scanner_jobs').update({status:'awaiting_reply',provider_message_id:sent.idMessage,provider_status:200,updated_at:new Date().toISOString()}).eq('id',job.id).eq('status','sending').eq('send_token',job.send_token);

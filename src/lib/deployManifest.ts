@@ -41,6 +41,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261218210000_task_suggestions', what: 'מטלות מוצעות מהודעות לקוחות בוואטסאפ, ממתינות לאישור' },
   { name: '20261218220000_sync_user_gender', what: 'סנכרון מגדר בין פרופיל המשתמש לכרטיס הלקוח שלו אצל הסופר אדמין' },
   { name: '20261218230000_app_source_reports', what: 'זיהוי שינויים שעוד לא פורסמו באתר, לנקודה הכתומה במגן' },
+  { name: '20261218235000_broker_wa_audit', what: 'ביקורת מספרי וואטסאפ של מתווכים ודגימה חוזרת ביד2 מקו הסריקה בלבד' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -63,6 +64,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'grow-payments', rev: '2026-12-19a' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18c' },
   { name: 'green-instances-watch', rev: '2026-12-18a' },
+  { name: 'broker-whatsapp-scanner', rev: '2026-12-19a' },
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
   { name: 'rita-live', rev: '2026-12-18b' },
   { name: 'task-suggest', rev: '2026-12-19a' },
