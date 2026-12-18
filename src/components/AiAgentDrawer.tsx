@@ -1072,7 +1072,7 @@ ${shareUrl}
               <span key={ai} className="inline-flex items-center gap-1 text-[14px] px-2 py-0.5 rounded-full bg-muted border border-border">
                 <Paperclip className="h-2.5 w-2.5" />
                 <span className="truncate max-w-[140px]">{a.name}</span>
-                <button onClick={() => setPendingAttachments((p) => p.filter((_, i) => i !== ai))} className="hover:text-destructive">
+                <button type="button" aria-label={`הסרת ${a.name}`} onClick={() => setPendingAttachments((p) => p.filter((_, i) => i !== ai))} className="hover:text-destructive">
                   <X className="h-2.5 w-2.5" />
                 </button>
               </span>
