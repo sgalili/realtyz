@@ -16,7 +16,7 @@ export async function authorizePersonalWa(client: Client, userId: string, worksp
 }
 /** Setup is always the user's own account, whichever workspace is currently open. */
 export function authorizeOwnPersonalWa(userId: string, workspace: string) {
-  if (workspace !== userId) throw new Error('החיבור האישי שייך לחשבון שלך בלבד');
+  if (workspace !== userId) throw new Error('הוואטסאפ האישי זמין רק במרחב העבודה שלך. יש לעבור למרחב שלך בתפריט המרחבים');
 }
 export async function loadPersonalConnection(admin: Client, owner: string, accountId?: string): Promise<PersonalGreenConnection> {
   const { data, error } = await admin.from('workspace_whatsapp_settings').select('id,green_api_instance_id,green_api_token,qr_phone,qr_status,connection_type').eq('workspace_owner_id', owner).maybeSingle();

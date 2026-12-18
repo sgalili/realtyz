@@ -602,7 +602,30 @@ export function PendingBrokerToolbar({ onMatch, waitingIds }: { onMatch: (ids: s
       <span className="min-w-0 flex-1 truncate">מוצגים רק: <b>{label}</b> ({shown})</span>
       <button type="button" className="shrink-0 rounded-full p-0.5 hover:bg-primary/15" aria-label="ביטול הסינון" title="ביטול הסינון" onClick={() => setPendingFilter('all')}><X className="h-4 w-4" /></button>
     </div>}
+    {(pendingFilter === 'delivery_sent' || pendingFilter === 'delivery_failed') && shown > 0 && <DeliveryRecheck ids={key.split(',')} />}
   </>;
+}
+
+/** Undelivered invitations: re-ask Yad2 from the scanner line only, to confirm each broker's WhatsApp number. Saved numbers do not change by themselves. */
+function DeliveryRecheck({ ids }: { ids: string[] }) {
+  const qc = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const start = useMutation({
+    mutationFn: async () => { const { data, error } = await supabase.rpc('start_broker_wa_audit_for' as never, { _ids: ids } as never); if (error) throw error; return data as unknown as { ok: boolean; count?: number; asked?: number; error?: string }; },
+    onSuccess: data => {
+      setConfirming(false);
+      if (!data.ok) { toast.error(data.error === 'sample_running' ? 'יש כבר בדיקה חוזרת שרצה. אפשר להתחיל חדשה אחרי שתסתיים' : 'קו הסריקה לא פעיל כרגע. יש לחבר אותו מחדש בפאנל קו הסריקה'); return; }
+      if (!data.count) { toast.error('לא נמצאו מודעות נוספות ביד 2 לבדיקה של המתווכים האלה'); return; }
+      const skipped = (data.asked ?? ids.length) - data.count;
+      toast.success(`נכנסו לתור ${data.count} בדיקות חוזרות מקו הסריקה${skipped > 0 ? `. ${skipped} בלי מודעה נוספת לבדיקה` : ''}. התוצאות יופיעו בפאנל קו הסריקה`);
+      void qc.invalidateQueries({ queryKey: ['broker-wa-audit-sample'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-muted/60 p-2 text-sm">
+    {!confirming ? <><span className="min-w-0 flex-1">אפשר לבדוק מחדש מול הצ'אט של יד 2 שהמספר השמור הוא הנכון.</span><Button size="sm" variant="outline" onClick={() => setConfirming(true)}>בדיקה חוזרת ביד 2 ({ids.length})</Button></>
+      : <><span className="min-w-0 flex-1">הפניות יישלחו רק מקו הסריקה, למודעה אחרת של כל מתווך. המספרים בכרטיסים לא ישתנו מעצמם.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `בדיקה של ${ids.length} מתווכים`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></>}
+  </div>;
 }
 
 export type BrokerContactView = 'pending' | 'imports' | 'sends';
