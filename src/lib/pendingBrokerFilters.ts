@@ -31,3 +31,16 @@ export function matchesPendingBroker(row: PendingBrokerFacts, filter: PendingBro
 export function pendingBrokerCounts(rows: PendingBrokerFacts[], states: ReadonlyMap<string, DiscoveryRowState>) {
   return Object.fromEntries(pendingBrokerOptions.map(([key]) => [key, rows.filter(row => matchesPendingBroker(row, key, states)).length])) as Record<Exclude<PendingBrokerFilter, 'all'>, number>;
 }
+/** The automatic reply mode each waiting account is in, for the second group of the same menu. */
+export const replyModeOptions = [
+  ['mode_auto_rita', 'מענה אוטומטי בשם ריטה'],
+  ['mode_auto_self', 'מענה אוטומטי בשמי'],
+  ['mode_semi_rita', 'חצי אוטומטי בשם ריטה'],
+  ['mode_semi_self', 'חצי אוטומטי בשמי'],
+  ['mode_off', 'התראה בלבד'],
+] as const;
+export type ReplyModeFilter = typeof replyModeOptions[number][0];
+export const isReplyModeFilter = (value: string): value is ReplyModeFilter => replyModeOptions.some(([key]) => key === value);
+export function replyModeKey(mode: 'off' | 'semi' | 'autopilot', identity: 'self' | 'rita'): ReplyModeFilter {
+  return mode === 'off' ? 'mode_off' : `mode_${mode === 'autopilot' ? 'auto' : 'semi'}_${identity}` as ReplyModeFilter;
+}

@@ -78,6 +78,12 @@ export function DeployChecklist() {
               ? <Button className="h-12 w-full bg-primary text-base text-primary-foreground hover:bg-primary/90" onClick={ran}><Rocket className="h-5 w-5" />הרצתי ב Lovable</Button>
               : <Button className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => void copy()}><Copy className="h-5 w-5" />העתקה</Button>}
           <p className="text-xs text-muted-foreground">{step === 'running' ? 'הדף בודק לבד ויתעדכן ברגע שההרצה תסתיים.' : step === 'copied' ? 'אחרי ששלחת ב Lovable, לוחצים כאן.' : 'מדביקים ב Lovable ושולחים.'}</p>
+          {/* What is still missing, by name, so a run that ended in Lovable with one part not applied is clear right away. */}
+          {step === 'running' && <div className="space-y-1 rounded-md bg-background px-3 py-2 text-xs">
+            <p className="font-semibold">עדיין לא סומנו כמעודכנים ({pendingMigrations.length + pendingFunctions.length}):</p>
+            <ul className="list-inside list-disc text-muted-foreground" dir="ltr">{[...pendingMigrations, ...pendingFunctions].map(n => <li key={n}>{n}</li>)}</ul>
+            {saved && Date.now() - saved.at > 3 * 60_000 && <p className="font-semibold text-amber-700">עברו יותר מ 3 דקות. אם ההרצה ב Lovable הסתיימה, כנראה שהפריטים האלה לא רצו שם: להעתיק שוב ולהדביק ב Lovable.</p>}
+          </div>}
           {step && <button type="button" onClick={() => void copy()} className="text-xs text-primary hover:underline">העתקה שוב</button>}
         </div>}
   </section>;
