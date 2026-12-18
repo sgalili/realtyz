@@ -109,7 +109,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string; fixed?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
@@ -132,6 +132,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   isImported: (id: string) => boolean;
   /** An imported account that has not been sent its first invitation yet. */
   notInvited: (id: string) => boolean;
+  /** When the first invitation went out (any channel), for the waiting tab order. */
+  invitedAtOf?: (id: string) => string | null;
   /** Where the account came from, as far as we know. */
   sourceOf: (id: string) => string;
   onOpenImports: () => void;
@@ -607,7 +609,17 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
   // Every tab, the archive and the search read like a live feed: the latest action (or sign in, or signup) first, the oldest last.
   const liveAt = (a: CommandAccount) => Math.max(Date.parse(pulse.lastActionOf(a.id)?.at ?? '') || 0, Date.parse(signedInOf(a) ?? '') || 0, Date.parse(a.created_at) || 0);
-  visible.sort((x, y) => liveAt(y.a) - liveAt(x.a));
+  const scheduledInvites = useQuery({ queryKey: ['rita-scheduled-invites'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
+    const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'scheduled' } });
+    if (error || data?.error) return new Map<string, string>();
+    return new Map(((data?.items ?? []) as { user_id: string; send_at: string }[]).map(r => [r.user_id, r.send_at]));
+  } });
+  // Waiting tab: the ones we invited most recently come first (by the latest invitation or reminder),
+  // then invitations queued to go out, and only then everyone still waiting for a first invitation.
+  const invitedAt = (a: CommandAccount) => Math.max(Date.parse(invitedAtOf?.(a.id) ?? '') || 0, Date.parse((notes.data?.[a.id] ?? []).find(n => n.kind === 'nudge')?.created_at ?? '') || 0);
+  const waitingRank = (a: CommandAccount) => invitedAt(a) ? 0 : scheduledInvites.data?.get(a.id) ? 1 : 2;
+  if (tab === 'waiting' && !searching && !archiveView) visible.sort((x, y) => waitingRank(x.a) - waitingRank(y.a) || invitedAt(y.a) - invitedAt(x.a) || liveAt(y.a) - liveAt(x.a));
+  else visible.sort((x, y) => liveAt(y.a) - liveAt(x.a));
   useEffect(() => setLimit(30), [tab, archiveView, accounts.length, searching]);
   // Endless scroll: the next 30 load when the end of the list comes into view.
   const moreRef = useRef<HTMLElement | null>(null);
@@ -702,11 +714,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // After a reminder: the user's replies in my CRM chat with them (personal WhatsApp and the official one both land there).
   const replyLeadIds = [...new Set(visible.slice(0, limit).map(({ a }) => leadOf(a.phone)?.id).filter((x): x is string => !!x))];
   // Rita invitations waiting for their hour: the card shows the scheduled time instead of offering the invitation again.
-  const scheduledInvites = useQuery({ queryKey: ['rita-scheduled-invites'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
-    const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'scheduled' } });
-    if (error || data?.error) return new Map<string, string>();
-    return new Map(((data?.items ?? []) as { user_id: string; send_at: string }[]).map(r => [r.user_id, r.send_at]));
-  } });
   const replies = useQuery({
     queryKey: ['admin-user-replies', replyLeadIds.join(',')], enabled: replyLeadIds.length > 0, staleTime: 30_000, refetchInterval: 60_000,
     queryFn: async () => {

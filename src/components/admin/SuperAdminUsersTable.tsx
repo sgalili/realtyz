@@ -323,6 +323,7 @@ export function SuperAdminUsersTable() {
       factsRef={factsRef}
       isImported={importedOf}
       notInvited={id => !onboarding.data?.[id]?.invited_at}
+      invitedAtOf={id => onboarding.data?.[id]?.invited_at ?? null}
       sourceOf={sourceOf}
       onOpenImports={() => navigate('/super-admin?section=import')}
       roleLabel={id => { const t = typeOf(rolesOf(id)); if (!t) return ''; const female = ((profiles.data ?? []).find(x => x.id === id) as any)?.gender === 'female'; return (female && ROLE_LABELS_F[t]) || ROLE_LABELS[t]; }}
