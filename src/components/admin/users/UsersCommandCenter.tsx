@@ -33,6 +33,7 @@ import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitati
 import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 import { BulkModeProgress } from './BulkRitaModePanel';
+import { Ticks } from '@/components/inbox/PersonalWaChatBubbles';
 
 export type LicenseState = 'verified' | 'pending' | 'failed' | 'none';
 export type CommandAccount = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null; gender?: string | null; is_suspended?: boolean | null; archived_at?: string | null };
@@ -636,6 +637,15 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // Every tab, the archive and the search read like a live feed: the latest action (or sign in, or signup) first, the oldest last.
   const liveAt = (a: CommandAccount) => Math.max(Date.parse(pulse.lastActionOf(a.id)?.at ?? '') || 0, Date.parse(signedInOf(a) ?? '') || 0, Date.parse(a.created_at) || 0);
   // The automatic 24 hour reminder that will go out on its own, per invited broker: the reminder button counts down to it.
+  // WhatsApp ticks on "נשלחה הזמנה": the latest official invitation's state and its time, refreshed every 20 seconds.
+  const inviteDelivery = useQuery({
+    queryKey: ['admin-invite-delivery'], staleTime: 15_000, refetchInterval: 20_000, retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_invite_delivery' as never);
+      if (error) return new Map<string, { status: string; at: string }>();
+      return new Map(((data ?? []) as { user_id: string; status: string; status_at: string }[]).map(r => [r.user_id, { status: r.status, at: r.status_at }]));
+    },
+  });
   const autoReminders = useQuery({ queryKey: ['admin-auto-reminder-due'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
     const { data, error } = await (supabase.rpc as any)('admin_auto_reminder_due');
     if (error) return new Map<string, string>();
@@ -872,12 +882,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   </span>
                 </span>
                 {/* The status with the day and time it happened, then what happened in the account on its own line. */}
-                {(() => { const queued = s === 'waiting' ? scheduledInvites.data?.get(a.id) : undefined; const invited = s === 'waiting' && (lastNudge || !notInvited(a.id));
+                {(() => { const queued = s === 'waiting' ? scheduledInvites.data?.get(a.id) : undefined; const invited = s === 'waiting' && (lastNudge || !notInvited(a.id)); const delivery = invited && !queued ? inviteDelivery.data?.get(a.id) : undefined;
                   const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
                   return <>
                 <span className="mt-1 flex items-center gap-1.5">
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
-                  {when && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{statusWhen(when)}</span>}
+                  {invited && !queued && !a.is_suspended && delivery && <span className="shrink-0 text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
+                  {(delivery?.at ?? when) && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{statusWhen(delivery?.at ?? when!)}</span>}
                   <span className="flex-1" />
                 </span>
                 <span className="mt-0.5 block min-w-0 truncate text-xs text-foreground/80">{stage}</span>

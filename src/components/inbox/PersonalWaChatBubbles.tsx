@@ -17,7 +17,7 @@ export function chatDayLabel(iso: string, now = new Date()): string {
 const chatTime = (iso: string) => new Date(iso).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
 
 /** One sent, two delivered, two blue read; a clock while it waits. */
-function Ticks({ status }: { status: string }) {
+export function Ticks({ status }: { status: string }) {
   const rank = personalWaStatusRank(status);
   if (rank < 0) return <span className="text-destructive" aria-label="לא נמסרה">!</span>;
   if (rank === 0) return <Clock className="h-3.5 w-3.5" aria-label="ממתינה לשליחה" />;
