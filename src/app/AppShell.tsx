@@ -5,7 +5,7 @@
  */
 import * as React from 'react';
 import { HelmetProvider } from 'react-helmet-async';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Outlet, useRouter } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Suspense } from 'react';
@@ -143,6 +143,7 @@ function AppTree({ queryClient }: { queryClient: QueryClient }) {
             <DemoModeProvider>
             <RitaCallUpdates />
             <BulkModeRunner />
+            <ProfileSavedRefresh />
             <BuyerSearchProgress />
             <CreditsUpgradeDialog />
             <ElectionTypeProvider>
@@ -178,4 +179,15 @@ function AppTree({ queryClient }: { queryClient: QueryClient }) {
     </DirectionProvider>
     </CreditRateSync>
   </QueryClientProvider></PublicWorkspaceProvider>;
+}
+
+/** A new office logo, profile photo or office detail shows everywhere at once: every screen reloads its data after a save. */
+function ProfileSavedRefresh() {
+  const qc = useQueryClient();
+  React.useEffect(() => {
+    const refresh = () => { void qc.invalidateQueries(); };
+    window.addEventListener('realtyz:profile-saved', refresh);
+    return () => window.removeEventListener('realtyz:profile-saved', refresh);
+  }, [qc]);
+  return null;
 }

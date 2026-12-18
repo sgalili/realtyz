@@ -12,6 +12,8 @@ import { verifiedSourceLicense } from '../_shared/yad2Publisher.ts';
 import { publicPricing } from '../_shared/publicListingVisibility.ts';
 import { boardFilterFacts } from '../_shared/boardFilterFacts.ts';
 import { advertiserText, affiliatedOffice } from '../_shared/advertiserIdentity.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('public-listings-board', '2026-12-19a');
 
 // Coarse 0-3 lead price level matching the publisher sliders; reveals no amount.
 const LEAD_RANGES = { form: [40, 150], whatsapp: [50, 200], phone: [80, 250] } as const;
@@ -97,7 +99,7 @@ Deno.serve(async (req) => {
     const ownerIds = [...new Set(rows.map(row => row.workspace_owner_id ?? row.user_id).filter(Boolean))];
     const sourceOwners = [...new Set(rows.map(row => row.owner_id).filter(Boolean))];
     const [profiles, brands, owners, roles] = await Promise.all([
-      ownerIds.length ? admin.from('profiles').select('id,full_name,broker_byline').in('id', ownerIds) : Promise.resolve({ data: [] }),
+      ownerIds.length ? admin.from('profiles').select('id,full_name,broker_byline,broker_license_number').in('id', ownerIds) : Promise.resolve({ data: [] }),
       ownerIds.length ? admin.from('white_label_settings').select('user_id,agency_name,logo_url,landscape_logo_url').in('user_id', ownerIds) : Promise.resolve({ data: [] }),
       sourceOwners.length ? admin.from('crm_profiles').select('id,full_name').in('id', sourceOwners) : Promise.resolve({ data: [] }),
       ownerIds.length ? admin.from('user_roles').select('user_id,role').in('user_id', ownerIds) : Promise.resolve({ data: [] }),
@@ -114,10 +116,12 @@ Deno.serve(async (req) => {
         const broker = !!office || !!license || ['broker', 'agency'].includes(metadata.publisher_kind);
         const publisherName = text(metadata.broker_name) ?? text(metadata.contact_name) ?? text(metadata.owner_name) ?? text(owners.data?.find(item => item.id === row.owner_id)?.full_name);
         const affiliation = affiliatedOffice(publisherName, affiliatedBrand);
+        // The workspace owner is this ad's broker: their current office logo wins over what the import saved.
+        const ownLogo = license && profile?.broker_license_number && String(profile.broker_license_number).trim() === license ? (brand?.landscape_logo_url || brand?.logo_url || null) : null;
         return {
           broker_name: publisherName,
           office_name: office ?? affiliation?.office_name ?? null,
-          agency_logo_url: affiliation?.agency_logo_url ?? text(metadata.office_logo_url) ?? text(metadata.agency_logo_url) ?? text(metadata.avatar_url) ?? (broker ? null : privatePublisherAvatar(row.owner_id ?? row.id, publisherName)),
+          agency_logo_url: ownLogo ?? affiliation?.agency_logo_url ?? text(metadata.office_logo_url) ?? text(metadata.agency_logo_url) ?? text(metadata.avatar_url) ?? (broker ? null : privatePublisherAvatar(row.owner_id ?? row.id, publisherName)),
           broker_license_number: license,
           publisher_kind: publisherDisplayKind(metadata.publisher_kind ?? (broker ? 'broker' : 'private')),
         };

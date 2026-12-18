@@ -7,7 +7,7 @@ import { publicDeveloperDetails } from '../_shared/publicDeveloperDetails.ts';
 import { publicPricing, boardPublisherName, publisherDisplayKind, privatePublisherAvatar } from '../_shared/publicListingVisibility.ts';
 import { advertiserText, affiliatedOffice } from '../_shared/advertiserIdentity.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('public-listing-view', '2026-12-19a');
+reportDeployed('public-listing-view', '2026-12-19b');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
         const prev = knownBrokers.get(lic);
         knownBrokers.set(lic, {
           avatar: prev?.avatar || person?.avatar_url || null,
-          logo: prev?.logo || brand?.logo_url || brand?.landscape_logo_url || null,
+          logo: prev?.logo || brand?.landscape_logo_url || brand?.logo_url || null,
           office: prev?.office || advertiserText(brand?.agency_name) || null,
         });
       }
@@ -218,8 +218,9 @@ Deno.serve(async (req) => {
         broker_name: boardPublisherName(name, publisherDisplayKind(m.publisher_kind ?? (broker ? "broker" : "private"))),
         office_name: office ?? affiliation?.office_name ?? known?.office ?? null,
         broker_license_number: licence,
-        broker_avatar_url: txt(m.broker_avatar_url) ?? txt(m.contact_avatar_url) ?? known?.avatar ?? null,
-        agency_logo_url: affiliation?.agency_logo_url ?? txt(m.office_logo_url) ?? txt(m.agency_logo_url) ?? txt(m.avatar_url) ?? known?.logo ?? (broker ? null : privatePublisherAvatar(row.owner_id ?? row.id, name)),
+        // A broker who has an account: their current photo and logo win over what the import saved, also on older listings.
+        broker_avatar_url: known?.avatar ?? txt(m.broker_avatar_url) ?? txt(m.contact_avatar_url) ?? null,
+        agency_logo_url: known?.logo ?? affiliation?.agency_logo_url ?? txt(m.office_logo_url) ?? txt(m.agency_logo_url) ?? txt(m.avatar_url) ?? (broker ? null : privatePublisherAvatar(row.owner_id ?? row.id, name)),
       };
     };
     // The broker's own edit of the advertiser wins; an emptied field stays empty on purpose.
