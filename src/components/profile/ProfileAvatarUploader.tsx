@@ -109,6 +109,7 @@ export function ProfileAvatarUploader({ profileOwnerId, gender = null }: { profi
       setAvatarUrl(signed.signedUrl);
       setPendingFile(null);
       toast.success('תמונת הפרופיל עודכנה');
+      window.dispatchEvent(new Event('realtyz:profile-saved'));
     } catch (err: any) {
       console.error('[avatar upload]', err);
       toast.error(err?.message || 'העלאת התמונה נכשלה');

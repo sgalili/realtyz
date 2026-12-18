@@ -694,6 +694,7 @@ function WorkspaceTab() {
       }
       if (field === 'logo_url') setLogoUrl(value);
       await notifySaved();
+      if (field !== 'logo_url' && alive.current) toast.success('העדכון נשמר');
       return true;
     } catch (error: any) {
       if (alive.current) toast.error(error?.message || 'שמירת השדה נכשלה');
@@ -716,6 +717,7 @@ function WorkspaceTab() {
       if (!alive.current) return false;
       setOfficeDetails(previous => ({ ...previous, office_city: data.office_city || '', office_address: data.office_address || '' }));
       await notifySaved();
+      if (alive.current) toast.success('העדכון נשמר');
       return true;
     } catch (error: any) {
       if (alive.current) toast.error(error?.message || 'שמירת כתובת המשרד נכשלה');
@@ -740,6 +742,7 @@ function WorkspaceTab() {
         if (metadataError) throw metadataError;
       }
       await notifySaved();
+      if (alive.current) toast.success('העדכון נשמר');
     } catch (error: any) {
       if (alive.current) toast.error(error?.message || 'שמירת אזורי השירות נכשלה');
     } finally { saveLock.current = false; if (alive.current) setSavingField(null); }
@@ -964,7 +967,7 @@ export default function Profile() {
           <TabsList className={`grid h-[44px] w-full gap-1 rounded-xl border border-border/60 bg-muted/40 p-1 ${isAgency ? 'grid-cols-5' : 'grid-cols-4'}`}>
             <TabsTrigger style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none" value="personal">פרופיל</TabsTrigger>
             <TabsTrigger style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none" value="workspace">{officeLabel}</TabsTrigger>
-            <TabsTrigger style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none" value="aibrain">מח AI</TabsTrigger>
+            <TabsTrigger style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none" value="aibrain">ריטה AI</TabsTrigger>
             <TabsTrigger style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none" value="connections">חיבורים</TabsTrigger>
             {isAgency && <TabsTrigger style={{ fontSize: 'calc(0.875rem + 3px)' }} className="h-9 rounded-lg px-[6px] py-[6px] font-semibold text-muted-foreground transition hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none" value="managers">מנהלים</TabsTrigger>}
           </TabsList>
