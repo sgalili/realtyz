@@ -24,6 +24,37 @@ function mount() {
   mockInvocations();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationPanel broker={{ id: 'broker-1', full_name: 'Dana' }} useDiscoveredWhatsApp onClose={() => {}} /></QueryClientProvider>);
 }
+it('blocks another send and keeps the panel open when a duplicate claim remains unresolved', async () => {
+  mount();
+  const send = await screen.findByRole('button', { name: 'שליחת הזמנה' });
+  await waitFor(() => expect(send).toBeEnabled());
+  const defaultInvoke = state.invoke.getMockImplementation();
+  state.invoke.mockImplementation((name, options) => ['send', 'send_status'].includes(options.body.action)
+    ? Promise.resolve({ data: { success: false, status: 'unresolved', reason: 'השליחה כבר החלה. בדקו היסטוריה.' }, error: null })
+    : defaultInvoke?.(name, options));
+  fireEvent.click(send);
+  await screen.findByText('השליחה כבר החלה. בדקו היסטוריה.');
+  await waitFor(() => expect(send).toBeDisabled());
+  fireEvent.click(send);
+  expect(state.invoke.mock.calls.filter(([, { body }]) => body.action === 'send')).toHaveLength(1);
+  expect(state.invoke.mock.calls.filter(([, { body }]) => body.action === 'send_status')).toHaveLength(1);
+});
+it('does not restart again or show success for an unresolved resend', async () => {
+  mockInvocations();
+  state.restart.mockResolvedValue({ restarted: true });
+  const defaultInvoke = state.invoke.getMockImplementation();
+  state.invoke.mockImplementation((name, options) => ['send', 'send_status'].includes(options.body.action)
+    ? Promise.resolve({ data: { success: false, status: 'unresolved', reason: 'השליחה כבר החלה. בדקו היסטוריה.' }, error: null })
+    : defaultInvoke?.(name, options));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OfficialBrokerInvitationDialog broker={{ id: 'broker-1' }} restartOnOpen /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'איפוס ושליחה חוזרת של הזמנה' }));
+  fireEvent.click(screen.getByRole('button', { name: 'שליחת ההזמנה' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('השליחה כבר החלה');
+  expect(screen.getByRole('button', { name: 'שליחת ההזמנה' })).toBeDisabled();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(state.restart).toHaveBeenCalledOnce();
+  expect(state.toastSuccess).not.toHaveBeenCalled();
+});
 it('sends only after consent and approval, binding the saved WhatsApp contact rather than a login phone', async () => {
   mount();
   const send = await screen.findByRole('button', { name: 'שליחת הזמנה' });

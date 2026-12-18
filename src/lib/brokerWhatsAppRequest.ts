@@ -8,6 +8,9 @@ const STATUS_SLOTS = 4; let statusActive = 0; const statusWaiters: Array<() => v
 export class BrokerInvitationSkipped extends Error {
   constructor(message: string) { super(message); this.name = 'BrokerInvitationSkipped'; }
 }
+export class BrokerInvitationUnresolved extends Error {
+  constructor(message: string) { super(message); this.name = 'BrokerInvitationUnresolved'; }
+}
 export async function withBrokerStatusSlot<T>(fn: () => Promise<T>): Promise<T> {
   if (statusActive >= STATUS_SLOTS) await new Promise<void>(r => statusWaiters.push(r));
   statusActive++;
@@ -45,6 +48,12 @@ async function performBrokerWhatsAppRequest<T = any>(fn: string, body: Record<st
       if (!error && fn === 'admin-broker-invitation' && body.action === 'send' && data?.status === 'skipped') {
         throw new BrokerInvitationSkipped(data.reason || 'החשבון אינו ממתין להזמנה ראשונה');
       }
+      if (!error && fn === 'admin-broker-invitation' && body.action === 'send' && data?.status === 'unresolved') {
+        // A read may recover a concurrent acceptance; never repeat the send mutation.
+        const receipt = await supabase.functions.invoke(fn, { body: { action: 'send_status', broker_id: body.broker_id, request_id: body.request_id } });
+        if (!receipt.error && receipt.data?.success === true && receipt.data?.message_id) return receipt.data as T;
+        throw new BrokerInvitationUnresolved(data.reason || 'לא ניתן לאשר אם ההזמנה נשלחה. יש לבדוק את היסטוריית השליחה לפני ניסיון נוסף.');
+      }
       if (!error && !data?.error) return data as T;
       const context = (error as { context?: Response } | null)?.context;
       const detail = data?.error ? data : await context?.clone().json().catch(() => null);
@@ -52,7 +61,7 @@ async function performBrokerWhatsAppRequest<T = any>(fn: string, body: Record<st
       // two more 25-second reads while the service is already overloaded.
       scannerDeadline = fn === 'broker-whatsapp-scanner' && body.action === 'status' && detail?.code === 'scanner_request_deadline';
       reason = { message: detail?.error ?? error?.message, status: detail?.retryable === false ? undefined : context?.status };
-    } catch (error) { if (error instanceof BrokerInvitationSkipped) throw error; reason = error; }
+    } catch (error) { if (error instanceof BrokerInvitationSkipped || error instanceof BrokerInvitationUnresolved) throw error; reason = error; }
     if (scannerDeadline || !readOnly || !transientBrokerConnectionError(reason) || attempt >= backoff.length) {
       const safe = brokerUserError(reason);
       // A lost send response is uncertain, not permission to resend; preserve explicit server receipt warnings.

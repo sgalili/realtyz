@@ -1,3 +1,7 @@
+## Broker invitation duplicate response December 18
+- [x] Handle existing send claims as read-only status recovery, preserving caller/recipient/template binding and blocking unresolved resends.
+- [x] Invitation function deployed; live read-only receipt returned 200 with saved acceptance. Forty focused tests passed; signed-in desktop/mobile verified inline unresolved status, disabled resend and one status read without blank screens or real messages.
+
 ## Selected security findings December 15
 - [x] Fixed the fourteen selected findings: listing refresh scope, partner reward evidence, Meta template account pairing, email/SMS/voice sender authorization and recipient binding, appeal sign-in check, Super Admin-only service credentials, signing-file deletion paths, transcript and partner chat access, six-digit atomic sign-in codes and demo row read scope.
 - [x] Migration applied; seven backend functions redeployed; unauthorized requests rejected; 21 focused tests passed. Signed-in sends, real code delivery and the six-box code screens were not exercised.

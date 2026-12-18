@@ -8,9 +8,10 @@ import { firstInvitationBlock } from '../_shared/firstInvitationEligibility.ts';
 import { readBrokerInvitationRecipient, bindBrokerInvitationProfilePhone } from '../_shared/brokerInvitationRecipient.ts';
 import { canAttachAcceptedInvitationToJourney } from '../_shared/brokerInvitationJourney.ts';
 import { resolveBrokerTemplateApproval, type BrokerTemplateState } from '../_shared/brokerTemplateApproval.ts';
+import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts';
 
 const schema = z.object({
-  action: z.enum(['status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
+  action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
   text: z.string().max(4000).optional(),
   broker_id: z.string().uuid().optional(),
   gender: z.enum(['male', 'female']).nullable().optional(),
@@ -36,6 +37,13 @@ Deno.serve(async req => {
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
   const input = parsed.data;
   const admin = adminClient();
+  if (input.action === 'send_status') {
+    if (!input.broker_id || !input.request_id) return json({ error: 'נדרשים מתווך ומזהה שליחה' }, 400);
+    const { data: prior, error } = await admin.from('broker_invitation_sends').select('status,message_id,broker_id,template_name,created_by').eq('request_id', input.request_id).maybeSingle();
+    if (error) return json({ error: 'בדיקת היסטוריית השליחה נכשלה' }, 503);
+    const result = prior && existingInvitationSend(prior, caller.userId, input.broker_id);
+    return result ? json(result) : json({ error: 'לא נמצאה שליחה נגישה לבדיקה' }, 404);
+  }
   const demo = input.demo ?? true;
   // Wording is fixed server-side; on send the recipient's saved gender decides the variant.
   let gender: unknown = input.gender;
@@ -142,7 +150,8 @@ Deno.serve(async req => {
     const { data: prior, error: priorError } = await admin.from('broker_invitation_sends').select('status,message_id,broker_id,template_name,created_by').eq('request_id', input.request_id).maybeSingle();
     if (priorError) return json({ error: 'בדיקת היסטוריית השליחה נכשלה' }, 503);
     if (prior) {
-      if (prior.created_by === caller.userId && prior.broker_id === input.broker_id && prior.template_name === name && prior.status === 'accepted') return json({ success: true, message_id: prior.message_id, duplicate: true });
+      const result = existingInvitationSend(prior, caller.userId, input.broker_id, name);
+      if (result) return json(result);
       return json({ error: 'שליחה זו כבר החלה. יש לבדוק את הסטטוס לפני ניסיון נוסף.' }, 409);
     }
     try { invitationState = await readInvitationState(input.broker_id); }
@@ -210,8 +219,11 @@ Deno.serve(async req => {
     if (recipient?.usesProfilePhone) await bindBrokerInvitationProfilePhone(admin, broker.id, phone);
     const { error: claimError } = await admin.from('broker_invitation_sends').insert({ request_id: input.request_id, broker_id: broker.id, created_by: caller.userId, template_name: name });
     if (claimError) {
-      const { data: prior } = await admin.from('broker_invitation_sends').select('status,message_id,broker_id,template_name,created_by').eq('request_id', input.request_id).maybeSingle();
-      if (prior?.created_by === caller.userId && prior.broker_id === broker.id && prior.template_name === name && prior.status === 'accepted') return json({ success: true, message_id: prior.message_id, duplicate: true });
+      if (claimError.code !== '23505') return json({ error: 'רישום השליחה נכשל. לא נשלחה הזמנה.' }, 503);
+      const { data: prior, error: priorError } = await admin.from('broker_invitation_sends').select('status,message_id,broker_id,template_name,created_by').eq('request_id', input.request_id).maybeSingle();
+      if (priorError) return json({ error: 'בדיקת היסטוריית השליחה נכשלה' }, 503);
+      const result = prior && existingInvitationSend(prior, caller.userId, broker.id, name);
+      if (result) return json(result);
       return json({ error: 'שליחה זו כבר החלה. יש לבדוק את הסטטוס לפני ניסיון נוסף.' }, 409);
     }
     let sent;

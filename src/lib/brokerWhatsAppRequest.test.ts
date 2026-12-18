@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { brokerWhatsAppRequest, BrokerInvitationSkipped } from './brokerWhatsAppRequest';
+import { brokerWhatsAppRequest, BrokerInvitationSkipped, BrokerInvitationUnresolved } from './brokerWhatsAppRequest';
 const state=vi.hoisted(()=>({invoke:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:state.invoke},auth:{getSession:async()=>({data:{session:{user:{id:'admin'},access_token:'test-session'}}})}}}));
 afterEach(()=>{state.invoke.mockReset();vi.useRealTimers();});
@@ -7,6 +7,19 @@ it('treats lifecycle skips as a no-send outcome, never success or a retry', asyn
   state.invoke.mockResolvedValue({ data: { success: false, status: 'skipped', code: 'already_active', reason: 'already active' }, error: null });
   await expect(brokerWhatsAppRequest('admin-broker-invitation', { action: 'send' })).rejects.toBeInstanceOf(BrokerInvitationSkipped);
   expect(state.invoke).toHaveBeenCalledTimes(1);
+});
+it('recovers concurrent acceptance with a status read, never a second send', async () => {
+  state.invoke.mockResolvedValueOnce({ data: { success: false, status: 'unresolved' }, error: null })
+    .mockResolvedValueOnce({ data: { success: true, status: 'accepted', message_id: 'wamid.saved' }, error: null });
+  await expect(brokerWhatsAppRequest('admin-broker-invitation', { action: 'send', broker_id: 'broker', request_id: 'request' })).resolves.toMatchObject({ success: true, message_id: 'wamid.saved' });
+  expect(state.invoke.mock.calls.map(([, options]) => options.body.action)).toEqual(['send', 'send_status']);
+  expect(state.invoke).toHaveBeenLastCalledWith('admin-broker-invitation', { body: { action: 'send_status', broker_id: 'broker', request_id: 'request' } });
+});
+it.each([null, { message: 'status read failed' }])('blocks unresolved requests even when the status read fails: %s', error => {
+  state.invoke.mockResolvedValueOnce({ data: { success: false, status: 'unresolved', reason: 'בדקו היסטוריה' }, error: null })
+    .mockResolvedValueOnce({ data: { success: false, status: 'unresolved' }, error });
+  return expect(brokerWhatsAppRequest('admin-broker-invitation', { action: 'send', broker_id: 'broker', request_id: 'request' })).rejects.toBeInstanceOf(BrokerInvitationUnresolved)
+    .then(() => expect(state.invoke.mock.calls.map(([, options]) => options.body.action)).toEqual(['send', 'send_status']));
 });
 it('retries status reads and returns the existing job unchanged', async()=>{
   vi.useFakeTimers();
