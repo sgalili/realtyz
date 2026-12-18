@@ -2485,6 +2485,60 @@ export type Database = {
         }
         Relationships: []
       }
+      broker_wa_audit_samples: {
+        Row: {
+          broker_id: string
+          checked_at: string | null
+          created_at: string
+          found_phone: string | null
+          id: string
+          job_id: string
+          name_ok: boolean | null
+          reply_text: string | null
+          result: string | null
+          run_id: string
+          saved_phone: string
+          saved_source: string
+        }
+        ComputedFields: never
+        Insert: {
+          broker_id: string
+          checked_at?: string | null
+          created_at?: string
+          found_phone?: string | null
+          id?: string
+          job_id: string
+          name_ok?: boolean | null
+          reply_text?: string | null
+          result?: string | null
+          run_id: string
+          saved_phone: string
+          saved_source: string
+        }
+        Update: {
+          broker_id?: string
+          checked_at?: string | null
+          created_at?: string
+          found_phone?: string | null
+          id?: string
+          job_id?: string
+          name_ok?: boolean | null
+          reply_text?: string | null
+          result?: string | null
+          run_id?: string
+          saved_phone?: string
+          saved_source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "broker_wa_audit_samples_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: true
+            referencedRelation: "broker_wa_scanner_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       broker_wa_avatar_attempts: {
         Row: {
           attempted_at: string
@@ -2592,6 +2646,7 @@ export type Database = {
           status: string
           target_phone: string | null
           updated_at: string
+          verify_only: boolean
           workspace_owner_id: string
         }
         ComputedFields: never
@@ -2622,6 +2677,7 @@ export type Database = {
           status?: string
           target_phone?: string | null
           updated_at?: string
+          verify_only?: boolean
           workspace_owner_id: string
         }
         Update: {
@@ -2651,6 +2707,7 @@ export type Database = {
           status?: string
           target_phone?: string | null
           updated_at?: string
+          verify_only?: boolean
           workspace_owner_id?: string
         }
         Relationships: [
@@ -14837,6 +14894,22 @@ export type Database = {
         Args: { _name?: string; _phone: string; _ref: string }
         Returns: Json
       }
+      audit_broker_whatsapp_contacts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          broker_id: string
+          discovered_at: string
+          dup_count: number
+          full_name: string
+          name_ok: boolean
+          phone_ok: boolean
+          reply_phone: string
+          reply_text: string
+          source: string
+          verdict: string
+          whatsapp_phone: string
+        }[]
+      }
       backfill_broker_wa_scanner_needs_manual: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -15148,6 +15221,7 @@ export type Database = {
           status: string
           target_phone: string | null
           updated_at: string
+          verify_only: boolean
           workspace_owner_id: string
         }[]
         SetofOptions: {
@@ -16358,6 +16432,21 @@ export type Database = {
       }
       get_broker_license_state: { Args: { _user_id: string }; Returns: Json }
       get_broker_registry_batch: { Args: { _id?: string }; Returns: Json }
+      get_broker_wa_audit_sample: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          broker_id: string
+          checked_at: string
+          created_at: string
+          found_phone: string
+          full_name: string
+          job_status: string
+          name_ok: boolean
+          reply_text: string
+          result: string
+          saved_phone: string
+        }[]
+      }
       get_broker_whatsapp_batch_progress: {
         Args: { _id: string }
         Returns: Json
@@ -17317,6 +17406,7 @@ export type Database = {
           status: string
           target_phone: string | null
           updated_at: string
+          verify_only: boolean
           workspace_owner_id: string
         }[]
         SetofOptions: {
@@ -17591,6 +17681,7 @@ export type Database = {
         Args: { _details: Json; _license: string }
         Returns: Json
       }
+      start_broker_wa_audit_sample: { Args: { _count?: number }; Returns: Json }
       start_fresh_broker_import_job: {
         Args: {
           _actor: string
