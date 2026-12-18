@@ -625,6 +625,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const sorted = useMemo(() => newestFirst(live), [live]);
   const withStatus = newestFirst(live).map(a => ({ a, s: statusOf(a) }));
   const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? row.s !== 'waiting' : row.s === key;
+  const waitingIds = withStatus.filter(r => r.s === 'waiting').map(r => r.a.id);
   // "כולם" is exactly the sum of new, active, dormant and stuck (waiting stays in its own tab).
   const waitingView = tab === 'waiting' && !searching && !archiveView;
   const [brokerMatchIds, setBrokerMatchIds] = useState<string[] | null>(null);
@@ -839,7 +840,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       </button>)}
     </div>
     {/* Frozen with the tabs: the waiting list scrolls under the scan line and its tools. */}
-    {waitingView && <div className="pt-1.5"><PendingBrokerToolbar onMatch={setBrokerMatchIds} /></div>}
+    {waitingView && <div className="pt-1.5"><PendingBrokerToolbar onMatch={setBrokerMatchIds} waitingIds={waitingIds} /></div>}
     </div>
     {!linesHidden && (waiting.length > 0 || quietLines) && <div className="relative pe-6">
       <button type="button" className="absolute left-0 top-0.5 z-10 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורות עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setLinesHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>

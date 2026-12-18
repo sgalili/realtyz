@@ -547,7 +547,7 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
 
 /** The special broker toolbar (scan line, invites, gender, registry, filters) for the users page waiting tab.
  * Reports the waiting accounts that match its filter, or null when nothing is filtered. */
-export function PendingBrokerToolbar({ onMatch }: { onMatch: (ids: string[] | null) => void }) {
+export function PendingBrokerToolbar({ onMatch, waitingIds }: { onMatch: (ids: string[] | null) => void; waitingIds?: string[] }) {
   const q = usePendingInvitations(true);
   const gate = useAdminGate();
   const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter | ReplyModeFilter | DeliveryFilter>(() => (readSuperAdminViewState().pendingFilter as PendingBrokerFilter | ReplyModeFilter | DeliveryFilter | undefined) ?? 'all');
@@ -587,8 +587,10 @@ export function PendingBrokerToolbar({ onMatch }: { onMatch: (ids: string[] | nu
     queryFn: fetchInviteDelivery,
   });
   const deliveryCounts = Object.fromEntries(deliveryOptions.map(([key]) => [key, 0])) as Record<DeliveryFilter, number>;
-  if (delivery.data) for (const b of rows) { const k = deliveryKey(delivery.data.get(b.user_id)?.status); if (k) deliveryCounts[k] += 1; }
-  const matching = pendingFilter === 'all' ? [] : isDeliveryFilter(pendingFilter) ? rows.filter(b => deliveryKey(delivery.data?.get(b.user_id)?.status) === pendingFilter) : isReplyModeFilter(pendingFilter) ? rows.filter(b => leadModes.data && modeOf(b) === pendingFilter) : rows.filter(row => matchesPendingBroker(row, pendingFilter, states));
+  // Every account in the waiting tab, invited ones included: the not yet invited list alone has no ticks to count.
+  const deliveryIds = waitingIds ?? rows.map(b => b.user_id);
+  if (delivery.data) for (const id of deliveryIds) { const k = deliveryKey(delivery.data.get(id)?.status); if (k) deliveryCounts[k] += 1; }
+  const matching = pendingFilter === 'all' ? [] : isDeliveryFilter(pendingFilter) ? deliveryIds.filter(id => deliveryKey(delivery.data?.get(id)?.status) === pendingFilter).map(user_id => ({ user_id })) : isReplyModeFilter(pendingFilter) ? rows.filter(b => leadModes.data && modeOf(b) === pendingFilter) : rows.filter(row => matchesPendingBroker(row, pendingFilter, states));
   const key = matching.map(b => b.user_id).join(',');
   useEffect(() => { onMatch(pendingFilter === 'all' ? null : key ? key.split(',') : []); }, [pendingFilter, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = [...pendingBrokerOptions, ...replyModeOptions, ...deliveryOptions].find(([k]) => k === pendingFilter)?.[1];

@@ -130,7 +130,7 @@ export function UpgradeToBrokerButton({ profileOwnerId, publisher = false, onApp
     {!publisher && <section aria-label="שדרוג וסטטוס רישיון תיווך" className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-3" dir="rtl">
       {account?.license && <div className="flex flex-wrap items-center justify-between gap-2 text-base">
         <span>מספר רישיון תיווך: <b dir="ltr">{account.license}</b></span>
-        <span role="status" className="text-sm text-muted-foreground">{pending ? 'ממתין לאישור מנהל' : account.rejected ? 'הרישיון נדחה — ניתן להגיש מחדש' : 'הרישיון הוזן — השדרוג טרם אושר'}</span>
+        <span role="status" className="text-sm text-muted-foreground">{pending ? 'ממתין לאישור מנהל' : account.rejected ? 'הרישיון נדחה. ניתן להגיש מחדש' : 'הרישיון הוזן. השדרוג טרם אושר'}</span>
       </div>}
     <Button type="button" size="lg" className="w-full gap-2 text-base" onClick={() => { if (account?.license) setHasLicense(true); setOpen(true); }}>
       <BadgeCheck className="h-5 w-5" aria-hidden />בעלי רישיון תיווך מרוויחים יותר!
