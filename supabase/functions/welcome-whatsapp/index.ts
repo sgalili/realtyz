@@ -9,7 +9,7 @@ import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, welcomeText } from '../_shared/welcomeWhatsApp.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-18b');
+reportDeployed('welcome-whatsapp', '2026-12-19a');
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
 const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -38,7 +38,7 @@ Deno.serve(async req => {
   const admin = adminClient();
 
   const { data: settings } = await admin.from('welcome_whatsapp_settings').select('enabled,delay_minutes,via,updated_by').eq('id', true).maybeSingle();
-  const via: 'personal' | 'official' = (settings as { via?: string } | null)?.via === 'official' ? 'official' : 'personal';
+  const via: 'personal' | 'official' = (settings as { via?: string } | null)?.via === 'personal' ? 'personal' : 'official';
   if (input.action === 'settings') {
     const { error } = await admin.from('welcome_whatsapp_settings').upsert({ id: true, enabled: input.enabled ?? settings?.enabled ?? false, delay_minutes: input.delay_minutes ?? settings?.delay_minutes ?? 20, via: input.via ?? via, updated_by: caller.kind === 'user' ? caller.userId : settings?.updated_by ?? null, updated_at: new Date().toISOString() });
     if (error) return json({ error: error.message }, 500);
