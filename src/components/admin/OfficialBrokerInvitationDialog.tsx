@@ -1,17 +1,15 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { WaChatPreview } from '@/components/whatsapp/WaChatPreview';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Send, RefreshCw } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { BROKER_STAGE_LABELS, type BrokerOnboardingStatus } from '@/lib/brokerOnboarding';
 import { getOfficialWaNumber, OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
-import { useCampaignPricing } from '@/hooks/useCampaignPricing';
-import { agorotToCredits } from '@/lib/credits';
 import { publicUrl } from '@/lib/publicUrl';
 const FIRST_CONTACT_PREVIEW = 'היי {{1}},\n\nראיתי את המודעה שלך ב{{2}} ורציתי לשאול בקצרה: האם יעניין אותך לקבל גישה בחינם למערכת AI מתקדמת למתווכים, שמרכזת נכסים, לידים וקמפיינים במקום אחד?\n\nאם כן, פשוט השב ״כן״ ונמשיך מכאן.\nאם לא מתאים, אפשר להשיב ״הסרה״ ולא נפנה שוב.\n\nריטה | TORAFF';
 import { brokerWhatsAppRequest, BrokerInvitationSkipped, BrokerInvitationUnresolved } from '@/lib/brokerWhatsAppRequest';
@@ -37,7 +35,7 @@ function useBrokerWhatsAppEligibility(brokerId: string, enabled = true) {
 }
 
 /** WhatsApp invitation content, usable inside any dialog or tab. */
-export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachmentId, useDiscoveredWhatsApp = false, outreach = false }: { broker: { id: string; full_name?: string | null; recipient_name?: string | null }; onClose: () => void; onSent?: () => void; attachmentId?: string | null; useDiscoveredWhatsApp?: boolean; outreach?: boolean }) {
+export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachmentId, useDiscoveredWhatsApp = false, outreach = false, header }: { broker: { id: string; full_name?: string | null; recipient_name?: string | null }; onClose: () => void; onSent?: () => void; attachmentId?: string | null; useDiscoveredWhatsApp?: boolean; outreach?: boolean; /** Replaces the default "נשלח בתבנית מאושרת · number" line, e.g. with a template picker. */ header?: ReactNode }) {
   const open = true;
   // No file is selected unless the user explicitly chooses or uploads one.
   const [ownAttachment, setOwnAttachment] = useState<string | null>(null);
@@ -63,8 +61,6 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   const text: string = String(state.data?.text ?? FIRST_CONTACT_PREVIEW).replace('{{1}}', '{brokerName}').replace('{{2}}', 'יד2');
   const demoLink: string = state.data?.demo_link ?? publicUrl('/demo');
   const previewLink = demo ? demoLink : personalBrokerLink(broker.id);
-  const pricing = useCampaignPricing(open);
-  const waPrice = pricing.data?.find(p => p.action_key === 'whatsapp_marketing');
   const onboarding = useQuery({ queryKey: ['broker-onboarding', broker.id], enabled: open, queryFn: async () => {
     const { data, error } = await supabase.rpc('broker_onboarding_status', { _broker: broker.id });
     if (error) throw error;
@@ -89,13 +85,16 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
   const status = state.data?.status;
   const labels: Record<string, string> = { NOT_REGISTERED: 'הנוסח טרם הוגש ל-Meta', PENDING: 'ממתין לאישור Meta', APPROVED: 'תבנית מאושרת', REJECTED: 'Meta דחתה את התבנית', PAUSED: 'התבנית מושהית', DISABLED: 'התבנית אינה פעילה' };
   return <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">נשלח בתבנית Meta מאושרת מהמספר הרשמי <span dir="ltr">{formatPhoneDisplay(sender.data ?? OFFICIAL_WABA_PHONE)}</span>.</p>
+      {header ?? <p className="text-sm text-muted-foreground">נשלח בתבנית מאושרת · <span dir="ltr">{formatPhoneDisplay(sender.data ?? OFFICIAL_WABA_PHONE)}</span></p>}
       {onboarding.data && <p role="status" className="text-sm text-primary">{BROKER_STAGE_LABELS[onboarding.data.stage]}{onboarding.data.pending_properties > 0 ? ` · ${onboarding.data.pending_properties} נכסים לבדיקה` : ''}</p>}
       {onboarding.isError && <p role="alert" className="text-destructive">לא ניתן לקרוא את שלב ההצטרפות</p>}
-      <Label>תצוגת ההודעה לנמען</Label>
-      <p className="whitespace-pre-wrap break-words border-s-2 border-border ps-3 text-sm leading-6">{renderBrokerInvitation(text, { brokerName: (broker.recipient_name || broker.full_name || '').trim().split(/\s+/)[0] || 'מתווך', authLink: previewLink }).split(previewLink).map((part, index, parts) => <span key={index}>{part}{index < parts.length - 1 && <a href={previewLink} target="_blank" rel="noopener noreferrer" className="break-all text-primary underline">{previewLink}</a>}</span>)}</p>
-      <div className="flex justify-between items-center gap-2"><span role="status" className="text-sm text-muted-foreground">{state.isPending || (state.isFetching && !status) ? 'בודק אישור Meta…' : state.isError && !status ? 'בדיקת Meta נכשלה' : <span className={status === 'APPROVED' ? 'font-medium text-success' : status === 'REJECTED' || status === 'DISABLED' ? 'font-medium text-destructive' : 'text-muted-foreground'}>{labels[status] || status}{state.isFetching ? ' · מרענן…' : ''}</span>}</span><Button size="icon" variant="ghost" aria-label="רענון אישור Meta" disabled={!!validation || mutation.isPending} onClick={() => { forceRefresh.current = true; void state.refetch({ cancelRefetch: true }); }}><RefreshCw className={`h-4 w-4 ${state.isFetching ? 'animate-spin' : ''}`} /></Button></div>
-      <p role="note" className="text-sm font-medium">עלות שליחה לנמען חדש ללא היסטוריה: {waPrice ? `${agorotToCredits(waPrice.price_agorot).toLocaleString('he-IL')} קרדיטים להודעה` : pricing.isLoading ? 'טוען…' : 'לא הוגדרה'}</p>
+      {/* The message as the recipient will see it in WhatsApp, the same frame as the personal send. */}
+      <WaChatPreview avatar={<img src="/favicon.ico" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white object-contain p-0.5" />} title={(broker.recipient_name || broker.full_name || '').trim() || 'מתווך'} subtitle={`בשם ריטה · ${formatPhoneDisplay(sender.data ?? OFFICIAL_WABA_PHONE)}`}>
+        <p aria-label="ההודעה שתישלח" className="whitespace-pre-wrap break-words">{renderBrokerInvitation(text, { brokerName: (broker.recipient_name || broker.full_name || '').trim().split(/\s+/)[0] || 'מתווך', authLink: previewLink }).split(previewLink).map((part, index, parts) => <span key={index}>{part}{index < parts.length - 1 && <a href={previewLink} target="_blank" rel="noopener noreferrer" className="break-all text-primary underline">{previewLink}</a>}</span>)}</p>
+      </WaChatPreview>
+      {/* Approved is the normal state and needs no line; anything else says why sending waits. */}
+      {(state.isError && !status) ? <p role="status" className="text-sm text-muted-foreground">בדיקת אישור Meta נכשלה. <button type="button" className="font-semibold text-primary underline" onClick={() => { forceRefresh.current = true; void state.refetch({ cancelRefetch: true }); }}>לבדוק שוב</button></p>
+        : status && status !== 'APPROVED' ? <p role="status" className={status === 'REJECTED' || status === 'DISABLED' ? 'text-sm font-medium text-destructive' : 'text-sm text-muted-foreground'}>{labels[status] || status}</p> : null}
       {state.error && !state.isFetching && <p role="alert" className="break-words text-sm text-destructive">{state.error.message}</p>}
       {whatsappEligibility.isSuccess && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">{whatsappEligibility.data.reason || 'חסר מספר נייד תקין להזמנה. יש לשמור מספר וואטסאפ אישי או מספר נייד בפרופיל המתווך.'}</p>}
       {whatsappEligibility.isError && <p role="alert" className="text-sm text-destructive">לא ניתן לבדוק את מספר ההזמנה כרגע. נסו לרענן; הפרטים השמורים לא שונו.</p>}

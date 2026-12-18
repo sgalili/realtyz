@@ -6,7 +6,10 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
-import { sendViaOfficialWaba, waMeLink, cleanIntlPhone } from '@/lib/officialWa';
+import { sendViaOfficialWaba, waMeLink, cleanIntlPhone, OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
+import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { ChevronDown } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
@@ -66,6 +69,22 @@ type Who = 'rita' | 'self';
 
 const firstName = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] ?? '';
 
+/**
+ * Our protocol for an account we opened and invited, who has not signed in yet: the same reminder Rita sends by herself
+ * to brokers who did not answer the invitation. Never "you signed up", because they did not sign up on their own.
+ */
+export function joinReminderLine(account: NudgeAccount, aboutRita = false) {
+  const g = (m: string, w: string) => (account.gender === 'female' ? w : m);
+  return aboutRita
+    ? `שמתי לב שעוד לא הספקת להמשיך את ההצטרפות שלך ל TORAFF. ${g('מוכן', 'מוכנה')} שריטה תשלח לך הודעה מוקלטת קצרה עם הדגמה, ותראה לך איך זה עובד עבורך?`
+    : `שמתי לב שעוד לא הספקת להמשיך את ההצטרפות שלך. ${g('מוכן', 'מוכנה')} שאשלח לך הודעה מוקלטת קצרה להדגמה ולהראות איך זה עובד עבורך?`;
+}
+export function joinReminderText(account: NudgeAccount, who: Who, channel: Channel, adminFirst: string) {
+  const hi = `היי ${firstName(account.full_name)}`.trim();
+  const me = who === 'rita' ? ', כאן ריטה מTORAFF' : channel === 'official' ? (adminFirst ? `, כאן ${adminFirst} מצוות TORAFF` : ', כאן צוות TORAFF') : '';
+  return `${hi}${me} 👋\n${joinReminderLine(account, who !== 'rita')}`;
+}
+
 /** For a broker who stopped using TORAFF: what changed since, and an invitation to hand the office to automation. One line, so it also fits a template variable. */
 export function comebackLine(account: NudgeAccount, credits: number, aboutRita = false) {
   const f = account.gender === 'female';
@@ -115,7 +134,7 @@ export function nudgeText(status: NudgeStatus, account: NudgeAccount, who: Who, 
  */
 export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ensureLead }: {
   /** firstInvite: an account we opened and imported that never signed in gets our standard first invitation, never a reminder. */
-  target: { account: NudgeAccount; status: NudgeStatus; credits: number; step?: NextStep; firstInvite?: { roles: string[] } } | null;
+  target: { account: NudgeAccount; status: NudgeStatus; credits: number; step?: NextStep; firstInvite?: { roles: string[] }; /** Invited by us and not signed in yet: our join reminder, never a first invitation again. */ reminder?: boolean } | null;
   /** The user's client card in my CRM: its Rita mode says how a reply in this chat is handled. */
   lead?: { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | null;
   /** No client card yet: the first mode change creates it. */
@@ -165,6 +184,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   useEffect(() => { if (target) { setChannel('personal'); setIdentity('self'); setWithLink(true); } }, [target]);
   useEffect(() => {
     if (!target) return;
+    if (target.reminder) { setText(joinReminderText(target.account, who, channel, adminFirst)); return; }
     if (target.firstInvite) { setText(renderBrokerInvitation(coldInvitationBody(target.account.gender, target.firstInvite.roles), { brokerName: firstName(target.account.full_name), authLink: personalBrokerLink(target.account.id) })); return; }
     if (!target.step) { setText(nudgeText(target.status, target.account, who, adminFirst, target.credits)); return; }
     const hi = `היי ${firstName(target.account.full_name)}`.trim();
@@ -173,7 +193,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
     const linked = channel === 'personal' && withLink;
     setText(`${hi}${me} 👋\n${stepLine(target.step, target.account, who !== 'rita', target.status, target.credits, channel === 'official' ? 'here' : linked ? 'link' : 'me')}${linked ? `\n\n👉 ${who === 'rita' ? 'להמשך איתי בוואטסאפ הרשמי' : 'לשיחה עם ריטה'}: ${RITA_LINK}` : ''}`);
   }, [target, who, channel, adminFirst, withLink]);
-  useEffect(() => { if (target) setLine(target.step ? stepLine(target.step, target.account, who !== 'rita', target.status, target.credits, 'here') : nudgeLine(target.status, target.account, target.credits)); }, [target, who]);
+  useEffect(() => { if (target) setLine(target.reminder ? joinReminderLine(target.account, who !== 'rita') : target.step ? stepLine(target.step, target.account, who !== 'rita', target.status, target.credits, 'here') : nudgeLine(target.status, target.account, target.credits)); }, [target, who]);
 
   // The user's last message to Rita on WhatsApp opens the 24 hour window for a free message.
   const windowOpen = useQuery({ queryKey: ['admin-user-wa-window', account?.id], enabled: !!account, staleTime: 60000, queryFn: async () => {
@@ -241,6 +261,23 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
     } finally { setSending(false); }
   }
 
+  // Approved templates that fit this exact action only, by short Hebrew names; choosing one also says in whose name it goes.
+  const officialNumber = formatPhoneDisplay(OFFICIAL_WABA_PHONE);
+  const tplOptions: { key: 'first' | Who; label: string }[] = invite ? [{ key: 'first', label: 'הזמנה ראשונה' }]
+    : target?.reminder ? [{ key: 'self', label: 'תזכורת הצטרפות בשמי' }, { key: 'rita', label: 'תזכורת הצטרפות מריטה' }]
+    : [{ key: 'self', label: 'הודעה אישית בשמי' }, { key: 'rita', label: 'הודעה מריטה' }];
+  const tplNow = tplOptions.find(o => o.key === (invite ? 'first' : who)) ?? tplOptions[0];
+  const officialHeader = free
+    ? <p className="text-sm text-muted-foreground">חלון השיחה פתוח, הודעה חופשית · <span dir="ltr">{officialNumber}</span></p>
+    : <p className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+      <DropdownMenu dir="rtl">
+        <DropdownMenuTrigger asChild><button type="button" className="inline-flex items-center gap-0.5 font-semibold text-primary underline decoration-dotted underline-offset-4" aria-label="בחירת תבנית מאושרת">נשלח בתבנית מאושרת: {tplNow.label}<ChevronDown className="h-3.5 w-3.5" aria-hidden /></button></DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="text-right">
+          {tplOptions.map(o => <DropdownMenuItem key={o.key} className={o.key === tplNow.key ? 'font-bold' : undefined} onSelect={() => { if (o.key !== 'first') setIdentity(o.key); }}>{o.label}</DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <span>· <span dir="ltr">{officialNumber}</span></span>
+    </p>;
   const tile = (active: boolean) => cn('flex min-h-14 items-start gap-2 rounded-xl border px-2.5 py-2 text-right text-sm font-semibold transition-colors disabled:opacity-50', active ? 'border-2 border-success bg-success/10 text-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted/50');
   const sendLabel = channel === 'official' ? 'שליחה מהרשמי של TORAFF' : 'שליחה מהוואטסאפ שלי';
   // What happens after this message: where the answer lands and who carries the conversation on.
@@ -266,8 +303,9 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
           </button>
         </div>
       </section>
-      {invite && channel === 'official' && account ? <OfficialBrokerInvitationPanel broker={{ id: account.id, full_name: account.full_name }} useDiscoveredWhatsApp onClose={onClose} onSent={() => onSent(account, 'הזמנה ראשונה', 'הוואטסאפ הרשמי של TORAFF')} /> : <>
-      {!invite && <section className="space-y-1.5">
+      {invite && channel === 'official' && account ? <OfficialBrokerInvitationPanel header={officialHeader} broker={{ id: account.id, full_name: account.full_name }} useDiscoveredWhatsApp onClose={onClose} onSent={() => onSent(account, 'הזמנה ראשונה', 'הוואטסאפ הרשמי של TORAFF')} /> : <>
+      {channel === 'official' && officialHeader}
+      {!invite && !(channel === 'official' && !free) && <section className="space-y-1.5">
         <h3 className="text-sm font-bold">בשם מי נשלחת ההודעה</h3>
         <div role="radiogroup" aria-label="בשם מי נשלחת ההודעה" className="grid grid-cols-2 gap-2">
           {(['self', 'rita'] as const).map(w => <button key={w} type="button" role="radio" aria-checked={who === w} className={tile(who === w)} onClick={() => setIdentity(w)}>
@@ -286,7 +324,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
             {/* Exactly as it looks in WhatsApp: the chat header, the wallpaper and the sent bubble, edited in place. */}
             <div className="flex items-center gap-2 bg-[#008069] px-2.5 py-1.5 text-white">
               <IdentityAvatar who={who} className="h-8 w-8 shrink-0 rounded-full object-cover" />
-              <span className="min-w-0 leading-tight"><span className="block text-[13px] font-semibold">{account?.full_name?.trim() || name}</span><span className="block text-[10px] opacity-80">{who === 'rita' ? 'בשם ריטה' : 'בשמי'} · {channel === 'official' ? 'מהוואטסאפ הרשמי של TORAFF' : 'מהוואטסאפ שלי'}</span></span>
+              <span className="min-w-0 leading-tight"><span className="block text-[13px] font-semibold">{account?.full_name?.trim() || name}</span><span className="block text-[10px] opacity-80">{who === 'rita' ? 'בשם ריטה' : 'בשמי'} · {channel === 'official' ? <span dir="ltr">{officialNumber}</span> : 'מהוואטסאפ שלי'}</span></span>
             </div>
             <div className="bg-[#efeae2] p-2.5" style={{ backgroundImage: 'radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
               {checkin.isLoading && !free ? <p role="status" className="text-sm">טוענת…</p> : <div className="relative ms-6 rounded-lg rounded-tl-none bg-[#d9fdd3] px-2.5 pb-4 pt-1.5 text-[14px] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">

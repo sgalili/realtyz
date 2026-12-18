@@ -26,7 +26,7 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
-import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
+import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, joinReminderText, type NextStep, type NudgeStatus } from './UserNudgeDialog';
 import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard';
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
@@ -107,6 +107,22 @@ function SlideDown({ children }: { children: ReactNode }) {
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p; }
   return null;
+}
+
+/** When a status happened: in words within 48 hours ("היום ב 09:30", "אתמול ב 14:20", "מחר ב 10:00"), otherwise the date and time. */
+export function statusWhen(iso: string, now = new Date()) {
+  const at = new Date(iso);
+  const time = at.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((dayStart(at) - dayStart(now)) / 86400000);
+  if (Math.abs(now.getTime() - at.getTime()) <= 48 * 3600000) {
+    if (days === 0) return `היום ב ${time}`;
+    if (days === -1) return `אתמול ב ${time}`;
+    if (days === -2) return `שלשום ב ${time}`;
+    if (days === 1) return `מחר ב ${time}`;
+    if (days === 2) return `מחרתיים ב ${time}`;
+  }
+  return `${at.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${time}`;
 }
 
 export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
@@ -837,12 +853,19 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                     <span className="flex items-center gap-0.5" title="הודעות עם ריטה" aria-label={`${pulse.messagesOf(a.id)} הודעות עם ריטה`}>{pulse.messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
                   </span>
                 </span>
+                {/* The status with the day and time it happened, then what happened in the account on its own line. */}
+                {(() => { const queued = s === 'waiting' ? scheduledInvites.data?.get(a.id) : undefined; const invited = s === 'waiting' && (lastNudge || !notInvited(a.id));
+                  const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
+                  return <>
                 <span className="mt-1 flex items-center gap-1.5">
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${s === 'waiting' && (lastNudge || !notInvited(a.id)) && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : s === 'waiting' && scheduledInvites.data?.get(a.id) ? 'הזמנה מתוזמנת' : s === 'waiting' && (lastNudge || !notInvited(a.id)) ? 'נשלחה הזמנה' : st.label}</span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">{stage}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
+                  {when && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{statusWhen(when)}</span>}
+                  <span className="flex-1" />
                   {/* Open or close the card: the left end of the status line. */}
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
                 </span>
+                <span className="mt-0.5 block min-w-0 truncate text-xs text-foreground/80">{stage}</span>
+                </>; })()}
               </span>
             </button>
           </div>
@@ -886,7 +909,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             {(() => { const queuedAt = scheduledInvites.data?.get(a.id); const sentInvite = s === 'waiting' && lastNudge && /^הזמנה/.test(lastNudge.content) ? lastNudge : undefined;
               if (queuedAt) return <span className="min-w-0 flex-1 font-semibold">ההזמנה של ריטה מתוזמנת ל{new Date(queuedAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</span>;
               return <>{sentInvite && <span className="shrink-0 font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור:</span>}</>; })()}
-            {!scheduledInvites.data?.get(a.id) && <span className="line-clamp-2 min-w-0 flex-1">"{s === 'waiting' && notInvited(a.id) && !lastNudge ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,') : stepLine(pushStepOf(a, lastNudge?.content), a, false, nudgeOf(s), credits)}"</span>}
+            {!scheduledInvites.data?.get(a.id) && <span className="line-clamp-2 min-w-0 flex-1">"{s === 'waiting' && notInvited(a.id) && !lastNudge ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,') : s === 'waiting' ? joinReminderText({ ...a, gender: genderOf(a) }, 'self', 'personal', adminFirst) : stepLine(pushStepOf(a, lastNudge?.content), a, false, nudgeOf(s), credits)}"</span>}
             {phone && !scheduledInvites.data?.get(a.id) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>{s === 'waiting' && notInvited(a.id) && !lastNudge ? 'הזמנה' : 'תזכורת'}</Button>}
           </div>}
           {/* Quick actions show only on an open card. */}
@@ -909,6 +932,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       </DialogContent>
     </Dialog>
 
-    <UserNudgeDialog target={nudge ? { ...nudge, account: { ...nudge.account, gender: genderOf(nudge.account) }, firstInvite: isImported(nudge.account.id) && !signedInOf(nudge.account as CommandAccount) ? { roles: /יזמ/.test(roleLabel(nudge.account.id)) ? ['developer'] : ['agent'] } : undefined } : null} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
+    <UserNudgeDialog target={nudge ? { ...nudge, account: { ...nudge.account, gender: genderOf(nudge.account) }, ...(isImported(nudge.account.id) && !signedInOf(nudge.account as CommandAccount) ? (notInvited(nudge.account.id) && !(notes.data?.[nudge.account.id] ?? []).some(n => n.kind === 'nudge') ? { firstInvite: { roles: /יזמ/.test(roleLabel(nudge.account.id)) ? ['developer'] : ['agent'] } } : { reminder: true }) : {}) } : null} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
   </section>;
 }
