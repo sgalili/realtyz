@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useUserRole, type AppRole } from '@/hooks/useUserRole';
 import { useAuth } from '@/hooks/useAuth';
+import { BulkReminderPanel } from './users/BulkReminderPanel';
 import { Button } from '@/components/ui/button';
 import { SuperAdminCreateUserCard } from './SuperAdminCreateUserCard';
 import { Input } from '@/components/ui/input';
@@ -14,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Trash2, BadgeCheck, History, X, Sparkles, Archive, ArchiveRestore, ChevronDown, Copy, Download, Bot } from 'lucide-react';
+import { Trash2, BadgeCheck, History, X, Send, Archive, ArchiveRestore, ChevronDown, Copy, Download, Bot } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AdminSelectionContext, SelectionBar, type AdminSelection } from './users/adminSelection';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
@@ -24,7 +25,6 @@ import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
 import { UsersCommandCenter, type LicenseState } from './users/UsersCommandCenter';
 import { LicenseReviewPanel, type LicenseRequest } from './users/LicenseReviewPanel';
-import { RitaInvitePanel } from './users/RitaInvitePanel';
 import { BulkRitaModePanel } from './users/BulkRitaModePanel';
 import { GlobalSearchResults } from './users/GlobalSearchResults';
 import { WelcomeWhatsAppCard } from './users/WelcomeWhatsAppCard';
@@ -289,7 +289,7 @@ export function SuperAdminUsersTable() {
       <DropdownMenu dir="rtl">
         <DropdownMenuTrigger asChild><Button size="sm" className="gap-1 bg-success text-success-foreground hover:bg-success/90" disabled={!selected.length}>פעולות<ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="bottom" className="w-60 text-right">
-          <DropdownMenuItem onSelect={() => { setModeOpen(false); setInviteOpen(true); }}><Sparkles className="me-2 h-4 w-4 text-success" />שליחת תזכורת חכמה ({selected.length})</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => { setModeOpen(false); setInviteOpen(true); }}><Send className="me-2 h-4 w-4 text-success" />שליחת תזכורת ({selected.length})</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { setInviteOpen(false); setModeOpen(true); }}><Bot className="me-2 h-4 w-4 text-rita-semi" />שינוי מצב מענה אוטומטי ({selected.length})</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void copyPhones()}><Copy className="me-2 h-4 w-4" />העתקת מספרי הטלפון</DropdownMenuItem>
@@ -316,7 +316,7 @@ export function SuperAdminUsersTable() {
         </ul>}
       </div>}
       quietLines={<><WelcomeWhatsAppCard /><WindowNudgeCard /></>}
-      belowTabs={<>{searchOpen && <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />}{inviteOpen && selected.length > 0 && <RitaInvitePanel key={selected.join(',')} reminderOf={id => !!onboarding.data?.[id]?.invited_at} ids={selected} onClose={() => setInviteOpen(false)} factsOf={id => factsRef.current?.(id) ?? { status: 'new', facts: '' }} nameOf={id => (profiles.data ?? []).find(p => p.id === id)?.full_name?.trim().split(/\s+/)[0] || 'ללא שם'} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}{modeOpen && selected.length > 0 && <BulkRitaModePanel key={selected.join(',')} accounts={selected.map(id => { const p = profileOf(id); return { id, full_name: p?.full_name ?? null, phone: p?.phone ?? null }; })} onClose={() => setModeOpen(false)} onDone={() => { setModeOpen(false); setSelected([]); setSelecting(false); }} />}</>}
+      belowTabs={<>{searchOpen && <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />}{inviteOpen && selected.length > 0 && <BulkReminderPanel key={selected.join(',')} accounts={selected.map(id => { const p = profileOf(id) as { full_name?: string | null; phone?: string | null; gender?: string | null } | undefined; return { id, full_name: p?.full_name ?? null, phone: p?.phone ?? null, gender: p?.gender ?? null }; })} adminName={(profileOf(user?.id ?? '')?.full_name ?? '').trim().split(/\s+/)[0] ?? ''} onClose={() => setInviteOpen(false)} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}{modeOpen && selected.length > 0 && <BulkRitaModePanel key={selected.join(',')} accounts={selected.map(id => { const p = profileOf(id); return { id, full_name: p?.full_name ?? null, phone: p?.phone ?? null }; })} onClose={() => setModeOpen(false)} onDone={() => { setModeOpen(false); setSelected([]); setSelecting(false); }} />}</>}
       loginFilter={filters.login}
       factsRef={factsRef}
       isImported={importedOf}
