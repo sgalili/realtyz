@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { sendViaOfficialWaba, waMeLink, cleanIntlPhone } from '@/lib/officialWa';
+import { useQueryClient } from '@tanstack/react-query';
+import { RitaModeSelector } from '@/components/RitaModeSelector';
+import { usePlatformSettings } from '@/hooks/usePlatformSettings';
+import { leadModePatch, resolveRitaMode, workspaceRitaMode, type RitaMode } from '@/lib/ritaMode';
 
 export type NudgeStatus = 'new' | 'active' | 'dormant' | 'stuck';
 /** The next thing a user should do in TORAFF, from what they already did. */
@@ -106,8 +110,12 @@ export function nudgeText(status: NudgeStatus, account: NudgeAccount, who: Who, 
  * WhatsApp to a platform user from the Super Admin: by default from my personal WhatsApp in my name; the official number in Rita's name is the alternative.
  * Within 24 hours of the user's last message to Rita a free message goes out; otherwise only an approved template.
  */
-export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
+export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ensureLead }: {
   target: { account: NudgeAccount; status: NudgeStatus; credits: number; step?: NextStep } | null;
+  /** The user's client card in my CRM: its Rita mode says how a reply in this chat is handled. */
+  lead?: { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | null;
+  /** No client card yet: the first mode change creates it. */
+  ensureLead?: () => Promise<string>;
   adminFirst: string;
   onClose: () => void;
   /** opened: the chat was only opened in my WhatsApp, so the send waits for my confirmation on the card. */
@@ -122,6 +130,31 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
   const [line, setLine] = useState('');
   const [sending, setSending] = useState(false);
   const account = target?.account ?? null;
+  // How a reply in this same chat is carried on after the message: notify only, semi or full auto, in my name or Rita's.
+  const { settings } = usePlatformSettings();
+  const queryClient = useQueryClient();
+  const [createdLead, setCreatedLead] = useState<string | null>(null);
+  const [modeNow, setModeNow] = useState<RitaMode | null>(null);
+  useEffect(() => { setCreatedLead(null); setModeNow(null); }, [target]);
+  const leadId = lead?.id ?? createdLead;
+  const leadScope = leadId ? [`lead:${leadId}`] : [];
+  const replyMode = modeNow ?? resolveRitaMode(lead?.rita_mode, lead?.ai_autopilot, workspaceRitaMode(settings));
+  const getLeadId = async () => {
+    if (leadId) return leadId;
+    if (!ensureLead) throw new Error('no_lead');
+    const id = await ensureLead();
+    setCreatedLead(id);
+    return id;
+  };
+  async function changeReplyMode(next: RitaMode) {
+    try {
+      const id = await getLeadId();
+      const { error } = await supabase.from('leads').update(leadModePatch(next) as never).eq('id', id);
+      if (error) throw error;
+      setModeNow(next);
+      await queryClient.invalidateQueries();
+    } catch { toast.error('שמירת אופן ההמשך נכשלה'); }
+  }
   const name = firstName(account?.full_name) || 'המשתמש';
   const phone = cleanIntlPhone(account?.phone);
 
@@ -206,9 +239,9 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
   const sendLabel = channel === 'official' ? 'שליחה מהרשמי של TORAFF' : 'שליחה מהוואטסאפ שלי';
   // What happens after this message: where the answer lands and who carries the conversation on.
   const after = channel === 'personal' && withLink
-    ? `כש${name} ${account?.gender === 'female' ? 'תלחץ' : 'ילחץ'} על הקישור, השיחה תמשיך בוואטסאפ הרשמי של TORAFF, וריטה תענה ותעדכן אותך.`
+    ? `כש${name} ${account?.gender === 'female' ? 'תלחץ' : 'ילחץ'} על הקישור, השיחה תמשיך בוואטסאפ הרשמי של TORAFF, וריטה תענה ותעדכן אותך. תשובה כאן בצ'אט הזה תטופל לפי הבחירה למטה.`
     : channel === 'personal'
-    ? `כש${name} ${account?.gender === 'female' ? 'תענה' : 'יענה'}, התשובה תגיע לוואטסאפ שלך וריטה תכין טיוטת תשובה לאישורך.`
+    ? `כש${name} ${account?.gender === 'female' ? 'תענה' : 'יענה'}, התשובה תגיע לוואטסאפ שלך${replyMode === 'autopilot' ? ' וריטה תענה לבד' : replyMode === 'semi' ? ' וריטה תכין טיוטת תשובה לאישורך' : ' ותקבל התראה'}.`
     : `כש${name} ${account?.gender === 'female' ? 'תענה' : 'יענה'}, השיחה תמשיך בצ'אטים של ריטה${who === 'rita' ? ', וריטה תענה ותעדכן אותך' : ', ומשם אפשר להשתלט עליה ולענות בעצמך'}.`;
 
   return <Dialog open={!!target} onOpenChange={o => { if (!o && !sending) onClose(); }}>
@@ -216,14 +249,14 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
       <DialogHeader className="text-right"><DialogTitle>הודעת וואטסאפ אל {account?.full_name?.trim() || name}</DialogTitle></DialogHeader>
       <section className="space-y-1.5">
         <h3 className="text-sm font-bold">דרך איזה וואטסאפ לשלוח</h3>
-        <div role="radiogroup" aria-label="דרך איזה וואטסאפ לשלוח" className="grid grid-cols-2 gap-2">
+        <div role="radiogroup" aria-label="דרך איזה וואטסאפ לשלוח" className="grid grid-cols-1 gap-2">
           <button type="button" role="radio" aria-checked={channel === 'personal'} className={tile(channel === 'personal')} onClick={() => setChannel('personal')}>
             <IdentityAvatar who="self" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-            <span className="min-w-0"><span className="block">הוואטסאפ שלי</span><span className="block truncate text-[11px] font-normal text-muted-foreground">ייפתח בוואטסאפ שלך</span></span>
+            <span className="min-w-0 self-center"><span className="block">הוואטסאפ שלי</span><span className="block text-[12px] font-normal text-muted-foreground">ייפתח בוואטסאפ שלך, מוכן לשליחה</span></span>
           </button>
           <button type="button" role="radio" aria-checked={channel === 'official'} className={tile(channel === 'official')} onClick={() => setChannel('official')}>
             <img src="/favicon.ico" alt="" className="h-8 w-8 shrink-0 rounded-full border object-contain p-0.5" />
-            <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של TORAFF</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{windowOpen.isLoading ? 'בודקת את חלון השיחה…' : windowOpen.data ? 'חלון פתוח, הודעה חופשית' : 'בתבנית מאושרת'}</span></span>
+            <span className="min-w-0 self-center"><span className="block">הוואטסאפ הרשמי של TORAFF</span><span className="block text-[12px] font-normal text-muted-foreground">{windowOpen.isLoading ? 'בודקת את חלון השיחה…' : windowOpen.data ? 'חלון פתוח, הודעה חופשית' : 'בתבנית מאושרת'}</span></span>
           </button>
         </div>
       </section>
@@ -267,6 +300,10 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent }: {
         <input type="checkbox" className="h-4 w-4 accent-[#25D366]" checked={withLink} onChange={e => setWithLink(e.target.checked)} />
         קישור להמשך השיחה בוואטסאפ הרשמי של TORAFF
       </label>}
+      {channel === 'personal' && (lead || ensureLead) && <section className="space-y-1.5">
+        <h3 className="text-sm font-bold">איך להמשיך אם {name} {account?.gender === 'female' ? 'תענה' : 'יענה'} בצ'אט הזה</h3>
+        <RitaModeSelector label="אופן ההמשך בצ'אט הנוכחי" value={replyMode} identityScopes={leadScope} resolveScope={async () => `lead:${await getLeadId()}`} onChange={next => changeReplyMode(next)} />
+      </section>}
       <p className="text-xs text-muted-foreground">{after}{target?.step ? ` הצעד שמקדמים: ${NEXT_STEP_LABEL[target.step]}.` : ''}</p>
       <DialogFooter className="flex-row justify-between gap-2 sm:justify-between">
         <Button variant="outline" disabled={sending} onClick={onClose}>ביטול</Button>
