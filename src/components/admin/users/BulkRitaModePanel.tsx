@@ -36,10 +36,28 @@ export function BulkRitaModePanel({ accounts, onClose, onDone }: { accounts: Acc
       // A toast that stays on screen on any page until the change is done.
       const show = (text: string) => { setProgress(text); toast.loading(`מעדכנת מצב מענה אוטומטי ${text}`, { id: TOAST_ID, description: 'אפשר להמשיך לעבוד, השינוי ממשיך ברקע' }); };
       show(`ל ${withPhone.length} משתמשים`);
-      // On the server in one call, so it finishes even when the page is left. The client cards it opens are quiet (no new lead alerts or messages).
-      const { data, error } = await supabase.rpc('admin_bulk_lead_mode' as never, { _phones: withPhone.map(a => a.phone ?? ''), _names: withPhone.map(a => a.full_name ?? ''), _mode: mode } as never);
-      if (error) throw new Error(error.code === 'PGRST202' || /admin_bulk_lead_mode/.test(error.message) ? 'צריך להריץ קודם את העדכון בדף ההרצות' : error.message);
-      const ids = ((data ?? []) as { lead_id: string }[]).map(r => r.lead_id);
+      // On the server, in small batches so none hits the server's time limit; each batch is saved as it ends.
+      // The client cards it opens are quiet (no new lead alerts or messages).
+      const call = async (part: Account[]) => {
+        const { data, error } = await supabase.rpc('admin_bulk_lead_mode' as never, { _phones: part.map(a => a.phone ?? ''), _names: part.map(a => a.full_name ?? ''), _mode: mode } as never);
+        if (error) throw new Error(error.code === 'PGRST202' || /admin_bulk_lead_mode/.test(error.message) ? 'צריך להריץ קודם את העדכון בדף ההרצות' : error.message);
+        return ((data ?? []) as { lead_id: string }[]).map(r => r.lead_id);
+      };
+      const ids: string[] = [];
+      let failed = 0;
+      const BATCH = 100;
+      for (let i = 0; i < withPhone.length; i += BATCH) {
+        const part = withPhone.slice(i, i + BATCH);
+        try { ids.push(...await call(part)); }
+        catch (err) {
+          if (/להריץ קודם/.test((err as Error).message)) throw err;
+          // A slow batch: once more in smaller pieces, and whatever still fails is counted and skipped.
+          for (let j = 0; j < part.length; j += 20) {
+            try { ids.push(...await call(part.slice(j, j + 20))); } catch { failed += part.slice(j, j + 20).length; }
+          }
+        }
+        show(`${Math.min(i + BATCH, withPhone.length)}/${withPhone.length}`);
+      }
       // "בשמי" or "בשם ריטה" per client card, in one save.
       if (mode !== 'off') {
         const root = settings.extra?.['rita_identities'];
@@ -47,7 +65,7 @@ export function BulkRitaModePanel({ accounts, onClose, onDone }: { accounts: Acc
         await update({ extra: { ...(settings.extra ?? {}), rita_identities: { ...current, ...Object.fromEntries(ids.map(id => [`lead:${id}`, choice.identity])) } } });
       }
       await qc.invalidateQueries();
-      const left = new Set(withPhone.map(a => digitsOf(a.phone))).size - ids.length;
+      const left = failed;
       toast.success(`מצב המענה האוטומטי עודכן ל ${ids.length} משתמשים${left > 0 ? `, ${left} לא עודכנו` : ''}`, { id: TOAST_ID, description: undefined });
       onDone();
     } catch (e) { console.error('[bulk-rita-mode]', e); toast.error(`עדכון מצב המענה נכשל: ${(e as { message?: string })?.message ?? 'שגיאה לא ידועה'}`, { id: TOAST_ID, description: undefined }); }
