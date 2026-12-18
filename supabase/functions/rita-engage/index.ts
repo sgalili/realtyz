@@ -8,7 +8,7 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-engage', '2026-12-19b');
+reportDeployed('rita-engage', '2026-12-19c');
 
 const OFFICIAL = '972537983832';
 // A personal WhatsApp number that sends many messages in a burst gets blocked: a few go now, a short random pause between
@@ -208,7 +208,8 @@ Deno.serve(async req => {
     return String(data.idMessage);
   };
 
-  if (action === 'status') { const [template, team] = await Promise.all([templateStatus(CHECKIN_TEMPLATE), templateStatus(TEAM_TEMPLATE)]); return json({ template, team, body: CHECKIN_BODY, team_body: TEAM_BODY }); }
+  // Every approved Hebrew template that can carry the message goes back too, so the screen can always send right away.
+  if (action === 'status') { const [template, team, approved] = await Promise.all([templateStatus(CHECKIN_TEMPLATE), templateStatus(TEAM_TEMPLATE), approvedTemplates()]); return json({ template, team, body: CHECKIN_BODY, team_body: TEAM_BODY, approved: approved.map(t => ({ name: t.name, label: t.label, body: t.body, vars: t.vars })) }); }
   // Both check in templates (Rita's and the team's): any that is missing or was rejected goes to Meta for review.
   if (action === 'register') {
     if (!waReady) return json({ error: 'פרטי חשבון WhatsApp הרשמי אינם זמינים' }, 503);
