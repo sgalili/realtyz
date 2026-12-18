@@ -51,6 +51,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219060000_invite_delivery_ticks', what: 'סימני וי (נשלחה, נמסרה, נקראה) על סטטוס ההזמנה בכרטיסי המשתמשים' },
   { name: '20261219070000_bulk_mode_identity', what: 'שינוי מצב מענה מרובה שומר בשמי או בשם ריטה עם כל מנה' },
   { name: '20261219080000_invite_delivery_error', what: 'סיבת השגיאה כשהזמנה לא נמסרה, בכרטיס המורחב' },
+  { name: '20261219090000_bulk_mode_fast', what: 'מצב מענה מרובה מהיר, כולל כרטיסים כפולים לאותו טלפון' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

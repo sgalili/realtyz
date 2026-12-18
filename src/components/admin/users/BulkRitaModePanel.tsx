@@ -32,7 +32,7 @@ export function BulkRitaModePanel({ accounts, onClose, onDone }: { accounts: Acc
     if (!choice || !user?.id || !owner || !withPhone.length) return;
     const prev = loadJob();
     if (isRunning() || (prev && !prev.finished)) { toast.info('שינוי קודם עוד רץ, אפשר להתחיל חדש כשהוא מסתיים'); return; }
-    saveJob({ user: user.id, owner, mode: FROM_CUBE[choice.mode], identity: choice.identity === 'self' ? 'self' : 'rita', phones: withPhone.map(a => a.phone ?? ''), names: withPhone.map(a => a.full_name ?? ''), next: 0, done: 0, failed: 0 });
+    saveJob({ user: user.id, owner, mode: FROM_CUBE[choice.mode], identity: choice.identity === 'self' ? 'self' : 'rita', phones: withPhone.map(a => a.phone ?? ''), names: withPhone.map(a => a.full_name ?? ''), next: 0, done: 0, failed: 0, selfName: String(user.user_metadata?.full_name ?? '').trim() || undefined });
     void runJob(qc);
     onDone();
   };
