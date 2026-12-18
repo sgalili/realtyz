@@ -9,8 +9,15 @@ export async function ritaLivePriceBlock(client: any, withTeamRule = true): Prom
       .slice(0, 30)
       .map((r) => `• ${r.label_he}: ${(Number(r.price_agorot) / 100).toLocaleString("he-IL", { maximumFractionDigits: 2 })} ₪${r.unit_he ? ` ל${r.unit_he}` : ""}`);
   } catch { /* the static pricing facts still apply */ }
+  let learned: string[] = [];
+  try {
+    const { data } = await client.from("rita_team_answers").select("question, answer").eq("active", true).order("created_at", { ascending: false }).limit(40);
+    learned = ((data ?? []) as { question: string; answer: string }[]).map((r) => `• ש: ${r.question.slice(0, 200)}\n  ת: ${r.answer.slice(0, 500)}`);
+  } catch { /* no learned answers yet */ }
   return [
-    lines.length ? `המחירון העדכני (בשקלים, נגרע בקרדיטים לפי שער המערכת). כשנשאלת על מחיר, תני דוגמה אמיתית אחת או שתיים מכאן, למשל כמה עולה הודעת וואטסאפ רשמי או SMS:\n${lines.join("\n")}` : "",
+    lines.length ? `המחירון העדכני (בשקלים, נגרע בקרדיטים לפי שער המערכת):\n${lines.join("\n")}` : "",
+    lines.length ? "כשנשאלת על מחיר או כמה זמן הקרדיטים מספיקים, חשבי מהמחירון דוגמה אמיתית מלאה מתחילת התהליך ועד ליד, למשל: כתיבת פוסט לנכס, פרסום בעשרים קבוצות וואטסאפ, מענה לעשר פניות וקביעת סיור. פרטי כל שלב ומחירו, ואת הסכום הכולל בשקלים. השתמשי רק במחירים שמופיעים כאן." : "",
+    learned.length ? `תשובות שצוות TORAFF כבר נתן לשאלות קודמות. הן מחייבות, ענייני לפיהן בלי לשאול שוב:\n${learned.join("\n")}` : "",
     "בכל תשובה על מחיר הוסיפי את הקישור למחירון המלא בארנק: toraff.co.il/wallet",
     withTeamRule ? RITA_TEAM_ESCALATION_RULE : "",
   ].filter(Boolean).join("\n");

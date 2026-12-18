@@ -14,7 +14,7 @@ import { conversationTools } from './tools.ts';
 import { claimAndExecute } from './actions.ts';
 import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("rita-conversation", "2026-12-18b");
+reportDeployed("rita-conversation", "2026-12-18c");
 import { ritaLivePriceBlock } from "../_shared/ritaLivePrices.ts";
 
 const bodySchema = z.object({

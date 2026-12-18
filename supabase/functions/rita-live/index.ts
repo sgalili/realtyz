@@ -6,7 +6,7 @@ import { adminClient, isSuperAdmin } from '../_shared/authz.ts';
 import { officialWa, RITA_MEDIA_BUCKET, ritaMediaKind } from '../_shared/ritaChatMedia.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 
-reportDeployed('rita-live', '2026-12-18a');
+reportDeployed('rita-live', '2026-12-18b');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -188,6 +188,10 @@ Deno.serve(async req => {
   }
   if (input.role === 'assistant' && session!.mode === 'human') return json({ ok: true, mode: 'human' });
   const now = new Date().toISOString();
+  // The same message logged twice (a retry, two open tabs, a double tap) is kept once, so the chat and the history never show it twice.
+  const { data: twin } = await admin.from('rita_live_messages').select('id').eq('session_id', session!.id).eq('role', input.role).eq('content', input.content)
+    .gte('created_at', new Date(Date.now() - 20_000).toISOString()).limit(1).maybeSingle();
+  if (twin) return json({ ok: true, session_id: session!.id, mode: session!.mode, duplicate: true });
   const { data: logged } = await admin.from('rita_live_messages').insert({ session_id: session!.id, role: input.role, content: input.content, created_at: now }).select('id').single();
   if (input.role === 'user' && logged?.id && wantsHuman(input.content) && !(userId && await isSuperAdmin(userId, admin))) {
     const job = humanHandoff(admin, session!.id, logged.id, userId).catch(e => console.error('rita-live handoff failed', e));
