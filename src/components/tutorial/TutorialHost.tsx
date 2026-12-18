@@ -134,7 +134,7 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
   const slide = tutorial.slides[current];
   const rect = useTargetRect(slide.target);
   const cardRef = useRef<HTMLDivElement>(null);
-  // A sideways swipe anywhere on the card, the action button included, moves between the steps (RTL: left is next).
+  // A sideways swipe anywhere on the card, the action button included, moves between the steps (RTL: the next step sits on the left, so a swipe to the right pulls it in).
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
   const swipedRef = useRef(false);
   const slideRefs = useRef<(HTMLElement | null)[]>([]);
@@ -149,14 +149,14 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
     const id = window.setTimeout(() => { setAnimate(true); setPos((p) => p + 1); }, AUTO_ADVANCE_MS);
     return () => window.clearTimeout(id);
   }, [pos, paused, held, total, reduced]);
-  // A sideways swipe (RTL: left is next). Touch events, since a pointer swipe is cancelled by the browser on phones.
+  // A sideways swipe (RTL: the next step sits on the left, so a swipe to the right pulls it in). Touch events, since a pointer swipe is cancelled by the browser on phones.
   const endSwipe = (x: number, y: number) => {
     const s0 = swipeRef.current; swipeRef.current = null;
     if (!s0 || total < 2) return;
     const dx = x - s0.x, dy = y - s0.y;
     if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
     swipedRef.current = true; window.setTimeout(() => { swipedRef.current = false; }, 350);
-    go(dx < 0 ? pos + 1 : pos - 1);
+    go(dx > 0 ? pos + 1 : pos - 1);
   };
   const go = (next: number) => {
     setAnimate(true);
@@ -192,8 +192,8 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
           onOpenAutoFocus={(e) => { e.preventDefault(); cardRef.current?.focus({ preventScroll: true }); }}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(pos + 1); if (e.key === 'ArrowRight') go(pos - 1); }}
         >
-          <div key={tutorial.id} ref={cardRef} tabIndex={-1} className="explainer-card mt-20 w-full max-w-[360px] touch-pan-y outline-none" onTouchStart={(e) => { const p = e.touches[0]; swipeRef.current = { x: p.clientX, y: p.clientY }; swipedRef.current = false; setHeld(true); }} onTouchEnd={(e) => { setHeld(false); const p = e.changedTouches[0]; endSwipe(p.clientX, p.clientY); }} onTouchCancel={() => { swipeRef.current = null; setHeld(false); }} onMouseDown={(e) => { swipeRef.current = { x: e.clientX, y: e.clientY }; swipedRef.current = false; }} onMouseUp={(e) => endSwipe(e.clientX, e.clientY)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPaused(false); }}>
-            <ExplainerMedallion key={current} pose={medallion} />
+          <div key={tutorial.id} ref={cardRef} tabIndex={-1} className="explainer-card mt-32 w-full max-w-[360px] touch-pan-y outline-none" onTouchStart={(e) => { const p = e.touches[0]; swipeRef.current = { x: p.clientX, y: p.clientY }; swipedRef.current = false; setHeld(true); }} onTouchEnd={(e) => { setHeld(false); const p = e.changedTouches[0]; endSwipe(p.clientX, p.clientY); }} onTouchCancel={() => { swipeRef.current = null; setHeld(false); }} onMouseDown={(e) => { swipeRef.current = { x: e.clientX, y: e.clientY }; swipedRef.current = false; }} onMouseUp={(e) => endSwipe(e.clientX, e.clientY)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPaused(false); }}>
+            <ExplainerMedallion key={current} pose={medallion} step={current} />
             <div className="explainer-card-inner">
               <DialogPrimitive.Close className="explainer-x" aria-label="סגירה"><X className="h-4 w-4" /></DialogPrimitive.Close>
               <DialogPrimitive.Title className="sr-only">{tutorial.title}</DialogPrimitive.Title>

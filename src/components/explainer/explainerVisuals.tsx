@@ -82,13 +82,17 @@ export function posesForSlides(slides: { icon?: TutorialIcon; medallion?: string
   return out;
 }
 
+const MIRRORABLE: RitaPose[] = ['intro', 'pointing', 'signature', 'properties'];
+
 /** The round medallion above the card: Rita stands inside the gold coin and her head rises above its rim. */
-export function ExplainerMedallion({ pose }: { pose?: RitaPose; icon?: TutorialIcon }) {
+export function ExplainerMedallion({ pose, step = 0 }: { pose?: RitaPose; icon?: TutorialIcon; step?: number }) {
   const chosen = pose && STANDING_POSES.includes(pose) ? pose : 'pointing';
+  // Poses with nothing written on them face the other way on every other step, so she turns from step to step.
+  const flip = step % 2 === 1 && MIRRORABLE.includes(chosen);
   return (
     <div className="explainer-medallion explainer-medallion-rita" aria-hidden>
       <div className="explainer-medallion-inner" />
-      <div className="explainer-rita-pop" data-pose={chosen}>
+      <div className="explainer-rita-pop" data-pose={chosen} data-flip={flip ? '' : undefined}>
         <img src={RITA_POSES[chosen]} onError={(e) => { e.currentTarget.src = RITA_POSES.pointing; }} alt="" draggable={false} />
       </div>
     </div>
