@@ -8,9 +8,28 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-engage', '2026-12-18i');
+reportDeployed('rita-engage', '2026-12-19a');
 
 const OFFICIAL = '972537983832';
+// A personal WhatsApp number that sends many messages in a burst gets blocked: a few go now, a short random pause between
+// each, and the rest wait in the queue, spread through the day (9:00 to 20:00 Israel time) under a daily cap per number.
+const PERSONAL_NOW = 3;
+const PERSONAL_PER_RUN = 4;
+const PERSONAL_DAILY_CAP = 80;
+const PERSONAL_GAP_MS: [number, number] = [70_000, 160_000];
+const PERSONAL_HOURS: [number, number] = [9, 20];
+const pause = (min: number, max: number) => new Promise(r => setTimeout(r, min + Math.random() * (max - min)));
+function israelClock(t: number) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), minute: Number(parts.minute) };
+}
+/** The next moment inside sending hours, at or after t. */
+function inHours(t: number) {
+  const { hour, minute } = israelClock(t);
+  if (hour >= PERSONAL_HOURS[0] && hour < PERSONAL_HOURS[1]) return t;
+  const hoursAhead = hour < PERSONAL_HOURS[0] ? PERSONAL_HOURS[0] - hour : 24 - hour + PERSONAL_HOURS[0];
+  return t + hoursAhead * 3600_000 - minute * 60_000 + Math.random() * 600_000;
+}
 const WELCOME_CREDITS = 20;
 const DAILY_CREDITS = 5;
 export const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -113,8 +132,10 @@ Deno.serve(async req => {
   }
   let due: { id: string; user_id: string; created_by: string | null; via?: string | null; template?: string | null }[] = [];
   if (action === 'run_due') {
-    const { data: ready } = await admin.from('rita_scheduled_invites').select('id').eq('status', 'pending').lte('send_at', new Date().toISOString()).order('send_at').limit(30);
-    if (!ready?.length) return json({ sent: 0 });
+    const { data: readyAll } = await admin.from('rita_scheduled_invites').select('id,via').eq('status', 'pending').lte('send_at', new Date().toISOString()).order('send_at').limit(60);
+    let personalTaken = 0;
+    const ready = (readyAll ?? []).filter(r => r.via !== 'personal' || ++personalTaken <= PERSONAL_PER_RUN).slice(0, 30);
+    if (!ready.length) return json({ sent: 0 });
     const { data: claimed } = await admin.from('rita_scheduled_invites').update({ status: 'processing' }).in('id', ready.map(r => r.id)).eq('status', 'pending').select('id,user_id,text,created_by,via,template');
     due = (claimed ?? []) as typeof due;
     if (!due.length) return json({ sent: 0 });
@@ -252,7 +273,39 @@ Deno.serve(async req => {
   }
 
   // send: exactly the lines the Super Admin approved
-  const results: { user_id: string; app: boolean; whatsapp: string; error?: string }[] = [];
+  const results: { user_id: string; app: boolean; whatsapp: string; error?: string; send_at?: string }[] = [];
+  if (action === 'send' && via === 'personal') {
+    // Chain after what this number already has waiting, and count what it sends each day.
+    const since = Date.parse(`${israelClock(Date.now()).day}T00:00:00Z`) - 3 * 3600_000;
+    const { data: mine } = await admin.from('rita_scheduled_invites').select('send_at,status').eq('created_by', callerId).eq('via', 'personal').in('status', ['pending', 'processing', 'sent']).gte('send_at', new Date(since).toISOString()).limit(5000);
+    const perDay = new Map<string, number>();
+    let at = Date.now();
+    for (const r of mine ?? []) {
+      const t = Date.parse(r.send_at as string); const d = israelClock(t).day;
+      perDay.set(d, (perDay.get(d) ?? 0) + 1);
+      if (r.status === 'pending' && t > at) at = t;
+    }
+    // While a queue is waiting (an earlier batch of the same send), nothing jumps ahead of it; outside hours everything waits.
+    const now = Date.now(); const today = israelClock(now).day;
+    const room = at > now || inHours(now) !== now ? 0 : Math.max(0, Math.min(PERSONAL_NOW, PERSONAL_DAILY_CAP - (perDay.get(today) ?? 0)));
+    const later = items.slice(room).filter(i => tidy(i.text ?? ''));
+    items = items.slice(0, room);
+    perDay.set(today, (perDay.get(today) ?? 0) + items.length);
+    if (items.length) at = Date.now() + items.length * 15_000;
+    const rows = later.map(i => {
+      at = inHours(at + PERSONAL_GAP_MS[0] + Math.random() * (PERSONAL_GAP_MS[1] - PERSONAL_GAP_MS[0]));
+      // A full day moves on to the next morning.
+      while ((perDay.get(israelClock(at).day) ?? 0) >= PERSONAL_DAILY_CAP) at = inHours(at + (24 - israelClock(at).hour) * 3600_000);
+      const day = israelClock(at).day; perDay.set(day, (perDay.get(day) ?? 0) + 1);
+      return { user_id: i.user_id, text: tidy(i.text ?? ''), send_at: new Date(at).toISOString(), created_by: callerId, via: 'personal', template: null };
+    });
+    if (rows.length) {
+      const { error } = await admin.from('rita_scheduled_invites').insert(rows);
+      if (error) return json({ error: error.message }, 500);
+      for (const r of rows) results.push({ user_id: r.user_id, app: false, whatsapp: 'queued', send_at: r.send_at });
+    }
+  }
+  let personalSent = 0;
   for (const [index, it] of items.entries()) {
     const by = callerId ?? due[index]?.created_by ?? null;
     const p = byId.get(it.user_id); const line = tidy(it.text ?? '');
@@ -276,6 +329,7 @@ Deno.serve(async req => {
         const phone = intlPhone(p.phone)!;
         // Meta refuses line breaks inside a template value: the template version is one paragraph.
         const params = (asTeam ? [name || 'שלום', sender, oneLine(line)] : [name || 'שלום', oneLine(line)]).slice(0, tpl?.vars ?? 0).map(text => ({ type: 'text', text }));
+        if (wa === 'personal' && personalSent++ > 0) await pause(8000, 18000);
         const externalId = wa === 'personal' ? await sendPersonal(creds!, phone, full) : (await call(`${cfg!.phone_number_id}/messages`, wa === 'free'
           ? { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: full } }
           : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: tpl!.name, language: { code: 'he' }, ...(params.length ? { components: [{ type: 'body', parameters: params }] } : {}) } })).messages?.[0]?.id ?? null;
