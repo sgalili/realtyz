@@ -47,7 +47,9 @@ export function TutorialHost() {
     if (role.isDeveloper) return !['page:/properties', 'page:/deal-room', 'page:/dashboard'].includes(t.id);
     return role.isTeamMember;
   };
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // Only the query that picks a specific guide (the personal WhatsApp campaign) reopens a guide on the same page.
+  const guideSearch = new URLSearchParams(search).get('channel') === 'whatsapp' && new URLSearchParams(search).get('wa') !== 'official' ? '?channel=whatsapp' : '';
   const gender = useExplainerGender(user?.id);
   const st = useTutorialState();
   const walkthrough = useWalkthrough();
@@ -74,11 +76,11 @@ export function TutorialHost() {
   useEffect(() => {
     if (!user) { autoEntryRef.current = null; return; }
     if (walkthrough || role.loading || role.error) return;
-    const entryKey = `${user.id}:${pathname}`;
+    const entryKey = `${user.id}:${pathname}${guideSearch}`;
     if (autoEntryRef.current === entryKey) return;
     autoEntryRef.current = entryKey;
     if (autoTimerRef.current !== null) window.clearTimeout(autoTimerRef.current);
-    const t = tutorialForPath(pathname);
+    const t = tutorialForPath(pathname, guideSearch);
     if (!t || !allowed(t)) return;
     // Partner-page entry owns its consent-aware introduction; manual guides stay available.
     if (t.id === 'page:/affiliate-network') return;
@@ -91,7 +93,7 @@ export function TutorialHost() {
       setI(0);
       setTut(t);
     }, 600);
-  }, [pathname, user?.id, st, role.loading, role.error, walkthrough, isPartnerMode]);
+  }, [pathname, guideSearch, user?.id, st, role.loading, role.error, walkthrough, isPartnerMode]);
 
   useEffect(() => () => {
     if (autoTimerRef.current !== null) window.clearTimeout(autoTimerRef.current);
@@ -229,7 +231,7 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
 /** Manual help stays available even when automatic guides are dismissed. */
 export function HelpHint({ tutorial, path, className }: { tutorial?: Tutorial | null; path?: string; className?: string }) {
   const st = useTutorialState();
-  const t = tutorial ?? (path ? tutorialForPath(path) ?? { id: `page:${path}`, title: 'עזרה', slides: [{ icon: 'guide' as const, title: 'הפעולות במסך', body: 'פותחים פריט לצפייה בפרטים. עריכה ושמירה זמינות דרך הפעולות המוצגות לצד הפריט.' }] } : null);
+  const t = tutorial ?? (path ? tutorialForPath(path, typeof window === 'undefined' ? '' : window.location.search) ?? { id: `page:${path}`, title: 'עזרה', slides: [{ icon: 'guide' as const, title: 'הפעולות במסך', body: 'פותחים פריט לצפייה בפרטים. עריכה ושמירה זמינות דרך הפעולות המוצגות לצד הפריט.' }] } : null);
   if (!t) return null;
   // Explicitly suppressed guides stay clickable, only the icon fades to a lighter gray.
   const suppressed = st.dismissed.includes(t.id);
