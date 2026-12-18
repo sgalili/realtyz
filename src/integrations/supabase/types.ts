@@ -14847,12 +14847,25 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
-      admin_bulk_lead_mode: {
-        Args: { _mode: string; _names: string[]; _phones: string[] }
-        Returns: {
-          lead_id: string
-        }[]
-      }
+      admin_bulk_lead_mode:
+        | {
+            Args: { _mode: string; _names: string[]; _phones: string[] }
+            Returns: {
+              lead_id: string
+            }[]
+          }
+        | {
+            Args: {
+              _identity: string
+              _mode: string
+              _names: string[]
+              _phones: string[]
+              _settings_owner: string
+            }
+            Returns: {
+              lead_id: string
+            }[]
+          }
       admin_classify_verified_broker_genders: {
         Args: { _process?: boolean }
         Returns: Json
