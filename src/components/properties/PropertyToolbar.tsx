@@ -89,8 +89,9 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   };
   const icon = 'h-[23px] w-[23px]';
 
-  return <div dir="rtl" className="space-y-2" onClick={event => event.stopPropagation()}>
-    <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+  // display:contents lets the toolbar stick for the whole expanded card, not only inside this wrapper; it sits 8px closer to the title.
+  return <div dir="rtl" className="contents" onClick={event => event.stopPropagation()}>
+    <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-2 mb-5 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div className="flex h-10 min-w-0 items-center justify-center gap-1.5 overflow-x-auto whitespace-nowrap sm:gap-2">
         {button('activity', 'rita', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
         {button('share', 'chats', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
@@ -103,6 +104,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
       </div>
     </div>
 
+    <div className="-mt-3 mb-5 empty:hidden">
     {tool === 'activity' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<Activity className={icon} strokeWidth={1.8} />} title={`פעילות הנכס: ${title}`} onClose={() => setTool(null)}>
       <ListingActivityDialog inline listingId={listingId} title={title} open onOpenChange={open => { if (!open) setTool(null); }} />
     </CardToolPanel>}
@@ -131,6 +133,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         </div>
       </div>
     </CardToolPanel>}
+    </div>
     <RewardDialog listing={rewardOpen ? raw : null} open={rewardOpen} onOpenChange={open => { setRewardOpen(open); if (!open) setReloadKey(key => key + 1); }} />
   </div>;
 }
