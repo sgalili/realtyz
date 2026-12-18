@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useRef, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
 
 /** Multi select shared by every card on the Super Admin users page, the waiting broker queue included. */
 export type AdminSelection = {
@@ -40,4 +41,16 @@ export function useSelectableCard(id: string) {
       onContextMenu: (e: RMouseEvent) => { if (press.current?.fired || sel.selecting) e.preventDefault(); },
     },
   };
+}
+
+/** Where a page wants its multi-select bar: right above its cards, under the page's own bars. */
+export function SelectionSlot() {
+  return <div data-selection-slot="" className="sticky top-0 z-30 empty:hidden" />;
+}
+/** The multi-select bar: always at the top of the page, above the cards, in the page's slot (or in place when it has none). */
+export function SelectionBar({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { setSlot(document.querySelector<HTMLElement>('[data-selection-slot]')); }, []);
+  const bar = <div dir="rtl" role="toolbar" aria-label="בחירה מרובה" className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-2 shadow-[0_4px_16px_rgba(15,23,42,0.12)]">{children}</div>;
+  return slot ? createPortal(bar, slot) : <div className="sticky top-0 z-30">{bar}</div>;
 }

@@ -82,6 +82,7 @@ export function BrokerImportWorkspace({ active = true }: { active?: boolean }) {
           <TabsTrigger value="sends" className="px-1 text-base">נשלחו ({sendCount})</TabsTrigger>
           <TabsTrigger value="imports" className="gap-1.5 px-1 text-base">{importRunning && <span aria-label="ייבוא פעיל" className="h-2 w-2 shrink-0 rounded-full bg-success" />}ייבוא ({importCount})</TabsTrigger>
         </TabsList>
+        <div data-selection-slot="" className="mt-2 empty:hidden" />
       </div>
       <BrokerBatchImportCard visible={active && activeTab === 'imports'} />
       <TabsContent value="pending" forceMount={visited.has('pending') ? true : undefined} hidden={activeTab !== 'pending'} className="m-0"><BrokerContactQueueCard view="pending" search={search} active={active && activeTab === 'pending'} /></TabsContent>
