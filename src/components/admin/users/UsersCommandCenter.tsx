@@ -669,6 +669,19 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     },
   });
   // A user without a client card in my CRM gets one on the first Rita mode change from their card.
+  // Manual gender for any card without one: the same save the brokers list uses for imported accounts, the profile otherwise.
+  const [genderSaved, setGenderSaved] = useState<Record<string, 'male' | 'female'>>({});
+  const saveGender = useMutation({
+    mutationFn: async ({ a, g }: { a: CommandAccount; g: 'male' | 'female' }) => {
+      const { error } = isImported(a.id)
+        ? await supabase.rpc('save_pending_broker_gender', { _broker: a.id, _gender: g })
+        : await supabase.from('profiles').update({ gender: g }).eq('id', a.id);
+      if (error) throw new Error('שמירת המגדר נכשלה');
+      return { id: a.id, g };
+    },
+    onSuccess: ({ id, g }) => { setGenderSaved(m => ({ ...m, [id]: g })); toast.success('המגדר נשמר'); for (const k of ['admin-profiles', 'broker-contact-queue', 'broker-gender-remaining']) void qc.invalidateQueries({ queryKey: [k] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const ensureUserLead = async (a: CommandAccount, name: string) => {
     if (!user?.id || !a.phone) throw new Error('no_phone');
     const { data, error } = await supabase.from('leads').insert({ full_name: name, phone_number: a.phone, workspace_owner_id: user.id, assigned_to: user.id, status: 'new', lead_stage: 'new' } as never).select('id').single();
@@ -803,6 +816,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   {licenseOf?.(a.id) && <LicenseShield state={licenseOf(a.id)!} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
                   {/* No role label: the name gets the room. Only a Super Admin stands out, by a red name. */}
                   <span role="link" onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); onOpenCrm(a); }} className={`min-w-0 cursor-pointer truncate text-sm font-bold hover:underline ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={`כרטיס ה CRM של ${name}`}>{name}</span>
+                  {!genderSaved[a.id] && genderOf(a) !== 'male' && genderOf(a) !== 'female' && <span role="radiogroup" aria-label="מגדר" className="flex shrink-0" onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <span key={g} role="radio" aria-checked={false} tabIndex={0} aria-label={label} title={label} className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-base hover:bg-accent ${g === 'male' ? 'text-gender-male' : 'text-gender-female'} ${saveGender.isPending ? 'pointer-events-none opacity-50' : ''}`} onClick={e => { e.stopPropagation(); saveGender.mutate({ a, g }); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); saveGender.mutate({ a, g }); } }}>{icon}</span>)}</span>}
                   <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-14`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
