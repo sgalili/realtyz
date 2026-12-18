@@ -266,7 +266,7 @@ export function SidebarIntelInput() {
             <span key={i} className="inline-flex items-center gap-1 text-[10px] bg-background border border-border/50 rounded-full px-2 py-0.5">
               <FileText className="h-2.5 w-2.5 text-primary" />
               <span className="truncate max-w-[80px]">{f.name}</span>
-              <button onClick={() => removeFile(i)} className="hover:text-destructive">
+              <button aria-label="הסרת הקובץ" onClick={() => removeFile(i)} className="hover:text-destructive">
                 <X className="h-2.5 w-2.5" />
               </button>
             </span>

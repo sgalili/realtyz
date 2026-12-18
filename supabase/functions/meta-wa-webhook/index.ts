@@ -30,7 +30,7 @@ import { orderedRitaSend } from '../_shared/ritaOpeningFlow.ts';
 import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("meta-wa-webhook", "2026-12-19a");
+reportDeployed("meta-wa-webhook", "2026-12-19b");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -531,6 +531,14 @@ Deno.serve(async (req) => {
                   console.warn("[autopilot] whitelist lookup threw", wlEx);
                 }
 
+                // A client's message that implies a tour, a call or a reminder is prepared as a task for the broker's approval.
+                if (!isOwnerPhone && ownerId && leadId) {
+                  const job = fetch(`${supabaseUrl}/functions/v1/task-suggest`, {
+                    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceRoleKey}` },
+                    body: JSON.stringify({ owner: ownerId, phone: from, text: String(content), source: "whatsapp_official", source_key: `meta:${String(m?.id ?? "")}` }),
+                  }).catch((e) => console.error("[meta-wa-webhook] task_suggest_failed", String(e)));
+                  (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+                }
                 const mode = isOwnerPhone && !waCtx.listingId ? "owner_router" : "autopilot_only";
                 const forwardBody = isOwnerPhone && !waCtx.listingId
                   ? JSON.stringify(payload)

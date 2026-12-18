@@ -34,7 +34,7 @@ export function SuggestedTasksCard() {
     let done = 0;
     for (const s of rows.filter(r => ids.includes(r.id))) {
       const { data: item, error } = await supabase.from('scheduled_items').insert({
-        user_id: ownerId!, title: s.title, content: s.evidence ? `מתוך הודעת הלקוח: ${s.evidence}` : s.title, item_type: 'task', channel: 'internal', status: 'pending',
+        user_id: ownerId!, title: s.title, content: s.evidence ? `${s.source === 'call_summary' ? 'מתוך סיכום השיחה' : 'מתוך הודעת הלקוח'}: ${s.evidence}` : s.title, item_type: 'task', channel: 'internal', status: 'pending',
         scheduled_for: s.due_at ?? new Date().toISOString(),
         metadata: { lead_id: s.lead_id, action_type: s.action_type, priority: 'medium', source: 'task_suggestion', suggestion_id: s.id },
       } as any).select('id').maybeSingle();

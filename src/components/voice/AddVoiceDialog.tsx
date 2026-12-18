@@ -200,7 +200,7 @@ export const AddVoiceDialog = ({
                         className="h-10 w-10 p-0 rounded-xl border-[#0f1b3d]/20">
                         {previewing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                       </Button>
-                      <Button type="button" variant="outline" onClick={() => { setRecordedBlob(null); setElapsed(0); }}
+                      <Button aria-label="מחיקת ההקלטה" type="button" variant="outline" onClick={() => { setRecordedBlob(null); setElapsed(0); }}
                         className="h-10 w-10 p-0 rounded-xl border-[#0f1b3d]/20">
                         <Trash2 className="h-4 w-4" />
                       </Button>
