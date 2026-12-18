@@ -3697,6 +3697,13 @@
       "when": 1797575324763,
       "tag": "0526_broker_wa_audit_fast",
       "breakpoints": true
+    },
+    {
+      "idx": 527,
+      "version": "7",
+      "when": 1797575324764,
+      "tag": "0527_run_pending_broker_wa_audit_fast",
+      "breakpoints": true
     }
   ]
 }
