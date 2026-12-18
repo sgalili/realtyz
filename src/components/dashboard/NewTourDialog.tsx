@@ -493,13 +493,13 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
             </div>
 
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={sendWa} onCheckedChange={(v) => setSendWa(!!v)} />
+              <Checkbox checked={sendWa} onCheckedChange={(v) => setSendWa(!!v)} aria-label="שליחת אישור בוואטסאפ" />
               שליחת אישור בוואטסאפ
             </label>
 
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm">
-                <Checkbox checked={sendSignature} onCheckedChange={(v) => setSendSignature(!!v)} />
+                <Checkbox checked={sendSignature} onCheckedChange={(v) => setSendSignature(!!v)} aria-label="שליחת טופס לחתימה דיגיטלית" />
                 שליחת טופס לחתימה דיגיטלית בוואטסאפ
               </label>
               {sendSignature ? (
