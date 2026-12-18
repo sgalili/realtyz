@@ -3662,6 +3662,13 @@
       "when": 1797562668983,
       "tag": "0521_app_source_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 522,
+      "version": "7",
+      "when": 1797568143729,
+      "tag": "0522_rita_app_voice_price",
+      "breakpoints": true
     }
   ]
 }
