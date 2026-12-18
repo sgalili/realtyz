@@ -1,6 +1,6 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("ai-agent", "2026-12-18g");
+reportDeployed("ai-agent", "2026-12-18h");
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
@@ -16,7 +16,8 @@ import { cleanSqm } from "../_shared/measures.ts";
 import { CRM_ACTIONS_CONTRACT, executeCrmActions } from "../_shared/crmActions.ts";
 import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts';
 import { isClientCardWriteTurn } from '../_shared/clientWriteIntent.ts';
-import { extractActionEnvelopes, stripRawJson, summarizeCrmResults, tourFollowUpPrompt } from "../_shared/agentOutput.ts";
+import { extractActionEnvelopes, extractTeamQuestions, stripRawJson, summarizeCrmResults, tourFollowUpPrompt } from "../_shared/agentOutput.ts";
+import { ritaLivePriceBlock } from "../_shared/ritaLivePrices.ts";
 import { crmResultLinks, leadCardLink, leadMessageLink, propertyLink, renderScheduleAnswer, type ScheduleRow } from "../_shared/ritaActionLinks.ts";
 import { CRM_TOOL_DEFS, PUBLIC_PROPERTY_TOOL_DEFS, NATIVE_TOOLS_CONTRACT, hasNativeToolCall, nativeToolArguments, toolCallsToActions } from "../_shared/crmTools.ts";
 
@@ -855,6 +856,28 @@ async function handleRita(req: Request): Promise<Response> {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = isDryRun ? dryRunClient(createClient(supabaseUrl, supabaseKey), dryLog) : createClient(supabaseUrl, supabaseKey);
+    const livePriceBlock = await ritaLivePriceBlock(supabase);
+    // Questions Rita marked for the team reach every Super Admin's bell, once per reply.
+    const askTeam = (raw: unknown) => {
+      const questions = extractTeamQuestions(String(raw ?? ""));
+      if (!questions.length || isDryRun) return;
+      void (async () => {
+        try {
+          const { data: admins } = await supabase.from("user_roles").select("user_id").eq("role", "super_admin");
+          const who = String(lead_name ?? "").trim() || "פונה";
+          const rows = ((admins ?? []) as { user_id: string }[]).map((a) => ({
+            user_id: a.user_id,
+            lead_id: null,
+            event_type: "critical_question",
+            title: "ריטה צריכה תשובה מהצוות",
+            body: `❓ ${who}: ${questions.join(" · ").slice(0, 600)}`,
+            deep_link: lead_id ? `/lead-crm/${lead_id}` : "/super-admin",
+            channel: "in_app",
+          }));
+          if (rows.length) await supabase.from("notifications").insert(rows);
+        } catch (e) { console.warn("team question notify failed:", e); }
+      })();
+    };
     const requestAuthHeader = req.headers.get("Authorization") ?? "";
     const requestBearer = requestAuthHeader.replace(/^Bearer\s+/i, "").trim();
     const isServiceRequest = requestBearer === supabaseKey;
@@ -2020,7 +2043,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 [[בחירה: אפשרות 1 | אפשרות 2 | אפשרות 3]]
 עד 3 אפשרויות של עד 20 תווים יוצגו ככפתורים; 4 עד 10 יוצגו כתפריט. לבחירה של כמה דברים יחד כתבי [[בחירה מרובה: ...]]. בלי אפשרויות, בלי השורה הזאת.
 ` : '';
-    const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + (ritaChatStyle ? ritaChatStyle + '\n\n' : '') + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
+    const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + (ritaChatStyle ? ritaChatStyle + '\n\n' : '') + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + livePriceBlock + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
       ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
@@ -2593,6 +2616,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       if (failed.length) {
         console.error("[ai-agent] tool failures", failed.map((f) => `${f.kind}:${f.error}`).join(", "));
       }
+      askTeam(rawContent);
       let content = stripRawJson(stripBrokerLicense(rawContent)).trim();
       const report = summarizeCrmResults(results);
       if (report && !content) content = report;
@@ -2677,6 +2701,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       if (isInternalDashboard && extracted.actions.length > 0) {
         const results = isDryRun ? plannedResults(extracted.actions as any) : await executeCrmActions(supabase, currentOwnerId, extracted.actions as any, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
         const failed = results.filter((r) => !r.ok);
+        askTeam(extracted.content);
         let content = stripRawJson(stripBrokerLicense(extracted.content || "")).trim();
         const report = summarizeCrmResults(results);
         if (report && !content) content = report;
@@ -2717,6 +2742,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
     if (isInternalDashboard && Array.isArray(parsed?.actions) && parsed.actions.length > 0) {
       const results = isDryRun ? plannedResults(parsed.actions) : await executeCrmActions(supabase, currentOwnerId, parsed.actions, latestText(messages as Array<{ role?: string; content?: unknown }>, 'user'));
       const failed = results.filter((r) => !r.ok);
+      askTeam(parsed.content);
       let content = stripRawJson(stripBrokerLicense(String(parsed.content || ""))).trim();
       const report = summarizeCrmResults(results);
       if (report && !content) content = report;
@@ -2742,6 +2768,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 
     if (parsed.type === "text") {
 
+      askTeam(parsed.content);
       const cleanContent = stripRawJson(stripBrokerLicense(String(parsed.content || "")));
       const fact_violations = factCheckDraft(cleanContent, listingFacts);
       return new Response(JSON.stringify({ ...parsed, content: cleanContent, sources: kbSources, research_sources: researchSources, escalation, fact_violations, webtiv_results: webtivResults, market_intel: marketIntelResults }), {

@@ -41,7 +41,8 @@ const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edg
 };
 const TABS: { key: TabKey; label: string; tile: string }[] = [
   { key: 'all', label: 'כולם', tile: 'text-foreground bg-muted/60 border-border' },
-  { key: 'recent', label: 'אחרונים', tile: 'text-primary bg-primary/10 border-primary/30' },
+  { key: 'recent', label: 'אחרונים', tile: 'text-sky-700 bg-sky-500/10 border-sky-500/30' },
+  { key: 'new', label: 'חדשים', tile: 'text-primary bg-primary/10 border-primary/30' },
   { key: 'active', label: 'פעילים', tile: 'text-success bg-success/10 border-success/30' },
   { key: 'dormant', label: 'רדומים', tile: 'text-warning bg-warning/10 border-warning/30' },
   { key: 'stuck', label: 'תקועים', tile: 'text-destructive bg-destructive/10 border-destructive/30' },
@@ -413,7 +414,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   }, onSuccess: (_d, v) => { void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); if (v.kind === 'note') { setNote(null); toast.success('ההערה נשמרה'); } }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
 
   const actionBar = (a: CommandAccount, s: StatusKey, credits: number, compact: boolean) => {
-    const name = a.full_name?.trim() || 'ללא שם';
+    const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
     const phone = intlPhone(a.phone);
     const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-40`;
     return (
@@ -451,7 +452,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return 'automation';
   };
   const details = (a: CommandAccount) => {
-    const name = a.full_name?.trim() || 'ללא שם';
+    const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
     const signedIn = signedInOf(a);
     const myNotes = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'note' || n.kind === 'nudge');
     return <div className="border-t border-border/60">
@@ -476,7 +477,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     <TableBody>{visible.slice(0, limit).map(({ a, s }) => {
       const st = STATUS[s];
       const female = a.gender === 'female';
-      const name = a.full_name?.trim() || 'ללא שם';
+      const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
       const last = pulse.lastActionOf(a.id);
       const credits = balanceOf(a.id) ?? 0;
       const open = openId === a.id;
@@ -526,8 +527,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </span>;
   };
   const statusOf = (a: CommandAccount): StatusKey => {
-    const last = pulse.lastActionOf(a.id);
-    // Listings we imported are not the user's activity.
+    const raw = pulse.lastActionOf(a.id);
+    // Listings we imported are not the user's activity: a "listing" action counts only when the user added a listing of their own.
+    const last = raw && !(raw.kind === 'listing' && ownListings(a.id) === 0) ? raw : null;
     const acted = !!last || ownListings(a.id) > 0 || pulse.messagesOf(a.id) > 0;
     const now = Date.now();
     if (!acted) return now - Date.parse(a.created_at) < 2 * DAY ? 'new' : 'stuck';
@@ -551,10 +553,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const sorted = useMemo(() => newestFirst(live), [live]);
   const withStatus = newestFirst(accounts).map(a => ({ a, s: statusOf(a) }));
   const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? true : key === 'recent' ? Date.now() - Date.parse(row.a.created_at) < 14 * DAY : key === 'new' ? row.s === 'new' : row.s === key;
-  const count = (key: TabKey) => key === 'all' ? live.length : withStatus.filter(r => inTab(key, r)).length;
+  // "כולם" is exactly the sum of new, active, dormant and stuck; imported accounts that never signed in wait in the imports line.
+  const count = (key: TabKey) => key === 'all' ? withStatus.length : withStatus.filter(r => inTab(key, r)).length;
   const visible = searching ? newestFirst(allAccounts).map(a => ({ a, s: statusOf(a) }))
     : archiveView ? newestFirst(archived).map(a => ({ a, s: statusOf(a) }))
-    : tab === 'all' ? sorted.map(a => ({ a, s: statusOf(a) })) : withStatus.filter(r => inTab(tab, r));
+    : withStatus.filter(r => inTab(tab, r));
   const visibleKey = visible.map(r => r.a.id).join(',');
   useEffect(() => { onVisibleIds(visibleKey ? visibleKey.split(',') : []); }, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
@@ -684,7 +687,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </div>
     </div>
     </div>
-    <div role="tablist" aria-label="סינון משתמשים לפי מצב" className="grid grid-cols-5 gap-1.5">
+    <div role="tablist" aria-label="סינון משתמשים לפי מצב" className="grid grid-cols-6 gap-1">
       {TABS.map(t => <button key={t.key} type="button" role="tab" aria-selected={!archiveView && tab === t.key} onClick={() => { setTab(t.key); setArchiveView(false); setOpenId(null); }}
         className={`flex flex-col items-center rounded-xl border px-1 py-2 transition ${t.tile} ${!archiveView && tab === t.key ? 'ring-2 ring-current ring-offset-1 ring-offset-background' : 'opacity-80 hover:opacity-100'}`}>
         <span className="text-lg font-extrabold leading-none tabular-nums">{count(t.key)}</span>
@@ -717,7 +720,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const st = STATUS[s];
         const open = openId === a.id;
         const female = a.gender === 'female';
-        const name = a.full_name?.trim() || 'ללא שם';
+        const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
         const last = pulse.lastActionOf(a.id);
         const signedIn = signedInOf(a);
         const stage = last ? stageText(a.id, last, female) : signedIn ? `${female ? 'נכנסה' : 'נכנס'} ${ago(signedIn)}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה` : `${female ? 'נרשמה' : 'נרשם'}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה`;

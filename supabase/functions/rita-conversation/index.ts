@@ -14,7 +14,8 @@ import { conversationTools } from './tools.ts';
 import { claimAndExecute } from './actions.ts';
 import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("rita-conversation", "2026-12-18a");
+reportDeployed("rita-conversation", "2026-12-18b");
+import { ritaLivePriceBlock } from "../_shared/ritaLivePrices.ts";
 
 const bodySchema = z.object({
   kind: z.enum(['peer', 'group', 'lead']), target: z.string().uuid(),
@@ -125,7 +126,7 @@ Deno.serve(async req => {
     const { data: actorRoles } = await client.from('user_roles').select('role').eq('user_id', actor);
     const brokerMessaging = useBrokerMessaging(await readRitaPlatformMode(client),
       (actorRoles ?? []).some((row: { role: string }) => row.role === 'broker'));
-    const platformKnowledge = brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE;
+    const platformKnowledge = `${brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE}\n${await ritaLivePriceBlock(admin, false)}`;
     const identityIds = [...new Set([actor, ...(kind === 'peer' ? [target] : []), ...history.map(row => row.sender_id).filter((id): id is string => !!id)])];
     const grammar = (await Promise.all(identityIds.map(async id => {
       const reader = { from: (_table: 'profiles') => ({ select: (fields: string) => ({ eq: (field: string, value: string) => ({ maybeSingle: async () => {
