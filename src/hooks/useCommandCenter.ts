@@ -88,7 +88,17 @@ export const TASK_STATUS_LABEL: Record<string, string> = {
 export const NOTE_ACTION_LABEL: Record<string, string> = {
   note: 'הערה',
   interaction: 'סיכום שיחה',
+  message: 'הודעת וואטסאפ',
 };
+
+/** A logged WhatsApp message that was sent (not a written note) belongs with the conversations, never with the notes. */
+export function noteKindOf(n: { action_type?: string | null; platform?: string | null; content?: string | null; metadata?: unknown }): string {
+  const kind = String(n.action_type ?? 'note');
+  if (kind !== 'note') return kind;
+  const m = (n.metadata ?? {}) as { kind?: string };
+  if ((n.platform && n.platform !== 'internal') || /^nudge/.test(String(m.kind ?? '')) || /^הוואטסאפ/.test(String(n.content ?? '').trim())) return 'message';
+  return kind;
+}
 
 export function useCommandCenterTasks() {
   const { user } = useAuth();
@@ -318,7 +328,7 @@ export function useCommandCenterTasks() {
         const m = (n.metadata ?? {}) as any;
         const lead = m.lead_id ? leadMap.get(m.lead_id) : null;
         const listing = m.listing_id ? listingMap.get(m.listing_id) : null;
-        const kind = String(n.action_type ?? 'note');
+        const kind = noteKindOf(n);
         tasks.push({
           id: n.id,
           source: 'note',
