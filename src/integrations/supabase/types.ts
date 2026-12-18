@@ -13052,6 +13052,63 @@ export type Database = {
         }
         Relationships: []
       }
+      task_suggestions: {
+        Row: {
+          action_type: string
+          created_at: string
+          decided_at: string | null
+          due_at: string | null
+          evidence: string | null
+          id: string
+          lead_id: string | null
+          scheduled_item_id: string | null
+          source: string
+          source_key: string
+          status: string
+          title: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_type?: string
+          created_at?: string
+          decided_at?: string | null
+          due_at?: string | null
+          evidence?: string | null
+          id?: string
+          lead_id?: string | null
+          scheduled_item_id?: string | null
+          source?: string
+          source_key: string
+          status?: string
+          title: string
+          workspace_owner_id: string
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          decided_at?: string | null
+          due_at?: string | null
+          evidence?: string | null
+          id?: string
+          lead_id?: string | null
+          scheduled_item_id?: string | null
+          source?: string
+          source_key?: string
+          status?: string
+          title?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_suggestions_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_invitations: {
         Row: {
           accepted_at: string | null
