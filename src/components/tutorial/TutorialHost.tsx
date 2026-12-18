@@ -7,7 +7,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useAuth } from '@/hooks/useAuth';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { SpotlightOverlay, useTargetRect } from '@/components/explainer/SpotlightOverlay';
-import { EXPLAINER_ICONS, ExplainerMedallion, ritaPoseFor } from '@/components/explainer/explainerVisuals';
+import { EXPLAINER_ICONS, ExplainerMedallion, posesForSlides } from '@/components/explainer/explainerVisuals';
 import { ExplainerVideo } from '@/components/explainer/ExplainerVideo';
 import '@/components/explainer/explainer.css';
 import { useExplainerGender } from '@/hooks/useExplainerGender';
@@ -113,10 +113,10 @@ export function TutorialHost() {
   return <ExplainerCard tutorial={tut} index={i} onIndex={setI} gender={gender} onDone={gotIt} onNever={never} />;
 }
 
-const AUTO_ADVANCE_MS = 10000;
+const AUTO_ADVANCE_MS = 8000;
 
 /**
- * VIP explainer carousel: the steps glide from left to right every 6 seconds and loop seamlessly
+ * VIP explainer carousel: the steps glide from left to right every 8 seconds and loop seamlessly
  * (a copy of the first step follows the last, then the track snaps back unseen). Small gold
  * arrows and fine gold lines replace big buttons. It pauses while the viewer interacts.
  */
@@ -128,6 +128,8 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
   const [pos, setPos] = useState(index); // 0..total, where total is the copy of the first step
   const [animate, setAnimate] = useState(true);
   const [paused, setPaused] = useState(false);
+  // A finger resting on the card holds the step; lifting it starts the clock again.
+  const [held, setHeld] = useState(false);
   const current = pos % total;
   const slide = tutorial.slides[current];
   const rect = useTargetRect(slide.target);
@@ -141,12 +143,21 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => { onIndex(current); }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (slide.celebrate) celebrate(900, 'gold'); }, [slide.celebrate, current]);
-  // Auto advance; any interaction restarts the 6 second clock.
+  // Auto advance every 8 seconds; any interaction restarts the clock.
   useEffect(() => {
-    if (total < 2 || paused || reduced) return;
+    if (total < 2 || paused || held || reduced) return;
     const id = window.setTimeout(() => { setAnimate(true); setPos((p) => p + 1); }, AUTO_ADVANCE_MS);
     return () => window.clearTimeout(id);
-  }, [pos, paused, total, reduced]);
+  }, [pos, paused, held, total, reduced]);
+  // A sideways swipe (RTL: left is next). Touch events, since a pointer swipe is cancelled by the browser on phones.
+  const endSwipe = (x: number, y: number) => {
+    const s0 = swipeRef.current; swipeRef.current = null;
+    if (!s0 || total < 2) return;
+    const dx = x - s0.x, dy = y - s0.y;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    swipedRef.current = true; window.setTimeout(() => { swipedRef.current = false; }, 350);
+    go(dx < 0 ? pos + 1 : pos - 1);
+  };
   const go = (next: number) => {
     setAnimate(true);
     if (next < 0) { setAnimate(false); setPos(total); requestAnimationFrame(() => requestAnimationFrame(() => { setAnimate(true); setPos(total - 1); })); return; }
@@ -163,7 +174,8 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
   }, [pos]);
   // After gliding onto the copy of the first step, jump to the real first step without motion.
   const onSettled = () => { if (pos >= total) { setAnimate(false); setPos(0); } };
-  const medallion = slide.medallion ?? (current % 2 === 1 ? 'icon' : ritaPoseFor(current / 2 + tutorial.id.length));
+  // Every step shows Rita in a different standing pose that fits its screen.
+  const medallion = posesForSlides(tutorial.slides)[current];
   const track = total > 1 ? [...tutorial.slides, tutorial.slides[0]] : tutorial.slides;
   const viewport = typeof window !== 'undefined' ? window.innerHeight : 800;
   const placement = !rect ? 'items-center' : rect.y + rect.h / 2 < viewport / 2 ? 'items-end pb-6' : 'items-start pt-6';
@@ -180,8 +192,8 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
           onOpenAutoFocus={(e) => { e.preventDefault(); cardRef.current?.focus({ preventScroll: true }); }}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(pos + 1); if (e.key === 'ArrowRight') go(pos - 1); }}
         >
-          <div key={tutorial.id} ref={cardRef} tabIndex={-1} className="explainer-card mt-12 w-full max-w-[360px] touch-pan-y outline-none" onPointerDown={(e) => { swipeRef.current = { x: e.clientX, y: e.clientY }; swipedRef.current = false; }} onPointerUp={(e) => { const s0 = swipeRef.current; swipeRef.current = null; if (!s0 || total < 2) return; const dx = e.clientX - s0.x, dy = e.clientY - s0.y; if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return; swipedRef.current = true; window.setTimeout(() => { swipedRef.current = false; }, 350); go(dx < 0 ? pos + 1 : pos - 1); }} onPointerCancel={() => { swipeRef.current = null; }} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPaused(false); }}>
-            <ExplainerMedallion key={current} {...(medallion === 'icon' ? { icon: slide.icon } : { pose: medallion })} />
+          <div key={tutorial.id} ref={cardRef} tabIndex={-1} className="explainer-card mt-20 w-full max-w-[360px] touch-pan-y outline-none" onTouchStart={(e) => { const p = e.touches[0]; swipeRef.current = { x: p.clientX, y: p.clientY }; swipedRef.current = false; setHeld(true); }} onTouchEnd={(e) => { setHeld(false); const p = e.changedTouches[0]; endSwipe(p.clientX, p.clientY); }} onTouchCancel={() => { swipeRef.current = null; setHeld(false); }} onMouseDown={(e) => { swipeRef.current = { x: e.clientX, y: e.clientY }; swipedRef.current = false; }} onMouseUp={(e) => endSwipe(e.clientX, e.clientY)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPaused(false); }}>
+            <ExplainerMedallion key={current} pose={medallion} />
             <div className="explainer-card-inner">
               <DialogPrimitive.Close className="explainer-x" aria-label="סגירה"><X className="h-4 w-4" /></DialogPrimitive.Close>
               <DialogPrimitive.Title className="sr-only">{tutorial.title}</DialogPrimitive.Title>
@@ -210,7 +222,7 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
                         ) : null}
                         {s.video && <ExplainerVideo src={s.video} label={t(s.title)} onOpenChange={setPaused} />}
                         {s.cta && <p className="explainer-cta-line"><Rich text={t(s.cta)} /></p>}
-                        {s.action?.to && (() => { const visual = s.icon ? EXPLAINER_ICONS[s.icon] : null; const Icon = visual?.Icon; return <div className="flex justify-center pt-1"><button type="button" className={cn('inline-flex h-11 items-center gap-2 rounded-full px-6 text-base font-bold', visual ? 'text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_3px_0_rgba(0,0,0,.25)] [text-shadow:0_1px_1px_rgba(0,0,0,.35)] active:translate-y-px' : 'btn-green-3d')} style={visual ? { background: visual.color } : undefined} onClick={() => { if (swipedRef.current) return; const to = s.action!.to!; onDone(); navigate(to); }}>{Icon && <Icon className="h-5 w-5 shrink-0" aria-hidden />}{t(s.action.label)}</button></div>; })()}
+                        {s.action?.to && (() => { const visual = s.icon ? EXPLAINER_ICONS[s.icon] : null; const Icon = visual?.Icon; return <div className="flex justify-center pt-1"><button type="button" className={cn('explainer-action inline-flex h-11 items-center gap-2 rounded-full px-6 text-base font-bold', visual ? 'text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_3px_0_rgba(0,0,0,.25)] [text-shadow:0_1px_1px_rgba(0,0,0,.35)] active:translate-y-px' : 'btn-green-3d')} style={visual ? { background: visual.color } : undefined} onClick={() => { if (swipedRef.current) return; const to = s.action!.to!; onDone(); navigate(to); }}>{Icon && <Icon className="h-5 w-5 shrink-0" aria-hidden />}{t(s.action.label)}</button></div>; })()}
                       </div>
                     </section>
                   ))}

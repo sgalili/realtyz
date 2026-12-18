@@ -22,8 +22,8 @@ export const EXPLAINER_ICONS: Record<TutorialIcon, { Icon: LucideIcon | typeof A
   board: { Icon: Globe2, color: 'hsl(var(--brand-gold))' },
   tasks: { Icon: Bell, color: 'hsl(var(--tasks-purple))' },
   dashboard: { Icon: LayoutDashboard, color: 'hsl(var(--brand-gold))' },
-  campaigns: { Icon: Megaphone, color: 'hsl(var(--recorded))' },
-  distribution: { Icon: Send, color: 'hsl(var(--recorded))' },
+  campaigns: { Icon: Megaphone, color: 'hsl(var(--brand-red))' },
+  distribution: { Icon: Send, color: 'hsl(var(--brand-red))' },
   leads: { Icon: Users, color: 'hsl(var(--sale))' },
   clients: { Icon: Building2, color: 'hsl(var(--sale))' },
   users: { Icon: UserPlus, color: 'hsl(var(--brand-gold))' },
@@ -57,20 +57,39 @@ export const RITA_POSES: Record<RitaPose, string> = {
   pointing: src(ritaPointing), avatar: src(ritaAvatar), client: src(ritaClient), day: src(ritaDay), groups: src(ritaGroups),
   inquiries: src(ritaInquiries), intro: src(ritaIntro), properties: src(ritaProperties), signature: src(ritaSignature),
 };
-const ROTATION: RitaPose[] = ['pointing', 'intro', 'day', 'client', 'inquiries', 'properties', 'groups', 'signature'];
-export const ritaPoseFor = (seed: number): RitaPose => ROTATION[seed % ROTATION.length];
+/** Standing poses only (cut out on a clear background), so Rita can step out of the coin. */
+export const STANDING_POSES: RitaPose[] = ['intro', 'client', 'groups', 'inquiries', 'properties', 'signature', 'pointing'];
+const ROTATION = STANDING_POSES;
+export const ritaPoseFor = (seed: number): RitaPose => ROTATION[Math.abs(Math.floor(seed)) % ROTATION.length];
+/** The pose that fits each screen: holding contacts for clients, the social icons for campaigns, a house for properties. */
+const POSE_FOR_ICON: Partial<Record<TutorialIcon, RitaPose>> = {
+  clients: 'client', leads: 'client', users: 'client', owner: 'properties', properties: 'properties', board: 'properties', ads: 'properties', developer: 'properties',
+  campaigns: 'groups', distribution: 'groups', whatsapp: 'groups', facebook: 'groups', monitoring: 'groups', groups: 'groups', share: 'groups',
+  inbox: 'inquiries', tasks: 'inquiries', alert: 'inquiries', semi: 'inquiries', auto: 'inquiries',
+  signatures: 'signature', deal: 'signature', commissions: 'signature', wallet: 'signature',
+  dashboard: 'intro', guide: 'intro', profile: 'pointing', affiliate: 'pointing', invite: 'pointing', rewards: 'pointing', activity: 'pointing',
+};
+/** One pose per step: the step's own choice or the one that fits its screen, never the same as the step before it. */
+export function posesForSlides(slides: { icon?: TutorialIcon; medallion?: string }[]): RitaPose[] {
+  const out: RitaPose[] = [];
+  slides.forEach((slide, i) => {
+    const own = slide.medallion && STANDING_POSES.includes(slide.medallion as RitaPose) ? slide.medallion as RitaPose : undefined;
+    let pose = own ?? (slide.icon && POSE_FOR_ICON[slide.icon]) ?? ritaPoseFor(i);
+    // Avoid repeats: the step before, and when possible the two before it.
+    for (let k = 0; k < ROTATION.length && (pose === out[i - 1] || pose === out[i - 2]); k++) pose = ROTATION[(ROTATION.indexOf(pose) + 1) % ROTATION.length];
+    out.push(pose);
+  });
+  return out;
+}
 
-/** The round medallion above the card: a Rita portrait or the screen's own icon in its own color. */
-export function ExplainerMedallion({ pose, icon }: { pose?: RitaPose; icon?: TutorialIcon }) {
-  const visual = icon ? EXPLAINER_ICONS[icon] : null;
+/** The round medallion above the card: Rita stands inside the gold coin and her head rises above its rim. */
+export function ExplainerMedallion({ pose }: { pose?: RitaPose; icon?: TutorialIcon }) {
+  const chosen = pose && STANDING_POSES.includes(pose) ? pose : 'pointing';
   return (
-    <div className="explainer-medallion" aria-hidden>
-      <div className="explainer-medallion-inner">
-        {visual ? (
-          visual.brand ? <BrandLogo platform={visual.brand} size={40} /> : <visual.Icon className="h-9 w-9" style={{ color: visual.color }} strokeWidth={1.8} />
-        ) : (
-          <img src={RITA_POSES[pose ?? 'pointing']} onError={(e) => { e.currentTarget.src = RITA_POSES.pointing; }} alt="" className="h-full w-full object-cover object-top" draggable={false} />
-        )}
+    <div className="explainer-medallion explainer-medallion-rita" aria-hidden>
+      <div className="explainer-medallion-inner" />
+      <div className="explainer-rita-pop" data-pose={chosen}>
+        <img src={RITA_POSES[chosen]} onError={(e) => { e.currentTarget.src = RITA_POSES.pointing; }} alt="" draggable={false} />
       </div>
     </div>
   );

@@ -33,6 +33,17 @@
   animation: explainer-coin .6s cubic-bezier(.22,1.3,.36,1) both, explainer-spin 6s linear infinite; }
 .explainer-medallion-inner { display: flex; height: 76px; width: 76px; align-items: center; justify-content: center; overflow: hidden; border-radius: 999px;
   background: radial-gradient(circle at 50% 30%, #1f1d18, #0a0a0b 75%); }
+/* Rita steps out of the coin: the lower body is clipped by the circle, the head rises above the rim. */
+.explainer-medallion-rita { overflow: visible; }
+.explainer-rita-pop { position: absolute; left: -32px; right: -32px; bottom: 2px; height: calc(76px + 36px); overflow: hidden; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% 42px no-repeat, radial-gradient(circle 38px at 50% calc(100% - 38px), #000 98%, transparent 100%);
+  mask: linear-gradient(#000 0 0) top / 100% 42px no-repeat, radial-gradient(circle 38px at 50% calc(100% - 38px), #000 98%, transparent 100%); }
+.explainer-rita-pop img { position: absolute; top: 0; left: 50%; translate: -50% 0; height: 315px; width: auto; max-width: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
+.explainer-rita-pop[data-pose="pointing"] img { height: 205px; }
+.explainer-rita-pop[data-pose="signature"] img, .explainer-rita-pop[data-pose="properties"] img { translate: -40% 0; }
+.explainer-rita-pop[data-pose="groups"] img { translate: -62% 0; }
+/* Buttons in a step: the screen's own color, the icon always white. */
+.explainer-action svg, .explainer-action svg.lucide-megaphone, .explainer-action svg.lucide-file-signature, .explainer-action svg.lucide-file-pen-line { color: #fff !important; stroke: #fff !important; }
 
 .explainer-title { font-family: var(--font-game); font-size: 1.6rem; line-height: 1.2; font-weight: 800; color: #fff; text-align: center; letter-spacing: -.01em; }
 .explainer-rule { height: 1px; width: 56px; margin: .5rem auto .25rem; background: linear-gradient(90deg, transparent, var(--ex-gold), transparent); }
