@@ -87,14 +87,14 @@ export function SuperAdminLeadAlert({ onNavigate }: { onNavigate?: () => void })
       data-super-admin-shortcut
       onClick={handleClick}
       className="relative flex h-full min-h-10 w-10 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-gold shadow-none transition-opacity hover:bg-transparent hover:opacity-80"
-      aria-label={`${newCount > 0 ? `סופר אדמין, ${newCount} התראות חדשות` : 'סופר אדמין'}${deployPending ? ', יש הרצה חדשה' : ''}${publishPending ? ', יש שינויים שעוד לא פורסמו' : ''}`}
+      aria-label={`${newCount > 0 ? `סופר אדמין, ${newCount} התראות חדשות` : 'סופר אדמין'}${deployPending ? (publishPending ? ', יש עדכון: קודם לפרסם ואז להריץ' : ', יש הרצה חדשה') : ''}`}
       title={newCount > 0 ? `${newCount} התראות סופר אדמין חדשות` : 'סופר אדמין'}
     >
       <ShieldCheck className="h-[19px] w-[19px] text-destructive" aria-hidden="true" />
-      {/* A new run is ready in Lovable: a small red dot on the shield's top right; the shield then opens the run page. */}
-      {deployPending && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background" aria-hidden />}
-      {/* Changes not published yet: an orange dot on the shield's top left. */}
-      {publishPending && newCount === 0 && <span className="absolute left-1.5 top-1.5 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-background" aria-hidden />}
+      {/* Order of work: publish first, then run. Orange = a new run is waiting AND the project can be published (publish now);
+          red = the published code already holds the new run (run it now in Lovable). Nothing waiting: no dot at all. */}
+      {deployPending && publishPending && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-background" style={{ background: '#f97316' }} aria-hidden />}
+      {deployPending && !publishPending && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background" aria-hidden />}
       {newCount > 0 && (
         <span className="absolute -left-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground">
           {newCount > 99 ? '99+' : newCount}

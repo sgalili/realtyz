@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { DEPLOY_TRACKER_MIGRATION, FUNCTIONS, MIGRATIONS, lovablePrompt } from '@/lib/deployManifest';
+import { usePublishPending } from '@/hooks/useDeployPending';
 
 type Status = { migrations: string[]; functions: Record<string, string> } | 'no-tracker';
 
@@ -18,6 +19,7 @@ const readStep = (): Step | null => { try { return JSON.parse(localStorage.getIt
 
 export function DeployChecklist() {
   const qc = useQueryClient();
+  const publishPending = usePublishPending(true);
   // Copy, then "I ran it in Lovable", then the page waits by itself until the run shows up as done.
   const [saved, setSaved] = useState<Step | null>(() => (typeof window === 'undefined' ? null : readStep()));
   const keep = (next: Step | null) => { setSaved(next); try { if (next) localStorage.setItem(STEP_KEY, JSON.stringify(next)); else localStorage.removeItem(STEP_KEY); } catch { /* private mode */ } };
@@ -61,12 +63,15 @@ export function DeployChecklist() {
 
   return <section dir="rtl" aria-live="polite">
     {allDone
-      ? <div className="flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-4">
-          <CheckCircle2 className="h-5 w-5 text-success" aria-hidden />
-          <h2 className="text-base font-bold">הכל מעודכן. אין מה להריץ.</h2>
+      ? <div className="space-y-1 rounded-2xl border border-success/40 bg-success/10 p-4">
+          <div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-success" aria-hidden /><h2 className="text-base font-bold">הכל מעודכן. אין מה להריץ.</h2></div>
+          {/* Standing health check, refreshed by itself: every migration in the code is marked as run, every function reports its current version. */}
+          {live && <p className="text-xs text-muted-foreground">בדיקה קבועה: כל {MIGRATIONS.length} המיגרציות רצו, כל {FUNCTIONS.length} הפונקציות בגרסה הנכונה{publishPending ? ', ויש שינויים באתר שעוד לא פורסמו' : ''}. נבדק ב {new Date(status.dataUpdatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>}
         </div>
       : <div className="space-y-2 rounded-2xl border border-success/40 bg-success/5 p-4">
           <h2 className="text-base font-bold">יש עדכון להריץ ב Lovable</h2>
+          {/* Publish first, then run: the published site must already hold the code that uses the new run. */}
+          {publishPending && <p role="status" className="rounded-md border px-3 py-2 text-sm font-semibold" style={{ borderColor: '#f97316', color: '#c2410c' }}>שלב 1: לפרסם את הפרויקט ב Lovable (Publish), ולפתוח פעם אחת את האתר. שלב 2: להריץ כאן.</p>}
           {step === 'running'
             ? <div role="status" className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-success/40 bg-background text-base font-semibold text-success"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />ממתינה לסיום ההרצה ב Lovable</div>
             : step === 'copied'
