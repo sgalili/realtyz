@@ -1752,6 +1752,7 @@ export type Database = {
           broker_id: string
           created_at: string
           created_by: string
+          delivery_error: Json | null
           delivery_status: string | null
           delivery_status_at: string | null
           message_id: string | null
@@ -1764,6 +1765,7 @@ export type Database = {
           broker_id: string
           created_at?: string
           created_by: string
+          delivery_error?: Json | null
           delivery_status?: string | null
           delivery_status_at?: string | null
           message_id?: string | null
@@ -1775,6 +1777,7 @@ export type Database = {
           broker_id?: string
           created_at?: string
           created_by?: string
+          delivery_error?: Json | null
           delivery_status?: string | null
           delivery_status_at?: string | null
           message_id?: string | null
@@ -12075,6 +12078,7 @@ export type Database = {
           channel: string | null
           content: string
           created_at: string
+          delivery_error: Json | null
           delivery_status: string | null
           delivery_status_at: string | null
           external_id: string | null
@@ -12089,6 +12093,7 @@ export type Database = {
           channel?: string | null
           content: string
           created_at?: string
+          delivery_error?: Json | null
           delivery_status?: string | null
           delivery_status_at?: string | null
           external_id?: string | null
@@ -12102,6 +12107,7 @@ export type Database = {
           channel?: string | null
           content?: string
           created_at?: string
+          delivery_error?: Json | null
           delivery_status?: string | null
           delivery_status_at?: string | null
           external_id?: string | null
@@ -14873,6 +14879,7 @@ export type Database = {
       admin_invite_delivery: {
         Args: Record<PropertyKey, never>
         Returns: {
+          error: Json
           status: string
           status_at: string
           user_id: string
