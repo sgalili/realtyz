@@ -20,7 +20,7 @@ async function call(body: Record<string, unknown>) {
   return data;
 }
 
-/** Rita's automatic WhatsApp welcome to every new self registered user: from my personal WhatsApp by default, or from TORAFF's official number with an approved template. */
+/** Rita's automatic WhatsApp welcome to every new self registered user: from TORAFF's official number by default, or from my personal WhatsApp with an approved template. */
 export function WelcomeWhatsAppCard() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -37,7 +37,7 @@ export function WelcomeWhatsAppCard() {
     finally { setBusy(false); }
   };
   if (status.isError) return null;
-  const via = s?.via ?? 'personal';
+  const via = s?.via ?? 'official';
   const shownVia = viaDraft ?? via;
   const viaText = via === 'personal' ? (s?.personal_ready === false ? 'הוואטסאפ האישי לא מחובר' : 'מהוואטסאפ שלי') : s?.official ? 'מהרשמי של TORAFF' : 'אין תבנית מאושרת';
   const tile = (on: boolean) => cn('flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-2 text-right text-xs font-semibold', on ? 'border-2 border-success bg-success/10' : 'border-border bg-card text-muted-foreground hover:bg-muted/50');
@@ -66,7 +66,7 @@ export function WelcomeWhatsAppCard() {
               <Button variant="ghost" disabled={busy} onClick={() => setConfirm(false)}>ביטול</Button>
             </div>
           </div>}
-          {/* From which WhatsApp: my personal one by default; the official number only with a template Meta already approved. */}
+          {/* From which WhatsApp: TORAFF's official number by default (an approved template); my personal one when picked. */}
           <div role="radiogroup" aria-label="מאיזה וואטסאפ נשלחת ההודעה" className="grid grid-cols-2 gap-2">
             <button type="button" role="radio" aria-checked={shownVia === 'personal'} className={tile(shownVia === 'personal')} onClick={() => setViaDraft(via === 'personal' ? null : 'personal')}><IdentityAvatar who="self" className="h-7 w-7 shrink-0 rounded-full object-cover" />הוואטסאפ שלי</button>
             <button type="button" role="radio" aria-checked={shownVia === 'official'} className={tile(shownVia === 'official')} onClick={() => setViaDraft(via === 'official' ? null : 'official')}><IdentityAvatar who="rita" className="h-7 w-7 shrink-0 rounded-full object-cover" />הרשמי של TORAFF</button>
