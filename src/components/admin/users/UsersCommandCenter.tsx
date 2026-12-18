@@ -32,6 +32,7 @@ import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard'
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
+import { BulkModeProgress } from './BulkRitaModePanel';
 
 export type LicenseState = 'verified' | 'pending' | 'failed' | 'none';
 export type CommandAccount = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null; gender?: string | null; is_suspended?: boolean | null; archived_at?: string | null };
@@ -817,6 +818,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </div>}
     {belowTabs}
     <SelectionSlot />
+    <BulkModeProgress />
     {archived.length > 0 && <div className="flex items-center justify-end">
       <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { onTabChange?.(); setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
     </div>}
