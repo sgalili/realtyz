@@ -56,3 +56,20 @@ export function whatsappChoicesPayload(phone: string, message: string, choices: 
 export function whatsappChoicesFallbackText(message: string, choices: string[]) {
   return choices.length ? `${message}\n\n${choices.map((c, i) => `${i + 1}. ${c}`).join('\n')}` : message;
 }
+
+/**
+ * A link Rita sends becomes a button: the AI writes [[כפתור: תווית | https://...]] at the end;
+ * a reply with no tag and exactly one link of ours gets the button too, with a short label.
+ */
+export function splitRitaLink(reply: string): { text: string; cta?: WhatsAppCta } {
+  const tag = reply.match(/\n*\[\[\s*כפתור\s*:\s*([^|\]]+)\|\s*([^\]\s]+)\s*\]\]\s*/);
+  if (tag) {
+    const url = /^https?:\/\//.test(tag[2]) ? tag[2] : `https://${tag[2]}`;
+    return { text: (reply.slice(0, tag.index) + reply.slice(tag.index! + tag[0].length)).trim(), cta: { url: url.replace(/^http:/, 'https:'), label: tag[1].trim().slice(0, 20) } };
+  }
+  const links = reply.match(/(?:https?:\/\/)?(?:www\.)?toraff\.co\.il\/[^\s)]*/g) ?? [];
+  if (links.length !== 1) return { text: reply.trim() };
+  const raw = links[0];
+  const text = reply.replace(raw, '').replace(/[:\s👉👈]+$/u, '').replace(/\n{3,}/g, '\n\n').trim();
+  return { text, cta: { url: (/^https?:\/\//.test(raw) ? raw : `https://${raw}`).replace(/^http:/, 'https:'), label: /\/rita\b/.test(raw) ? 'שיחה עם ריטה' : 'לפתיחה' } };
+}

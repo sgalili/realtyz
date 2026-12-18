@@ -1,6 +1,6 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("ai-agent", "2026-12-18i");
+reportDeployed("ai-agent", "2026-12-19a");
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
@@ -2043,6 +2043,10 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 • כשיש לשאול שאלה עם אפשרויות, אל תכתבי אותן בטקסט. הוסיפי בסוף ההודעה שורה אחת בדיוק בפורמט:
 [[בחירה: אפשרות 1 | אפשרות 2 | אפשרות 3]]
 עד 3 אפשרויות של עד 20 תווים יוצגו ככפתורים; 4 עד 10 יוצגו כתפריט. לבחירה של כמה דברים יחד כתבי [[בחירה מרובה: ...]]. בלי אפשרויות, בלי השורה הזאת.
+• כמעט כל תשובה שמבקשת מהאדם לבחור או להגיב תסתיים ב 2 עד 3 תשובות מהירות בפורמט הזה, כדי שיענה בלחיצה אחת.
+• קישור לעולם לא כתוב בתוך הטקסט. כשצריך להפנות לקישור (ובתשובה אין שורת בחירה), הוסיפי בסוף שורה אחת בפורמט:
+[[כפתור: תווית קצרה עד 20 תווים | https://toraff.co.il/...]]
+והקישור יוצג ככפתור. אם כבר יש שורת בחירה, אל תוסיפי כפתור קישור.
 ` : '';
     const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + (ritaChatStyle ? ritaChatStyle + '\n\n' : '') + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + livePriceBlock + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
       ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")

@@ -6,7 +6,7 @@ import { adminClient, isSuperAdmin } from '../_shared/authz.ts';
 import { officialWa, RITA_MEDIA_BUCKET, ritaMediaKind } from '../_shared/ritaChatMedia.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 
-reportDeployed('rita-live', '2026-12-18b');
+reportDeployed('rita-live', '2026-12-19a');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -61,13 +61,14 @@ async function notifyAdmins(admin: any, sessionId: string, who: string, firstMes
   const cfg = rows?.map((r: any) => ({ ...(r.config as Record<string, unknown>), phone_number_id: (r.config as any)?.phone_number_id || Deno.env.get('META_WA_PHONE_NUMBER_ID') })).find((c: any) => c.phone_number_id && (c.access_token || Deno.env.get('META_WA_ACCESS_TOKEN')));
   if (!cfg) { console.warn('rita-live: no official WA config'); return; }
   const { data: profiles } = await admin.from('profiles').select('phone').in('id', ids);
-  const text = `שיחה חדשה עם ריטה באתר TORAFF\nמאת: ${who}\nהודעה: ${preview}\nצפייה בשיחה בזמן אמת ומענה ידני:\n${SITE}${link}`;
+  // The link to the live chat is a button, not a raw URL.
+  const text = `שיחה חדשה עם ריטה באתר TORAFF\nמאת: ${who}\nהודעה: ${preview}`;
   for (const p of profiles ?? []) {
     const to = String(p.phone ?? '').replace(/\D/g, '');
     if (!/^9725\d{8}$/.test(to)) continue;
     const res = await fetch(`https://graph.facebook.com/${String(cfg.api_version || 'v25.0')}/${cfg.phone_number_id}/messages`, {
       method: 'POST', headers: { Authorization: `Bearer ${cfg.access_token || Deno.env.get('META_WA_ACCESS_TOKEN')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: text, preview_url: true } }),
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'interactive', interactive: { type: 'cta_url', body: { text }, action: { name: 'cta_url', parameters: { display_text: 'צפייה ומענה', url: `${SITE}${link}` } } } }),
     }).catch(e => { console.error('rita-live wa failed', e); return null; });
     if (res?.ok) console.log('rita-live wa sent'); else if (res) console.error(`rita-live wa [${res.status}]: ${await res.text()}`);
   }

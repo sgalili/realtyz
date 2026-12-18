@@ -56,8 +56,8 @@ import {
   ritaRecruitmentFallback,
 } from "../_shared/brokerRecruitment.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("whatsapp-webhook", "2026-12-18c");
-import { splitRitaChoices, whatsappChoicesFallbackText } from "../_shared/whatsappCta.ts";
+reportDeployed("whatsapp-webhook", "2026-12-19a");
+import { splitRitaChoices, splitRitaLink, whatsappChoicesFallbackText, whatsappCtaFallbackText, type WhatsAppCta } from "../_shared/whatsappCta.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1545,6 +1545,9 @@ async function handleLeadInboxInbound(
   // One-tap answers: the options Rita listed at the end become buttons or a list in WhatsApp.
   const ritaChoices = splitRitaChoices(reply);
   reply = ritaChoices.text;
+  // A link becomes a button when there are no answer buttons (WhatsApp allows one kind per message).
+  const ritaLink: { text: string; cta?: WhatsAppCta } = ritaChoices.choices.length ? { text: reply } : splitRitaLink(reply);
+  if (ritaLink.cta) reply = ritaLink.text;
   if (!staffSender && !recruitmentMode) {
     void saveRitaState(admin as any, lead.id, lead.preferences, promptInboundText, reply);
   }
@@ -1557,7 +1560,7 @@ async function handleLeadInboxInbound(
     const { error: draftErr } = await admin.from("approval_queue").insert({
       user_id: aiOwnerId, content_type: "chat_reply", platform: "whatsapp", target_lead_id: lead.id,
       target_label: lead.full_name ?? null, title: `תשובה מוצעת ל${lead.full_name ?? "פנייה"}`,
-      proposed_content: whatsappChoicesFallbackText(reply, ritaChoices.choices), status: "pending", created_by_ai: true, requires_human_review: true, confidence_score: 80,
+      proposed_content: whatsappChoicesFallbackText(whatsappCtaFallbackText(reply, ritaLink.cta), ritaChoices.choices), status: "pending", created_by_ai: true, requires_human_review: true, confidence_score: 80,
       metadata: { inbound_excerpt: inboundText.slice(0, 500), rita_mode: "semi" },
     });
     if (draftErr) console.error("[semi] draft insert failed", draftErr.message);
@@ -1570,7 +1573,7 @@ async function handleLeadInboxInbound(
     const sendRes = await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}` },
-      body: JSON.stringify({ lead_id: lead.id, tenant_id: aiOwnerId, force_official: true, official_phone_number_id: opts?.officialPhoneNumberId, message: reply, ...(ritaChoices.choices.length ? { choices: ritaChoices.choices, choices_multi: ritaChoices.multi } : {}), ai_assisted: true, disclosure_language: "he" }),
+      body: JSON.stringify({ lead_id: lead.id, tenant_id: aiOwnerId, force_official: true, official_phone_number_id: opts?.officialPhoneNumberId, message: reply, ...(ritaChoices.choices.length ? { choices: ritaChoices.choices, choices_multi: ritaChoices.multi } : {}), ...(ritaLink.cta ? { cta_url: ritaLink.cta.url, cta_label: ritaLink.cta.label } : {}), ai_assisted: true, disclosure_language: "he" }),
     });
     const sendRaw = await sendRes.text();
     let sendJson: any = {};
