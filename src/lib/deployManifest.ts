@@ -50,6 +50,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219050000_admin_bulk_lead_mode', what: 'שינוי מצב מענה אוטומטי לכמה משתמשים בבת אחת, בשרת' },
   { name: '20261219060000_invite_delivery_ticks', what: 'סימני וי (נשלחה, נמסרה, נקראה) על סטטוס ההזמנה בכרטיסי המשתמשים' },
   { name: '20261219070000_bulk_mode_identity', what: 'שינוי מצב מענה מרובה שומר בשמי או בשם ריטה עם כל מנה' },
+  { name: '20261219080000_invite_delivery_error', what: 'סיבת השגיאה כשהזמנה לא נמסרה, בכרטיס המורחב' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -64,7 +65,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'ai-agent', rev: '2026-12-19a' },
   { name: 'rita-conversation', rev: '2026-12-18c' },
   { name: 'visitor-rita', rev: '2026-12-18a' },
-  { name: 'meta-wa-webhook', rev: '2026-12-19d' },
+  { name: 'meta-wa-webhook', rev: '2026-12-19e' },
   { name: 'public-listing-view', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-19a' },
