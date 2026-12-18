@@ -26,6 +26,10 @@ export function buildAppTour(menus: { path: string; title: string }[]): Tutorial
     const name = menu.title.trim() || guide.title;
     slides.push({ ...first, target: undefined, faq: undefined, celebrate: undefined, cta: undefined, action: { label: `ל${name}`, to: menu.path } });
   }
+  // Connecting personal WhatsApp switches on campaigns, auto replies and group listening: the one step not to miss.
+  if (!seen.has(tutorialForPath('/social-connect')?.id ?? '')) {
+    slides.splice(1, 0, { icon: 'whatsapp', title: 'הצעד שמדליק הכול', body: 'מחברים את הוואטסאפ האישי בדקה, וכל הכלים מתחילים לעבוד בשבילך: קמפיינים, מענה אוטומטי וניטור קבוצות. בלי להחליף מספר.', action: { label: 'לחיבור הוואטסאפ', to: '/social-connect' } });
+  }
   slides.push({ icon: 'auto', medallion: 'pointing', title: 'ואני תמיד כאן', body: 'בכל מסך יש סימן שאלה שפותח את ההסבר מחדש, ואני בתפריט הצדדי לכל בקשה.', cta: 'יאללה, לעבודה.', celebrate: true });
   return { id: 'tour:app', title: 'סיור במערכת', slides };
 }

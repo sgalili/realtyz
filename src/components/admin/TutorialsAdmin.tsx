@@ -15,7 +15,7 @@ import { usePlatformMode } from '@/hooks/usePlatformMode';
 import { BROKER_GUEST_SLIDES, SLIDE_COLORS } from '@/components/public/BrokerGuestHome';
 
 const ICONS: TutorialIcon[] = ['guide', 'board', 'tasks', 'dashboard', 'campaigns', 'distribution', 'leads', 'users', 'properties', 'ads', 'commissions', 'inbox', 'groups', 'deal', 'affiliate', 'activity', 'developer', 'wallet', 'profile', 'owner', 'rewards', 'clients', 'signatures', 'invite', 'share', 'monitoring', 'auto', 'semi', 'alert', 'whatsapp', 'facebook'];
-const MEDALLIONS = ['rotate', 'icon', 'pointing', 'avatar', 'client', 'day', 'groups', 'inquiries', 'intro', 'properties', 'signature'] as const;
+const MEDALLIONS = ['rotate', 'pointing', 'client', 'groups', 'inquiries', 'intro', 'properties', 'signature'] as const;
 const NO_VIDEO = 'none';
 
 /** Every clip under /tutorials/ that the app knows about, with its poster. */
@@ -103,7 +103,7 @@ function GuidesTab() {
                 <Select value={slide.icon} onValueChange={v => setSlide(i, { icon: v as TutorialIcon })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{ICONS.map(ic => <SelectItem key={ic} value={ic}>{ic}</SelectItem>)}</SelectContent></Select>
               </label>
               <label className="space-y-1 text-sm font-medium">מדליון
-                <Select value={slide.medallion ?? 'rotate'} onValueChange={v => setSlide(i, { medallion: v === 'rotate' ? undefined : v as TutorialSlide['medallion'] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{MEDALLIONS.map(m => <SelectItem key={m} value={m}>{m === 'rotate' ? 'מתחלף' : m === 'icon' ? 'אייקון המסך' : `ריטה: ${m}`}</SelectItem>)}</SelectContent></Select>
+                <Select value={slide.medallion ?? 'rotate'} onValueChange={v => setSlide(i, { medallion: v === 'rotate' ? undefined : v as TutorialSlide['medallion'] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{MEDALLIONS.map(m => <SelectItem key={m} value={m}>{m === 'rotate' ? 'לפי המסך' : `ריטה: ${m}`}</SelectItem>)}</SelectContent></Select>
               </label>
               <label className="space-y-1 text-sm font-medium">סרטון
                 <Select value={slide.video ?? NO_VIDEO} onValueChange={v => setSlide(i, { video: v === NO_VIDEO ? undefined : v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NO_VIDEO}>ללא סרטון</SelectItem>{VIDEOS.map(v => <SelectItem key={v.src} value={v.src}>{v.label}</SelectItem>)}</SelectContent></Select>
