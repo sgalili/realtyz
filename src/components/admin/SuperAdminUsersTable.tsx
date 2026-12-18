@@ -290,7 +290,7 @@ export function SuperAdminUsersTable() {
         <DropdownMenuTrigger asChild><Button size="sm" className="gap-1 bg-success text-success-foreground hover:bg-success/90" disabled={!selected.length}>פעולות<ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="bottom" className="w-60 text-right">
           <DropdownMenuItem onSelect={() => { setModeOpen(false); setInviteOpen(true); }}><Sparkles className="me-2 h-4 w-4 text-success" />שליחת תזכורת חכמה ({selected.length})</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { setInviteOpen(false); setModeOpen(true); }}><Bot className="me-2 h-4 w-4 text-rita-semi" />שינוי מצב ריטה ({selected.length})</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => { setInviteOpen(false); setModeOpen(true); }}><Bot className="me-2 h-4 w-4 text-rita-semi" />שינוי מצב מענה אוטומטי ({selected.length})</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void copyPhones()}><Copy className="me-2 h-4 w-4" />העתקת מספרי הטלפון</DropdownMenuItem>
           <DropdownMenuItem onSelect={exportCsv}><Download className="me-2 h-4 w-4" />ייצוא לקובץ אקסל (CSV)</DropdownMenuItem>
